@@ -201,7 +201,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
   <div class="top">
     <div class="kick">Level Test</div>
     <h1>레벨 테스트 신청</h1>
-    <p class="sub">문항은 모두 고르기 위주라 1분이면 끝나요. 20,000원을 입금하면 신청이 끝나요</p>
+    <p class="sub">문항은 모두 고르기 위주라 1분이면 끝나요. 레벨 테스트(20,000원 단품) 또는 정규 레슨 바로 시작 중 골라 신청해요</p>
   </div>
 
   <form id="form" novalidate>
@@ -246,8 +246,18 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
         <label for="fTrainer">원하는 트레이너<span class="opt">(선택)</span></label>
         <input id="fTrainer" name="trainer" type="text" placeholder="비워 두면 원장이 맞춰 드려요">
       </div>
-      <!-- 신청 구분 — 새로 오는 분은 전부 레벨 테스트부터(9/28 확정). 값은 서버 kind 판정(/직강|강의/)에 그대로 쓰인다 -->
-      <input type="hidden" name="applyType" value="레벨 테스트">
+      <!-- 신청 구분 — 2026-12-01 무리 확정 2-트랙: 단품 레벨 테스트(20,000원) vs 레벨 테스트 없이 정규 레슨 바로 시작(첫날 진단 포함) -->
+      <div class="fld">
+        <span class="lbl">신청 방식<span class="req">*</span></span>
+        <div class="radios" role="radiogroup" aria-label="신청 방식">
+          <label><input type="radio" name="applyType" value="레벨 테스트" checked>1:1 정밀 레벨 테스트 (20,000원 · 단품)</label>
+          <label><input type="radio" name="applyType" value="레슨 바로 시작 (10P)">레슨 바로 시작 · 10P (55,000원)</label>
+          <label><input type="radio" name="applyType" value="레슨 바로 시작 (20P)">레슨 바로 시작 · 20P (105,000원)</label>
+          <label><input type="radio" name="applyType" value="레슨 바로 시작 (30P)">레슨 바로 시작 · 30P (150,000원)</label>
+          <label><input type="radio" name="applyType" value="레슨 바로 시작 (100P)">레슨 바로 시작 · 100P (480,000원)</label>
+        </div>
+        <div class="hint">레벨 테스트 없이 「레슨 바로 시작」을 고르면 처음부터 정규 레슨비를 입금하고, 1회차 첫날 수업에서 진단과 코칭을 함께 진행해요</div>
+      </div>
     </div>
 
     <!-- 2. 배그 -->
@@ -344,12 +354,11 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <!-- 4. 입금 안내 — 금액 · 환불 문구는 사이트 정본(index.html lt-note) 그대로. 토스 심사 대상 · 입금 확인 방법 = §9.64.3 의 1번(입금자명 = 신청한 이름) -->
     <div class="sec pay-box">
       <h2>입금 안내</h2>
-      <p class="pay-main">레벨 테스트 <b>20,000원</b> · 입금하면 신청이 끝나요</p>
-      <p class="pay-sub">레벨 테스트는 60~90분이에요. 예약 3시간 전까지 취소하면 전액 환불이고, 그 뒤 취소와 불참은 환불되지 않아요</p>
+      <p class="pay-main" id="payMainLine">1:1 정밀 레벨 테스트 <b>20,000원</b> · 입금하면 신청이 끝나요</p>
+      <p class="pay-sub">레벨 테스트는 60~90분 단품 유료 진단이에요(수강료 차감·진행 후 환불 없음). 예약 3시간 전까지 취소하면 전액 환불이고, 그 뒤 취소와 불참은 환불되지 않아요</p>
       <!-- 7일 환불 — 오너 OK 11/9(「넣기」) · 문장은 계약 §9.61.5 확정본 그대로(#673 · 새로 짓지 않음 · 토스 심사 대상) -->
       <p class="pay-sub">신청 뒤 7일 안에 일정을 맞추지 못하면 20,000원을 전액 환불해요</p>
-      <!-- 테스트비 차감 — 오너 OK 11/27(「테스트 무료 포함」) · 경비 계약 절 문장이 나오면 그 문장으로 맞춘다 -->
-      <p class="pay-sub">테스트 후 48시간 안에 레슨 P를 등록하면 20,000원을 레슨 금액에서 전액 빼 드려요</p>
+      <p class="pay-sub">레벨 테스트 없이 「레슨 바로 시작」을 고르면 별도 테스트비 없이 1회차 첫날 수업에서 진단과 1:1 코칭을 바로 시작해요</p>
       <div class="fld" style="margin-top:14px">
         <label for="fDepositor">입금하실 분 이름<span class="opt">(신청자와 다르면 고쳐 주세요)</span></label>
         <input id="fDepositor" name="depositor" type="text" maxlength="40" placeholder="입금하실 분 성함">
@@ -666,9 +675,20 @@ const payBtn = document.getElementById("payBtn");
 const payMsg = document.getElementById("payMsg");
 
 function consultFee(applyType){
-  // 10/1 신청분부터 레슨·강의 모두 레벨 테스트 20,000원 하나(옛 레슨 상담 15,000원 폐지)
-  return { amount: 20000, name: "레벨 테스트" };
+  // 2026-12-01 무리 확정 2-트랙: 단품 레벨 테스트(20,000원) vs 정규 레슨 바로 시작(첫날 진단 포함)
+  if (applyType === "레슨 바로 시작 (10P)")  return { amount: 55000,  name: "정규 레슨 10P 바로 시작 (첫날 진단 포함)" };
+  if (applyType === "레슨 바로 시작 (20P)")  return { amount: 105000, name: "정규 레슨 20P 바로 시작 (첫날 진단 포함)" };
+  if (applyType === "레슨 바로 시작 (30P)")  return { amount: 150000, name: "정규 레슨 30P 바로 시작 (첫날 진단 포함)" };
+  if (applyType === "레슨 바로 시작 (100P)") return { amount: 480000, name: "정규 레슨 100P 바로 시작 (첫날 진단 포함)" };
+  return { amount: 20000, name: "1:1 정밀 레벨 테스트 (단품)" };
 }
+document.querySelectorAll('input[name="applyType"]').forEach((el) => {
+  el.addEventListener("change", () => {
+    const f = consultFee(el.value);
+    const line = document.getElementById("payMainLine");
+    if (line) line.innerHTML = `${f.name} <b>${f.amount.toLocaleString()}원</b> · 입금하면 신청이 끝나요`;
+  });
+});
 
 async function startPayment(applyType, customerName, phone){
   // 상담비는 할인 대상 아님(원가 유지). 할인은 '수강료 할인 자격'이며,
