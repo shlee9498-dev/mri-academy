@@ -3,7 +3,7 @@
 // Project MRI-YUBI — 유비서 AI 1:1 밀착 레벨테스트 비공개 베타 엔진 (Phase 1 MVP)
 //   POST /api/yubi/scan        — 15초 전적·텔레메트리 스캔 (Demo 모드 API 0콜 지원)
 //   POST /api/yubi/turn        — 유비서 맞춤형 꼬리질문 & 리액션 (Gemini 2.5 Flash + 결정론적 폴백)
-//   POST /api/yubi/report      — 6각 레이더 · MRI 등급 · 병명 TOP 3 · 1-Step 처방 · diagToken 발급
+//   POST /api/yubi/report      — 6각 레이더 · MRI 등급 · 핵심 개선 포인트 TOP 3 · 1-Step 피드백 · diagToken 발급
 //   GET  /api/yubi/diag/:token — 발급된 초진 차트 조회 (apply.html?diag=YUBI_xxx 자동 첨부용)
 //
 // 안전 가드:
@@ -32,6 +32,7 @@ const DEFAULT_TURNS = 3;
 
 const RADAR_LABELS = ["주도권(인서클)", "우선순위(전환)", "포지션(간격)", "강제(마무리)", "생존·투척", "초탄 피지컬"];
 const BANNED_AI_WORDS = [
+  "병명", "임상",
   "확실하게", "완벽하게", "체계적으로", "특별한", "최고의", "함께 성장", "여러분의",
   "분석 결과", "데이터상", "사용자님", "도움이 되셨나요", "최적의", "제안드립니다",
   "확인되었습니다", "진행하겠습니다", "추천드려요", "해드려요",
@@ -204,7 +205,7 @@ function summarizeParsedTelemetry(parsed, accountId) {
   };
 }
 
-// ── 전적 + 매치 + 텔레메트리 → 7대 병명 초기 의심도 계산(결정론적) ────────────
+// ── 전적 + 매치 + 텔레메트리 → 7대 핵심 개선 포인트 초기 진단 점수 계산(결정론적) ────
 function deriveFeaturesAndScores(playerInfo, matchSummaries, teleSummaries) {
   const avgDmg = Number(playerInfo.avgDmg || 0);
   const kda = Number(playerInfo.kda || 1.0);
@@ -263,7 +264,7 @@ function deriveFeaturesAndScores(playerInfo, matchSummaries, teleSummaries) {
     telemetryParsedCount: teleSummaries.length,
   };
 
-  // 7대 병명 의심도 초기 스코어 (20 ~ 82 범위)
+  // 7대 핵심 개선 포인트 진단 초기 스코어 (20 ~ 82 범위)
   const scores = {
     "SYN-01": clamp(34 + lateShrinkCount * 11 + (blueOutsideSec >= 110 ? 14 : 0), 20, 82),
     "SYN-02": clamp(32 + chainKnockCount * 15 + (avgDmg < 190 ? 10 : 0), 20, 82),
@@ -446,8 +447,8 @@ function pickRecommendedTrack(player, top3) {
       code: "TRACK_B_DIRECT_START_10P",
       title: "트랙 B · 트레이너 정규 레슨 바로 시작 (10P 55,000원~)",
       applyType: "레슨 바로 시작 (10P)",
-      reason: "초반 낙하 설계·초탄 기본기 교정은 테스트비(0원) 없이 10P 첫 수업에서 진단과 실전을 함께 잡는 게 효율적입니다.",
-      yubiLine: "네 병은 기초 공사 쪽이야. 트랙 B는 테스트비 없이 10P 55,000원부터 바로 시작하고 첫 수업에서 진단까지 같이 해.",
+      reason: "초반 낙하 설계·초탄 기본기 교정은 테스트비(0원) 없이 10P 첫 수업에서 진단과 실전 피드백을 함께 잡는 게 효율적입니다.",
+      yubiLine: "네 핵심 개선 포인트는 기초 공사 쪽이야. 트랙 B는 테스트비 없이 10P 55,000원부터 바로 시작하고 첫 수업에서 진단까지 같이 해.",
     };
   }
   return {
@@ -537,7 +538,7 @@ function buildFinalReport(seeds, session, quizAnswersInput) {
     };
   });
 
-  // 유사 과거 수강생 사례 매칭 (비식별 공인 사례)
+  // 공개 기준집 기반 100% 가상 개선 사례 매칭 (실제 개인 상담 사례 아님)
   const cases = seeds.graduateCases || [];
   let matchedCase = cases[0] || null;
   let bestOverlap = -1;
@@ -844,7 +845,7 @@ function mountYubiLevelTest(app, deps = {}) {
         : `${cached ? "30분 캐시 적중(API 0콜)" : "PUBG API 조회 완료"} · ${player.shard.toUpperCase()} / ${player.pubgName}`,
       `시즌 전적: ${player.tier}${player.rp ? ` (${player.rp} RP)` : ""} · ${player.rounds}판 · 평균 ${player.avgDmg}딜 · KDA ${player.kda}`,
       `텔레메트리 요약: 수축 지각 ${telemetryFeatures.lateShrinkCount}회 · 원 밖 ${telemetryFeatures.blueOutsideSec}초 · 연쇄 기절 ${telemetryFeatures.chainKnockCount}회 (상대 닉네임 적 1..N 비식별 완료)`,
-      `이무리 7대 병명 상위 ${candidateCards.length}개 임상 후보 압축 완료 → Step 2 문진 준비`,
+      `이무리 7대 핵심 개선 포인트 상위 ${candidateCards.length}개 진단 질문 압축 완료 → Step 2 피드백 준비`,
     ];
 
     return {
@@ -1015,7 +1016,7 @@ function mountYubiLevelTest(app, deps = {}) {
       const turnIndex = Number.isInteger(Number(b.turnIndex)) ? Number(b.turnIndex) : session.turnsDone.length;
       const card = session.candidateCards[turnIndex];
       if (!card) {
-        return res.status(400).json({ error: "invalid_turn_index", message: "문진 단계가 이미 끝났어. 전술 퀴즈로 넘어가자." });
+        return res.status(400).json({ error: "invalid_turn_index", message: "피드백 질문 단계가 이미 끝났어. 전술 퀴즈로 넘어가자." });
       }
 
       const rawChoiceKey = b.choiceKey ? String(b.choiceKey).trim().toUpperCase() : "";
@@ -1046,8 +1047,8 @@ function mountYubiLevelTest(app, deps = {}) {
       const nextTurnIndex = turnIndex + 1;
       const nextCard = session.candidateCards[nextTurnIndex] || null;
 
-      // Gemini 2.5 Flash 우선 시도 → 미설정/오류 시 결정론적 임상 트리 폴백
-      let reaction = chosen ? chosen.reply : "오케이, 적어 뒀어. 네 기록이랑 같이 묶어서 처방전에 넣어 줄게.";
+      // Gemini 2.5 Flash 우선 시도 → 미설정/오류 시 결정론적 피드백 트리 폴백
+      let reaction = chosen ? chosen.reply : "오케이, 적어 뒀어. 네 기록이랑 같이 묶어서 진단 리포트에 넣어 줄게.";
       let expressionKey = chosen ? chosen.expressionKey : "sat/25_listen";
       let engine = "deterministic_fallback";
 
@@ -1112,7 +1113,7 @@ function mountYubiLevelTest(app, deps = {}) {
       });
     } catch (e) {
       console.error("[yubi/turn]", e && e.message);
-      return res.status(500).json({ error: "turn_failed", message: "문진 처리 중 잠깐 오류가 났어. 다시 한 번 눌러 줘." });
+      return res.status(500).json({ error: "turn_failed", message: "피드백 처리 중 잠깐 오류가 났어. 다시 한 번 눌러 줘." });
     }
   });
 
@@ -1178,7 +1179,7 @@ function mountYubiLevelTest(app, deps = {}) {
       });
     } catch (e) {
       console.error("[yubi/report]", e && e.message);
-      return res.status(500).json({ error: "report_failed", message: "처방전을 만드는 중 오류가 났어. 잠시 뒤 다시 눌러 줘." });
+      return res.status(500).json({ error: "report_failed", message: "진단 리포트를 만드는 중 오류가 났어. 잠시 뒤 다시 눌러 줘." });
     }
   });
 

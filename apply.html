@@ -563,7 +563,7 @@ let attachedYubiDiag = null;
     const codeEl = document.getElementById("yubiDiagCode");
     const sumEl = document.getElementById("yubiDiagSummary");
     if (codeEl) codeEl.textContent = attachedYubiDiag.token;
-    if (sumEl) sumEl.textContent = `${rep.grade || ""} · ${(rep.player && rep.player.tier) || ""} (${(rep.player && rep.player.avgDmg) || 0}딜) · 핵심 병명: ${topNames}`;
+    if (sumEl) sumEl.textContent = `${rep.grade || ""} · ${(rep.player && rep.player.tier) || ""} (${(rep.player && rep.player.avgDmg) || 0}딜) · 핵심 개선 포인트: ${topNames}`;
     if (box) box.hidden = false;
 
     // 플랫폼 · 닉네임 · 집중 교정 항목 자동 프리필 (사용자가 언제든 수정 가능)

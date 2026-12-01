@@ -193,6 +193,13 @@ test("E2E Demo 모드: scan(API 0콜) → 3턴 turn → report → diag/:token �
   assert.ok(diag.body.applyMemoSummary.includes(rep.body.diagToken));
   assert.ok(Array.isArray(diag.body.report.applyFocusTags) && diag.body.report.applyFocusTags.length >= 1);
 
+  // 정책 검증: JSON 응답 전체에 '병명'/'임상' 0건 + 100% 가상 사례 표기 확인
+  const allJson = JSON.stringify({ scan: scan.body, rep: rep.body, diag: diag.body });
+  assert.ok(!/병명|임상/.test(allJson), "API JSON 응답에 '병명' 또는 '임상' 문구 금지");
+  assert.equal(rep.body.report.graduateCase.isVirtual, true);
+  assert.match(rep.body.report.graduateCase.title, /가상 사례/);
+  assert.ok(!/지\*\*|차\*\*|제\*\*|세\*\*/.test(allJson), "실제 개인 상담 사례 익명 닉네임 미포함");
+
   // 없는 토큰 / 형식 오류 검증
   assert.equal((await getJson(s.base, "/api/yubi/diag/YUBI_NOTFOUND99")).status, 404);
   assert.equal((await getJson(s.base, "/api/yubi/diag/bad-token")).status, 400);
@@ -334,21 +341,29 @@ test("시드 30건 무중단 교체 + 비공개 베타 제약 + 기존 페이지
   const indexHtml = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   assert.ok(!indexHtml.includes("yubi-test.html"), "index.html에 비공개 베타 링크를 걸면 안 된다");
 
-  // 3) yubi-test.html 필수 구성요소 검증 (비공개 배지, noindex, 실전+샘플 2버튼, KRAFTON 푸터, 비밀키 없음)
+  // 3) yubi-test.html 필수 구성요소 + 정책 금지어('병명'/'임상') 0건 검증
   const yubiHtml = fs.readFileSync(path.join(ROOT, "yubi-test.html"), "utf8");
   assert.match(yubiHtml, /noindex,\s*nofollow/);
   assert.match(yubiHtml, /비공개 베타/);
   assert.match(yubiHtml, /실전 스캔/);
   assert.match(yubiHtml, /샘플 즉시 체험/);
   assert.match(yubiHtml, /KRAFTON, Inc\./);
+  assert.match(yubiHtml, /100% 가상/);
+  assert.ok(!/병명|임상/.test(yubiHtml), "yubi-test.html 화면/스크립트에 '병명'·'임상' 표현 금지");
   assert.ok(!/AIzaSy|sk-ant-|eyJhbGciOi/.test(yubiHtml), "API 키 하드코딩 금지");
 
-  // 4) apply.html 초진 차트 자동 첨부 연동 & 기존 폼 무손상 검증
+  // 4) data/yubi_clinical_seeds.json 정책 검증 ('병명'/'임상' 0건 + 100% 가상 사례)
+  const seedsRaw = fs.readFileSync(path.join(ROOT, "data", "yubi_clinical_seeds.json"), "utf8");
+  assert.ok(!/병명|임상/.test(seedsRaw), "기본 시드 JSON에 '병명'·'임상' 표현 금지");
+  assert.ok(baseSeeds.graduateCases.every((c) => c.isVirtual === true), "내장 기본 사례는 100% 가상 사례여야 한다");
+
+  // 5) apply.html 초진 차트 자동 첨부 연동 & 기존 폼 무손상 검증 ('병명'/'임상' 0건)
   const applyHtml = fs.readFileSync(path.join(ROOT, "apply.html"), "utf8");
   assert.match(applyHtml, /유비서 AI 초진 차트 자동 첨부됨/);
   assert.match(applyHtml, /\/api\/yubi\/diag\//);
   assert.match(applyHtml, /yubiDiagToken/);
   assert.match(applyHtml, /1:1 정밀 레벨 테스트 \(20,000원 · 단품\)/);
+  assert.ok(!/병명|임상/.test(applyHtml), "apply.html에 '병명'·'임상' 표현 금지");
 
   // 5) server.js & yubi-leveltest.cjs 구문 검사
   execFileSync(process.execPath, ["--check", path.join(ROOT, "server.js")]);

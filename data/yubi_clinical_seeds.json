@@ -1,7 +1,8 @@
 {
-  "version": "1.0.0-beta",
-  "schema": "mri-yubi-clinical-seeds-v1",
-  "note": "03/05 설계서 + replay-criteria.json 기반 21건 기본 시드. 향후 30건 JSON(yubi_clinical_seeds_30.json)으로 무중단 교체 가능.",
+  "version": "1.1.0-beta",
+  "schema": "mri-yubi-feedback-seeds-v1",
+  "caseSourceNotice": "공개 기준집(replay-criteria.json) 기반 100% 가상 사례 · 실제 개인 상담 데이터 미포함",
+  "note": "MRI 공개 기준집(replay-criteria.json) 기반 21건 기본 진단·피드백 시드(100% 가상 사례). 향후 30건 JSON(yubi_clinical_seeds_30.json)으로 무중단 교체 가능.",
   "expressions": [
     "sat/01_idle",
     "sat/03_laugh",
@@ -23,8 +24,8 @@
       "code": "SYN-01",
       "axis": "주도권",
       "axisIndex": 0,
-      "name": "자기장 지각생 · 외곽 폐사 증후군",
-      "shortName": "자기장 지각생",
+      "name": "자기장 지각 · 외곽 손실 패턴",
+      "shortName": "자기장 지각 패턴",
       "roastTemplate": "원 공개 후 {late_sec}초 파밍. 검문소 단골 {late}회.",
       "roastFallback": "원 바뀐 뒤 창고 하나 더 털다가 검문소에서 차 터진 판이 반복돼.",
       "evidenceTemplate": "최근 {n}판 중 원 밖 체류 {outside}초, 수축 지각 {late}회가 잡혔어.",
@@ -42,9 +43,9 @@
       "code": "SYN-02",
       "axis": "우선순위",
       "axisIndex": 1,
-      "name": "1선 기절 무지성 구출 · 연쇄 폭사병",
-      "shortName": "착한 구급대원병",
-      "roastTemplate": "착한 구급대원병. 살리러 갔다가 1+1 로비행 {chain}회.",
+      "name": "1선 기절 즉시 구출 · 연쇄 기절 패턴",
+      "shortName": "1선 기절 즉시 구출",
+      "roastTemplate": "1선 기절 즉시 구출. 살리러 갔다가 1+1 로비행 {chain}회.",
       "roastFallback": "팀원 눕자마자 그 자리로 붙었다가 상대 폭 하나에 둘 다 누웠어.",
       "evidenceTemplate": "최근 {n}판 중 아군 기절 직후 같은 자리 연쇄 기절이 {chain}번 나왔어.",
       "prescription": "1선 누우면 그 자리에 붙지 마. 연막이나 차로 1선보다 5m 앞에 서서 폭부터 빼. 살리는 건 3·4선.",
@@ -80,8 +81,8 @@
       "code": "SYN-04",
       "axis": "우선순위",
       "axisIndex": 1,
-      "name": "교전 콜 10초 얼음 · 무대응 관전병",
-      "shortName": "교전 콜 10초 얼음",
+      "name": "교전 콜 10초 정지 · 무대응 관전 패턴",
+      "shortName": "교전 콜 10초 정지",
       "roastTemplate": "팀원 눕는 동안 10초 관전. 무대응 {freeze}회.",
       "roastFallback": "팀원 맞고 눕는 동안 바위 뒤에서 시야만 돌리다 포위당했어.",
       "evidenceTemplate": "팀원 피격 후 10초 동안 우리 총소리나 연막이 비어 있던 판이 {freeze}번이야.",
@@ -99,8 +100,8 @@
       "code": "SYN-05",
       "axis": "강제",
       "axisIndex": 3,
-      "name": "양념 딜러 · 마무리 강제 실패 증후군",
-      "shortName": "양념 딜러 증후군",
+      "name": "양념 딜러 · 마무리 강제 부족 패턴",
+      "shortName": "마무리 강제 부족",
       "roastTemplate": "{dmg}딜 양념 전문. 마무리 부족. 상대 구급 후원자.",
       "roastFallback": "딜은 넉넉히 넣고도 상대 회복 시간을 그대로 줘서 킬을 놓쳤어.",
       "evidenceTemplate": "평딜 {dmg} 대비 킬 전환과 딜 교환비({trade})가 한 끗 모자라.",
@@ -144,55 +145,63 @@
       "evidenceTemplate": "근중거리 선제 사격 후 선기절 비율이 {first_lost}%로 잡혔어.",
       "prescription": "감도 건드리지 말고 사격장 50m, 앉아쏴 초탄 1~5발 탄착군을 헤드 높이에 고정.",
       "practiceDrill": "게임 켜기 전 실내 사격장 50m 앉아쏴 5발 점사 3세트(총 5분) 워밍업",
-      "comfortLine": "에임은 제일 빨리 고쳐지는 병이야. 사격장 50m에서 22분이면 잡혀.",
+      "comfortLine": "에임은 제일 빨리 잡히는 핵심 개선 포인트야. 사격장 50m 루틴 예상 20분 안팎이면 달라져.",
       "focusTag": "샷 피지컬",
       "youtubeRef": {
         "videoId": "LkHHjpjKQbU",
         "startSec": 18,
-        "label": "실내 사격장 50m 초탄 반동 22분 교정 루틴"
+        "label": "실내 사격장 50m 초탄 반동 교정 루틴 (예상 20분 코스)"
       }
     }
   },
   "graduateCases": [
     {
-      "id": "CASE-JI",
-      "maskedNick": "지**",
+      "id": "VIRTUAL-CASE-A",
+      "isVirtual": true,
+      "caseKind": "virtual_playbook_sample",
+      "maskedNick": "가상 사례 A",
       "matchSyndromes": ["SYN-01", "SYN-02", "SYN-04"],
       "tierGroup": "mid",
-      "title": "지** 수강생 (동일 200판 기준 비교)",
-      "before": "플래티넘 · 평균 170딜 (교전 연쇄 기절 및 후반 인서클 지각 반복)",
-      "after": "마스터 달성 · 평균 350딜 (8개월 과정 완주)",
-      "honestNote": "평균 6개월에서 1년이 걸립니다. 절반은 수강생의 노력입니다."
+      "title": "[100% 가상 사례 A · 공개 기준집 기반] 주도권 · 구출 우선순위 개선 시뮬레이션",
+      "before": "가상 시작점: 플래티넘 중반 · 평균 170딜 (2~4페이즈 수축 지각 및 1선 기절 동반 기절 반복)",
+      "after": "예상 개선 목표: 다이아 ~ 마스터권 · 예상 260~300딜+ (공개 기준집 #001 · 25초 인서클 루틴 적용 기준)",
+      "honestNote": "※ 실제 개인 상담 기록이 아닌 공개 기준집 기반 100% 가상 사례입니다. 교정 기간·도달 수치는 개인별 연습량에 따른 예상치입니다."
     },
     {
-      "id": "CASE-CHA",
-      "maskedNick": "차**",
+      "id": "VIRTUAL-CASE-B",
+      "isVirtual": true,
+      "caseKind": "virtual_playbook_sample",
+      "maskedNick": "가상 사례 B",
       "matchSyndromes": ["SYN-06", "SYN-07"],
       "tierGroup": "low",
-      "title": "차** 수강생 (장기 체질 개선 사례)",
-      "before": "골드 · 평균 100딜대 (초반 무설계 핫드랍 및 초탄 반동 불안정)",
-      "after": "마스터 3,465 RP · 208딜 · 상위 10위 67% 달성 (10개월)",
-      "honestNote": "평균 6개월에서 1년이 걸립니다. 절반은 수강생의 노력입니다."
+      "title": "[100% 가상 사례 B · 공개 기준집 기반] 초반 낙하 설계 · 초탄 반동 개선 시뮬레이션",
+      "before": "가상 시작점: 골드 구간 · 평균 130딜 (초반 60초 광탈 다수 및 30~50m 초탄 들림 반복)",
+      "after": "예상 개선 목표: 플래티넘 ~ 다이아권 · 예상 200~230딜+ (차 스폰 우회 루틴 + 사격장 50m 점사 적용 기준)",
+      "honestNote": "※ 실제 개인 상담 기록이 아닌 공개 기준집 기반 100% 가상 사례입니다. 교정 기간·도달 수치는 개인별 연습량에 따른 예상치입니다."
     },
     {
-      "id": "CASE-JE",
-      "maskedNick": "제**",
+      "id": "VIRTUAL-CASE-C",
+      "isVirtual": true,
+      "caseKind": "virtual_playbook_sample",
+      "maskedNick": "가상 사례 C",
       "matchSyndromes": ["SYN-05", "SYN-03"],
       "tierGroup": "high",
-      "title": "제** 수강생 (중상위권 브레이크스루 사례)",
-      "before": "다이아 초입 · 300딜 전후 (마무리 강제권 및 후반 오더 정체)",
-      "after": "서바이버 4,500+ RP · 평균 500딜+ 달성 (4개월)",
-      "honestNote": "평균 6개월에서 1년이 걸립니다. 절반은 수강생의 노력입니다."
+      "title": "[100% 가상 사례 C · 공개 기준집 기반] 마무리 강제 · 후반 오더 개선 시뮬레이션",
+      "before": "가상 시작점: 크리스탈 ~ 다이아 초입 · 평균 235딜 (높은 딜량 대비 마무리 부족 및 후반 각 관리 정체)",
+      "after": "예상 개선 목표: 마스터 ~ 서바이버권 · 예상 330딜+ (투척물 강제 · TOP 3 진입로 정리 루틴 적용 기준)",
+      "honestNote": "※ 실제 개인 상담 기록이 아닌 공개 기준집 기반 100% 가상 사례입니다. 교정 기간·도달 수치는 개인별 연습량에 따른 예상치입니다."
     },
     {
-      "id": "CASE-SE",
-      "maskedNick": "세**",
+      "id": "VIRTUAL-CASE-D",
+      "isVirtual": true,
+      "caseKind": "virtual_playbook_sample",
+      "maskedNick": "가상 사례 D",
       "matchSyndromes": ["SYN-01", "SYN-03", "SYN-04"],
       "tierGroup": "mid",
-      "title": "세** 수강생 (포지션 · 팀 합 교정 사례)",
-      "before": "골드~플래티넘 · 평균 145딜 (1선 고립사 및 브리핑 단절)",
-      "after": "다이아~마스터 정착 · 평균 260딜+ (6개월)",
-      "honestNote": "평균 6개월에서 1년이 걸립니다. 절반은 수강생의 노력입니다."
+      "title": "[100% 가상 사례 D · 공개 기준집 기반] 포지션 간격 · 3초 브리핑 개선 시뮬레이션",
+      "before": "가상 시작점: 골드 ~ 플래티넘 · 평균 150딜 (본대 이격 고립 및 교전 초반 브리핑 지연)",
+      "after": "예상 개선 목표: 다이아 안정권 · 예상 240딜+ (50~70m 사선 유지 + 3초 내 견제/연막 원칙 적용 기준)",
+      "honestNote": "※ 실제 개인 상담 기록이 아닌 공개 기준집 기반 100% 가상 사례입니다. 교정 기간·도달 수치는 개인별 연습량에 따른 예상치입니다."
     }
   ],
   "cards": [
@@ -259,7 +268,7 @@
       "title": "연막을 아군 기절 발밑에만 쳐서 상대에게 좌표 제공",
       "expressionKey": "sat/11_think",
       "question": "기절한 팀원 살릴 때 연막탄을 정확히 어디에 던져?",
-      "context": "임상 문진: 연막 투척 위치(입구 차단 vs 기절점 발밑)",
+      "context": "피드백 질문: 연막 투척 위치(입구 차단 vs 기절점 발밑)",
       "choices": [
         { "key": "A", "label": "기절한 팀원 바로 발밑에 쳐서 안 보이게 가린다", "score_delta": { "SYN-02": 22 }, "expressionKey": "sat/04_tease", "reply": "기절 발밑 연막은 상대한테 '여기 수류탄 던져 주세요' 과녁 세워 주는 거야." },
         { "key": "B", "label": "적 시선과 진입 입구 쪽으로 앞 연막을 넓게 쳐서 시야를 끊는다", "score_delta": { "SYN-02": -16 }, "expressionKey": "sat/07_thumbs", "reply": "정확해. 연막은 내 발밑이 아니라 상대 시야 앞쪽 입구에 까는 거야." },
@@ -273,7 +282,7 @@
       "title": "체력 회복 전 무리한 재피킹으로 인한 2차 기절",
       "expressionKey": "sat/05_pout",
       "question": "살아난 직후나 피 30% 남았을 때 상대 발소리 들리면 어떻게 해?",
-      "context": "임상 문진: 교전 중 회복 vs 무리한 재피킹 우선순위",
+      "context": "피드백 질문: 교전 중 회복 vs 무리한 재피킹 우선순위",
       "choices": [
         { "key": "A", "label": "상대도 반피일 것 같아서 구급 안 감고 바로 다시 짼다", "score_delta": { "SYN-02": 20, "SYN-03": 12 }, "expressionKey": "sat/10_sigh", "reply": "체력 30으로 피킹하는 건 상대한테 공짜 킬 주는 거야. 구급 6초부터." },
         { "key": "B", "label": "팀원한테 '나 회복 6초, 앞 막아 줘' 콜하고 엄폐 뒤에서 구급부터 감는다", "score_delta": { "SYN-02": -14 }, "expressionKey": "rig5/nod_f", "reply": "그 콜 한 줄이 4인 생존을 갈라. 잘 알고 있네." },
@@ -301,7 +310,7 @@
       "title": "시야 정보 없는 차량 단독 돌격(벌집사)",
       "expressionKey": "sat/06_surprise",
       "question": "앞바위 적 한 명 반피 만들었을 때, 적 팀원 위치가 아직 2명만 보이면 어떡해?",
-      "context": "임상 문진: 잔여 적 사선 확인 전 단독 차량 돌격 습관",
+      "context": "피드백 질문: 잔여 적 사선 확인 전 단독 차량 돌격 습관",
       "choices": [
         { "key": "A", "label": "기회니까 혼자 차 타고 바로 바위 코앞까지 들이박는다", "score_delta": { "SYN-03": 28 }, "expressionKey": "sat/06_surprise", "reply": "잠깐, 스톱. 안 보이는 적 2명 사선 안 지우고 들어가면 도착하자마자 눕는다." },
         { "key": "B", "label": "안 보이는 2명 위치부터 본대와 확인하고 각을 좁힌다", "score_delta": { "SYN-03": -16, "SYN-05": -8 }, "expressionKey": "sat/07_thumbs", "reply": "딱 좋아. 4명 위치 찍히기 전엔 단독 돌격 금지." },
@@ -315,7 +324,7 @@
       "title": "엄폐물 퇴로 없는 능선 정점 노출 사격",
       "expressionKey": "sat/24_look",
       "question": "능선에서 쏠 때 기절하면 어디로 기어갈지 미리 정해 두고 쏴?",
-      "context": "임상 문진: 사격 전 기절 퇴로(커버 1초 거리) 확보 여부",
+      "context": "피드백 질문: 사격 전 기절 퇴로(커버 1초 거리) 확보 여부",
       "choices": [
         { "key": "A", "label": "적 보이면 일단 그 자리에서 멈춰서 쏜다", "score_delta": { "SYN-03": 24 }, "expressionKey": "sat/10_sigh", "reply": "엄폐물 없이 서서 쏘면 눕는 순간 확킬 확정이야. 바위 1초 거리부터." },
         { "key": "B", "label": "기절해도 바로 미끄러져 내려갈 능선 턱이나 바위 옆에서만 쏜다", "score_delta": { "SYN-03": -14 }, "expressionKey": "rig5/nod_f", "reply": "맞아, 퇴로 없는 샷은 도박이야. 실전에서도 그 버릇 유지하자." },
@@ -343,7 +352,7 @@
       "title": "교전 중 브리핑 침묵으로 인한 팀 합 붕괴",
       "expressionKey": "sat/25_listen",
       "question": "교전 중에 내가 적을 먼저 보거나 한 대 맞았을 때 마이크 입에서 제일 먼저 뭐가 나와?",
-      "context": "임상 문진: 교전 초반 3초 브리핑 습관(방위+인원+상태)",
+      "context": "피드백 질문: 교전 초반 3초 브리핑 습관(방위+인원+상태)",
       "choices": [
         { "key": "A", "label": "집중하느라 아무 말 없이 혼자 쏘다가 죽고 나서 말한다", "score_delta": { "SYN-04": 24, "SYN-03": 12 }, "expressionKey": "sat/05_pout", "reply": "죽고 나서 '여기 있어' 하면 이미 늦었어. 쏘기 직전 방위랑 나무 한 마디만." },
         { "key": "B", "label": "'저기! 저기!'라고만 외친다", "score_delta": { "SYN-04": 16 }, "expressionKey": "sat/04_tease", "reply": "'저기'는 지도 어디에도 없어. '북동 바위 2명' 세 단어면 충분해." },
@@ -357,7 +366,7 @@
       "title": "양각 위기에서 결단 지연으로 포위 전멸",
       "expressionKey": "sat/11_think",
       "question": "앞뒤 두 팀 사이에 껴서 양각 맞을 기미가 보이면 몇 초 안에 방향 정해?",
-      "context": "임상 문진: 양각 발생 시 한쪽 돌파 결단 속도",
+      "context": "피드백 질문: 양각 발생 시 한쪽 돌파 결단 속도",
       "choices": [
         { "key": "A", "label": "둘 다 무서워서 중앙 웅덩이에 가만히 버틴다", "score_delta": { "SYN-04": 26 }, "expressionKey": "sat/10_sigh", "reply": "양각 중앙에서 버티면 시간 갈수록 투척물만 쌓여. 약한 쪽 하나 뚫어야 살아." },
         { "key": "B", "label": "더 약하거나 인원 적은 한쪽을 5초 안에 찍고 4명이 같이 민다", "score_delta": { "SYN-04": -16, "SYN-05": -10 }, "expressionKey": "sat/07_thumbs", "reply": "정석이야. 양각은 버티는 게 아니라 한쪽을 지워서 푸는 거야." },
@@ -385,7 +394,7 @@
       "title": "투척물 미활용으로 엄폐 적 강제 이동 실패",
       "expressionKey": "sat/24_look",
       "question": "교전 끝나고 죽었을 때 가방에 수류탄·화염병 몇 개 남긴 채 로비 간 적 많아?",
-      "context": "임상 문진: 마무리 국면 투척물 소모 및 엄폐 제거 설계",
+      "context": "피드백 질문: 마무리 국면 투척물 소모 및 엄폐 제거 설계",
       "choices": [
         { "key": "A", "label": "아끼다가 3~4개 그대로 들고 죽는 판이 많다", "score_delta": { "SYN-05": 26 }, "expressionKey": "sat/04_tease", "reply": "가방에 수류탄 4개 넣고 죽으면 상대한테 보급품 배달한 거야." },
         { "key": "B", "label": "상대 바위 뒤에 박히면 화염병이나 쿠킹 폭으로 무조건 빼낸다", "score_delta": { "SYN-05": -16 }, "expressionKey": "sat/07_thumbs", "reply": "좋아, 투척물은 킬 따는 게 아니라 상대를 엄폐에서 꺼내는 도구야." },
@@ -399,7 +408,7 @@
       "title": "후반 TOP 3 구도에서 수동적 관망으로 주도권 상실",
       "expressionKey": "sat/11_think",
       "question": "후반 TOP 3에서 4인 풀스쿼드 팀과 2인 잔당 팀이 같이 남아 있으면 누굴 먼저 정리해?",
-      "context": "임상 문진: 후반 치킨 결정전 강제권(우선 타격 대상) 판단",
+      "context": "피드백 질문: 후반 치킨 결정전 강제권(우선 타격 대상) 판단",
       "choices": [
         { "key": "A", "label": "두 팀이 싸울 때까지 풀숲에 엎드려 끝까지 숨는다", "score_delta": { "SYN-05": 24, "SYN-04": 12 }, "expressionKey": "sat/10_sigh", "reply": "엎드려 있으면 외곽 2인이 공짜로 붙어서 폭 던지고 우리 주전부터 잘라." },
         { "key": "B", "label": "자기장에 쫓기는 2인 잔당 진입로부터 지우고 4대4 정면 구도를 만든다", "score_delta": { "SYN-05": -18 }, "expressionKey": "sat/12_clap", "reply": "정확해. 뒤통수 변수부터 지우는 게 치킨 확률 80% 오더야." },
@@ -427,7 +436,7 @@
       "title": "초반 1층 클리어 없는 무장 미비 시가전 난입",
       "expressionKey": "sat/04_tease",
       "question": "초반 랜드마크에 적 1팀이랑 겹쳤어. SMG 한 자루랑 조끼 1렙만 주웠을 때 어떻게 해?",
-      "context": "임상 문진: 초반 시가전 무장 기준 및 합류 원칙",
+      "context": "피드백 질문: 초반 시가전 무장 기준 및 합류 원칙",
       "choices": [
         { "key": "A", "label": "권총이나 SMG 들고 혼자 적 건물 2층으로 바로 뛰어 올라간다", "score_delta": { "SYN-06": 26, "SYN-03": 14 }, "expressionKey": "sat/03_laugh", "reply": "샷건 기다리는 계단에 맨몸으로 뛰어 올라가는 건 로비 직행 티켓이야." },
         { "key": "B", "label": "팀원 2명 이상 붙는 건물로 합류해 1층부터 투척물로 밀거나 차 타고 뺀다", "score_delta": { "SYN-06": -16 }, "expressionKey": "sat/07_thumbs", "reply": "맞아, 초반엔 혼자 영웅전 하지 말고 팀 합류 + 차 확보가 1순위야." },
@@ -441,7 +450,7 @@
       "title": "비행기 동선 대비 RP 관리 없는 도박 랜드마크 고정",
       "expressionKey": "sat/11_think",
       "question": "경쟁전 점수 올릴 때 랜드마크 고르는 기준이 뭐야?",
-      "context": "임상 문진: 경쟁전 RP 안정성을 위한 랜드마크 설계",
+      "context": "피드백 질문: 경쟁전 RP 안정성을 위한 랜드마크 설계",
       "choices": [
         { "key": "A", "label": "매판 포친키·페카도 같은 핫드랍만 가서 초반 킬부터 노린다", "score_delta": { "SYN-06": 26 }, "expressionKey": "sat/04_tease", "reply": "그래서 RP 그래프가 톱니바퀴처럼 들쭉날쭉한 거야. 3판 벌고 2판 광탈." },
         { "key": "B", "label": "주 랜드마크 1곳과 겹칠 때 빠질 차 스폰 우회지 1곳을 고정해 둔다", "score_delta": { "SYN-06": -18 }, "expressionKey": "sat/07_thumbs", "reply": "완벽한 설계야. 차선 우회지가 있어야 기복이 사라져." },
@@ -458,9 +467,9 @@
       "context": "피지컬·세팅 문진: 실내 사격장 50m 초탄 탄착군 안정성",
       "showFreeNote": true,
       "choices": [
-        { "key": "A", "label": "어깨나 머리 위로 튀어서 다시 내리다 눕는다", "score_delta": { "SYN-07": 30 }, "expressionKey": "sat/24_look", "reply": "초탄 들림. 이건 재능이 아니라 손목 압력이랑 앉는 타이밍 20분이면 잡혀." },
+        { "key": "A", "label": "어깨나 머리 위로 튀어서 다시 내리다 눕는다", "score_delta": { "SYN-07": 30 }, "expressionKey": "sat/24_look", "reply": "초탄 들림. 이건 재능이 아니라 손목 압력이랑 앉는 타이밍 예상 20분 안팎이면 잡혀." },
         { "key": "B", "label": "서서 게걸음 치다가 좌우로 다 빗나간다", "score_delta": { "SYN-07": 22, "SYN-06": 8 }, "expressionKey": "sat/04_tease", "reply": "서서 연사하면 30m도 안 맞아. 멈춤, 앉기, 초탄 셋. 이 순서." },
-        { "key": "C", "label": "1대1은 이기는데 이기고 나서 제3자한테 죽는다", "score_delta": { "SYN-07": -14, "SYN-03": 14, "SYN-01": 10 }, "expressionKey": "sat/11_think", "reply": "아, 피지컬은 합격이네. 그럼 네 병은 에임이 아니라 포지션 쪽이야." }
+        { "key": "C", "label": "1대1은 이기는데 이기고 나서 제3자한테 죽는다", "score_delta": { "SYN-07": -14, "SYN-03": 14, "SYN-01": 10 }, "expressionKey": "sat/11_think", "reply": "아, 피지컬은 합격이네. 그럼 네 핵심 개선 포인트는 에임이 아니라 포지션 쪽이야." }
       ]
     },
     {

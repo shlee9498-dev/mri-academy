@@ -691,15 +691,15 @@ footer {
   <div class="topbar-inner">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">M</span>
-      <span>MRI ACADEMY · 유비서 AI 초진실</span>
+      <span>MRI ACADEMY · 유비서 AI 진단실</span>
       <span class="beta-pill">[비공개 베타 · 오너/클랜원 테스트용]</span>
       <span class="free-pill">100% 무료 진단</span>
     </div>
     <nav class="stepper" aria-label="진단 단계">
-      <button type="button" class="step-tab active" data-step="1"><span class="step-num">1</span>15초 스캔</button>
-      <button type="button" class="step-tab" data-step="2" disabled><span class="step-num">2</span>유비서 문진</button>
+      <button type="button" class="step-tab active" data-step="1"><span class="step-num">1</span>선행 스캔</button>
+      <button type="button" class="step-tab" data-step="2" disabled><span class="step-num">2</span>유비서 피드백</button>
       <button type="button" class="step-tab" data-step="3" disabled><span class="step-num">3</span>2D 전술 퀴즈</button>
-      <button type="button" class="step-tab" data-step="4" disabled><span class="step-num">4</span>종합 처방전</button>
+      <button type="button" class="step-tab" data-step="4" disabled><span class="step-num">4</span>종합 피드백</button>
     </nav>
   </div>
 </header>
@@ -712,9 +712,9 @@ footer {
     <div class="yubi-bubble">
       <div class="yubi-speaker">
         <span class="yubi-badge">유비서 · 꽃블라우스 정본</span>
-        <span class="yubi-tone" id="yubiStateLabel">대기 중 · 닉네임 적으면 15초 만에 고질병 세 개 짚어 줄게</span>
+        <span class="yubi-tone" id="yubiStateLabel">대기 중 · 닉네임 적으면 예상 15초 만에 핵심 개선 포인트 세 개 짚어 줄게</span>
       </div>
-      <p class="yubi-speech" id="yubiLine">왔네. 맨날 어디서 맞는지도 모르고 로비 사출당해서 답답했지? 닉네임만 적어 봐. 15초면 네 고질병 세 개 찍어 줄게.</p>
+      <p class="yubi-speech" id="yubiLine">왔네. 맨날 어디서 맞는지도 모르고 로비 사출당해서 답답했지? 닉네임만 적어 봐. 예상 15초면 네 핵심 개선 포인트 세 개 찍어 줄게.</p>
     </div>
   </section>
 
@@ -723,7 +723,7 @@ footer {
     <div class="grid-2">
       <div>
         <span class="eyebrow">Step 01 · Telemetry Pre-Scan</span>
-        <h1>내 배그 전적 · 텔레메트리<br>15초 무료 선행 스캔</h1>
+        <h1>내 배그 전적 · 텔레메트리<br>예상 15초 무료 선행 스캔</h1>
         <p style="margin-top:10px;color:var(--ink-body)">
           단순 KDA 숫자가 아니라 최근 시즌 전적과 매치 텔레메트리에서 <b>자기장 지각 · 연쇄 기절 · 고립 거리 · 딜 교환비</b>를 읽어 유비서가 1:1로 짚어 줍니다.
         </p>
@@ -788,7 +788,7 @@ footer {
 
     <div class="grid-2">
       <div>
-        <span class="eyebrow" id="turnEyebrow">Step 02 · Clinical Interview (1 / 3)</span>
+        <span class="eyebrow" id="turnEyebrow">Step 02 · Diagnostic Feedback (1 / 3)</span>
         <h2 id="turnTitle">질문을 불러오는 중입니다</h2>
         <p id="turnContext" style="margin-top:6px;font-size:13.5px;color:var(--ink-dim)"></p>
 
@@ -812,11 +812,11 @@ footer {
 
       <div class="syndrome-meter-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-          <h3 style="font-size:15.5px">실시간 이무리 7대 병명 의심도</h3>
+          <h3 style="font-size:15.5px">실시간 이무리 7대 핵심 개선 포인트 진단</h3>
           <span style="font-size:11.5px;color:var(--cyan);font-weight:700" id="turnEngineBadge">서버 계산 중</span>
         </div>
         <p style="font-size:12.5px;color:var(--ink-dim);margin-top:4px">
-          답변을 고를 때마다 텔레메트리 이상치와 대조해 핵심 고질병 순위가 갱신됩니다.
+          답변을 고를 때마다 텔레메트리 지표와 대조해 핵심 개선 포인트 순위가 갱신됩니다.
         </p>
         <div id="syndromeMeters" style="margin-top:12px"></div>
       </div>
@@ -862,11 +862,11 @@ footer {
   <section class="panel" id="step4" hidden>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px">
       <div>
-        <span class="eyebrow">Step 04 · MRI Clinical Prescription Report</span>
-        <h1 id="reportHeadline">종합 초진 리포트</h1>
+        <span class="eyebrow">Step 04 · MRI Diagnostic Feedback Report</span>
+        <h1 id="reportHeadline">종합 진단 · 피드백 리포트</h1>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" class="cta-ghost" id="downloadCardBtn">팩폭 처방전 PNG 저장</button>
+        <button type="button" class="cta-ghost" id="downloadCardBtn">팩폭 진단 카드 PNG 저장</button>
         <button type="button" class="cta-ghost" id="copyDiagCodeBtn">초진 코드 복사</button>
         <button type="button" class="cta-ghost" id="restartBtn">다른 닉네임 진단</button>
       </div>
@@ -905,29 +905,29 @@ footer {
       </div>
     </div>
 
-    <h2 style="margin-bottom:12px">내 핵심 고질병 TOP 3 &amp; 오늘 저녁 1-Step 처방</h2>
+    <h2 style="margin-bottom:12px">내 핵심 개선 포인트 TOP 3 &amp; 오늘 저녁 1-Step 피드백</h2>
     <div class="syndrome-cards" id="topSyndromeCards"></div>
 
     <div class="case-funnel-grid">
       <div class="syndrome-meter-box">
-        <span class="eyebrow">Matched Graduate Case</span>
-        <h3 style="font-size:18px;margin-top:2px">나와 비슷했던 과거 수강생 교정 사례</h3>
+        <span class="eyebrow">Virtual Playbook Sample (100% 가상 사례)</span>
+        <h3 style="font-size:18px;margin-top:2px">공개 기준집 기반 가상 개선 사례 (참고용)</h3>
         <div id="caseBody" style="margin-top:12px;display:grid;gap:8px"></div>
-        <p class="honest-note">평균 6개월에서 1년이 걸립니다. 절반은 수강생의 노력입니다. (공식 전적 확인 · 닉네임 비식별 보호)</p>
+        <p class="honest-note">※ 실제 개인 상담 사례가 아닌 MRI 공개 기준집(replay-criteria) 기반 100% 가상 시뮬레이션 사례입니다. 예상 도달 티어·딜량·소요 기간은 개인 연습량에 따라 달라집니다.</p>
       </div>
 
       <div class="syndrome-meter-box">
         <span class="eyebrow">Recommended Free Lecture</span>
-        <h3 style="font-size:18px;margin-top:2px">1순위 병명 무료 유튜브 복습 구간</h3>
+        <h3 style="font-size:18px;margin-top:2px">1순위 핵심 개선 포인트 무료 유튜브 복습 구간</h3>
         <div id="ytRecommendBox" style="margin-top:12px;display:grid;gap:10px"></div>
       </div>
     </div>
 
     <div style="background:var(--glass-2);border:1px solid var(--line-strong);border-radius:18px;padding:22px">
-      <span class="eyebrow">Next Step · Auto-Attached Preliminary Chart</span>
-      <h2>방금 만든 AI 초진 차트를 신청서에 자동 첨부하기</h2>
+      <span class="eyebrow">Next Step · Auto-Attached Diagnostic Summary</span>
+      <h2>방금 만든 AI 진단 요약을 신청서에 자동 첨부하기</h2>
       <p style="font-size:14px;color:var(--ink-dim);margin-top:4px">
-        아래 버튼으로 신청 페이지(<code>apply.html</code>)에 들어가면 초진 코드와 병명 TOP 3 요약이 자동으로 붙어 사전 설명 없이 본 교정으로 들어갑니다.
+        아래 버튼으로 신청 페이지(<code>apply.html</code>)에 들어가면 진단 코드와 핵심 개선 포인트 TOP 3 요약이 자동으로 붙어 사전 설명 시간을 예상 기준 크게 줄이고 본 피드백으로 들어갑니다.
       </p>
       <div class="track-cards" id="funnelCards"></div>
     </div>
@@ -955,11 +955,11 @@ footer {
     : "https://mri-academy-production.up.railway.app";
 
   var SYN_META = {
-    "SYN-01": { axis: "주도권", name: "자기장 지각생" },
-    "SYN-02": { axis: "우선순위", name: "착한 구급대원병" },
+    "SYN-01": { axis: "주도권", name: "자기장 지각 패턴" },
+    "SYN-02": { axis: "우선순위", name: "1선 기절 즉시 구출" },
     "SYN-03": { axis: "포지션", name: "나홀로 1선 급발진" },
-    "SYN-04": { axis: "우선순위", name: "교전 콜 10초 얼음" },
-    "SYN-05": { axis: "강제", name: "양념 딜러 증후군" },
+    "SYN-04": { axis: "우선순위", name: "교전 콜 10초 정지" },
+    "SYN-05": { axis: "강제", name: "마무리 강제 부족" },
     "SYN-06": { axis: "주도권", name: "무설계 핫드랍" },
     "SYN-07": { axis: "피지컬", name: "초탄 3발 들림" }
   };
@@ -1084,7 +1084,7 @@ footer {
   }
 
   setYubi("sat/01_idle", "대기 중 · 비공개 베타 실전 API 연결됨",
-    "왔네. 맨날 어디서 맞는지도 모르고 로비 사출당해서 답답했지? 닉네임만 적어 봐. 15초면 네 고질병 세 개 찍어 줄게.");
+    "왔네. 맨날 어디서 맞는지도 모르고 로비 사출당해서 답답했지? 닉네임만 적어 봐. 예상 15초면 네 핵심 개선 포인트 세 개 찍어 줄게.");
 
   function goToStep(n) {
     state.step = n;
@@ -1187,7 +1187,7 @@ footer {
       state.diagToken = null;
       state.report = null;
 
-      setYubi(data.expressionKey || "sat/24_look", "스캔 완료 · 1:1 문진 시작", data.greeting || "기록 확인 끝. 바로 물어볼게.");
+      setYubi(data.expressionKey || "sat/24_look", "스캔 완료 · 1:1 진단 시작", data.greeting || "기록 확인 끝. 바로 물어볼게.");
       setTimeout(function () {
         renderStep2();
         goToStep(2);
@@ -1241,7 +1241,7 @@ footer {
 
     var cur = state.currentTurn;
     if (!cur) return;
-    document.getElementById("turnEyebrow").textContent = "Step 02 · Clinical Interview (" + (cur.turnIndex + 1) + " / " + state.totalTurns + ")";
+    document.getElementById("turnEyebrow").textContent = "Step 02 · Diagnostic Feedback (" + (cur.turnIndex + 1) + " / " + state.totalTurns + ")";
     document.getElementById("turnTitle").textContent = cur.question;
     document.getElementById("turnContext").textContent = cur.context || "";
     document.getElementById("freeNoteWrap").hidden = !cur.showFreeNote;
@@ -1306,9 +1306,9 @@ footer {
       }
 
       document.getElementById("turnEngineBadge").textContent = data.engine === "gemini_2_5_flash"
-        ? "Gemini 2.5 Flash 응답"
-        : "임상 규칙 엔진 응답";
-      setYubi(data.expressionKey || "sat/24_look", "문진 " + (state.currentTurn.turnIndex + 1) + "/" + state.totalTurns + " 리액션", data.reaction);
+        ? "Gemini 2.5 Flash 피드백"
+        : "진단 규칙 엔진 피드백";
+      setYubi(data.expressionKey || "sat/24_look", "피드백 " + (state.currentTurn.turnIndex + 1) + "/" + state.totalTurns + " 리액션", data.reaction);
 
       var rb = document.getElementById("turnReactionBox");
       rb.className = "feedback-card good";
@@ -1320,7 +1320,7 @@ footer {
       nextBtn.disabled = false;
       nextBtn.textContent = state.readyForQuiz ? "2D 실전 전술 퀴즈로 이동 ›" : "다음 질문 ›";
     } catch (err) {
-      showErr("turnError", err.message || "문진 요청에 실패했어요.");
+      showErr("turnError", err.message || "피드백 요청에 실패했어요.");
     } finally {
       state.busy = false;
       btns.forEach(function (b) { b.disabled = false; });
@@ -1473,7 +1473,7 @@ footer {
 
     var nextBtn = document.getElementById("quizNextBtn");
     nextBtn.disabled = !picked;
-    nextBtn.textContent = (state.quizIdx === state.quizzes.length - 1) ? "종합 처방전 발급 ›" : "다음 전술 시나리오 ›";
+    nextBtn.textContent = (state.quizIdx === state.quizzes.length - 1) ? "종합 진단 리포트 발급 ›" : "다음 전술 시나리오 ›";
   }
 
   document.getElementById("quizBackBtn").addEventListener("click", function () {
@@ -1491,7 +1491,7 @@ footer {
     state.busy = true;
     var btn = document.getElementById("quizNextBtn");
     btn.disabled = true;
-    btn.textContent = "처방전 생성 중…";
+    btn.textContent = "진단 리포트 생성 중…";
     showErr("quizError", "");
 
     try {
@@ -1506,7 +1506,7 @@ footer {
       });
       var data = await res.json().catch(function () { return {}; });
       if (!res.ok || !data.ok || !data.report) {
-        throw new Error(data.message || "처방전 발급에 실패했어요.");
+        throw new Error(data.message || "진단 리포트 발급에 실패했어요.");
       }
       state.diagToken = data.diagToken;
       state.applyUrl = data.applyUrl || ("apply.html?diag=" + encodeURIComponent(data.diagToken));
@@ -1514,9 +1514,9 @@ footer {
       renderStep4();
       goToStep(4);
     } catch (err) {
-      showErr("quizError", err.message || "처방전 생성 중 오류가 났어요.");
+      showErr("quizError", err.message || "진단 리포트 생성 중 오류가 났어요.");
       btn.disabled = false;
-      btn.textContent = "종합 처방전 발급 ›";
+      btn.textContent = "종합 진단 리포트 발급 ›";
     } finally {
       state.busy = false;
     }
@@ -1563,7 +1563,7 @@ footer {
       "초진 완료 · 코드 " + state.diagToken,
       rep.yubiClosing ? rep.yubiClosing.summary : "오늘 저녁 수칙 하나만 지켜 보고 다음 주에 다시 와.");
 
-    document.getElementById("reportHeadline").textContent = p.pubgName + " 님의 유비서 AI 초진 처방전";
+    document.getElementById("reportHeadline").textContent = p.pubgName + " 님의 유비서 AI 종합 피드백 리포트";
     document.getElementById("reportMetaLine").textContent = String(p.shard || "steam").toUpperCase() + " · " + p.tier + " (" + p.avgDmg + "딜) · 초진 코드 " + state.diagToken;
     document.getElementById("quizAccuracyPill").textContent = "2D 전술 퀴즈 " + rep.quizSummary.correct + " / " + rep.quizSummary.total + " 정답";
     document.getElementById("reportGrade").textContent = rep.grade;
@@ -1578,11 +1578,11 @@ footer {
 
     document.getElementById("topSyndromeCards").innerHTML = top3.map(function (syn, idx) {
       return '<article class="syn-card ' + (idx === 0 ? "rank1" : "") + '">'
-        + '<span class="syn-tag">병명 ' + (idx + 1) + '순위 · ' + esc(syn.axis) + ' 축 (' + esc(syn.code) + ')</span>'
+        + '<span class="syn-tag">핵심 개선 포인트 ' + (idx + 1) + '순위 · ' + esc(syn.axis) + ' 축 (' + esc(syn.code) + ')</span>'
         + '<h3>' + esc(syn.name) + '</h3>'
         + '<p style="font-size:13px;color:var(--ink-dim)">' + esc(syn.evidence) + '</p>'
-        + '<p style="font-size:13.5px;color:var(--yubi)">유비서 팩폭: “' + esc(syn.roast) + '”</p>'
-        + '<div class="rx-box"><b>오늘 저녁 1-Step 처방:</b><br>' + esc(syn.prescription) + '</div>'
+        + '<p style="font-size:13.5px;color:var(--yubi)">유비서 피드백: “' + esc(syn.roast) + '”</p>'
+        + '<div class="rx-box"><b>오늘 저녁 1-Step 피드백:</b><br>' + esc(syn.prescription) + '</div>'
         + '<p style="font-size:12.5px;color:var(--ok)">연습 미션: ' + esc(syn.practiceDrill) + '</p>'
         + '</article>';
     }).join("");
@@ -1591,15 +1591,15 @@ footer {
     document.getElementById("caseBody").innerHTML = gc ? (
       '<div style="background:rgba(255,255,255,0.04);padding:13px 15px;border-radius:12px">'
       + '<strong style="color:var(--gold);display:block;font-size:14px">' + esc(gc.title) + '</strong>'
-      + '<div style="margin-top:6px;font-size:14px"><b>수강 전:</b> ' + esc(gc.before) + '</div>'
-      + '<div style="margin-top:4px;font-size:14.5px;color:var(--ok);font-weight:700"><b>수강 후:</b> ' + esc(gc.after) + '</div>'
+      + '<div style="margin-top:6px;font-size:14px"><b>가상 시작점:</b> ' + esc(gc.before) + '</div>'
+      + '<div style="margin-top:4px;font-size:14.5px;color:var(--ok);font-weight:700"><b>예상 개선 목표:</b> ' + esc(gc.after) + '</div>'
       + '</div>'
     ) : "";
 
     var yt = rep.primaryPrescription && rep.primaryPrescription.youtubeRef;
     document.getElementById("ytRecommendBox").innerHTML = yt ? (
       '<div style="background:rgba(255,255,255,0.04);padding:14px 16px;border-radius:12px;border:1px solid var(--line)">'
-      + '<span style="font-size:12px;color:var(--cyan);font-weight:700">1순위 병명(' + esc(rep.primaryPrescription.syndromeCode) + ') 복습 강의</span>'
+      + '<span style="font-size:12px;color:var(--cyan);font-weight:700">1순위 핵심 개선 포인트(' + esc(rep.primaryPrescription.syndromeCode) + ') 복습 강의</span>'
       + '<strong style="display:block;color:var(--ink);font-size:16px;margin-top:4px">' + esc(yt.label) + '</strong>'
       + '<p style="font-size:13.5px;color:var(--ink-dim);margin-top:4px">권장 구간: <code>' + Math.floor(yt.startSec / 60) + '분 ' + (yt.startSec % 60) + '초</code>부터</p>'
       + '<div style="margin-top:10px">'
@@ -1691,7 +1691,7 @@ footer {
 
     ctx.fillStyle = "#f5c518";
     ctx.font = "bold 28px sans-serif";
-    ctx.fillText("MRI ACADEMY · 유비서 AI 초진 처방전 (100% FREE)", 76, 106);
+    ctx.fillText("MRI ACADEMY · 유비서 AI 피드백 리포트 (100% FREE)", 76, 106);
 
     ctx.fillStyle = "#f4f5f8";
     ctx.font = "bold 52px sans-serif";
@@ -1709,7 +1709,7 @@ footer {
       ctx.fillRect(76, y, 8, 180);
 
       ctx.font = "bold 24px sans-serif";
-      ctx.fillText("병명 " + (i + 1) + "순위 [" + syn.axis + " · " + syn.code + "]", 106, y + 44);
+      ctx.fillText("핵심 개선 포인트 " + (i + 1) + "순위 [" + syn.axis + " · " + syn.code + "]", 106, y + 44);
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 31px sans-serif";
       ctx.fillText(syn.name, 106, y + 88);
@@ -1720,7 +1720,7 @@ footer {
 
     ctx.fillStyle = "#e2e8f0";
     ctx.font = "bold 26px sans-serif";
-    ctx.fillText("내 배그 고질병 15초 무료 스캔 → https://mriacademy.gg", 76, 956);
+    ctx.fillText("내 배그 핵심 개선 포인트 예상 15초 무료 진단 → https://mriacademy.gg", 76, 956);
     ctx.fillStyle = "#64748b";
     ctx.font = "500 19px sans-serif";
     ctx.fillText("© KRAFTON, Inc. Not affiliated with or endorsed by KRAFTON, Inc.", 76, 994);
