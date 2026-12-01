@@ -271,20 +271,49 @@ test("Turn 엔진: Gemini 2.5 Flash JSON 응답 채택 및 장애/금지어 시 
   assert.equal(t2.body.readyForQuiz, true);
 });
 
-// ── ② 10 RPM Rate-limit 보호 & 30분 캐시 히트 테스트 ──
-test("10 RPM 보호: 동일 닉네임 30분 캐시(API 0회) + 분당 최대 6콜 초과 시 429 대기 안내", async (t) => {
-  const s = await boot({ maxRpm: 6 });
+// ── ② 10 RPM Rate-limit 보호 & 30분 캐시 히트 · 순차 호출 · __proto__ 방어 테스트 ──
+test("10 RPM 보호: findPlayer→computeBPI 순차 호출 + 30분 캐시(API 0회) + 분당 최대 2스캔(≤6 RPM) 초과 시 429", async (t) => {
+  const order = [];
+  const s = await boot({
+    maxRpm: 6,
+    findPlayer: async (shard, name) => {
+      order.push("findPlayer:start:" + name);
+      await new Promise((r) => setTimeout(r, 10));
+      order.push("findPlayer:end:" + name);
+      s.calls.findPlayer++;
+      return {
+        id: "account.fake-mri-a",
+        attributes: { name },
+        relationships: { matches: { data: [{ id: MID1 }] } },
+      };
+    },
+    computeBPI: async (shard, name) => {
+      order.push("computeBPI:start:" + name);
+      s.calls.computeBPI++;
+      return {
+        nickname: name,
+        accountId: "account.fake-mri-a",
+        platform: shard,
+        rankedTier: "Platinum IV",
+        ranked: { currentRankPoint: 2480, roundsPlayed: 64, kda: 1.45, avgDamage: 184 },
+        sample: { roundsPlayed: 20, kills: 26, avgDamage: 210 },
+        basis: { avgDamage: 184, damageSource: "ranked", rankedRounds: 64 },
+      };
+    },
+  });
   t.after(() => s.srv.close());
 
-  // 1회차 실전 스캔 (외부 PUBG API 호출 + 텔레메트리 파싱 + 상대 닉네임 비노출)
+  // 1회차 실전 스캔 (비용 3콜: 3/6 사용 + findPlayer 완료 후 computeBPI 순차 호출 + 상대 닉네임 비노출)
   const r1 = await postJson(s.base, "/api/yubi/scan", { pubgName: "MRI_A", shard: "steam" });
   assert.equal(r1.status, 200);
   assert.equal(r1.body.cached, false);
   assert.equal(s.calls.computeBPI, 1);
+  assert.equal(s.calls.findPlayer, 1);
   assert.equal(s.calls.fetchTele, 1);
+  assert.deepEqual(order.slice(0, 3), ["findPlayer:start:MRI_A", "findPlayer:end:MRI_A", "computeBPI:start:MRI_A"]);
   assert.ok(!JSON.stringify(r1.body).includes("SECRET_ENEMY_NICK"), "상대 닉네임 비식별 보장");
 
-  // 2회차 동일 닉네임(대소문자 무관) → 30분 캐시 적중, 외부 API 추가 호출 0회!
+  // 2회차 동일 닉네임(대소문자 무관) → 30분 캐시 적중, 외부 API·토큰 추가 소모 0회!
   const r2 = await postJson(s.base, "/api/yubi/scan", { pubgName: "mri_a", shard: "steam" });
   assert.equal(r2.status, 200);
   assert.equal(r2.body.cached, true);
@@ -292,33 +321,47 @@ test("10 RPM 보호: 동일 닉네임 30분 캐시(API 0회) + 분당 최대 6�
   assert.equal(s.calls.findPlayer, 1);
   assert.equal(s.api.stat.scanCacheHits, 1);
 
-  // 신규 닉네임 5명 추가 → 총 6콜까지 허용
-  for (let i = 2; i <= 6; i++) {
-    const r = await postJson(s.base, "/api/yubi/scan", { pubgName: `Player_${i}`, shard: "steam" });
-    assert.equal(r.status, 200, `Player_${i} should succeed`);
-  }
-  assert.equal(s.calls.computeBPI, 6);
+  // 2번째 신규 닉네임 → 누적 6콜(2스캔 × 3콜)까지 허용
+  const r3 = await postJson(s.base, "/api/yubi/scan", { pubgName: "Player_2", shard: "steam" });
+  assert.equal(r3.status, 200);
+  assert.equal(s.calls.computeBPI, 2);
+  assert.equal(s.api.stat.pubgCalls, 6);
 
-  // 7번째 신규 닉네임 → 분당 6콜 한도 초과 → 429 + Retry-After + PUBG API 추가 호출 0회!
-  const blocked = await postJson(s.base, "/api/yubi/scan", { pubgName: "Player_7", shard: "steam" });
+  // 3번째 신규 닉네임 → 6콜 한도 초과(6+3 > 6) → 429 + Retry-After + PUBG API 추가 호출 0회!
+  const blocked = await postJson(s.base, "/api/yubi/scan", { pubgName: "Player_3", shard: "steam" });
   assert.equal(blocked.status, 429);
   assert.equal(blocked.body.error, "rate_limit_busy");
   assert.ok(blocked.body.retryAfterSec >= 1);
   assert.ok(blocked.headers.get("retry-after"));
-  assert.equal(s.calls.computeBPI, 6);
+  assert.equal(s.calls.computeBPI, 2);
 
-  // 61초 경과 → 토큰 버킷 회복 → Player_7 통과
+  // 61초 경과 → 토큰 버킷 회복 → Player_3 통과
   s.tick(61_000);
-  const afterWait = await postJson(s.base, "/api/yubi/scan", { pubgName: "Player_7", shard: "steam" });
+  const afterWait = await postJson(s.base, "/api/yubi/scan", { pubgName: "Player_3", shard: "steam" });
   assert.equal(afterWait.status, 200);
-  assert.equal(s.calls.computeBPI, 7);
+  assert.equal(s.calls.computeBPI, 3);
 
   // 31분 경과 → MRI_A 캐시 만료 → 재조회 발생
   s.tick(31 * 60_000);
   const expired = await postJson(s.base, "/api/yubi/scan", { pubgName: "MRI_A", shard: "steam" });
   assert.equal(expired.status, 200);
   assert.equal(expired.body.cached, false);
-  assert.equal(s.calls.computeBPI, 8);
+  assert.equal(s.calls.computeBPI, 4);
+});
+
+// ── ②-b 프로토타입 키(__proto__ / constructor / toString) 502 차단 회귀 테스트 ──
+test("Demo preset 보안 회귀: __proto__ / constructor / toString 입력 시 502 없이 rookie 안전 폴백", async (t) => {
+  const s = await boot();
+  t.after(() => s.srv.close());
+
+  for (const badPreset of ["__proto__", "constructor", "toString", "valueOf", "hasOwnProperty"]) {
+    const r = await postJson(s.base, "/api/yubi/scan", { demo: true, preset: badPreset, shard: "steam" });
+    assert.equal(r.status, 200, `preset=${badPreset} must return 200`);
+    assert.equal(r.body.ok, true);
+    assert.equal(r.body.demo, true);
+    assert.equal(r.body.player.pubgName, "GmI_Rookie44");
+    assert.equal(r.body.player.tier, "Platinum IV");
+  }
 });
 
 // ── ③ 시드 30건 무중단 교체 · 비공개 제약 · 기존 파일 회귀 테스트 ──

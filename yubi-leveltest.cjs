@@ -21,7 +21,8 @@ const SHARDS = new Set(["steam", "kakao"]);
 const NAME_RE = /^[A-Za-z0-9_-]{2,32}$/;
 const DIAG_TOKEN_RE = /^YUBI_[A-Z0-9]{6,20}$/;
 const DEFAULT_SCAN_CACHE_TTL_MS = 30 * 60_000;   // 동일 닉네임 30분 캐시
-const DEFAULT_MAX_RPM = 6;                       // 10 RPM 키 보호: 유비서 전용 분당 최대 6콜
+const DEFAULT_MAX_RPM = 6;                       // 10 RPM 키 보호: 유비서 전용 분당 최대 6콜(킬내기·등록계 4 RPM 여유 확보)
+const CALLS_PER_REAL_SCAN = 3;                   // 실전 스캔 1회당 PUBG RPM 차감 실호출 비용(players 1 + ranked 1 + season 1 → 분당 최대 2스캔 = 6콜)
 const DEFAULT_DIAG_TTL_MS = 24 * 3600_000;       // 초진 차트 메모리 TTL 24시간
 const DEFAULT_SESSION_TTL_MS = 2 * 3600_000;     // 진행 중 세션 메모리 TTL 2시간
 const TELEMETRY_TIMEOUT_MS = 6_000;
@@ -634,14 +635,14 @@ function mountYubiLevelTest(app, deps = {}) {
   const now = deps.now || Date.now;
   const hasPubgKey = deps.hasPubgKey || (() => !!process.env.PUBG_API_KEY);
   const getGeminiKey = () => (deps.geminiApiKey !== undefined ? deps.geminiApiKey : process.env.GEMINI_API_KEY || "");
-  const maxRpm = Math.min(8, Math.max(1, Number(deps.maxRpm ?? process.env.YUBI_MAX_RPM ?? DEFAULT_MAX_RPM)));
+  const maxRpm = Math.min(8, Math.max(CALLS_PER_REAL_SCAN, Number(deps.maxRpm ?? process.env.YUBI_MAX_RPM ?? DEFAULT_MAX_RPM)));
   const scanCacheTtlMs = Number(deps.scanCacheTtlMs ?? DEFAULT_SCAN_CACHE_TTL_MS);
 
   const scanCache = createLru(300);      // `${shard}:${lowerName}` → { at, data }
   const sessions = createLru(600);       // sessionId → session state
   const diagStore = createLru(1000);     // diagToken → { at, diagToken, report, applyMemoSummary }
   const inflight = new Map();
-  const bucketTimestamps = [];           // 최근 60초 PUBG 외부 스캔 호출 타임스탬프
+  const bucketTimestamps = [];           // 최근 60초 PUBG API 호출 비용 타임스탬프(1콜당 1슬롯, 스캔당 CALLS_PER_REAL_SCAN=3슬롯)
 
   const stat = {
     scansReal: 0,
@@ -654,17 +655,19 @@ function mountYubiLevelTest(app, deps = {}) {
     reportsIssued: 0,
   };
 
-  function consumeRateToken() {
+  function consumeRateToken(cost = CALLS_PER_REAL_SCAN) {
     const t = now();
     while (bucketTimestamps.length && t - bucketTimestamps[0] >= 60_000) {
       bucketTimestamps.shift();
     }
-    if (bucketTimestamps.length >= maxRpm) {
+    if (bucketTimestamps.length + cost > maxRpm) {
       stat.rateLimited++;
-      const retryAfterSec = Math.max(1, Math.ceil((60_000 - (t - bucketTimestamps[0])) / 1000));
+      const needFree = (bucketTimestamps.length + cost) - maxRpm;
+      const pivotTs = bucketTimestamps[Math.min(bucketTimestamps.length - 1, Math.max(0, needFree - 1))] ?? t;
+      const retryAfterSec = Math.max(1, Math.ceil((60_000 - (t - pivotTs)) / 1000));
       return { ok: false, retryAfterSec };
     }
-    bucketTimestamps.push(t);
+    for (let i = 0; i < cost; i++) bucketTimestamps.push(t);
     return { ok: true, remaining: maxRpm - bucketTimestamps.length };
   }
 
@@ -691,7 +694,7 @@ function mountYubiLevelTest(app, deps = {}) {
         e.code = "pubg_key_missing";
         throw e;
       }
-      const token = consumeRateToken();
+      const token = consumeRateToken(CALLS_PER_REAL_SCAN);
       if (!token.ok) {
         const e = new Error("rate_limit_busy");
         e.status = 429;
@@ -700,12 +703,10 @@ function mountYubiLevelTest(app, deps = {}) {
         throw e;
       }
 
-      stat.pubgCalls++;
-      // 기존 server.js computeBPI + findPlayer 재사용
-      const [bpi, playerObj] = await Promise.all([
-        deps.computeBPI(shard, pubgName, false),
-        deps.findPlayer ? deps.findPlayer(shard, pubgName) : Promise.resolve(null),
-      ]);
+      stat.pubgCalls += CALLS_PER_REAL_SCAN;
+      // findPlayer를 먼저 await해 1시간 pubgGet 캐시를 워밍업한 뒤 computeBPI를 순차 호출(콜드캐시 중복 /players 호출 차단)
+      const playerObj = deps.findPlayer ? await deps.findPlayer(shard, pubgName) : null;
+      const bpi = await deps.computeBPI(shard, pubgName, false);
 
       const resolvedName = (bpi && bpi.nickname) || (playerObj && playerObj.attributes && playerObj.attributes.name) || pubgName;
       const accountId = (bpi && bpi.accountId) || (playerObj && playerObj.id) || "";
@@ -927,7 +928,9 @@ function mountYubiLevelTest(app, deps = {}) {
       if (demo) {
         stat.scansDemo++;
         const presetKey = String(b.preset || "rookie").trim().toLowerCase();
-        const persona = seeds.demoPersonas[presetKey] || seeds.demoPersonas.rookie;
+        const persona = Object.prototype.hasOwnProperty.call(seeds.demoPersonas, presetKey)
+          ? seeds.demoPersonas[presetKey]
+          : seeds.demoPersonas.rookie;
         const customName = String(b.pubgName || "").trim();
         const pubgName = NAME_RE.test(customName) ? customName : persona.pubgName;
         const player = {
@@ -1251,6 +1254,7 @@ Object.assign(module.exports, {
   buildFinalReport,
   formatApplyMemo,
   DEFAULT_MAX_RPM,
+  CALLS_PER_REAL_SCAN,
   DEFAULT_SCAN_CACHE_TTL_MS,
   RADAR_LABELS,
 });
