@@ -111,6 +111,13 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
 .radios label,.checks label{background:#fff;border-color:#CDBFAE}
 .sec,.pii-note{border-radius:16px}
 .submit{border-radius:999px}
+.krafton-footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:12px;line-height:1.6;color:var(--ink-dim)}
+.yubi-diag-box{margin-bottom:16px;padding:15px 17px;border-radius:16px;background:#fff;border:1.5px solid var(--gold);box-shadow:0 4px 14px rgba(194,97,28,.08)}
+.yubi-diag-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.yubi-diag-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(194,97,28,.12);color:var(--gold);font-size:12px;font-weight:800}
+.yubi-diag-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--ink-dim);font-weight:700}
+.yubi-diag-summary{font-size:13.5px;color:var(--ink);line-height:1.55}
+.yubi-diag-meta{margin-top:4px;font-size:12.5px;color:var(--ink-dim)}
 </style>
 <script src="https://js.tosspayments.com/v2/standard"></script>
 <script id="apply-intake">
@@ -202,6 +209,16 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <div class="kick">Level Test</div>
     <h1>레벨 테스트 신청</h1>
     <p class="sub">문항은 모두 고르기 위주라 1분이면 끝나요. 레벨 테스트(20,000원 단품) 또는 정규 레슨 바로 시작 중 골라 신청해요</p>
+  </div>
+
+  <!-- 유비서 AI 초진 차트 자동 첨부 배지 (?diag=YUBI_xxx 진입 시에만 표시 · 일반 진입 시 숨김) -->
+  <div class="yubi-diag-box" id="yubiDiagBox" hidden aria-live="polite">
+    <div class="yubi-diag-head">
+      <span class="yubi-diag-badge">유비서 AI 초진 차트 자동 첨부됨</span>
+      <span class="yubi-diag-code" id="yubiDiagCode"></span>
+    </div>
+    <p class="yubi-diag-summary" id="yubiDiagSummary"></p>
+    <p class="yubi-diag-meta" id="yubiDiagMeta">신청 시 담당 트레이너 상담 메모에 초진 요약이 함께 전달돼요</p>
   </div>
 
   <form id="form" novalidate>
@@ -462,6 +479,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
   </div>
 
   <div style="text-align:center"><a class="back" href="index.html">← MRI ACADEMY 홈으로</a></div>
+  <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
 </div>
 
 <script>
@@ -523,6 +541,54 @@ function applyDiscount(base){
     const el = document.getElementById(k);
     if (el) el.value = v || "";
   });
+})();
+
+// ===== 유비서 AI 초진 차트 자동 첨부 (?diag=YUBI_xxx · 일반 진입 시 무동작) =====
+let attachedYubiDiag = null;
+(async function loadYubiDiag(){
+  const qs = new URLSearchParams(location.search);
+  const rawToken = String(qs.get("diag") || "").trim().toUpperCase();
+  if (!/^YUBI_[A-Z0-9]{6,20}$/.test(rawToken)) return;
+  try {
+    const r = await fetch(`${API_BASE}/api/yubi/diag/${encodeURIComponent(rawToken)}`);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.ok || !d.report) return;
+    const rep = d.report;
+    const topNames = (rep.top3 || []).map((t) => `${t.code} ${t.shortName}`).join(" · ");
+    attachedYubiDiag = {
+      token: d.diagToken || rawToken,
+      summary: d.applyMemoSummary || `[유비서AI초진:${rawToken}] ${rep.grade || ""} · ${topNames}`,
+    };
+    const box = document.getElementById("yubiDiagBox");
+    const codeEl = document.getElementById("yubiDiagCode");
+    const sumEl = document.getElementById("yubiDiagSummary");
+    if (codeEl) codeEl.textContent = attachedYubiDiag.token;
+    if (sumEl) sumEl.textContent = `${rep.grade || ""} · ${(rep.player && rep.player.tier) || ""} (${(rep.player && rep.player.avgDmg) || 0}딜) · 핵심 개선 포인트: ${topNames}`;
+    if (box) box.hidden = false;
+
+    // 플랫폼 · 닉네임 · 집중 교정 항목 자동 프리필 (사용자가 언제든 수정 가능)
+    if (rep.player && rep.player.shard) {
+      const platEl = document.querySelector(`input[name="platform"][value="${rep.player.shard === "kakao" ? "kakao" : "steam"}"]`);
+      if (platEl) platEl.checked = true;
+    }
+    const nickEl = document.getElementById("fNick");
+    if (nickEl && !nickEl.value && rep.player && rep.player.pubgName && !rep.player.demo) {
+      nickEl.value = rep.player.pubgName;
+    }
+    if (Array.isArray(rep.applyFocusTags)) {
+      rep.applyFocusTags.forEach((tag) => {
+        document.querySelectorAll('input[name="focus"]').forEach((cb) => {
+          if (cb.value === tag) cb.checked = true;
+        });
+      });
+    }
+    if (qs.get("track") === "10p") {
+      const tEl = document.querySelector('input[name="applyType"][value="레슨 바로 시작 (10P)"]');
+      if (tEl) { tEl.checked = true; tEl.dispatchEvent(new Event("change", { bubbles: true })); }
+    }
+  } catch (_) {
+    // 조회 실패 시 기존 신청 흐름 100% 유지
+  }
 })();
 
 // ===== 가능 일정 — 계약 §9.64.1 availWindows(오늘 KST부터 7일 · 2~14개 · 60분 이상 · 오늘은 지금 뒤 시각만) =====
@@ -622,7 +688,8 @@ form.addEventListener("submit", async (e) => {
     bestTier: tier || null, avgDamage: dmg.avgDamage, damageBasis: dmg.damageBasis,
     playSlots, availWindows: AI.toWindows(picked),
     // 입금하실 분 이름 — 서버가 신청 번호 두 자리를 붙여 입금자명을 만들어 돌려준다(§9.64.3 3번 · #673)
-    depositor, memo: "",
+    depositor, memo: attachedYubiDiag ? attachedYubiDiag.summary : "",
+    ...(attachedYubiDiag ? { yubiDiagToken: attachedYubiDiag.token } : {}),
     focus: focus.join(", "), statsConsent: "동의",
     discount_code: appliedCode ? appliedCode.code : "",
     utm_source: fd.get("utm_source") || "", utm_medium: fd.get("utm_medium") || "", utm_content: fd.get("utm_content") || "",

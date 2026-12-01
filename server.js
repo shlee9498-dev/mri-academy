@@ -1039,6 +1039,7 @@ let reconcilePortalCard = null;
 // (신청은 그래도 저장된다 — 카드 · 접수 DM 만 안 간다). 제출 훅 · cronTick 재알림 · PR-3 트레이너 라우트가 이것을 부른다.
 let intakeFlow = null;
 let intakeDm = null;     // 웹 신청 첫 연락 봇 DM(§9.57 · intake-dm.cjs) — 아래 상담 일정 카드 블록에서 만들고 /api/apply · DM 중계 · 서버 입장이 쓴다
+let yubiLevelTest = null; // 유비서 AI 1:1 밀착 레벨테스트(비공개 베타 · yubi-leveltest.cjs) — 아래 마운트 블록에서 채운다
 // 디스코드 피드백 이관 드라이런(10/1 어플 · 1순위) — 봇이 준비되면 위 ready 에서 한 번 돈다. 결과 = ops_state 'feedback_import:scan'.
 //   token 을 바꾸면 다음 기동에 다시 돈다. LESSON_GUILD_ID(GmI 클랜)는 읽지 않는다.
 const FEEDBACK_SCAN_TOKEN = "2026-11-16a";   // 11/16 재실측 — 현태 서버 10/3 뒤 글이 어디 있는지(총무 주문 · 읽기만)
@@ -6103,8 +6104,13 @@ app.post("/api/apply", async (req, res) => {
       timestamp: new Date().toISOString(),
       footer: { text: "MRI ACADEMY 온라인 신청" },
     };
-    if (b.memo && String(b.memo).trim()) {
-      embed.fields.push({ name: "메모", value: clip(b.memo, 300), inline: false });
+    const yubiDiagMemo = (b.yubiDiagToken && yubiLevelTest && yubiLevelTest.getDiagSummary)
+      ? yubiLevelTest.getDiagSummary(b.yubiDiagToken)
+      : null;
+    const effectiveMemo = [clip(b.memo, 300).trim(), yubiDiagMemo && !String(b.memo || "").includes(String(b.yubiDiagToken || "")) ? yubiDiagMemo : ""]
+      .filter(Boolean).join(" · ").slice(0, 300);
+    if (effectiveMemo) {
+      embed.fields.push({ name: "메모", value: effectiveMemo, inline: false });
     }
 
     // [유실 차단] consults 행 생성 — 웹훅보다 먼저. 지금까지 신청은 디스코드 웹훅으로만 나가고
@@ -6152,7 +6158,7 @@ app.post("/api/apply", async (req, res) => {
       if (has("utm_source")) Object.assign(row, { utm_source: utm.utm_source || null, utm_medium: utm.utm_medium || null, utm_content: utm.utm_content || null });
       else if (utmVals.length) memoParts.push(`utm: ${[utm.utm_source, utm.utm_medium, utm.utm_content].map((v) => v || "-").join("/")}`);
       if (!has("game_nick")) memoParts.push(`${clip(b.platform, 10)}/${clip(b.nickname, 40)}`);
-      if (b.memo && String(b.memo).trim()) memoParts.push(clip(b.memo, 300));
+      if (effectiveMemo) memoParts.push(effectiveMemo);
       // v2 — 입금 대기로 저장(칸이 없는 배포면 그 칸만 빠지고 memo 에 일정 한 줄)
       if (v2p) {
         for (const [k, v] of Object.entries(v2p.fields)) if (has(k)) row[k] = v;
@@ -9002,6 +9008,10 @@ reviewApi.mountTrainer(trainerPortal);
 // 「AI 무리 복기」 리플 API(/api/replay/* · docs/replay-ai.md §13) — 클립 피드백 엔진 부품 · 운영진 로그인만 · 닉네임 조회만 PUBG 한도를 쓴다(분당 4회 몫 · 줄 서기).
 //   저장(§87 버킷 replay · replay_matches)이 없으면 메모리 캐시로 돈다.
 require("./replay-api.cjs")(app, { findPlayer, pubgGet, getUser, limit, sbSelect, sbInsert });
+
+// 「유비서 AI 1:1 밀착 레벨테스트」 비공개 베타 API(/api/yubi/* · yubi-leveltest.cjs)
+//   동일 닉네임 30분 캐시 + 분당 최대 6콜 슬라이딩 윈도우로 기존 킬내기·등록계 10 RPM 쿼터 보호 · demo:true 는 API 0콜.
+yubiLevelTest = require("./yubi-leveltest.cjs")(app, { findPlayer, pubgGet, computeBPI, limit, sbSelect, sbInsert });
 
 // ── 트레이너별 판수 부족 알림(§45 · 2026-09-30 오너 판정 B — 재결제 안내) ──
 // 트레이너별 잔여가 0 미만이 되면 수강생·그 트레이너에게 DM 1회 · 다시 0 이상이 될 때까지 재발송 없음 · 풀리면 조용히 닫는다.
