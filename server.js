@@ -46,6 +46,8 @@ const killraceLeaderboard = require("./killrace-leaderboard.cjs");
 const killraceStanding = require("./killrace-standing.cjs");
 // 킬내기 자율 판 열기 · 목록 · 취소(앱 계약 §12 · §1.33.4 · DDL §79) — 여는 사람 = 오너 · 진행가능자 역할 · 티어 2 이하. 시험 scripts/killrace-casual.test.cjs
 const killraceCasual = require("./killrace-casual.cjs");
+// 킬내기 무료 일겜 1클릭 프리셋(Phase 0A · 오너 확정 A안 · DDL/env 없음) — 진행자·오너 1클릭 회차 생성 + applycfg 자동 주입. 시험 scripts/killrace-preset.test.cjs
+const killracePreset = require("./killrace-preset.cjs");
 // 킬내기 판별 상세 기록 채우기(§1.12 · DDL §67) — 대회 시간 밖에 1분에 매치 하나. 시험 scripts/killrace-detail.test.cjs
 const killraceDetail = require("./killrace-detail.cjs");
 // 킬내기 앱 회원(앱 계약 docs/killrace-app-api.md §2 ~ §5) — 로그인 표지 · 내 계정 · 동의 · 스팀 연결 · 탈퇴 · 구분 판정. 시험 scripts/killrace-members.test.cjs
@@ -7481,6 +7483,22 @@ async function gmiGuildMember(discordId) {
     roleIdsOf: async (discordId) => { const g = await gmiGuildMember(discordId); return g == null ? null : g.roleIds || []; },
     ownerId: () => process.env.MRI_OWNER_ID || null, isAdmin: gdcupAdmin,
   }).mount(app, { limiter: limit("krCasual", 30, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
+  // 무료 일겜 킬내기 1클릭 프리셋(Phase 0A · 오너 확정 A안) — 진행자 키(x-admin-key) 또는 오너 JWT · 회차 생성 + killrace:applycfg 자동 생성
+  killracePreset.createPreset({
+    killrace: kr,
+    isHost: (req) => gdcupAdmin(req) || krOwner(req),
+    isOwner: krOwner,
+    ownerNameOf: (req) => { const u = getUser(req) || killMembers.userOf(req); return u && u.name ? String(u.name) : null; },
+    loadApplyCfg: async () => {
+      const r = await sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(killracePreset.APPLY_CFG_KEY)}&limit=1`);
+      return r.length ? r[0].value : null;
+    },
+    saveApplyCfg: (cfg) => sbUpsert("ops_state", { key: killracePreset.APPLY_CFG_KEY, value: cfg, updated_at: new Date().toISOString() }, "key"),
+    loadPosterCfg: async () => {
+      const r = await sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(killracePreset.POSTER_CFG_KEY)}&limit=1`);
+      return r.length ? r[0].value : null;
+    },
+  }).mount(app, { limiter: limit("krPreset", 20, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
   // 코인 · 매점 · 배송 · 스위치(§1.28 · 앱 계약 §18) — 오너 = krOwner · 알림 = krDm(기존 봇 DM · 새 env 없음). 클랜 방 길은 수강생 앱 세션 + GmI 길드(클랜 역할)
   const krNotifyOwner = (text) => krDm(process.env.MRI_OWNER_ID, text);
   const krLimiter = limit("krCoin", 60, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } }));
