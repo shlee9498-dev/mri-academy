@@ -10,6 +10,9 @@ const { assignTiers } = require("./killrace-tier.cjs");
 
 const SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 const SHEETS_API_BASE = "https://sheets.googleapis.com/v4/spreadsheets";
+const DEFAULT_VALUE_INPUT_OPTION = "RAW"; // 수식 자동 실행 방지 기본값
+const LIVE_BOARD_MIN_ROWS = 12;           // 팀 수 감소 회차의 잔여 행 제거용 최소 고정 팀 슬롯 수
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
 
 const TABS = Object.freeze({
   LIVE_BOARD: "LIVE_이번회차_전광판",
@@ -17,6 +20,15 @@ const TABS = Object.freeze({
   CAREER_TIERS: "커리어_티어표_자동산정",
   HALL_OF_FAME: "명예의전당_시상원장",
 });
+
+// 스프레드시트 수식 주입(Formula Injection) 방지 — 선두 =, +, -, @, \t, \r 문자열에 ' 프리픽스 부착
+function sanitizeCell(value) {
+  if (value == null) return "";
+  if (typeof value === "number" || typeof value === "boolean") return value;
+  const s = String(value);
+  return FORMULA_PREFIX_RE.test(s) ? `'${s}` : s;
+}
+const sanitizeRows = (rows) => rows.map((row) => row.map(sanitizeCell));
 
 const b64u = (b) => Buffer.from(b).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -61,7 +73,8 @@ function readSa(raw) {
 // ═══════════════ 4개 탭 스냅샷 빌더 ═══════════════
 
 // 1) LIVE_이번회차_전광판
-function buildLiveBoardRows(board, { updatedAt } = {}) {
+// 팀 수가 줄어든 회차에도 이전 회차 잔여 행이 남지 않도록 minRows(기본 12팀 슬롯)까지 빈 셀로 패딩한다.
+function buildLiveBoardRows(board, { updatedAt, minRows = LIVE_BOARD_MIN_ROWS } = {}) {
   const header = [
     "순위", "팀명", "총점", "판점수", "보너스", "인정판수", "총킬", "총딜",
     "치킨", "사망감점합", "버닝상태", "다음판버닝", "잠정킬", "회차명", "갱신시각(KST)",
@@ -96,7 +109,9 @@ function buildLiveBoardRows(board, { updatedAt } = {}) {
       stamp,
     ];
   });
-  return [header, ...rows];
+  const padTarget = Number.isInteger(minRows) && minRows > 0 ? minRows : 0;
+  while (rows.length < padTarget) rows.push(Array(header.length).fill(""));
+  return sanitizeRows([header, ...rows]);
 }
 
 // 2) 회차별_매치상세원장
@@ -141,7 +156,7 @@ function buildMatchLedgerRows(matches) {
       slotText(4),
     ];
   });
-  return [header, ...rows];
+  return sanitizeRows([header, ...rows]);
 }
 
 // 3) 커리어_티어표_자동산정
@@ -193,7 +208,7 @@ function buildCareerTierRows(players, { updatedAt } = {}) {
       stamp,
     ];
   });
-  return [header, ...rows];
+  return sanitizeRows([header, ...rows]);
 }
 
 // 4) 명예의전당_시상원장
@@ -224,7 +239,7 @@ function buildHallOfFameRows(awards, { updatedAt } = {}) {
       formatKstIso(a.recordedAt) || defaultStamp,
     ];
   });
-  return [header, ...rows];
+  return sanitizeRows([header, ...rows]);
 }
 
 // 스냅샷 → Google Sheets API v4 spreadsheets.values.batchUpdate 요청 객체 생성
@@ -234,7 +249,8 @@ function buildBatchUpdateRequest({
   matchLedger = null,
   careerTiers = null,
   hallOfFame = null,
-  valueInputOption = "USER_ENTERED",
+  valueInputOption = DEFAULT_VALUE_INPUT_OPTION,
+  liveBoardMinRows = LIVE_BOARD_MIN_ROWS,
   updatedAt = null,
 } = {}) {
   const data = [];
@@ -242,7 +258,7 @@ function buildBatchUpdateRequest({
     data.push({
       range: sheetRange(TABS.LIVE_BOARD),
       majorDimension: "ROWS",
-      values: buildLiveBoardRows(liveBoard, { updatedAt }),
+      values: buildLiveBoardRows(liveBoard, { updatedAt, minRows: liveBoardMinRows }),
     });
   }
   if (matchLedger != null) {
@@ -322,7 +338,8 @@ function createSheetsSync({ env = process.env, fetchImpl = globalThis.fetch, now
       matchLedger: snapshot.matchLedger,
       careerTiers: snapshot.careerTiers,
       hallOfFame: snapshot.hallOfFame,
-      valueInputOption: opts.valueInputOption || "USER_ENTERED",
+      valueInputOption: opts.valueInputOption || DEFAULT_VALUE_INPUT_OPTION,
+      liveBoardMinRows: opts.liveBoardMinRows != null ? opts.liveBoardMinRows : LIVE_BOARD_MIN_ROWS,
       updatedAt: opts.updatedAt || now(),
     });
     const tabs = req.body.data.map((d) => d.range);
@@ -376,7 +393,11 @@ function createSheetsSync({ env = process.env, fetchImpl = globalThis.fetch, now
 module.exports = {
   SCOPE,
   SHEETS_API_BASE,
+  DEFAULT_VALUE_INPUT_OPTION,
+  LIVE_BOARD_MIN_ROWS,
   TABS,
+  sanitizeCell,
+  sanitizeRows,
   sheetRange,
   signedAssertion,
   readSa,
@@ -386,5 +407,5 @@ module.exports = {
   buildHallOfFameRows,
   buildBatchUpdateRequest,
   createSheetsSync,
-  _test: { formatKstIso },
+  _test: { formatKstIso, FORMULA_PREFIX_RE },
 };

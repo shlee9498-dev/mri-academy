@@ -194,3 +194,97 @@ test("트리거 5: 최종 우승 & 승급 발표(final_summary) — 쿨다운 �
   const dup = await restored.onTick({ ev: EV, ended: true, board: { teams: [] } });
   assert.equal(dup.emitted, false);
 });
+
+test("회귀: 선두 역전 1회 발화 후 동일 선두 유지 중 반복 evaluate() 재발화 0건 · 하위 트리거 기아 없음 · 신규 선두 역전 시 재발화", async () => {
+  const sent = [];
+  let clock = EV.start + 20 * MIN;
+  const caster = casterMod.createCaster({ dispatch: async (ev) => sent.push(ev), now: () => clock });
+
+  // 1) 2팀이 1팀을 제치고 1위 등극 (killrace-live afterRun()이 이후 순위 변동 없을 때 같은 prev/cur/at을 유지하는 상황 재현)
+  const rankAt1 = clock;
+  const stickyRanks = { prev: { "1팀": 1, "2팀": 2, "3팀": 3 }, cur: { "2팀": 1, "1팀": 2, "3팀": 3 }, at: rankAt1 };
+  const board1 = {
+    teams: [
+      { name: "2팀", rank: 1, total: 42, rows: [{ seq: 2, place: 1, score: 22 }] },
+      { name: "1팀", rank: 2, total: 38, rows: [] },
+      { name: "3팀", rank: 3, total: 20, rows: [] },
+    ],
+  };
+
+  const r1 = await caster.evaluate({ ev: EV, board: board1, ranks: stickyRanks, gains: [{ team: "2팀", delta: 22, at: clock }] });
+  assert.equal(r1.emitted, true);
+  assert.equal(r1.event.trigger, "lead_change");
+  assert.equal(r1.event.data.leader, "2팀");
+  assert.equal(sent.length, 1);
+
+  // 2) 3분+ 경과 후 동일한 ranks.prev -> cur 상태로 반복 호출 → 재발화 0건
+  clock += 4 * MIN;
+  const rRepeat1 = await caster.evaluate({ ev: EV, board: board1, ranks: stickyRanks, gains: [] });
+  assert.equal(rRepeat1.emitted, false);
+  assert.equal(rRepeat1.reason, "no_trigger");
+
+  clock += 4 * MIN;
+  const rRepeat2 = await caster.evaluate({ ev: EV, board: board1, ranks: stickyRanks, gains: [] });
+  assert.equal(rRepeat2.emitted, false);
+  assert.equal(sent.length, 1);
+
+  // 3) 동일 선두 유지 상태에서 하위 트리거(버닝 대박 · 루키 맹활약)가 선두 역전에 기아되지 않고 정상 발화
+  clock += 4 * MIN;
+  const boardWithBurning = {
+    teams: [
+      { name: "2팀", rank: 1, total: 42, rows: [] },
+      { name: "1팀", rank: 2, total: 38, rows: [] },
+      { name: "3팀", rank: 3, total: 35, rows: [{ seq: 5, matchId: "m5-burn", boost: 1.5, kills: 12, place: 1, score: 32 }] },
+    ],
+  };
+  const rBurn = await caster.evaluate({ ev: EV, board: boardWithBurning, ranks: stickyRanks, gains: [] });
+  assert.equal(rBurn.emitted, true);
+  assert.equal(rBurn.event.trigger, "burning_swing");
+
+  clock += 4 * MIN;
+  const rRookie = await caster.evaluate({
+    ev: EV,
+    board: board1,
+    ranks: stickyRanks,
+    recentPlayerStats: [{ team: "3팀", ign: "GmI_Sprout", slot: 4, grade: "I", kills: 5, damage: 640, seq: 6 }],
+  });
+  assert.equal(rRookie.emitted, true);
+  assert.equal(rRookie.event.trigger, "rookie_carry");
+
+  // 4) 직렬화/복원 후에도 lastLeader("2팀") 유지되어 동일 선두 재발화 차단
+  const saved = caster.getState(EV.id);
+  assert.equal(saved.lastLeader, "2팀");
+  const restored = casterMod.createCaster({ dispatch: async (ev) => sent.push(ev), now: () => clock });
+  restored.loadState(EV.id, saved);
+  clock += 4 * MIN;
+  assert.equal((await restored.evaluate({ ev: EV, board: board1, ranks: stickyRanks })).emitted, false);
+
+  // 5) 이후 진짜 새로운 선두(3팀)로 역전 시 정상 재발화, 그 뒤 다시 2팀이 재역전해도 정상 발화
+  clock += 4 * MIN;
+  const ranks3 = { prev: { "2팀": 1, "1팀": 2, "3팀": 3 }, cur: { "3팀": 1, "2팀": 2, "1팀": 3 }, at: clock };
+  const board3 = {
+    teams: [
+      { name: "3팀", rank: 1, total: 68, rows: [] },
+      { name: "2팀", rank: 2, total: 60, rows: [] },
+      { name: "1팀", rank: 3, total: 45, rows: [] },
+    ],
+  };
+  const rNewLead = await restored.evaluate({ ev: EV, board: board3, ranks: ranks3, gains: [{ team: "3팀", delta: 33, at: clock }] });
+  assert.equal(rNewLead.emitted, true);
+  assert.equal(rNewLead.event.trigger, "lead_change");
+  assert.equal(rNewLead.event.data.leader, "3팀");
+
+  clock += 4 * MIN;
+  const ranks2Again = { prev: { "3팀": 1, "2팀": 2, "1팀": 3 }, cur: { "2팀": 1, "3팀": 2, "1팀": 3 }, at: clock };
+  const board2Again = {
+    teams: [
+      { name: "2팀", rank: 1, total: 75, rows: [] },
+      { name: "3팀", rank: 2, total: 68, rows: [] },
+      { name: "1팀", rank: 3, total: 45, rows: [] },
+    ],
+  };
+  const rReclaim = await restored.evaluate({ ev: EV, board: board2Again, ranks: ranks2Again, gains: [{ team: "2팀", delta: 15, at: clock }] });
+  assert.equal(rReclaim.emitted, true);
+  assert.equal(rReclaim.event.trigger, "lead_change");
+  assert.equal(rReclaim.event.data.leader, "2팀");
+});

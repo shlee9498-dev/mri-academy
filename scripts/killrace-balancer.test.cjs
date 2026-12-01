@@ -209,3 +209,46 @@ test("T+0m 최후 결원 3인 보정 헬퍼: teamSize=3 · 사망감점 [4,3,2] 
 
   assert.throws(() => bal.buildThreePlayerFallbackTeam({ members: [{ ign: "A", cps: 5 }] }), /requires_3_members/);
 });
+
+test("회귀: gmi-casino-bot#237 페이로드({ discordId, pubgName, accountId }) 14명 입력 시 실제 닉네임 100% 보존(Player1 치환 0건)", () => {
+  const realNicks = [
+    "GmI_Muri", "GmI_RED", "GmI_Poxy", "GmI_MinChun",
+    "GmI_Pompitz", "GmI_Hyun", "GmI_DaeSeung", "GmI_Salgu",
+    "GmI_Mandu", "GmI_Haneul", "GmI_Bora", "GmI_Sora",
+    "GmI_RookieA", "GmI_RookieB",
+  ];
+  const payload237 = realNicks.map((pubgName, i) => ({
+    discordId: `1000000000000000${i}`,
+    pubgName: i === 13 ? undefined : pubgName,
+    ...(i === 13 ? { pubg_name: pubgName } : {}), // snake_case pubg_name 도 함께 검증
+    accountId: `account.${String(i + 1).padStart(32, "a")}`,
+    bpiTier: i < 3 ? "T0" : i < 8 ? "T2" : "T4",
+    games: i < 10 ? 12 : 2,
+    ar: i < 3 ? 920 : i < 8 ? 520 : 280,
+    grade: i < 3 ? "G" : i < 8 ? "m" : "I",
+    isTeamLeader: i < 3,
+    checkedInAt: 1700000000000 + i * 1000,
+  }));
+
+  const res = bal.balanceTeams(payload237);
+  assert.equal(res.mode, "squad4");
+  assert.equal(res.teams.length, 3);
+  assert.equal(res.sixthMen.length, 2);
+
+  const allAssigned = [...res.teams.flatMap((t) => t.members), ...res.sixthMen];
+  assert.equal(allAssigned.length, 14);
+  // Player1~N 기본 치환 0건, 실제 14명 닉네임 100% 일치
+  assert.equal(allAssigned.some((m) => /^Player\d+$/.test(m.ign)), false);
+  assert.deepEqual(allAssigned.map((m) => m.ign).sort(), realNicks.slice().sort());
+
+  // 3인 보정 헬퍼도 pubgName / pubg_name 정상 보존
+  const fb3 = bal.buildThreePlayerFallbackTeam({
+    name: "보정팀",
+    members: [
+      { discordId: "1", pubgName: "GmI_One", cps: 9.2 },
+      { discordId: "2", pubg_name: "GmI_Two", cps: 6.4 },
+      { discordId: "3", pubgName: "GmI_Three", cps: 4.1 },
+    ],
+  });
+  assert.deepEqual(fb3.members.map((m) => m.ign), ["GmI_One", "GmI_Two", "GmI_Three"]);
+});

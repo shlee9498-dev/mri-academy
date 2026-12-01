@@ -162,12 +162,25 @@ function computeCPS(player, opts = {}) {
   };
 }
 
+// gmi-casino-bot#237(pubgName) · DB(pubg_name) · 기존(ign/name) 키를 모두 수용
+function playerIgnOf(p, fallbackIdx = null) {
+  if (p && typeof p === "object") {
+    for (const raw of [p.ign, p.name, p.pubgName, p.pubg_name]) {
+      if (raw != null && String(raw).trim()) return String(raw).trim();
+    }
+  }
+  return fallbackIdx != null ? `Player${fallbackIdx + 1}` : "";
+}
+
 function playerIdOf(p, fallbackIdx) {
   if (p && p.accountId != null && String(p.accountId).trim()) return String(p.accountId).trim();
   if (p && p.account_id != null && String(p.account_id).trim()) return String(p.account_id).trim();
   if (p && p.key != null && String(p.key).trim()) return String(p.key).trim();
   if (p && p.id != null && String(p.id).trim()) return String(p.id).trim();
-  if (p && p.ign != null && String(p.ign).trim()) return String(p.ign).trim().toLowerCase();
+  if (p && p.discordId != null && String(p.discordId).trim()) return `dc:${String(p.discordId).trim()}`;
+  if (p && p.discord_id != null && String(p.discord_id).trim()) return `dc:${String(p.discord_id).trim()}`;
+  const ign = playerIgnOf(p, null);
+  if (ign) return ign.toLowerCase();
   return `p_${fallbackIdx}`;
 }
 
@@ -289,7 +302,7 @@ function balanceTeams(rawPlayers, opts = {}) {
     const scored = computeCPS(p, { ...opts, highTierCps });
     return {
       ...p,
-      ign: String((p && p.ign) || (p && p.name) || `Player${idx + 1}`),
+      ign: playerIgnOf(p, idx),
       _pid: playerIdOf(p, idx),
       _order: idx,
       priorityNextRound: !!(p && (p.priorityNextRound || p.hasPriority || p.nextRoundPriority)),
@@ -543,7 +556,7 @@ function buildThreePlayerFallbackTeam(team, { scoreMultiplier = THREE_PLAYER_SCO
   }
   const scored = membersRaw.map((m, idx) => {
     const cps = Number.isFinite(Number(m && m.cps)) ? Number(m.cps) : computeCPS(m).cps;
-    return { ...m, cps, _idx: idx };
+    return { ...m, ign: playerIgnOf(m, idx), cps, _idx: idx };
   });
   scored.sort((a, b) => b.cps - a.cps || String(a.ign || "").localeCompare(String(b.ign || "")) || a._idx - b._idx);
 
@@ -635,5 +648,5 @@ module.exports = {
   balanceTeams,
   buildThreePlayerFallbackTeam,
   scoreThreePlayerMatch,
-  _test: { buildRepeatPairSet, evaluateTeams, makeRng, playerIdOf, pairKey, CAREER_AR_MIN, CAREER_AR_MAX },
+  _test: { buildRepeatPairSet, evaluateTeams, makeRng, playerIgnOf, playerIdOf, pairKey, CAREER_AR_MIN, CAREER_AR_MAX },
 };

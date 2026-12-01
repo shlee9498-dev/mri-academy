@@ -41,7 +41,8 @@ function isRookiePlayer(p) {
 }
 
 // 1) 선두 역전 (lead_change) 감지기
-function detectLeadChange({ board, ranks, gains, at }) {
+// lastLeader / seenKeys 로 동일 선두 유지 중 3분마다 반복 도배되는 현상을 원천 차단한다.
+function detectLeadChange({ board, ranks, gains, at, lastLeader = null, lastLeadRankAt = null, seenKeys = null }) {
   const teams = (board && Array.isArray(board.teams) ? board.teams : []).slice().sort((a, b) => a.rank - b.rank || b.total - a.total);
   if (teams.length < 2) return null;
   const curRanks = (ranks && ranks.cur) || {};
@@ -57,6 +58,13 @@ function detectLeadChange({ board, ranks, gains, at }) {
   if (!(curLeaderRank === 1 && Number.isInteger(prevLeaderRank) && prevLeaderRank > 1)) {
     if (!(curLeaderRank === 1 && prevFirstTeam && prevFirstTeam !== leader.name)) return null;
   }
+
+  // 이미 공표한 선두가 그대로 1위를 유지 중이거나, 동일한 ranks.at 순위 전이 스냅샷이면 재발화 차단
+  if (lastLeader && lastLeader === leader.name) return null;
+  const rankAt = ranks && Number.isFinite(ranks.at) ? ranks.at : null;
+  if (rankAt != null && lastLeadRankAt != null && rankAt === lastLeadRankAt) return null;
+  const dedupeKey = rankAt != null ? `lead:${prevFirstTeam || ""}>${leader.name}:${rankAt}` : null;
+  if (dedupeKey && seenKeys && seenKeys.has(dedupeKey)) return null;
 
   const recentGain = (Array.isArray(gains) ? gains : [])
     .filter((g) => g && g.team === leader.name && Number.isFinite(g.delta))
@@ -78,6 +86,8 @@ function detectLeadChange({ board, ranks, gains, at }) {
   return {
     trigger: TRIGGERS.LEAD_CHANGE,
     at,
+    ...(dedupeKey ? { dedupeKey } : {}),
+    _rankAt: rankAt,
     data: {
       leader: leader.name,
       previousLeader: prevFirstTeam,
@@ -312,12 +322,20 @@ function createCaster(deps = {}) {
   const now = deps.now || Date.now;
   const log = deps.log || console;
 
-  const states = new Map(); // eventId -> { lastCastAt, closingSent, finalSent, seenKeys: Set, history: [] }
+  const states = new Map(); // eventId -> { lastCastAt, lastLeader, lastLeadRankAt, closingSent, finalSent, seenKeys: Set, history: [] }
 
   function stateOf(evId) {
     const key = String(evId == null ? "default" : evId);
     if (!states.has(key)) {
-      states.set(key, { lastCastAt: -Infinity, closingSent: false, finalSent: false, seenKeys: new Set(), history: [] });
+      states.set(key, {
+        lastCastAt: -Infinity,
+        lastLeader: null,
+        lastLeadRankAt: null,
+        closingSent: false,
+        finalSent: false,
+        seenKeys: new Set(),
+        history: [],
+      });
     }
     return states.get(key);
   }
@@ -339,8 +357,13 @@ function createCaster(deps = {}) {
       ...event,
     };
     delete payload.dedupeKey;
+    delete payload._rankAt;
 
     if (event.dedupeKey) st.seenKeys.add(event.dedupeKey);
+    if (event.trigger === TRIGGERS.LEAD_CHANGE && event.data && event.data.leader) {
+      st.lastLeader = event.data.leader;
+      st.lastLeadRankAt = Number.isFinite(event._rankAt) ? event._rankAt : null;
+    }
     if (event.trigger === TRIGGERS.CLOSING_15M_CALC) st.closingSent = true;
     if (event.trigger === TRIGGERS.FINAL_SUMMARY) st.finalSent = true;
     st.lastCastAt = at;
@@ -379,8 +402,16 @@ function createCaster(deps = {}) {
       if (closing) return emitEvent(st, evId, closing, { at, bypassCooldown: !!ctx.force });
     }
 
-    // 3순위: 선두 역전
-    const lead = detectLeadChange({ board: ctx.board, ranks: ctx.ranks, gains: ctx.gains, at });
+    // 3순위: 선두 역전 (직전 공표 선두 및 순위 전이 시점 대조로 무한 도배 차단)
+    const lead = detectLeadChange({
+      board: ctx.board,
+      ranks: ctx.ranks,
+      gains: ctx.gains,
+      at,
+      lastLeader: st.lastLeader,
+      lastLeadRankAt: st.lastLeadRankAt,
+      seenKeys: st.seenKeys,
+    });
     if (lead) return emitEvent(st, evId, lead, { at, bypassCooldown: !!ctx.force });
 
     // 4순위: 버닝 판(5·7번째) 대박/대참사
@@ -404,6 +435,8 @@ function createCaster(deps = {}) {
     const st = stateOf(evId);
     return {
       lastCastAt: Number.isFinite(st.lastCastAt) ? st.lastCastAt : null,
+      lastLeader: st.lastLeader,
+      lastLeadRankAt: st.lastLeadRankAt,
       closingSent: st.closingSent,
       finalSent: st.finalSent,
       seenKeys: [...st.seenKeys],
@@ -415,13 +448,15 @@ function createCaster(deps = {}) {
     if (!saved || typeof saved !== "object") return;
     const st = stateOf(evId);
     st.lastCastAt = Number.isFinite(saved.lastCastAt) ? saved.lastCastAt : -Infinity;
+    st.lastLeader = typeof saved.lastLeader === "string" && saved.lastLeader ? saved.lastLeader : null;
+    st.lastLeadRankAt = Number.isFinite(saved.lastLeadRankAt) ? saved.lastLeadRankAt : null;
     st.closingSent = !!saved.closingSent;
     st.finalSent = !!saved.finalSent;
     st.seenKeys = new Set(Array.isArray(saved.seenKeys) ? saved.seenKeys.map(String) : []);
     st.history = Array.isArray(saved.history) ? saved.history.slice(-50) : [];
   }
 
-  return { onTick, getState, loadState };
+  return { onTick, evaluate: onTick, getState, loadState };
 }
 
 module.exports = {
