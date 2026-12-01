@@ -1,0 +1,631 @@
+{
+  "version": "1.0.0-beta",
+  "schema": "mri-yubi-clinical-seeds-v1",
+  "note": "03/05 설계서 + replay-criteria.json 기반 21건 기본 시드. 향후 30건 JSON(yubi_clinical_seeds_30.json)으로 무중단 교체 가능.",
+  "expressions": [
+    "sat/01_idle",
+    "sat/03_laugh",
+    "sat/04_tease",
+    "sat/05_pout",
+    "sat/06_surprise",
+    "sat/07_thumbs",
+    "sat/09_heart",
+    "sat/10_sigh",
+    "sat/11_think",
+    "sat/12_clap",
+    "sat/23_talk_hand",
+    "sat/24_look",
+    "sat/25_listen",
+    "rig5/nod_f"
+  ],
+  "syndromes": {
+    "SYN-01": {
+      "code": "SYN-01",
+      "axis": "주도권",
+      "axisIndex": 0,
+      "name": "자기장 지각생 · 외곽 폐사 증후군",
+      "shortName": "자기장 지각생",
+      "roastTemplate": "원 공개 후 {late_sec}초 파밍. 검문소 단골 {late}회.",
+      "roastFallback": "원 바뀐 뒤 창고 하나 더 털다가 검문소에서 차 터진 판이 반복돼.",
+      "evidenceTemplate": "최근 {n}판 중 원 밖 체류 {outside}초, 수축 지각 {late}회가 잡혔어.",
+      "prescription": "2페이즈부터 원 뜨면 25초 안에 파밍 끊고 시동 먼저. 안쪽 능선부터 찍어.",
+      "practiceDrill": "다음 3판 동안 2페이즈 원 공개 직후 '25초 안에 차 타자' 콜 먼저 외치기",
+      "comfortLine": "지각은 습관이지 실력이 아니야. 시계 하나만 보면 바로 고쳐져.",
+      "focusTag": "운영 판단",
+      "youtubeRef": {
+        "videoId": "F-Z8zsBLkxY",
+        "startSec": 95,
+        "label": "인서클 타이밍과 주도권 설계 실전편"
+      }
+    },
+    "SYN-02": {
+      "code": "SYN-02",
+      "axis": "우선순위",
+      "axisIndex": 1,
+      "name": "1선 기절 무지성 구출 · 연쇄 폭사병",
+      "shortName": "착한 구급대원병",
+      "roastTemplate": "착한 구급대원병. 살리러 갔다가 1+1 로비행 {chain}회.",
+      "roastFallback": "팀원 눕자마자 그 자리로 붙었다가 상대 폭 하나에 둘 다 누웠어.",
+      "evidenceTemplate": "최근 {n}판 중 아군 기절 직후 같은 자리 연쇄 기절이 {chain}번 나왔어.",
+      "prescription": "1선 누우면 그 자리에 붙지 마. 연막이나 차로 1선보다 5m 앞에 서서 폭부터 빼. 살리는 건 3·4선.",
+      "practiceDrill": "다음 스쿼드 3판 동안 아군 기절 시 '내가 앞에서 폭 뺄게, 3번이 살려' 콜 먼저 외치기",
+      "comfortLine": "팀 생각하는 마음은 그대로 두고, 서는 자리만 5m 앞으로 옮기자.",
+      "focusTag": "교전",
+      "youtubeRef": {
+        "videoId": "KpjgYVTKYAQ",
+        "startSec": 142,
+        "label": "연막은 입구 전까지 · 수비와 구출 우선순위 실전편"
+      }
+    },
+    "SYN-03": {
+      "code": "SYN-03",
+      "axis": "포지션",
+      "axisIndex": 2,
+      "name": "나홀로 1선 급발진 · 무백업 고립사",
+      "shortName": "나홀로 1선 급발진",
+      "roastTemplate": "영웅 찍으러 혼자 능선 넘음. 본대 {far}m 뒤.",
+      "roastFallback": "본대 사선 안 닿는 거리까지 혼자 넘어갔다가 확킬 당했어.",
+      "evidenceTemplate": "네가 누울 때 제일 가까운 팀원이 {far}m 뒤에 있었어.",
+      "prescription": "각 벌릴 땐 본대 사선 닿는 50~70m 안에서만. 누우면 기어갈 엄폐물을 먼저 찍고 쏴.",
+      "practiceDrill": "능선 넘기 전 미니맵에서 팀원 거리 70m 이내인지 1초 확인 후 진입하기",
+      "comfortLine": "공격적인 건 장점이야. 거리만 줄이면 네가 팀 에이스 1선이야.",
+      "focusTag": "포지션",
+      "youtubeRef": {
+        "videoId": "LkHHjpjKQbU",
+        "startSec": 64,
+        "label": "서바이버 교전 거리와 팀 각 벌리기 정석"
+      }
+    },
+    "SYN-04": {
+      "code": "SYN-04",
+      "axis": "우선순위",
+      "axisIndex": 1,
+      "name": "교전 콜 10초 얼음 · 무대응 관전병",
+      "shortName": "교전 콜 10초 얼음",
+      "roastTemplate": "팀원 눕는 동안 10초 관전. 무대응 {freeze}회.",
+      "roastFallback": "팀원 맞고 눕는 동안 바위 뒤에서 시야만 돌리다 포위당했어.",
+      "evidenceTemplate": "팀원 피격 후 10초 동안 우리 총소리나 연막이 비어 있던 판이 {freeze}번이야.",
+      "prescription": "아군 피격 3초 안에 둘 중 하나. 상대 머리 위 견제 두 발, 아니면 전진 연막.",
+      "practiceDrill": "팀원 피격 콜 들리면 3초 안에 '견제 쏠게' 또는 '연막 칠게' 즉시 선언하기",
+      "comfortLine": "무서워서 그런 거 아니야. 할 일을 정해 두지 않아서야. 오늘부터 '3초 안에 하나'만 외워.",
+      "focusTag": "오더/브리핑",
+      "youtubeRef": {
+        "videoId": "KpjgYVTKYAQ",
+        "startSec": 48,
+        "label": "연막은 입구 전까지 · 교전 전환 속도 높이기"
+      }
+    },
+    "SYN-05": {
+      "code": "SYN-05",
+      "axis": "강제",
+      "axisIndex": 3,
+      "name": "양념 딜러 · 마무리 강제 실패 증후군",
+      "shortName": "양념 딜러 증후군",
+      "roastTemplate": "{dmg}딜 양념 전문. 마무리 부족. 상대 구급 후원자.",
+      "roastFallback": "딜은 넉넉히 넣고도 상대 회복 시간을 그대로 줘서 킬을 놓쳤어.",
+      "evidenceTemplate": "평딜 {dmg} 대비 킬 전환과 딜 교환비({trade})가 한 끗 모자라.",
+      "prescription": "맞혔으면 6초 주지 마. 콜 하고 본대가 묶는 동안 날개가 옆각 좁혀서 숨을 데를 지워.",
+      "practiceDrill": "DMR 2발 히트 직후 '앞바위 반피, 폭 까고 오른쪽 각 좁히자' 마무리 콜 붙이기",
+      "comfortLine": "맞히는 건 이미 돼. 맞힌 다음 3초만 설계하면 딜이 킬로 바뀌어.",
+      "focusTag": "투척",
+      "youtubeRef": {
+        "videoId": "LkHHjpjKQbU",
+        "startSec": 118,
+        "label": "서바이버 확킬 마무리 교전 설계"
+      }
+    },
+    "SYN-06": {
+      "code": "SYN-06",
+      "axis": "주도권",
+      "axisIndex": 0,
+      "name": "무설계 핫드랍 도박 교전 중독",
+      "shortName": "무설계 핫드랍",
+      "roastTemplate": "핫드랍 도박꾼. 착지 1분 내 사망 {early}%.",
+      "roastFallback": "낙하산에서 주변 팀 수 안 세고 내렸다가 초반 광탈이 잦아.",
+      "evidenceTemplate": "최근 {n}판 중 {early_n}판({early}%)이 착지 60초 안에 끝났어.",
+      "prescription": "낙하산에서 Alt로 주변 팀 수 세기. 겹치면 1순위 차 스폰 집으로 틀어서 무장 후 역진입.",
+      "practiceDrill": "비행기 탈 때 1순위 낙하지 + 겹칠 때 빠질 차 스폰 우회지 1곳 미리 찍어 두기",
+      "comfortLine": "싸움 좋아하는 건 좋아. 총은 들고 싸우자는 거야, 맨손 말고.",
+      "focusTag": "운영 판단",
+      "youtubeRef": {
+        "videoId": "F-Z8zsBLkxY",
+        "startSec": 30,
+        "label": "투척은 전부 1층 클리어 · 초반 시가전 생존 공식"
+      }
+    },
+    "SYN-07": {
+      "code": "SYN-07",
+      "axis": "피지컬",
+      "axisIndex": 5,
+      "name": "초탄 3발 들림 · 과감도 에임 날림",
+      "shortName": "초탄 3발 들림",
+      "roastTemplate": "선제 사격 후 선기절 {first_lost}%. 초탄 세 발 하늘 기부.",
+      "roastFallback": "먼저 보고 먼저 쐈는데 첫 세 발이 위로 튀어서 역전당했어.",
+      "evidenceTemplate": "근중거리 선제 사격 후 선기절 비율이 {first_lost}%로 잡혔어.",
+      "prescription": "감도 건드리지 말고 사격장 50m, 앉아쏴 초탄 1~5발 탄착군을 헤드 높이에 고정.",
+      "practiceDrill": "게임 켜기 전 실내 사격장 50m 앉아쏴 5발 점사 3세트(총 5분) 워밍업",
+      "comfortLine": "에임은 제일 빨리 고쳐지는 병이야. 사격장 50m에서 22분이면 잡혀.",
+      "focusTag": "샷 피지컬",
+      "youtubeRef": {
+        "videoId": "LkHHjpjKQbU",
+        "startSec": 18,
+        "label": "실내 사격장 50m 초탄 반동 22분 교정 루틴"
+      }
+    }
+  },
+  "graduateCases": [
+    {
+      "id": "CASE-JI",
+      "maskedNick": "지**",
+      "matchSyndromes": ["SYN-01", "SYN-02", "SYN-04"],
+      "tierGroup": "mid",
+      "title": "지** 수강생 (동일 200판 기준 비교)",
+      "before": "플래티넘 · 평균 170딜 (교전 연쇄 기절 및 후반 인서클 지각 반복)",
+      "after": "마스터 달성 · 평균 350딜 (8개월 과정 완주)",
+      "honestNote": "평균 6개월에서 1년이 걸립니다. 절반은 수강생의 노력입니다."
+    },
+    {
+      "id": "CASE-CHA",
+      "maskedNick": "차**",
+      "matchSyndromes": ["SYN-06", "SYN-07"],
+      "tierGroup": "low",
+      "title": "차** 수강생 (장기 체질 개선 사례)",
+      "before": "골드 · 평균 100딜대 (초반 무설계 핫드랍 및 초탄 반동 불안정)",
+      "after": "마스터 3,465 RP · 208딜 · 상위 10위 67% 달성 (10개월)",
+      "honestNote": "평균 6개월에서 1년이 걸립니다. 절반은 수강생의 노력입니다."
+    },
+    {
+      "id": "CASE-JE",
+      "maskedNick": "제**",
+      "matchSyndromes": ["SYN-05", "SYN-03"],
+      "tierGroup": "high",
+      "title": "제** 수강생 (중상위권 브레이크스루 사례)",
+      "before": "다이아 초입 · 300딜 전후 (마무리 강제권 및 후반 오더 정체)",
+      "after": "서바이버 4,500+ RP · 평균 500딜+ 달성 (4개월)",
+      "honestNote": "평균 6개월에서 1년이 걸립니다. 절반은 수강생의 노력입니다."
+    },
+    {
+      "id": "CASE-SE",
+      "maskedNick": "세**",
+      "matchSyndromes": ["SYN-01", "SYN-03", "SYN-04"],
+      "tierGroup": "mid",
+      "title": "세** 수강생 (포지션 · 팀 합 교정 사례)",
+      "before": "골드~플래티넘 · 평균 145딜 (1선 고립사 및 브리핑 단절)",
+      "after": "다이아~마스터 정착 · 평균 260딜+ (6개월)",
+      "honestNote": "평균 6개월에서 1년이 걸립니다. 절반은 수강생의 노력입니다."
+    }
+  ],
+  "cards": [
+    {
+      "card_code": "CLINIC-SYN01-001",
+      "syndrome_code": "SYN-01",
+      "curriculum_axis": "주도권",
+      "title": "원 공개 후 창고 추가 파밍으로 인한 수축 지각",
+      "expressionKey": "sat/04_tease",
+      "question": "원 뜨고 나서 차 시동 거는 데 평균 {late_sec}초 걸렸어. 그 사이에 뭐 해?",
+      "context": "텔레메트리 대조: 2~4페이즈 원 공개 후 이동 지연 및 외곽 체류 시간",
+      "choices": [
+        { "key": "A", "label": "부스트랑 파츠가 아쉬워서 창고 하나만 더 턴다", "score_delta": { "SYN-01": 28 }, "expressionKey": "sat/04_tease", "reply": "그 창고가 매번 네 묘지야. 거기서 40초 늦어서 검문소에서 차 터지는 거." },
+        { "key": "B", "label": "팀원 기다리느라 늦게 출발한다", "score_delta": { "SYN-01": 18, "SYN-04": 10 }, "expressionKey": "sat/05_pout", "reply": "그럼 네가 먼저 차 끌고 가서 자리 잡아. 기다리는 사람이 늦는 거야." },
+        { "key": "C", "label": "원 뜨면 25초 안에 파밍 끊고 시동부터 건다", "score_delta": { "SYN-01": -16 }, "expressionKey": "sat/07_thumbs", "reply": "그게 맞아. 근데 기록은 {late}번 늦었다고 하는데? 다음 질문 가자." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN01-002",
+      "syndrome_code": "SYN-01",
+      "curriculum_axis": "주도권",
+      "title": "4페이즈 도보 외곽 이동으로 인한 검문소 폐사",
+      "expressionKey": "sat/10_sigh",
+      "question": "3~4페이즈 새 원이 반대편 1.2km로 튀었어. 가방에 구급 3개·연막 2개면 어떻게 움직여?",
+      "context": "텔레메트리 대조: 차량 미확보 도보 인서클 및 블루존 피해 누적",
+      "choices": [
+        { "key": "A", "label": "차 소리 내기 무서우니까 자기장 테두리 따라 걸어 들어간다", "score_delta": { "SYN-01": 24, "SYN-04": 12 }, "expressionKey": "sat/10_sigh", "reply": "4페이즈부터 걸어 들어가면 먼저 자리 잡은 팀 사격장 과녁밖에 안 돼." },
+        { "key": "B", "label": "원 뜨자마자 20초 안에 파밍 끊고 차 타고 안쪽 능선부터 찍는다", "score_delta": { "SYN-01": -18 }, "expressionKey": "sat/07_thumbs", "reply": "구급 3개·연막 2개면 싸울 준비 끝이야. 먼저 가서 통행세 받아야지." },
+        { "key": "C", "label": "블루존 닫힐 때까지 기다렸다가 남들 다 간 뒤 천천히 출발한다", "score_delta": { "SYN-01": 26 }, "expressionKey": "sat/04_tease", "reply": "남들 다 간 뒤엔 원 테두리가 전부 검문소야. 100% 차 터져." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN01-003",
+      "syndrome_code": "SYN-01",
+      "curriculum_axis": "주도권",
+      "title": "초반 차량 1인 1차 미확보 및 이동 동선 붕괴",
+      "expressionKey": "sat/24_look",
+      "question": "1페이즈 파밍 끝날 때 우리 스쿼드 차량 몇 대 챙기고 출발해?",
+      "context": "텔레메트리 대조: 중반 페이즈 차량 활용률 및 원 진입 타이밍",
+      "choices": [
+        { "key": "A", "label": "그냥 1대에 4명 다 타고 이동한다", "score_delta": { "SYN-01": 20, "SYN-03": 10 }, "expressionKey": "sat/10_sigh", "reply": "1대에 4명 타면 검문소 스치기만 해도 한 번에 전멸이야. 최소 2대." },
+        { "key": "B", "label": "차 안 찾고 원 가까이 뜨길 기도하며 뛴다", "score_delta": { "SYN-01": 26 }, "expressionKey": "sat/04_tease", "reply": "기도 메타로 점수 올리는 사람 본 적 없어. 차부터 짚어야 주도권이 생겨." },
+        { "key": "C", "label": "최소 2~3대 나눠 타고 선두가 찔러보며 자리 잡는다", "score_delta": { "SYN-01": -14 }, "expressionKey": "rig5/nod_f", "reply": "좋아, 차량 분산은 합격. 그럼 출발 시계만 25초로 당기자." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN02-001",
+      "syndrome_code": "SYN-02",
+      "curriculum_axis": "우선순위",
+      "title": "1선 기절 시 살리러 붙다가 수류탄 동반 전멸 (기준집 #001)",
+      "expressionKey": "sat/24_look",
+      "question": "팀원 눕자마자 그 자리로 달려가서 같이 터진 판이 {chain}번 있네. 1선 기절 콜 나오면 제일 먼저 뭐 해?",
+      "context": "텔레메트리 대조: 아군 기절 25초 내 5m 접근 및 투척물 연쇄 기절 (이무리 기준집 #001)",
+      "choices": [
+        { "key": "A", "label": "발밑에 연막 깔고 바로 살리러 붙는다", "score_delta": { "SYN-02": 32 }, "expressionKey": "sat/10_sigh", "reply": "착한 건 아는데, 상대 입장에선 폭 하나로 2킬 주는 효자야." },
+        { "key": "B", "label": "뒤 바위에서 상대가 미는지 째고 있는다", "score_delta": { "SYN-02": 16, "SYN-04": 16 }, "expressionKey": "sat/04_tease", "reply": "째기만 하면 1선은 확킬 나고 상대가 폭 까면서 네 자리까지 와." },
+        { "key": "C", "label": "기절한 팀원보다 앞으로 나가서 상대 폭부터 빼준다", "score_delta": { "SYN-02": -20 }, "expressionKey": "sat/07_thumbs", "reply": "그래, 2선이 앞에서 폭을 빼야 3·4선이 편하게 살려. 알면서 왜 {chain}번이나." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN02-002",
+      "syndrome_code": "SYN-02",
+      "curriculum_axis": "우선순위",
+      "title": "연막을 아군 기절 발밑에만 쳐서 상대에게 좌표 제공",
+      "expressionKey": "sat/11_think",
+      "question": "기절한 팀원 살릴 때 연막탄을 정확히 어디에 던져?",
+      "context": "임상 문진: 연막 투척 위치(입구 차단 vs 기절점 발밑)",
+      "choices": [
+        { "key": "A", "label": "기절한 팀원 바로 발밑에 쳐서 안 보이게 가린다", "score_delta": { "SYN-02": 22 }, "expressionKey": "sat/04_tease", "reply": "기절 발밑 연막은 상대한테 '여기 수류탄 던져 주세요' 과녁 세워 주는 거야." },
+        { "key": "B", "label": "적 시선과 진입 입구 쪽으로 앞 연막을 넓게 쳐서 시야를 끊는다", "score_delta": { "SYN-02": -16 }, "expressionKey": "sat/07_thumbs", "reply": "정확해. 연막은 내 발밑이 아니라 상대 시야 앞쪽 입구에 까는 거야." },
+        { "key": "C", "label": "연막 아껴 두고 일단 총부터 쏜다", "score_delta": { "SYN-02": 12, "SYN-04": 12 }, "expressionKey": "sat/05_pout", "reply": "연막은 로비로 가져가는 기념품이 아니야. 쓸 때 바로 까야 팀원이 살아." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN02-003",
+      "syndrome_code": "SYN-02",
+      "curriculum_axis": "우선순위",
+      "title": "체력 회복 전 무리한 재피킹으로 인한 2차 기절",
+      "expressionKey": "sat/05_pout",
+      "question": "살아난 직후나 피 30% 남았을 때 상대 발소리 들리면 어떻게 해?",
+      "context": "임상 문진: 교전 중 회복 vs 무리한 재피킹 우선순위",
+      "choices": [
+        { "key": "A", "label": "상대도 반피일 것 같아서 구급 안 감고 바로 다시 짼다", "score_delta": { "SYN-02": 20, "SYN-03": 12 }, "expressionKey": "sat/10_sigh", "reply": "체력 30으로 피킹하는 건 상대한테 공짜 킬 주는 거야. 구급 6초부터." },
+        { "key": "B", "label": "팀원한테 '나 회복 6초, 앞 막아 줘' 콜하고 엄폐 뒤에서 구급부터 감는다", "score_delta": { "SYN-02": -14 }, "expressionKey": "rig5/nod_f", "reply": "그 콜 한 줄이 4인 생존을 갈라. 잘 알고 있네." },
+        { "key": "C", "label": "아무 말 없이 뒤로 쭉 빠져서 혼자 회복한다", "score_delta": { "SYN-04": 18 }, "expressionKey": "sat/05_pout", "reply": "말 안 하고 빠지면 옆 팀원이 네가 지켜 주는 줄 알고 맞고 누워." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN03-001",
+      "syndrome_code": "SYN-03",
+      "curriculum_axis": "포지션",
+      "title": "본대 80m+ 이격 상태에서 나홀로 능선 돌파 고립사",
+      "expressionKey": "sat/06_surprise",
+      "question": "네가 누울 때 제일 가까운 팀원이 {far}m 뒤에 있었어. 능선 넘어갈 때 뒤 한 번 봤어?",
+      "context": "텔레메트리 대조: 본인 기절 시 최근접 아군 거리(meKnockedNearestM)",
+      "choices": [
+        { "key": "A", "label": "각 보이면 일단 넘어가서 먼저 쏜다", "score_delta": { "SYN-03": 28 }, "expressionKey": "sat/06_surprise", "reply": "그래서 혼자 벌집 됐잖아. 먼저 쏴도 혼자면 2대1이야." },
+        { "key": "B", "label": "본대가 따라올 줄 알았다", "score_delta": { "SYN-03": 20, "SYN-04": 10 }, "expressionKey": "sat/05_pout", "reply": "콜 안 하면 안 따라와. 팀원은 네 머릿속을 못 읽어." },
+        { "key": "C", "label": "본대 사선 닿는 50~70m 안에서만 각 벌린다", "score_delta": { "SYN-03": -16 }, "expressionKey": "rig5/nod_f", "reply": "그게 1선이지. 근데 {far}m은 1선이 아니라 가출이야." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN03-002",
+      "syndrome_code": "SYN-03",
+      "curriculum_axis": "포지션",
+      "title": "시야 정보 없는 차량 단독 돌격(벌집사)",
+      "expressionKey": "sat/06_surprise",
+      "question": "앞바위 적 한 명 반피 만들었을 때, 적 팀원 위치가 아직 2명만 보이면 어떡해?",
+      "context": "임상 문진: 잔여 적 사선 확인 전 단독 차량 돌격 습관",
+      "choices": [
+        { "key": "A", "label": "기회니까 혼자 차 타고 바로 바위 코앞까지 들이박는다", "score_delta": { "SYN-03": 28 }, "expressionKey": "sat/06_surprise", "reply": "잠깐, 스톱. 안 보이는 적 2명 사선 안 지우고 들어가면 도착하자마자 눕는다." },
+        { "key": "B", "label": "안 보이는 2명 위치부터 본대와 확인하고 각을 좁힌다", "score_delta": { "SYN-03": -16, "SYN-05": -8 }, "expressionKey": "sat/07_thumbs", "reply": "딱 좋아. 4명 위치 찍히기 전엔 단독 돌격 금지." },
+        { "key": "C", "label": "위험하니까 아예 교전 접고 뒤로 뺀다", "score_delta": { "SYN-05": 18, "SYN-04": 10 }, "expressionKey": "sat/04_tease", "reply": "반피 만들어 놓고 그냥 빼면 상대 구급 감을 시간만 벌어 주는 거야." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN03-003",
+      "syndrome_code": "SYN-03",
+      "curriculum_axis": "포지션",
+      "title": "엄폐물 퇴로 없는 능선 정점 노출 사격",
+      "expressionKey": "sat/24_look",
+      "question": "능선에서 쏠 때 기절하면 어디로 기어갈지 미리 정해 두고 쏴?",
+      "context": "임상 문진: 사격 전 기절 퇴로(커버 1초 거리) 확보 여부",
+      "choices": [
+        { "key": "A", "label": "적 보이면 일단 그 자리에서 멈춰서 쏜다", "score_delta": { "SYN-03": 24 }, "expressionKey": "sat/10_sigh", "reply": "엄폐물 없이 서서 쏘면 눕는 순간 확킬 확정이야. 바위 1초 거리부터." },
+        { "key": "B", "label": "기절해도 바로 미끄러져 내려갈 능선 턱이나 바위 옆에서만 쏜다", "score_delta": { "SYN-03": -14 }, "expressionKey": "rig5/nod_f", "reply": "맞아, 퇴로 없는 샷은 도박이야. 실전에서도 그 버릇 유지하자." },
+        { "key": "C", "label": "최대한 엎드려서 안 보이게 쏜다", "score_delta": { "SYN-03": 14, "SYN-07": 10 }, "expressionKey": "sat/04_tease", "reply": "엎드리면 피하면 될 탄도 다 머리로 맞아. 눕기 전에 엄폐물부터 찍어." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN04-001",
+      "syndrome_code": "SYN-04",
+      "curriculum_axis": "우선순위",
+      "title": "팀원 기절 직후 10초 무대응 관전",
+      "expressionKey": "sat/24_look",
+      "question": "팀원 맞고 눕는데 10초 동안 우리 팀 총소리가 비어 있던 판이 {freeze}번이야. 그때 뭐 하고 있었어?",
+      "context": "텔레메트리 대조: 아군 피격 후 10초 내 아군 사격·연막 무반응 횟수(unansweredKnocks)",
+      "choices": [
+        { "key": "A", "label": "어디서 쏘는지 몰라서 바위 뒤에 숨어 있었다", "score_delta": { "SYN-04": 28 }, "expressionKey": "sat/04_tease", "reply": "몰라도 상대 머리 위에 두 발 쏴. 그게 팀원 숨 쉴 시간이야." },
+        { "key": "B", "label": "살리러 가려고 타이밍만 보고 있었다", "score_delta": { "SYN-04": 20, "SYN-02": 12 }, "expressionKey": "sat/10_sigh", "reply": "10초 보면 늦어. 3초 안에 견제 아니면 연막, 둘 중 하나." },
+        { "key": "C", "label": "바로 연막 던지고 견제 사격했다", "score_delta": { "SYN-04": -18 }, "expressionKey": "sat/07_thumbs", "reply": "그래야지. 근데 로그엔 {freeze}번이 비어 있는데, 그 판은 왜 멈췄을까?" }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN04-002",
+      "syndrome_code": "SYN-04",
+      "curriculum_axis": "우선순위",
+      "title": "교전 중 브리핑 침묵으로 인한 팀 합 붕괴",
+      "expressionKey": "sat/25_listen",
+      "question": "교전 중에 내가 적을 먼저 보거나 한 대 맞았을 때 마이크 입에서 제일 먼저 뭐가 나와?",
+      "context": "임상 문진: 교전 초반 3초 브리핑 습관(방위+인원+상태)",
+      "choices": [
+        { "key": "A", "label": "집중하느라 아무 말 없이 혼자 쏘다가 죽고 나서 말한다", "score_delta": { "SYN-04": 24, "SYN-03": 12 }, "expressionKey": "sat/05_pout", "reply": "죽고 나서 '여기 있어' 하면 이미 늦었어. 쏘기 직전 방위랑 나무 한 마디만." },
+        { "key": "B", "label": "'저기! 저기!'라고만 외친다", "score_delta": { "SYN-04": 16 }, "expressionKey": "sat/04_tease", "reply": "'저기'는 지도 어디에도 없어. '북동 바위 2명' 세 단어면 충분해." },
+        { "key": "C", "label": "'230 바위 1명 반피'처럼 위치·인원·체력을 바로 말한다", "score_delta": { "SYN-04": -16 }, "expressionKey": "sat/12_clap", "reply": "깔끔해. 그 브리핑이 나오면 팀 전체 반응 속도가 반으로 줄어." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN04-003",
+      "syndrome_code": "SYN-04",
+      "curriculum_axis": "우선순위",
+      "title": "양각 위기에서 결단 지연으로 포위 전멸",
+      "expressionKey": "sat/11_think",
+      "question": "앞뒤 두 팀 사이에 껴서 양각 맞을 기미가 보이면 몇 초 안에 방향 정해?",
+      "context": "임상 문진: 양각 발생 시 한쪽 돌파 결단 속도",
+      "choices": [
+        { "key": "A", "label": "둘 다 무서워서 중앙 웅덩이에 가만히 버틴다", "score_delta": { "SYN-04": 26 }, "expressionKey": "sat/10_sigh", "reply": "양각 중앙에서 버티면 시간 갈수록 투척물만 쌓여. 약한 쪽 하나 뚫어야 살아." },
+        { "key": "B", "label": "더 약하거나 인원 적은 한쪽을 5초 안에 찍고 4명이 같이 민다", "score_delta": { "SYN-04": -16, "SYN-05": -10 }, "expressionKey": "sat/07_thumbs", "reply": "정석이야. 양각은 버티는 게 아니라 한쪽을 지워서 푸는 거야." },
+        { "key": "C", "label": "각자 알아서 살길 찾자고 흩어진다", "score_delta": { "SYN-03": 20, "SYN-04": 14 }, "expressionKey": "sat/03_laugh", "reply": "흩어지면 1명씩 배달 서비스야. 밀어도 같이, 빠져도 같이." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN05-001",
+      "syndrome_code": "SYN-05",
+      "curriculum_axis": "강제",
+      "title": "중장거리 DMR 히트 후 회복 허용(양념 딜러 패턴)",
+      "expressionKey": "sat/06_surprise",
+      "question": "평딜 {dmg}인데 마무리가 아쉽네. DMR로 두 발 맞혔다, 그다음에 뭐 해?",
+      "context": "텔레메트리 대조: damageDealt 대비 기절 전환율 및 피해 교환비(tradeRatio)",
+      "choices": [
+        { "key": "A", "label": "같은 자리에서 다시 머리 내밀 때까지 계속 정조준한다", "score_delta": { "SYN-05": 28 }, "expressionKey": "sat/04_tease", "reply": "6초 지나면 걔 풀피고 네 위치는 동네방네 소문 났어." },
+        { "key": "B", "label": "혼자 차 타고 적 바위까지 일직선 직진한다", "score_delta": { "SYN-03": 24 }, "expressionKey": "sat/06_surprise", "reply": "잠깐, 스톱. 다른 팀원 사선 안 지우고 들어가면 도착하자마자 눕는다." },
+        { "key": "C", "label": "'앞바위 반피' 콜하고 본대가 묶는 동안 날개가 옆각 좁힌다", "score_delta": { "SYN-05": -18, "SYN-03": -8 }, "expressionKey": "sat/12_clap", "reply": "그게 강제야. 피 깎았으면 회복할 시간을 뺏어야지." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN05-002",
+      "syndrome_code": "SYN-05",
+      "curriculum_axis": "강제",
+      "title": "투척물 미활용으로 엄폐 적 강제 이동 실패",
+      "expressionKey": "sat/24_look",
+      "question": "교전 끝나고 죽었을 때 가방에 수류탄·화염병 몇 개 남긴 채 로비 간 적 많아?",
+      "context": "임상 문진: 마무리 국면 투척물 소모 및 엄폐 제거 설계",
+      "choices": [
+        { "key": "A", "label": "아끼다가 3~4개 그대로 들고 죽는 판이 많다", "score_delta": { "SYN-05": 26 }, "expressionKey": "sat/04_tease", "reply": "가방에 수류탄 4개 넣고 죽으면 상대한테 보급품 배달한 거야." },
+        { "key": "B", "label": "상대 바위 뒤에 박히면 화염병이나 쿠킹 폭으로 무조건 빼낸다", "score_delta": { "SYN-05": -16 }, "expressionKey": "sat/07_thumbs", "reply": "좋아, 투척물은 킬 따는 게 아니라 상대를 엄폐에서 꺼내는 도구야." },
+        { "key": "C", "label": "던지긴 하는데 핀 뽑고 바로 던져서 적이 다 피한다", "score_delta": { "SYN-05": 16 }, "expressionKey": "sat/11_think", "reply": "생폭은 경고음만 줘. 거리 맞춰 2~3초 쿠킹만 익혀도 확킬이 두 배야." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN05-003",
+      "syndrome_code": "SYN-05",
+      "curriculum_axis": "강제",
+      "title": "후반 TOP 3 구도에서 수동적 관망으로 주도권 상실",
+      "expressionKey": "sat/11_think",
+      "question": "후반 TOP 3에서 4인 풀스쿼드 팀과 2인 잔당 팀이 같이 남아 있으면 누굴 먼저 정리해?",
+      "context": "임상 문진: 후반 치킨 결정전 강제권(우선 타격 대상) 판단",
+      "choices": [
+        { "key": "A", "label": "두 팀이 싸울 때까지 풀숲에 엎드려 끝까지 숨는다", "score_delta": { "SYN-05": 24, "SYN-04": 12 }, "expressionKey": "sat/10_sigh", "reply": "엎드려 있으면 외곽 2인이 공짜로 붙어서 폭 던지고 우리 주전부터 잘라." },
+        { "key": "B", "label": "자기장에 쫓기는 2인 잔당 진입로부터 지우고 4대4 정면 구도를 만든다", "score_delta": { "SYN-05": -18 }, "expressionKey": "sat/12_clap", "reply": "정확해. 뒤통수 변수부터 지우는 게 치킨 확률 80% 오더야." },
+        { "key": "C", "label": "4인 풀스쿼드 본진에 지금 당장 들이박는다", "score_delta": { "SYN-03": 24 }, "expressionKey": "sat/03_laugh", "reply": "4인이랑 피 흘리는 순간 동쪽 2인이 어부지리 치킨 가져가." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN06-001",
+      "syndrome_code": "SYN-06",
+      "curriculum_axis": "주도권",
+      "title": "낙하산 적 카운팅 누락으로 초반 60초 광탈",
+      "expressionKey": "sat/10_sigh",
+      "question": "착지 60초 안에 끝난 판이 {early_n}판이야. 낙하산 펴고 내려갈 때 주변에 몇 팀 내리는지 세 봐?",
+      "context": "텔레메트리 대조: 착지 후 60초 이내 교전·사망 비율(earlyDropPct)",
+      "choices": [
+        { "key": "A", "label": "안 센다, 그냥 찍은 집 보고 바로 내린다", "score_delta": { "SYN-06": 30 }, "expressionKey": "sat/04_tease", "reply": "그럼 총 못 주운 채로 3팀 사이에 착지하는 거야. 그게 50초 컷." },
+        { "key": "B", "label": "세긴 하는데 겹쳐도 자존심 때문에 그냥 간다", "score_delta": { "SYN-06": 22, "SYN-03": 10 }, "expressionKey": "sat/05_pout", "reply": "세는 의미가 없잖아. 겹치면 차 스폰 집으로 틀어." },
+        { "key": "C", "label": "Alt로 세고 겹치면 옆 동네 차 스폰으로 튼다", "score_delta": { "SYN-06": -18 }, "expressionKey": "rig5/nod_f", "reply": "그게 맞는데 기록은 왜 이래. 그 판은 누가 오더였어?" }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN06-002",
+      "syndrome_code": "SYN-06",
+      "curriculum_axis": "주도권",
+      "title": "초반 1층 클리어 없는 무장 미비 시가전 난입",
+      "expressionKey": "sat/04_tease",
+      "question": "초반 랜드마크에 적 1팀이랑 겹쳤어. SMG 한 자루랑 조끼 1렙만 주웠을 때 어떻게 해?",
+      "context": "임상 문진: 초반 시가전 무장 기준 및 합류 원칙",
+      "choices": [
+        { "key": "A", "label": "권총이나 SMG 들고 혼자 적 건물 2층으로 바로 뛰어 올라간다", "score_delta": { "SYN-06": 26, "SYN-03": 14 }, "expressionKey": "sat/03_laugh", "reply": "샷건 기다리는 계단에 맨몸으로 뛰어 올라가는 건 로비 직행 티켓이야." },
+        { "key": "B", "label": "팀원 2명 이상 붙는 건물로 합류해 1층부터 투척물로 밀거나 차 타고 뺀다", "score_delta": { "SYN-06": -16 }, "expressionKey": "sat/07_thumbs", "reply": "맞아, 초반엔 혼자 영웅전 하지 말고 팀 합류 + 차 확보가 1순위야." },
+        { "key": "C", "label": "2층 화장실에 숨어서 적이 나가길 3분 기다린다", "score_delta": { "SYN-04": 18, "SYN-01": 12 }, "expressionKey": "sat/10_sigh", "reply": "거기서 3분 숨어 있으면 팀원 다 죽고 자기장도 놓쳐." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN06-003",
+      "syndrome_code": "SYN-06",
+      "curriculum_axis": "주도권",
+      "title": "비행기 동선 대비 RP 관리 없는 도박 랜드마크 고정",
+      "expressionKey": "sat/11_think",
+      "question": "경쟁전 점수 올릴 때 랜드마크 고르는 기준이 뭐야?",
+      "context": "임상 문진: 경쟁전 RP 안정성을 위한 랜드마크 설계",
+      "choices": [
+        { "key": "A", "label": "매판 포친키·페카도 같은 핫드랍만 가서 초반 킬부터 노린다", "score_delta": { "SYN-06": 26 }, "expressionKey": "sat/04_tease", "reply": "그래서 RP 그래프가 톱니바퀴처럼 들쭉날쭉한 거야. 3판 벌고 2판 광탈." },
+        { "key": "B", "label": "주 랜드마크 1곳과 겹칠 때 빠질 차 스폰 우회지 1곳을 고정해 둔다", "score_delta": { "SYN-06": -18 }, "expressionKey": "sat/07_thumbs", "reply": "완벽한 설계야. 차선 우회지가 있어야 기복이 사라져." },
+        { "key": "C", "label": "아무도 안 가는 맵 끝자락에 내려서 2페이즈까지 파밍만 한다", "score_delta": { "SYN-01": 20 }, "expressionKey": "sat/05_pout", "reply": "너무 끝으로 가면 이번엔 자기장 지각생이 돼. 차 있는 중거리 거점이 정석이야." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN07-001",
+      "syndrome_code": "SYN-07",
+      "curriculum_axis": "피지컬",
+      "title": "30~50m 근중거리 AR 초탄 3발 들림 현상",
+      "expressionKey": "sat/24_look",
+      "question": "먼저 보고 먼저 쐈는데 먼저 누운 판이 {first_lost}%야. 30m에서 AR 당기면 첫 세 발 어디로 가?",
+      "context": "피지컬·세팅 문진: 실내 사격장 50m 초탄 탄착군 안정성",
+      "showFreeNote": true,
+      "choices": [
+        { "key": "A", "label": "어깨나 머리 위로 튀어서 다시 내리다 눕는다", "score_delta": { "SYN-07": 30 }, "expressionKey": "sat/24_look", "reply": "초탄 들림. 이건 재능이 아니라 손목 압력이랑 앉는 타이밍 20분이면 잡혀." },
+        { "key": "B", "label": "서서 게걸음 치다가 좌우로 다 빗나간다", "score_delta": { "SYN-07": 22, "SYN-06": 8 }, "expressionKey": "sat/04_tease", "reply": "서서 연사하면 30m도 안 맞아. 멈춤, 앉기, 초탄 셋. 이 순서." },
+        { "key": "C", "label": "1대1은 이기는데 이기고 나서 제3자한테 죽는다", "score_delta": { "SYN-07": -14, "SYN-03": 14, "SYN-01": 10 }, "expressionKey": "sat/11_think", "reply": "아, 피지컬은 합격이네. 그럼 네 병은 에임이 아니라 포지션 쪽이야." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN07-002",
+      "syndrome_code": "SYN-07",
+      "curriculum_axis": "피지컬",
+      "title": "잦은 감도 변경으로 인한 근육 기억 영점 초기화",
+      "expressionKey": "sat/05_pout",
+      "question": "에임 안 맞는 날 마우스 DPI나 인게임 수직감도 자주 건드리는 편이야?",
+      "context": "피지컬·세팅 문진: 감도 일관성 및 배율 반동 제어",
+      "choices": [
+        { "key": "A", "label": "안 맞으면 바로 설정 열어서 수직감도랑 배율감도를 바꾼다", "score_delta": { "SYN-07": 26 }, "expressionKey": "sat/05_pout", "reply": "바꿀 때마다 영점이 초기화돼. 감도 말고 초탄 탄착군부터 봐." },
+        { "key": "B", "label": "감도는 고정해 두고 사격장에서 5분만 손 풀고 들어간다", "score_delta": { "SYN-07": -16 }, "expressionKey": "sat/07_thumbs", "reply": "좋은 습관이야. 감도 고정하고 초탄 5발 높이만 잡으면 금방 올라." },
+        { "key": "C", "label": "프로 선수 감도 복붙했는데 적응이 안 돼서 매주 바꾼다", "score_delta": { "SYN-07": 22 }, "expressionKey": "sat/04_tease", "reply": "패드랑 팔 길이도 다른데 남 감도 쓰면 반동이 다 튀어. 내 손목 기준부터." }
+      ]
+    },
+    {
+      "card_code": "CLINIC-SYN07-003",
+      "syndrome_code": "SYN-07",
+      "curriculum_axis": "피지컬",
+      "title": "근접전 ADS 전환 지연 및 견착/지향사격 혼선",
+      "expressionKey": "sat/11_think",
+      "question": "건물 안 10m 초근접에서 적이 갑자기 튀어나왔을 때 사격 방식이 어떻게 돼?",
+      "context": "피지컬·세팅 문진: 초근접 반응 및 에임 프리파이어 높이",
+      "choices": [
+        { "key": "A", "label": "당황해서 에임이 바닥 보다가 적 다리부터 쏜다", "score_delta": { "SYN-07": 24 }, "expressionKey": "sat/04_tease", "reply": "평소 이동할 때 크로스헤어를 문짝 가슴~머리 높이에 두고 다녀야 초탄이 꽂혀." },
+        { "key": "B", "label": "코너 돌 때 미리 머리 높이에 에임 대고(프리파이어) 바로 앉아쏜다", "score_delta": { "SYN-07": -14 }, "expressionKey": "rig5/nod_f", "reply": "초근접 기본기 탄탄하네. 그럼 중거리 초탄 유지력만 체크하면 돼." },
+        { "key": "C", "label": "고배율 4배율 달린 채로 근접전 걸려서 화면이 뒤집힌다", "score_delta": { "SYN-07": 20, "SYN-04": 8 }, "expressionKey": "sat/03_laugh", "reply": "건물 들어가기 3초 전에 레드닷 스왑부터. 배율 탓에 진 판이 은근 많아." }
+      ]
+    }
+  ],
+  "tacticalQuizzes": [
+    {
+      "id": "MAP1",
+      "hudLeft": "MAP: ERANGEL · 4페이즈 수축 40초 전",
+      "hudRight": "생존 12팀 · 41명 (적 비식별 표시)",
+      "title": "Q1. 4페이즈 북동쪽 급변 서클 — 지금 우리 스쿼드가 찍어야 할 동선은?",
+      "desc": "남쪽 다리 건너편 집단지에서 출발합니다. 직선 경로 중앙 평원 집에는 이미 적 1팀이 자리 잡고 사격 중입니다.",
+      "correct": "B",
+      "mapType": "erangel",
+      "options": [
+        { "key": "A", "label": "A 동선: 가장 짧은 중앙 평원을 연막 없이 가로질러 흰 원 정중앙 집을 뚫는다", "badSyn": "SYN-03", "feedback": "중앙 집과 동쪽 능선 양쪽에서 사선이 겹치는 깔때기야. 차량 타이어가 터지며 평원 한복판에 고립돼." },
+        { "key": "B", "label": "B 동선: 즉시 차량 탑승 후 서쪽 외곽 능선 고지대를 크게 우회해 북서쪽 끝각을 선점한다", "feedback": "정확해. 이미 적이 박힌 중앙 평원을 피하고 지형 엄폐가 있는 서쪽 능선 고지대를 먼저 먹으면 늦게 들어오는 팀한테 통행세를 받을 수 있어." },
+        { "key": "C", "label": "C 동선: 현재 남쪽 집에서 구급상자를 믿고 블루존이 닫힐 때까지 기다렸다가 뒤늦게 출발한다", "badSyn": "SYN-01", "feedback": "또 늦게 출발하네. 4페이즈 블루존 맞으면서 뒤늦게 다리 건너면 원 테두리 검문소에서 차 터져." }
+      ]
+    },
+    {
+      "id": "MAP2",
+      "hudLeft": "MAP: MIRAMAR · 능선 4:4 교전 중 (기준집 #001)",
+      "hudRight": "아군 1선 기절 발생 · 상대 수류탄 보유",
+      "title": "Q2. 우리 1선이 앞바위에서 기절했습니다. 2선인 당신(ME)이 지금 찍어야 할 위치는?",
+      "desc": "적 스쿼드(65m 앞)가 기절한 우리 1선 바위로 수류탄 핀을 뽑으며 전진 중입니다. 3·4선은 뒤쪽 능선에 생존해 있습니다.",
+      "correct": "B",
+      "mapType": "miramar",
+      "options": [
+        { "key": "A", "label": "A 위치: 기절한 1선 바위 바로 뒤로 붙어 연막을 치고 즉시 부활(F)을 시도한다", "badSyn": "SYN-02", "feedback": "거기 붙으면 상대는 눈 감고도 그 자리에 폭 넣어. 방금 너랑 1선 둘 다 누웠어. 이거 기준집 1번이야." },
+        { "key": "B", "label": "B 위치: 연막·차량을 활용해 기절한 1선보다 우측 앞(5~8m 전방)으로 나가 상대 폭을 대신 빼준다", "feedback": "정확해. 2선이 앞에서 어그로와 폭을 빼주는 동안 뒤 3·4선이 안전하게 1선을 살리면 상대는 물자만 털리고 역전당해." },
+        { "key": "C", "label": "C 위치: 1선을 즉시 포기하고 혼자 130m 뒤쪽 본대 뒤로 빠져 숨는다", "badSyn": "SYN-04", "feedback": "아무 견제 없이 빠지면 상대가 무혈입성으로 1선 확킬 후 그 바위를 전진 거점으로 삼아 본대까지 밀어 버려." }
+      ]
+    },
+    {
+      "id": "MAP3",
+      "hudLeft": "MAP: TAEGO · 6페이즈 TOP 3 (4 : 4 : 2 구도)",
+      "hudRight": "생존 3팀 · 10명 (치킨 결정전)",
+      "title": "Q3. TOP 3 삼각 구도 — 치킨 확률을 끌어올리는 '강제' 오더는?",
+      "desc": "우리 팀(4인 풀스쿼드)은 남서쪽 능선 확보 완료. 북쪽 창고엔 풀스쿼드(적 A팀 4인), 동쪽 블루존 끝자락엔 2인 잔당(적 B팀)이 쫓겨 들어오고 있습니다.",
+      "correct": "B",
+      "mapType": "taego",
+      "options": [
+        { "key": "A", "label": "A 판단: 북쪽 창고의 4인 풀스쿼드(적 A팀)에게 지금 당장 차량 4대 돌격을 감행한다", "badSyn": "SYN-03", "feedback": "창고 4인한테 차 4대 박았네. 그 사이에 동쪽 2인이 뒤통수 치고 치킨 가져가." },
+        { "key": "B", "label": "B 판단: 창고 팀 사선은 연막/능선으로 가리고, 자기장에 밀려 들어오는 동쪽 2인 잔당부터 정리해 4:4 정면 구도를 강제한다", "feedback": "정답. 선택지가 없는 외곽 2인 진입로부터 지워 뒤통수 변수를 없앤 뒤 풀컨디션 4:4로 마지막 원을 설계하는 게 정석이야." },
+        { "key": "C", "label": "C 판단: 두 팀이 싸울 때까지 아무 총도 안 쏘고 능선 풀숲에 전원 엎드려 대기한다", "badSyn": "SYN-05", "feedback": "풀숲에 다 엎드렸네. 동쪽 2인이 공짜로 밑에 붙어서 폭 던지면 우리 주전부터 잘려." }
+      ]
+    }
+  ],
+  "demoPersonas": {
+    "rookie": {
+      "key": "rookie",
+      "label": "플래티넘 · 168딜 (자기장 지각 + 무지성 구출형)",
+      "pubgName": "GmI_Rookie44",
+      "shard": "steam",
+      "tier": "Platinum IV",
+      "rp": 2480,
+      "avgDmg": 168,
+      "rounds": 74,
+      "kills": 98,
+      "kda": 1.32,
+      "damageSource": "ranked",
+      "telemetryFeatures": {
+        "matchesAnalyzed": 12,
+        "lateShrinkCount": 4,
+        "lateMoveSec": 58,
+        "blueOutsideSec": 146,
+        "chainKnockCount": 3,
+        "meKnockedNearestM": 54,
+        "unansweredKnocks": 2,
+        "tradeRatio": 0.84,
+        "earlyDropCount": 2,
+        "earlyDropPct": 17,
+        "firstShotLostPct": 41
+      },
+      "baseScores": { "SYN-01": 66, "SYN-02": 72, "SYN-03": 36, "SYN-04": 52, "SYN-05": 32, "SYN-06": 26, "SYN-07": 42 },
+      "radarBase": [44, 40, 56, 48, 50, 55],
+      "scanExpression": "sat/04_tease",
+      "scanGreeting": "잠깐, 이거 뭐야. 최근 12판 중에 4페이즈 원 밖에서 146초 서 있고, 팀원 눕자마자 붙어서 같이 터진 판도 3번이네. 몇 가지만 솔직하게 물어볼게."
+    },
+    "hotdrop": {
+      "key": "hotdrop",
+      "label": "골드 · 132딜 (무설계 핫드랍 + 초탄 반동 날림형)",
+      "pubgName": "Pochinki_HotDrop",
+      "shard": "steam",
+      "tier": "Gold I",
+      "rp": 2190,
+      "avgDmg": 132,
+      "rounds": 62,
+      "kills": 58,
+      "kda": 0.94,
+      "damageSource": "ranked",
+      "telemetryFeatures": {
+        "matchesAnalyzed": 12,
+        "lateShrinkCount": 1,
+        "lateMoveSec": 34,
+        "blueOutsideSec": 62,
+        "chainKnockCount": 1,
+        "meKnockedNearestM": 88,
+        "unansweredKnocks": 2,
+        "tradeRatio": 0.69,
+        "earlyDropCount": 5,
+        "earlyDropPct": 45,
+        "firstShotLostPct": 68
+      },
+      "baseScores": { "SYN-01": 38, "SYN-02": 44, "SYN-03": 58, "SYN-04": 42, "SYN-05": 28, "SYN-06": 76, "SYN-07": 72 },
+      "radarBase": [36, 44, 41, 42, 39, 35],
+      "scanExpression": "sat/10_sigh",
+      "scanGreeting": "하아. 최근 12판 중 5판이 착지 1분 안에 끝났어. 비행기에서 내리자마자 로비 구경 가는 거야? 초반 낙하랑 초탄부터 짚어 보자."
+    },
+    "crystal": {
+      "key": "crystal",
+      "label": "크리스탈 · 235딜 (양념 딜러 + 후반 강제권 부족형)",
+      "pubgName": "Crystal_Order",
+      "shard": "steam",
+      "tier": "Crystal II",
+      "rp": 2940,
+      "avgDmg": 235,
+      "rounds": 88,
+      "kills": 141,
+      "kda": 2.15,
+      "damageSource": "ranked",
+      "telemetryFeatures": {
+        "matchesAnalyzed": 12,
+        "lateShrinkCount": 1,
+        "lateMoveSec": 28,
+        "blueOutsideSec": 48,
+        "chainKnockCount": 1,
+        "meKnockedNearestM": 92,
+        "unansweredKnocks": 1,
+        "tradeRatio": 0.64,
+        "earlyDropCount": 1,
+        "earlyDropPct": 8,
+        "firstShotLostPct": 31
+      },
+      "baseScores": { "SYN-01": 34, "SYN-02": 38, "SYN-03": 56, "SYN-04": 26, "SYN-05": 75, "SYN-06": 20, "SYN-07": 30 },
+      "radarBase": [66, 63, 57, 43, 67, 74],
+      "scanExpression": "sat/06_surprise",
+      "scanGreeting": "오, Crystal II에 평딜 235? 샷은 치는데. 딜은 넉넉히 넣고 마무리가 안 돼서 치킨 놓치는 판이 보이네. 디테일부터 확인해 보자."
+    }
+  }
+}

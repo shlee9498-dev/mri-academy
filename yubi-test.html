@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>유비서 AI 1:1 밀착 레벨테스트 (비공개 베타) · MRI ACADEMY</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #090b10;
+  --bg-2: #10131c;
+  --glass: rgba(20, 24, 36, 0.84);
+  --glass-2: rgba(28, 33, 49, 0.9);
+  --line: rgba(255, 255, 255, 0.09);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --ink: #f4f5f8;
+  --ink-body: #c9cedb;
+  --ink-dim: #949cb0;
+  --gold: #f5c518;
+  --gold-deep: #c89d0c;
+  --gold-soft: rgba(245, 197, 24, 0.14);
+  --cyan: #38bdf8;
+  --cyan-soft: rgba(56, 189, 248, 0.14);
+  --yubi: #c4b5fd;
+  --yubi-bg: rgba(167, 139, 250, 0.14);
+  --ok: #4ade80;
+  --ok-soft: rgba(74, 222, 128, 0.14);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --sans: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, BlinkMacSystemFont, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background:
+    radial-gradient(900px 420px at 15% -5%, rgba(56, 189, 248, 0.08), transparent 65%),
+    radial-gradient(800px 400px at 88% 0%, rgba(245, 197, 24, 0.07), transparent 60%),
+    var(--bg);
+  color: var(--ink-body);
+  font-family: var(--sans);
+  font-size: 15.5px;
+  line-height: 1.6;
+  min-height: 100vh;
+  word-break: keep-all;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+a { color: inherit; text-decoration: none; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(9, 11, 16, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 12px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 15.5px;
+  letter-spacing: -0.01em;
+  flex-wrap: wrap;
+}
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--gold), var(--gold-deep));
+  color: #111216;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+.beta-pill {
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--gold);
+  border: 1px solid rgba(245, 197, 24, 0.36);
+}
+.free-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  border: 1px solid rgba(74, 222, 128, 0.3);
+}
+
+.stepper {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.step-tab {
+  min-height: 36px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink-dim);
+  font-size: 12.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+.step-tab:disabled { opacity: 0.45; cursor: not-allowed; }
+.step-tab:not(:disabled):hover { border-color: var(--line-strong); color: var(--ink); }
+.step-tab.active {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.step-tab.done {
+  border-color: rgba(74, 222, 128, 0.35);
+  color: var(--ok);
+}
+.step-num {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  display: inline-grid;
+  place-items: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.step-tab.active .step-num { background: var(--gold); color: #111; }
+.step-tab.done .step-num { background: var(--ok); color: #08140d; }
+
+.container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 22px 16px 64px;
+}
+
+.panel {
+  background: var(--glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 24px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 8px;
+}
+.eyebrow::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: var(--gold);
+  display: inline-block;
+}
+h1 {
+  color: var(--ink);
+  font-size: clamp(23px, 4vw, 33px);
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+h2 {
+  color: var(--ink);
+  font-size: clamp(19px, 2.8vw, 24px);
+  font-weight: 800;
+  line-height: 1.3;
+}
+h3 {
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.status-banner {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+}
+.status-banner.err {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: var(--danger-soft);
+  color: #fecaca;
+}
+.status-banner.warn {
+  border-color: rgba(245, 197, 24, 0.45);
+  background: var(--gold-soft);
+  color: #fde68a;
+}
+
+/* 유비서 스테이지 */
+.yubi-stage {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  gap: 18px;
+  align-items: center;
+  background: var(--glass-2);
+  border: 1px solid rgba(196, 181, 253, 0.25);
+  border-radius: 18px;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+.yubi-avatar-wrap {
+  position: relative;
+  width: 128px;
+  height: 128px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 35%, rgba(196, 181, 253, 0.22), rgba(16, 19, 28, 0.95));
+  border: 1px solid rgba(196, 181, 253, 0.35);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.yubi-motion-tag {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  right: 5px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: rgba(9, 11, 16, 0.86);
+  color: var(--yubi);
+  border: 1px solid rgba(196, 181, 253, 0.28);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.yubi-bubble { display: grid; gap: 6px; }
+.yubi-speaker { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.yubi-badge {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--yubi);
+  background: var(--yubi-bg);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+.yubi-tone { font-size: 12px; color: var(--ink-dim); }
+.yubi-speech { color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.55; }
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 20px;
+}
+.platform-toggle {
+  display: inline-flex;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 4px;
+  gap: 4px;
+}
+.plat-btn {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 9px;
+  font-weight: 800;
+  font-size: 13.5px;
+  color: var(--ink-dim);
+}
+.plat-btn.on { background: var(--ink); color: #090b10; }
+
+.input-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.text-input {
+  flex: 1 1 220px;
+  min-height: 48px;
+  padding: 0 15px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-2);
+  color: var(--ink);
+  font-size: 15.5px;
+  font-weight: 700;
+}
+.action-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+.cta-gold {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--gold);
+  color: #111216;
+  font-weight: 900;
+  font-size: 14.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.cta-gold:hover { background: #ffd230; transform: translateY(-1px); }
+.cta-gold:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+.cta-cyan {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--cyan-soft);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: var(--cyan);
+  font-weight: 800;
+  font-size: 14.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  text-align: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.cta-cyan:hover { background: rgba(56, 189, 248, 0.22); border-color: var(--cyan); }
+.cta-cyan:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.cta-ghost {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.cta-ghost:hover { border-color: var(--gold); background: rgba(245, 197, 24, 0.08); }
+
+.preset-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.preset-label { font-size: 12.5px; color: var(--ink-dim); font-weight: 700; margin-bottom: 8px; }
+.preset-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.preset-chip {
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-2);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-body);
+  text-align: left;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.preset-chip:hover, .preset-chip.active {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  background: var(--cyan-soft);
+}
+
+.scan-console {
+  background: #07090e;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 280px;
+}
+.progress-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+  margin: 10px 0 14px;
+}
+.progress-fill {
+  height: 100%;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--cyan), var(--gold));
+  transition: transform 0.25s ease-out;
+}
+.scan-logs {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  color: var(--ink-body);
+}
+.scan-logs li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.45; }
+.log-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 6px;
+  flex-shrink: 0;
+  background: var(--ink-dim);
+}
+.log-dot.ok { background: var(--ok); }
+.log-dot.warn { background: var(--gold); }
+
+/* KPI Strip */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.kpi-card {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.kpi-card span { display: block; font-size: 12px; color: var(--ink-dim); font-weight: 600; }
+.kpi-card b { display: block; margin-top: 2px; font-size: 19px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.kpi-card small { font-size: 11.5px; color: var(--gold); font-weight: 700; }
+
+/* STEP 2 */
+.choice-list { display: grid; gap: 10px; margin-top: 14px; }
+.choice-btn {
+  width: 100%;
+  min-height: 52px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-2);
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+  font-weight: 600;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.choice-btn:hover { border-color: var(--gold); background: rgba(245, 197, 24, 0.07); }
+.choice-btn.picked { border-color: var(--gold); background: var(--gold-soft); }
+.choice-btn:disabled { opacity: 0.6; cursor: wait; }
+.choice-key {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--gold);
+  font-weight: 800;
+  font-size: 13px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.syndrome-meter-box {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+}
+.syn-row { margin-top: 10px; }
+.syn-row-head { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; margin-bottom: 4px; gap: 8px; }
+.syn-bar { height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+.syn-fill {
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: var(--gold);
+  transition: transform 0.25s ease;
+}
+
+/* STEP 3 */
+.quiz-layout {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 20px;
+  align-items: start;
+}
+.tactical-map-frame {
+  background: #0b1219;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.map-hud-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 14px;
+  background: rgba(9, 11, 16, 0.9);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-body);
+}
+.tactical-svg { width: 100%; height: auto; display: block; }
+.map-pin { cursor: pointer; }
+.map-pin circle.pin-bg { transition: fill 0.15s ease; }
+.map-pin:hover circle.pin-bg { fill: var(--gold); }
+
+.feedback-card {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.04);
+}
+.feedback-card.good { border-color: rgba(74, 222, 128, 0.45); background: var(--ok-soft); }
+.feedback-card.bad { border-color: rgba(248, 113, 113, 0.45); background: var(--danger-soft); }
+
+/* STEP 4 */
+.report-top-grid {
+  display: grid;
+  grid-template-columns: 0.95fr 1.05fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.radar-box {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.grade-banner {
+  background: linear-gradient(135deg, rgba(245, 197, 24, 0.14), rgba(20, 24, 36, 0.92));
+  border: 1px solid rgba(245, 197, 24, 0.4);
+  border-radius: 18px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+.grade-big { font-size: 38px; font-weight: 900; color: var(--gold); line-height: 1.05; font-variant-numeric: tabular-nums; }
+.roast-box {
+  background: rgba(167, 139, 250, 0.11);
+  border: 1px solid rgba(196, 181, 253, 0.35);
+  border-radius: 14px;
+  padding: 13px 15px;
+}
+.syndrome-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.syn-card {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.syn-card.rank1 { border-color: rgba(245, 197, 24, 0.5); }
+.syn-tag { font-size: 11.5px; font-weight: 800; color: var(--gold); }
+.rx-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.06);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  font-size: 13.5px;
+  color: var(--ink);
+}
+
+.case-funnel-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.honest-note {
+  font-size: 12.5px;
+  color: var(--ink-dim);
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+.track-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+.track-card {
+  background: var(--bg-2);
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+.track-card.recommended {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, rgba(245, 197, 24, 0.09), var(--bg-2));
+}
+.price-tag { font-size: 21px; font-weight: 900; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+footer {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 16px 44px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--ink-dim);
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 860px) {
+  .grid-2, .quiz-layout, .report-top-grid, .case-funnel-grid, .syndrome-cards, .track-cards, .action-pair {
+    grid-template-columns: 1fr;
+  }
+  .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+  .yubi-stage { grid-template-columns: 88px 1fr; padding: 14px; gap: 12px; }
+  .yubi-avatar-wrap { width: 88px; height: 88px; }
+  .panel { padding: 16px; border-radius: 16px; }
+  .topbar-inner { padding: 10px 14px; }
+  .yubi-speech { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">M</span>
+      <span>MRI ACADEMY · 유비서 AI 초진실</span>
+      <span class="beta-pill">[비공개 베타 · 오너/클랜원 테스트용]</span>
+      <span class="free-pill">100% 무료 진단</span>
+    </div>
+    <nav class="stepper" aria-label="진단 단계">
+      <button type="button" class="step-tab active" data-step="1"><span class="step-num">1</span>15초 스캔</button>
+      <button type="button" class="step-tab" data-step="2" disabled><span class="step-num">2</span>유비서 문진</button>
+      <button type="button" class="step-tab" data-step="3" disabled><span class="step-num">3</span>2D 전술 퀴즈</button>
+      <button type="button" class="step-tab" data-step="4" disabled><span class="step-num">4</span>종합 처방전</button>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- 상단 꽃블라우스 유비서 스테이지 -->
+  <section class="yubi-stage" aria-live="polite">
+    <div class="yubi-avatar-wrap" id="yubiPortrait" aria-hidden="true"></div>
+    <div class="yubi-bubble">
+      <div class="yubi-speaker">
+        <span class="yubi-badge">유비서 · 꽃블라우스 정본</span>
+        <span class="yubi-tone" id="yubiStateLabel">대기 중 · 닉네임 적으면 15초 만에 고질병 세 개 짚어 줄게</span>
+      </div>
+      <p class="yubi-speech" id="yubiLine">왔네. 맨날 어디서 맞는지도 모르고 로비 사출당해서 답답했지? 닉네임만 적어 봐. 15초면 네 고질병 세 개 찍어 줄게.</p>
+    </div>
+  </section>
+
+  <!-- ==================== STEP 1 ==================== -->
+  <section class="panel" id="step1">
+    <div class="grid-2">
+      <div>
+        <span class="eyebrow">Step 01 · Telemetry Pre-Scan</span>
+        <h1>내 배그 전적 · 텔레메트리<br>15초 무료 선행 스캔</h1>
+        <p style="margin-top:10px;color:var(--ink-body)">
+          단순 KDA 숫자가 아니라 최근 시즌 전적과 매치 텔레메트리에서 <b>자기장 지각 · 연쇄 기절 · 고립 거리 · 딜 교환비</b>를 읽어 유비서가 1:1로 짚어 줍니다.
+        </p>
+
+        <div style="margin-top:16px">
+          <div class="platform-toggle" role="radiogroup" aria-label="플랫폼 선택">
+            <button type="button" class="plat-btn on" data-plat="steam" aria-checked="true" role="radio">STEAM (스팀)</button>
+            <button type="button" class="plat-btn" data-plat="kakao" aria-checked="false" role="radio">KAKAO (카카오)</button>
+          </div>
+
+          <div class="input-row">
+            <input id="nickInput" class="text-input" type="text" maxlength="32" placeholder="인게임 닉네임 입력 (예: psh1838)" aria-label="인게임 닉네임" autocomplete="off">
+          </div>
+
+          <div class="action-pair">
+            <button type="button" class="cta-gold" id="realScanBtn">내 스팀 닉네임으로 실전 스캔</button>
+            <button type="button" class="cta-cyan" id="demoScanBtn">샘플 즉시 체험(API 0콜)</button>
+          </div>
+
+          <div id="scanError" class="status-banner err" hidden role="alert"></div>
+
+          <p style="font-size:12.5px;color:var(--ink-dim);margin-top:10px">
+            로그인·결제 없음 · 동일 닉네임은 30분 캐시로 API 쿼터를 보호하며, 상대 닉네임은 <code>적 1..N</code>으로 자동 비식별화됩니다.
+          </p>
+        </div>
+
+        <div class="preset-box">
+          <div class="preset-label">샘플 즉시 체험(API 0콜) 페르소나 선택</div>
+          <div class="preset-chips">
+            <button type="button" class="preset-chip active" data-preset="rookie">플래티넘 · 168딜 (자기장 지각 + 무지성 구출형)</button>
+            <button type="button" class="preset-chip" data-preset="hotdrop">골드 · 132딜 (무설계 핫드랍 + 초탄 날림형)</button>
+            <button type="button" class="preset-chip" data-preset="crystal">크리스탈 · 235딜 (양념 딜러 + 마무리 부족형)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="scan-console">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong style="color:var(--ink);font-size:14px">PUBG API &amp; Telemetry Scanner</strong>
+            <span id="scanPct" style="font-family:var(--mono);font-size:13px;color:var(--gold)">READY</span>
+          </div>
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="scanBar"></div>
+          </div>
+          <ul class="scan-logs" id="scanLogs">
+            <li><span class="log-dot"></span><span>대기 중 — 좌측 버튼으로 실전 스캔 또는 샘플 체험을 시작해 주세요.</span></li>
+            <li><span class="log-dot"></span><span>API 연결: /api/yubi/scan · /turn · /report (10 RPM 보호 가동 중)</span></li>
+          </ul>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap">
+          <span style="font-size:12px;color:var(--ink-dim)" id="apiModeTag">실시간 백엔드 연동</span>
+          <span style="font-size:12px;color:var(--ok);font-weight:700">100% 무료 공개 초진</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== STEP 2 ==================== -->
+  <section class="panel" id="step2" hidden>
+    <div class="kpi-strip" id="step2Kpis"></div>
+
+    <div class="grid-2">
+      <div>
+        <span class="eyebrow" id="turnEyebrow">Step 02 · Clinical Interview (1 / 3)</span>
+        <h2 id="turnTitle">질문을 불러오는 중입니다</h2>
+        <p id="turnContext" style="margin-top:6px;font-size:13.5px;color:var(--ink-dim)"></p>
+
+        <div class="choice-list" id="turnChoices"></div>
+
+        <div id="freeNoteWrap" style="margin-top:16px" hidden>
+          <label for="freeNoteInput" style="display:block;font-size:13px;font-weight:700;color:var(--ink);margin-bottom:6px">
+            기록에 안 나오는 한 줄 고민 (선택 · 연락처/실명 입력 금지)
+          </label>
+          <input id="freeNoteInput" class="text-input" style="width:100%;min-height:44px;font-size:14px;font-weight:500" maxlength="160" placeholder="예: 4페이즈 이후 오더할 때 팀원들이랑 사인이 자꾸 어긋나요">
+        </div>
+
+        <div id="turnReactionBox" class="feedback-card" hidden></div>
+        <div id="turnError" class="status-banner err" hidden role="alert"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:18px;gap:10px;flex-wrap:wrap">
+          <button type="button" class="cta-ghost" id="restartFromStep2Btn">처음으로</button>
+          <button type="button" class="cta-gold" id="nextTurnBtn" disabled>답변 선택 후 다음 ›</button>
+        </div>
+      </div>
+
+      <div class="syndrome-meter-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <h3 style="font-size:15.5px">실시간 이무리 7대 병명 의심도</h3>
+          <span style="font-size:11.5px;color:var(--cyan);font-weight:700" id="turnEngineBadge">서버 계산 중</span>
+        </div>
+        <p style="font-size:12.5px;color:var(--ink-dim);margin-top:4px">
+          답변을 고를 때마다 텔레메트리 이상치와 대조해 핵심 고질병 순위가 갱신됩니다.
+        </p>
+        <div id="syndromeMeters" style="margin-top:12px"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== STEP 3 ==================== -->
+  <section class="panel" id="step3" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+      <div>
+        <span class="eyebrow" id="quizEyebrow">Step 03 · 2D Top-Down Tactical Quiz (1 / 3)</span>
+        <h2 id="quizTitle">실전 자기장 · 교전 판단 테스트</h2>
+      </div>
+      <span style="font-size:13px;font-weight:800;color:var(--gold);background:var(--gold-soft);padding:5px 12px;border-radius:999px">
+        지도 위의 A · B · C 핀 또는 우측 선택지를 누르세요
+      </span>
+    </div>
+
+    <div class="quiz-layout">
+      <div class="tactical-map-frame">
+        <div class="map-hud-bar">
+          <span id="mapHudLeft">MAP: ERANGEL</span>
+          <span id="mapHudRight" style="color:var(--cyan)">적 비식별 표시</span>
+        </div>
+        <div id="mapSvgHolder"></div>
+      </div>
+
+      <div>
+        <p id="quizScenarioDesc" style="color:var(--ink);font-weight:600;font-size:15px"></p>
+        <div class="choice-list" id="quizChoices"></div>
+        <div id="quizFeedback" class="feedback-card" hidden></div>
+        <div id="quizError" class="status-banner err" hidden role="alert"></div>
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:10px">
+          <button type="button" class="cta-ghost" id="quizBackBtn">‹ 이전 문항</button>
+          <button type="button" class="cta-gold" id="quizNextBtn" disabled>판단 선택 후 다음 ›</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== STEP 4 ==================== -->
+  <section class="panel" id="step4" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px">
+      <div>
+        <span class="eyebrow">Step 04 · MRI Clinical Prescription Report</span>
+        <h1 id="reportHeadline">종합 초진 리포트</h1>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="cta-ghost" id="downloadCardBtn">팩폭 처방전 PNG 저장</button>
+        <button type="button" class="cta-ghost" id="copyDiagCodeBtn">초진 코드 복사</button>
+        <button type="button" class="cta-ghost" id="restartBtn">다른 닉네임 진단</button>
+      </div>
+    </div>
+
+    <div class="report-top-grid">
+      <div class="radar-box">
+        <div style="display:flex;justify-content:space-between;width:100%;align-items:center;margin-bottom:6px;gap:8px">
+          <strong style="color:var(--ink);font-size:14.5px">6각 실전 퍼포먼스 레이더</strong>
+          <span style="font-size:12px;color:var(--ink-dim)"><b style="color:var(--gold)">■</b> 내 실측 · <b style="color:var(--cyan)">---</b> 마스터 기준</span>
+        </div>
+        <div id="radarSvgHolder" style="width:100%;max-width:330px"></div>
+      </div>
+
+      <div class="grade-banner">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <span style="font-size:12.5px;font-weight:800;color:var(--ink-body)" id="reportMetaLine">초진 코드</span>
+            <span class="free-pill" id="quizAccuracyPill">전술 퀴즈 0 / 3</span>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:14px;margin-top:10px;flex-wrap:wrap">
+            <span class="grade-big" id="reportGrade">MRI B-</span>
+            <span style="font-size:15.5px;font-weight:800;color:var(--ink)" id="reportPotential"></span>
+          </div>
+          <div class="roast-box" style="margin-top:12px">
+            <span style="font-size:11.5px;font-weight:800;color:var(--yubi)">유비서 팩트폭격 한 줄 카드</span>
+            <p id="reportRoastOne" style="color:var(--ink);font-weight:800;font-size:16px;margin-top:3px"></p>
+            <p id="reportComfortOne" style="color:var(--ink-body);font-size:13.5px;margin-top:4px"></p>
+          </div>
+        </div>
+
+        <div style="background:rgba(9,11,16,0.68);border:1px solid var(--line);border-radius:14px;padding:13px 15px;font-size:13px">
+          <strong style="color:var(--gold);display:block;margin-bottom:4px">AI 무료 초진 vs 인간 트레이너 정밀 코칭 경계</strong>
+          <span id="reportBridgeText">유비서 AI는 기록으로 반복 사망 패턴을 짚어 줬어. 실제 초탄 반동 교정과 인게임 실시간 오더 교정은 아래 트랙에서 서바이버 코치진이 직접 잡아 줘.</span>
+        </div>
+      </div>
+    </div>
+
+    <h2 style="margin-bottom:12px">내 핵심 고질병 TOP 3 &amp; 오늘 저녁 1-Step 처방</h2>
+    <div class="syndrome-cards" id="topSyndromeCards"></div>
+
+    <div class="case-funnel-grid">
+      <div class="syndrome-meter-box">
+        <span class="eyebrow">Matched Graduate Case</span>
+        <h3 style="font-size:18px;margin-top:2px">나와 비슷했던 과거 수강생 교정 사례</h3>
+        <div id="caseBody" style="margin-top:12px;display:grid;gap:8px"></div>
+        <p class="honest-note">평균 6개월에서 1년이 걸립니다. 절반은 수강생의 노력입니다. (공식 전적 확인 · 닉네임 비식별 보호)</p>
+      </div>
+
+      <div class="syndrome-meter-box">
+        <span class="eyebrow">Recommended Free Lecture</span>
+        <h3 style="font-size:18px;margin-top:2px">1순위 병명 무료 유튜브 복습 구간</h3>
+        <div id="ytRecommendBox" style="margin-top:12px;display:grid;gap:10px"></div>
+      </div>
+    </div>
+
+    <div style="background:var(--glass-2);border:1px solid var(--line-strong);border-radius:18px;padding:22px">
+      <span class="eyebrow">Next Step · Auto-Attached Preliminary Chart</span>
+      <h2>방금 만든 AI 초진 차트를 신청서에 자동 첨부하기</h2>
+      <p style="font-size:14px;color:var(--ink-dim);margin-top:4px">
+        아래 버튼으로 신청 페이지(<code>apply.html</code>)에 들어가면 초진 코드와 병명 TOP 3 요약이 자동으로 붙어 사전 설명 없이 본 교정으로 들어갑니다.
+      </p>
+      <div class="track-cards" id="funnelCards"></div>
+    </div>
+  </section>
+
+</main>
+
+<canvas id="shareCanvas" width="1080" height="1080" hidden></canvas>
+
+<footer>
+  <div>
+    <strong style="color:var(--ink)">MRI ACADEMY · 유비서 AI 레벨테스트 (비공개 베타)</strong> · 모든 AI 진단은 100% 무료입니다
+  </div>
+  <div>
+    © KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. This service is 100% free to players and is not affiliated with or endorsed by KRAFTON, Inc.
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var API_BASE = ((location.hostname === "localhost" || location.hostname === "127.0.0.1") && location.port)
+    ? location.origin
+    : "https://mri-academy-production.up.railway.app";
+
+  var SYN_META = {
+    "SYN-01": { axis: "주도권", name: "자기장 지각생" },
+    "SYN-02": { axis: "우선순위", name: "착한 구급대원병" },
+    "SYN-03": { axis: "포지션", name: "나홀로 1선 급발진" },
+    "SYN-04": { axis: "우선순위", name: "교전 콜 10초 얼음" },
+    "SYN-05": { axis: "강제", name: "양념 딜러 증후군" },
+    "SYN-06": { axis: "주도권", name: "무설계 핫드랍" },
+    "SYN-07": { axis: "피지컬", name: "초탄 3발 들림" }
+  };
+
+  var state = {
+    step: 1,
+    shard: "steam",
+    preset: "rookie",
+    busy: false,
+    sessionId: null,
+    demo: false,
+    player: null,
+    telemetryFeatures: null,
+    syndromeScores: {},
+    totalTurns: 3,
+    currentTurn: null,
+    pendingNextTurn: null,
+    readyForQuiz: false,
+    pickedChoiceKey: null,
+    quizzes: [],
+    quizIdx: 0,
+    quizAnswers: [],
+    diagToken: null,
+    applyUrl: null,
+    report: null
+  };
+
+  function esc(v) {
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function showErr(id, msg) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    if (!msg) { el.hidden = true; el.textContent = ""; return; }
+    el.textContent = msg;
+    el.hidden = false;
+  }
+
+  // ── 꽃블라우스 유비서 14종 표정 SVG 렌더러 ──
+  function exprGroupFromKey(key) {
+    var k = String(key || "sat/01_idle");
+    if (k.indexOf("tease") >= 0 || k.indexOf("laugh") >= 0) return "tease";
+    if (k.indexOf("surprise") >= 0) return "surprise";
+    if (k.indexOf("sigh") >= 0 || k.indexOf("pout") >= 0) return "sigh";
+    if (k.indexOf("thumbs") >= 0 || k.indexOf("clap") >= 0 || k.indexOf("heart") >= 0 || k.indexOf("nod") >= 0) return "thumbs";
+    if (k.indexOf("think") >= 0 || k.indexOf("listen") >= 0) return "think";
+    return "look";
+  }
+
+  function renderYubiseoSVG(expressionKey) {
+    var motionFile = (expressionKey || "sat/01_idle") + ".webm";
+    var expr = exprGroupFromKey(expressionKey);
+    var eyes = "";
+    var mouth = "";
+    var extra = "";
+    if (expr === "tease") {
+      eyes = '<path d="M44 58 Q50 53 56 57" stroke="#2a2438" stroke-width="2.6" fill="none" stroke-linecap="round"/>'
+        + '<ellipse cx="78" cy="58" rx="5.2" ry="5.5" fill="#4b6478"/><circle cx="79.5" cy="56.2" r="1.8" fill="#fff"/>'
+        + '<path d="M42 50 L56 52 M72 51 L85 48" stroke="#6c5a85" stroke-width="2" stroke-linecap="round"/>';
+      mouth = '<path d="M57 74 Q64 79 71 72" stroke="#c85a70" stroke-width="2.6" fill="none" stroke-linecap="round"/>';
+    } else if (expr === "surprise") {
+      eyes = '<ellipse cx="49" cy="58" rx="5.8" ry="6.8" fill="#4b6478"/><circle cx="51" cy="55.5" r="2.1" fill="#fff"/>'
+        + '<ellipse cx="79" cy="58" rx="5.8" ry="6.8" fill="#4b6478"/><circle cx="81" cy="55.5" r="2.1" fill="#fff"/>'
+        + '<path d="M42 47 Q49 43 56 47 M72 47 Q79 43 86 47" stroke="#6c5a85" stroke-width="2" fill="none" stroke-linecap="round"/>';
+      mouth = '<ellipse cx="64" cy="75" rx="4.8" ry="5.5" fill="#d96b82"/>';
+      extra = '<path d="M100 32 l3 6 6 3-6 3-3 6-3-6-6-3 6-3z" fill="#f5c518"/>';
+    } else if (expr === "sigh") {
+      eyes = '<path d="M43 59 Q49 63 56 59 M72 59 Q79 63 85 59" stroke="#2a2438" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+        + '<path d="M43 51 L56 54 M85 51 L72 54" stroke="#6c5a85" stroke-width="2" stroke-linecap="round"/>';
+      mouth = '<path d="M58 76 Q64 72 70 76" stroke="#b9586c" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+      extra = '<path d="M92 44 C95 50 95 55 92 56 C89 55 89 50 92 44 Z" fill="#38bdf8" opacity="0.85"/>';
+    } else if (expr === "thumbs") {
+      eyes = '<path d="M43 58 Q49 51 56 58 M72 58 Q79 51 85 58" stroke="#2a2438" stroke-width="2.8" fill="none" stroke-linecap="round"/>';
+      mouth = '<path d="M56 72 Q64 81 72 72 Z" fill="#e06d85"/>';
+      extra = '<path d="M98 28 C101 24 107 24 107 30 C107 35 100 40 98 42 C96 40 89 35 89 30 C89 24 95 24 98 28 Z" fill="#f472b6"/>';
+    } else if (expr === "think") {
+      eyes = '<ellipse cx="49" cy="57" rx="5" ry="5.6" fill="#4b6478"/><circle cx="47.5" cy="55" r="1.8" fill="#fff"/>'
+        + '<ellipse cx="79" cy="57" rx="5" ry="5.6" fill="#4b6478"/><circle cx="77.5" cy="55" r="1.8" fill="#fff"/>';
+      mouth = '<path d="M59 75 L69 74" stroke="#b9586c" stroke-width="2.4" stroke-linecap="round"/>';
+    } else {
+      eyes = '<ellipse cx="49" cy="58" rx="5.3" ry="6" fill="#4b6478"/><circle cx="50.8" cy="55.8" r="1.9" fill="#fff"/>'
+        + '<ellipse cx="79" cy="58" rx="5.3" ry="6" fill="#4b6478"/><circle cx="80.8" cy="55.8" r="1.9" fill="#fff"/>'
+        + '<path d="M43 49 Q49 46 56 49 M72 49 Q79 46 85 49" stroke="#6c5a85" stroke-width="1.9" fill="none" stroke-linecap="round"/>';
+      mouth = '<path d="M58 73 Q64 78 70 73" stroke="#d0637a" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+    }
+
+    var svg = '<svg viewBox="0 0 128 128" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">'
+      + '<path d="M24 48 C16 74 18 108 26 126 L102 126 C110 108 112 74 104 48 C98 24 82 16 64 16 C46 16 30 24 24 48 Z" fill="#cfc5e8"/>'
+      + '<path d="M63 16 C59 5 72 3 76 11 C71 9 66 12 65 16 Z" fill="#dfd7f4"/>'
+      + '<path d="M25 54 C25 24 103 24 103 54" stroke="#f8fafc" stroke-width="5.5" fill="none"/>'
+      + '<path d="M26 126 C30 98 44 92 64 92 C84 92 98 98 102 126 Z" fill="#f7f2e7"/>'
+      + '<path d="M46 93 L64 124 L82 93 Z" fill="#8b6fd6"/>'
+      + '<circle cx="58" cy="105" r="3" fill="#f3e8ff"/><circle cx="70" cy="108" r="2.6" fill="#fde68a"/><circle cx="64" cy="115" r="2.5" fill="#f3e8ff"/>'
+      + '<rect x="57" y="82" width="14" height="14" rx="5" fill="#ffe9df"/>'
+      + '<path d="M36 52 C36 74 48 87 64 87 C80 87 92 74 92 52 C92 34 80 25 64 25 C48 25 36 34 36 52 Z" fill="#fff0e8"/>'
+      + '<ellipse cx="44" cy="66" rx="6" ry="3.2" fill="#fda4af" opacity="0.45"/>'
+      + '<ellipse cx="84" cy="66" rx="6" ry="3.2" fill="#fda4af" opacity="0.45"/>'
+      + eyes + mouth
+      + '<path d="M33 48 C38 30 52 24 64 24 C78 24 91 31 95 48 C88 39 81 36 74 44 C68 35 58 35 52 44 C45 37 38 40 33 48 Z" fill="#ded6f4"/>'
+      + '<rect x="20" y="48" width="11" height="22" rx="5.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>'
+      + '<rect x="23" y="52" width="4" height="14" rx="2" fill="#2dd4bf"/>'
+      + '<rect x="97" y="48" width="11" height="22" rx="5.5" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>'
+      + '<rect x="101" y="52" width="4" height="14" rx="2" fill="#2dd4bf"/>'
+      + '<path d="M26 68 Q36 80 51 77" stroke="#f8fafc" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+      + '<circle cx="52" cy="77" r="3" fill="#2dd4bf"/>'
+      + extra
+      + '</svg>'
+      + '<span class="yubi-motion-tag">' + esc(motionFile) + '</span>';
+    document.getElementById("yubiPortrait").innerHTML = svg;
+  }
+
+  function setYubi(expressionKey, stateText, lineText) {
+    renderYubiseoSVG(expressionKey);
+    if (stateText) document.getElementById("yubiStateLabel").textContent = stateText;
+    if (lineText) document.getElementById("yubiLine").textContent = lineText;
+  }
+
+  setYubi("sat/01_idle", "대기 중 · 비공개 베타 실전 API 연결됨",
+    "왔네. 맨날 어디서 맞는지도 모르고 로비 사출당해서 답답했지? 닉네임만 적어 봐. 15초면 네 고질병 세 개 찍어 줄게.");
+
+  function goToStep(n) {
+    state.step = n;
+    [1, 2, 3, 4].forEach(function (i) {
+      document.getElementById("step" + i).hidden = (i !== n);
+    });
+    document.querySelectorAll(".step-tab").forEach(function (btn) {
+      var target = Number(btn.getAttribute("data-step"));
+      btn.classList.toggle("active", target === n);
+      btn.classList.toggle("done", target < n);
+      btn.disabled = target > n;
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // ── STEP 1: 플랫폼 & 프리셋 & 스캔 API 호출 ──
+  document.querySelectorAll(".plat-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      state.shard = btn.getAttribute("data-plat");
+      document.querySelectorAll(".plat-btn").forEach(function (b) {
+        var on = b === btn;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-checked", on ? "true" : "false");
+      });
+      document.getElementById("realScanBtn").textContent = state.shard === "kakao"
+        ? "내 카카오 닉네임으로 실전 스캔"
+        : "내 스팀 닉네임으로 실전 스캔";
+    });
+  });
+
+  document.querySelectorAll(".preset-chip").forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      state.preset = chip.getAttribute("data-preset");
+      document.querySelectorAll(".preset-chip").forEach(function (c) { c.classList.toggle("active", c === chip); });
+      setYubi("sat/24_look", "샘플 프리셋 선택됨", "좋아, 선택한 샘플로 바로 돌려 보려면 [샘플 즉시 체험(API 0콜)] 눌러 봐.");
+    });
+  });
+
+  async function triggerScan(isDemo) {
+    if (state.busy) return;
+    showErr("scanError", "");
+    var rawNick = (document.getElementById("nickInput").value || "").trim();
+    if (!isDemo && !rawNick) {
+      showErr("scanError", "실전 스캔을 하려면 인게임 닉네임을 입력해 주세요. 닉네임 없이 바로 보려면 [샘플 즉시 체험]을 눌러 주세요.");
+      document.getElementById("nickInput").focus();
+      return;
+    }
+
+    state.busy = true;
+    var realBtn = document.getElementById("realScanBtn");
+    var demoBtn = document.getElementById("demoScanBtn");
+    var bar = document.getElementById("scanBar");
+    var pct = document.getElementById("scanPct");
+    var logs = document.getElementById("scanLogs");
+    realBtn.disabled = true;
+    demoBtn.disabled = true;
+    bar.style.transform = "scaleX(0.32)";
+    pct.textContent = "32%";
+    logs.innerHTML = '<li><span class="log-dot warn"></span><span>' + esc(isDemo ? "샘플 프리셋(" + state.preset + ") 요청 중 (PUBG API 0콜)…" : state.shard.toUpperCase() + " 계정 [" + rawNick + "] 스캔 중…") + '</span></li>';
+    setYubi("sat/24_look", "스캔 진행 중", isDemo ? "샘플 기록 여는 중이야. 잠깐만 기다려." : "공식 서버에서 네 최근 전적 열어 보는 중이야. 잠깐만.");
+
+    try {
+      var res = await fetch(API_BASE + "/api/yubi/scan", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          pubgName: rawNick,
+          shard: state.shard,
+          demo: !!isDemo,
+          preset: state.preset
+        })
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok || !data.ok) {
+        throw new Error(data.message || "스캔 요청에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
+      }
+
+      bar.style.transform = "scaleX(1)";
+      pct.textContent = "100%";
+      logs.innerHTML = (data.scanLogs || []).map(function (line, i) {
+        return '<li><span class="log-dot ' + (i === 2 ? "warn" : "ok") + '"></span><span>' + esc(line) + '</span></li>';
+      }).join("");
+      document.getElementById("apiModeTag").textContent = data.demo
+        ? "샘플 체험 모드 (API 0콜)"
+        : (data.cached ? "30분 캐시 적중 (API 0콜)" : "PUBG 실시간 스캔 완료");
+
+      state.sessionId = data.sessionId;
+      state.demo = !!data.demo;
+      state.player = data.player;
+      state.telemetryFeatures = data.telemetryFeatures || {};
+      state.syndromeScores = data.syndromeScores || {};
+      state.totalTurns = data.totalTurns || 3;
+      state.currentTurn = data.currentTurn;
+      state.pendingNextTurn = null;
+      state.readyForQuiz = false;
+      state.pickedChoiceKey = null;
+      state.quizzes = [];
+      state.quizIdx = 0;
+      state.quizAnswers = [];
+      state.diagToken = null;
+      state.report = null;
+
+      setYubi(data.expressionKey || "sat/24_look", "스캔 완료 · 1:1 문진 시작", data.greeting || "기록 확인 끝. 바로 물어볼게.");
+      setTimeout(function () {
+        renderStep2();
+        goToStep(2);
+      }, 420);
+    } catch (err) {
+      bar.style.transform = "scaleX(0)";
+      pct.textContent = "READY";
+      showErr("scanError", err.message || "스캔에 실패했어요.");
+      setYubi("sat/10_sigh", "스캔 확인 필요", "어라, 조회가 막혔네. 위 안내 확인하고 다시 누르거나 샘플 체험으로 먼저 봐.");
+    } finally {
+      state.busy = false;
+      realBtn.disabled = false;
+      demoBtn.disabled = false;
+    }
+  }
+
+  document.getElementById("realScanBtn").addEventListener("click", function () { triggerScan(false); });
+  document.getElementById("demoScanBtn").addEventListener("click", function () { triggerScan(true); });
+  document.getElementById("nickInput").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); triggerScan(false); }
+  });
+
+  // ── STEP 2: 실시간 문진 (/api/yubi/turn) ──
+  function renderSyndromeMeters() {
+    var box = document.getElementById("syndromeMeters");
+    var keys = Object.keys(state.syndromeScores).sort(function (a, b) {
+      return (state.syndromeScores[b] || 0) - (state.syndromeScores[a] || 0);
+    });
+    box.innerHTML = keys.slice(0, 5).map(function (code) {
+      var val = state.syndromeScores[code] || 0;
+      var meta = SYN_META[code] || { axis: "진단", name: code };
+      return '<div class="syn-row">'
+        + '<div class="syn-row-head"><span style="color:var(--ink)">[' + esc(meta.axis) + '] ' + esc(meta.name) + '</span>'
+        + '<span style="color:var(--gold);font-variant-numeric:tabular-nums">' + esc(val) + '%</span></div>'
+        + '<div class="syn-bar"><div class="syn-fill" style="transform:scaleX(' + (Math.min(100, Math.max(0, Number(val) || 0)) / 100).toFixed(2) + ')"></div></div>'
+        + '</div>';
+    }).join("");
+  }
+
+  function renderStep2() {
+    var p = state.player || {};
+    var tf = state.telemetryFeatures || {};
+    document.getElementById("step2Kpis").innerHTML = [
+      { k: "조회 계정 (" + String(p.shard || "steam").toUpperCase() + ")", v: p.pubgName || "-", s: state.demo ? "샘플 프리셋(API 0콜)" : "실전 전적 연결됨" },
+      { k: "시즌 티어", v: p.tier || "Unranked", s: (p.rp ? p.rp + " RP · " : "") + (p.rounds || 0) + "판" },
+      { k: "평균 딜량", v: (p.avgDmg || 0) + " 딜", s: "KDA " + (p.kda != null ? p.kda : "-") },
+      { k: "핵심 이상치", v: "지각 " + (tf.lateShrinkCount || 0) + "회", s: "원 밖 " + (tf.blueOutsideSec || 0) + "초 · 연쇄기절 " + (tf.chainKnockCount || 0) + "회" }
+    ].map(function (x) {
+      return '<div class="kpi-card"><span>' + esc(x.k) + '</span><b>' + esc(x.v) + '</b><small>' + esc(x.s) + '</small></div>';
+    }).join("");
+
+    var cur = state.currentTurn;
+    if (!cur) return;
+    document.getElementById("turnEyebrow").textContent = "Step 02 · Clinical Interview (" + (cur.turnIndex + 1) + " / " + state.totalTurns + ")";
+    document.getElementById("turnTitle").textContent = cur.question;
+    document.getElementById("turnContext").textContent = cur.context || "";
+    document.getElementById("freeNoteWrap").hidden = !cur.showFreeNote;
+    document.getElementById("turnReactionBox").hidden = true;
+    showErr("turnError", "");
+
+    var listEl = document.getElementById("turnChoices");
+    listEl.innerHTML = "";
+    (cur.choices || []).forEach(function (ch) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "choice-btn" + (state.pickedChoiceKey === ch.key ? " picked" : "");
+      btn.innerHTML = '<span class="choice-key">' + esc(ch.key) + '</span><span>' + esc(ch.label) + '</span>';
+      btn.addEventListener("click", function () { submitTurnChoice(ch.key, ch.label); });
+      listEl.appendChild(btn);
+    });
+
+    var nextBtn = document.getElementById("nextTurnBtn");
+    nextBtn.disabled = true;
+    nextBtn.textContent = (cur.turnIndex >= state.totalTurns - 1) ? "2D 실전 전술 퀴즈로 이동 ›" : "다음 질문 ›";
+
+    renderSyndromeMeters();
+  }
+
+  async function submitTurnChoice(choiceKey, choiceLabel) {
+    if (state.busy || !state.currentTurn) return;
+    state.busy = true;
+    state.pickedChoiceKey = choiceKey;
+    showErr("turnError", "");
+
+    var btns = document.querySelectorAll("#turnChoices .choice-btn");
+    btns.forEach(function (b) {
+      b.disabled = true;
+      var k = b.querySelector(".choice-key");
+      b.classList.toggle("picked", k && k.textContent === choiceKey);
+    });
+
+    var freeNote = (document.getElementById("freeNoteInput").value || "").trim();
+    try {
+      var res = await fetch(API_BASE + "/api/yubi/turn", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          sessionId: state.sessionId,
+          turnIndex: state.currentTurn.turnIndex,
+          choiceKey: choiceKey,
+          userReply: choiceLabel,
+          freeNote: freeNote
+        })
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok || !data.ok) {
+        throw new Error(data.message || "답변 처리에 실패했어요.");
+      }
+
+      state.syndromeScores = data.syndromeScores || state.syndromeScores;
+      state.pendingNextTurn = data.nextTurn || null;
+      state.readyForQuiz = !!data.readyForQuiz;
+      if (Array.isArray(data.quizzes) && data.quizzes.length) {
+        state.quizzes = data.quizzes;
+        state.quizAnswers = data.quizzes.map(function () { return null; });
+      }
+
+      document.getElementById("turnEngineBadge").textContent = data.engine === "gemini_2_5_flash"
+        ? "Gemini 2.5 Flash 응답"
+        : "임상 규칙 엔진 응답";
+      setYubi(data.expressionKey || "sat/24_look", "문진 " + (state.currentTurn.turnIndex + 1) + "/" + state.totalTurns + " 리액션", data.reaction);
+
+      var rb = document.getElementById("turnReactionBox");
+      rb.className = "feedback-card good";
+      rb.innerHTML = '<strong style="display:block;color:var(--ink);margin-bottom:4px">유비서 한 줄 리액션</strong><span>' + esc(data.reaction) + '</span>';
+      rb.hidden = false;
+
+      renderSyndromeMeters();
+      var nextBtn = document.getElementById("nextTurnBtn");
+      nextBtn.disabled = false;
+      nextBtn.textContent = state.readyForQuiz ? "2D 실전 전술 퀴즈로 이동 ›" : "다음 질문 ›";
+    } catch (err) {
+      showErr("turnError", err.message || "문진 요청에 실패했어요.");
+    } finally {
+      state.busy = false;
+      btns.forEach(function (b) { b.disabled = false; });
+    }
+  }
+
+  document.getElementById("nextTurnBtn").addEventListener("click", function () {
+    if (state.readyForQuiz) {
+      state.quizIdx = 0;
+      setYubi("sat/11_think", "Step 3 · 2D 전술 판단 테스트", "말로는 다 아는 거 알아. 지도 위에서 보자. 지금부터 네가 오더야. A, B, C 중에 하나만 찍어.");
+      renderStep3();
+      goToStep(3);
+    } else if (state.pendingNextTurn) {
+      state.currentTurn = state.pendingNextTurn;
+      state.pendingNextTurn = null;
+      state.pickedChoiceKey = null;
+      setYubi(state.currentTurn.expressionKey || "sat/25_listen", "다음 습관 확인 중", state.currentTurn.question);
+      renderStep2();
+    }
+  });
+
+  document.getElementById("restartFromStep2Btn").addEventListener("click", function () { goToStep(1); });
+
+  // ── STEP 3: 2D 탑다운 전술 퀴즈 ──
+  function buildTacticalMapSVG(quiz, pickedKey) {
+    var grid = "";
+    for (var x = 60; x < 600; x += 60) grid += '<line x1="' + x + '" y1="0" x2="' + x + '" y2="380" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>';
+    for (var y = 60; y < 380; y += 60) grid += '<line x1="0" y1="' + y + '" x2="600" y2="' + y + '" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>';
+
+    var body = "";
+    var pins = [];
+    if (quiz.mapType === "erangel") {
+      body = '<rect width="600" height="380" fill="#0d1b24"/>' + grid
+        + '<path d="M0 250 Q200 230 380 265 T600 255 L600 295 Q380 305 200 270 T0 290 Z" fill="#0a2d42"/>'
+        + '<rect x="255" y="238" width="22" height="58" fill="#475569"/>'
+        + '<ellipse cx="135" cy="145" rx="75" ry="52" fill="rgba(74,222,128,0.07)" stroke="rgba(148,163,184,0.28)" stroke-dasharray="4 3"/>'
+        + '<text x="135" y="115" fill="#94a3b8" font-size="11" text-anchor="middle">서쪽 고지대 능선</text>'
+        + '<circle cx="330" cy="155" r="210" fill="none" stroke="#38bdf8" stroke-width="2.5"/>'
+        + '<circle cx="355" cy="120" r="118" fill="rgba(255,255,255,0.03)" stroke="#f8fafc" stroke-width="2" stroke-dasharray="6 5"/>'
+        + '<rect x="288" y="168" width="26" height="20" fill="#7f1d1d" stroke="#f87171" stroke-width="1.5"/>'
+        + '<text x="301" y="161" fill="#fca5a5" font-size="11" font-weight="700" text-anchor="middle">적 1팀 점거 (교전중)</text>'
+        + '<circle cx="266" cy="322" r="9" fill="#f5c518"/><text x="266" y="346" fill="#f5c518" font-size="12" font-weight="800" text-anchor="middle">우리 스쿼드 (출발)</text>'
+        + '<path d="M266 312 L296 195" stroke="' + (pickedKey === "A" ? "#f87171" : "rgba(248,113,113,0.55)") + '" stroke-width="3" stroke-dasharray="5 4" fill="none"/>'
+        + '<path d="M258 316 Q115 255 155 135 L268 92" stroke="' + (pickedKey === "B" ? "#4ade80" : "rgba(74,222,128,0.65)") + '" stroke-width="3.5" fill="none"/>'
+        + '<path d="M276 322 Q340 335 355 305" stroke="' + (pickedKey === "C" ? "#f87171" : "rgba(148,163,184,0.55)") + '" stroke-width="2.5" stroke-dasharray="3 3" fill="none"/>';
+      pins = [{ key: "A", x: 298, y: 214 }, { key: "B", x: 162, y: 145 }, { key: "C", x: 356, y: 318 }];
+    } else if (quiz.mapType === "miramar") {
+      body = '<rect width="600" height="380" fill="#231a12"/>' + grid
+        + '<path d="M60 95 Q300 65 540 105" stroke="rgba(251,191,36,0.22)" stroke-width="18" fill="none" stroke-linecap="round"/>'
+        + '<path d="M70 250 Q290 225 520 260" stroke="rgba(251,191,36,0.18)" stroke-width="14" fill="none" stroke-linecap="round"/>'
+        + '<circle cx="300" cy="190" r="175" fill="none" stroke="#f8fafc" stroke-width="1.8" stroke-dasharray="6 5"/>'
+        + '<circle cx="295" cy="78" r="8" fill="#ef4444"/><circle cx="332" cy="84" r="8" fill="#ef4444"/>'
+        + '<text x="314" y="62" fill="#fca5a5" font-size="12" font-weight="800" text-anchor="middle">적 1 · 적 2 (수류탄 투척 중)</text>'
+        + '<path d="M300 88 Q275 130 278 175" stroke="#ef4444" stroke-width="2.2" stroke-dasharray="4 3" fill="none"/>'
+        + '<polygon points="262,175 292,170 298,190 258,192" fill="#64748b"/>'
+        + '<circle cx="278" cy="184" r="10" fill="#dc2626" stroke="#fff" stroke-width="1.5"/>'
+        + '<text x="278" y="188" fill="#fff" font-size="11" font-weight="900" text-anchor="middle">X</text>'
+        + '<text x="220" y="188" fill="#fca5a5" font-size="11.5" font-weight="800" text-anchor="end">우리 1선 기절</text>'
+        + '<circle cx="320" cy="242" r="9" fill="#f5c518"/><text x="320" y="264" fill="#f5c518" font-size="12" font-weight="800" text-anchor="middle">ME (2선)</text>'
+        + '<circle cx="245" cy="288" r="7" fill="#38bdf8"/><circle cx="272" cy="295" r="7" fill="#38bdf8"/>'
+        + '<text x="258" y="315" fill="#7dd3fc" font-size="11" text-anchor="middle">3 · 4선 (백업 대기)</text>';
+      pins = [{ key: "A", x: 282, y: 208 }, { key: "B", x: 372, y: 152 }, { key: "C", x: 365, y: 332 }];
+    } else {
+      body = '<rect width="600" height="380" fill="#102019"/>' + grid
+        + '<circle cx="300" cy="190" r="155" fill="none" stroke="#38bdf8" stroke-width="3"/>'
+        + '<circle cx="285" cy="185" r="105" fill="rgba(255,255,255,0.04)" stroke="#f8fafc" stroke-width="2" stroke-dasharray="5 4"/>'
+        + '<rect x="245" y="88" width="56" height="26" fill="#7f1d1d" stroke="#f87171" stroke-width="1.5"/>'
+        + '<text x="273" y="79" fill="#fca5a5" font-size="11.5" font-weight="800" text-anchor="middle">적 A팀 (4인 창고)</text>'
+        + '<circle cx="428" cy="195" r="7.5" fill="#fb923c"/><circle cx="444" cy="208" r="7.5" fill="#fb923c"/>'
+        + '<text x="436" y="178" fill="#fdba74" font-size="11.5" font-weight="800" text-anchor="middle">적 B팀 (2인 잔당)</text>'
+        + '<ellipse cx="215" cy="252" rx="48" ry="24" fill="rgba(245,197,24,0.14)" stroke="#f5c518" stroke-width="1.5"/>'
+        + '<text x="215" y="256" fill="#f5c518" font-size="12" font-weight="800" text-anchor="middle">우리 팀 (4인 능선)</text>';
+      pins = [{ key: "A", x: 268, y: 132 }, { key: "B", x: 372, y: 205 }, { key: "C", x: 195, y: 298 }];
+    }
+
+    var pinSvg = pins.map(function (p) {
+      var isPicked = pickedKey === p.key;
+      var isCorrect = p.key === quiz.correct;
+      var fill = "#1e293b";
+      var stroke = "#f5c518";
+      if (pickedKey) {
+        if (isCorrect) { fill = "#16a34a"; stroke = "#86efac"; }
+        else if (isPicked) { fill = "#dc2626"; stroke = "#fca5a5"; }
+      }
+      return '<g class="map-pin" data-map-pick="' + p.key + '" role="button" tabindex="0" aria-label="전술 선택지 ' + p.key + '">'
+        + '<circle class="pin-bg" cx="' + p.x + '" cy="' + p.y + '" r="17" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2.5"/>'
+        + '<text x="' + p.x + '" y="' + (p.y + 5) + '" fill="#ffffff" font-size="14" font-weight="900" text-anchor="middle">' + p.key + '</text>'
+        + '</g>';
+    }).join("");
+    return '<svg class="tactical-svg" viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg">' + body + pinSvg + '</svg>';
+  }
+
+  function handleQuizPick(key) {
+    var quiz = state.quizzes[state.quizIdx];
+    if (!quiz) return;
+    state.quizAnswers[state.quizIdx] = key;
+    var ok = key === quiz.correct;
+    var opt = quiz.options.find(function (o) { return o.key === key; });
+    if (ok) {
+      setYubi("rig5/nod_f", "전술 퀴즈 정답", "정확해. 방금 그 판단이 마스터랑 플래티넘을 가르는 오더야.");
+    } else {
+      setYubi("sat/03_laugh", "전술 함정 감지", opt ? opt.feedback : "거기 찍으면 양각 맞고 바로 로비행이야.");
+    }
+    renderStep3();
+  }
+
+  function renderStep3() {
+    var quiz = state.quizzes[state.quizIdx];
+    if (!quiz) return;
+    var picked = state.quizAnswers[state.quizIdx];
+    showErr("quizError", "");
+
+    document.getElementById("quizEyebrow").textContent = "Step 03 · 2D Top-Down Tactical Quiz (" + (state.quizIdx + 1) + " / " + state.quizzes.length + ")";
+    document.getElementById("quizTitle").textContent = quiz.title;
+    document.getElementById("mapHudLeft").textContent = quiz.hudLeft;
+    document.getElementById("mapHudRight").textContent = quiz.hudRight;
+    document.getElementById("quizScenarioDesc").textContent = quiz.desc;
+
+    var mapHolder = document.getElementById("mapSvgHolder");
+    mapHolder.innerHTML = buildTacticalMapSVG(quiz, picked);
+    mapHolder.querySelectorAll(".map-pin").forEach(function (g) {
+      g.addEventListener("click", function () { handleQuizPick(g.getAttribute("data-map-pick")); });
+      g.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleQuizPick(g.getAttribute("data-map-pick")); }
+      });
+    });
+
+    var choicesEl = document.getElementById("quizChoices");
+    choicesEl.innerHTML = "";
+    (quiz.options || []).forEach(function (opt) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "choice-btn" + (picked === opt.key ? " picked" : "");
+      btn.innerHTML = '<span class="choice-key">' + esc(opt.key) + '</span><span>' + esc(opt.label) + '</span>';
+      btn.addEventListener("click", function () { handleQuizPick(opt.key); });
+      choicesEl.appendChild(btn);
+    });
+
+    var fbEl = document.getElementById("quizFeedback");
+    if (picked) {
+      var chosenOpt = quiz.options.find(function (o) { return o.key === picked; });
+      fbEl.hidden = false;
+      fbEl.className = "feedback-card " + (picked === quiz.correct ? "good" : "bad");
+      fbEl.innerHTML = '<strong style="display:block;color:var(--ink);margin-bottom:4px">'
+        + esc(picked === quiz.correct ? "정답 판정 · 이무리 전술 기준 일치" : "교정 필요 · 정답은 [" + quiz.correct + "]")
+        + '</strong><span>' + esc(chosenOpt ? chosenOpt.feedback : "") + '</span>';
+    } else {
+      fbEl.hidden = true;
+    }
+
+    var nextBtn = document.getElementById("quizNextBtn");
+    nextBtn.disabled = !picked;
+    nextBtn.textContent = (state.quizIdx === state.quizzes.length - 1) ? "종합 처방전 발급 ›" : "다음 전술 시나리오 ›";
+  }
+
+  document.getElementById("quizBackBtn").addEventListener("click", function () {
+    if (state.quizIdx > 0) { state.quizIdx--; renderStep3(); }
+    else goToStep(2);
+  });
+
+  document.getElementById("quizNextBtn").addEventListener("click", async function () {
+    if (!state.quizAnswers[state.quizIdx] || state.busy) return;
+    if (state.quizIdx < state.quizzes.length - 1) {
+      state.quizIdx++;
+      renderStep3();
+      return;
+    }
+    state.busy = true;
+    var btn = document.getElementById("quizNextBtn");
+    btn.disabled = true;
+    btn.textContent = "처방전 생성 중…";
+    showErr("quizError", "");
+
+    try {
+      var res = await fetch(API_BASE + "/api/yubi/report", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          sessionId: state.sessionId,
+          quizAnswers: state.quizAnswers,
+          freeNote: (document.getElementById("freeNoteInput").value || "").trim()
+        })
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok || !data.ok || !data.report) {
+        throw new Error(data.message || "처방전 발급에 실패했어요.");
+      }
+      state.diagToken = data.diagToken;
+      state.applyUrl = data.applyUrl || ("apply.html?diag=" + encodeURIComponent(data.diagToken));
+      state.report = data.report;
+      renderStep4();
+      goToStep(4);
+    } catch (err) {
+      showErr("quizError", err.message || "처방전 생성 중 오류가 났어요.");
+      btn.disabled = false;
+      btn.textContent = "종합 처방전 발급 ›";
+    } finally {
+      state.busy = false;
+    }
+  });
+
+  // ── STEP 4: 최종 리포트 & 6각 레이더 & PNG 카드 ──
+  function buildRadarSVG(labels, vals, masterRef) {
+    var cx = 165, cy = 155, R = 100;
+    function pt(idx, pct) {
+      var ang = (-Math.PI / 2) + (idx * 2 * Math.PI / 6);
+      var r = R * (pct / 100);
+      return [+(cx + r * Math.cos(ang)).toFixed(1), +(cy + r * Math.sin(ang)).toFixed(1)];
+    }
+    var rings = [25, 50, 75, 100].map(function (lv) {
+      var pts = [0, 1, 2, 3, 4, 5].map(function (i) { return pt(i, lv).join(","); }).join(" ");
+      return '<polygon points="' + pts + '" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>';
+    }).join("");
+    var axes = [0, 1, 2, 3, 4, 5].map(function (i) {
+      var end = pt(i, 100);
+      var lbl = pt(i, 124);
+      return '<line x1="' + cx + '" y1="' + cy + '" x2="' + end[0] + '" y2="' + end[1] + '" stroke="rgba(255,255,255,0.12)"/>'
+        + '<text x="' + lbl[0] + '" y="' + (lbl[1] + 4) + '" fill="#cbd5e1" font-size="11.5" font-weight="700" text-anchor="middle">' + esc(labels[i]) + '</text>';
+    }).join("");
+    var refPoly = [0, 1, 2, 3, 4, 5].map(function (i) { return pt(i, masterRef[i]).join(","); }).join(" ");
+    var myPoly = [0, 1, 2, 3, 4, 5].map(function (i) { return pt(i, vals[i]).join(","); }).join(" ");
+    var dots = vals.map(function (v, i) {
+      var p = pt(i, v);
+      return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="#f5c518"/>';
+    }).join("");
+    return '<svg viewBox="0 0 330 310" width="100%" xmlns="http://www.w3.org/2000/svg">'
+      + rings + axes
+      + '<polygon points="' + refPoly + '" fill="rgba(56,189,248,0.08)" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="5 4"/>'
+      + '<polygon points="' + myPoly + '" fill="rgba(245,197,24,0.22)" stroke="#f5c518" stroke-width="2.6"/>'
+      + dots + '</svg>';
+  }
+
+  function renderStep4() {
+    var rep = state.report;
+    if (!rep) return;
+    var p = rep.player;
+    var top3 = rep.top3 || [];
+
+    setYubi(rep.yubiClosing ? rep.yubiClosing.expressionKey : "sat/09_heart",
+      "초진 완료 · 코드 " + state.diagToken,
+      rep.yubiClosing ? rep.yubiClosing.summary : "오늘 저녁 수칙 하나만 지켜 보고 다음 주에 다시 와.");
+
+    document.getElementById("reportHeadline").textContent = p.pubgName + " 님의 유비서 AI 초진 처방전";
+    document.getElementById("reportMetaLine").textContent = String(p.shard || "steam").toUpperCase() + " · " + p.tier + " (" + p.avgDmg + "딜) · 초진 코드 " + state.diagToken;
+    document.getElementById("quizAccuracyPill").textContent = "2D 전술 퀴즈 " + rep.quizSummary.correct + " / " + rep.quizSummary.total + " 정답";
+    document.getElementById("reportGrade").textContent = rep.grade;
+    document.getElementById("reportPotential").textContent = rep.potential;
+    document.getElementById("reportRoastOne").textContent = "“" + (rep.roastCard ? rep.roastCard.oneLiner : "") + "”";
+    document.getElementById("reportComfortOne").textContent = rep.roastCard ? rep.roastCard.comfortLine : "";
+    if (rep.yubiClosing && rep.yubiClosing.bridge) {
+      document.getElementById("reportBridgeText").textContent = rep.yubiClosing.bridge;
+    }
+
+    document.getElementById("radarSvgHolder").innerHTML = buildRadarSVG(rep.radar.labels, rep.radar.values, rep.radar.masterRef);
+
+    document.getElementById("topSyndromeCards").innerHTML = top3.map(function (syn, idx) {
+      return '<article class="syn-card ' + (idx === 0 ? "rank1" : "") + '">'
+        + '<span class="syn-tag">병명 ' + (idx + 1) + '순위 · ' + esc(syn.axis) + ' 축 (' + esc(syn.code) + ')</span>'
+        + '<h3>' + esc(syn.name) + '</h3>'
+        + '<p style="font-size:13px;color:var(--ink-dim)">' + esc(syn.evidence) + '</p>'
+        + '<p style="font-size:13.5px;color:var(--yubi)">유비서 팩폭: “' + esc(syn.roast) + '”</p>'
+        + '<div class="rx-box"><b>오늘 저녁 1-Step 처방:</b><br>' + esc(syn.prescription) + '</div>'
+        + '<p style="font-size:12.5px;color:var(--ok)">연습 미션: ' + esc(syn.practiceDrill) + '</p>'
+        + '</article>';
+    }).join("");
+
+    var gc = rep.graduateCase;
+    document.getElementById("caseBody").innerHTML = gc ? (
+      '<div style="background:rgba(255,255,255,0.04);padding:13px 15px;border-radius:12px">'
+      + '<strong style="color:var(--gold);display:block;font-size:14px">' + esc(gc.title) + '</strong>'
+      + '<div style="margin-top:6px;font-size:14px"><b>수강 전:</b> ' + esc(gc.before) + '</div>'
+      + '<div style="margin-top:4px;font-size:14.5px;color:var(--ok);font-weight:700"><b>수강 후:</b> ' + esc(gc.after) + '</div>'
+      + '</div>'
+    ) : "";
+
+    var yt = rep.primaryPrescription && rep.primaryPrescription.youtubeRef;
+    document.getElementById("ytRecommendBox").innerHTML = yt ? (
+      '<div style="background:rgba(255,255,255,0.04);padding:14px 16px;border-radius:12px;border:1px solid var(--line)">'
+      + '<span style="font-size:12px;color:var(--cyan);font-weight:700">1순위 병명(' + esc(rep.primaryPrescription.syndromeCode) + ') 복습 강의</span>'
+      + '<strong style="display:block;color:var(--ink);font-size:16px;margin-top:4px">' + esc(yt.label) + '</strong>'
+      + '<p style="font-size:13.5px;color:var(--ink-dim);margin-top:4px">권장 구간: <code>' + Math.floor(yt.startSec / 60) + '분 ' + (yt.startSec % 60) + '초</code>부터</p>'
+      + '<div style="margin-top:10px">'
+      + '<a class="cta-ghost" href="https://www.youtube.com/watch?v=' + encodeURIComponent(yt.videoId) + '&t=' + encodeURIComponent(yt.startSec) + 's" target="_blank" rel="noopener" style="min-height:38px;font-size:13px">유튜브 해당 구간 열기 ›</a>'
+      + '</div></div>'
+    ) : "";
+
+    var recCode = rep.recommendedTrack ? rep.recommendedTrack.code : "TRACK_A_LEVELTEST_20K";
+    var baseApply = "apply.html?diag=" + encodeURIComponent(state.diagToken);
+    var cards = [
+      {
+        rec: recCode === "TRACK_A_LEVELTEST_20K",
+        badge: "트랙 A · 내 리플레이 60~90분 집중 해부",
+        title: "1:1 정밀 레벨 테스트 (단품)",
+        price: "20,000원",
+        desc: "방금 만든 초진 차트를 신청서에 자동 첨부합니다. 내 리플레이 2판과 사격장 50m 초탄을 트레이너가 직접 봅니다 (단품 진단 · 수강료 차감/환불 없음).",
+        href: baseApply,
+        cta: "초진 차트 자동 첨부해 트랙 A 신청하기"
+      },
+      {
+        rec: recCode === "TRACK_B_DIRECT_START_10P",
+        badge: "트랙 B · 별도 테스트비 0원 바로 시작",
+        title: "트레이너 정규 레슨 바로 시작 (10P~100P)",
+        price: "10P 55,000원~",
+        desc: "10P 55,000원 · 20P 105,000원 · 30P 150,000원 · 100P 480,000원. 첫 수업에서 초진 차트 기반 진단과 실전 코칭을 함께 진행합니다.",
+        href: baseApply + "&track=10p",
+        cta: "초진 차트 자동 첨부해 트랙 B 신청하기"
+      },
+      {
+        rec: recCode === "DIRECTOR_LECTURE_8",
+        badge: "크리스탈+ · 평딜 220+ · 50판+ 또는 테스트 합격",
+        title: "이무리 원장 직강 (8회 / 주말 자유반)",
+        price: "290,000원 / 월 249,000원",
+        desc: "이무리 원장과 같은 스쿼드로 경쟁전에 들어가 주도권·우선순위·포지션·강제 4단계 오더를 그 판 안에서 즉시 교정받습니다.",
+        href: baseApply,
+        cta: "초진 차트 들고 원장 직강 상담 신청"
+      },
+      {
+        rec: false,
+        badge: "스배 경쟁전 평딜 140+(일겜 150+) · 주 2회 접속",
+        title: "GmI 클랜 & 64인 G드컵 합류",
+        price: "참가비 · 회비 0원",
+        desc: "화내기·꼽주기 없는 청정 본계정 클랜에서 주 2회 고정파티로 호흡을 맞추고 무인 킬내기와 64인 커스텀 G드컵에 도전할 수 있습니다.",
+        href: "community.html",
+        cta: "GmI 클랜 안내 보러 가기"
+      }
+    ];
+
+    document.getElementById("funnelCards").innerHTML = cards.map(function (c) {
+      return '<div class="track-card ' + (c.rec ? "recommended" : "") + '">'
+        + '<div>'
+        + '<span style="font-size:12px;font-weight:800;color:' + (c.rec ? "var(--gold)" : "var(--cyan)") + '">' + esc((c.rec ? "★ 내 기록 맞춤 추천 · " : "") + c.badge) + '</span>'
+        + '<h3 style="margin-top:5px;font-size:18px">' + esc(c.title) + '</h3>'
+        + '<div class="price-tag" style="margin-top:6px">' + esc(c.price) + '</div>'
+        + '<p style="font-size:13.5px;color:var(--ink-body);margin-top:8px">' + esc(c.desc) + '</p>'
+        + '</div>'
+        + '<a class="' + (c.rec ? "cta-gold" : "cta-ghost") + '" href="' + esc(c.href) + '" style="width:100%">' + esc(c.cta) + '</a>'
+        + '</div>';
+    }).join("");
+  }
+
+  document.getElementById("copyDiagCodeBtn").addEventListener("click", function () {
+    if (!state.diagToken || !navigator.clipboard) return;
+    navigator.clipboard.writeText(state.diagToken).then(function () {
+      var btn = document.getElementById("copyDiagCodeBtn");
+      btn.textContent = "복사됨 (" + state.diagToken + ")";
+      setTimeout(function () { btn.textContent = "초진 코드 복사"; }, 1800);
+    });
+  });
+
+  document.getElementById("restartBtn").addEventListener("click", function () {
+    goToStep(1);
+    setYubi("sat/01_idle", "대기 중 · 새 닉네임 진단 준비", "다른 계정이나 샘플도 바로 찍어 볼까? 닉네임 적어 봐.");
+  });
+
+  document.getElementById("downloadCardBtn").addEventListener("click", function () {
+    if (!state.report) return;
+    var rep = state.report;
+    var p = rep.player;
+    var top3 = rep.top3 || [];
+    var cv = document.getElementById("shareCanvas");
+    var ctx = cv.getContext("2d");
+
+    ctx.fillStyle = "#0b0e17";
+    ctx.fillRect(0, 0, 1080, 1080);
+    ctx.strokeStyle = "#f5c518";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(36, 36, 1008, 1008);
+
+    ctx.fillStyle = "#f5c518";
+    ctx.font = "bold 28px sans-serif";
+    ctx.fillText("MRI ACADEMY · 유비서 AI 초진 처방전 (100% FREE)", 76, 106);
+
+    ctx.fillStyle = "#f4f5f8";
+    ctx.font = "bold 52px sans-serif";
+    ctx.fillText(p.pubgName + " 님의 배그 팩폭 진단서", 76, 180);
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "600 26px sans-serif";
+    ctx.fillText(String(p.shard || "steam").toUpperCase() + " · " + p.tier + " · 평균 " + p.avgDmg + "딜 · " + rep.grade + " · " + state.diagToken, 76, 232);
+
+    top3.forEach(function (syn, i) {
+      var y = 286 + i * 205;
+      ctx.fillStyle = "#151a29";
+      ctx.fillRect(76, y, 928, 180);
+      ctx.fillStyle = i === 0 ? "#f5c518" : "#38bdf8";
+      ctx.fillRect(76, y, 8, 180);
+
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText("병명 " + (i + 1) + "순위 [" + syn.axis + " · " + syn.code + "]", 106, y + 44);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 31px sans-serif";
+      ctx.fillText(syn.name, 106, y + 88);
+      ctx.fillStyle = "#c4b5fd";
+      ctx.font = "600 23px sans-serif";
+      ctx.fillText("유비서: “" + String(syn.roast || "").slice(0, 44) + "”", 106, y + 138);
+    });
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "bold 26px sans-serif";
+    ctx.fillText("내 배그 고질병 15초 무료 스캔 → https://mriacademy.gg", 76, 956);
+    ctx.fillStyle = "#64748b";
+    ctx.font = "500 19px sans-serif";
+    ctx.fillText("© KRAFTON, Inc. Not affiliated with or endorsed by KRAFTON, Inc.", 76, 994);
+
+    var a = document.createElement("a");
+    a.download = "Yubiseo_Prescription_" + state.diagToken + ".png";
+    a.href = cv.toDataURL("image/png");
+    a.click();
+  });
+})();
+</script>
+</body>
+</html>
