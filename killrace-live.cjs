@@ -16,15 +16,39 @@
 
 const GRACE_MS = 45 * 60000;          // 23:00 전에 시작한 판이 끝나고 전적이 올라올 때까지
 const MAX_FAILS = 3;
+const RETRY_BACKOFF_MS = Object.freeze([120000, 240000, 480000]);   // Half-Open 지수 백오프: 2분 → 4분 → 8분
+const HALF_OPEN_NOTICE = "PUBG API 지연 · 자동 재연결 중 (+1킬 잠정 버튼 정상 작동)";
 const PRESS_GAP_MS = 250;             // 같은 팀 주소에서 연타로 두 번 들어가는 것 막기
 const PRESS_MAX = 60;                 // 한 판에 쌓일 수 있는 잠정 킬 상한(오입력 방지)
 const GAIN_KEEP = 30;
 const BOARD_CACHE_MS = 2000;
 const PAST_CACHE_MS = 30000;          // 지난 회차 화면 — 값이 더 안 바뀌니 30초씩 기억한다
+const killraceTier = require("./killrace-tier.cjs");                // Phase 1A 7단계 티어 · 승급 연동 export
 
 // ═══════════════ 순수 함수 (scripts/killrace-live.test.cjs) ═══════════════
-const emptyRun = () => ({ at: null, ok: null, source: null, ms: null, error: null, fails: 0, paused: false, games: null });
+const emptyRun = () => ({
+  at: null, ok: null, source: null, ms: null, error: null, fails: 0, paused: false, games: null,
+  circuitState: "closed", nextRetryAt: null, retryStep: 0, outageSince: null, recoveredAt: null, backfillWindow: null, notice: null,
+});
 const emptyLive = () => ({ presses: {}, ranks: { cur: {}, prev: {}, totals: {}, at: null }, gains: [], run: emptyRun() });
+function normRun(v) {
+  const base = emptyRun();
+  if (!v || typeof v !== "object") return base;
+  const merged = { ...base, ...v };
+  const circuitState = v.circuitState === "half_open" || v.circuitState === "closed"
+    ? v.circuitState
+    : merged.paused ? "half_open" : "closed";
+  const nextRetryAt = Number.isFinite(merged.nextRetryAt) ? merged.nextRetryAt : null;
+  const retryStep = Number.isInteger(merged.retryStep) && merged.retryStep >= 0
+    ? Math.min(merged.retryStep, RETRY_BACKOFF_MS.length - 1) : 0;
+  const outageSince = Number.isFinite(merged.outageSince) ? merged.outageSince : null;
+  const recoveredAt = Number.isFinite(merged.recoveredAt) ? merged.recoveredAt : null;
+  const bw = merged.backfillWindow;
+  const backfillWindow = bw && typeof bw === "object" && Number.isFinite(bw.start) && Number.isFinite(bw.end)
+    ? { start: bw.start, end: bw.end } : null;
+  const notice = circuitState === "half_open" ? (typeof merged.notice === "string" && merged.notice ? merged.notice : HALF_OPEN_NOTICE) : null;
+  return { ...merged, circuitState, nextRetryAt, retryStep, outageSince, recoveredAt, backfillWindow, notice };
+}
 function normLive(v) {
   const base = emptyLive();
   if (!v || typeof v !== "object") return base;
@@ -38,7 +62,7 @@ function normLive(v) {
     ranks: { cur: r.cur && typeof r.cur === "object" ? r.cur : {}, prev: r.prev && typeof r.prev === "object" ? r.prev : {},
       totals: r.totals && typeof r.totals === "object" ? r.totals : {}, at: Number.isFinite(r.at) ? r.at : null },
     gains: Array.isArray(v.gains) ? v.gains.filter((g) => g && typeof g.team === "string" && Number.isFinite(g.delta) && Number.isFinite(g.at)) : [],
-    run: { ...emptyRun(), ...(v.run && typeof v.run === "object" ? v.run : {}) },
+    run: normRun(v.run),
   };
 }
 
@@ -80,22 +104,81 @@ function afterRun(state, boardTeams, at) {
 }
 
 // 지금 자동으로 돌릴 차례인가 → 안 돌리는 이유(문자열) 또는 null(돌린다)
+// Half-Open 서킷 브레이커: 3연속 실패 시 즉시 영구 정지 대신 2분 → 4분 → 8분 지수 백오프 창마다 자동 재시도 허용
 function skipReason({ ev, cfg, run, teamCount, at }) {
   if (at < ev.start) return "before_start";
   if (at > ev.end + GRACE_MS) return "after_end";
   if (!cfg.auto) return "auto_off";
-  if (run.paused) return "paused";
+  if (run && run.circuitState === "half_open") {
+    if (!(Number.isFinite(run.nextRetryAt) && at >= run.nextRetryAt)) return "paused";
+  } else if (run && run.paused) {
+    return "paused";
+  }
   if (!teamCount) return "no_teams";
   return null;
 }
 
-function noteSuccess(state, { at, source, ms, games, warn }) {
-  state.run = { at, ok: true, source, ms, error: null, fails: 0, paused: false, games, warn: warn || 0 };
+function circuitStatus(run, at) {
+  const r = normRun(run);
+  const halfOpen = r.circuitState === "half_open";
+  const retryInMs = halfOpen && Number.isFinite(r.nextRetryAt) && Number.isFinite(at)
+    ? Math.max(0, r.nextRetryAt - at) : null;
+  return {
+    state: r.circuitState,
+    paused: !!r.paused,
+    fails: r.fails || 0,
+    retryStep: r.retryStep || 0,
+    backoffMs: halfOpen ? RETRY_BACKOFF_MS[Math.min(r.retryStep || 0, RETRY_BACKOFF_MS.length - 1)] : null,
+    nextRetryAt: r.nextRetryAt,
+    retryInMs,
+    outageSince: r.outageSince,
+    recoveredAt: r.recoveredAt,
+    backfillWindow: r.backfillWindow,
+    notice: halfOpen ? HALF_OPEN_NOTICE : null,
+  };
 }
-// 실패 기록 — 사람 탓 오류(팀 없음 등)는 실패 횟수로 세지 않는다
+
+function noteSuccess(state, { at, source, ms, games, warn, ev = null }) {
+  const prev = normRun(state.run);
+  const wasHalfOpen = prev.circuitState === "half_open" || prev.paused === true || (prev.fails || 0) >= MAX_FAILS;
+  const backfillWindow = wasHalfOpen && ev && Number.isFinite(ev.start) && Number.isFinite(ev.end)
+    ? { start: ev.start, end: ev.end } : prev.backfillWindow;
+  const recoveredAt = wasHalfOpen && Number.isFinite(at) ? at : prev.recoveredAt;
+  state.run = {
+    at, ok: true, source, ms, error: null, fails: 0, paused: false, games, warn: warn || 0,
+    circuitState: "closed", nextRetryAt: null, retryStep: 0, outageSince: null,
+    recoveredAt, backfillWindow, notice: null,
+  };
+  return { recovered: wasHalfOpen, backfillWindow };
+}
+// 실패 기록 — 사람 탓 오류(팀 없음 등)는 실패 횟수로 세지 않는다.
+// 연속 MAX_FAILS(3)회 이상 실패 시 circuitState="half_open" 진입 + 2분 → 4분 → 8분 지수 백오프 자동 재시도 예약
 function noteFailure(state, { at, source, error, counted }) {
-  const fails = (state.run.fails || 0) + (counted ? 1 : 0);
-  state.run = { ...state.run, at, ok: false, source, error: String(error || "error").slice(0, 80), fails, paused: fails >= MAX_FAILS };
+  const prev = normRun(state.run);
+  const fails = (prev.fails || 0) + (counted ? 1 : 0);
+  const errStr = String(error || "error").slice(0, 80);
+  if (counted && fails >= MAX_FAILS) {
+    const wasHalfOpen = prev.circuitState === "half_open";
+    const retryStep = wasHalfOpen ? Math.min((prev.retryStep || 0) + 1, RETRY_BACKOFF_MS.length - 1) : 0;
+    const backoffMs = RETRY_BACKOFF_MS[retryStep];
+    const nextRetryAt = Number.isFinite(at) ? at + backoffMs : null;
+    const outageSince = Number.isFinite(prev.outageSince) ? prev.outageSince : (Number.isFinite(at) ? at : null);
+    state.run = {
+      ...prev, at, ok: false, source, error: errStr, fails, paused: true,
+      circuitState: "half_open", retryStep, nextRetryAt, outageSince, notice: HALF_OPEN_NOTICE,
+    };
+    return;
+  }
+  const stayHalfOpen = !counted && prev.circuitState === "half_open";
+  state.run = {
+    ...prev, at, ok: false, source, error: errStr, fails,
+    paused: stayHalfOpen ? true : false,
+    circuitState: stayHalfOpen ? "half_open" : "closed",
+    nextRetryAt: stayHalfOpen ? prev.nextRetryAt : null,
+    retryStep: stayHalfOpen ? prev.retryStep : 0,
+    outageSince: stayHalfOpen ? prev.outageSince : null,
+    notice: stayHalfOpen ? HALF_OPEN_NOTICE : null,
+  };
 }
 
 // ?event=<번호> — 비었으면 지금 대회(종전 그대로) · 숫자가 아니면 거절
@@ -166,17 +249,29 @@ function createLive(deps) {
     let ev = given;
     try {
       if (!ev) ev = await killrace.currentEvent();
-      const res = await killrace.aggregate({ deathMode: "deathType", eventId: ev.id });
       const state = await stateFor(ev.id);
+      const recovering = state.run.circuitState === "half_open" || state.run.paused === true || (state.run.fails || 0) >= MAX_FAILS;
+      const aggOpts = {
+        deathMode: "deathType",
+        eventId: ev.id,
+        ...(recovering ? { retroactive: true, window: { start: ev.start, end: ev.end } } : {}),
+      };
+      const res = await killrace.aggregate(aggOpts);
       const b = await killrace.board({ live: state, eventId: ev.id });
+      const doneAt = now();
+      let recovery = { recovered: false, backfillWindow: null };
       await serial(async () => {
-        afterRun(state, b.teams, now());
-        noteSuccess(state, { at: now(), source, ms: now() - t0, games: b.teams.reduce((n, t) => n + t.games, 0), warn: res.warn.length });
+        afterRun(state, b.teams, doneAt);
+        recovery = noteSuccess(state, { at: doneAt, source, ms: doneAt - t0, games: b.teams.reduce((n, t) => n + t.games, 0), warn: res.warn.length, ev });
         await persist(ev.id, state);
       });
       boardCache = null; playersCache = null;
-      log.log(`[killrace-live] run_ok source=${source} event=${ev.id} ms=${now() - t0}`);
-      return { ok: true, ms: now() - t0 };
+      if (deps.onAfterRun) {
+        try { await deps.onAfterRun({ ev, board: b, state, recovered: recovery.recovered, backfillWindow: recovery.backfillWindow, at: doneAt }); }
+        catch (e) { log.warn("[killrace-live] onAfterRun_failed", shortErr(e)); }
+      }
+      log.log(`[killrace-live] run_ok source=${source} event=${ev.id}${recovery.recovered ? " recovered=true" : ""} ms=${now() - t0}`);
+      return { ok: true, ms: now() - t0, ...(recovery.recovered ? { recovered: true, backfillWindow: recovery.backfillWindow } : {}) };
     } catch (e) {
       const error = shortErr(e);
       log.warn(`[killrace-live] run_failed source=${source}${ev ? ` event=${ev.id}` : ""} ${e && e.userMsg ? "user" : error}`);
@@ -281,6 +376,10 @@ function createLive(deps) {
       try { body.hostLog = (await killrace.loadHostLog(evSeen.id)).slice(-30); body.bonusAll = (await killrace.loadConfig(evSeen.id)).bonus; }
       catch (e) { log.warn("[killrace-live] hostlog_failed", shortErr(e)); }
     }
+    const stCur = evSeen ? states.get(evSeen.id) : null;
+    const circuit = circuitStatus(stCur && stCur.run, now());
+    body.apiNotice = circuit.notice;
+    body.circuit = circuit;
     body.running = running; body.past = false; body.eventId = evSeen ? evSeen.id : null;
     if (!admin) boardCache = { at: now(), body };
     res.json(body);
@@ -296,7 +395,12 @@ function createLive(deps) {
     try { evCur = await killrace.currentEvent(); body = await killrace.players({ eventId: evCur.id }); }
     catch (e) { if (e && e.userMsg) return res.status(404).json({ error: { code: "no_event" } }); throw e; }
     const st = states.get(evCur.id);                          // 지금 대회의 집계 상태(열린 앞 회차 것이 섞이지 않게 번호로 고른다)
-    if (st) body.run = st.run;
+    if (st) {
+      body.run = st.run;
+      const circuit = circuitStatus(st.run, now());
+      body.apiNotice = circuit.notice;
+      body.circuit = circuit;
+    }
     playersCache = { at: now(), body };
     res.json(body);
   });
@@ -473,6 +577,7 @@ function createLive(deps) {
 }
 
 module.exports = {
-  createLive, GRACE_MS, MAX_FAILS,
-  _test: { emptyLive, normLive, press, afterRun, skipReason, noteSuccess, noteFailure, eventParam, hostBy, hostTimes, MAX_WINDOW_MS, PRESS_GAP_MS, PRESS_MAX },
+  createLive, GRACE_MS, MAX_FAILS, RETRY_BACKOFF_MS, HALF_OPEN_NOTICE, circuitStatus,
+  tier: killraceTier,
+  _test: { emptyLive, emptyRun, normRun, normLive, press, afterRun, skipReason, noteSuccess, noteFailure, circuitStatus, eventParam, hostBy, hostTimes, MAX_WINDOW_MS, PRESS_GAP_MS, PRESS_MAX },
 };
