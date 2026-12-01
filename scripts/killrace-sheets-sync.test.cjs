@@ -139,7 +139,7 @@ test("mock fetchImpl 기반 RS256 토큰 발급 + spreadsheets.values.batchUpdat
   const requests = [];
   const fetchImpl = async (url, init) => {
     requests.push({ url, init });
-    if (url.includes("oauth2.googleapis.com")) {
+    if (new URL(url).hostname === "oauth2.googleapis.com") {
       return { ok: true, status: 200, json: async () => ({ access_token: "mock_tok", expires_in: 3600 }) };
     }
     return { ok: true, status: 200, json: async () => ({ totalUpdatedCells: 48, totalUpdatedRows: 7 }) };
