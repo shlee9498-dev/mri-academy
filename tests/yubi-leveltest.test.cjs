@@ -84,7 +84,9 @@ function boot(over = {}) {
         calls.fetchTele++;
         return { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify(SAMPLE_TELE) };
       }
-      if (String(url).includes("generativelanguage.googleapis.com")) {
+      let parsedHost = "";
+      try { parsedHost = new URL(String(url)).hostname; } catch (_) {}
+      if (parsedHost === "generativelanguage.googleapis.com") {
         calls.gemini++;
         if (over.geminiResponse) return over.geminiResponse(url, opts);
       }
