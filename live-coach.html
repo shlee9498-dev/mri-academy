@@ -4,345 +4,440 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#07080B">
-<title>실시간 화면코칭 · MRI ACADEMY</title>
-<meta name="description" content="훈련장 화면을 공유하면 첫 발과 두 번째 발 사이를 60fps로 재고 그 자리에서 짚어 드려요">
+<meta name="theme-color" content="#F7F7F5">
+<title>내 베릴 반동 티어 테스트 · 실시간 화면코칭 · MRI ACADEMY</title>
+<meta name="description" content="로그인 없이 5초만 직접 쏴 보고 내 베릴 반동 티어를 확인해 보세요. 진짜 배그 훈련장 화면은 PC에서 3분 무료로 60fps 정밀 측정해 드려요">
 <link rel="canonical" href="https://mriacademy.gg/live-coach.html">
 <meta property="og:url" content="https://mriacademy.gg/live-coach.html">
 <meta property="og:title" content="실시간 화면코칭 · MRI ACADEMY">
 <link rel="icon" href="favicon-32.png">
-<!-- 외부 의존은 웹폰트(Pretendard · Space Grotesk · JetBrains Mono)뿐이다. 캡처 · 60fps 계산 · 총성 검출은 전부 이 파일 안의 인라인 워커(Blob)로 돈다 -->
+<!-- 외부 의존은 웹폰트(Pretendard · Plus Jakarta Sans)뿐이다. 캡처 · 60fps 계산 · 총성 검출은 전부 이 파일 안의 인라인 워커(Blob)로 돈다 -->
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
 <style>
-/* ── 2026 Pro FPS Telemetry Lab · 옵시디언 매트 + 크림슨(경고 · 녹화 · CTA) / 라임(기준 통과 · 실측 수치) 2색 ── */
+/* ── v3 라이트 에디토리얼(Item #56) — 웜 오프화이트 바탕 · 순백 카드 · 딥 차콜 잉크
+      시그니처 일렉트릭 인디고(CTA · 선택 · 브랜드) / 소프트 코랄(탄착 경고 · 레드닷) / 소프트 민트그린(정중앙 · 통과)
+      app.mriacademy.gg 디자인 시스템과 같은 집안 — 과녁 캔버스와 다시 보기 무대만 어두운 슬레이트로 대비를 남긴다 ── */
 :root {
-  color-scheme: dark;
-  --bg: #07080B;
-  --s1: #0E1016;
-  --s2: #141720;
-  --s3: #1B1F2A;
-  --hair: rgba(255, 255, 255, .08);
-  --hair-2: rgba(255, 255, 255, .14);
-  --ink: #F4F6FA;
-  --sub: #A9B1C1;
-  --mute: #6F7888;
-  --red: #FF3B4E;
-  --red-ink: #FF6170;
-  --red-soft: rgba(255, 59, 78, .12);
-  --lime: #C8FF3E;
-  --lime-soft: rgba(200, 255, 62, .10);
+  color-scheme: light;
+  --bg: #F7F7F5;
+  --card: #FFFFFF;
+  --soft: #F0F1F5;
+  --soft-2: #E7E8EE;
+  --hair: rgba(20, 22, 28, .08);
+  --hair-2: rgba(20, 22, 28, .14);
+  --ink: #141518;
+  --sub: #646A78;
+  --mute: #737985;
+  --brand: #5B5CE6;
+  --brand-hover: #4C4DD8;
+  --brand-ink: #4A4BD4;
+  --brand-soft: #EEEEFD;
+  --lav: #E9E7FF;
+  --red: #E5484D;
+  --red-ink: #CE2C31;
+  --red-soft: #FDEDED;
+  --green: #16A34A;
+  --green-ink: #12833C;
+  --green-soft: #E7F6EC;
+  --slate: #1D1F24;
+  --shadow: 0 2px 12px rgba(20, 22, 28, .04);
+  --shadow-2: 0 10px 30px rgba(20, 22, 28, .07);
   --sans: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
-  --disp: "Space Grotesk", "Pretendard Variable", Pretendard, system-ui, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --r: 14px;
+  --en: "Plus Jakarta Sans", Inter, "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  --mono: "Plus Jakarta Sans", Inter, "Pretendard Variable", Pretendard, ui-monospace, Menlo, Consolas, monospace;
+  --r: 20px;
   --dock: 0px;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  background: var(--bg); color: var(--sub); font-family: var(--sans); font-size: 15px; line-height: 1.55;
+  background: var(--bg); color: var(--sub); font-family: var(--sans); font-size: 15px; line-height: 1.6; letter-spacing: -.01em;
   min-height: 100vh; word-break: keep-all; -webkit-font-smoothing: antialiased; overflow-x: hidden; position: relative;
   padding-bottom: var(--dock);
 }
-/* 전술 밀리미터 그리드 + 칸마다 작은 크로스헤어 — 시선을 뺏지 않게 5% 남짓 */
-body::before {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M48 .5H.5V48' fill='none' stroke='%23ffffff' stroke-opacity='.05'/%3E%3Cpath d='M24 21v6M21 24h6' stroke='%23ffffff' stroke-opacity='.06'/%3E%3C/svg%3E");
-}
-button, select { font: inherit; color: inherit; }
+button, select { font: inherit; color: inherit; letter-spacing: inherit; }
 button { cursor: pointer; border: 0; background: none; }
 a { color: inherit; }
-:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
-.num, .mono { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
-.mono { font-family: var(--mono); }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.num, .mono { font-family: var(--en); font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; letter-spacing: -.02em; }
 [hidden] { display: none !important; }
 
-.wrap { max-width: 1240px; margin: 0 auto; padding: 0 28px; }
-.top { position: sticky; top: 0; z-index: 15; border-bottom: 1px solid var(--hair); background: rgba(7, 8, 11, .94); }
-.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 60px; }
-.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; min-width: 0; }
-.brand svg { flex: none; }
-.brand b { color: var(--ink); font-family: var(--disp); font-weight: 700; letter-spacing: .02em; font-size: 16px; white-space: nowrap; }
-.brand span { font-family: var(--mono); color: var(--mute); font-size: 11px; font-weight: 700; letter-spacing: .14em; padding: 3px 7px; border: 1px solid var(--hair-2); border-radius: 4px; white-space: nowrap; }
-.who { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--sub); min-width: 0; }
-.who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+.top { position: sticky; top: 0; z-index: 15; border-bottom: 1px solid var(--hair); background: var(--bg); }
+.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 64px; }
+.brand { display: flex; align-items: center; gap: 12px; text-decoration: none; min-width: 0; color: var(--ink); }
+.brand .mk { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--ink); color: #fff; font-family: var(--en); font-weight: 800; font-size: 14px; letter-spacing: -.04em; flex: none; }
+.brand b { font-family: var(--en); font-weight: 800; font-size: 17px; letter-spacing: -.035em; white-space: nowrap; }
+.brand .sep { width: 1px; height: 16px; background: var(--hair-2); flex: none; }
+.brand em { font-style: normal; font-family: var(--en); color: var(--brand-ink); font-size: 12.5px; font-weight: 700; letter-spacing: -.01em; padding: 4px 10px; border-radius: 999px; background: var(--brand-soft); white-space: nowrap; }
+.who { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--sub); min-width: 0; }
+.who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; color: var(--ink); font-weight: 600; }
 
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px;
-  border-radius: 10px; border: 1px solid var(--hair-2); background: var(--s2); color: var(--ink); font-weight: 700; font-size: 15px;
-  text-decoration: none; white-space: nowrap; transition: border-color .15s, background-color .15s, transform .15s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px;
+  border-radius: 14px; border: 1px solid var(--hair-2); background: var(--card); color: var(--ink); font-weight: 700; font-size: 15px; letter-spacing: -.02em;
+  text-decoration: none; white-space: nowrap; transition: border-color .15s, background-color .15s, transform .15s, box-shadow .15s; text-align: center;
 }
-.btn:hover { border-color: rgba(255, 255, 255, .28); }
+.btn:hover { border-color: rgba(20, 22, 28, .28); box-shadow: var(--shadow); }
 .btn:active { transform: translateY(1px); }
-.btn.primary { background: var(--red); border-color: var(--red); color: #fff; font-weight: 800; letter-spacing: -.01em; }
-.btn.primary:hover { background: #FF5464; border-color: #FF5464; }
-.btn.small { min-height: 44px; padding: 0 14px; font-size: 13.5px; border-radius: 9px; }
-.btn[disabled] { opacity: .42; cursor: not-allowed; transform: none; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn.primary:hover { background: var(--brand-hover); border-color: var(--brand-hover); box-shadow: 0 6px 18px rgba(91, 92, 230, .24); }
+.btn.ghost { background: transparent; }
+.btn.ghost:hover { background: var(--card); }
+.btn.small { min-height: 44px; padding: 0 16px; font-size: 13.5px; border-radius: 12px; }
+.btn[disabled] { opacity: .42; cursor: not-allowed; transform: none; box-shadow: none; }
 .btn svg { flex: none; }
 .chip {
-  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--hair-2);
-  color: var(--sub); font-family: var(--mono); font-size: 11.5px; font-weight: 700; letter-spacing: .02em; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--soft);
+  color: var(--sub); font-size: 12.5px; font-weight: 700; white-space: nowrap;
 }
-.chip.red { border-color: rgba(255, 59, 78, .5); color: var(--red-ink); background: var(--red-soft); }
-.chip.ok { border-color: rgba(200, 255, 62, .45); color: var(--lime); background: var(--lime-soft); }
-.eyebrow { display: inline-flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 11.5px; font-weight: 700; letter-spacing: .16em; color: var(--sub); text-transform: uppercase; }
-.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex: none; animation: pulse 1.6s ease-in-out infinite; }
-@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+.chip.red { color: var(--red-ink); background: var(--red-soft); }
+.chip.ok { color: var(--green-ink); background: var(--green-soft); }
+.eyebrow { display: inline-flex; align-items: center; gap: 8px; font-family: var(--en); font-size: 12.5px; font-weight: 700; color: var(--brand-ink); letter-spacing: .01em; }
+.pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); flex: none; animation: pulse 1.8s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
 
-.view { padding: 40px 0 72px; }
-h1 { color: var(--ink); font-size: clamp(32px, 4.6vw, 60px); line-height: 1.12; font-weight: 900; letter-spacing: -.035em; }
-h1 .hl { color: var(--red); }
-h2 { color: var(--ink); font-size: 20px; font-weight: 800; letter-spacing: -.025em; line-height: 1.3; }
-h3 { color: var(--ink); font-size: 16px; font-weight: 800; letter-spacing: -.02em; line-height: 1.3; }
-.lead { margin-top: 16px; font-size: 17px; line-height: 1.6; max-width: 30em; color: var(--sub); }
-.sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 72px 0 20px; }
-.sec-head h2 { font-size: clamp(22px, 2.6vw, 30px); }
+.view { padding: 56px 0 96px; }
+h1 { color: var(--ink); font-family: var(--sans); font-size: clamp(36px, 4.6vw, 60px); line-height: 1.14; font-weight: 800; letter-spacing: -.045em; }
+h1 .hl { color: var(--brand); }
+h2 { color: var(--ink); font-size: 20px; font-weight: 750; letter-spacing: -.035em; line-height: 1.3; }
+h3 { color: var(--ink); font-size: 16px; font-weight: 750; letter-spacing: -.03em; line-height: 1.35; }
+.lead { margin-top: 20px; font-size: 17px; line-height: 1.7; max-width: 28em; color: var(--sub); }
+.lead b { color: var(--ink); font-weight: 650; }
+.sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 112px 0 28px; }
+.sec-head h2 { font-weight: 800; font-size: clamp(24px, 2.6vw, 34px); letter-spacing: -.045em; line-height: 1.25; }
 .sec-head .eyebrow { margin-bottom: 10px; }
-.sec-head p { font-size: 14px; color: var(--mute); max-width: 26em; text-align: right; }
+.sec-head p { font-size: 14.5px; color: var(--sub); max-width: 26em; text-align: right; }
 
 /* ── 로비 · 히어로 ── */
-.hero { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); grid-template-areas: "copy sim" "cta sim" "voice sim" "trust sim"; grid-template-rows: auto auto auto 1fr; column-gap: 56px; align-items: start; }
-.h-copy { grid-area: copy; padding-top: 28px; }
-.h-copy h1 { margin-top: 18px; }
+.hero { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); grid-template-areas: "copy play" "coach play" "cta play" "ba ba"; grid-template-rows: auto auto 1fr auto; column-gap: 56px; align-items: start; }
+.h-copy { grid-area: copy; padding-top: 16px; }
+.kicker { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px 0 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--hair); box-shadow: var(--shadow); color: var(--ink); font-size: 13px; font-weight: 650; }
+.h-copy h1 { margin-top: 22px; }
+.trust { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 8px; list-style: none; }
+.trust li { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border-radius: 999px; background: var(--soft); color: var(--ink); font-size: 13.5px; font-weight: 600; }
+.trust svg { flex: none; }
+
+/* 유비서 2.0 에디토리얼 코치 카드 */
+.yc { grid-area: coach; margin-top: 28px; display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px 16px 14px 14px; border-radius: 22px; background: var(--card); border: 1px solid var(--hair); box-shadow: var(--shadow); }
+.yc-por { position: relative; width: 64px; height: 76px; border-radius: 999px 999px 18px 18px; background: var(--lav); padding: 3px; }
+.yc-por img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 30%; border-radius: 999px 999px 15px 15px; }
+.yc-por i { position: absolute; right: -2px; bottom: 6px; width: 14px; height: 14px; border-radius: 50%; background: var(--green); border: 3px solid var(--card); }
+.yc-txt { min-width: 0; }
+.yc-txt small { display: flex; align-items: center; gap: 6px; font-family: var(--en); font-size: 12px; font-weight: 700; color: var(--brand-ink); letter-spacing: .005em; }
+.yc-txt small u { text-decoration: none; padding: 2px 7px; border-radius: 999px; background: var(--lav); font-size: 11px; }
+.yc-txt p { margin-top: 4px; color: var(--ink); font-size: 15.5px; font-weight: 650; line-height: 1.45; letter-spacing: -.03em; }
+.yc-txt .wave { height: 14px; margin-left: 2px; }
+.yc-txt .wave:not([data-on="1"]) { display: none; }
+.yc-btn { min-height: 44px; min-width: 44px; padding: 0 16px 0 14px; border-radius: 999px; background: var(--lav); color: var(--brand-ink); border-color: transparent; font-size: 13.5px; }
+.yc-btn:hover { background: #DFDCFF; border-color: transparent; box-shadow: none; }
+
 .h-cta { grid-area: cta; margin-top: 28px; display: flex; flex-direction: column; gap: 12px; }
 .h-cta .row { display: flex; flex-wrap: wrap; gap: 10px; }
-.h-cta .btn.primary { min-height: 56px; padding: 0 26px; font-size: 16px; border-radius: 12px; }
-.h-cta .btn.ghost { min-height: 56px; border-radius: 12px; background: transparent; }
+.h-cta .btn.primary { min-height: 56px; padding: 0 26px; font-size: 16px; border-radius: 16px; }
+.h-cta .btn.ghost { min-height: 56px; border-radius: 16px; }
 .fine { font-size: 13px; color: var(--mute); line-height: 1.6; }
-.notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--hair-2); border-left: 2px solid var(--red); border-radius: 8px; background: var(--s1); font-size: 14px; color: var(--ink); }
-.notice.resume { border-left-color: var(--lime); flex-direction: column; }
+.notice { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: var(--red-soft); font-size: 14px; color: var(--ink); }
+.notice.resume { background: var(--green-soft); flex-direction: column; }
 
-/* 유비서 2.0 보이스 Pill */
-.voice { grid-area: voice; margin-top: 28px; display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 12px 12px 12px; border: 1px solid var(--hair); border-radius: 999px; background: var(--s1); max-width: 520px; }
-.avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; object-position: 50% 18%; display: block; background: var(--s2); border: 2px solid var(--s3); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px rgba(200, 255, 62, .55); }
-.vmeta { min-width: 0; }
-.vmeta b { color: var(--ink); font-size: 14.5px; font-weight: 800; letter-spacing: -.01em; }
-.vmeta b small { margin-left: 6px; font-family: var(--mono); font-size: 10.5px; font-weight: 700; color: var(--lime); letter-spacing: .12em; }
-.wave { display: flex; align-items: center; gap: 3px; height: 20px; margin-top: 4px; }
-.wave i { width: 3px; height: 4px; border-radius: 2px; background: var(--mute); transition: height .09s linear, background-color .2s; }
-.wave[data-on="1"] i { background: var(--lime); }
-.vbtn { border-radius: 999px; min-height: 44px; padding: 0 16px 0 12px; font-size: 13.5px; background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.vbtn:hover { background: #fff; border-color: #fff; }
-.vsub { grid-column: 1 / -1; margin: 2px 8px 4px; font-size: 13.5px; line-height: 1.55; color: var(--ink); }
-.vsub::before { content: "“"; color: var(--lime); font-weight: 800; margin-right: 2px; }
-.vsub::after { content: "”"; color: var(--lime); font-weight: 800; margin-left: 2px; }
-.voice:has(.vsub:not([hidden])) { border-radius: 22px; }
+/* 플레이어블 과녁 카드 */
+.play { grid-area: play; border: 1px solid var(--hair); border-radius: 28px; background: var(--card); box-shadow: var(--shadow-2); padding: 16px; min-width: 0; }
+.play-top { display: flex; align-items: center; gap: 12px; padding: 4px 6px 14px; }
+.mag { display: flex; align-items: center; gap: 4px; flex: none; }
+.mag i { width: 6px; height: 20px; border-radius: 3px; background: var(--ink); transition: background-color .12s, opacity .12s; }
+.mag i[data-spent="1"] { background: var(--soft-2); }
+.mag b { margin-left: 8px; color: var(--ink); font-family: var(--en); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.play-score { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--sub); white-space: nowrap; }
+.play-score b { color: var(--ink); font-family: var(--en); font-size: 22px; font-weight: 800; margin-left: 6px; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.sound { min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--sub); font-size: 13px; font-weight: 650; background: var(--soft); }
+.sound[aria-pressed="true"] { color: var(--ink); }
+.range { position: relative; border-radius: 20px; overflow: hidden; background: var(--slate); aspect-ratio: 16 / 9; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.range canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+.tip { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: calc(100% - 28px); max-width: 360px; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px 16px 12px 12px; border-radius: 18px; background: var(--card); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); pointer-events: none; }
+.tip svg { width: 44px; height: 44px; animation: swipe 1.5s ease-in-out infinite; }
+@keyframes swipe { 0% { transform: translateY(-5px); } 55% { transform: translateY(7px); } 100% { transform: translateY(-5px); } }
+.tip b { display: block; color: var(--ink); font-size: 15px; font-weight: 750; line-height: 1.35; letter-spacing: -.03em; }
+.tip span { display: block; margin-top: 2px; font-size: 12.5px; color: var(--sub); line-height: 1.45; }
+.play-bar { display: flex; align-items: center; gap: 10px; padding: 14px 6px 4px; }
+.play-msg { flex: 1; min-width: 0; font-size: 13.5px; color: var(--sub); line-height: 1.45; text-wrap: balance; }
+.play-msg[data-tone="warn"] { color: var(--red-ink); font-weight: 650; }
+.play-msg[data-tone="ok"] { color: var(--green-ink); font-weight: 650; }
+.play-bar .btn { flex: none; }
+.play[data-done="1"] .play-bar { display: none; }
 
-.trust { grid-area: trust; margin-top: 32px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 520px; border-top: 1px solid var(--hair); }
-.trust div { padding: 16px 12px 0 0; }
-.trust div + div { padding-left: 16px; border-left: 1px solid var(--hair); }
-.trust b { display: block; font-family: var(--mono); color: var(--ink); font-size: 26px; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; }
-.trust b u { text-decoration: none; font-size: 13px; color: var(--lime); margin-left: 3px; letter-spacing: .04em; }
-.trust span { display: block; margin-top: 4px; font-size: 12.5px; color: var(--mute); }
-.sim { grid-area: sim; border: 1px solid var(--hair); border-radius: 20px; background: var(--s1); padding: 16px; min-width: 0; }
-.sim-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 4px 14px; }
-.sim-top .mono { font-size: 11px; font-weight: 700; letter-spacing: .14em; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rec { display: inline-flex; align-items: center; gap: 7px; font-family: var(--mono); font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--red-ink); white-space: nowrap; }
-.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border: 1px solid var(--hair); border-radius: 12px; background: var(--bg); }
-.seg button { min-height: 48px; border-radius: 9px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 14px; color: var(--sub); font-weight: 700; font-size: 14px; transition: background-color .2s, color .2s; text-align: left; }
-.seg button b { font-family: var(--mono); font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
-.seg button[aria-pressed="true"] { background: var(--s3); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hair-2); }
-.seg button[data-k="base"][aria-pressed="true"] b { color: var(--red-ink); }
-.seg button[data-k="pro"][aria-pressed="true"] b { color: var(--lime); }
-.range { position: relative; margin-top: 12px; border-radius: 12px; overflow: hidden; border: 1px solid var(--hair); background: #0A0C10; aspect-ratio: 16 / 10; }
-.range canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.gauges { margin-top: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.gauge { padding: 12px 12px 12px; border: 1px solid var(--hair); border-radius: 12px; background: var(--bg); min-width: 0; }
-.gauge small { display: block; font-size: 12px; color: var(--mute); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gauge b { display: block; margin-top: 4px; font-family: var(--mono); color: var(--ink); font-size: clamp(20px, 2.3vw, 28px); font-weight: 800; line-height: 1.1; letter-spacing: -.03em; transition: color .3s; }
-.gauge b u { text-decoration: none; font-size: .58em; color: var(--mute); margin-left: 2px; letter-spacing: 0; }
-.gauge[data-tone="bad"] b { color: var(--red-ink); }
-.gauge[data-tone="ok"] b { color: var(--lime); }
-.meter { position: relative; height: 4px; margin-top: 10px; border-radius: 2px; background: var(--s3); }
-.meter i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--mute); transition: background-color .3s; }
-.gauge[data-tone="bad"] .meter i { background: var(--red); }
-.gauge[data-tone="ok"] .meter i { background: var(--lime); }
-.meter s { position: absolute; left: 50%; top: -3px; width: 1px; height: 10px; background: var(--ink); opacity: .6; }
-.gauge em { display: block; margin-top: 6px; font-style: normal; font-family: var(--mono); font-size: 10.5px; color: var(--mute); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sim-foot { margin-top: 10px; padding: 0 4px; font-size: 12px; color: var(--mute); }
+/* 내 반동 티어 카드 */
+.result { margin-top: 14px; border-radius: 22px; background: var(--bg); padding: 18px; }
+.result[data-pop="1"] { animation: pop .32s cubic-bezier(.2, 1.3, .4, 1); }
+@keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
+.r-head { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; align-items: center; }
+.emblem { width: 56px; height: 56px; color: var(--ink); padding: 8px; border-radius: 18px; background: var(--card); box-shadow: var(--shadow); }
+.emblem svg { width: 100%; height: 100%; display: block; }
+.emblem[data-t="survivor"], .emblem[data-t="master"] { color: var(--green); }
+.emblem[data-t="dia"], .emblem[data-t="plat"] { color: var(--brand); }
+.emblem[data-t="gold"] { color: var(--red); }
+.r-head small { display: block; font-size: 12.5px; font-weight: 650; color: var(--sub); }
+.r-head b { display: block; color: var(--ink); font-weight: 800; font-size: 30px; line-height: 1.15; letter-spacing: -.045em; }
+.r-head b[data-t="survivor"], .r-head b[data-t="master"] { color: var(--green-ink); }
+.r-best { margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--hair-2); font-size: 12.5px; font-weight: 650; color: var(--sub); }
+.r-best[data-new="1"] { color: var(--green-ink); }
+.ladder { margin-top: 14px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: var(--card); list-style: none; }
+.ladder li { height: 30px; display: grid; place-items: center; border-radius: 10px; color: var(--mute); font-size: 12px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
+.ladder li[data-on="1"] { background: var(--ink); color: #fff; font-weight: 750; }
+.ladder li[data-on="1"][data-k="survivor"], .ladder li[data-on="1"][data-k="master"] { background: var(--green); color: #fff; }
+.ladder li[data-past="1"] { color: var(--ink); }
+.r-stats { margin-top: 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.r-stats div { padding: 12px 14px; border-radius: 16px; background: var(--card); min-width: 0; }
+.r-stats small { display: block; font-size: 12px; font-weight: 600; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-stats b { display: block; margin-top: 2px; color: var(--ink); font-family: var(--en); font-size: 23px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+.r-stats b u { text-decoration: none; font-family: var(--sans); font-size: 12.5px; color: var(--mute); margin-left: 2px; font-weight: 650; letter-spacing: 0; }
+.r-stats b[data-tone="bad"] { color: var(--red-ink); }
+.r-stats b[data-tone="ok"] { color: var(--green-ink); }
+.r-line { margin-top: 14px; color: var(--ink); font-size: 15.5px; font-weight: 650; line-height: 1.55; letter-spacing: -.03em; }
+.yb { margin-top: 12px; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: start; }
+.avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; object-position: 50% 28%; display: block; background: var(--lav); border: 2px solid var(--lav); }
+.bubble { position: relative; padding: 8px 8px 12px 14px; border-radius: 6px 18px 18px 18px; background: var(--card); min-width: 0; }
+.bubble-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bubble-top b { color: var(--brand-ink); font-family: var(--en); font-size: 13px; font-weight: 750; }
+.bubble p { margin-top: 2px; padding-right: 6px; font-size: 14px; color: var(--ink); line-height: 1.55; }
+.wave { display: flex; align-items: center; gap: 3px; height: 18px; }
+.wave i { width: 3px; height: 4px; border-radius: 2px; background: #C9CBD4; transition: height .09s linear, background-color .2s; }
+.wave[data-on="1"] i { background: var(--brand); }
+.vbtn { margin-left: auto; min-height: 44px; border-radius: 999px; padding: 0 16px 0 14px; font-size: 13px; gap: 6px; background: var(--lav); color: var(--brand-ink); border-color: transparent; }
+.vbtn:hover { background: #DFDCFF; border-color: transparent; box-shadow: none; }
+.r-cta { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 8px; }
+.r-cta .btn { white-space: normal; line-height: 1.3; min-height: 54px; padding: 6px 14px; text-wrap: balance; }
 
-/* ── 훈련 모듈 벤토 ── */
-.drills { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+/* 실제 배그 훈련장 교정 전 · 후 + 감수 크레딧 */
+.ba { grid-area: ba; margin-top: 44px; border: 1px solid var(--hair); border-radius: 26px; background: var(--card); box-shadow: var(--shadow); padding: 20px; display: grid; grid-template-columns: minmax(0, 196px) minmax(0, 1fr) minmax(260px, 316px); gap: 28px; align-items: center; }
+.ba-shot { position: relative; border-radius: 18px; overflow: hidden; background: var(--slate); aspect-ratio: 438 / 570; cursor: pointer; }
+.ba-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .35s ease; }
+.ba-shot img[data-on="0"] { opacity: 0; }
+.ba-shot .chip { position: absolute; left: 10px; bottom: 10px; }
+.ba-shot .chip.red { background: #fff; }
+.ba-shot .chip.ok { background: #fff; }
+.ba-body { padding-top: 0; }
+.ba-body h2 { font-weight: 800; font-size: 22px; letter-spacing: -.04em; }
+.ba-body > p { margin-top: 6px; font-size: 14px; color: var(--sub); }
+.ba-seg { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: var(--soft); max-width: 380px; }
+.ba-seg button { min-height: 60px; border-radius: 12px; padding: 6px 14px; text-align: left; color: var(--sub); transition: background-color .2s, color .2s, box-shadow .2s; }
+.ba-seg button small { display: block; font-size: 12.5px; font-weight: 650; }
+.ba-seg button b { display: block; white-space: nowrap; font-family: var(--en); font-size: 21px; font-weight: 800; line-height: 1.1; color: var(--mute); font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+.ba-seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 6px rgba(20, 22, 28, .08); }
+.ba-seg button[data-k="before"][aria-pressed="true"] b { color: var(--red-ink); }
+.ba-seg button[data-k="after"][aria-pressed="true"] b { color: var(--green-ink); }
+.ba-cap { margin-top: 12px; font-size: 14px; color: var(--ink); line-height: 1.55; min-height: 44px; max-width: 34em; }
+.ba-by { padding: 8px 4px 8px 26px; border-left: 1px solid var(--hair); display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: center; }
+.ba-by .por { width: 64px; height: 78px; border-radius: 16px; overflow: hidden; background: #2B2D33; border: 1px solid var(--hair); display: block; }
+.ba-by .por img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; display: block; transform: scale(1.36); transform-origin: 50% 50%; filter: brightness(1.06) contrast(.96) saturate(.94); }
+.ba-by small { display: block; font-family: var(--en); font-size: 11.5px; font-weight: 700; color: var(--mute); letter-spacing: .06em; text-transform: uppercase; }
+.ba-by b { display: block; margin-top: 2px; color: var(--ink); font-size: 16px; font-weight: 750; line-height: 1.35; letter-spacing: -.03em; }
+.ba-by span { display: block; margin-top: 2px; font-size: 12.5px; color: var(--sub); line-height: 1.45; }
+
+/* ── 훈련 카드 ── */
+.drills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .drill {
-  grid-column: span 6; position: relative; text-align: left; padding: 18px; border-radius: 18px; border: 1px solid var(--hair); background: var(--s1);
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: 100%; min-width: 0; transition: border-color .2s, background-color .2s, transform .2s;
+  position: relative; text-align: left; padding: 18px; border-radius: 24px; border: 1px solid var(--hair); background: var(--card); box-shadow: var(--shadow);
+  display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; align-items: center; width: 100%; min-width: 0; transition: border-color .2s, box-shadow .2s, transform .2s;
 }
-.drill:nth-child(4n + 1), .drill:nth-child(4n + 4) { grid-column: span 7; }
-.drill:nth-child(4n + 2), .drill:nth-child(4n + 3) { grid-column: span 5; }
-.drill:not([disabled]):hover { border-color: rgba(255, 255, 255, .22); transform: translateY(-2px); }
-.drill[aria-pressed="true"] { border-color: var(--red); background: var(--s2); box-shadow: inset 0 0 0 1px var(--red); }
-.drill[disabled] { cursor: default; }
-.drill .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.drill .code { font-family: var(--mono); color: var(--mute); font-size: 11.5px; font-weight: 800; letter-spacing: .14em; margin-right: auto; }
-.drill .viz { position: relative; height: 132px; border-radius: 12px; border: 1px solid var(--hair); background-color: var(--bg); overflow: hidden;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Cpath d='M12 .5H.5V12' fill='none' stroke='%23ffffff' stroke-opacity='.05'/%3E%3C/svg%3E"); background-position: center; }
-.drill .viz > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.drill[disabled] .viz > svg { opacity: .38; filter: grayscale(1); }
-.lock { position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 6px; background: var(--s2); border: 1px solid var(--hair-2); font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--sub); letter-spacing: .06em; }
-.drill h3 { font-size: 18px; margin-top: 4px; }
-.drill p { font-size: 13.5px; line-height: 1.55; color: var(--sub); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.drill[disabled] h3 { color: var(--sub); }
-.drill[disabled] p { color: var(--mute); }
-.drill .goals { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.drill .meta { margin-left: auto; font-family: var(--mono); font-size: 11.5px; color: var(--mute); }
-.drill .sel { position: absolute; top: -1px; left: 22px; transform: translateY(-50%); height: 20px; padding: 0 8px; border-radius: 5px; background: var(--red); color: #fff; font-family: var(--mono); font-size: 10.5px; font-weight: 800; letter-spacing: .12em; line-height: 20px; }
-.drills-empty { grid-column: 1 / -1; padding: 28px; border: 1px dashed var(--hair-2); border-radius: 18px; text-align: center; font-size: 14px; color: var(--mute); }
+.drill:hover { transform: translateY(-2px); box-shadow: var(--shadow-2); }
+.drill[aria-pressed="true"] { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand), var(--shadow-2); }
+.drill .art { width: 112px; height: 112px; border-radius: 18px; background: var(--soft); overflow: hidden; }
+.drill .art svg { width: 100%; height: 100%; display: block; }
+.drill h3 { font-weight: 750; font-size: 18px; letter-spacing: -.04em; line-height: 1.35; }
+.drill p { margin-top: 6px; font-size: 14px; line-height: 1.55; color: var(--sub); }
+.drill .foot { margin-top: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.drill .pick { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--mute); }
+.drill[aria-pressed="true"] .pick { color: var(--brand-ink); }
+.drills-later { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-radius: 16px; background: var(--soft); font-size: 13.5px; color: var(--sub); }
+.drills-later b { color: var(--ink); font-weight: 700; }
+.drills-empty { grid-column: 1 / -1; padding: 32px; border: 1px dashed var(--hair-2); border-radius: 20px; text-align: center; font-size: 14px; color: var(--mute); }
 
 /* 진행 방식 · 티켓 */
-.flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
-.flow div { padding: 22px 22px 22px 0; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: start; }
-.flow div + div { padding-left: 22px; border-left: 1px solid var(--hair); }
-.flow svg { width: 40px; height: 40px; }
-.flow b { display: block; color: var(--ink); font-size: 15px; font-weight: 800; letter-spacing: -.02em; }
-.flow span { font-size: 13.5px; color: var(--sub); }
-.wallet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.tier { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 20px; border: 1px solid var(--hair); border-radius: 16px; background: var(--s1); min-width: 0; }
-.tier .mono { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--mute); }
-.tier b { color: var(--ink); font-family: var(--mono); font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1.1; }
-.tier b u { text-decoration: none; font-family: var(--sans); font-size: 15px; font-weight: 700; letter-spacing: 0; margin-left: 4px; color: var(--sub); }
+.flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; counter-reset: step; }
+.flow > div { padding: 22px; border-radius: 24px; background: var(--card); border: 1px solid var(--hair); box-shadow: var(--shadow); display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; align-items: start; }
+.flow svg { width: 48px; height: 48px; border-radius: 16px; background: var(--brand-soft); padding: 4px; }
+.flow b { display: block; color: var(--ink); font-size: 16px; font-weight: 750; letter-spacing: -.035em; }
+.flow span { display: block; margin-top: 2px; font-size: 13.5px; color: var(--sub); }
+.wallet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.tier { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 24px; border: 1px solid var(--hair); border-radius: 24px; background: var(--card); box-shadow: var(--shadow); min-width: 0; }
+.tier .kind { font-size: 13px; font-weight: 650; color: var(--sub); }
+.tier b { color: var(--ink); font-family: var(--en); font-size: 34px; font-weight: 800; letter-spacing: -.045em; line-height: 1.2; }
+.tier b u { text-decoration: none; font-family: var(--sans); font-size: 15px; font-weight: 650; letter-spacing: -.01em; margin-left: 6px; color: var(--sub); }
 .tier small { color: var(--mute); font-size: 13px; }
-.tier .chip { position: absolute; top: 18px; right: 18px; }
-.tier.live { border-color: rgba(200, 255, 62, .35); }
+.tier .chip { position: absolute; top: 20px; right: 20px; }
+.tier.live { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand), var(--shadow); }
+.tier.live b u { color: var(--brand-ink); }
 .tier.locked b { color: var(--sub); }
-.wallet-note { margin-top: 14px; display: flex; flex-direction: column; gap: 4px; }
+.wallet-note { margin-top: 16px; display: flex; flex-direction: column; gap: 4px; }
 
 /* ── 프리플라이트 ── */
 .pre { max-width: 680px; }
-.pre h1, .rep-h { font-size: clamp(28px, 3.4vw, 42px); }
-.checks { margin: 26px 0; display: flex; flex-direction: column; gap: 10px; list-style: none; }
-.checks li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 14px; align-items: start; padding: 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--s1); transition: border-color .2s; }
-.dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--hair-2); margin-top: 1px; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: var(--bg); }
-li[data-state="ok"] { border-color: rgba(200, 255, 62, .3); }
-li[data-state="bad"] { border-color: rgba(255, 59, 78, .45); }
-li[data-state="ok"] .dot { background: var(--lime); border-color: var(--lime); }
-li[data-state="bad"] .dot { background: var(--red); border-color: var(--red); color: #fff; }
-li[data-state="wait"] .dot { border-top-color: var(--sub); animation: spin 1.1s linear infinite; }
+.pre h1, .rep-h { font-size: clamp(30px, 3.6vw, 44px); }
+.checks { margin: 28px 0; display: flex; flex-direction: column; gap: 10px; list-style: none; }
+.checks li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 14px; align-items: start; padding: 18px; border: 1px solid var(--hair); border-radius: 18px; background: var(--card); box-shadow: var(--shadow); transition: border-color .2s; }
+.dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--soft-2); margin-top: 1px; display: grid; place-items: center; font-size: 12px; font-weight: 900; color: #fff; }
+li[data-state="ok"] { border-color: rgba(22, 163, 74, .35); }
+li[data-state="bad"] { border-color: rgba(229, 72, 77, .45); }
+li[data-state="ok"] .dot { background: var(--green); border-color: var(--green); }
+li[data-state="bad"] .dot { background: var(--red); border-color: var(--red); }
+li[data-state="wait"] .dot { border-top-color: var(--brand); animation: spin 1.1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.checks b { color: var(--ink); font-size: 15px; display: block; font-weight: 800; letter-spacing: -.015em; }
-.checks span { font-size: 13.5px; color: var(--mute); }
+.checks b { color: var(--ink); font-size: 15px; display: block; font-weight: 750; letter-spacing: -.03em; }
+.checks span { font-size: 13.5px; color: var(--sub); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
-/* ── HUD ── */
-.hudbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--hair); border-radius: 14px; background: var(--s1); }
-.live { display: inline-flex; align-items: center; gap: 8px; color: var(--red-ink); font-family: var(--mono); font-weight: 800; font-size: 12px; letter-spacing: .14em; }
-.live i { width: 8px; height: 8px; border-radius: 50%; background: var(--red); animation: pulse 1.6s ease-in-out infinite; }
-.live[data-off="1"] { color: var(--mute); }
-.live[data-off="1"] i { background: var(--mute); animation: none; }
-.hudbar select { min-height: 44px; padding: 0 12px; background: var(--s2); border: 1px solid var(--hair-2); border-radius: 9px; color: var(--ink); font-size: 13.5px; font-weight: 600; max-width: 100%; }
-.clock { margin-left: auto; color: var(--ink); font-family: var(--mono); font-size: 36px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+/* ── HUD — 카드는 밝게, 다시 보기 무대만 어둡게 ── */
+.hudbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--hair); border-radius: 20px; background: var(--card); box-shadow: var(--shadow); }
+.hudbar .live { display: inline-flex; align-items: center; gap: 8px; color: var(--red-ink); font-weight: 750; font-size: 13px; }
+.hudbar .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--red); animation: pulse 1.6s ease-in-out infinite; }
+.hudbar .live[data-off="1"] { color: var(--mute); }
+.hudbar .live[data-off="1"] i { background: var(--mute); animation: none; }
+.hudbar select { min-height: 44px; padding: 0 12px; background: var(--soft); border: 1px solid var(--hair); border-radius: 12px; color: var(--ink); font-size: 13.5px; font-weight: 600; max-width: 100%; }
+.clock { margin-left: auto; color: var(--ink); font-size: 36px; font-weight: 800; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .clock[data-low="1"] { color: var(--red-ink); }
 .hud { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; margin-top: 16px; align-items: start; }
-.panel { border: 1px solid var(--hair); background: var(--s1); border-radius: 18px; padding: 18px; min-width: 0; }
+.panel { border: 1px solid var(--hair); background: var(--card); box-shadow: var(--shadow); border-radius: 24px; padding: 20px; min-width: 0; }
 .panel > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-.stage { position: relative; width: 100%; max-width: 580px; aspect-ratio: 1; margin: 0 auto; background: #0A0C10; border: 1px solid var(--hair); border-radius: 12px; overflow: hidden; }
+.stage { position: relative; width: 100%; max-width: 580px; aspect-ratio: 1; margin: 0 auto; background: #15171B; border-radius: 18px; overflow: hidden; }
 .stage canvas { width: 100%; height: 100%; display: block; }
-.stage .empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; font-size: 14px; color: var(--mute); }
+.stage .empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; font-size: 14px; color: #A3A8B4; }
 .stats { margin-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.stat { padding: 14px; border: 1px solid var(--hair); border-radius: 12px; background: var(--bg); min-width: 0; }
+.stat { padding: 14px; border-radius: 16px; background: var(--bg); min-width: 0; }
 .stat small { display: block; font-size: 12px; color: var(--mute); font-weight: 600; }
-.stat b { display: block; margin-top: 4px; color: var(--ink); font-family: var(--mono); font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: -.03em; }
-.stat b[data-tone="ok"] { color: var(--lime); }
+.stat b { display: block; margin-top: 4px; color: var(--ink); font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.stat b[data-tone="ok"] { color: var(--green-ink); }
 .stat b[data-tone="bad"] { color: var(--red-ink); }
-.stat em { font-style: normal; font-family: var(--mono); font-size: 11.5px; color: var(--mute); }
+.stat em { font-style: normal; font-size: 12px; color: var(--mute); }
 .coach { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 14px; align-items: center; }
-.coach img { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; object-position: 50% 18%; display: block; border: 2px solid var(--s3); box-shadow: 0 0 0 2px var(--s1), 0 0 0 3px rgba(200, 255, 62, .55); }
-.coach b { color: var(--ink); font-size: 15px; font-weight: 800; }
+.coach img { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; object-position: 50% 18%; display: block; border: 3px solid var(--lav); }
+.coach b { color: var(--ink); font-size: 15px; font-weight: 750; }
 .bars { display: flex; align-items: flex-end; gap: 3px; height: 16px; margin-top: 6px; }
-.bars i { width: 4px; height: 3px; background: var(--lime); border-radius: 1px; }
-.say { margin-top: 14px; min-height: 104px; padding: 16px; border: 1px solid var(--hair); border-left: 2px solid var(--lime); border-radius: 12px; background: var(--bg); color: var(--ink); font-size: 17px; font-weight: 700; line-height: 1.5; letter-spacing: -.015em; }
-.say[data-quiet="1"] { color: var(--mute); font-weight: 500; font-size: 14.5px; border-left-color: var(--hair-2); }
+.bars i { width: 4px; height: 3px; background: var(--brand); border-radius: 1px; }
+.say { margin-top: 14px; min-height: 104px; padding: 16px 18px; border-radius: 6px 20px 20px 20px; background: var(--brand-soft); color: var(--ink); font-size: 17px; font-weight: 650; line-height: 1.55; letter-spacing: -.03em; }
+.say[data-quiet="1"] { color: var(--sub); font-weight: 500; font-size: 14.5px; background: var(--bg); }
 .tl { margin-top: 12px; list-style: none; display: flex; flex-direction: column; max-height: 300px; overflow-y: auto; }
 .tl li { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--hair); font-size: 13.5px; }
 .tl li:first-child { border-top: 0; }
-.tl time { color: var(--mute); font-family: var(--mono); font-size: 12px; padding-top: 1px; }
+.tl time { color: var(--mute); font-size: 12px; padding-top: 1px; font-family: var(--en); font-variant-numeric: tabular-nums; }
 .tl p { color: var(--sub); }
-.tl li[data-good="1"] p { color: var(--lime); }
-.overlay { position: fixed; inset: 0; z-index: 40; background: rgba(5, 6, 8, .9); display: grid; place-items: center; padding: 20px; }
-.overlay .box { width: 100%; max-width: 460px; border: 1px solid var(--hair-2); border-top: 2px solid var(--red); background: var(--s1); border-radius: 16px; padding: 26px; }
-.overlay p { margin: 10px 0 20px; font-size: 14.5px; }
-kbd { display: inline-block; padding: 1px 7px; border: 1px solid var(--hair-2); border-bottom-width: 2px; border-radius: 5px; background: var(--s2); color: var(--ink); font-family: var(--mono); font-weight: 700; font-size: 12px; }
-.label { font-family: var(--mono); font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--mute); }
+.tl li[data-good="1"] p { color: var(--green-ink); }
+.overlay { position: fixed; inset: 0; z-index: 40; background: rgba(20, 22, 28, .42); display: grid; place-items: center; padding: 20px; }
+.overlay .box { width: 100%; max-width: 460px; background: var(--card); border-radius: 24px; padding: 28px; box-shadow: 0 24px 60px rgba(20, 22, 28, .18); }
+.overlay p { margin: 10px 0 22px; font-size: 14.5px; }
+kbd { display: inline-block; padding: 1px 7px; border: 1px solid var(--hair-2); border-bottom-width: 2px; border-radius: 6px; background: var(--card); color: var(--ink); font-family: var(--en); font-weight: 700; font-size: 12px; }
+.label { font-size: 12.5px; font-weight: 700; color: var(--mute); }
 
 /* ── 성적표 ── */
-.report { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; margin-top: 22px; }
+.report { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; margin-top: 24px; }
 .gradebox { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 20px; align-items: center; }
-.grade { width: 104px; height: 104px; border: 1px solid rgba(200, 255, 62, .45); border-radius: 18px; display: grid; place-items: center; color: var(--lime); background: var(--lime-soft); font-family: var(--disp); font-size: 58px; font-weight: 700; line-height: 1; }
+.grade { width: 104px; height: 104px; border-radius: 28px; display: grid; place-items: center; color: var(--green-ink); background: var(--green-soft); font-size: 56px; font-weight: 800; line-height: 1; }
 .delta { margin-top: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .radar { margin-top: 18px; display: flex; flex-direction: column; gap: 12px; }
 .radar div { display: grid; grid-template-columns: 84px minmax(0, 1fr) 40px; gap: 12px; align-items: center; font-size: 13px; }
-.radar i { display: block; height: 6px; background: var(--s3); border-radius: 3px; overflow: hidden; }
-.radar i u { display: block; height: 100%; background: var(--lime); text-decoration: none; }
-.radar b { color: var(--ink); text-align: right; font-family: var(--mono); }
+.radar i { display: block; height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; }
+.radar i u { display: block; height: 100%; background: var(--brand); text-decoration: none; }
+.radar b { color: var(--ink); text-align: right; font-family: var(--en); font-variant-numeric: tabular-nums; }
 .cta { display: flex; flex-direction: column; gap: 12px; }
 .cta .panel p { font-size: 13.5px; margin: 6px 0 14px; }
 .cta .btn { width: 100%; }
-.toast { position: fixed; left: 50%; bottom: calc(24px + var(--dock)); transform: translateX(-50%); z-index: 50; max-width: calc(100vw - 32px); padding: 12px 16px; border: 1px solid var(--hair-2); border-left: 2px solid var(--lime); border-radius: 10px; background: var(--s2); color: var(--ink); font-size: 14px; font-weight: 600; }
-footer { border-top: 1px solid var(--hair); padding: 22px 0 34px; font-size: 12.5px; color: var(--mute); }
+.toast { position: fixed; left: 50%; bottom: calc(24px + var(--dock)); transform: translateX(-50%); z-index: 50; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 14px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; box-shadow: 0 12px 32px rgba(20, 22, 28, .2); }
+footer { border-top: 1px solid var(--hair); padding: 26px 0 40px; font-size: 12.5px; color: var(--mute); }
 
-/* 모바일 · PC로 이어하기 슬림 도크 */
-.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: rgba(7, 8, 11, .96); border-top: 1px solid var(--hair-2); }
+/* 모바일 · PC로 주소 보내기 — 과녁 카드가 화면에서 벗어났을 때만 한 개 */
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--card); border-top: 1px solid var(--hair); box-shadow: 0 -6px 24px rgba(20, 22, 28, .06); }
 .dock-in { max-width: 640px; margin: 0 auto; display: flex; align-items: center; gap: 10px; }
-.dock p { flex: 1; min-width: 0; font-size: 13px; line-height: 1.35; color: var(--sub); }
-.dock p b { display: block; color: var(--ink); font-size: 13.5px; font-weight: 800; letter-spacing: -.015em; }
+.dock p { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.35; color: var(--sub); }
+.dock p b { display: block; color: var(--ink); font-size: 13.5px; font-weight: 750; letter-spacing: -.03em; }
 .dock .btn { flex: none; }
 body:not([data-view="lobby"]) .dock { display: none; }
 
 @media (max-width: 1080px) {
-  .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "sim" "cta" "voice" "trust"; column-gap: 0; }
+  .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "play" "coach" "cta" "ba"; grid-template-rows: auto; column-gap: 0; }
   .h-copy { padding-top: 0; }
-  .sim { margin-top: 28px; }
-  .voice { max-width: none; }
-  .drill, .drill:nth-child(n) { grid-column: span 6; }
+  .play { margin-top: 28px; }
+  .yc { margin-top: 16px; }
+  .ba { margin-top: 28px; grid-template-columns: minmax(0, 196px) minmax(0, 1fr); gap: 20px; align-items: start; padding: 16px; }
+  .ba-by { grid-column: 1 / -1; padding: 12px 14px 12px 12px; border-left: 0; border-radius: 18px; background: var(--bg); grid-template-columns: 60px minmax(0, 1fr); }
+  .ba-by .por { width: 60px; height: 72px; border-radius: 14px; }
   .hud, .report { grid-template-columns: minmax(0, 1fr); }
   .clock { font-size: 30px; }
 }
+@media (max-width: 760px) {
+  .drills { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 640px) {
-  .wrap { padding: 0 16px; }
-  .top .wrap { height: 54px; }
-  .brand span { display: none; }
-  .view { padding: 18px 0 48px; }
-  h1 { font-size: 31px; line-height: 1.15; }
-  .h-copy h1 { margin-top: 10px; }
-  .lead { margin-top: 10px; font-size: 14.5px; line-height: 1.5; }
-  .sim { margin-top: 16px; padding: 10px; border-radius: 16px; }
-  .sim-top { padding: 0 2px 8px; }
-  .seg button { min-height: 44px; padding: 0 10px; font-size: 13px; }
-  .seg button b { font-size: 14px; }
-  .range { margin-top: 8px; aspect-ratio: 16 / 9; }
-  .gauges { margin-top: 8px; gap: 6px; }
-  .gauge { padding: 9px 9px 10px; border-radius: 10px; }
-  .gauge small { font-size: 11px; }
-  .gauge b { font-size: 21px; }
-  .gauge em { display: none; }
-  .meter { margin-top: 7px; }
-  .sim-foot { display: none; }
+  .wrap { padding: 0 18px; }
+  .top .wrap { height: 56px; }
+  .brand { gap: 10px; }
+  .brand .mk { width: 28px; height: 28px; font-size: 13px; }
+  .brand b { font-size: 16px; }
+  .view { padding: 22px 0 56px; }
+  h1 { font-size: 31px; line-height: 1.2; }
+  .kicker { height: 30px; font-size: 12.5px; }
+  .h-copy h1 { margin-top: 14px; }
+  .lead { margin-top: 10px; font-size: 14.5px; line-height: 1.6; }
+  .trust { margin-top: 14px; gap: 6px; }
+  .trust li { font-size: 12.5px; height: 28px; padding: 0 10px 0 8px; }
+  .play { margin-top: 18px; padding: 10px; border-radius: 24px; }
+  .play-top { padding: 2px 4px 10px; gap: 8px; }
+  .mag i { width: 5px; height: 18px; }
+  .range { aspect-ratio: 6 / 5; border-radius: 16px; }
+  .r-head { grid-template-columns: 48px minmax(0, 1fr); }
+  .emblem { width: 48px; height: 48px; padding: 7px; border-radius: 16px; }
+  .r-cta .btn { min-height: 50px; }
+  .tip { bottom: 10px; padding: 10px 12px 10px 10px; grid-template-columns: 38px minmax(0, 1fr); gap: 10px; }
+  .tip svg { width: 38px; height: 38px; }
+  .tip b { font-size: 14px; }
+  .tip span { font-size: 12px; }
+  .play-bar { padding: 10px 4px 2px; }
+  .play-msg { font-size: 12.5px; }
+  .result { padding: 14px; margin-top: 10px; border-radius: 20px; }
+  .r-head b { font-size: 25px; }
+  .ladder li { font-size: 11px; height: 28px; }
+  .r-stats { gap: 6px; }
+  .r-stats b { font-size: 19px; }
+  .r-stats div { padding: 9px 10px; border-radius: 14px; }
+  .r-line { font-size: 14.5px; }
+  .r-cta { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+  .r-cta .btn { font-size: 14px; padding: 6px 10px; }
+  .yc { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; padding: 12px; border-radius: 20px; }
+  .yc-por { width: 52px; height: 62px; }
+  .yc-txt p { font-size: 14px; }
+  .yc-btn { padding: 0 12px; font-size: 13px; }
+  .yc-btn span { display: none; }
   .h-cta { margin-top: 16px; }
   .h-cta .row .btn { flex: 1 1 auto; }
-  .h-cta .btn.primary, .h-cta .btn.ghost { min-height: 52px; }
-  .voice { margin-top: 16px; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; padding: 8px; }
-  .avatar { width: 48px; height: 48px; }
-  .trust { display: none; }
-  .sec-head { margin: 52px 0 16px; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .ba { margin-top: 20px; grid-template-columns: minmax(0, 132px) minmax(0, 1fr); gap: 14px; padding: 12px; border-radius: 24px; }
+  .ba-body { padding-top: 0; }
+  .ba-body h2 { font-size: 17px; }
+  .ba-body > p { font-size: 13px; }
+  .ba-seg { margin-top: 10px; grid-template-columns: minmax(0, 1fr); }
+  .ba-seg button { min-height: 48px; }
+  .ba-seg button b { font-size: 19px; }
+  .ba-cap { font-size: 13px; min-height: 0; }
+  .ba-by { padding: 10px 12px 10px 10px; }
+  .sec-head { margin: 72px 0 18px; flex-direction: column; align-items: flex-start; gap: 6px; }
   .sec-head p { text-align: left; }
   .drills { gap: 12px; }
-  .drill, .drill:nth-child(n) { grid-column: 1 / -1; padding: 14px; }
-  .drill .viz { height: 112px; }
-  .flow { grid-template-columns: minmax(0, 1fr); }
-  .flow div, .flow div + div { padding: 16px 0; border-left: 0; }
-  .flow div + div { border-top: 1px solid var(--hair); }
+  .drill { grid-template-columns: 84px minmax(0, 1fr); gap: 14px; padding: 14px; border-radius: 22px; }
+  .drill .art { width: 84px; height: 84px; border-radius: 16px; }
+  .drill h3 { font-size: 16.5px; }
+  .drill p { font-size: 13.5px; }
+  .flow { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .flow > div { padding: 18px; border-radius: 22px; }
   .wallet { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .tier { padding: 16px; }
+  .tier { padding: 18px; border-radius: 22px; }
   .tier b { font-size: 28px; }
   .stat { padding: 10px; }
   .stat b { font-size: 20px; }
   .gradebox { grid-template-columns: 76px minmax(0, 1fr); }
-  .grade { width: 76px; height: 76px; font-size: 42px; }
+  .grade { width: 76px; height: 76px; font-size: 40px; border-radius: 22px; }
   .hudbar .clock { margin-left: 0; width: 100%; order: -1; }
-  .panel { padding: 14px; }
+  .panel { padding: 14px; border-radius: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; animation: none !important; transition: none !important; } }
 </style>
@@ -350,9 +445,8 @@ body:not([data-view="lobby"]) .dock { display: none; }
 <body data-view="lobby">
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="index.html">
-      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="8" fill="none" stroke="#FF3B4E" stroke-width="2"/><path d="M11 0v6M11 16v6M0 11h6M16 11h6" stroke="#F4F6FA" stroke-width="2"/><circle cx="11" cy="11" r="1.6" fill="#C8FF3E"/></svg>
-      <b>MRI ACADEMY</b><span>LIVE COACH</span>
+    <a class="brand" href="index.html" aria-label="MRI 아카데미 · Live Coach 실시간 화면코칭">
+      <span class="mk" aria-hidden="true">M</span><b>MRI</b><i class="sep" aria-hidden="true"></i><em>Live Coach</em>
     </a>
     <div class="who" id="who"></div>
   </div>
@@ -363,32 +457,72 @@ body:not([data-view="lobby"]) .dock { display: none; }
   <section class="view" id="v-lobby">
     <div class="hero">
       <div class="h-copy">
-        <span class="eyebrow"><i class="pulse" aria-hidden="true"></i>Live · 60FPS Recoil Telemetry</span>
-        <h1>2발째가 <span class="hl">튀는 순간</span>,<br>60fps로 잡아 드려요</h1>
-        <p class="lead">훈련장 화면만 공유하면 유비서가 탄흔 순서와 손목 반응을 그 자리에서 짚어 줘요. 설치는 없어요.</p>
+        <span class="kicker"><i class="pulse" aria-hidden="true"></i>로그인 없이 바로 쏴 보기</span>
+        <h1>내 베릴 반동,<br>지금 <span class="hl">몇 티어</span>일까?</h1>
+        <p class="lead">로그인 없이 5초만 직접 쏴보세요. 진짜 배그 훈련장 화면은 PC에서 <b>3분 무료로 60fps 정밀 측정</b>해 드려요.</p>
+        <ul class="trust">
+          <li><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="#16A34A" fill-opacity=".14"/><path d="M5.2 9.3l2.4 2.3 5.2-5.2" fill="none" stroke="#16A34A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>설치 파일 0개</li>
+          <li><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="#16A34A" fill-opacity=".14"/><path d="M5.2 9.3l2.4 2.3 5.2-5.2" fill="none" stroke="#16A34A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>화면 녹화 저장 안 함</li>
+          <li><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="#16A34A" fill-opacity=".14"/><path d="M5.2 9.3l2.4 2.3 5.2-5.2" fill="none" stroke="#16A34A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>첫 3분 무료</li>
+        </ul>
       </div>
 
-      <div class="sim" aria-label="25m 벽 반동 시뮬레이터">
-        <div class="sim-top">
-          <span class="mono">RANGE 25M · 10 SHOTS · 1→2 VECTOR</span>
-          <span class="rec"><i class="pulse" aria-hidden="true"></i><span id="simFps">60 FPS</span></span>
+      <div class="yc" id="ybCard">
+        <span class="yc-por"><img src="img/yubiseo/yubi-v2-coach-main.webp" width="64" height="76" alt="유비서 2.0"><i aria-hidden="true"></i></span>
+        <div class="yc-txt">
+          <small>Yubiseo 2.0<u>AI 코치</u><span class="wave" id="ybWave" aria-hidden="true"></span></small>
+          <p id="ybLine">“안녕, 내가 1→2발 튐 바로 재 줄게”</p>
         </div>
-        <div class="seg" role="group" aria-label="비교할 기록 고르기">
-          <button type="button" data-k="base" aria-pressed="true">일반 유저 <b class="num" id="segBase">1.84×</b></button>
-          <button type="button" data-k="pro" aria-pressed="false">서바이버 교정 후 <b class="num" id="segPro">1.24×</b></button>
+        <button class="btn yc-btn" id="btnHello" type="button" aria-label="유비서 목소리 미리 듣기"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg><span>목소리 듣기</span></button>
+      </div>
+
+      <div class="play" id="play" aria-label="베릴 반동 티어 테스트">
+        <div class="play-top">
+          <div class="mag" id="playMag" role="img" aria-label="남은 탄 10발"></div>
+          <span class="play-score">점수<b id="playScore">0</b></span>
+          <button class="sound" id="btnSound" type="button" aria-pressed="true" aria-label="총소리 켜고 끄기"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 7h3l4-3.5v11L6 11H3z" fill="currentColor"/><path id="soundWave" d="M12.5 6.2a4 4 0 0 1 0 5.6M14.6 4.2a7 7 0 0 1 0 9.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="soundTxt">소리</span></button>
         </div>
-        <div class="range"><canvas id="simCanvas" aria-label="25m 벽에 찍히는 1발부터 10발까지 탄착 궤적"></canvas></div>
-        <div class="gauges">
-          <div class="gauge" id="gJump" data-tone="bad"><small>1→2발 튐 배율</small><b class="num"><span>1.84</span><u>×</u></b><div class="meter"><i></i><s></s></div><em>기준 ≤ <span data-goal>1.35</span>×</em></div>
-          <div class="gauge" id="gPull" data-tone="bad"><small>손목 반응</small><b class="num"><span>148</span><u>ms</u></b><div class="meter"><i></i><s></s></div><em>기준 ≤ <span data-goal>95</span>ms</em></div>
-          <div class="gauge" id="gHoriz" data-tone="bad"><small>수평 퍼짐</small><b class="num"><span>41</span><u>px</u></b><div class="meter"><i></i><s></s></div><em>기준 ≤ <span data-goal>28</span>px</em></div>
+        <div class="range" id="playRange">
+          <canvas id="playCanvas" tabindex="0" role="img" aria-label="사격장 과녁. 꾹 누른 채 아래로 끌어내리면 베릴이 10발 연사돼요. 엔터 키를 누르면 데모가 나와요"></canvas>
+          <div class="tip" id="playTip">
+            <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="11" r="8" fill="#5B5CE6" fill-opacity=".16"/><circle cx="22" cy="11" r="3.4" fill="#5B5CE6"/><path d="M22 20v14M17 29l5 5 5-5" fill="none" stroke="#141518" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <div><b id="playTipTitle">여기를 꾹 누른 채 아래로 쓸어내리세요</b><span>총이 위로 튀는 만큼 당겨서 정중앙에 묶으면 티어가 올라가요</span></div>
+          </div>
         </div>
-        <p class="sim-foot">예시 기록이에요. 실제 세션은 내 게임 화면을 60fps로 직접 재요.</p>
+        <div class="play-bar">
+          <p class="play-msg" id="playMsg" aria-live="polite">누르고 있으면 베릴이 10발 연사돼요 · 약 1초</p>
+          <button class="btn small" id="btnDemo" type="button">데모 1회 보기</button>
+        </div>
+
+        <div class="result" id="result" hidden>
+          <div class="r-head">
+            <div class="emblem" id="tierEmblem" data-t="dia" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 4l24 9v17c0 15-10 25-24 30C18 55 8 45 8 30V13z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 18l4.2 8.6 9.4 1.3-6.8 6.6 1.6 9.4L32 39.5l-8.4 4.4 1.6-9.4-6.8-6.6 9.4-1.3z" fill="currentColor"/></svg></div>
+            <div><small>내 반동 티어<span class="r-best" id="tierBest"></span></small><b id="tierName">다이아</b></div>
+          </div>
+          <ol class="ladder" id="tierLadder" aria-label="티어 단계"></ol>
+          <div class="r-stats">
+            <div><small>총점</small><b id="rsScore">0<u>/100</u></b></div>
+            <div><small>1→2발 벌어짐</small><b id="rsGap">0<u>칸</u></b></div>
+            <div><small>10점 명중</small><b id="rsTen">0<u>발</u></b></div>
+          </div>
+          <p class="r-line" id="tierLine"></p>
+          <div class="yb">
+            <img class="avatar" src="img/yubiseo/yubi-v2-coach-main.webp" width="44" height="44" alt="유비서">
+            <div class="bubble">
+              <div class="bubble-top"><b>유비서 2.0</b><div class="wave" id="demoWave" aria-hidden="true"></div><button class="btn vbtn" id="btnVoice" type="button"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>보이스 듣기</button></div>
+              <p id="demoSub" aria-live="polite"></p>
+            </div>
+          </div>
+          <div class="r-cta">
+            <button class="btn" id="btnRetry" type="button">다시 쏴서 티어 올리기</button>
+            <button class="btn primary" id="btnMeasure" type="button">진짜 내 배그 화면으로 정확히 측정하기 (3분 무료)</button>
+          </div>
+        </div>
       </div>
 
       <div class="h-cta">
-        <div class="row">
-          <button class="btn primary" id="btnTrial" type="button">지금 바로 3분 무료 실측 시작</button>
+        <div class="row" id="heroRow">
+          <button class="btn primary" id="btnTrial" type="button">진짜 내 배그 화면으로 3분 무료 측정</button>
           <a class="btn ghost" href="#drillsHead">훈련 둘러보기</a>
         </div>
         <p class="fine" id="walletHint">디스코드로 로그인하면 3분을 무료로 받아 볼 수 있어요</p>
@@ -400,42 +534,50 @@ body:not([data-view="lobby"]) .dock { display: none; }
         <p class="fine" id="queueLine" hidden></p>
       </div>
 
-      <div class="voice">
-        <img class="avatar" src="img/yubiseo/yubi-v2-coach-main.webp" width="56" height="56" alt="유비서">
-        <div class="vmeta"><b>유비서 2.0<small>VOICE</small></b><div class="wave" id="demoWave" aria-hidden="true"></div></div>
-        <button class="btn vbtn" id="btnVoice" type="button"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>보이스 체험</button>
-        <p class="vsub" id="demoSub" aria-live="polite" hidden></p>
-      </div>
-
-      <div class="trust">
-        <div><b>60<u>FPS</u></b><span>내 화면 로컬 실측</span></div>
-        <div><b>0<u>MB</u></b><span>설치 · 영상 업로드 없음</span></div>
-        <div><b>3:00<u>FREE</u></b><span>계정마다 한 번 무료</span></div>
+      <div class="ba" id="ba">
+        <div class="ba-shot" id="baShot" role="img" aria-label="실제 배그 훈련장 과녁 화면">
+          <img src="img/hero/target-before.jpg" width="438" height="570" alt="교정 전 배그 훈련장 과녁 — 탄이 3~4링에 흩어져 명중 33%" data-k="before" data-on="1" loading="lazy">
+          <img src="img/hero/target-after.jpg" width="438" height="570" alt="교정 후 배그 훈련장 과녁 — 10점 정중앙에 뭉쳐 명중 71%" data-k="after" data-on="0" loading="lazy">
+          <span class="chip" id="baChip">교정 전</span>
+        </div>
+        <div class="ba-body">
+          <h2>진짜 배그 훈련장 교정 전 · 후</h2>
+          <p>실제 게임 화면이에요. 눌러서 비교해 보세요</p>
+          <div class="ba-seg" role="group" aria-label="교정 전 후 고르기">
+            <button type="button" data-k="before" aria-pressed="true"><small>교정 전</small><b>명중 33%</b></button>
+            <button type="button" data-k="after" aria-pressed="false"><small>교정 후</small><b>명중 71%</b></button>
+          </div>
+          <p class="ba-cap" id="baCap">탄이 3~4링까지 흩어졌어요. 2발째부터 위로 떠서 점수가 새요</p>
+        </div>
+        <div class="ba-by">
+          <span class="por"><img src="img/trainers/mr-frame.jpg" width="60" height="72" alt="이무리 원장" loading="lazy"></span>
+          <p><small>Supervised by</small><b>이무리 원장</b><span>PUBG 29시즌 서바이버 1위 · MRI 아카데미 교정 기준</span></p>
+        </div>
       </div>
     </div>
 
     <div class="sec-head" id="drillsHead">
-      <div><span class="eyebrow">Training Modules</span><h2>훈련 고르기</h2></div>
-      <p>모듈마다 재는 지표가 달라요. 고른 모듈로 세션이 시작돼요.</p>
+      <div><span class="eyebrow">PC에서 진짜 화면으로</span><h2>지금 바로 할 수 있는 훈련</h2></div>
+      <p>고른 훈련으로 세션이 시작돼요. 내 배그 화면을 그대로 재요.</p>
     </div>
     <div class="drills" id="drills"></div>
 
     <div class="sec-head">
-      <div><span class="eyebrow">How it works</span><h2>화면만 공유하면 끝이에요</h2></div>
+      <div><span class="eyebrow">진행 방식</span><h2>화면만 공유하면 끝이에요</h2></div>
     </div>
     <div class="flow">
-      <div><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="9" width="30" height="20" rx="3" fill="none" stroke="#A9B1C1" stroke-width="1.5"/><path d="M15 34h10M20 29v5" stroke="#A9B1C1" stroke-width="1.5"/><circle cx="20" cy="19" r="4" fill="none" stroke="#FF3B4E" stroke-width="1.5"/></svg><p><b>화면만 공유해요</b><span>영상은 내 브라우저 안에서만 계산하고 밖으로 보내지 않아요</span></p></div>
-      <div><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="14" cy="28" r="3" fill="#C8FF3E"/><circle cx="17" cy="12" r="3" fill="none" stroke="#FF3B4E" stroke-width="1.5"/><path d="M14.5 25l2-10" stroke="#FF3B4E" stroke-width="1.5"/><path d="M26 30h8M26 24h6M26 18h8" stroke="#A9B1C1" stroke-width="1.5"/></svg><p><b>10발 쏘면 바로 나와요</b><span>1발과 2발 자리를 느린 화면으로 다시 보여 줘요</span></p></div>
-      <div><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 32V8M8 32h26" stroke="#A9B1C1" stroke-width="1.5"/><path d="M11 26l7-6 6 3 8-11" fill="none" stroke="#C8FF3E" stroke-width="1.8"/></svg><p><b>끝나면 성적표가 남아요</b><span>처음 세트와 가장 좋았던 세트를 나란히 비교해요</span></p></div>
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="9" width="30" height="20" rx="3" fill="none" stroke="#5B5CE6" stroke-width="1.5"/><path d="M15 34h10M20 29v5" stroke="#5B5CE6" stroke-width="1.5"/><circle cx="20" cy="19" r="4" fill="none" stroke="#E5484D" stroke-width="1.5"/></svg><p><b>화면만 공유해요</b><span>영상은 내 브라우저 안에서만 계산하고 밖으로 보내지 않아요</span></p></div>
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="14" cy="28" r="3" fill="#16A34A"/><circle cx="17" cy="12" r="3" fill="none" stroke="#E5484D" stroke-width="1.5"/><path d="M14.5 25l2-10" stroke="#E5484D" stroke-width="1.5"/><path d="M26 30h8M26 24h6M26 18h8" stroke="#5B5CE6" stroke-width="1.5"/></svg><p><b>10발 쏘면 바로 나와요</b><span>1발과 2발 자리를 느린 화면으로 다시 보여 줘요</span></p></div>
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 32V8M8 32h26" stroke="#5B5CE6" stroke-width="1.5"/><path d="M11 26l7-6 6 3 8-11" fill="none" stroke="#16A34A" stroke-width="1.8"/></svg><p><b>끝나면 성적표가 남아요</b><span>처음 세트와 가장 좋았던 세트를 나란히 비교해요</span></p></div>
     </div>
 
     <div class="sec-head">
-      <div><span class="eyebrow">Tickets</span><h2>3분은 무료로 받아 보세요</h2></div>
+      <div><span class="eyebrow">이용권</span><h2>3분은 무료로 받아 보세요</h2></div>
     </div>
     <div class="wallet" aria-label="이용권">
-      <div class="tier live"><span class="mono">TRIAL · 3 MIN</span><b>3분<u>무료</u></b><small>계정마다 한 번</small><span class="chip ok">OPEN</span></div>
-      <div class="tier locked"><span class="mono">STANDARD · 15 MIN</span><b>15분<u>1P</u></b><small>포인트 1P</small><span class="chip">준비 중</span></div>
-      <div class="tier locked"><span class="mono">DEEP · 30 MIN</span><b>30분<u>2P</u></b><small>포인트 2P</small><span class="chip">준비 중</span></div>
+      <div class="tier live"><span class="kind">무료 체험</span><b>3분<u>무료</u></b><small>계정마다 한 번</small><span class="chip ok">지금 가능</span></div>
+      <div class="tier locked"><span class="kind">기본</span><b>15분<u>1P</u></b><small>포인트 1P</small><span class="chip">준비 중</span></div>
+      <div class="tier locked"><span class="kind">집중</span><b>30분<u>2P</u></b><small>포인트 2P</small><span class="chip">준비 중</span></div>
     </div>
     <div class="wallet-note">
       <p class="fine">무료 체험은 계정마다 한 번이에요. 정식 결제는 준비 중이고 15분 5,000원, 30분 10,000원으로 열 예정이에요.</p>
@@ -445,7 +587,7 @@ body:not([data-view="lobby"]) .dock { display: none; }
   <!-- View 2 · 3초 프리플라이트 -->
   <section class="view" id="v-pre" hidden>
     <div class="pre">
-      <span class="eyebrow"><i class="pulse" aria-hidden="true"></i>Preflight · 3 Checks</span>
+      <span class="eyebrow"><i class="pulse" aria-hidden="true"></i>시작 전 점검 세 가지</span>
       <h1 style="margin-top:14px">시작 전에 세 가지만 볼게요</h1>
       <p class="lead">배그를 테두리 없는 창모드로 켜 두고 아래 버튼을 눌러 게임 화면을 골라 주세요. 소리 공유도 같이 켜면 총소리로 한 번 더 확인해요.</p>
       <ol class="checks">
@@ -465,7 +607,7 @@ body:not([data-view="lobby"]) .dock { display: none; }
   <!-- View 3 · 실시간 코칭 HUD -->
   <section class="view" id="v-hud" hidden>
     <div class="hudbar">
-      <span class="live" id="liveTag"><i></i>LIVE 60FPS</span>
+      <span class="live" id="liveTag"><i></i>실시간 측정 중</span>
       <label class="fine" for="drillSel" style="position:absolute;left:-9999px">훈련 바꾸기</label>
       <select id="drillSel"></select>
       <span class="clock num" id="clock" role="timer" aria-label="남은 시간">00:00</span>
@@ -474,10 +616,10 @@ body:not([data-view="lobby"]) .dock { display: none; }
     </div>
     <div class="hud">
       <div class="panel">
-        <header><h2>1발 → 2발 다시 보기</h2><span class="chip red num">0.25x</span></header>
+        <header><h2>1발 → 2발 다시 보기</h2><span class="chip red num">4배 느리게</span></header>
         <div class="stage"><canvas id="replay" width="768" height="768" aria-label="탄흔 궤적 다시 보기"></canvas><div class="empty" id="replayEmpty">벽 앞에서 10발을 쏘면 여기에 1발과 2발 자리가 나와요</div></div>
         <div class="stats">
-          <div class="stat"><small>1→2발 점프</small><b class="num" id="sJump">–</b><em id="sJumpGoal">목표 1.35x</em></div>
+          <div class="stat"><small>1→2발 점프</small><b class="num" id="sJump">–</b><em id="sJumpGoal">목표 1.35배</em></div>
           <div class="stat"><small>손목 반응</small><b class="num" id="sPull">–</b><em>목표 95ms</em></div>
           <div class="stat"><small>좌우 퍼짐</small><b class="num" id="sHoriz">–</b><em>목표 28px</em></div>
         </div>
@@ -496,7 +638,7 @@ body:not([data-view="lobby"]) .dock { display: none; }
 
   <!-- View 4 · 종합 성적표 -->
   <section class="view" id="v-report" hidden>
-    <span class="eyebrow">Session Report</span>
+    <span class="eyebrow">오늘 성적표</span>
     <h1 class="rep-h" style="margin-top:12px">오늘 기록</h1>
     <div class="report">
       <div class="panel">
@@ -536,9 +678,8 @@ body:not([data-view="lobby"]) .dock { display: none; }
 
 <div class="dock" id="dock" hidden>
   <div class="dock-in">
-    <i class="pulse" aria-hidden="true"></i>
-    <p><b>PC에서 화면 공유로 3분 무료 실측</b>크롬 · 엣지에서 이 주소를 열면 바로 시작돼요</p>
-    <button class="btn small primary" id="btnCopy" type="button">링크 복사</button>
+    <p><b>PC에서 3분 무료 측정</b>크롬 · 엣지로 열면 바로 시작</p>
+    <button class="btn small primary" id="btnCopy" type="button">PC로 주소 보내기 (링크 복사)</button>
   </div>
 </div>
 
@@ -921,7 +1062,8 @@ function show(v) {
   for (const k of VIEWS) $("v-" + k).hidden = k !== v;
   document.body.dataset.view = v;
   window.scrollTo(0, 0);
-  if (v === "lobby") simStart(); else simStop();
+  if (v !== "lobby") playStop();
+  dockSync();
 }
 let toastT = 0;
 function toast(msg) {
@@ -961,82 +1103,60 @@ function renderWho() {
   } else {
     const b = document.createElement("button"); b.className = "btn small"; b.type = "button"; b.textContent = "디스코드로 로그인"; b.onclick = login; el.append(b);
   }
-  $("walletHint").textContent = !canCapture ? "화면 공유 실측은 PC 크롬 · 엣지에서 열려요. 여기선 시뮬레이터와 훈련을 먼저 둘러보세요"
-    : state.me ? "훈련을 고르고 시작해 보세요" : "디스코드로 로그인하면 3분을 무료로 받아 볼 수 있어요";
-  $("btnTrial").textContent = !canCapture ? "PC로 이어하기 링크 복사" : state.me ? "지금 바로 3분 무료 실측 시작" : "디스코드로 로그인하고 3분 무료 실측";
+  $("walletHint").textContent = !canCapture ? "진짜 배그 화면 정밀 측정은 PC 크롬 · 엣지에서 열려요. 폰에선 위 과녁으로 먼저 손을 풀어 보세요"
+    : state.me ? "훈련을 고르고 시작해 보세요 · 첫 3분은 무료예요" : "디스코드로 로그인하면 3분을 무료로 받아 볼 수 있어요";
+  $("btnTrial").textContent = state.me ? "진짜 내 배그 화면으로 3분 무료 측정" : "디스코드로 로그인하고 3분 무료 측정";
+  $("btnMeasure").textContent = !canCapture ? "PC로 링크 보내고 3분 무료 측정" : "진짜 내 배그 화면으로 정확히 측정하기 (3분 무료)";
 }
-/* 훈련 모듈 카드 — 모듈마다 고유한 미니 텔레메트리 그림(SVG)을 그린다. 그림은 고정 도형이라 문자열로 둔다 */
-const VIZ = {
-  jump: (b) => `<circle cx="96" cy="100" r="26" fill="none" stroke="#fff" stroke-opacity=".12"/><circle cx="96" cy="100" r="12" fill="none" stroke="#fff" stroke-opacity=".12"/><path d="M96 66v68M62 100h68" stroke="#fff" stroke-opacity=".1"/>
-    <g fill="#A9B1C1" fill-opacity=".55"><circle cx="93" cy="34" r="2.6"/><circle cx="101" cy="24" r="2.6"/><circle cx="95" cy="15" r="2.6"/></g>
-    <path d="M96 100L99 52" stroke="#FF3B4E" stroke-width="2"/><path d="M99 46l-5 9h10z" fill="#FF3B4E"/>
-    <circle cx="96" cy="100" r="5" fill="none" stroke="#C8FF3E" stroke-width="2"/><circle cx="99" cy="48" r="5" fill="none" stroke="#FF3B4E" stroke-width="2"/>
-    <text x="108" y="104" fill="#C8FF3E" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">1</text><text x="110" y="52" fill="#FF6170" font-family="JetBrains Mono, monospace" font-size="11" font-weight="700">2</text>
-    <path d="M168 30h132M168 66h132M168 102h132" stroke="#fff" stroke-opacity=".07"/>
-    <text x="168" y="24" fill="#6F7888" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1.5">1→2 JUMP</text>
-    <text x="168" y="58" fill="#FF6170" font-family="JetBrains Mono, monospace" font-size="20" font-weight="800">1.84×</text>
-    <text x="233" y="57" fill="#6F7888" font-family="JetBrains Mono, monospace" font-size="11">→</text>
-    <text x="248" y="58" fill="#C8FF3E" font-family="JetBrains Mono, monospace" font-size="20" font-weight="800">${esc(b.goalJumpRatio || 1.35)}×</text>
-    <text x="168" y="94" fill="#6F7888" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1.5">WRIST ≤ ${esc(b.targetPullReactionMs || 95)}MS</text>`,
-  hull: (b) => {
-    const pts = [[80, 112], [81, 104], [79, 96], [82, 88], [80, 80], [83, 72], [81, 64], [84, 57], [82, 50], [85, 44], [93, 40], [74, 37], [99, 33], [70, 30], [104, 28], [76, 25], [97, 23], [66, 21], [108, 19], [72, 18], [101, 16], [64, 15], [94, 14], [110, 13], [69, 12], [88, 11], [105, 10], [62, 10], [98, 9], [76, 8]];
-    const dots = pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="2.4" fill="${i < 10 ? "#A9B1C1" : "#C8FF3E"}" fill-opacity="${i < 10 ? ".6" : ".85"}"/>`).join("");
-    return `<path d="M62 10L76 8L98 9L105 10L110 13L80 112Z" fill="rgba(200,255,62,.06)" stroke="#C8FF3E" stroke-opacity=".6" stroke-dasharray="3 3"/>${dots}
-      <path d="M62 124h48M62 120v8M110 120v8" stroke="#FF3B4E" stroke-width="1.5"/>
-      <text x="168" y="24" fill="#6F7888" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1.5">30 SHOT HULL</text>
-      <text x="168" y="58" fill="#F4F6FA" font-family="JetBrains Mono, monospace" font-size="22" font-weight="800">10<tspan fill="#6F7888" font-size="12"> V</tspan> + 20<tspan fill="#6F7888" font-size="12"> H</tspan></text>
-      <text x="168" y="94" fill="#C8FF3E" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1.5">SPREAD ≤ ${esc(b.maxHorizSpreadPx || 28)}PX</text>`;
+/* 훈련 카드 — 지금 바로 할 수 있는 훈련만 크게, 준비 중인 훈련은 한 줄로 모은다. 그림은 고정 도형이라 문자열로 둔다 */
+const DRILL_COPY = {
+  "01_first_shot_recoil": { title: "초탄 1→2발 수직 튐 교정", hook: "첫 발은 맞는데 2발째가 머리 위로 뜰 때", art: "jump" },
+  "03_spray_control": { title: "30발 풀연사 좌우 흔들림 교정", hook: "10발 넘어가면 탄이 좌우로 튀어 나갈 때", art: "spray" },
+};
+const ART_BASE = `<rect width="112" height="112" fill="#F0F1F5"/><rect x="14" y="14" width="84" height="84" rx="6" fill="#FFFFFF" stroke="rgba(20,22,28,.08)"/>
+  <g fill="none" stroke="#C9CBD4" stroke-width="1"><circle cx="56" cy="56" r="36"/><circle cx="56" cy="56" r="28"/><circle cx="56" cy="56" r="20"/></g><circle cx="56" cy="56" r="12" fill="#141518"/>`;
+const ART = {
+  jump: () => `${ART_BASE}<circle cx="57" cy="58" r="3.2" fill="#FFFFFF" stroke="#16A34A" stroke-width="2"/>
+    <path d="M57.5 53L60 30" stroke="#E5484D" stroke-width="2.2" stroke-linecap="round"/><path d="M60.6 25l-5 8h9z" fill="#E5484D"/>
+    <circle cx="60.5" cy="25" r="3.2" fill="#141518" stroke="#E5484D" stroke-width="2"/>`,
+  spray: () => {
+    const pts = [[56, 60], [57, 54], [53, 50], [60, 47], [50, 44], [64, 41], [47, 38], [66, 36], [44, 33], [69, 30]];
+    return `${ART_BASE}<path d="M${pts.map((p) => p.join(" ")).join("L")}" fill="none" stroke="#E5484D" stroke-width="1.4" stroke-dasharray="2 2"/>
+      ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="${i < 4 ? "#FFFFFF" : "#141518"}" stroke="${i < 4 ? "#16A34A" : "#E5484D"}" stroke-width="1.5"/>`).join("")}`;
   },
-  ring: () => `<circle cx="96" cy="66" r="42" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="8"/>
-    <circle cx="96" cy="66" r="42" fill="none" stroke="#C8FF3E" stroke-width="8" stroke-dasharray="211 264" transform="rotate(-90 96 66)" stroke-linecap="round"/>
-    <text x="96" y="70" text-anchor="middle" fill="#F4F6FA" font-family="JetBrains Mono, monospace" font-size="20" font-weight="800">60s</text>
-    <text x="96" y="86" text-anchor="middle" fill="#6F7888" font-family="JetBrains Mono, monospace" font-size="9" font-weight="700" letter-spacing="1.2">AIM LAB</text>
-    <text x="168" y="24" fill="#6F7888" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1.5">ACCURACY</text>
-    <text x="168" y="54" fill="#F4F6FA" font-family="JetBrains Mono, monospace" font-size="22" font-weight="800">80%</text>
-    <text x="168" y="84" fill="#6F7888" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1.5">TARGETS</text>
-    <text x="168" y="112" fill="#F4F6FA" font-family="JetBrains Mono, monospace" font-size="22" font-weight="800">45–50</text>`,
-  track: () => `<path d="M14 80C44 30 74 30 104 66S164 110 194 62S254 22 306 58" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="4 4"/>
-    <path d="M14 88C46 44 76 40 104 76S160 112 190 74S250 36 290 62" fill="none" stroke="#FF3B4E" stroke-width="2"/>
-    <circle cx="306" cy="58" r="6" fill="none" stroke="#C8FF3E" stroke-width="2"/><circle cx="290" cy="62" r="3.5" fill="#FF3B4E"/>
-    <path d="M290 62L306 58" stroke="#FF3B4E" stroke-dasharray="2 2"/>
-    <text x="14" y="24" fill="#6F7888" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1.5">LEAD · FLICK</text>
-    <text x="14" y="120" fill="#6F7888" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1.5">TARGET ┄  AIM ━</text>`,
 };
 const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const vizKind = (d) => /first_shot|recoil/.test(d.drillId) ? "jump" : /spray/.test(d.drillId) ? "hull" : /aim_lab/.test(d.drillId) ? "ring" : /track/.test(d.drillId) ? "track" : ["jump", "ring", "hull", "track"][(d.order - 1) % 4] || "jump";
-function goalChips(d, kind) {
-  const b = d.benchmark || {};
-  if (kind === "jump") return [`≤ ${b.goalJumpRatio || 1.35}×`, `${b.targetPullReactionMs || 95}ms`];
-  if (kind === "hull") return [`≤ ${b.maxHorizSpreadPx || 28}px`, "30발 궤적"];
-  return String(d.badge || "").split("·").map((s) => s.trim()).filter(Boolean);
-}
+const vizKind = (d) => /spray/.test(d.drillId) ? "spray" : "jump";
 function renderDrills() {
   const box = $("drills"); box.textContent = "";
   const sel = $("drillSel"); sel.textContent = "";
   const list = [...state.cfg.drills].sort((a, b) => (b.ready ? 1 : 0) - (a.ready ? 1 : 0) || a.order - b.order);
   if (!list.length) { const e = document.createElement("p"); e.className = "drills-empty"; e.textContent = "훈련 목록을 불러오지 못했어요. 잠시 뒤에 새로고침해 주세요"; box.append(e); }
+  const later = [];
   for (const d of list) {
-    const kind = vizKind(d), on = d.drillId === state.drillId;
+    if (!d.ready) { later.push(d.titleKo); continue; }
+    const on = d.drillId === state.drillId, c = DRILL_COPY[d.drillId] || { title: d.titleKo, hook: d.summaryKo, art: vizKind(d) };
     const b = document.createElement("button");
-    b.className = "drill"; b.type = "button"; b.disabled = !d.ready; b.setAttribute("aria-pressed", String(on));
-    const row = document.createElement("div"); row.className = "row";
-    const no = document.createElement("span"); no.className = "code"; no.textContent = "M" + String(d.order).padStart(2, "0");
-    const st = document.createElement("span"); st.className = "chip" + (d.ready ? " ok" : ""); st.textContent = d.ready ? "READY" : "NEXT";
-    const chip = document.createElement("span"); chip.className = "chip" + (d.ready ? " red" : ""); chip.textContent = d.ready ? d.badge : "다음 업데이트";
-    row.append(no, st, chip);
-    const viz = document.createElement("div"); viz.className = "viz";
-    viz.innerHTML = `<svg viewBox="0 0 320 132" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${VIZ[kind](d.benchmark || {})}</svg>`;
-    if (!d.ready) { const l = document.createElement("span"); l.className = "lock"; l.innerHTML = '<svg width="11" height="12" viewBox="0 0 11 12" aria-hidden="true"><rect x="1" y="5" width="9" height="7" rx="1.5" fill="currentColor"/><path d="M3 5V3.5a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>LOCKED'; viz.append(l); }
-    const h = document.createElement("h3"); h.textContent = d.titleKo;
-    const p = document.createElement("p"); p.textContent = d.summaryKo;
-    const goals = document.createElement("div"); goals.className = "goals";
-    for (const g of goalChips(d, kind)) { const c = document.createElement("span"); c.className = "chip" + (d.ready ? " ok" : ""); c.textContent = g; goals.append(c); }
-    const m = document.createElement("span"); m.className = "meta num"; m.textContent = `권장 ${Math.round(d.recommendedSec / 60)}분`; goals.append(m);
-    b.append(row, viz, h, p, goals);
-    if (on && d.ready) { const s = document.createElement("span"); s.className = "sel"; s.textContent = "SELECTED"; b.append(s); }
+    b.className = "drill"; b.type = "button"; b.setAttribute("aria-pressed", String(on));
+    const art = document.createElement("div"); art.className = "art";
+    art.innerHTML = `<svg viewBox="0 0 112 112" aria-hidden="true">${(ART[c.art] || ART.jump)()}</svg>`;
+    const body = document.createElement("div");
+    const h = document.createElement("h3"); h.textContent = c.title;
+    const p = document.createElement("p"); p.textContent = `“${c.hook}”`;
+    const foot = document.createElement("div"); foot.className = "foot";
+    const m = document.createElement("span"); m.className = "chip num"; m.textContent = `${Math.round(d.recommendedSec / 60)}분`;
+    const pick = document.createElement("span"); pick.className = "pick"; pick.textContent = on ? "✓ 이 훈련으로 시작" : "이걸로 고르기";
+    foot.append(m, pick); body.append(h, p, foot);
+    b.append(art, body);
     b.onclick = () => { state.drillId = d.drillId; renderDrills(); };
     box.append(b);
-    if (d.ready) { const o = document.createElement("option"); o.value = d.drillId; o.textContent = d.titleKo; o.selected = d.drillId === state.drillId; sel.append(o); }
+    const o = document.createElement("option"); o.value = d.drillId; o.textContent = c.title; o.selected = on; sel.append(o);
+  }
+  if (later.length) {
+    const p = document.createElement("p"); p.className = "drills-later";
+    const b = document.createElement("b"); b.textContent = "다음 업데이트 예정";
+    p.append(b, document.createTextNode(" " + later.join(" · ")));
+    box.append(p);
   }
 }
 const drill = () => state.cfg.drills.find((d) => d.drillId === state.drillId);
@@ -1054,7 +1174,7 @@ async function boot() {
       if (r.ok) state.me = await r.json(); else localStorage.removeItem("mri_token");
     } catch (_) { /* 로그인 확인 실패 — 비로그인으로 둔다 */ }
   }
-  renderWho(); renderDrills(); simGoals();
+  renderWho(); renderDrills();
   if (state.cfg.enabled === false && state.cfg.drills.length) notice(ERR.coach_closed);
   // 모바일은 문전박대 대신 「PC로 이어하기」 — 버튼은 링크 복사로 살아 있다
   $("btnTrial").disabled = canCapture && (state.cfg.enabled === false || !state.drillId);
@@ -1306,27 +1426,27 @@ function playReplay(canvas, set) {
   const mark = (p, n, color) => {
     ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(p[0] * K, p[1] * K, 13, 0, Math.PI * 2); ctx.stroke();
-    ctx.font = "800 26px \"JetBrains Mono\", Pretendard, monospace"; ctx.fillText(n, p[0] * K + 20, p[1] * K - 12);
+    ctx.font = "800 26px \"Pretendard Variable\", Pretendard, sans-serif"; ctx.fillText(n, p[0] * K + 20, p[1] * K - 12);
   };
   const draw = () => {
     const [q, , label] = phases[i], f = set.frames[q] || set.frames[3], mk = set.marks[q] || [];
-    ctx.fillStyle = "#0A0C10"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#15171B"; ctx.fillRect(0, 0, canvas.width, canvas.height);
     if (f) ctx.drawImage(f, 0, 0, canvas.width, canvas.height);
     if (q === 3 && set.trail && set.trail.length > 2) {
-      ctx.setLineDash([6, 8]); ctx.strokeStyle = "#A9B1C1"; ctx.lineWidth = 2; ctx.beginPath();
+      ctx.setLineDash([6, 8]); ctx.strokeStyle = "#A3A8B4"; ctx.lineWidth = 2; ctx.beginPath();
       set.trail.forEach((p, k) => (k ? ctx.lineTo(p[0] * K, p[1] * K) : ctx.moveTo(p[0] * K, p[1] * K)));
       ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = "#A9B1C1"; set.trail.slice(2).forEach((p) => { ctx.beginPath(); ctx.arc(p[0] * K, p[1] * K, 4, 0, Math.PI * 2); ctx.fill(); });
+      ctx.fillStyle = "#A3A8B4"; set.trail.slice(2).forEach((p) => { ctx.beginPath(); ctx.arc(p[0] * K, p[1] * K, 4, 0, Math.PI * 2); ctx.fill(); });
     }
-    if (mk[0]) mark(mk[0], "①", "#C8FF3E");
+    if (mk[0]) mark(mk[0], "①", "#16A34A");
     if (mk[1]) {
-      ctx.strokeStyle = "#FF3B4E"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mk[0][0] * K, mk[0][1] * K); ctx.lineTo(mk[1][0] * K, mk[1][1] * K); ctx.stroke();
-      mark(mk[1], "②", "#FF3B4E");
-      ctx.font = "800 24px \"JetBrains Mono\", Pretendard, monospace"; ctx.fillStyle = "#F4F6FA";
+      ctx.strokeStyle = "#E5484D"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mk[0][0] * K, mk[0][1] * K); ctx.lineTo(mk[1][0] * K, mk[1][1] * K); ctx.stroke();
+      mark(mk[1], "②", "#E5484D");
+      ctx.font = "800 24px \"Pretendard Variable\", Pretendard, sans-serif"; ctx.fillStyle = "#F5F4F0";
       const pull = set.cv.pullReactionMs === undefined ? "" : ` · 손목 ${set.cv.pullReactionMs}ms`;
       ctx.fillText(`${Math.abs(set.cv.jumpRatio1to2).toFixed(1)}x 튐${pull}`, 24, canvas.height - 28);
     }
-    ctx.fillStyle = "rgba(7, 8, 11, .86)"; ctx.fillRect(16, 16, 150, 44); ctx.fillStyle = "#F4F6FA"; ctx.font = "800 24px \"Pretendard Variable\", Pretendard, sans-serif"; ctx.fillText(label, 30, 47);
+    ctx.fillStyle = "rgba(17, 19, 23, .86)"; ctx.fillRect(16, 16, 150, 44); ctx.fillStyle = "#F5F4F0"; ctx.font = "800 24px \"Pretendard Variable\", Pretendard, sans-serif"; ctx.fillText(label, 30, 47);
     if (reduce) return;
     replayTimers.set(canvas, setTimeout(() => { i = (i + 1) % phases.length; draw(); }, phases[i][1]));
   };
@@ -1396,7 +1516,7 @@ async function bootPreview() {
     { drillId: "04_moving_tracking", order: 4, titleKo: "이동 타겟 트래킹", badge: "리드샷 · 플릭", summaryKo: "툭툭 끊기는 에임과 뒤처지는 리드샷을 잡는다", recommendedSec: 360, ready: false },
   ] };
   state.drillId = "01_first_shot_recoil"; state.me = { name: "훈련생" };
-  renderWho(); renderDrills(); simGoals();
+  renderWho(); renderDrills();
   if (PREVIEW === "pre") { show("pre"); setCheck("fps", "ok", "60fps로 받고 있어요"); setCheck("win", "ok", "게임 화면이 잘 들어와요"); setCheck("voice", "wait"); return; }
   if (PREVIEW !== "hud" && PREVIEW !== "report") return;
   const set = await demoSet();
@@ -1413,144 +1533,296 @@ async function bootPreview() {
   }
 }
 
-/* ── 로비 히어로 · 25m 벽 반동 시뮬레이터(예시 기록) ──
-   두 기록(일반 유저 · 서바이버 교정 후)의 10발 좌표를 60fps로 찍고, 토글하면 좌표와 계기판이 부드럽게 넘어간다.
-   좌표 단위는 실측과 같은 px(384 ROI 기준) — y 는 위로 갈수록 - */
-const SIM = {
-  base: { jump: 1.84, pull: 148, horiz: 41, cue: "recoil_jump_late_pull_01",
-    sub: "초탄이랑 두 번째 탄 사이가 확 벌어졌어! 쏘고 나서 내리지 말고 첫 발 누르는 동시에 손목을 당겨 봐.",
-    pts: [[0, 0], [2, -45], [-4, -67], [5, -93], [-9, -116], [8, -141], [-14, -164], [12, -190], [-6, -214], [27, -240]] },
-  pro: { jump: 1.24, pull: 92, horiz: 22, cue: "recoil_perfect_01",
-    sub: "나이스! 방금 1번 탄이랑 2번 탄 거의 한 구멍에 겹쳤어. 지금 손목 타이밍 그대로 기억해!",
-    pts: [[0, 0], [1, -14], [-3, -25], [4, -37], [-5, -48], [6, -59], [-8, -71], [9, -82], [-4, -93], [14, -105]] },
-  goal: { jump: 1.35, pull: 95, horiz: 28 },
-  k: 0, from: 0, to: 0, tAt: 0, raf: 0, t0: 0, frames: 0, fpsAt: 0, dpr: 1,
+/* ── 로비 히어로 · 5초 베릴 반동 티어 테스트 ──
+   꾹 누르면 95ms(약 630RPM)마다 10발이 나가고, 아래로 끌어내린 만큼 조준점이 내려와 반동을 잡는다.
+   좌표 단위는 과녁 「칸」(링 하나 폭) — 중심 0,0 · y 는 아래로 + · 10점 원 반지름 1칸.
+   rAF 는 쏘는 동안(과 탄 연기 0.3초)만 돌고, 가만히 있을 땐 0 · 세션 화면 · 탭 가림이면 바로 멈춘다 */
+const SHOT_MS = 95, SHOTS = 10, GAIN = 1.6;
+const TIERS_UI = [
+  { k: "gold", name: "골드", min: 0 },
+  { k: "plat", name: "플래티넘", min: 4.6 },
+  { k: "dia", name: "다이아", min: 6.2 },
+  { k: "master", name: "마스터", min: 7.5 },
+  { k: "survivor", name: "서바이버 상위 1%", min: 8.6 },
+];
+const GAP_LIMIT = { gold: 99, plat: 99, dia: 2.6, master: 1.7, survivor: 1.1 };   // 1→2발 벌어짐(칸) — 넘으면 한 단계 내린다
+// 사전 녹음 멘트(cue)와 자막은 짝이 맞아야 한다. 짝이 없는 지적은 자막 그대로 브라우저 음성으로 읽는다
+const CUES = {
+  good: { cue: "recoil_perfect_01", sub: "나이스! 방금 1번 탄이랑 2번 탄 거의 한 구멍에 겹쳤어. 지금 손목 타이밍 그대로 기억해!" },
+  jump: { cue: "recoil_jump_late_pull_01", sub: "초탄이랑 두 번째 탄 사이가 확 벌어졌어! 쏘고 나서 내리지 말고 첫 발 누르는 동시에 손목을 당겨 봐." },
+  high: { cue: "", sub: "뒤로 갈수록 탄이 위로 새고 있어. 3발째부터 손목을 끝까지 꾸준히 내려 봐." },
+  low: { cue: "", sub: "너무 세게 내렸어. 총이 튀는 만큼만 따라 내리면 돼. 힘을 조금만 빼 봐." },
+  side: { cue: "", sub: "좌우로 흔들렸어. 옆으로 끌지 말고 아래로 곧게 당겨 봐." },
+  spread: { cue: "", sub: "탄이 조금씩 퍼졌어. 첫 발부터 마지막 발까지 같은 힘으로 쭉 당겨 봐." },
 };
-const lerp = (a, b, k) => a + (b - a) * k;
-const ease = (x) => 1 - Math.pow(1 - x, 3);
-function simGoals() {
-  const d = (state.cfg && state.cfg.drills || []).find((x) => /first_shot|recoil/.test(x.drillId)) || {}, b = d.benchmark || {};
-  SIM.goal = { jump: b.goalJumpRatio || 1.35, pull: b.targetPullReactionMs || 95, horiz: b.maxHorizSpreadPx || 28 };
-  const g = [SIM.goal.jump, SIM.goal.pull, SIM.goal.horiz];
-  ["gJump", "gPull", "gHoriz"].forEach((id, i) => { $(id).querySelector("[data-goal]").textContent = g[i]; });
-  simGauges();
+const PLAY = {
+  W: 0, H: 0, u: 0, dpr: 1, raf: 0, on: false, demo: false, pid: null, t0: 0, last: 0, fired: 0, done: false,
+  holes: [], rec: { x: 0, y: 0 }, kick: { x: 0, y: 0 }, start: null, ptr: null, flashAt: -1e9, endAt: 0,
+  sound: true, ac: null, noise: null, voice: CUES.jump, best: -1,
+};
+const rand = (a, b) => a + Math.random() * (b - a);
+const ringScore = (h) => { const d = Math.hypot(h.x, h.y); return d <= 1 ? 10 : d <= 6 ? 11 - Math.ceil(d) : 0; };
+
+function playSize() {
+  const cv = $("playCanvas"), r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  PLAY.dpr = dpr; PLAY.W = r.width; PLAY.H = r.height; PLAY.u = Math.min(r.width, r.height) * 0.068;
+  cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
 }
-function simGauges() {
-  const k = SIM.k, keys = [["gJump", "jump", 2], ["gPull", "pull", 0], ["gHoriz", "horiz", 0]];
-  for (const [id, key, dp] of keys) {
-    const v = lerp(SIM.base[key], SIM.pro[key], k), goal = SIM.goal[key], el = $(id);
-    el.querySelector("b span").textContent = v.toFixed(dp);
-    el.dataset.tone = v <= goal ? "ok" : "bad";
-    el.querySelector(".meter i").style.width = Math.min(100, (v / (goal * 2)) * 100) + "%";
-  }
+function aimNow() {
+  const p = PLAY.ptr, s = PLAY.start, dx = p && s ? (p.x - s.x) * GAIN / PLAY.u : 0, dy = p && s ? (p.y - s.y) * GAIN / PLAY.u : 0;
+  return { x: PLAY.rec.x + dx, y: PLAY.rec.y + dy };
 }
-function simSize() {
-  const cv = $("simCanvas"), r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
-  SIM.dpr = dpr; cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
-}
-function simDraw(now) {
-  const cv = $("simCanvas"), ctx = cv.getContext("2d"), W = cv.width, H = cv.height, d = SIM.dpr;
-  if (W < 2) return;
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const PERIOD = 4600, t = reduce ? 2400 : (now - SIM.t0) % PERIOD;
-  const shown = Math.max(0, Math.min(10, Math.floor((t - 300) / 100) + 1)), fade = t > 4250 ? Math.max(0, 1 - (t - 4250) / 350) : 1;
-  ctx.clearRect(0, 0, W, H);
-  // 밀리미터 그리드
-  const step = 12 * d;
-  ctx.lineWidth = 1;
-  for (let x = 0.5; x < W; x += step) { ctx.strokeStyle = Math.round(x / step) % 5 ? "rgba(255,255,255,.035)" : "rgba(255,255,255,.08)"; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-  for (let y = 0.5; y < H; y += step) { ctx.strokeStyle = Math.round(y / step) % 5 ? "rgba(255,255,255,.035)" : "rgba(255,255,255,.08)"; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-  const u = H / 330, ax = W * 0.5, ay = H * 0.88, xs = 2, z = Math.max(1, Math.min(1.7, H / (240 * d)));
-  // 표적 링 · 크로스헤어
-  ctx.strokeStyle = "rgba(255,255,255,.14)";
-  for (const r of [16, 34, 56]) { ctx.beginPath(); ctx.arc(ax, ay, r * u, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.beginPath(); ctx.moveTo(ax - 70 * u, ay); ctx.lineTo(ax + 70 * u, ay); ctx.moveTo(ax, ay + 40 * u); ctx.lineTo(ax, ay - 70 * u); ctx.stroke();
-  const mono = (px, w) => `${w || 700} ${Math.round(px * d)}px "JetBrains Mono", ui-monospace, monospace`;
-  ctx.fillStyle = "rgba(255,255,255,.38)"; ctx.font = mono(10); ctx.textBaseline = "alphabetic";
-  ctx.fillText("25M", 12 * d, H - 12 * d);
-  const k = SIM.k, P = SIM.base.pts.map((p, i) => [ax + lerp(p[0], SIM.pro.pts[i][0], k) * u * xs, ay + lerp(p[1], SIM.pro.pts[i][1], k) * u]);
-  ctx.globalAlpha = fade;
-  // 궤적선
-  if (shown > 2) {
-    ctx.setLineDash([3 * d, 5 * d]); ctx.strokeStyle = "rgba(169,177,193,.45)"; ctx.lineWidth = 1.2 * d; ctx.beginPath();
-    for (let i = 1; i < shown; i++) (i === 1 ? ctx.moveTo(P[i][0], P[i][1]) : ctx.lineTo(P[i][0], P[i][1]));
-    ctx.stroke(); ctx.setLineDash([]);
-  }
-  for (let i = 0; i < shown; i++) {
-    const [x, y] = P[i], age = t - (300 + i * 100);
-    ctx.fillStyle = "#050608"; ctx.beginPath(); ctx.arc(x, y, 4.2 * z * d, 0, Math.PI * 2); ctx.fill();
-    if (i > 1) { ctx.fillStyle = "rgba(244,246,250,.82)"; ctx.beginPath(); ctx.arc(x, y, 2.8 * z * d, 0, Math.PI * 2); ctx.fill(); }
-    if (age >= 0 && age < 160 && !reduce) { ctx.strokeStyle = `rgba(244,246,250,${1 - age / 160})`; ctx.lineWidth = 1.5 * d; ctx.beginPath(); ctx.arc(x, y, (4 + age / 10) * d, 0, Math.PI * 2); ctx.stroke(); }
-  }
-  // 1발 · 2발 · 수직 튐 벡터
-  const tag = (txt, x, y, c) => { ctx.font = mono(11 * z, 800); ctx.fillStyle = c; ctx.fillText(txt, x, y); };
-  if (shown >= 1) { ctx.strokeStyle = "#C8FF3E"; ctx.lineWidth = 2 * d; ctx.beginPath(); ctx.arc(P[0][0], P[0][1], 8 * z * d, 0, Math.PI * 2); ctx.stroke(); tag("1", P[0][0] + (8 * z + 5) * d, P[0][1] + 4 * d, "#C8FF3E"); }
-  if (shown >= 2) {
-    const bad = lerp(SIM.base.jump, SIM.pro.jump, k) > SIM.goal.jump, c = bad ? "#FF3B4E" : "#C8FF3E";
-    const [x1, y1] = P[0], [x2, y2] = P[1], ang = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1);
-    if (len > 16 * d) {
-      const ex = x2 - Math.cos(ang) * 9 * d, ey = y2 - Math.sin(ang) * 9 * d;
-      ctx.strokeStyle = c; ctx.lineWidth = 2 * d; ctx.beginPath(); ctx.moveTo(x1 + Math.cos(ang) * 9 * d, y1 + Math.sin(ang) * 9 * d); ctx.lineTo(ex, ey); ctx.stroke();
-      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(ex + Math.cos(ang) * 1, ey + Math.sin(ang) * 1);
-      ctx.lineTo(ex - Math.cos(ang - 0.45) * 8 * d, ey - Math.sin(ang - 0.45) * 8 * d); ctx.lineTo(ex - Math.cos(ang + 0.45) * 8 * d, ey - Math.sin(ang + 0.45) * 8 * d); ctx.fill();
+function playDraw(now) {
+  const cv = $("playCanvas"), ctx = cv.getContext("2d"), d = PLAY.dpr, W = cv.width, H = cv.height;
+  if (W < 2 || !PLAY.u) return;
+  const u = PLAY.u * d, cx = W / 2, cy = H / 2, fa = now - PLAY.flashAt, firing = fa < 60;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // 훈련장 벽 · 판자 줄
+  ctx.fillStyle = "#1D1F24"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(255,255,255,.035)"; ctx.lineWidth = 1 * d;
+  for (let y = (H % (2.2 * u)) / 2; y < H; y += 2.2 * u) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  if (firing) ctx.translate(rand(-1.5, 1.5) * d, -2 * d * (1 - fa / 60));
+  // 과녁 종이 · 틀
+  const half = 6.9 * u;
+  ctx.fillStyle = "#0F1013"; ctx.fillRect(cx - half - 0.45 * u, cy - half - 0.45 * u, (half + 0.45 * u) * 2, (half + 0.45 * u) * 2);
+  ctx.fillStyle = "#F7F7F5"; ctx.fillRect(cx - half, cy - half, half * 2, half * 2);
+  ctx.strokeStyle = "#3A3D45"; ctx.lineWidth = Math.max(1, 1.1 * d);
+  for (let s = 2; s <= 6; s++) { ctx.beginPath(); ctx.arc(cx, cy, s * u, 0, Math.PI * 2); ctx.stroke(); }
+  ctx.fillStyle = "#141518"; ctx.beginPath(); ctx.arc(cx, cy, u, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#8A8F9B"; ctx.font = `700 ${Math.round(0.62 * u)}px "Pretendard Variable", Pretendard, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (let s = 9; s >= 5; s--) ctx.fillText(String(s), cx + (10.5 - s) * u, cy);
+  ctx.fillStyle = "#F7F7F5"; ctx.fillText("10", cx, cy);
+  // 탄흔
+  PLAY.holes.forEach((h, i) => {
+    const x = cx + h.x * u, y = cy + h.y * u, onPaper = Math.abs(h.x) < 6.9 && Math.abs(h.y) < 6.9, age = now - h.at;
+    if (onPaper) {
+      ctx.fillStyle = "#C9CBD4"; ctx.beginPath(); ctx.arc(x, y, 0.44 * u, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#121212"; ctx.beginPath(); ctx.arc(x, y, 0.3 * u, 0, Math.PI * 2); ctx.fill();
+    } else { ctx.fillStyle = "#121316"; ctx.beginPath(); ctx.arc(x, y, 0.28 * u, 0, Math.PI * 2); ctx.fill(); }
+    if (age >= 0 && age < 220 && (PLAY.on || PLAY.raf)) {
+      ctx.strokeStyle = `rgba(229,72,77,${1 - age / 220})`; ctx.lineWidth = 2 * d; ctx.beginPath(); ctx.arc(x, y, (0.4 + age / 120) * u, 0, Math.PI * 2); ctx.stroke();
     }
-    ctx.strokeStyle = c; ctx.lineWidth = 2 * d; ctx.beginPath(); ctx.arc(x2, y2, 8 * z * d, 0, Math.PI * 2); ctx.stroke();
-    tag("2", x2 + (8 * z + 5) * d, y2 + 4 * d, c);
-    const lx = Math.max(x1, x2) + 30 * d, ly = (y1 + y2) / 2 + 4 * d;
-    ctx.fillStyle = "rgba(7,8,11,.82)"; ctx.fillRect(lx - 6 * d, ly - 14 * z * d, 92 * z * d, 20 * z * d);
-    tag(`1→2 ${lerp(SIM.base.jump, SIM.pro.jump, k).toFixed(2)}×`, lx, ly, c);
+    if (PLAY.done && i < 2) {
+      ctx.fillStyle = i ? "#E5484D" : "#16A34A"; ctx.font = `800 ${Math.round(0.8 * u)}px "Pretendard Variable", Pretendard, sans-serif`;
+      ctx.fillText(String(i + 1), x + 0.95 * u, y - 0.7 * u);
+    }
+  });
+  if (PLAY.done && PLAY.holes.length >= 2) {
+    const [a, b] = PLAY.holes, gap = Math.hypot(b.x - a.x, b.y - a.y);
+    ctx.setLineDash([3 * d, 3 * d]); ctx.strokeStyle = gap > 1.7 ? "#E5484D" : "#16A34A"; ctx.lineWidth = 2 * d;
+    ctx.beginPath(); ctx.moveTo(cx + a.x * u, cy + a.y * u); ctx.lineTo(cx + b.x * u, cy + b.y * u); ctx.stroke(); ctx.setLineDash([]);
   }
-  // 수평 퍼짐 치수선
-  if (shown >= 10) {
-    const minX = Math.min(...P.map((p) => p[0])), maxX = Math.max(...P.map((p) => p[0])), top = Math.min(...P.map((p) => p[1])) - 14 * d;
-    const bad = lerp(SIM.base.horiz, SIM.pro.horiz, k) > SIM.goal.horiz, c = bad ? "#FF3B4E" : "#C8FF3E";
-    ctx.strokeStyle = c; ctx.lineWidth = 1.5 * d; ctx.beginPath();
-    ctx.moveTo(minX, top); ctx.lineTo(maxX, top); ctx.moveTo(minX, top - 5 * d); ctx.lineTo(minX, top + 5 * d); ctx.moveTo(maxX, top - 5 * d); ctx.lineTo(maxX, top + 5 * d); ctx.stroke();
-    tag(`${Math.round(lerp(SIM.base.horiz, SIM.pro.horiz, k))}px`, maxX + 8 * d, top + 4 * d, c);
+  // 총구 · 섬광 — 화면 아래 가운데 총열 끝에서 터진다
+  const aim = PLAY.on || PLAY.demo ? aimNow() : { x: 0, y: 0 }, bx = cx + aim.x * u * 0.12, kickDown = firing ? 0.5 * u * (1 - fa / 60) : 0;
+  const tipY = H - 2.7 * u + kickDown;
+  if (firing) {
+    const r = (1.3 + Math.random() * 0.7) * u, a0 = Math.random();
+    ctx.fillStyle = `rgba(255,228,190,${0.95 - fa / 80})`; ctx.beginPath();
+    for (let k = 0; k < 16; k++) { const rr = k % 2 ? r * 0.38 : r, ang = (k / 16) * Math.PI * 2 + a0; ctx.lineTo(bx + Math.cos(ang) * rr, tipY + Math.sin(ang) * rr * 0.8); }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.beginPath(); ctx.arc(bx, tipY, 0.35 * u, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.globalAlpha = 1;
-  // 탄 수 카운터
-  ctx.font = mono(10); ctx.fillStyle = "rgba(255,255,255,.5)";
-  const cnt = `SHOT ${String(shown).padStart(2, "0")}/10`; ctx.fillText(cnt, W - ctx.measureText(cnt).width - 12 * d, H - 12 * d);
+  ctx.fillStyle = "#16171A"; ctx.fillRect(bx - 0.75 * u, tipY + 0.25 * u, 1.5 * u, H - tipY);
+  ctx.fillStyle = "#24262B"; ctx.fillRect(bx - 1.25 * u, tipY + 1.4 * u, 2.5 * u, H - tipY);
+  // 레드닷 조준점
+  const ax = cx + aim.x * u, ay = cy + aim.y * u;
+  ctx.strokeStyle = "rgba(20,20,22,.55)"; ctx.lineWidth = 2.2 * d; ctx.beginPath(); ctx.arc(ax, ay, 1.35 * u, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = "rgba(229,72,77,.28)"; ctx.beginPath(); ctx.arc(ax, ay, 0.55 * u, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#E5484D"; ctx.beginPath(); ctx.arc(ax, ay, 0.24 * u, 0, Math.PI * 2); ctx.fill();
 }
-function simFrame(now) {
-  SIM.raf = requestAnimationFrame(simFrame);
-  if (SIM.from !== SIM.to) {
-    const p = Math.min(1, (now - SIM.tAt) / 480); SIM.k = lerp(SIM.from, SIM.to, ease(p));
-    if (p >= 1) { SIM.from = SIM.to; SIM.k = SIM.to; }
-    simGauges();
-  }
-  simDraw(now);
-  SIM.frames++;
-  if (now - SIM.fpsAt >= 1000) { $("simFps").textContent = `${Math.min(60, SIM.frames)} FPS`; SIM.frames = 0; SIM.fpsAt = now; }
+function renderMag() {
+  const left = SHOTS - PLAY.fired, el = $("playMag");
+  for (let i = 0; i < el.children.length - 1; i++) el.children[i].dataset.spent = i < PLAY.fired ? "1" : "0";
+  el.lastChild.textContent = String(left); el.setAttribute("aria-label", `남은 탄 ${left}발`);
+  $("playScore").textContent = String(PLAY.holes.reduce((a, h) => a + ringScore(h), 0));
 }
-function simStart() { if (!SIM.raf && !$("v-lobby").hidden) { SIM.t0 = SIM.t0 || performance.now(); SIM.fpsAt = performance.now(); SIM.raf = requestAnimationFrame(simFrame); } }
-function simStop() { cancelAnimationFrame(SIM.raf); SIM.raf = 0; }
-function simSet(key) {
-  const to = key === "pro" ? 1 : 0;
-  for (const b of document.querySelectorAll(".seg button")) b.setAttribute("aria-pressed", String(b.dataset.k === key));
-  if (to === SIM.to) return;
-  SIM.from = SIM.k; SIM.to = to; SIM.tAt = performance.now(); SIM.t0 = performance.now();
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { SIM.k = SIM.from = to; simGauges(); simDraw(performance.now()); }
+function playMsg(text, tone) { const el = $("playMsg"); el.textContent = text; el.dataset.tone = tone || ""; }
+function shotSound() {
+  if (!PLAY.sound) return;
+  try {
+    if (!PLAY.ac) {
+      PLAY.ac = new (window.AudioContext || window.webkitAudioContext)();
+      const len = Math.round(PLAY.ac.sampleRate * 0.16), buf = PLAY.ac.createBuffer(1, len, PLAY.ac.sampleRate), ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+      PLAY.noise = buf;
+    }
+    const ac = PLAY.ac, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = PLAY.noise; f.type = "lowpass"; f.frequency.value = 2600; g.gain.value = 0.22;
+    s.connect(f).connect(g).connect(ac.destination); s.start();
+  } catch (_) { PLAY.sound = false; }
+}
+function fire(now) {
+  const a = aimNow(), h = { x: a.x + rand(-0.22, 0.22), y: a.y + rand(-0.22, 0.22), at: now };
+  PLAY.holes.push(h); PLAY.fired++; PLAY.flashAt = now;
+  // 반동 — 1→2발은 강한 수직 튐, 3~10발은 수직 + 약한 좌우(살짝 오른쪽으로 흐름)
+  if (PLAY.fired === 1) { PLAY.kick.y -= 3.0; PLAY.kick.x += rand(-0.25, 0.35); }
+  else { PLAY.kick.y -= 1.0; PLAY.kick.x += rand(-0.5, 0.7); }
+  shotSound();
+  if (!PLAY.demo && navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* 진동 없는 기기 */ } }
+  renderMag();
+}
+function playFrame(now) {
+  PLAY.raf = requestAnimationFrame(playFrame);
+  const dt = Math.min(50, now - (PLAY.last || now)); PLAY.last = now;
+  const k = 1 - Math.exp(-dt / 28);
+  PLAY.rec.x += (PLAY.kick.x - PLAY.rec.x) * k; PLAY.rec.y += (PLAY.kick.y - PLAY.rec.y) * k;
+  if (PLAY.demo && PLAY.start) {
+    // 데모 — 반동만큼 반 박자 늦게 따라 내리는 손
+    const kd = 1 - Math.exp(-dt / 24), need = { x: PLAY.start.x - PLAY.kick.x * PLAY.u / GAIN, y: PLAY.start.y - PLAY.kick.y * PLAY.u / GAIN };
+    PLAY.ptr.x += (need.x - PLAY.ptr.x) * kd; PLAY.ptr.y += (need.y - PLAY.ptr.y) * kd;
+  }
+  if (PLAY.on) {
+    while (PLAY.fired < SHOTS && now - PLAY.t0 >= PLAY.fired * SHOT_MS) fire(now);
+    if (PLAY.fired >= SHOTS) { PLAY.on = false; PLAY.endAt = now; }
+  }
+  if (!PLAY.on && now - Math.max(PLAY.endAt, PLAY.flashAt) > 280) { playDraw(now); return playIdle(); }
+  playDraw(now);
+}
+function playIdle() {
+  cancelAnimationFrame(PLAY.raf); PLAY.raf = 0;
+  if (PLAY.fired >= SHOTS) {
+    const wasDemo = PLAY.demo; PLAY.demo = false; PLAY.done = true; playDraw(performance.now());
+    if (wasDemo) { $("btnDemo").disabled = false; playMsg("반동만큼 아래로 당기면 이렇게 정중앙에 묶여요. 이제 직접 쏴 볼 차례예요", "ok"); return; }
+    playResult();
+  }
+}
+function playBegin(pt, pid, demo) {
+  playSize();
+  Object.assign(PLAY, { on: true, demo: !!demo, pid, t0: performance.now(), last: 0, fired: 0, done: false, holes: [], rec: { x: 0, y: 0 }, kick: { x: 0, y: 0 }, start: { ...pt }, ptr: { ...pt }, endAt: 0 });
+  $("playTip").hidden = true; $("btnDemo").disabled = !!demo; $("play").dataset.done = "0";
+  playMsg(demo ? "데모 — 반동만큼 아래로 당기는 손을 보여 드릴게요" : "탕탕탕 — 끝까지 누른 채로 아래로 당겨요");
+  fire(PLAY.t0);   // 누르는 순간 첫 발
+  if (!PLAY.raf) PLAY.raf = requestAnimationFrame(playFrame);
+}
+function playRelease() {
+  if (!PLAY.on || PLAY.demo) return;
+  PLAY.on = false; PLAY.endAt = performance.now(); PLAY.pid = null;
+  if (PLAY.fired < SHOTS) {
+    playMsg(PLAY.fired <= 1 ? "짧게 누르면 1발만 나가요. 꾹 누른 채로 아래로 쓸어내려 보세요" : `${PLAY.fired}발에서 멈췄어요. 10발이 다 나갈 때까지 누르고 있어 주세요`, "warn");
+    PLAY.fired = 0;   // 탄흔은 남겨 두고, 다음에 누르면 새로 쏜다
+  }
+}
+function playStop() {
+  cancelAnimationFrame(PLAY.raf); PLAY.raf = 0;
+  if (PLAY.on || PLAY.demo) { PLAY.on = false; PLAY.demo = false; PLAY.fired = 0; $("btnDemo").disabled = false; playMsg("누르고 있으면 베릴이 10발 연사돼요 · 약 1초"); }
+  if (demoAudio) { demoAudio.pause(); demoAudio = null; wave(false); }
+  if (PLAY.ac && PLAY.ac.state === "running") PLAY.ac.suspend().catch(() => {});
+}
+function playJudge() {
+  const H = PLAY.holes, pts = H.map(ringScore), total = pts.reduce((a, b) => a + b, 0), avg = total / SHOTS;
+  const gap = Math.hypot(H[1].x - H[0].x, H[1].y - H[0].y), rise = H[0].y - H[1].y;
+  const meanY = H.reduce((a, h) => a + h.y, 0) / SHOTS, xs = H.map((h) => h.x), spreadX = Math.max(...xs) - Math.min(...xs);
+  let ti = TIERS_UI.reduce((a, t, i) => (avg >= t.min ? i : a), 0), demoted = false;
+  if (ti > 0 && gap > GAP_LIMIT[TIERS_UI[ti].k]) { ti--; demoted = true; }
+  const next = TIERS_UI[Math.min(ti + 1, TIERS_UI.length - 1)].name;
+  let line, voice;
+  if (ti === TIERS_UI.length - 1) { line = "1 · 2발이 거의 한 구멍이에요. 이 손목이 진짜 배그 화면에서도 통하는지 재 볼 차례예요"; voice = CUES.good; }
+  else if (rise > 1.6) { line = `2발째가 ${pts[1] ? pts[1] + "점 링" : "과녁 밖"}까지 떴어요 — 첫 발 쏘자마자 반 박자만 더 당기면 바로 ${next}!`; voice = CUES.jump; }
+  else if (demoted) { line = `점수는 ${TIERS_UI[ti + 1].name}급인데 1→2발이 ${gap.toFixed(1)}칸 벌어졌어요 — 첫 발 쏘자마자 반 박자만 빨리 당기면 바로 ${next}!`; voice = CUES.jump; }
+  else if (meanY < -1.8) { line = `뒤로 갈수록 탄이 위로 줄줄이 샜어요 — 3발째부터 손목을 꾸준히 더 내려 주면 ${next}!`; voice = CUES.high; }
+  else if (meanY > 1.8) { line = `너무 세게 내려서 탄이 아래로 깔렸어요 — 힘을 조금만 빼면 바로 ${next}!`; voice = CUES.low; }
+  else if (spreadX > 4) { line = `좌우로 흔들렸어요 — 옆으로 끌지 말고 아래로만 곧게 당기면 ${next}!`; voice = CUES.side; }
+  else { line = `거의 다 왔어요 — 첫 발부터 같은 힘으로 끝까지 당기면 ${next}!`; voice = gap <= 1.1 ? CUES.good : gap > 1.6 ? CUES.jump : CUES.spread; }
+  return { ti, total, gap, ten: pts.filter((p) => p === 10).length, line, voice };
+}
+function playResult() {
+  const r = playJudge(), t = TIERS_UI[r.ti], box = $("result");
+  let best = PLAY.best; try { const v = localStorage.getItem("lc_play_best"); if (v !== null) best = Number(v); } catch (_) { /* 저장을 막아 둔 브라우저 */ }
+  if (!(Number.isInteger(best) && best >= -1 && best < TIERS_UI.length)) best = -1;
+  const isNew = r.ti > best;
+  if (isNew) { PLAY.best = r.ti; try { localStorage.setItem("lc_play_best", String(r.ti)); } catch (_) { /* 저장을 막아 둔 브라우저 */ } }
+  $("tierName").textContent = t.name; $("tierName").dataset.t = t.k; $("tierEmblem").dataset.t = t.k;
+  $("tierBest").textContent = best < 0 ? "첫 기록이에요" : isNew ? `신기록 · 전에는 ${TIERS_UI[best].name}` : `내 최고 기록 ${TIERS_UI[best].name}`;
+  $("tierBest").dataset.new = isNew && best >= 0 ? "1" : "0";
+  for (const li of $("tierLadder").children) { const i = Number(li.dataset.i); li.dataset.on = i === r.ti ? "1" : "0"; li.dataset.past = i < r.ti ? "1" : "0"; }
+  const set = (id, v, unit, tone) => { const el = $(id); el.textContent = v; const s = document.createElement("u"); s.textContent = unit; el.append(s); el.dataset.tone = tone; };
+  set("rsScore", r.total, "/100", r.total >= 75 ? "ok" : r.total < 50 ? "bad" : "");
+  set("rsGap", r.gap.toFixed(1), "칸", r.gap <= 1.1 ? "ok" : r.gap > 2.6 ? "bad" : "");
+  set("rsTen", r.ten, "발", r.ten >= 5 ? "ok" : "");
+  $("tierLine").textContent = r.line;
+  PLAY.voice = r.voice; $("demoSub").textContent = r.voice.sub;
+  $("play").dataset.done = "1";
+  box.hidden = false; box.dataset.pop = "0"; void box.offsetWidth; box.dataset.pop = "1";
+  playMsg(`${t.name} 판정 · 다시 누르면 바로 재도전이에요`, r.ti >= 3 ? "ok" : "");
+  dockSync();
+  // 결과 카드가 화면 밖이면 과녁 아래쪽이 보이게 살짝만 내린다
+  const rb = box.getBoundingClientRect(), rg = $("playRange").getBoundingClientRect();
+  const headH = document.querySelector(".top").getBoundingClientRect().height;
+  if (rb.bottom > innerHeight) window.scrollBy({ top: Math.max(0, Math.min(rb.bottom - innerHeight + 12, rg.top - headH - 8)), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+function playDemo() {
+  if (PLAY.on) return;
+  playSize();
+  const r = $("playCanvas").getBoundingClientRect();
+  playBegin({ x: r.left + r.width / 2, y: r.top + r.height / 2 }, null, true);
+}
+function initPlay() {
+  const cv = $("playCanvas"), mag = $("playMag");
+  for (let i = 0; i < SHOTS; i++) mag.append(document.createElement("i"));
+  mag.append(document.createElement("b"));
+  const lad = $("tierLadder");
+  TIERS_UI.forEach((t, i) => { const li = document.createElement("li"); li.dataset.k = t.k; li.dataset.i = String(i); li.textContent = t.k === "survivor" ? "서바이버" : t.name; lad.append(li); });
+  if (!canCapture) $("playTipTitle").textContent = "여기를 손가락으로 꾹 누른 채 아래로 쓸어내리세요";
+  cv.addEventListener("pointerdown", (e) => {
+    if (e.button > 0 || PLAY.on) return;
+    e.preventDefault();
+    try { cv.setPointerCapture(e.pointerId); } catch (_) { /* 캡처가 안 되는 브라우저 */ }
+    if (PLAY.ac && PLAY.ac.state === "suspended") PLAY.ac.resume().catch(() => {});
+    playBegin({ x: e.clientX, y: e.clientY }, e.pointerId, false);
+  });
+  cv.addEventListener("pointermove", (e) => { if (PLAY.on && !PLAY.demo && e.pointerId === PLAY.pid) PLAY.ptr = { x: e.clientX, y: e.clientY }; });
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) cv.addEventListener(t, (e) => { if (e.pointerId === PLAY.pid) playRelease(); });
+  cv.addEventListener("contextmenu", (e) => e.preventDefault());
+  cv.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); playDemo(); } });
+  $("btnDemo").onclick = playDemo;
+  $("btnRetry").onclick = () => { $("play").dataset.done = "0"; $("playRange").scrollIntoView({ block: "center", behavior: "smooth" }); playMsg("다시 꾹 누르고 아래로 쓸어내려 보세요"); cv.focus({ preventScroll: true }); };
+  $("btnSound").onclick = () => { PLAY.sound = !PLAY.sound; $("btnSound").setAttribute("aria-pressed", String(PLAY.sound)); $("soundWave").style.display = PLAY.sound ? "" : "none"; };
+  playSize(); renderMag(); playDraw(performance.now());
+  if (window.ResizeObserver) new ResizeObserver(() => { playSize(); if (!PLAY.raf) playDraw(performance.now()); }).observe(cv);
 }
 
-/* ── 유비서 2.0 보이스 체험 — 서버의 사전 녹음 멘트 → 없으면 브라우저 음성. 자막은 같은 멘트 ── */
-let demoAudio = null, waveT = 0;
-function wave(on) {
+/* ── 실제 배그 훈련장 교정 전 · 후 — 눌러서 바꾸고, 처음 보일 때 한 번 저절로 넘어간다 ── */
+const BA = {
+  before: { chip: "교정 전", cap: "탄이 3~4링까지 흩어졌어요. 2발째부터 위로 떠서 점수가 새요" },
+  after: { chip: "교정 후", cap: "10점 정중앙에 뭉쳤어요. 초탄 튐을 잡으니 명중 71%까지 올라갔어요" },
+};
+let baK = "before";
+function baSet(k) {
+  baK = k;
+  for (const b of document.querySelectorAll(".ba-seg button")) b.setAttribute("aria-pressed", String(b.dataset.k === k));
+  for (const im of document.querySelectorAll("#baShot img")) im.dataset.on = im.dataset.k === k ? "1" : "0";
+  $("baChip").textContent = BA[k].chip; $("baChip").className = "chip " + (k === "after" ? "ok" : "red"); $("baCap").textContent = BA[k].cap;
+}
+function initBa() {
+  for (const b of document.querySelectorAll(".ba-seg button")) b.onclick = () => baSet(b.dataset.k);
+  $("baShot").onclick = () => baSet(baK === "before" ? "after" : "before");
+  baSet("before");
+  if (window.IntersectionObserver && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); setTimeout(() => { if (baK === "before") baSet("after"); }, 1400); } }, { threshold: 0.6 });
+    io.observe($("baShot"));
+  }
+}
+
+/* ── 유비서 2.0 보이스 — 서버의 사전 녹음 멘트 → 없으면 브라우저 음성. 자막은 같은 멘트 ──
+   파형은 지금 말하는 자리(히어로 코치 카드 · 결과 말풍선) 하나만 움직인다 */
+let demoAudio = null, waveT = 0, waveId = "demoWave";
+const HELLO = { cue: "", sub: "안녕, 나는 유비서야. 아래 과녁을 꾹 누른 채 쓸어내리면 내가 1발이랑 2발 사이 튐을 바로 재 줄게." };
+function wave(on, id) {
   clearInterval(waveT);
-  const el = $("demoWave"), bars = el.children; el.dataset.on = on ? "1" : "0";
+  if (id && id !== waveId) { wave(false); waveId = id; }
+  const el = $(waveId), bars = el.children; el.dataset.on = on ? "1" : "0";
   const set = (h) => { for (let i = 0; i < bars.length; i++) bars[i].style.height = h(i) + "px"; };
   if (!on) return set((i) => 4 + (i % 3));
-  waveT = setInterval(() => set((i) => 4 + Math.round(Math.abs(Math.sin(Date.now() / 120 + i * 0.9)) * 10 + Math.random() * 6)), 90);
+  waveT = setInterval(() => set((i) => 4 + Math.round(Math.abs(Math.sin(Date.now() / 120 + i * 0.9)) * 8 + Math.random() * 5)), 90);
 }
-function demoVoice() {
-  const p = SIM.to ? SIM.pro : SIM.base, sub = $("demoSub");
-  sub.textContent = p.sub; sub.hidden = false;
+function demoVoice() { $("demoSub").textContent = PLAY.voice.sub; speakDemo(PLAY.voice, "demoWave"); }
+function helloVoice() { speakDemo(HELLO, "ybWave"); }
+function speakDemo(p, id) {
   if (demoAudio) { demoAudio.pause(); demoAudio = null; }
   try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (_) { /* 음성이 막힌 브라우저 */ }
-  const a = demoAudio = new Audio(API + "/api/live-coach/cue/" + p.cue);
+  wave(false, id);
   const fallback = () => {
-    if (demoAudio !== a) return; demoAudio = null;
+    demoAudio = null;
     if (!("speechSynthesis" in window)) { wave(true); setTimeout(() => wave(false), 3200); return; }
     try {
       const u = new SpeechSynthesisUtterance(p.sub); u.lang = "ko-KR"; u.rate = 1.08; u.pitch = 1.15;
@@ -1558,11 +1830,20 @@ function demoVoice() {
       speechSynthesis.speak(u);
     } catch (_) { wave(false); }
   };
-  a.onplay = () => wave(true); a.onended = () => wave(false); a.onerror = fallback;
-  a.play().catch(fallback);
+  if (!p.cue) return fallback();
+  const a = demoAudio = new Audio(API + "/api/live-coach/cue/" + p.cue);
+  const fb = () => { if (demoAudio === a) fallback(); };
+  a.onplay = () => wave(true); a.onended = () => wave(false); a.onerror = fb;
+  a.play().catch(fb);
 }
 
-/* ── 모바일 · PC로 이어하기 ── */
+/* ── 모바일 · PC로 주소 보내기 — 과녁 카드가 화면에서 벗어났을 때만 아래에 한 개 ── */
+let playInView = true;
+function dockSync() {
+  const on = !canCapture && !playInView && document.body.dataset.view === "lobby";
+  $("dock").hidden = !on;
+  document.documentElement.style.setProperty("--dock", on ? "72px" : "0px");
+}
 async function copyLink() {
   const url = location.origin + location.pathname;
   let ok = false;
@@ -1572,16 +1853,18 @@ async function copyLink() {
   }
   toast(ok ? "링크를 복사했어요. PC 크롬이나 엣지 주소창에 붙여 넣으면 바로 이어져요" : url);
 }
+const trialAction = () => (canCapture ? startTrial() : copyLink());
 function initLobby() {
-  const wv = $("demoWave"); for (let i = 0; i < 18; i++) wv.append(document.createElement("i")); wave(false);
-  for (const b of document.querySelectorAll(".seg button")) b.onclick = () => simSet(b.dataset.k);
+  const wv = $("demoWave"); for (let i = 0; i < 8; i++) wv.append(document.createElement("i")); wave(false);
+  const yw = $("ybWave"); for (let i = 0; i < 12; i++) yw.append(document.createElement("i"));
   $("btnVoice").onclick = demoVoice;
+  $("btnHello").onclick = helloVoice;
   $("btnCopy").onclick = copyLink;
-  if (!canCapture) { $("dock").hidden = false; document.documentElement.style.setProperty("--dock", "76px"); }
-  simSize(); simGauges();
-  if (window.ResizeObserver) new ResizeObserver(() => { simSize(); if (!SIM.raf) simDraw(performance.now()); }).observe($("simCanvas"));
-  document.addEventListener("visibilitychange", () => { if (document.hidden) simStop(); else simStart(); });
-  simStart();
+  $("btnMeasure").onclick = () => { if (canCapture && $("btnTrial").disabled) toast(state.cfg && state.cfg.enabled === false ? ERR.coach_closed : "잠시 뒤에 다시 눌러 주세요"); else trialAction(); };
+  $("heroRow").hidden = !canCapture;
+  initPlay(); initBa();
+  if (window.IntersectionObserver) new IntersectionObserver((es) => { playInView = es[0].isIntersecting; dockSync(); }).observe($("play"));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) playStop(); });
 }
 
 /* ── 연결 ── */
