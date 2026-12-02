@@ -8787,3 +8787,40 @@ NOTIFY pgrst, 'reload schema';
 --   drop table if exists public.training_metrics; drop table if exists public.training_sessions; drop table if exists public.ai_point_usages;
 --   drop table if exists public.training_tickets; drop table if exists public.training_drills; notify pgrst, 'reload schema';
 -- ============================================================================
+
+-- ============================================================================
+-- §115. GmI 정식 클랜원 비상연락망 비공개 등록 (Item #57 · 2026-12-03 · 오너 확정)
+--   · 수집 화면: /clan-verify (clan-verify.html · 디스코드 OAuth 필수 · noindex)
+--   · 백엔드: clan-verify.cjs (/api/clan-verify/{me,submit,export-contacts,mark-synced})
+--   · RLS 강제 ON + anon/authenticated 정책 0개 → 오직 service_role 백엔드만 접근 가능
+--   · 방송/디코/로그 PII 원문 노출 0%
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.clan_member_contacts (
+  discord_id          text PRIMARY KEY,
+  discord_nick        text NOT NULL,
+  real_name           text NOT NULL,
+  region              text NOT NULL,
+  phone               text NOT NULL,
+  consent_at          timestamptz NOT NULL DEFAULT now(),
+  updated_at          timestamptz NOT NULL DEFAULT now(),
+  synced_to_google_at timestamptz
+);
+ALTER TABLE public.clan_member_contacts ENABLE ROW LEVEL SECURITY;
+
+CREATE INDEX IF NOT EXISTS idx_clan_member_contacts_updated
+  ON public.clan_member_contacts (updated_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_clan_member_contacts_unsynced
+  ON public.clan_member_contacts (updated_at DESC)
+  WHERE synced_to_google_at IS NULL;
+
+NOTIFY pgrst, 'reload schema';
+-- 115a) 검증(표 1 · RLS true · 정책 0 · 칸 8 · 인덱스 2):
+--   select c.relname, c.relrowsecurity,
+--          (select count(*) from pg_policies p where p.schemaname='public' and p.tablename=c.relname) as policies
+--     from pg_class c where c.oid = 'public.clan_member_contacts'::regclass;                    -- 기대 1행 · true · 0
+--   select count(*) from information_schema.columns
+--     where table_schema='public' and table_name='clan_member_contacts';                        -- 기대 8
+-- 되돌림(행이 있으면 먼저 오너 확인):
+--   drop table if exists public.clan_member_contacts; notify pgrst, 'reload schema';
+-- ============================================================================
