@@ -190,6 +190,7 @@ test("정적 규칙 — 서버 코드는 다섯 표만 · 화면에 키 없음 �
   assert.match(html, /id="btnHello"/);
   assert.match(html, /img\/trainers\/mr-frame\.jpg/); assert.doesNotMatch(html, /img\/trainers\/mr-lead\.jpg/);
   assert.match(html, /filter: brightness\(1\.06\) contrast\(\.96\)/);
+  assert.equal((html.match(/\bfunction speak\(/g) || []).length, 1, "HUD speak 함수는 로비 보이스와 이름이 겹치지 않는다");
   for (const img of html.match(/img\/yubiseo\/[a-z0-9-]+\.webp/g)) assert.ok(fs.statSync(path.join(ROOT, img)).size > 5000, img);
   // 화면 문구 — 합쇼체 · 금지어 · 겹친 느낌표 없음(태그 밖 글자와 따옴표 안 한글 문장만 본다)
   const cssFrom = html.indexOf("<style>"), cssTo = html.indexOf("</style>");
