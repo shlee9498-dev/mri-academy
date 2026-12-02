@@ -136,16 +136,27 @@ function createVoice(deps = {}) {
     const base = path.basename(String(prebakedCueFile || ""), ".mp3");
     return CUE_ID_RE.test(base) ? base : null;
   }
-  function cuePath(cueId) {
-    if (!CUE_ID_RE.test(String(cueId || ""))) return null;
-    const p = path.join(cueDir, `${cueId}.mp3`);
-    try { return fs.statSync(p).isFile() ? p : null; } catch { return null; }
+  // 사전 녹음 파일은 기동 때(그리고 1분마다) 폴더를 읽어 메모리에 올려 둔다 — 요청이 준 글자로 파일 경로를 만들지 않는다
+  let cues = new Map();   // cueId → Buffer(mp3)
+  function loadCues() {
+    const next = new Map();
+    let names = [];
+    try { names = fs.readdirSync(cueDir); } catch { names = []; }
+    for (const name of names.slice(0, 400)) {
+      const id = name.endsWith(".mp3") ? name.slice(0, -4) : "";
+      if (!CUE_ID_RE.test(id)) continue;
+      try { const buf = fs.readFileSync(path.join(cueDir, name)); if (buf.length > 200 && buf.length < 2_000_000) next.set(id, buf); } catch { /* 못 읽는 파일은 건너뛴다 */ }
+    }
+    cues = next;
   }
+  loadCues();
+  if (deps.cueRefreshMs !== 0) { const t = setInterval(loadCues, deps.cueRefreshMs || 60_000); if (t.unref) t.unref(); }
+  const cueBytes = (cueId) => cues.get(String(cueId || "")) || null;
   // 사전 녹음 멘트가 서버에 있는지 — 있으면 재생 주소, 없으면 null(자막 + 브라우저 음성)
   function resolveCue(prebakedCueFile) {
     const cueId = cueIdFromFile(prebakedCueFile);
     if (!cueId) return null;
-    if (cuePath(cueId)) { stat.cueHits++; return { cueId, cueUrl: `/api/live-coach/cue/${cueId}` }; }
+    if (cueBytes(cueId)) { stat.cueHits++; return { cueId, cueUrl: `/api/live-coach/cue/${cueId}` }; }
     stat.cueMisses++;
     return { cueId, cueUrl: null };
   }
@@ -209,11 +220,10 @@ function createVoice(deps = {}) {
   function mount(app, { limit } = {}) {
     const rl = limit ? limit("lc_voice", 240, 60_000) : (_q, _s, n) => n();
     app.get("/api/live-coach/cue/:cueId", rl, (req, res) => {
-      const p = cuePath(req.params.cueId);
-      if (!p) return res.status(404).json({ error: "cue_not_found" });
-      res.set("Cache-Control", "public, max-age=86400, immutable");
-      res.type("audio/mpeg");
-      fs.createReadStream(p).on("error", () => res.status(500).end()).pipe(res);
+      const buf = cueBytes(req.params.cueId);
+      if (!buf) return res.status(404).json({ error: "cue_not_found" });
+      res.set("Cache-Control", "public, max-age=86400");
+      res.type("audio/mpeg").send(buf);
     });
     app.get("/api/live-coach/voice/:hash", rl, (req, res) => {
       const h = String(req.params.hash || "");

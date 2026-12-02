@@ -182,7 +182,8 @@ test("정적 규칙 — 서버 코드는 다섯 표만 · 화면에 키 없음 �
   for (const c of ["#0C0E12", "#14181F", "#1C222C", "#222834", "#FF4655", "#10B981"]) assert.ok(html.includes(c), c);
   for (const img of html.match(/img\/yubiseo\/[a-z0-9-]+\.webp/g)) assert.ok(fs.statSync(path.join(ROOT, img)).size > 5000, img);
   // 화면 문구 — 합쇼체 · 금지어 · 겹친 느낌표 없음(태그 밖 글자와 따옴표 안 한글 문장만 본다)
-  const copy = html.replace(/<style[\s\S]*?<\/style>/, "").replace(/\/\*[\s\S]*?\*\//g, "").split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
+  const cssFrom = html.indexOf("<style>"), cssTo = html.indexOf("</style>");
+  const copy = (html.slice(0, cssFrom) + html.slice(cssTo + 8)).replace(/\/\*[\s\S]*?\*\//g, "").split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
   assert.doesNotMatch(copy, /습니다|하십시오|바랍니다|확실하게|완벽하게|체계적으로|특별한|최고의|함께 성장|여러분의|[가-힣]!!|~~/);
   // ③ 서버 연결 — 마운트 한 줄 · 선택 표 5개
   const server = read("server.js");

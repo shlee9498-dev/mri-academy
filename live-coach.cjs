@@ -185,7 +185,7 @@ function judge(drill, cv, setNo) {
 }
 
 // ── Vision 확인(Gemini 2.5 Flash 구조화 출력) — 시트가 훈련 화면인지와 확신도만 묻는다 ──
-async function verifySheet({ apiKey, fetchImpl, drill, cv, sheetB64 }) {
+async function inspectSheet({ apiKey, fetchImpl, drill, cv, sheetB64 }) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), GEMINI_TIMEOUT_MS);
   try {
@@ -657,7 +657,7 @@ function mountLiveCoach(app, deps = {}) {
     const key = getGeminiKey();
     if (sheet && key && s.visionCalls < s.visionCap) {
       s.visionCalls++; stat.visionCalls++; s.estCostKrw += VISION_KRW;
-      const v = await verifySheet({ apiKey: key, fetchImpl, drill, cv, sheetB64: sheet[1] });
+      const v = await inspectSheet({ apiKey: key, fetchImpl, drill, cv, sheetB64: sheet[1] });
       if (v.error) stat.visionErrors++;
       else {
         verified = true; confidence = v.confidence; entry.confidence = round(confidence, 2);
@@ -734,6 +734,6 @@ function mountLiveCoach(app, deps = {}) {
 
 module.exports = mountLiveCoach;
 Object.assign(module.exports, {
-  mountLiveCoach, loadDrills, evalCondition, normalizeCv, inRange, judge, buildReport, maskName, verifySheet,
+  mountLiveCoach, loadDrills, evalCondition, normalizeCv, inRange, judge, buildReport, maskName, inspectSheet,
   CONFIDENCE_GATE, CV_ONLY_GATE, HEARTBEAT_MS, DISCONNECT_MS, FLUSH_MS, COACH_COOLDOWN_MS, DEFAULT_MAX_ACTIVE,
 });
