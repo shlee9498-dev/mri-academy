@@ -19,3 +19,5 @@
   X-Robots-Tag: noindex, nofollow
 /yubi-test*
   X-Robots-Tag: noindex, nofollow
+/live-coach*
+  X-Robots-Tag: noindex, nofollow
