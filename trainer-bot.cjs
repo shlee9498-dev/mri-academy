@@ -33,11 +33,14 @@ const COURSE_MIN = 180;                       // 직강 반 기본 길이(bookin
 
 // 명령은 칸이 없다 — 실행하면 본인만 보는 카드에서 클릭으로 고른다(오너 실사용 10/16 「너무 불편」 · 지휘 「타이핑 0」).
 //   한 줄 입력은 채널(TRAINER_BOOK_CHANNEL_ID)에만 남긴다.
+// default_member_permissions "32"(MANAGE_GUILD) — 트레이너 명령이라 수강생 `/` 자동완성에서 숨긴다(12/2 감사 B군).
+//   트레이너 역할에 그 권한이 없으면 서버 설정 → 연동 → 유비서 → 명령별 역할 허용으로 연다(오너 클릭). 본인 확인은 처리기의 staff 명부 그대로.
+const TRAINER_PERM = "32";
 const COMMANDS = [
-  { name: COMMAND_NAME, description: "수업을 클릭으로 잡아요 · 본인에게만 보여요", options: [] },
+  { name: COMMAND_NAME, default_member_permissions: TRAINER_PERM, description: "수업을 클릭으로 잡아요 · 본인에게만 보여요", options: [] },
   // 예약 한 건 바꾸기 · 취소(계약 §9.38) — 내 다가오는 예약에서 고른다
-  { name: "수업변경", description: "내 예약 한 건을 다른 시간으로 옮겨요 · 본인에게만 보여요", options: [] },
-  { name: "수업취소", description: "내 예약 한 건을 취소해요 · 본인에게만 보여요", options: [] },
+  { name: "수업변경", default_member_permissions: TRAINER_PERM, description: "내 예약 한 건을 다른 시간으로 옮겨요 · 본인에게만 보여요", options: [] },
+  { name: "수업취소", default_member_permissions: TRAINER_PERM, description: "내 예약 한 건을 취소해요 · 본인에게만 보여요", options: [] },
   paymentReceivedBot.COMMAND,
 ];
 const CHANGE_KIND = { 수업변경: "move", 수업취소: "cancel" };

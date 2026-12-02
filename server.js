@@ -38,6 +38,7 @@ const killraceCareer = require("./killrace-career.cjs");
 const killraceTiers = require("./killrace-tiers.cjs");       // 공개 티어 읽기(§1.29) — 서버 표 하나(killrace:tiers)를 그대로
 // 역할군 이벤트(18회 · 43시즌부터) — 신청 · 검증 · drand 추첨 · 지급 기록. 설계 docs/role-event-bot-design.md · DDL §85 · 시험 scripts/role-event.test.cjs
 const roleEvent = require("./role-event.cjs");
+const slashCommands = require("./slash-commands.cjs");   // 봇 슬래시 명령 목록(A 노출 · B 숨김 · C 미등록 · 12/2)
 // 방송용 경쟁전 현황(오너 방송 OBS 띠) — 읽기 전용 · 시험 scripts/ranked-live.test.cjs
 const rankedLive = require("./ranked-live.cjs");
 // 킬내기 주간 개인 리더보드(§1.18) — 1 ~ 10위 · 역할 묶음(1 / 2-4 / 5-10) · 순위 계산은 이 모듈 한 곳. 시험 scripts/killrace-leaderboard.test.cjs
@@ -1082,227 +1083,8 @@ if (process.env.DISCORD_TOKEN) {
   //   기본 한도 10 이면 부팅마다 MaxListenersExceededWarning 이 찍혀 진짜 경고를 가린다(10/28 부팅 로그).
   client.setMaxListeners(64);
 
-  // /수업등록 명령 정의 — GmI 서버(LESSON_GUILD_ID)에만 등록 (기존 명령과 길드 분리).
-  // /판수정정 — 오등록 판수 보정. 대상 수업을 직접 고르게 해서 정정분이 엉뚱한
-  // 정산 구간(7/20 이월/신규 경계)에 들어가는 걸 막는다.
-  const CORRECTION_CMD = {
-    name: "판수정정",
-    description: "[트레이너] 잘못 등록한 진행판수 정정 — 대상 수업을 골라 증감분을 기록",
-    options: [
-      { name: "학생", description: "학생 이름", type: 3, required: true },
-      { name: "정정판수", description: "증감분 (예: -5 = 5판 차감, 3 = 3판 추가)", type: 4, required: true, min_value: -100, max_value: 100 },
-      { name: "사유", description: "정정 사유 (예: 중복 등록 / 판수 오기입)", type: 3, required: true },
-    ],
-  };
-
-  const LESSON_CMD = {
-    name: "수업등록",
-    description: "[트레이너] 수업 진행 기록 — 구글시트에 자동 등록·회차 차감",
-    options: [
-      { name: "학생", description: "학생 이름(쉼표로 여러 명)", type: 3, required: true },
-      { name: "구분", description: "기록 구분 (기본 레슨)", type: 3, required: false, choices: [
-        { name: "레슨", value: "레슨" },
-        { name: "강의(직강)", value: "강의" },
-        { name: "진단상담", value: "진단상담" } ] },
-      // ⚠️ 순서가 곧 기본값이다 — 디스코드 슬래시 명령에는 choices 기본 선택 기능이 없어서,
-      //    목록 맨 위 항목이 사실상 기본으로 눌린다. 종전엔 그룹 2종이 위에 있고 「개인 1:1」이
-      //    맨 밑이라 1:1 수업이 참여형으로 찍히는 오등록이 났다(1판 차감 → 과소차감).
-      //    미선택 시 서버가 "개인"으로 폴백하는 것과 짝이다(아래 lessonKind).
-      { name: "유형", description: "레슨 유형(미선택 시 개인 1:1). 그룹은 반드시 직접 고를 것", type: 3, required: false, choices: [
-        { name: "개인 1:1 (기본)", value: "개인" },
-        { name: "그룹 관전형(최대 4명)", value: "관전형" },
-        { name: "그룹 참여형(최대 3명)", value: "참여형" } ] },
-      { name: "판수", description: "그룹 수업 진행 판수(기본 1, 여러 판 한 번에 등록)", type: 4, required: false, min_value: 1, max_value: 100 },
-      // 차감표에 있는 값만 고르게 한다(30분 폐기 · 최대 2시간). 자유 입력이던 시절엔 오타 한 번에 대량 차감이 났다.
-      // choices로 클라이언트를 막고, 서버에서도 LESSON_HOURS_TO_GAMES 조회로 한 번 더 막는다.
-      { name: "시간", description: "개인 1:1 수업 시간(그룹은 판수 칸 사용)", type: 10, required: false,
-        min_value: 1, max_value: 3,
-        choices: Object.keys(LESSON_HOURS_TO_GAMES).map(Number).sort((a, b) => a - b)
-          .map((h) => ({ name: `${LESSON_HOURS_LABEL(h)} (${LESSON_HOURS_TO_GAMES[h]}판)`, value: h })) },
-      { name: "메모", description: "메모(선택)", type: 3, required: false },
-      // 밀린 수업을 실제 날짜로 넣는 칸(오너 지시 2026-09-30). 비우면 오늘. 이번 달(월초 1주는 지난달 끝 포함)만 받는다.
-      { name: "날짜", description: "수업한 날(예: 9/12) — 지난 수업을 늦게 넣을 때만 · 비우면 오늘", type: 3, required: false },
-    ],
-  };
-  // Phase 1.4 — /승급 (오너 DM 전용): graduations 등록 → 지급율 래칫 자동 반영.
-  //   DM 슬래시커맨드는 integration_types/contexts 필요. (구 dm_permission은 snake_case라
-  //   discord.js가 무시 → DM에 안 뜸.) contexts=[1](BOT_DM만)이라 서버 채널엔 노출 X.
-  const SUNG_CMD = {
-    name: "승급",
-    description: "[오너] 학생 승급 등록 — 지급율 래칫 반영 (DM 전용)",
-    integrationTypes: [0],   // 0 = GUILD_INSTALL (봇이 서버에 설치됨)
-    contexts: [1],           // 컨텍스트: 0=Guild · 1=BotDM · 2=PrivateChannel → BOT_DM만
-    options: [
-      { name: "학생", description: "승급시킨 학생 이름", type: 3, required: true },
-      { name: "티어", description: "달성 티어", type: 3, required: true, choices: [
-        { name: "마스터(가중치1)", value: "마스터" },
-        { name: "서바이버(가중치3)", value: "서바이버" } ] },
-      { name: "트레이너", description: "담당 트레이너 이름(미지정=본인 매핑)", type: 3, required: false },
-      { name: "메모", description: "메모(선택)", type: 3, required: false },
-    ],
-  };
-  // /등록계 — GmI 클랜원 시즌 등록계(전적관리 ID) 등록. LESSON_GUILD(GmI)에 등록.
-  const REGISTRY_CMD = {
-    name: "등록계",
-    description: "[클랜원] 시즌 등록계 등록 — 본계정 1개만. PUBG 실존 확인 후 저장",
-    options: [
-      { name: "플랫폼", description: "PUBG 플랫폼", type: 3, required: true, choices: [
-        { name: "카카오", value: "kakao" },
-        { name: "스팀", value: "steam" } ] },
-      { name: "인게임닉", description: "PUBG 인게임 닉네임(등록계)", type: 3, required: true },
-      { name: "실명", description: "실명(선택, 미입력 시 디스코드 서버닉 사용)", type: 3, required: false },
-      { name: "시간대", description: "주 접속 시간대(선택 · 팀 매칭용)", type: 3, required: false, choices: [
-        { name: "🌆 저녁(19~21시)", value: "저녁" },
-        { name: "🌙 밤(21~24시)", value: "밤" },
-        { name: "🌃 새벽(24~03시)", value: "새벽" },
-        { name: "☀️ 낮/주간", value: "낮" },
-        { name: "🔀 유동적", value: "유동적" } ] },
-    ],
-  };
-  // /수강생등록 — [트레이너] 신규 수강생 명단 등록(students + 시트 레슨로그 행 생성).
-  //   결제는 이 명령에 넣지 않는다 — 오너가 입금 확인 후 별도 처리(명단 등록까지만).
-  //   존재 이유: 명부(시트) 행이 없으면 /수업등록이 notFound로 막힌다. 그 병목이 오너 1인에게 걸려 있었다.
-  const STUDENT_CMD = {
-    name: "수강생등록",
-    description: "[트레이너] 신규 수강생 명단 등록 — 등록해야 /수업등록이 동작합니다(결제는 오너가 별도)",
-    options: [
-      { name: "이름", description: "수강생 실명(시트 명부와 동일하게)", type: 3, required: true },
-      { name: "신청구분", description: "신청 구분", type: 3, required: true, choices: [
-        { name: "레슨", value: "레슨" },
-        { name: "직강", value: "직강" },
-        { name: "강의", value: "강의" } ] },
-      // 인게임닉 필수(오너 2026-09-25 · 닉네임 확보) — 모르면 자동완성의 「나중에 입력」 → 등록 뒤 담당에게 입력 요청 DM → /닉네임등록.
-      //   디스코드 규칙상 필수 옵션이 선택 옵션보다 앞에 와야 해서 디코닉을 플랫폼 뒤로 옮겼다.
-      { name: "인게임닉", description: "PUBG 인게임 닉 — 모르면 자동완성의 「나중에 입력」을 고르세요", type: 3, required: true, autocomplete: true },
-      // 플랫폼 필수 · 기본값 없음(오너 2026-09-25 후속) — 닉을 넣었으면 스팀/카카오 · 「모름」은 닉을 나중에 넣을 때만(명부 null · steam 으로 채우지 않는다).
-      { name: "플랫폼", description: "PUBG 플랫폼 — 닉을 「나중에 입력」하면 모름도 고를 수 있어요", type: 3, required: true, choices: [
-        { name: "스팀", value: "steam" },
-        { name: "카카오", value: "kakao" },
-        { name: "모름(닉 나중에 입력일 때만)", value: "unknown" } ] },
-      { name: "디코닉", description: "디스코드 닉(선택)", type: 3, required: false },
-      { name: "유입경로", description: "유입경로(예: 유튜브 / 지인소개 / 디스코드)", type: 3, required: false },
-      // 접수 양식의 나머지(성별·연락처·최고티어·플레이시간·교정희망)는 비고로 받는다. 생년월일은 받지 않는다(오너 §28 판정 2026-09-25).
-      { name: "비고", description: "그 외 접수 정보(최고티어·플레이시간·교정희망 등)", type: 3, required: false },
-    ],
-  };
-  // ── 수강생 계정 연결 3종 (오너 지시 2026-09-05 · 수강생앱 정본 v0.2.3 §7) ──
-  //   students.discord_id 가 명부 87명 전원 null(실측)이라 앱 /exchange(discord_id 정확일치 1건)가
-  //   전원에게 403 account_link_pending 을 낸다. 이름·닉네임 자동 매칭과 일괄 백필은 금지
-  //   (입금자명≠학생명 사례 다수) — 트레이너·오너가 한 명씩 명시적으로 잇는다.
-  //   수강생 옵션은 자동완성(미연결만 후보)이고 값은 students.id 다. 목록에서 고르지 않고 이름을
-  //   직접 치면 정확일치 1명일 때만 받는다(동명은 거부 → 목록에서 담당·#번호로 구분).
-  const LINK_CMD = {
-    name: "연결승인",
-    description: "[트레이너(내 담당만)·오너] 디스코드 계정 ↔ 수강생 명부 연결 — 앱 로그인이 열립니다",
-    options: [
-      { name: "대상", description: "연결할 디스코드 유저(수강생 본인 계정)", type: 6, required: true },
-      { name: "수강생", description: "수강생 — 미연결만 자동완성, 목록에서 고르세요", type: 3, required: true, autocomplete: true },
-    ],
-  };
-  const UNLINK_CMD = {
-    name: "연결해제",
-    description: "[오너] 수강생 계정 연결 해제 — 오연결 정정용(재연결은 /연결승인)",
-    options: [
-      { name: "수강생", description: "연결된 수강생 — 자동완성 목록에서 고르세요", type: 3, required: true, autocomplete: true },
-    ],
-  };
-  const LINK_STATUS_CMD = {
-    name: "연결현황",
-    description: "[트레이너·오너] 수강생 계정 연결 현황 — 연결 수 · 미연결 목록(담당별)",
-    options: [],
-  };
-  // /닉네임등록 — [트레이너·오너] 수강생 배그 닉네임 등록(오너 지시 2026-09-25 · 닉네임 확보).
-  //   /수강생등록 「나중에 입력」 뒤와 닉네임이 빈 기존 수강생을 채우는 경로. 권한은 연결 명령과 같은 staff 명부 기준이라
-  //   같은 묶음(LINK_CMDS)으로 같은 길드들에 등록한다. 트레이너 = 담당·최근 90일 수업 수강생의 빈 칸 채우기·플랫폼 정정 · 오너 = 교체까지.
-  const NICK_CMD = {
-    name: "닉네임등록",
-    description: "[트레이너·오너] 수강생 배그 닉네임 등록 — 명부에 비어 있는 닉네임을 채웁니다",
-    options: [
-      { name: "수강생", description: "수강생 — 자동완성에서 고르세요(닉네임 빈 수강생이 먼저)", type: 3, required: true, autocomplete: true },
-      { name: "닉네임", description: "배그 인게임 닉네임(영문·숫자·-·_)", type: 3, required: true },
-      { name: "플랫폼", description: "PUBG 플랫폼", type: 3, required: true, choices: [
-        { name: "스팀", value: "steam" },
-        { name: "카카오", value: "kakao" } ] },
-    ],
-  };
-  // /연결후보 — [트레이너·오너] 미연결 수강생 ↔ 서버 멤버 닉 유사도 후보표(오너 지시 2026-09-26).
-  //   ⚠️ **조회 전용이다.** 쓰기도 자동 확정도 없다 — 표만 보여 주고 연결은 사람이 /연결승인 으로 한다.
-  //   미리 연결해 둘 수 있는 사람을 찾는 용도라, 월요일 오픈처럼 한꺼번에 들어올 때 대기를 줄인다.
-  const LINK_CAND_CMD = {
-    name: "연결후보",
-    description: "[트레이너·오너] 미연결 수강생 ↔ 서버 멤버 닉 후보표 — 조회만, 연결은 안 함",
-    options: [
-      { name: "최소점수", description: "이름 일치도 하한(기본 0.45 · 높일수록 후보가 준다)",
-        type: 10, required: false, min_value: 0.3, max_value: 0.95 },
-    ],
-  };
-  const LINK_CMDS = [LINK_CMD, UNLINK_CMD, LINK_STATUS_CMD, NICK_CMD, LINK_CAND_CMD];
-  // /연결신청 — [수강생] 본인이 먼저 신청하고, 운영진은 승인 카드 버튼만 누른다(§24 · 오너 지시 2026-09-08).
-  //   ⚠️ 자동 매칭이 아니다 — 이름 유사도는 후보 3명을 카드에 제시할 뿐이고, discord_id 를 쓰는 건
-  //   사람이 버튼을 누른 순간뿐이다. 신청자가 남의 이름을 대도 승인자가 걸러 낸다.
-  //
-  //   글로벌 등록 + contexts=[0,1] (길드·봇DM 모두). 길드 밖 실행에서 셋이 각각 이렇게 된다:
-  //     · staff 권한  — linkActor() 는 itx.user.id 로 staff 테이블만 본다(itx.member·길드역할 미참조).
-  //                     DM 에서 itx.member 는 null 이지만 itx.user 는 항상 있어 **그대로 동작**한다.
-  //     · 채널 잠금   — LESSON_CHANNEL_ID 가드는 DM 의 channelId 와 절대 일치하지 않아 **100% 거부**된다.
-  //                     그래서 여기엔 걸지 않는다. 남용은 §24 pending 부분 유니크(계정당 1건)로 막는다.
-  //     · 대상 지정   — 신청자 = 본인이라 USER 옵션(type 6)이 필요 없다. /연결승인 이 DM 에서 못 쓰이는
-  //                     이유가 그 옵션이고, 그래서 **승인이 버튼**이어야 한다(DM 카드에서도 처리 가능).
-  const LINKREQ_CMD = {
-    name: "연결신청",
-    description: "[수강생] 앱 로그인 계정 연결 신청 — 운영진이 확인하면 연결돼요",
-    integrationTypes: [0],
-    contexts: [0, 1],   // 0=Guild · 1=BotDM → 어느 서버에서도, DM 에서도
-    options: [
-      { name: "이름", description: "수강 등록할 때 쓴 이름 — 닉네임 말고 실명이에요", type: 3, required: true },
-    ],
-  };
-  // /결제신청 — [트레이너] 수강생 결제(입금) 신고 → payment_requests(pending) → 오너 DM 승인.
-  //   (PR-3a) BOT_PAYREQ=1일 때만 등록. 승인돼도 payments 본표에는 넣지 않는다 —
-  //   시트가 정본인 병행 단계에서 payout_rate(NOT NULL) 산정은 정산 소관이라 봇이 추정하면
-  //   그 값이 눌러앉는다. 승인 레코드(§18)가 영구 기록이고 본표 편입은 시드·백필 대사가 한다.
-  //   ▶ 2026-09-17(관제탑 지시 A): 본표 편입은 DB 트리거 §18d(payreq_apply)가 승인 전이 시 같은 트랜잭션에서
-  //     한다 — 판수·상담·세트(v1.1 · 정가표 분해) 자동, 강의·기타 수동. 봇은 결과(payment_id)를 카드에 보이고, 명부 미연결이면
-  //     승인 자체를 막는다. 미반영은 일일 크론(runPayreqUnreflected)이 알린다.
-  const PAYREQ_CMD = {
-    name: "결제신청",
-    description: "[트레이너] 수강생 결제(입금) 신고 — 오너 승인 후 원장 반영",
-    options: [
-      { name: "학생", description: "수강생 이름(명부 표기와 동일하게)", type: 3, required: true },
-      { name: "금액", description: "입금액(원)", type: 4, required: true, min_value: 1000, max_value: 5000000 },
-      { name: "구분", description: "결제 구분", type: 3, required: true, choices: [
-        { name: "판수(레슨)", value: "판수" },
-        { name: "강의", value: "강의" },
-        { name: "상담", value: "상담" },
-        { name: "기타", value: "기타" } ] },
-      // §28 신고 닉네임(필수 · 오너 「§28 판정 그대로」 2026-09-25) — 승인 카드가 명부 닉과 대조한다. 명부가 비어 있으면 승인 뒤 오너 버튼으로만 채운다.
-      { name: "배그닉네임", description: "수강생 배그 인게임 닉네임(명부에 있으면 자동완성)", type: 3, required: true, autocomplete: true },
-      // 플랫폼 필수 · 기본값 없음(오너 2026-09-25 후속) — 이 플랫폼에서 PUBG 실존 조회 1회 · 결과(계정 id)는 §28b 컬럼이 있을 때 신청에 싣는다.
-      { name: "플랫폼", description: "배그닉네임의 PUBG 플랫폼", type: 3, required: true, choices: [
-        { name: "스팀", value: "steam" },
-        { name: "카카오", value: "kakao" } ] },
-      { name: "판수", description: "판수 패키지면 총 판수(예: 33 · 99)", type: 4, required: false, min_value: 1, max_value: 200 },
-      { name: "입금일", description: "입금일 YYYY-MM-DD(미입력=오늘)", type: 3, required: false },
-      // 채널: 미입력이면 transfer(계좌이체) — 기존 신고가 전부 계좌이체였던 관행을 기본값으로 둔다.
-      //   값 집합은 config/fees.cjs의 PAY_CHANNELS = payments.pay_channel CHECK와 동일.
-      { name: "채널", description: "결제 채널(미입력=계좌이체)", type: 3, required: false, choices: [
-        { name: "계좌이체", value: "transfer" },
-        { name: "그로블(수수료 4.84%)", value: "groble" },
-        { name: "숨고", value: "soomgo" },
-        { name: "기타", value: "etc" } ] },
-      { name: "메모", description: "메모(선택 · 예: 구가 적용 / 43판=33+10)", type: 3, required: false },
-    ],
-  };
-  // /등록계현황 — [오너] 시즌 등록 현황·미등록자·중복 감지 (DM 전용, /승급과 동일 방식)
-  const REGISTRY_STATUS_CMD = {
-    name: "등록계현황",
-    description: "[오너] 시즌 등록계 현황·미등록자·중복 감지 (DM 전용)",
-    integrationTypes: [0],
-    contexts: [1],
-    options: [
-      { name: "시즌", description: "PUBG 시즌 번호(미지정=현재)", type: 4, required: false, min_value: 1, max_value: 99 },
-    ],
-  };
+  // 슬래시 명령 정의 · 길드별 목록 · 권한 숨김 · C군 미등록은 slash-commands.cjs 한 벌이다(12/2 감사 1단계).
+  //   여기서는 그 목록을 set/create 만 한다. 처리기(interactionCreate)는 이 파일에 그대로 있다.
   // 봇 초대 URL(bot + applications.commands). client_id는 로그인 후 확정.
   const lessonInviteUrl = () => client.application
     ? `https://discord.com/oauth2/authorize?client_id=${client.application.id}&scope=bot%20applications.commands&permissions=3072`
@@ -1318,7 +1100,7 @@ if (process.env.DISCORD_TOKEN) {
       // set() 은 이 길드 명령을 통째로 바꾼다 — 여기 없는 명령은 사라진다. 로그를 배열에서 뽑아 누락을 부팅 로그로 확인한다.
       // GmI = 클랜 전용(§9.69.4 · 총무 11/12 「GmI 쪽 버튼만 떼」): /등록계(클랜 등록계 · PWS 출전 자격) + 킬내기만.
       // 수업 · 결제 · 연결 · 수강생 명령은 메인 길드(MRI ACADEMY)에만 있다 — 이 set() 이 GmI 에 남아 있던 옛 등록을 지운다.
-      const list = [REGISTRY_CMD, ...killrace.COMMANDS, ...killracePoster.COMMANDS];
+      const list = slashCommands.gmiGuildCommands();
       await client.application.commands.set(list, guildId);
       console.log(`${list.map((c) => "/" + c.name).join("·")} registered to LESSON_GUILD_ID(${guildId} · 클랜 전용) [${ctx}]`);
     } catch (e) { console.error("lesson_guild_register_failed", ctx, e?.message); }
@@ -1333,7 +1115,7 @@ if (process.env.DISCORD_TOKEN) {
       if (onlyGuild && g !== onlyGuild) continue;
       if (!client.guilds.cache.has(g)) { console.warn(`⚠️ 봇이 LINK_GUILD_IDS(${g}) 길드에 없음 [${ctx}] → 초대 후 자동 등록됩니다.`); continue; }
       try {
-        await client.application.commands.set(LINK_CMDS, g);
+        await client.application.commands.set(slashCommands.linkGuildCommands(), g);
         console.log(`/연결승인·/연결해제·/연결현황·/닉네임등록 registered to LINK_GUILD_IDS(${g}) [${ctx}]`);
       } catch (e) { console.error("link_guild_register_failed", g, ctx, e?.message); }
     }
@@ -1395,72 +1177,16 @@ if (process.env.DISCORD_TOKEN) {
     try { const g = process.env.GUILD_ID ? await client.guilds.fetch(process.env.GUILD_ID) : client.guilds.cache.first(); if (g) await ensureLifecycleRoles(g); } catch (e) { console.error("ensure_roles_failed", e?.message); }
     // /전적등록 슬래시 명령 등록 (길드 한정 · 봇에 applications.commands 스코프 필요)
     try {
-      const opt = (n, d) => ({ name: n, description: d, type: 3, required: false });
-      const cmds = [
-        {
-          name: "전적등록",
-          description: "PUBG 인게임 닉 등록 — 등록 시점 전적이 '시작점'으로 기록됩니다",
-          options: [opt("스팀", "스팀(스배) 인게임 닉"), opt("카카오", "카카오(카배) 인게임 닉")],
-        },
-        {
-          name: "수료처리",
-          description: "[운영진] 수강생 수료 시점 전적 기록 + 성장폭 계산",
-          options: [{ name: "대상", description: "수료한 수강생", type: 6, required: true }],
-        },
-        {
-          name: "전적요청",
-          description: "[운영진] 특정 역할의 미등록 멤버에게 전적등록 안내 DM 발송",
-          options: [
-            { name: "역할", description: "대상 역할(레슨생/수강생 등)", type: 8, required: true },
-            opt("메시지", "추가 안내 문구(선택)"),
-          ],
-        },
-        {
-          name: "반배정",
-          description: "[운영진] 수강생 과정/반/담당 배정 (활성화)",
-          options: [
-            { name: "대상", description: "대상 수강생", type: 6, required: true },
-            { name: "과정", description: "과정", type: 3, required: true, choices: [
-              { name: "수강생(강의)", value: "수강생" }, { name: "레슨생", value: "레슨생" }, { name: "상담", value: "상담" } ] },
-            { name: "반", description: "강의 반 (수강생만)", type: 3, required: false, choices: [
-              { name: "초급", value: "초급" }, { name: "중급", value: "중급" }, { name: "심화", value: "심화" } ] },
-            { name: "담당", description: "담당 트레이너", type: 3, required: false, choices: [
-              { name: "무리", value: "무리" }, { name: "현태", value: "현태" }, { name: "준구", value: "준구" } ] },
-          ],
-        },
-        {
-          name: "수강종료",
-          description: "[운영진] 보류/졸업 — 활성 역할 전부 정리 (졸업은 전적 스냅샷까지)",
-          options: [
-            { name: "대상", description: "대상", type: 6, required: true },
-            { name: "사유", description: "보류 또는 졸업", type: 3, required: true, choices: [
-              { name: "보류", value: "보류" }, { name: "졸업", value: "졸업" } ] },
-          ],
-        },
-        { name: "정합성점검", description: "[운영진] 역할-상태 불일치 자동 점검", options: [] },
-        { name: "참석취합", description: "[운영진] G드컵 참석 확인 버튼을 이 채널에 게시", options: [opt("안내", "상단에 표시할 안내 문구(선택)")] },
-        { name: "참석현황", description: "[운영진] 참석/불참 집계 + 미응답자 명단", options: [{ name: "역할", description: "미응답자를 점검할 역할(선택)", type: 8, required: false }] },
-        { name: "성장등록버튼", description: "[운영진] 수강생 성장(전적) 등록 버튼을 이 채널에 게시", options: [] },
-        { name: "성장재계산", description: "[운영진] 등록된 모든 수강생 성장 데이터 재계산(TPP/시즌 보정·현재시즌 갱신)", options: [] },
-        // 오너 요청 2026-09-24 ③ — 레슨 피드백 서버 채널 실측(읽기만). 결과는 에페메럴 요약 + 서버 로그 [fbscan].
-        { name: "피드백채널현황", description: "[오너] 레슨 피드백 서버 채널 실측 — 읽기 가능/전체 · 메시지·첨부 수 · 권한 막힌 채널 (읽기만)", options: [] },
-      ];
-      // 기존 명령은 GUILD_ID(피드백/운영 서버)에 그대로 유지 — 피드백 워크플로우 무파손.
-      // 수업등록을 별도 길드(LESSON_GUILD_ID=GmI)로 분리. 단 두 값이 같거나 LESSON 미설정이면
-      // 안전 폴백으로 GUILD_ID에 함께 등록(별도 set()이 서로의 명령을 덮어쓰는 사고 방지).
+      // 메인 길드 목록 — slash-commands.cjs mainGuildCommands(env). 길드 분리 규칙은 그대로다:
+      //   기존 명령은 GUILD_ID(피드백/운영 서버)에 두고, 수업 계열은 LESSON_GUILD_ID 가 GUILD_ID 와 다를 때만 /수강생등록 까지
+      //   (두 값이 같거나 LESSON 미설정이면 폴백으로 /수업등록 만 — 별도 set() 이 서로의 명령을 덮어쓰는 사고 방지).
+      //   계정 연결 묶음은 메인 길드에도 둔다(오너 정정 2026-09-06 · 유저 옵션은 그 길드 멤버만 고를 수 있다).
+      //   /역할군신청(회원) 은 목록 맨 뒤 — 설계 §2. 트레이너 운영 채널은 MRI ACADEMY 서버다(총무 11/12 · 오너 「클랜 관련만 GmI」).
+      //   12/2 감사 1단계 — /판수정정 · /결제신청 · /참석취합 · /참석현황 · /피드백채널현황 은 더 올리지 않는다(처리기는 아래 그대로).
       const lessonGuild = process.env.LESSON_GUILD_ID;
       const splitLesson = lessonGuild && lessonGuild !== process.env.GUILD_ID;
-      // 계정 연결 3종은 **메인 길드에도** 둔다(오너 정정 2026-09-06). 수강생은 MRI ACADEMY 서버에
-      // 있고 GmI(LESSON_GUILD_ID)에는 없어서, GmI에서 /연결승인을 열면 유저 옵션에 수강생이 안 뜬다
-      // (유저 옵션은 그 길드 멤버만 고를 수 있다). 권한은 길드가 아니라 staff 명부 기준이라
-      // 어느 길드에서 실행해도 같은 규칙이 돈다.
-      // /역할군신청(회원) 은 MRI ACADEMY 서버(GUILD_ID) 목록 맨 뒤 — 설계 §2
-      // 트레이너 운영 채널이 MRI ACADEMY 서버로 옮겨왔다(총무 11/12 · 오너 「클랜 관련만 GmI」). 수업 계열 4종
-      // (/수업등록 · /판수정정 · /수강생등록 · /결제신청)을 메인 길드에도 둔다. GmI 목록(registerLessonCmd)은
-      // 그대로 — 킬내기 · /등록계가 거기 남고, LESSON_CHANNEL_ID 를 MRI #수업등록으로 바꾸기 전까지 옛 채널도 돈다.
-      const payreqMain = process.env.BOT_PAYREQ === "1" ? [PAYREQ_CMD] : [];
-      const lessonMain = splitLesson ? [LESSON_CMD, CORRECTION_CMD, STUDENT_CMD, ...payreqMain] : [LESSON_CMD, CORRECTION_CMD];
-      const mainCmds = [...cmds, ...lessonMain, ...LINK_CMDS, roleEvent.APPLY_CMD, appGuideMod.COMMAND];   // /앱길잡이 = 오너 조회(§9.75)
+      // /앱길잡이 = 오너 조회(§9.75) — 12/2 정리(#750)의 B군 규칙대로 오너 전용 숨김
+      const mainCmds = [...slashCommands.mainGuildCommands(process.env), slashCommands.ownerOnly(appGuideMod.COMMAND)];
       if (process.env.GUILD_ID) await client.application.commands.set(mainCmds, process.env.GUILD_ID);
       else await client.application.commands.set(mainCmds);
       console.log(`slash commands registered (main guild ${process.env.GUILD_ID || "global"}):`, mainCmds.map((c) => c.name).join(", "));
@@ -1468,15 +1194,16 @@ if (process.env.DISCORD_TOKEN) {
       if (splitLesson) await registerLessonCmd(lessonGuild, "ready");
       await registerLinkExtraGuilds("ready");
       // Phase 1.4 — /승급 글로벌 등록(DM 사용 위함). create=이름 기준 upsert, 기존 명령 미삭제.
-      try { await client.application.commands.create(SUNG_CMD); console.log("/승급 registered (global · DM 전용)"); }
+      try { await client.application.commands.create(slashCommands.SUNG_CMD); console.log("/승급 registered (global · DM 전용)"); }
       catch (e) { console.error("sung_register_failed", e?.message); }
       // /등록계현황 글로벌 등록(DM 전용, owner)
-      try { await client.application.commands.create(REGISTRY_STATUS_CMD); console.log("/등록계현황 registered (global · DM 전용)"); }
+      try { await client.application.commands.create(slashCommands.REGISTRY_STATUS_CMD); console.log("/등록계현황 registered (global · DM 전용)"); }
       catch (e) { console.error("registry_status_register_failed", e?.message); }
-      // /연결신청 글로벌 등록 — 수강생이 MRI·GmI·봇DM 어디서든 신청할 수 있어야 한다.
+      // /연결신청 글로벌 등록 — 봇 DM 에서도 신청할 수 있어야 한다. 서버 쪽은 위 메인 길드 · LINK_GUILD_IDS 목록에 길드 명령으로 들어 있다
+      //   (12/2 — 종전 글로벌 contexts:[0,1] 은 GmI 클랜 서버에도 떠서 DM 전용으로 좁혔다. create 는 이름 기준 upsert 라 옛 설정을 덮어쓴다).
       // 글로벌 목록은 길드 목록과 별개라 위의 commands.set(list, guildId) 이 지우지 않는다.
       // ⚠️ 전파에 최대 1시간 — 배포 직후 안 보이는 건 정상이다.
-      try { await client.application.commands.create(LINKREQ_CMD); console.log("/연결신청 registered (global · 길드+DM)"); }
+      try { await client.application.commands.create(slashCommands.LINKREQ_DM_CMD); console.log("/연결신청 registered (global · DM 전용 · 서버는 길드 명령)"); }
       catch (e) { console.error("linkreq_register_failed", e?.message); }
       // /역할군(오너 · 회차생성·현황·검증·판정·추첨·지급·수동등록) 글로벌 등록(DM 전용 · /승급 과 같은 방식)
       try { await client.application.commands.create(roleEvent.ADMIN_CMD); console.log("/역할군 registered (global · DM 전용)"); }
