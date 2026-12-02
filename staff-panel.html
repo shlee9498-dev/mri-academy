@@ -215,6 +215,7 @@ async function reload(){
     + '<div id="pane-sched" class="tabpane"><div id="schedwrap"></div></div>'
     + (isOwner
       ? '<div id="pane-gdcup" class="tabpane"><div id="gdcupwrap"></div></div>'
+        + '<div id="pane-killrace" class="tabpane"><div id="krwrap"></div></div>'
         + '<div id="pane-gdpay" class="tabpane"><div id="gdpaywrap"></div></div>'
         + '<div id="pane-pay" class="tabpane"></div>'
         + '<div id="pane-salary" class="tabpane"></div>'
@@ -225,7 +226,7 @@ async function reload(){
   document.getElementById("opswrap").innerHTML = opsLinks(isOwner);
   // reload()는 쓰기 후에도 불린다 — 현재 탭은 유지하고, 지연 로드는 다시 밟아 재조회한다.
   for (const k of Object.keys(TAB_LOADED)) delete TAB_LOADED[k];
-  if(!isOwner && ["gdcup","gdpay","pay","salary","tools"].includes(PANEL_TAB)) PANEL_TAB = "stu";
+  if(!isOwner && ["gdcup","killrace","gdpay","pay","salary","tools"].includes(PANEL_TAB)) PANEL_TAB = "stu";
   setTab(PANEL_TAB);
 }
 
@@ -237,7 +238,7 @@ function panelTabs(isOwner){
   const t=(k,l)=>`<button type="button" class="ptab${PANEL_TAB===k?" on":""}" data-tab="${k}" role="tab" aria-selected="${PANEL_TAB===k}" onclick="setTab('${k}')">${l}</button>`;
   return `<nav class="ptabs" role="tablist" aria-label="패널 영역">`
     + t("stu","수강생") + t("sched","일정")
-    + (isOwner ? t("gdcup","G드컵")+t("gdpay","💸 입금")+t("pay","정산")+t("salary","급여")+t("tools","도구") : t("links","바로가기"))
+    + (isOwner ? t("gdcup","G드컵")+t("killrace","킬내기")+t("gdpay","💸 입금")+t("pay","정산")+t("salary","급여")+t("tools","도구") : t("links","바로가기"))
     + `</nav>`;
 }
 function setTab(k){
@@ -248,6 +249,7 @@ function setTab(k){
     TAB_LOADED[k] = true;
     if(k==="sched") loadSchedule();
     if(k==="gdcup") loadGdcup();
+    if(k==="killrace") loadKillracePreset();
     if(k==="gdpay") loadGdPay();
     if(k==="tools"){ loadGConsents(); loadStats(); loadDist(); }
   }
@@ -491,6 +493,229 @@ async function downloadKillraceCsv(){
     document.body.appendChild(a); a.click();
     setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }catch(e){ alert("CSV 내려받기 실패: "+e.message+"\n(오너 계정만 가능해요)"); }
+}
+
+// ── 킬내기 무료 일겜 1클릭 프리셋 (Phase 0A · owner 전용 · /api/killrace/preset/free) ──
+let KR_PRESET = null;
+let KR_BUSY = false;
+function krKstInput(ms){
+  if(!Number.isFinite(Number(ms))) return "";
+  const d = new Date(Number(ms) + 9 * 3600000);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth()+1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+function krKstText(ms){
+  if(!Number.isFinite(Number(ms))) return "—";
+  return krKstInput(ms).replace("T", " ") + " KST";
+}
+function krInputToIso(val){
+  const s = String(val || "").trim();
+  if(!s) return "";
+  const ms = Date.parse(s.length === 16 ? s + ":00+09:00" : s);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : "";
+}
+function krErrText(j, status){
+  const code = j && j.error && typeof j.error === "object" ? j.error.code : (j && j.error) || ("HTTP " + status);
+  const map = {
+    unauthorized: "권한이 없어요",
+    db_disabled: "DB 연결이 꺼져 있어요",
+    need_by: "진행자 이름을 입력해 주세요",
+    bad_name: "회차 이름은 1~40자로 입력해 주세요",
+    bad_time: "시작·종료 시각을 확인해 주세요",
+    bad_window: "종료는 시작 뒤 6시간 안이어야 해요",
+    bad_close_at: "신청 마감 시각을 확인해 주세요",
+    bad_round: "신청 줄은 r10 형식으로 입력해 주세요",
+    bad_mode: "판 모드를 확인해 주세요",
+    boost_by_seq: "버닝은 5·7번째 판 순번 방식 고정이에요",
+  };
+  return map[code] || String(code);
+}
+async function loadKillracePreset(){
+  const w = document.getElementById("krwrap"); if(!w) return;
+  w.innerHTML = `<section class="ops"><h2 class="ops-h">무료 일겜 킬내기 1클릭 프리셋</h2><div class="empty">불러오는 중…</div></section>`;
+  try{
+    const r = await fetch(API + "/api/killrace/preset/free", { headers: authH() });
+    const j = await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(krErrText(j, r.status));
+    KR_PRESET = j;
+    renderKillracePreset();
+  }catch(e){
+    w.innerHTML = `<section class="ops"><h2 class="ops-h">무료 일겜 킬내기 1클릭 프리셋</h2><div class="empty">불러오지 못했어요 (${esc(e.message)})</div></section>`;
+  }
+}
+function krCollectDraft(){
+  const g = (id) => { const el = document.getElementById(id); return el ? el.value : ""; };
+  const name = g("kr_name").trim();
+  const start = krInputToIso(g("kr_start"));
+  const end = krInputToIso(g("kr_end"));
+  const closeAt = krInputToIso(g("kr_close"));
+  const round = g("kr_round").trim();
+  const mode = g("kr_mode") || null;
+  return { name, start, end, closeAt, round, mode };
+}
+function krUpdatePreview(){
+  const pre = document.getElementById("kr_preview"); if(!pre || !KR_PRESET) return;
+  const d = krCollectDraft();
+  const p = KR_PRESET.preset || {};
+  const m = /(\d+)\s*회/.exec(d.name);
+  const label = m ? (m[1] + "회") : (d.name.slice(0, 20) || "무료 일겜");
+  const out = {
+    eventConfig: {
+      preset: p.id || "free_normal",
+      entryFee: 0,
+      fee: { external: 0 },
+      teamSize: p.teamSize || 4,
+      boostMode: p.boostMode || "seq",
+      boostSeqs: p.boostSeqs || [5, 7],
+      boostMul: p.boostMul || 1.5,
+      lateRevive: p.lateRevive || "penalty",
+      revivePhase: p.revivePhase || 4,
+      ...(d.mode ? { mode: d.mode } : {}),
+    },
+    applycfg: {
+      preset: p.id || "free_normal",
+      round: d.round || (KR_PRESET.defaults && KR_PRESET.defaults.round) || "r10",
+      label,
+      closeAt: d.closeAt || (KR_PRESET.defaults && KR_PRESET.defaults.closeAtIso) || "",
+      endAt: d.end || (KR_PRESET.defaults && KR_PRESET.defaults.endIso) || "",
+      needAccount: false,
+      entryFee: 0,
+      fee: { external: 0 },
+      deposit: { external: 0 },
+      mode: d.mode,
+    },
+  };
+  pre.textContent = JSON.stringify(out, null, 2);
+}
+function renderKillracePreset(){
+  const w = document.getElementById("krwrap"); if(!w || !KR_PRESET) return;
+  const p = KR_PRESET.preset || {};
+  const d = KR_PRESET.defaults || {};
+  const cur = KR_PRESET.current || {};
+  const ev = cur.event;
+  const evCfg = cur.eventConfig || {};
+  const ac = cur.applyCfg || {};
+  const poster = cur.poster || {};
+  const seqsTxt = Array.isArray(p.boostSeqs) ? p.boostSeqs.join("·") : "5·7";
+  const curFee = ac.fee && Number.isInteger(ac.fee.external) ? ac.fee.external : (Number.isInteger(ac.entryFee) ? ac.entryFee : 10000);
+  w.innerHTML = `
+  <section class="ops">
+    <h2 class="ops-h">무료 일겜 킬내기 1클릭 프리셋</h2>
+    <div class="card">
+      <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px">
+        <span class="pill">참가비 <b>0원</b></span>
+        <span class="pill">계좌 입력 <b>없음</b></span>
+        <span class="pill">팀 인원 <b>${esc(p.teamSize || 4)}인</b></span>
+        <span class="pill">버닝 <b>${esc(seqsTxt)}번째 판 ×${esc(p.boostMul || 1.5)}</b></span>
+        <span class="pill">늦은 부활 <b>${esc(p.revivePhase || 4)}페이즈 감점</b></span>
+        <span class="pill"><b>applycfg</b> 자동 생성</span>
+      </div>
+      <div class="formrow" style="margin-bottom:10px">
+        <label class="fl" style="flex:1;min-width:190px">회차 이름<input id="kr_name" type="text" maxlength="40" value="${esc(d.name || "")}" oninput="krUpdatePreview()"></label>
+        <label class="fl">신청 줄<input id="kr_round" class="w-s" maxlength="4" value="${esc(d.round || "r10")}" placeholder="r10" oninput="krUpdatePreview()"></label>
+        <label class="fl">판 모드<select id="kr_mode" onchange="krUpdatePreview()">
+          <option value="">기본(제한 없음)</option>
+          <option value="low">저티어 판(low)</option>
+          <option value="high">고티어 판(high)</option>
+        </select></label>
+      </div>
+      <div class="formrow" style="margin-bottom:12px">
+        <label class="fl">경기 시작(KST)<input id="kr_start" type="datetime-local" value="${esc(krKstInput(d.start))}" oninput="krUpdatePreview()"></label>
+        <label class="fl">경기 종료(KST)<input id="kr_end" type="datetime-local" value="${esc(krKstInput(d.end))}" oninput="krUpdatePreview()"></label>
+        <label class="fl">신청 마감(KST)<input id="kr_close" type="datetime-local" value="${esc(krKstInput(d.closeAt))}" oninput="krUpdatePreview()"></label>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="btn gold" id="kr_btn_create" onclick="applyFreeKillracePreset(false, false)">무료 일겜 킬내기 1클릭 생성</button>
+        <button type="button" class="btn" id="kr_btn_applycfg" onclick="applyFreeKillracePreset(true, false)">신청 설정(applycfg)만 적용</button>
+        <button type="button" class="btn ghost sm" onclick="loadKillracePreset()">새로고침</button>
+      </div>
+      <div class="hint">기본 21:00~23:00 경기와 20:30 마감으로 채워져 바로 누를 수 있어요</div>
+      <details style="margin-top:11px">
+        <summary style="cursor:pointer;font-size:12px;color:var(--ink-faint)">생성될 eventConfig · applycfg 미리보기</summary>
+        <pre id="kr_preview" style="margin-top:8px;padding:11px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:11.5px;color:var(--ink-dim);overflow-x:auto"></pre>
+      </details>
+    </div>
+
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:12px">
+      <div class="card">
+        <div class="muted" style="margin-bottom:6px">현재 회차</div>
+        ${ev ? `<div style="font-weight:800;font-size:15px">#${ev.id} ${esc(ev.name)} ${ev.open ? '<span class="badge ok">진행중</span>' : '<span class="badge sug">마감</span>'}</div>
+          <div class="muted" style="margin-top:6px">${esc(krKstText(ev.start))} ~ ${esc(krKstText(ev.end))}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+            <span class="pill">teamSize <b>${esc(evCfg.teamSize || 4)}</b></span>
+            <span class="pill">boost <b>${esc(evCfg.boostMode || "seq")} ${esc(Array.isArray(evCfg.boostSeqs) ? evCfg.boostSeqs.join(",") : "")} ×${esc(evCfg.boostMul || 1.5)}</b></span>
+            <span class="pill">lateRevive <b>${esc(evCfg.lateRevive || "penalty")}</b></span>
+          </div>` : `<div class="muted">등록된 회차가 없어요</div>`}
+      </div>
+      <div class="card">
+        <div class="muted" style="margin-bottom:6px">현재 신청 설정 (killrace:applycfg)</div>
+        <div style="font-weight:800;font-size:15px">${esc(ac.label || "—")} <span class="sid">${esc(ac.round || "—")}</span> ${cur.applyCfgExists ? '<span class="badge ok">적용됨</span>' : '<span class="badge sug">기본값</span>'}</div>
+        <div class="muted" style="margin-top:6px">마감 ${esc(krKstText(ac.closeAt))}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+          <span class="pill">참가비 <b>${won(curFee)}원</b></span>
+          <span class="pill">계좌 <b>${ac.needAccount ? "받음" : "안 받음"}</b></span>
+          <span class="pill">포스터 자동 게시 <b>${poster.on ? "켜짐" : "꺼짐"}</b></span>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <a class="btn sm" href="https://shlee9498-dev.github.io/gmi-clancup/killnaegi-board.html?host=1" target="_blank" rel="noopener">점수판 진행자 화면 ↗</a>
+      <a class="btn sm" href="https://shlee9498-dev.github.io/gmi-clancup/killnaegi-app.html" target="_blank" rel="noopener">킬내기 앱 열기 ↗</a>
+      <button type="button" class="btn sm" onclick="downloadKillraceCsv()">기존 계좌 CSV 내려받기</button>
+    </div>
+  </section>`;
+  krUpdatePreview();
+}
+async function applyFreeKillracePreset(applyOnly, confirmOpen){
+  if(KR_BUSY) return;
+  KR_BUSY = true;
+  const b1 = document.getElementById("kr_btn_create");
+  const b2 = document.getElementById("kr_btn_applycfg");
+  if(b1) b1.disabled = true;
+  if(b2) b2.disabled = true;
+  try{
+    const draft = krCollectDraft();
+    const payload = {
+      name: draft.name,
+      start: draft.start,
+      end: draft.end,
+      closeAt: draft.closeAt,
+      round: draft.round,
+      mode: draft.mode,
+      applyOnly: !!applyOnly,
+      confirm: !!confirmOpen,
+    };
+    const r = await fetch(API + "/api/killrace/preset/free", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authH() },
+      body: JSON.stringify(payload),
+    });
+    const j = await r.json().catch(()=>({}));
+    if(r.status === 409 && j.error && j.error.code === "event_open"){
+      const cur = j.current || {};
+      KR_BUSY = false;
+      if(b1) b1.disabled = false;
+      if(b2) b2.disabled = false;
+      if(confirm(`현재 회차(#${cur.id} ${cur.name || ""})가 아직 집계 중이에요.\n새 무료 일겜 회차를 지금 바로 만들까요?`)){
+        return applyFreeKillracePreset(false, true);
+      }
+      return;
+    }
+    if(!r.ok) throw new Error(krErrText(j, r.status));
+    if(applyOnly){
+      toast(`신청 설정 적용됨 (${j.applyCfg ? j.applyCfg.round : ""})`);
+    } else {
+      toast(`무료 일겜 킬내기 생성 완료 (#${j.event.id} · ${j.applyCfg ? j.applyCfg.round : ""})`);
+    }
+    await loadKillracePreset();
+  }catch(e){
+    toast(e.message || "오류", true);
+  }finally{
+    KR_BUSY = false;
+    if(b1) b1.disabled = false;
+    if(b2) b2.disabled = false;
+  }
 }
 
 // ── 🧾 보호자 동의서 (§33 · owner 전용) ─────────────────────────────
