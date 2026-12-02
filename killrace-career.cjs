@@ -7,6 +7,7 @@
 // 10판 미만은 sample "low"(표본 부족) — §1.3 팀장 추천이 이 표시를 본다.
 const crypto = require("crypto");
 const { humanRows } = require("./killrace-detail.cjs");   // §1.24 봇 킬 · 딜 빼기(2회부터 소급 · 저장된 bot_kills · bot_dmg 칸)
+const killraceTier = require("./killrace-tier.cjs");      // Phase 1A 7단계 티어 사다리 & 승급 감지 연동
 
 const MIN_GAMES = 10;
 const PAGE = 1000;                    // PostgREST 한 번에 1000줄 — 넘으면 offset 으로 이어 읽는다
@@ -169,4 +170,13 @@ function createCareer(deps) {
   return { mount, get, career };
 }
 
-module.exports = { createCareer, buildCareer, keyMaker, reviveOut, mergeRootOf, statsExcludeOf, STATS_EXCLUDE_KEY, _test: { eventsParam, keyMaker, MIN_GAMES, PAGE } };   // keyMaker · reviveOut = 리더보드(§1.18)가 같은 키 · 같은 인정 판 규칙을 쓴다
+// 커리어 목록에 7단계 티어 사다리(AR + tier) 부착 — 기존 buildCareer 모양은 유지하고 확장 소비처만 이 함수를 부른다
+function enrichCareerWithTiers(players, opts) {
+  return killraceTier.assignTiers(players, opts);
+}
+
+module.exports = {
+  createCareer, buildCareer, enrichCareerWithTiers, keyMaker, reviveOut, mergeRootOf, statsExcludeOf, STATS_EXCLUDE_KEY,
+  tier: killraceTier,
+  _test: { eventsParam, keyMaker, MIN_GAMES, PAGE },
+};   // keyMaker · reviveOut = 리더보드(§1.18)가 같은 키 · 같은 인정 판 규칙을 쓴다
