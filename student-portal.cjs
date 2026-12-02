@@ -510,7 +510,7 @@ module.exports = function mountStudentPortal(app, deps) {
       // 담당 트레이너에게도 한 통(계약 §9.6). 운영진 대상이라 반말, 돈 문구라 이모지 없이.
       // 승인은 오너가 하고 트레이너는 알고만 있으면 된다 — 실패해도 신청은 끝난 것이다.
       // ⚠️ 현금영수증 번호는 트레이너 DM 에 싣지 않는다(계약 §9.5).
-      const what = parsed.quantity > 1 ? `${p.label} × ${parsed.quantity}(${parsed.games}판)` : p.label;
+      const what = parsed.quantity > 1 ? `${p.label} × ${parsed.quantity}(${parsed.games}P)` : p.label;
       deps.discordDM?.(trainerDiscord, isCard
         ? `카드 결제 신청이 들어왔어 — ${stu.name} ${what} ${parsed.won.toLocaleString("ko-KR")}원, 오너가 그로블 주문 확인 중이야`
         : `입금 신청이 들어왔어 — ${stu.name} ${what} ${parsed.won.toLocaleString("ko-KR")}원, 오너가 통장 확인 중이야`)
