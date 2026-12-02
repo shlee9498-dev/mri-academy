@@ -5861,3 +5861,46 @@ alter table public.membership_months enable row level security;   -- service_rol
 
 ### 9.78.6 확인 필요 (오너 버튼)
 - 그룹 · 관전형도 5판 기준으로 할지 — **이 절은 같은 기준(5)으로 적었다.** 다르게 하려면 오너 버튼으로 숫자만 바꾼다.
+
+## 9.88 강의 메인 체제 — AI(유비서)가 원장 칸을 구글 캘린더와 맞춰 여닫는 원장 API + 시간 오픈 요청 큐 + 유비서 조회 3종 (2026-12-02 · 오너 지시 「AI 가 예약 슬롯을 구글 캘린더와 대조해 직접 열고 닫는다 · 얼마 입금되고 몇 판 남았는지 · 이무리 일정 브리핑까지 유비서에게 묻는다」) · 서버(경비 · `slot-sync.cjs`) · DDL §113(더하기만) · env 없음
+> 정본 코드 `slot-sync.cjs`. 방식은 **지금 칸 체계(§23 `trainer_slots`) 그대로**다 — §9.65 「못 하는 시간만 막기」가 켜지기 전까지 AI 가 화이트리스트(열 수 있는 시간대)와 캘린더 busy 로 칸을 대신 여닫는다. 화이트리스트는 §9.65.4 「못 하는 시간」의 뒤집은 꼴이라 그쪽이 켜지면 같은 자료로 옮길 수 있다.
+> 지키는 것: 예약 마감 3시간(`BOOK_LEAD_MIN` 180 · booking-api 와 같은 값) · 캘린더 일정 앞뒤 버퍼 30분(기본 · `bufferMin` 0~180) · **예약(booked · pending_review)이 걸린 칸은 닫지도 덮어쓰지도 않는다** · 판수는 건드리지 않는다(승인도 칸만 연다 — 예약 · 선차감은 수강생이 앱에서 잡을 때 `book_slot` 그대로).
+
+### 9.88.1 호출 규약
+| 항목 | 값 |
+|---|---|
+| 인증 | `Authorization: Bearer <오너 사이트 JWT>` — 기존 `reqOwner` 판정 그대로(`OWNER_DISCORD_IDS` · `MRI_OWNER_ID`). 로그인 없음 401 `login_required` · 오너 아님 403 `owner_only`. **새 토큰 · env 없음.** 유비서 봇은 서버에서 오너 토큰으로 부른다 |
+| 오류 형태 | `{ "error": { "code", …부가 } }` · 모르는 body 키는 400 `invalid_body` + `key` |
+| id | 원장 전용이라 **DB id 그대로**(불투명 키 아님 — 수강생 앱 응답에 섞지 않는다) |
+| 시각 | 요청 · 응답 ISO(UTC `Z`) · 날짜 인자(`from` · `to`)는 KST `YYYY-MM-DD` 포함 범위 · 최대 60일 · 라벨은 「12월 5일(토) 20시」 꼴 |
+| 캘린더 | 서버는 **읽지 않는다.** 유비서가 MCP 로 읽은 busy `[{ start, end }]` 만 넘긴다(제목 · 참석자는 오지 않는다) |
+
+### 9.88.2 원장 칸
+- `GET /api/owner/slots/rules` → `{ whitelist: [{ weekday: 0~6, start: "HH:MM", end: "HH:MM" } | { date, start, end }], bufferMin, leadMin: 180, updatedAt }` — `ops_state 'slot_sync:rules'`. 비어 있으면 자동으로 여는 시간이 없다.
+- `PUT /api/owner/slots/rules` body `{ whitelist?, bufferMin? }` → 저장본. 30분 격자 · `end` 는 `24:00` 까지 · 요일은 숫자(0=일) 또는 `mon`…`sun`. 400 `invalid_whitelist`.
+- `GET /api/owner/slots?from&to&trainerId?` → `{ trainerId, trainerName, from, to, slots: [{ id, startAt, endAt, durationMin, lessonType, capacity, status, bookedCount, booked }] }`(cancelled 포함).
+- `POST /api/owner/slots/open` body `{ startAt, durationMin | endAt, lessonType? = personal, capacity? = 1, trainerId? }` → `{ created, alreadyOpen, firstId, … }`. §47 `open_trainer_slots` 그대로(격자 · 길이 · 겹침은 함수가 판정). **그 자리가 전부 열린 같은 종류 칸이면 `created 0 · alreadyOpen true`(멱등)** · 예약 칸과 겹치면 409 `slot_taken` · 과거 409 `slot_in_past`. 직강(course)은 열지 않는다(§59 경로).
+- `POST /api/owner/slots/close` body `{ slotId }` 또는 `{ startAt, trainerId? }` → `{ slotId, closed: true, already }`. §23 `cancel_slot`(행은 남고 cancelled). **예약이 있으면 함수를 부르지 않고 409 `slot_booked` + `bookings`.**
+- `POST /api/owner/slots/sync` body `{ from?, to?, trainerId?, busy?: [{start,end}], whitelist?(이번만), bufferMin?(이번만), close? = true, open? = true, dryRun? = false }` →
+  `{ plan: { toClose[], toOpen[{startAt,durationMin}], keptBooked[], keptOtherType[], alreadyOpenCells }, closed[], opened[], skipped[], … }`.
+  계획 = ① busy(버퍼 포함)와 겹치는 **빈 개인 칸**(open · 예약 0)을 닫는다 — 예약 칸은 `keptBooked` · 그룹 · 상담 칸은 `keptOtherType` 로 보고만 ② 화이트리스트 ∩ 지금+3시간 이후 ∩ busy 밖 ∩ 살아 있는 칸이 없는 30분 칸을 이어 붙여 `open_trainer_slots` 로 연다(1회 48칸). **같은 입력으로 다시 부르면 `closed` · `opened` 가 빈다.** `dryRun` 은 함수를 부르지 않는다. 닫기 직전 예약을 한 번 더 보고(그 사이 잡혔으면 `skipped slot_booked`).
+- `POST /api/owner/slots/bulk-open` — 같은 body · **닫기 없음**(화이트리스트 일괄 생성).
+- `trainerId` 생략 · `muri` · `owner` = 오너 명부 행(staff.discord_id = 토큰 주인) · 숫자 = staff.id · 이름 문자열도 받는다. 비활성 · 없음 404 `trainer_not_found`.
+
+### 9.88.3 시간 오픈 요청 큐(§113 `slot_open_requests`)
+- `POST /api/owner/slot-requests` body `{ studentId | discordId, trainerId? = 담당, requestedStart, durationMin? = 60(30~180 · 30 단위), lessonType? = personal, note?(200자), busy? }` → 201 `{ request, verdict, auto_open_eligible, needs_owner_approval, reasons[], inWhitelist, calendarChecked, calendarFree, alreadyOpen, slotBooked, trainerName }`.
+  판정: `auto_open_eligible` = 화이트리스트 안 ∧ busy 를 **줬고** 비어 있음(버퍼 포함) ∧ 30분 격자 ∧ 지금+3시간 이후 ∧ 그 자리에 예약 칸 없음. 하나라도 아니면 `needs_owner_approval` + `reasons` ∈ `outside_whitelist · calendar_unchecked · calendar_busy · off_grid · booking_closed · slot_booked`. 이미 열린 개인 칸으로 덮이면 `alreadyOpen true`(바로 잡으면 된다). **등록은 칸을 열지 않는다.** 같은 수강생 · 같은 시각 pending 이 있으면 409 `request_pending` + `requestId`. 수강생 없음 404 `student_not_found`.
+- `GET /api/owner/slot-requests?status=pending|approved|rejected|cancelled|all` → `{ requests: [{ …request, studentName, studentDiscordId }] }`(최신 200).
+- `POST /api/owner/slot-requests/:id/approve` body `{ capacity? }` → `{ request(approved · slotId · decidedBy), opened: { created, alreadyOpen, firstId }, notified }`. 그 시각 칸을 §47 로 연다 — **예약은 넣지 않는다**(수강생이 앱에서 잡는다 · 판수 규칙 그대로). 수강생 DM 1통(디코 연결 있을 때 · 「원하신 시간이 열렸어요 📅 …」). 겹치는 예약 칸 409 `slot_taken` · 과거 409 `slot_in_past` · 이미 결정 409 `already_decided`.
+- `POST /api/owner/slot-requests/:id/reject` body `{ reason(2~200자) }` → `{ request(rejected · rejectReason), notified }`. 400 `reason_required`.
+- 표가 없는 배포(§113 미실행) → 이 절 라우트만 503 `schema_missing`.
+
+### 9.88.4 명단 · 유비서 조회
+- `GET /api/owner/students/active?includeTest=1?` → `{ asOf, count, students: [{ studentId, name, discordId, status, trainerId, trainerName, registered, played, held, remaining, byTrainer[{trainerId,trainerName,remaining}], lastLessonOn, nextBookingAt, hasUpcoming, isTest }] }` — **잔여 > 0** 인 active · paused(합친 행 · 테스트 계정 제외). 잔여 식 = §23 `portal_remaining_games` 와 같다(이월 + 등록 − 진행 − 선차감 booked · pending_review · no_show). `lastLessonOn` 은 조정 행(adjreq · 「정정:」) 제외.
+- `GET /api/yubi-academy/student-status?discord_id=` → `{ student: { studentId, name, status, trainerId, trainerName }, games: { registered, played, held, remaining, byTrainer }, payments: { count, totalAmount, lastPaidOn, recent[5]{ paidOn, amount, games, kind } }, upcoming[{ bookingId, startAt, label, trainerName, lessonType, durationMin }], lastLessonOn }`. **그 discord_id 한 사람 행만 읽는다** — 없으면 404 `student_not_found`(존재 여부 외 아무것도 없음).
+- `GET /api/yubi-academy/available-slots?trainer=muri&days=7` → `{ trainerId, trainerName, days, leadMin, personalDurations, dates: [{ date, weekday, items: [{ lessonType, startAt, endAt, minutes, label, seatsLeft?(그룹) }] }] }` — **열린 칸(open) · 지금+3시간 이후 · 정원 남음**만. 연속 개인 30분 칸은 한 구간(「13시 ~ 15시」)으로 붙인다. 캘린더 제목류는 서버에 없다.
+- `GET /api/yubi-academy/owner-briefing` → `{ today, tomorrow, schedule: { today[], tomorrow[], consultsAvailable }, payments7d: { from, to, count, totalAmount, rows[] }, lowGames: { threshold: 3, count, students[] }, pendingRequests: { count, rows[] } | null }`. 일정 = 예약(booked · pending_review · 머리 행) + 상담(consults scheduled_at · pending · scheduled · confirmed) 시각순. `lowGames` = 잔여 ≤ 3판(재결제 안내 대상 · 테스트 제외). 요청 큐 표가 없으면 `pendingRequests null`.
+
+### 9.88.5 검증 · 시험
+- `scripts/slot-sync.test.cjs`(순수 함수 — 화이트리스트 파싱 · 버퍼 · 계획 멱등 · 마감 · 48칸 분할 · 판정 6갈래) · `scripts/slot-sync-routes.test.cjs`(가짜 PostgREST 위 라우트 — 401/403 · 예약 칸 보호 · 동기화 두 번째 빈 결과 · 요청 큐 · 명단 · 유비서 3종).
+- DDL §113 실행 전에도 서버는 뜬다 — 요청 큐 라우트만 503. 표는 `SCHEMA_OPTIONAL.slot_open_requests`(선택 등급 · 부팅 warn 한 줄)에 올려 두었고, 실행 · 실측 확인 뒤 `REQUIRED_SCHEMA` 로 승격한다(§99 student_time_prefs 와 같은 길).

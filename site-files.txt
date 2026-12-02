@@ -31,6 +31,7 @@ trainer-recruit.html
 staff-panel.html
 student-progress.html
 lesson-feedback-admin.html
+yubi-test.html
 
 # ── G드컵 · 킬내기(카지노 트랙 소관 · 파일 내용은 그 트랙이 고친다 · 여기서는 올리기만) ──
 briefing.html
