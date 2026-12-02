@@ -8617,4 +8617,37 @@ create table if not exists public.student_app_seen (
 alter table public.student_app_seen enable row level security;   -- 정책 없음 = service_role 만
 -- 105a) 검증: select count(*) from public.student_app_seen;  -- 0 · 칸 4 · RLS true → notify pgrst, 'reload schema';
 -- 되돌림(줄이 있어도 다른 표가 읽지 않는다 · 앱 길잡이가 근사로 돌아갈 뿐): drop table if exists public.student_app_seen; notify pgrst, 'reload schema';
+-- §113  시간 오픈 요청 큐 — slot_open_requests (2026-12-02 · 오너 지시 「AI 가 예약 슬롯을 구글 캘린더와 대조해 직접 열고 닫는다 · 이무리한테 묻지 말고 유비서에게」 · 계약 §9.88 · 소관 MRIacademy)
+--      A 구간(새 표만 · 기존 표 · 칸 · 제약 · 함수 그대로). 판수 · 결제 · 정산 무관 — 승인은 §47 open_trainer_slots 로 **칸만** 열고 예약은 수강생이 앱에서 잡는다.
+--      서버: slot-sync.cjs(/api/owner/slot-requests/*). 미실행이면 그 라우트만 503 schema_missing — 칸 열기 · 닫기 · 동기화 · 명단 · 유비서 조회는 이 표 없이 돈다.
+-- ============================================================
+-- 113-0) 실행 전 스냅샷: select to_regclass('public.slot_open_requests');   -- 기대 null
+create table if not exists public.slot_open_requests (
+  id               bigint generated always as identity primary key,
+  student_id       bigint not null references public.students(id) on delete cascade,
+  trainer_id       bigint not null references public.staff(id),
+  requested_start  timestamptz not null,                                   -- 수강생이 열어 달라는 시작 시각(30분 격자 · 서버가 검사)
+  duration_min     int not null default 60 check (duration_min between 30 and 180 and duration_min % 30 = 0),
+  lesson_type      text not null default 'personal' check (lesson_type in ('personal','spectate','participate','consult')),
+  note             text check (note is null or char_length(note) <= 200),
+  verdict          text not null check (verdict in ('auto_open_eligible','needs_owner_approval')),   -- 등록 시점 판정(화이트리스트 · 캘린더 · 마감 · 예약 칸)
+  verdict_detail   jsonb check (verdict_detail is null or jsonb_typeof(verdict_detail) = 'object'),  -- { inWhitelist, calendarChecked, calendarFree, alreadyOpen, slotBooked, reasons[] }
+  status           text not null default 'pending' check (status in ('pending','approved','rejected','cancelled')),
+  slot_id          bigint references public.trainer_slots(id),               -- 승인으로 연 첫 칸
+  reject_reason    text check (reject_reason is null or char_length(reject_reason) <= 200),
+  requested_by     text,                                                     -- 'owner:<discord id>'(유비서가 오너 토큰으로 올린다)
+  decided_by       text,
+  decided_at       timestamptz,
+  created_at       timestamptz not null default now()
+);
+create unique index if not exists uq_slot_open_requests_pending on public.slot_open_requests (student_id, requested_start) where status = 'pending';
+create index if not exists ix_slot_open_requests_status on public.slot_open_requests (status, created_at);
+create index if not exists ix_slot_open_requests_trainer on public.slot_open_requests (trainer_id, requested_start);
+alter table public.slot_open_requests enable row level security;   -- 정책 없음 = service_role 만
+comment on table public.slot_open_requests is '수강생 「이 시간 열어 주세요」 요청 큐(계약 §9.88). 승인 = 칸만 연다(§47) · 예약 · 판수는 건드리지 않는다.';
+-- 113a) 검증: 칸 16 · 행 0 · RLS on · 정책 0 · 색인 4(pk 포함) → notify pgrst, 'reload schema';
+--   select count(*) from information_schema.columns where table_schema='public' and table_name='slot_open_requests';   -- 기대 16
+--   select relrowsecurity from pg_class where oid = 'public.slot_open_requests'::regclass;                              -- 기대 true
+--   notify pgrst, 'reload schema';
+-- 되돌림(행이 있으면 먼저 지휘 확인): drop table if exists public.slot_open_requests; notify pgrst, 'reload schema';
 -- ============================================================
