@@ -30,7 +30,15 @@ const FEE_EXTERNAL = 10000;
 function normApplyCfg(v) {
   const o = v && typeof v === "object" ? v : {};
   const at = typeof o.closeAt === "number" ? o.closeAt : Date.parse(o.closeAt);
+  const endMs = typeof o.endAt === "number" ? o.endAt : Date.parse(o.endAt);
   const label = String(o.label || "").trim();
+  const validFee = (n) => Number.isInteger(n) && n >= 0 && n <= 1000000;
+  const rawFee = o.fee && typeof o.fee === "object" && validFee(o.fee.external) ? o.fee.external
+    : validFee(o.entryFee) ? o.entryFee
+    : validFee(o.fee) ? o.fee : null;
+  const rawDep = o.deposit && validFee(o.deposit.external) ? o.deposit.external : null;
+  const depExt = rawDep !== null ? rawDep : (rawFee === 0 ? 0 : FEE_EXTERNAL);
+  const preset = typeof o.preset === "string" && /^[a-z0-9_-]{1,32}$/.test(o.preset) ? o.preset : null;
   return {
     round: typeof o.round === "string" && /^r\d{1,3}$/.test(o.round) ? o.round : ROUND,
     closeAt: Number.isFinite(at) ? at : CLOSE_AT,
@@ -38,9 +46,11 @@ function normApplyCfg(v) {
     needAccount: typeof o.needAccount === "boolean" ? o.needAccount : NEED_ACCOUNT,
     mode: o.mode === "low" || o.mode === "high" ? o.mode : null,
     // 외부 참가 보증금(앱 계약 §17 · 스위치 deposit) — 금액 · 회차 끝(반환 기한 계산용 · 없으면 마감 + 4시간으로 본다)
-    deposit: { external: Number.isInteger(o.deposit && o.deposit.external) && o.deposit.external >= 0 && o.deposit.external <= 1000000 ? o.deposit.external : FEE_EXTERNAL },
-    endAt: Number.isFinite(Date.parse(o.endAt)) ? Date.parse(o.endAt) : (Number.isFinite(at) ? at : CLOSE_AT) + 4 * 3600e3,
+    deposit: { external: depExt },
+    endAt: Number.isFinite(endMs) ? endMs : (Number.isFinite(at) ? at : CLOSE_AT) + 4 * 3600e3,
     depositOn: false,                                          // 요청마다 스위치(killrace:switches.deposit)로 채운다 — 설정 줄로는 못 켠다
+    ...(rawFee !== null ? { fee: { external: rawFee }, entryFee: rawFee } : {}),
+    ...(preset ? { preset } : {}),
   };
 }
 const DEFAULT_CFG = normApplyCfg(null);
@@ -180,12 +190,17 @@ function setStatus(state, id, status) {
 const tierText = (x) => x.ranked || "경쟁전 기록 없음";
 // 공개 — 인원과 인게임 닉 · 티어 · 선수 소개 네 칸만(디스코드 닉 · 계좌 · 신청 id · 입금 여부 · 참가 구분 없음).
 //   참가 구분은 「누가 레슨생인지」라서 진행자 응답에만 싣는다(검수 44차 · 10/7). 공개에는 참가비 금액 · 입금 안내 문구만
+const extFeeOf = (c) => (c && c.fee && Number.isInteger(c.fee.external) ? c.fee.external : c && Number.isInteger(c.entryFee) ? c.entryFee : FEE_EXTERNAL);
 function publicView(state, at, intros = {}, info = null, c = DEFAULT_CFG) {
   const rows = seats(state);
+  const extFee = extFeeOf(c);
   return {
     cap: CAP, count: Math.min(rows.length, CAP), waiting: Math.max(0, rows.length - CAP),
     closed: at >= c.closeAt, closeAt: c.closeAt, needAccount: c.needAccount, label: c.label, mode: c.mode, banks: BANKS, positions: POSITIONS, styles: STYLES,
-    ...(c.depositOn ? { deposit: { external: c.deposit.external } } : { fee: { external: FEE_EXTERNAL } }), payInfo: payInfo(info),
+    ...(c.depositOn ? { deposit: { external: c.deposit.external } } : { fee: { external: extFee } }),
+    ...(Number.isInteger(c.entryFee) ? { entryFee: c.entryFee } : {}),
+    ...(c.preset ? { preset: c.preset } : {}),
+    payInfo: payInfo(info),
     list: rows.map((x) => ({ ign: x.ign, platform: x.platform, tier: tierText(x), waiting: x.waiting, intro: introPublic(intros[x.id]) })),
   };
 }
@@ -204,19 +219,21 @@ function adminView(state, at, intros = {}, kinds = {}, fees = {}, info = null, c
   const seat = new Map(seated.map((x) => [x.id, x]));
   const kindCounts = { lesson: 0, clan: 0, external: 0, none: 0 };
   for (const x of seated) kindCounts[kindOf(kinds, x.id) || "none"] += 1;
+  const extFee = extFeeOf(c);
+  const depAmt = c.deposit && Number.isInteger(c.deposit.external) ? c.deposit.external : FEE_EXTERNAL;
   return {
     ...publicView(state, at, intros, info, c),
     introDone: seated.filter((x) => introDone(intros[x.id])).length,
     introMissing: seated.filter((x) => !introDone(intros[x.id]))
       .map((x) => ({ order: x.order, ign: x.ign, discord: x.discord, waiting: x.waiting, missing: introMissing(intros[x.id]) })),
     kindCounts,
-    feeUnpaid: seated.filter((x) => kindOf(kinds, x.id) === "external" && !paidOf(fees, x.id))
+    feeUnpaid: extFee === 0 ? [] : seated.filter((x) => kindOf(kinds, x.id) === "external" && !paidOf(fees, x.id))
       .map((x) => ({ order: x.order, ign: x.ign, discord: x.discord, waiting: x.waiting })),
     // 보증금(§17.4) — 받았는데 아직 안 돌려준 줄(기한순) · 받기 전 줄(= feeUnpaid)
     depositHeld: state.list.filter((x) => kindOf(kinds, x.id) === "external" && depositStateOf(fees, x.id) === "held")
       .map((x) => { const due = depositDueAt(c.endAt); return { id: x.id, ign: x.ign, discord: x.discord, heldAt: fees[x.id].at || null, dueAt: due,
         daysLeft: Math.ceil((due - at) / 86400e3) }; }).sort((a, b) => a.dueAt - b.dueAt || String(a.ign).localeCompare(String(b.ign))),
-    depositUnpaid: seated.filter((x) => kindOf(kinds, x.id) === "external" && !depositStateOf(fees, x.id))
+    depositUnpaid: depAmt === 0 ? [] : seated.filter((x) => kindOf(kinds, x.id) === "external" && !depositStateOf(fees, x.id))
       .map((x) => ({ order: x.order, ign: x.ign, discord: x.discord, waiting: x.waiting })),
     list: state.list.slice().sort((a, b) => a.at - b.at).map((x) => {
       const s = seat.get(x.id);

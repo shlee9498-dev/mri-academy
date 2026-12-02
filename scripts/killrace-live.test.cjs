@@ -460,3 +460,123 @@ test("진행자 늦은 부활 판정 방식(§1.14): 고르기 셋만 · 누가 
   assert.equal((await host({ action: "lateRevive", by: "오너", mode: "penalty" })).code, 403);
   assert.equal(w.cfg[3].lateRevive, "flag");
 });
+
+// ── Phase 1A: Half-Open 자동 복구 서킷 브레이커 (2분 → 4분 → 8분 지수 백오프 · 안내 문구 · 소급 복구 · ops_state 호환) ──
+test("Half-Open 서킷 브레이커: 3연속 실패 → 2분 → 4분 → 8분 지수 백오프 자동 재시도 · 전광판 안내 · 복구 시 소급 집계", async () => {
+  const aggCalls = [];
+  const { w, api, call } = world();
+  // aggregate 호출 인자까지 추적하는 전용 세계 구성
+  const trackWorld = () => {
+    const st = { clock: EV.start + 10 * MIN, saved: null, fail: [], cfg: { auto: true, liveTokens: { 불사조: "tok-a" } }, teams: [{ name: "불사조" }] };
+    const kr = {
+      currentEvent: async () => EV,
+      openEvents: async ({ at, graceMs }) => (at >= EV.start && at <= EV.end + graceMs ? [EV] : []),
+      eventById: async () => EV,
+      loadConfig: async () => st.cfg,
+      loadTeams: async () => st.teams,
+      aggregate: async (opts) => {
+        aggCalls.push({ at: st.clock, ...opts });
+        const f = st.fail.shift();
+        if (f) throw f;
+        return { warn: [] };
+      },
+      board: async ({ live: lv }) => {
+        const s = typeof lv === "function" ? await lv(EV) : lv;
+        return { teams: [{ name: "불사조", rank: 1, total: 20, games: 2, lastEnd: 0, provisional: ((s && s.presses["불사조"]) || []).length }] };
+      },
+    };
+    const lvApi = live.createLive({
+      killrace: kr, isAdmin: () => false, now: () => st.clock,
+      store: { load: async () => st.saved, save: async (_id, s) => { st.saved = JSON.parse(JSON.stringify(s)); } },
+      log: { log() {}, warn() {}, error() {} },
+    });
+    const invoke = async (fn, req = {}) => { const res = fakeRes(); await fn({ headers: {}, body: {}, query: {}, method: "GET", ...req }, res); return res; };
+    return { st, lvApi, invoke };
+  };
+
+  assert.deepEqual(live.RETRY_BACKOFF_MS, [120000, 240000, 480000]);
+  const { st, lvApi, invoke } = trackWorld();
+
+  // 연속 3회 실패 → half_open + 2분(120,000ms) 백오프
+  st.fail = [new Error("503"), new Error("503"), new Error("503"), new Error("503"), new Error("503"), new Error("503")];
+  assert.equal(await lvApi.tick(), "failed");
+  assert.equal(st.saved.run.circuitState, "closed");
+  st.clock += 60000;
+  assert.equal(await lvApi.tick(), "failed");
+  assert.equal(st.saved.run.circuitState, "closed");
+  st.clock += 60000;
+  const tFail3 = st.clock;
+  assert.equal(await lvApi.tick(), "failed");
+  assert.equal(st.saved.run.circuitState, "half_open");
+  assert.equal(st.saved.run.paused, true);
+  assert.equal(st.saved.run.retryStep, 0);
+  assert.equal(st.saved.run.nextRetryAt, tFail3 + 120000);
+  assert.equal(st.saved.run.notice, live.HALF_OPEN_NOTICE);
+
+  // 전광판 응답에 안내 문구 및 서킷 상태 노출 + 잠정 +1킬 버튼 정상 작동
+  const bHalf = await invoke(lvApi.getBoard);
+  assert.equal(bHalf.body.apiNotice, "PUBG API 지연 · 자동 재연결 중 (+1킬 잠정 버튼 정상 작동)");
+  assert.equal(bHalf.body.circuit.state, "half_open");
+  assert.equal(bHalf.body.circuit.backoffMs, 120000);
+  const pOk = await invoke(lvApi.postLive, { method: "POST", body: { t: "tok-a", delta: 1 } });
+  assert.deepEqual([pOk.code, pOk.body.count], [200, 1]);
+
+  // 1분 경과(2분 미달) → 대기(paused)
+  st.clock = tFail3 + 60000;
+  assert.equal(await lvApi.tick(), "paused");
+  assert.equal(aggCalls.length, 3);
+
+  // 2분 경과 → 1차 자동 재시도 실패 → 4분(240,000ms) 백오프
+  st.clock = tFail3 + 120000;
+  assert.equal(await lvApi.tick(), "failed");
+  assert.equal(aggCalls.length, 4);
+  assert.equal(st.saved.run.retryStep, 1);
+  assert.equal(st.saved.run.nextRetryAt, st.clock + 240000);
+
+  // 3분 경과(4분 미달) → 대기
+  const tFail4 = st.clock;
+  st.clock = tFail4 + 180000;
+  assert.equal(await lvApi.tick(), "paused");
+
+  // 4분 경과 → 2차 자동 재시도 실패 → 8분(480,000ms) 백오프
+  st.clock = tFail4 + 240000;
+  assert.equal(await lvApi.tick(), "failed");
+  assert.equal(aggCalls.length, 5);
+  assert.equal(st.saved.run.retryStep, 2);
+  assert.equal(st.saved.run.nextRetryAt, st.clock + 480000);
+
+  // 8분 경과 → 3차 자동 재시도 실패 → 8분 상한 유지
+  const tFail5 = st.clock;
+  st.clock = tFail5 + 480000;
+  assert.equal(await lvApi.tick(), "failed");
+  assert.equal(aggCalls.length, 6);
+  assert.equal(st.saved.run.retryStep, 2);
+  assert.equal(st.saved.run.nextRetryAt, st.clock + 480000);
+
+  // 8분 뒤 자동 복구 성공 → closed 전환 + [window_start, window_end) 소급 집계 플래그 확인
+  const tFail6 = st.clock;
+  st.clock = tFail6 + 480000;
+  assert.equal(await lvApi.tick(), "ran");
+  assert.equal(aggCalls.length, 7);
+  assert.equal(aggCalls.at(-1).retroactive, true);
+  assert.deepEqual(aggCalls.at(-1).window, { start: EV.start, end: EV.end });
+  assert.equal(st.saved.run.circuitState, "closed");
+  assert.equal(st.saved.run.paused, false);
+  assert.equal(st.saved.run.fails, 0);
+  assert.equal(st.saved.run.notice, null);
+  assert.deepEqual(st.saved.run.backfillWindow, { start: EV.start, end: EV.end });
+  assert.equal(st.saved.run.recoveredAt, st.clock);
+
+  // 복구 후 전광판 안내 문구 해제 확인
+  const bClosed = await invoke(lvApi.getBoard);
+  assert.equal(bClosed.body.apiNotice, null);
+  assert.equal(bClosed.body.circuit.state, "closed");
+
+  // ops_state 직렬화 / 레거시 복원 100% 호환 검증
+  const legacyRestored = T.normLive({ presses: { A: [100] }, run: { fails: 3, paused: true, error: "503" } });
+  assert.equal(legacyRestored.run.circuitState, "half_open");
+  assert.equal(legacyRestored.run.paused, true);
+  assert.equal(legacyRestored.run.notice, live.HALF_OPEN_NOTICE);
+  assert.equal(T.skipReason({ ev: EV, cfg: { auto: true }, run: legacyRestored.run, teamCount: 2, at: EV.start + 1000 }), "paused");
+  void w; void api; void call;
+});
