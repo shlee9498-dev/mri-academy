@@ -83,7 +83,7 @@ test("POST — 수량 3 = 420,000원 · 99판(서버 계산) · 계좌이체 · 
   assert.deepEqual([row.amount, row.games, row.quantity, row.pay_channel, row.deposit_ref, row.cash_receipt_number], [420000, 99, 3, "transfer", null, null]);
   assert.match(row.memo, /입금자 가나다/);
   assert.equal(st.cards.length, 1);
-  assert.match(st.dms[0].text, /33판 패키지 × 3\(99판\) 420,000원/);
+  assert.match(st.dms[0].text, /33판 패키지 × 3\(99P\) 420,000원/);   // 12/1 P 전환 — 수량 표기는 P(상품 이름은 결제 트랙 PRODUCT_LABELS 그대로)
 });
 
 test("POST — 금액 · 판수를 보내면 400 · 수량 6 은 400 · 대기 중 신청이 있어도 막지 않는다", async () => {
