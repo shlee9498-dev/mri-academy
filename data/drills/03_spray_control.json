@@ -1,0 +1,83 @@
+{
+  "drillId": "03_spray_control",
+  "version": "2.0.0",
+  "order": 3,
+  "enabled": true,
+  "clientReady": true,
+  "titleKo": "30발 풀연사 수평 제어",
+  "badge": "30발 궤적",
+  "summaryKo": "탄창 하나를 끝까지 쏜다. 앞 10발의 수직 제어와 뒤 20발의 좌우 퍼짐을 따로 잰다",
+  "recommendedSec": 360,
+  "eventKind": "spray_set",
+  "cvPipeline": {
+    "mode": "SPRAY_30_HULL_60FPS",
+    "targetFps": 60,
+    "ringBufferSec": 4.0,
+    "centerRoiNorm": [0.40, 0.30, 0.20, 0.36],
+    "ammoRoiNorm": [0.475, 0.908, 0.05, 0.045],
+    "wallAnchorOffsetsPx": [-120, 120],
+    "burstShotsCount": 30
+  },
+  "muriBenchmark": {
+    "goalJumpRatio": 1.35,
+    "targetPullReactionMs": 95,
+    "maxHorizSpreadPx": 28,
+    "maxLateHorizSpreadPx": 46
+  },
+  "ranges": {
+    "shotsDetected": [8, 42],
+    "jumpRatio1to2": [-6, 12],
+    "pullReactionMs": [0, 1500],
+    "horizSpreadPx": [0, 384],
+    "lateHorizSpreadPx": [0, 384],
+    "lateDriftPx": [-384, 384]
+  },
+  "faultCatalog": [
+    {
+      "code": "FAULT_SPRAY_LATE_RIGHT",
+      "condition": "lateHorizSpreadPx > 46 && lateDriftPx > 14",
+      "prebakedCueFile": "/audio/yubi-coach/spray_late_right_01.mp3",
+      "prebakedSubtitle": "15발 넘어가면서 오른쪽으로 샜어. 실전에선 끊어 쏘거나 초탄 직후에 앉아서 쏴.",
+      "dynamicTtsWhen": "setNo >= 2",
+      "dynamicTemplate": "뒤쪽 탄이 오른쪽으로 {lateDriftPx}픽셀 샜어. 열다섯 발쯤에서 마우스를 왼쪽으로 살짝 당겨 줘.",
+      "ttsStyle": "playful"
+    },
+    {
+      "code": "FAULT_SPRAY_LATE_LEFT",
+      "condition": "lateHorizSpreadPx > 46 && lateDriftPx < -14",
+      "prebakedCueFile": "/audio/yubi-coach/spray_late_left_01.mp3",
+      "prebakedSubtitle": "뒤쪽 탄이 왼쪽으로 샜어. 손목이 안쪽으로 말리는 거니까 팔 전체로 받쳐 줘.",
+      "dynamicTtsWhen": "false",
+      "ttsStyle": "calm"
+    },
+    {
+      "code": "FAULT_SPRAY_WIDE",
+      "condition": "lateHorizSpreadPx > 46",
+      "prebakedCueFile": "/audio/yubi-coach/spray_wide_01.mp3",
+      "prebakedSubtitle": "뒤 20발이 좌우로 넓게 퍼졌어. 10발 넘기면 앉아서 쏘는 걸 섞어 봐.",
+      "dynamicTtsWhen": "false",
+      "ttsStyle": "calm"
+    },
+    {
+      "code": "FAULT_SPRAY_FIRST_JUMP",
+      "condition": "jumpRatio1to2 >= 1.65",
+      "prebakedCueFile": "/audio/yubi-coach/spray_first_jump_01.mp3",
+      "prebakedSubtitle": "연사 전에 초탄부터 튀었어. 첫 발 누르는 동시에 당기는 것부터 잡고 가자.",
+      "dynamicTtsWhen": "false",
+      "ttsStyle": "playful"
+    },
+    {
+      "code": "GOOD_SPRAY_TIGHT",
+      "condition": "lateHorizSpreadPx <= 46 && horizSpreadPx <= 28 && jumpRatio1to2 <= 1.45",
+      "prebakedCueFile": "/audio/yubi-coach/spray_tight_01.mp3",
+      "prebakedSubtitle": "30발이 한 줄로 내려왔어! 이 정도면 근거리 풀연사는 믿고 써도 돼.",
+      "dynamicTtsWhen": "false",
+      "ttsStyle": "excited"
+    }
+  ],
+  "fallbackSubtitle": "방금 탄창 기록했어. 장전하고 같은 자리에 한 번 더 쏴 봐.",
+  "deepTips": [
+    "같은 쪽으로 세 번 샜어. 이번엔 15발에서 한 번 끊고 다시 쏴 봐, 실전에서도 그게 더 잘 맞아.",
+    "앉아쏘기 타이밍을 바꿔 보자. 초탄 다섯 발 안에 앉으면 뒤쪽 퍼짐이 확 줄어."
+  ]
+}

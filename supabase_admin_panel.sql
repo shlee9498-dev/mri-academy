@@ -8651,3 +8651,139 @@ comment on table public.slot_open_requests is '수강생 「이 시간 열어 �
 --   notify pgrst, 'reload schema';
 -- 되돌림(행이 있으면 먼저 지휘 확인): drop table if exists public.slot_open_requests; notify pgrst, 'reload schema';
 -- ============================================================
+
+-- ============================================================================
+-- §114  유비서 실시간 화면코칭 AI 트레이너 v2.0 (티켓 · 포인트차감 · 세션 · 60fps CV 지표)
+--       기존 payments / lesson_sessions 무접촉 → 트레이너 급여·잠금월 정산 오염 0%!
+--       (2026-12-02 · Item #48 Phase 1 MVP · 설계서 v2.0 §5.1 원문 그대로 · 소관 MRIacademy)
+--       A 구간(새 표 5개 · 새 인덱스만 · 기존 표 · 칸 · 제약 · 함수 그대로). 서버: live-coach.cjs · live-coach-billing.cjs(/api/live-coach/*).
+--       미실행이면 세션 시작만 503 schema_missing — 다른 기능은 이 표 없이 돈다. LIVE_COACH_ENABLED=1 은 이 절 실행 뒤에 켠다.
+--       ⚠️ 이 절은 지갑 잔여식을 바꾸지 않는다. 포인트(1P · 2P) 결제를 열 때 §23 portal_remaining_games() 와
+--          student-portal.cjs lessonAggregate() 가 ai_point_usages 를 함께 빼도록 따로 고친다(기존 계산 변경 = 오너 OK 대상 · 별도 절).
+-- ============================================================================
+-- 114-0) 실행 전 스냅샷(전부 null 기대):
+--   select to_regclass('public.training_drills'), to_regclass('public.training_tickets'), to_regclass('public.ai_point_usages'),
+--          to_regclass('public.training_sessions'), to_regclass('public.training_metrics');
+
+CREATE TABLE IF NOT EXISTS public.training_drills (
+  drill_id          text PRIMARY KEY,
+  version           text NOT NULL DEFAULT '2.0.0',
+  title_ko          text NOT NULL,
+  recommended_sec   integer NOT NULL CHECK (recommended_sec BETWEEN 60 AND 3600),
+  benchmark_json    jsonb NOT NULL DEFAULT '{}'::jsonb,
+  enabled           boolean NOT NULL DEFAULT true,
+  updated_at        timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.training_drills ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.training_tickets (
+  id                bigserial PRIMARY KEY,
+  ticket_code       text NOT NULL UNIQUE,
+  discord_id        text NOT NULL,
+  student_id        bigint REFERENCES public.students(id) ON DELETE SET NULL,
+  tier              text NOT NULL CHECK (tier IN ('TRIAL_3M', 'STD_15M', 'DEEP_30M')),
+  duration_sec      integer NOT NULL CHECK (duration_sec IN (180, 900, 1800)),
+  pay_method        text NOT NULL CHECK (pay_method IN ('free_trial', 'mri_points', 'toss_bank_auto', 'toss_pg', 'owner_grant')),
+  points_spent      integer NOT NULL DEFAULT 0 CHECK (points_spent IN (0, 1, 2)),
+  price_krw         integer NOT NULL DEFAULT 0 CHECK (price_krw >= 0),
+  depositor_tag     text,
+  bank_alert_id     bigint,
+  pg_order_id       text UNIQUE,
+  status            text NOT NULL DEFAULT 'available'
+                    CHECK (status IN ('pending_payment', 'available', 'in_use', 'consumed', 'refunded', 'void')),
+  issued_at         timestamptz DEFAULT now(),
+  consumed_at       timestamptz,
+  created_at        timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.training_tickets ENABLE ROW LEVEL SECURITY;
+
+-- 계정당 첫 무료 체험(TRIAL_3M) 평생 1회 유니크 강제
+CREATE UNIQUE INDEX IF NOT EXISTS uq_training_tickets_free_once
+  ON public.training_tickets (discord_id)
+  WHERE tier = 'TRIAL_3M' AND status <> 'void';
+
+-- 1단계 핵심: 인간 트레이너 정산(lesson_sessions)과 100% 분리된 AI 전용 포인트(1~2P) 차감 원장!
+CREATE TABLE IF NOT EXISTS public.ai_point_usages (
+  id                bigserial PRIMARY KEY,
+  student_id        bigint NOT NULL REFERENCES public.students(id),
+  discord_id        text NOT NULL,
+  ticket_id         bigint NOT NULL UNIQUE REFERENCES public.training_tickets(id),
+  points_used       integer NOT NULL CHECK (points_used IN (1, 2)),
+  status            text NOT NULL DEFAULT 'committed' CHECK (status IN ('committed', 'refunded')),
+  created_at        timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.ai_point_usages ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS idx_ai_point_usages_student ON public.ai_point_usages (student_id) WHERE status = 'committed';
+
+CREATE TABLE IF NOT EXISTS public.training_sessions (
+  id                  bigserial PRIMARY KEY,
+  session_token       text NOT NULL UNIQUE,
+  ticket_id           bigint NOT NULL REFERENCES public.training_tickets(id),
+  discord_id          text NOT NULL,
+  discord_name_masked text NOT NULL,
+  pubg_ign            text,
+  student_id          bigint REFERENCES public.students(id) ON DELETE SET NULL,
+  primary_drill_id    text NOT NULL REFERENCES public.training_drills(drill_id),
+  status              text NOT NULL DEFAULT 'ready'
+                      CHECK (status IN ('ready', 'active', 'paused', 'completed', 'aborted')),
+  pause_reason        text,
+  total_ms            integer NOT NULL CHECK (total_ms BETWEEN 60000 AND 3600000),
+  remaining_ms        integer NOT NULL CHECK (remaining_ms >= 0),
+  session_epoch       integer NOT NULL DEFAULT 1,
+  started_at          timestamptz,
+  last_heartbeat_at   timestamptz,
+  hard_expires_at     timestamptz,
+  completed_at        timestamptz,
+  vision_calls        integer NOT NULL DEFAULT 0,
+  tts_chars_dynamic   integer NOT NULL DEFAULT 0,
+  tts_cues_prebaked   integer NOT NULL DEFAULT 0,
+  est_cost_krw        integer NOT NULL DEFAULT 0,
+  overall_grade       text,
+  radar_scores        jsonb,
+  summary_json        jsonb,
+  director_briefing   text,
+  dm_sent_status      text DEFAULT 'pending',
+  created_at          timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.training_sessions ENABLE ROW LEVEL SECURITY;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_training_sessions_one_open
+  ON public.training_sessions (discord_id)
+  WHERE status IN ('active', 'paused');
+
+CREATE TABLE IF NOT EXISTS public.training_metrics (
+  id                  bigserial PRIMARY KEY,
+  session_id          bigint NOT NULL REFERENCES public.training_sessions(id) ON DELETE CASCADE,
+  drill_id            text NOT NULL REFERENCES public.training_drills(drill_id),
+  set_no              integer NOT NULL DEFAULT 1,
+  elapsed_ms          integer NOT NULL CHECK (elapsed_ms >= 0),
+  event_kind          text NOT NULL CHECK (event_kind IN ('recoil_set_60fps', 'aimlab_pace', 'aimlab_result', 'spray_set', 'tracking_set')),
+  hits_count          integer,
+  accuracy_pct        numeric(5,2),
+  recoil_jump_ratio   numeric(4,2),
+  pull_reaction_ms    integer,                                 -- 60fps 옵티컬 플로우 손목 반응 ms 실측치
+  horiz_spread_px     integer,
+  trajectory_json     jsonb,                                   -- { shot1:[x,y], shot2:[x,y], jumpPx } 리플레이 좌표
+  fault_code          text,
+  confidence          numeric(3,2),
+  coach_line          text,
+  created_at          timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.training_metrics ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS idx_training_metrics_session ON public.training_metrics (session_id, elapsed_ms ASC);
+
+NOTIFY pgrst, 'reload schema';
+-- 114a) 검증(표 5 · RLS 전부 true · 정책 0 · 부분 유니크 2 · 행 0):
+--   select c.relname, c.relrowsecurity, (select count(*) from pg_policies p where p.schemaname='public' and p.tablename=c.relname) as policies
+--     from pg_class c where c.oid in ('public.training_drills'::regclass,'public.training_tickets'::regclass,'public.ai_point_usages'::regclass,
+--                                     'public.training_sessions'::regclass,'public.training_metrics'::regclass);            -- 기대 5행 · true · 0
+--   select indexname from pg_indexes where schemaname='public' and indexname in ('uq_training_tickets_free_once','uq_training_sessions_one_open');  -- 기대 2행
+--   select (select count(*) from information_schema.columns where table_schema='public' and table_name='training_drills')   as drills,    -- 기대 7
+--          (select count(*) from information_schema.columns where table_schema='public' and table_name='training_tickets')  as tickets,   -- 기대 16
+--          (select count(*) from information_schema.columns where table_schema='public' and table_name='ai_point_usages')   as usages,    -- 기대 7
+--          (select count(*) from information_schema.columns where table_schema='public' and table_name='training_sessions') as sessions,  -- 기대 27
+--          (select count(*) from information_schema.columns where table_schema='public' and table_name='training_metrics')  as metrics;   -- 기대 16
+-- 되돌림(행이 있으면 먼저 지휘 확인 · 참조 순서대로):
+--   drop table if exists public.training_metrics; drop table if exists public.training_sessions; drop table if exists public.ai_point_usages;
+--   drop table if exists public.training_tickets; drop table if exists public.training_drills; notify pgrst, 'reload schema';
+-- ============================================================================

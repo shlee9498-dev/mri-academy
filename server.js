@@ -8751,6 +8751,23 @@ require("./replay-api.cjs")(app, { findPlayer, pubgGet, getUser, limit, sbSelect
 //   동일 닉네임 30분 캐시 + 분당 최대 6콜 슬라이딩 윈도우로 기존 킬내기·등록계 10 RPM 쿼터 보호 · demo:true 는 API 0콜.
 yubiLevelTest = require("./yubi-leveltest.cjs")(app, { findPlayer, pubgGet, computeBPI, limit, sbSelect, sbInsert });
 
+// 「유비서 실시간 화면코칭」 AI 트레이너 API(/api/live-coach/* · live-coach.cjs · 설계서 v2.0 · DDL §114)
+//   LIVE_COACH_ENABLED=1 이 아니면 전부 503 coach_closed(기본 닫힘) · ops_state 'live_coach:killswitch' { on: true } 로도 끈다.
+//   쓰는 표는 training_* · ai_point_usages 뿐이다 — payments · lesson_sessions 무접촉(트레이너 급여 · 잠금월과 무관).
+//   포인트(1P · 2P) 결제는 지갑 잔여식이 ai_point_usages 를 함께 빼게 된 뒤에 연다 — 그 전까지 remainingPoints 를 넘기지 않아 닫혀 있다.
+const liveCoach = require("./live-coach.cjs")(app, {
+  getUser, limit, sbSelect, sbInsert, sbPatch, sbUpsert,
+  opsGet: async (key) => (process.env.SUPABASE_URL ? (await sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(key)}&limit=1`))[0]?.value || null : null),
+});
+// 재배포 · 재기동 신호가 오면 흐르던 세션을 멈춘 상태로 적어 두고 내려간다(남은 시간 보존 · 최대 3초). 기능이 꺼져 있으면 손대지 않는다.
+if (process.env.LIVE_COACH_ENABLED === "1") {
+  process.once("SIGTERM", () => {
+    const bye = () => process.exit(0);
+    const t = setTimeout(bye, 3000); if (t.unref) t.unref();
+    liveCoach.shutdown().catch(() => {}).then(bye);
+  });
+}
+
 // ── 트레이너별 판수 부족 알림(§45 · 2026-09-30 오너 판정 B — 재결제 안내) ──
 // 트레이너별 잔여가 0 미만이 되면 수강생·그 트레이너에게 DM 1회 · 다시 0 이상이 될 때까지 재발송 없음 · 풀리면 조용히 닫는다.
 // cronTick(10분)이 전체를 보고, 판수가 움직인 자리(「완료」 · /수업등록 · /판수정정 · 예약) 직후에 그 수강생만 다시 본다.
@@ -9278,6 +9295,13 @@ const REQUIRED_SCHEMA = {
 const SCHEMA_OPTIONAL = {
   // §105 앱 길잡이(계약 §9.75) — 없으면 앱 열림 · 직접 예약 표시만 건너뛰고 단계는 옛 흔적으로 근사한다
   student_app_seen: ["student_id", "first_seen_at", "last_seen_at", "first_self_booking_at"],
+  // §114 유비서 실시간 화면코칭(live-coach.cjs · 2026-12-02) — 없으면 세션 시작만 503 schema_missing 이고 다른 기능은 그대로 돈다.
+  //   LIVE_COACH_ENABLED 를 켜기 전에 실행돼 있어야 한다. 무료 체험 1회 · 열린 세션 1개는 부분 유니크 인덱스가 지킨다(칸 프로브로는 못 본다 — PR 체크리스트).
+  training_drills: ["drill_id", "title_ko", "benchmark_json", "enabled"],
+  training_tickets: ["ticket_code", "discord_id", "tier", "duration_sec", "pay_method", "points_spent", "status", "consumed_at"],
+  ai_point_usages: ["student_id", "discord_id", "ticket_id", "points_used", "status"],
+  training_sessions: ["session_token", "ticket_id", "discord_id", "primary_drill_id", "status", "remaining_ms", "session_epoch", "last_heartbeat_at", "hard_expires_at", "vision_calls", "summary_json"],
+  training_metrics: ["session_id", "drill_id", "set_no", "event_kind", "recoil_jump_ratio", "pull_reaction_ms", "trajectory_json", "confidence"],
   // §87 「AI 무리 복기」 리플 저장(replay-api.cjs · 2026-10-21) — 없으면 메모리 캐시로 돈다. 클립 피드백이 정식이 되면 REQUIRED 로 올린다.
   replay_matches: ["platform", "match_id", "team_id", "map_name", "game_mode", "match_type", "played_at", "storage_path", "size_bytes", "parser_version"],
   // settled_period = 정산 귀속월(마감월 정정분을 다음 열린 달로 이월). 부재하면
