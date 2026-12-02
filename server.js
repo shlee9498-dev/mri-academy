@@ -9120,6 +9120,16 @@ require("./booking-api.cjs")(app, {
   levelTest: { intakeOpensOn: INTAKE_ACCEPT_FROM, botRecordOpen: () => consultBotOpen() },
 });
 
+// ── 강의 메인 체제 — AI(유비서)가 원장 칸을 구글 캘린더와 맞춰 여닫는 원장 API + 시간 오픈 요청 큐 + 유비서 조회 3종(slot-sync.cjs · 계약 §9.88 · 오너 12/2) ──
+//   /api/owner/slots/* · /api/owner/slot-requests/* · /api/owner/students/active · /api/yubi-academy/{student-status,available-slots,owner-briefing}
+//   인증 = 기존 오너 토큰(reqOwner · 사이트 JWT · 새 env 없음). 칸은 §47 open_trainer_slots · §23 cancel_slot 로만 여닫고 예약 칸은 절대 안 닫는다.
+//   캘린더는 읽지 않는다 — 유비서가 MCP 로 읽은 busy 시각 배열만 받는다. 판수 경로(lesson_sessions · enrollments)는 쓰지 않는다.
+//   §113 slot_open_requests 미실행이면 요청 큐 라우트만 503 schema_missing.
+require("./slot-sync.cjs")(app, {
+  sbSelect, sbInsert, sbPatch, sbRpc, limit, getUser, reqOwner, discordDM,
+  stateGet: (k) => opsStateGet(k), stateSet: (k, v) => opsStateSet(k, v),
+});
+
 // ── 트레이너 앱 「수업 기록하기(예약 없이)」·「판수 조정 요청」(계약 §9.9 · §9.10 · 오너 최우선 2026-09-30) ──
 // 수업 기록은 봇 /수업등록 과 같은 함수(lessonRecorder)로 쓴다. 조정은 요청만 남기고 오너 카드 승인(§46)이 판수를 움직인다.
 // 이 두 화면이 운영에 나간 날 /수업등록 레슨 · /판수정정 잠금을 켠다(계약 §9.7 · LESSON_LOCK_*).
@@ -9581,6 +9591,9 @@ const SCHEMA_OPTIONAL = {
   intake_dms: ["consult_id", "handle", "dm_text", "status", "discord_id", "card_msg_id", "card_channel_id", "thread_id", "sent_at", "flagged_at", "created_at", "updated_at"],
   // §99 수강생 희망 시간(계약 §9.60) — 미실행이면 /time-prefs 만 503 schema_missing
   student_time_prefs: ["id", "student_id", "slots", "kinds", "trainer_id", "memo", "active", "created_at", "superseded_at"],
+  // §113 시간 오픈 요청 큐(slot-sync.cjs · 계약 §9.88 · 2026-12-02) — 미실행이면 /api/owner/slot-requests 만 503 schema_missing(칸 열기 · 닫기 · 동기화 · 명단 · 유비서 조회는 그대로)
+  slot_open_requests: ["id", "student_id", "trainer_id", "requested_start", "duration_min", "lesson_type", "note", "verdict", "verdict_detail",
+    "status", "slot_id", "reject_reason", "requested_by", "decided_by", "decided_at", "created_at"],
   // §20 전환 승인 게이트 — 미실행이면 /등록계가 종전(즉시 교체)으로 degrade하고 warnOnce로만 알린다.
   registry_transfer_requests: ["id","discord_id","season","tier","from_platform","from_pubg_name",
     "from_account_id","to_platform","to_pubg_name","to_account_id","real_name","active_hours",
