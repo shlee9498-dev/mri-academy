@@ -8902,9 +8902,18 @@ require("./clan-verify.cjs").mountClanVerify(app, {
   },
 });
 {
-  const sendClanVerify = sendGdcupPage("clan-verify.html");
-  app.get("/clan-verify", sendClanVerify);
-  app.get("/clan-verify.html", sendClanVerify);
+  let clanVerifyHtml = null;
+  try { clanVerifyHtml = require("node:fs").readFileSync(nodePath.join(__dirname, "clan-verify.html"), "utf8"); }
+  catch (e) { console.error("clan_verify_html_load", e?.message); }
+  const sendClanVerify = (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    if (!clanVerifyHtml) return res.status(503).send("page_unavailable");
+    res.type("html").send(clanVerifyHtml);
+  };
+  const pageLimit = limit("clan_verify_page", 60, 60_000);
+  app.get("/clan-verify", pageLimit, sendClanVerify);
+  app.get("/clan-verify.html", pageLimit, sendClanVerify);
 }
 
 // ── 트레이너 앱 「수업 기록하기(예약 없이)」·「판수 조정 요청」(계약 §9.9 · §9.10 · 오너 최우선 2026-09-30) ──
