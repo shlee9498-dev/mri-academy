@@ -46,6 +46,8 @@ const killraceLeaderboard = require("./killrace-leaderboard.cjs");
 const killraceStanding = require("./killrace-standing.cjs");
 // 킬내기 자율 판 열기 · 목록 · 취소(앱 계약 §12 · §1.33.4 · DDL §79) — 여는 사람 = 오너 · 진행가능자 역할 · 티어 2 이하. 시험 scripts/killrace-casual.test.cjs
 const killraceCasual = require("./killrace-casual.cjs");
+// 킬내기 무료 일겜 1클릭 프리셋(Phase 0A · 오너 확정 A안 · DDL/env 없음) — 진행자·오너 1클릭 회차 생성 + applycfg 자동 주입. 시험 scripts/killrace-preset.test.cjs
+const killracePreset = require("./killrace-preset.cjs");
 // 킬내기 판별 상세 기록 채우기(§1.12 · DDL §67) — 대회 시간 밖에 1분에 매치 하나. 시험 scripts/killrace-detail.test.cjs
 const killraceDetail = require("./killrace-detail.cjs");
 // 킬내기 앱 회원(앱 계약 docs/killrace-app-api.md §2 ~ §5) — 로그인 표지 · 내 계정 · 동의 · 스팀 연결 · 탈퇴 · 구분 판정. 시험 scripts/killrace-members.test.cjs
@@ -1037,6 +1039,7 @@ let reconcilePortalCard = null;
 // (신청은 그래도 저장된다 — 카드 · 접수 DM 만 안 간다). 제출 훅 · cronTick 재알림 · PR-3 트레이너 라우트가 이것을 부른다.
 let intakeFlow = null;
 let intakeDm = null;     // 웹 신청 첫 연락 봇 DM(§9.57 · intake-dm.cjs) — 아래 상담 일정 카드 블록에서 만들고 /api/apply · DM 중계 · 서버 입장이 쓴다
+let yubiLevelTest = null; // 유비서 AI 1:1 밀착 레벨테스트(비공개 베타 · yubi-leveltest.cjs) — 아래 마운트 블록에서 채운다
 // 디스코드 피드백 이관 드라이런(10/1 어플 · 1순위) — 봇이 준비되면 위 ready 에서 한 번 돈다. 결과 = ops_state 'feedback_import:scan'.
 //   token 을 바꾸면 다음 기동에 다시 돈다. LESSON_GUILD_ID(GmI 클랜)는 읽지 않는다.
 const FEEDBACK_SCAN_TOKEN = "2026-11-16a";   // 11/16 재실측 — 현태 서버 10/3 뒤 글이 어디 있는지(총무 주문 · 읽기만)
@@ -6101,8 +6104,13 @@ app.post("/api/apply", async (req, res) => {
       timestamp: new Date().toISOString(),
       footer: { text: "MRI ACADEMY 온라인 신청" },
     };
-    if (b.memo && String(b.memo).trim()) {
-      embed.fields.push({ name: "메모", value: clip(b.memo, 300), inline: false });
+    const yubiDiagMemo = (b.yubiDiagToken && yubiLevelTest && yubiLevelTest.getDiagSummary)
+      ? yubiLevelTest.getDiagSummary(b.yubiDiagToken)
+      : null;
+    const effectiveMemo = [clip(b.memo, 300).trim(), yubiDiagMemo && !String(b.memo || "").includes(String(b.yubiDiagToken || "")) ? yubiDiagMemo : ""]
+      .filter(Boolean).join(" · ").slice(0, 300);
+    if (effectiveMemo) {
+      embed.fields.push({ name: "메모", value: effectiveMemo, inline: false });
     }
 
     // [유실 차단] consults 행 생성 — 웹훅보다 먼저. 지금까지 신청은 디스코드 웹훅으로만 나가고
@@ -6150,7 +6158,7 @@ app.post("/api/apply", async (req, res) => {
       if (has("utm_source")) Object.assign(row, { utm_source: utm.utm_source || null, utm_medium: utm.utm_medium || null, utm_content: utm.utm_content || null });
       else if (utmVals.length) memoParts.push(`utm: ${[utm.utm_source, utm.utm_medium, utm.utm_content].map((v) => v || "-").join("/")}`);
       if (!has("game_nick")) memoParts.push(`${clip(b.platform, 10)}/${clip(b.nickname, 40)}`);
-      if (b.memo && String(b.memo).trim()) memoParts.push(clip(b.memo, 300));
+      if (effectiveMemo) memoParts.push(effectiveMemo);
       // v2 — 입금 대기로 저장(칸이 없는 배포면 그 칸만 빠지고 memo 에 일정 한 줄)
       if (v2p) {
         for (const [k, v] of Object.entries(v2p.fields)) if (has(k)) row[k] = v;
@@ -7481,6 +7489,22 @@ async function gmiGuildMember(discordId) {
     roleIdsOf: async (discordId) => { const g = await gmiGuildMember(discordId); return g == null ? null : g.roleIds || []; },
     ownerId: () => process.env.MRI_OWNER_ID || null, isAdmin: gdcupAdmin,
   }).mount(app, { limiter: limit("krCasual", 30, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
+  // 무료 일겜 킬내기 1클릭 프리셋(Phase 0A · 오너 확정 A안) — 진행자 키(x-admin-key) 또는 오너 JWT · 회차 생성 + killrace:applycfg 자동 생성
+  killracePreset.createPreset({
+    killrace: kr,
+    isHost: (req) => gdcupAdmin(req) || krOwner(req),
+    isOwner: krOwner,
+    ownerNameOf: (req) => { const u = getUser(req) || killMembers.userOf(req); return u && u.name ? String(u.name) : null; },
+    loadApplyCfg: async () => {
+      const r = await sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(killracePreset.APPLY_CFG_KEY)}&limit=1`);
+      return r.length ? r[0].value : null;
+    },
+    saveApplyCfg: (cfg) => sbUpsert("ops_state", { key: killracePreset.APPLY_CFG_KEY, value: cfg, updated_at: new Date().toISOString() }, "key"),
+    loadPosterCfg: async () => {
+      const r = await sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(killracePreset.POSTER_CFG_KEY)}&limit=1`);
+      return r.length ? r[0].value : null;
+    },
+  }).mount(app, { limiter: limit("krPreset", 20, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
   // 코인 · 매점 · 배송 · 스위치(§1.28 · 앱 계약 §18) — 오너 = krOwner · 알림 = krDm(기존 봇 DM · 새 env 없음). 클랜 방 길은 수강생 앱 세션 + GmI 길드(클랜 역할)
   const krNotifyOwner = (text) => krDm(process.env.MRI_OWNER_ID, text);
   const krLimiter = limit("krCoin", 60, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } }));
@@ -8972,6 +8996,10 @@ reviewApi.mountTrainer(trainerPortal);
 //   저장(§87 버킷 replay · replay_matches)이 없으면 메모리 캐시로 돈다.
 require("./replay-api.cjs")(app, { findPlayer, pubgGet, getUser, limit, sbSelect, sbInsert });
 
+// 「유비서 AI 1:1 밀착 레벨테스트」 비공개 베타 API(/api/yubi/* · yubi-leveltest.cjs)
+//   동일 닉네임 30분 캐시 + 분당 최대 6콜 슬라이딩 윈도우로 기존 킬내기·등록계 10 RPM 쿼터 보호 · demo:true 는 API 0콜.
+yubiLevelTest = require("./yubi-leveltest.cjs")(app, { findPlayer, pubgGet, computeBPI, limit, sbSelect, sbInsert });
+
 // ── 트레이너별 판수 부족 알림(§45 · 2026-09-30 오너 판정 B — 재결제 안내) ──
 // 트레이너별 잔여가 0 미만이 되면 수강생·그 트레이너에게 DM 1회 · 다시 0 이상이 될 때까지 재발송 없음 · 풀리면 조용히 닫는다.
 // cronTick(10분)이 전체를 보고, 판수가 움직인 자리(「완료」 · /수업등록 · /판수정정 · 예약) 직후에 그 수강생만 다시 본다.
@@ -9090,6 +9118,16 @@ require("./booking-api.cjs")(app, {
   setLevel: async (studentId, level, staff) => (await trainerPortal.setLevel(studentId, level, staff)).ok,
   // 칸 목록의 레벨 테스트 안내 키(계약 §9.25) — 신청 창구 오픈일 · 봇 「진단상담」 입구
   levelTest: { intakeOpensOn: INTAKE_ACCEPT_FROM, botRecordOpen: () => consultBotOpen() },
+});
+
+// ── 강의 메인 체제 — AI(유비서)가 원장 칸을 구글 캘린더와 맞춰 여닫는 원장 API + 시간 오픈 요청 큐 + 유비서 조회 3종(slot-sync.cjs · 계약 §9.88 · 오너 12/2) ──
+//   /api/owner/slots/* · /api/owner/slot-requests/* · /api/owner/students/active · /api/yubi-academy/{student-status,available-slots,owner-briefing}
+//   인증 = 기존 오너 토큰(reqOwner · 사이트 JWT · 새 env 없음). 칸은 §47 open_trainer_slots · §23 cancel_slot 로만 여닫고 예약 칸은 절대 안 닫는다.
+//   캘린더는 읽지 않는다 — 유비서가 MCP 로 읽은 busy 시각 배열만 받는다. 판수 경로(lesson_sessions · enrollments)는 쓰지 않는다.
+//   §113 slot_open_requests 미실행이면 요청 큐 라우트만 503 schema_missing.
+require("./slot-sync.cjs")(app, {
+  sbSelect, sbInsert, sbPatch, sbRpc, limit, getUser, reqOwner, discordDM,
+  stateGet: (k) => opsStateGet(k), stateSet: (k, v) => opsStateSet(k, v),
 });
 
 // ── 트레이너 앱 「수업 기록하기(예약 없이)」·「판수 조정 요청」(계약 §9.9 · §9.10 · 오너 최우선 2026-09-30) ──
@@ -9553,6 +9591,9 @@ const SCHEMA_OPTIONAL = {
   intake_dms: ["consult_id", "handle", "dm_text", "status", "discord_id", "card_msg_id", "card_channel_id", "thread_id", "sent_at", "flagged_at", "created_at", "updated_at"],
   // §99 수강생 희망 시간(계약 §9.60) — 미실행이면 /time-prefs 만 503 schema_missing
   student_time_prefs: ["id", "student_id", "slots", "kinds", "trainer_id", "memo", "active", "created_at", "superseded_at"],
+  // §113 시간 오픈 요청 큐(slot-sync.cjs · 계약 §9.88 · 2026-12-02) — 미실행이면 /api/owner/slot-requests 만 503 schema_missing(칸 열기 · 닫기 · 동기화 · 명단 · 유비서 조회는 그대로)
+  slot_open_requests: ["id", "student_id", "trainer_id", "requested_start", "duration_min", "lesson_type", "note", "verdict", "verdict_detail",
+    "status", "slot_id", "reject_reason", "requested_by", "decided_by", "decided_at", "created_at"],
   // §20 전환 승인 게이트 — 미실행이면 /등록계가 종전(즉시 교체)으로 degrade하고 warnOnce로만 알린다.
   registry_transfer_requests: ["id","discord_id","season","tier","from_platform","from_pubg_name",
     "from_account_id","to_platform","to_pubg_name","to_account_id","real_name","active_hours",
