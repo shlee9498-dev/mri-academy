@@ -17,3 +17,5 @@
   X-Robots-Tag: noindex, nofollow
 /staff-guide*
   X-Robots-Tag: noindex, nofollow
+/yubi-test*
+  X-Robots-Tag: noindex, nofollow
