@@ -19,9 +19,9 @@
 
 ## 결제 — 2026-12-02
 
-- **진행(12/2)**: 토스뱅크 입금 「짝 없는 입금」 오진 수정 — 12/2 290,000 · 140,000 두 건은 푸시 ②(「n원 입금 ⏎ 이름 → 내 토스뱅크 개인사업자 통장」)에서 `parseAlert` 가 입금자 이름을 못 읽은 것이 원인(bank_alerts #27 · #28 `counterparty` null · 실DB 읽기 확인). 읽기 보강 + 짝 없는 입금 추론(14일 신청 → 명부 한 명 + `DEPOSIT_PRODUCTS` 정가 → 이름 없으면 잔여 ≤5판 후보) + DM 원클릭 반영 버튼(결제 신청 생성 · 승인 · §18d 본표) — 계약 §9.45.7 · DDL 없음.
-- **대기(12/2)**: 오너 — ① 12/2 두 건은 소급 안 됨 · 지금처럼 처리(명부 #99 33판 재결제 추정 · 사이트 상담 #60 신청자의 직강 290,000 추정) ② `AUTO_MATCH_KNOWN_STUDENT=1`(명부 한 명 + 판수 상품 자동 반영)을 켤지 — 기본 꺼짐 · 켜면 payments 가 사람 손 없이 생긴다. **§9.82.4 의 `config/payments.js` P 상품 키 추가(payreq-intake · payment-received 가 새 금액을 알아보는 것)는 아직 미착수** — 이번엔 `DEPOSIT_PRODUCTS`(추론 전용)만 더했다.
-- **다음(12/2)**: 첫 실입금 실측(DM 「추정」 줄 · 버튼 · `[bank-match] … apply payreq#` 로그) → §9.82.4 P 상품표 본 반영 PR.
+- **진행(12/2)**: 토스뱅크 입금 「짝 없는 입금」 오진 수정(PR #748) — 11/30 이후 토스 푸시 ②(「n원 입금 ⏎ 이름 → 내 토스뱅크 개인사업자 통장」) 전부에서 `parseAlert` 가 입금자 이름을 못 읽은 것이 원인(bank_alerts #12 · #13 · #15 · #27 · #28 `counterparty` null · 실DB 읽기 확인). 읽기 보강(화살표 · 한 줄 모양 · `gmi`/`mri` 꼬리표) + 짝 없는 입금 추론(14일 신청 → 명부 이름 · 디코 닉 한 명 + `DEPOSIT_PRODUCTS` 정가 → 이름 없으면 잔여 ≤5P 후보) + DM 원클릭 버튼 + **레슨 P 금액 자동 치환(기본 켬 · 오너 확정 「29만원 외 레슨 금액은 다 트레이너 P로 · 폭시만 예외」)** — 계약 §9.45.7 · DDL 없음 · 단위 P/회.
+- **대기(12/2)**: 오너 — ① 소급 없는 건 직접 처리: 12/2 290,000(이무리 직강 · 상담 #60 신청자) · 12/2 140,000 박지운 #99(트레이너 33P) · **11/30 13:40 140,000 「gmi폭시」(#13 · payments 미기입 · 폭시 예외 · 명부 오성민 #118 / 폭시 #165 두 행)** · 11/30 20,000(#12 · 상담 #60 레벨 테스트비 · unpaid) ② env(선택) `BANK_AUTO_EXCLUDE_STUDENTS`=폭시 명부 번호 · 끄려면 `AUTO_MATCH_KNOWN_STUDENT=0`. **§9.82.4 의 `config/payments.js` P 상품 키 추가(payreq-intake · payment-received 가 새 금액을 알아보는 것)는 아직 미착수** — 이번엔 `DEPOSIT_PRODUCTS`(추론 전용)만 더했다.
+- **다음(12/2)**: 첫 실입금 실측(DM 「후보」 줄 · 버튼 · `[bank-match] … apply payreq# … by=auto` 로그) → §9.82.4 P 상품표 본 반영 PR → 오성민/폭시 명부 중복 판정(오너).
 
 - **동결 설계 DDL 전량 실행 완료**(오너, 8/14). 실측 확인분 — `payments.settled_period`(nullable) · `period_locks` · `payments_history` · `payments` 트리거 2종(`trg_payments_history`·`trg_payments_lock_guard`) · **2026-07 잠금 활성**(`released_at` null) · `payouts` 10행(소급 8건 gross합 **3,876,900** · 중복 2행 정리 완료) · `staff` id=3 `comp_note` 6% 정정 · `payments` id=126 `settled_period='2026-08'` · `payment_requests.pay_channel`(nullable). 근거: `information_schema`·`pg_trigger`·`period_locks`·`payouts` 직접 조회(8/14). 이로써 **7월 정산월은 잠겼고 7월 행 INSERT/UPDATE/DELETE는 55006으로 거부**된다 — 정정은 `settled_period`를 열린 달로 지정해야 통과한다.
 

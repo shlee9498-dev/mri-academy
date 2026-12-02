@@ -7556,13 +7556,15 @@ async function gmiGuildMember(discordId) {
 //   계좌 번호는 저장하지 않는다(원문은 「[계좌]」로 가린 뒤) · 같은 알림 두 번이면 한 줄(중복 키) · 분당 30번까지.
 // 입금 알림 → 열린 신청 짝 찾기 · 오너 DM(계약 §9.45 · bank-match.cjs) — toss 통장만. payments 는 서버가 혼자 만들지 않는다.
 //   예외: 번호 + 이름 일치 · 20,000원이면 그 상담만 입금 완료로(§9.45.6 · 오너 OK 11/14).
-//   짝 없는 입금 추론(§9.45.7 · 12/2): 14일 신청 → 명부 이름 한 명 + 정가표(DEPOSIT_PRODUCTS) → 이름 없으면 잔여 ≤5판 후보. DM 에 「추정」 + 버튼(오너만 · 아래 봇 블록).
-//   env AUTO_MATCH_KNOWN_STUDENT=1 이면 명부 한 명 + 판수 상품은 버튼 없이 바로 반영(기본 꺼짐 · 결제 반영은 오너 손).
+//   짝 없는 입금 추론(§9.45.7 · 12/2): 14일 신청 → 명부 이름 한 명 + 정가표(DEPOSIT_PRODUCTS) → 이름 없으면 잔여 ≤5P 후보. DM 에 「후보」 + 버튼(오너만 · 아래 봇 블록).
+//   자동 치환(오너 확정 12/2 「29만원 외 레슨 금액은 다 트레이너 P로 · 폭시만 예외」): 명부 한 명 + 레슨 P 상품 하나면 버튼 없이 바로 반영 — 기본 켬.
+//   끄기 = env AUTO_MATCH_KNOWN_STUDENT=0 · 원장이 직접 맡는 수강생 = env BANK_AUTO_EXCLUDE_STUDENTS=명부번호,…(둘 다 선택 · 넣는 건 오너). 직강(회) · 세트는 버튼.
 const bankMatch = require("./bank-match.cjs").createBankMatch({
   sbSelect, sbPatch, sbInsert, levelTestFee: () => require("./intake-api.cjs").levelTestWon(),
   products: async () => (await import("./config/payments.js")).DEPOSIT_PRODUCTS,
-  lowRemaining: async () => (await remainFromDB()).lessons,            // 잔여 판수(아래 remainFromDB · 수료 · 중지 제외)
-  autoKnown: () => process.env.AUTO_MATCH_KNOWN_STUDENT === "1",
+  lowRemaining: async () => (await remainFromDB()).lessons,            // 잔여 P(아래 remainFromDB · 수료 · 중지 제외)
+  autoKnown: () => process.env.AUTO_MATCH_KNOWN_STUDENT !== "0",
+  autoExclude: () => String(process.env.BANK_AUTO_EXCLUDE_STUDENTS || "").split(",").map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0),
   notifyOwner: async (text, extra) => {
     const oid = process.env.MRI_OWNER_ID; if (!botClient || !oid) return false;
     try { const u = await botClient.users.fetch(String(oid)); await u.send(extra && Array.isArray(extra.components) && extra.components.length ? { content: text, components: extra.components } : text); return true; }

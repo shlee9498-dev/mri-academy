@@ -11,19 +11,21 @@
 //   ③ 상담 consults(paid_status unpaid · fee)
 //
 // ═══ 짝 없는 입금 추론(§9.45.7 · 2026-12-02 · 오너 「추론해서 네가 확인할 순 없어?」) ═══
-// 48시간 짝이 없으면 끝내지 않고 순서대로 더 본다. 결과는 DM 에 「추정」 줄 + 원클릭 버튼으로 싣는다.
+// 48시간 짝이 없으면 끝내지 않고 순서대로 더 본다. 결과는 DM 에 「후보」 줄 + 원클릭 버튼으로 싣는다(단위: 레슨 = P · 이무리 직강 = 회 · 오너 정정 12/2).
 //   2순위  14일 안 신청(48시간을 넘겨 입금) — 이름 + 금액 일치 하나면 그 신청(결제 신청이면 「승인」 버튼)
-//   3순위  명부(students.name · student_aliases) 정확 일치 **한 명** + 정가표(config/payments.js DEPOSIT_PRODUCTS) 금액 일치 → 재결제 추정
-//          · 같은 이름이 둘 이상이면 추정만 적고 버튼 없음(동명이인 오매칭 차단) · 명부에 없으면 이름 같은 최근 신청을 참고로 + 「새 수강생으로」 버튼
-//   4순위  입금자명이 푸시에 없으면 — 최근 7일 금액 같은 결제 신청 하나 · 없으면 잔여 ≤ 5판 수강생 후보(버튼 4개까지)
+//   3순위  명부(students.name · student_aliases) 정확 일치 **한 명** + 정가표(config/payments.js DEPOSIT_PRODUCTS) 금액 하나 → 후보
+//          · 같은 이름이 둘 이상이면 후보만 적고 버튼 없음(동명이인 오매칭 차단) · 명부에 없으면 이름 같은 최근 신청을 참고로 + 「새 수강생」 버튼
+//          · 금액이 두 상품에 걸리면 둘 다 적고 버튼 없음(틀린 상품으로 단정 금지)
+//   4순위  입금자명이 푸시에 없으면 — 최근 7일 금액 같은 결제 신청 하나 · 없으면 잔여 ≤ 5P 수강생 후보(버튼 4개까지)
 // 버튼(오너만) = 결제 신청 한 줄 만들고 바로 승인(§18d 트리거가 본표에 넣는다) → bank_alerts 줄에 짝 기록. 두 번 눌러도 한 번만.
-// env AUTO_MATCH_KNOWN_STUDENT=1 이면 3순위(한 명 · 판수 상품)는 버튼 없이 서버가 바로 반영하고 DM 에 그렇게 적는다(기본 꺼짐).
+// 자동 치환(오너 확정 12/2 「29만원 외 레슨 금액은 다 트레이너 P로 · 폭시만 예외」): 3순위가 명부 한 명 + 레슨 P 상품 하나면 버튼 없이 바로 반영(server 기본 켬 ·
+//   env AUTO_MATCH_KNOWN_STUDENT=0 으로 끈다 · BANK_AUTO_EXCLUDE_STUDENTS=명부번호,… 는 원장이 직접 맡는 수강생). 직강(회) · 세트 · 새 이름 · 동명이인은 자동 아님.
 const WINDOW_MS = 48 * 3600_000;
 const WIDE_MS = 14 * 86400_000;      // 2순위 — 48시간을 넘겨 입금한 신청까지(14일)
 const RECENT_MS = 7 * 86400_000;     // 4순위 — 이름 없는 입금 · 최근 7일 금액 같은 결제 신청
-const LOW_REMAIN = 5;                // 4순위 — 잔여 판수가 이만큼 이하면 재결제 임박 후보
+const LOW_REMAIN = 5;                // 4순위 — 잔여 P 가 이만큼 이하면 재결제 임박 후보
 const MAX_HINTS = 5;
-const MAX_BUTTONS = 4;               // 한 줄 5개 한도 − 「아니에요」 1개
+const MAX_BUTTONS = 4;               // 한 줄 5개 한도 − 「다른 상품 · 직접 처리」 1개
 const NAME_MAX = 20;
 const KIND_LABEL = Object.freeze({ payment_request: "결제 신청", intake: "레벨 테스트 신청", consult: "상담 신청" });
 const AUTO_AMOUNT = 20000;   // 자동 입금 완료는 이 금액(레벨 테스트비)만 — 오너 규칙 2026-11-14
@@ -35,12 +37,18 @@ function autoConfirmable(alert, d) {
 }
 
 // ═══════════════ 순수 함수 (scripts/bank-alerts.test.cjs) ═══════════════
-// 이름 비교용 — 공백 · 기호 빼고 · 괄호 안은 따로(입금자명 「보호자(자녀)」 모양)
+// 클랜 · 아카데미 꼬리표 접두어(「gmi폭시」 · 「MRI 홍길동」 · 「GmI_길동」 · 11/30 실측 「gmi폭시」) — 떼고도 본다
+const TAG_PREFIX = /^(?:gmi|mri)[\s._\-·]*/i;
+const stripTag = (s) => { const t = String(s || "").trim(); const r = t.replace(TAG_PREFIX, "").trim(); return r.length >= 2 && r !== t ? r : null; };
+
+// 이름 비교용 — 공백 · 기호 빼고 · 괄호 안은 따로(입금자명 「보호자(자녀)」 모양) · 꼬리표 뗀 것도 한 조각
 function nameParts(s) {
   const t = String(s || "").normalize("NFC");
   const inner = [...t.matchAll(/[(（]([^)）]*)[)）]/g)].map((m) => m[1]);
   const outer = t.replace(/[(（][^)）]*[)）]/g, " ");
-  return [outer, ...inner].map((x) => x.replace(/[^가-힣A-Za-z0-9]/g, "").toLowerCase()).filter((x) => x.length >= 2);
+  const raw = [outer, ...inner];
+  for (const x of [...raw]) { const u = stripTag(x); if (u) raw.push(u); }
+  return [...new Set(raw.map((x) => x.replace(/[^가-힣A-Za-z0-9]/g, "").toLowerCase()).filter((x) => x.length >= 2))];
 }
 
 // 2 = 같은 이름 · 1 = 한쪽이 다른 쪽을 품음(성 빠짐 · 앞 글자 잘림) · 0 = 다름
@@ -100,7 +108,7 @@ const kstDate = (ms) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
 const alertAt = (alert, now) => Date.parse(alert.occurred_at || alert.posted_at || alert.received_at || "") || now;
 
 // ═══════════════ 추론(§9.45.7) — 순수 함수 ═══════════════
-// 입금자명에서 명부 이름으로 찾아볼 후보 — 그대로 · 끝 번호 뗀 것 · 괄호 밖 · 괄호 안(보호자(자녀))
+// 입금자명에서 명부 이름 · 디코 닉으로 찾아볼 후보 — 그대로 · 끝 번호 뗀 것 · 괄호 밖 · 괄호 안(보호자(자녀)) · 꼬리표(gmi · mri) 뗀 것
 function nameVariants(counterparty) {
   const t = String(counterparty || "").normalize("NFC").trim();
   const out = [];
@@ -110,24 +118,36 @@ function nameVariants(counterparty) {
   add(t.replace(/\s*\d{1,3}$/, ""));
   add(t.replace(/[(（][^)）]*[)）]/g, "").replace(/\s*\d{1,3}$/, ""));
   for (const m of t.matchAll(/[(（]([^)）]*)[)）]/g)) add(m[1]);
+  for (const v of [...out]) add(stripTag(v));
   return out;
 }
 
-// 정가표에서 금액이 정확히 같은 상품 하나 — 둘 이상이면 null(추정하지 않는다)
+// 정가표에서 금액이 정확히 같은 상품 전부 — 둘 이상이면 「후보」로만 적고 버튼은 달지 않는다(틀린 상품으로 단정 금지 · 오너 정정 12/2)
+function productsFor(products, amount) {
+  return (products || []).filter((p) => Number(p.amount) === Number(amount));
+}
 function productFor(products, amount) {
-  const hits = (products || []).filter((p) => Number(p.amount) === Number(amount));
+  const hits = productsFor(products, amount);
   return hits.length === 1 ? hits[0] : null;
 }
+// 상품 한 줄 — 레슨은 P · 직강은 회(라벨에 있음) · 옛 가격 표시
+const prodLabel = (p) => `${p.label}${p.kind === "판수" && p.games > 0 && !/P\b/.test(p.label) ? ` ${p.games}P` : ""}`;
 
 // 짝(48시간)이 없을 때의 추론 — ctx: { wide, students, sameName, recent, low, products, now }
-//   → null(짝이 있어 추론 불필요) | { tier, picks: [{ kind: "request"|"student"|"new", … }], multi, ambiguous, hints, product }
-//   picks 가 하나면 그 하나로 버튼 · multi(4순위 잔여 후보)면 후보마다 버튼 · ambiguous(동명이인 · 같은 점수 신청)는 버튼 없음
+//   → null(짝이 있어 추론 불필요) | { tier, picks: [{ kind: "request"|"student"|"new", … }], multi, ambiguous, hints, product, products }
+//   picks 가 하나면 그 하나로 버튼 · multi(4순위 잔여 후보)면 후보마다 버튼 · ambiguous(동명이인 · 같은 점수 신청 · 금액 겹침)는 버튼 없음
+//   ⚠️ 어느 줄도 「이 상품이다」로 단정하지 않는다 — 금액이 맞는 상품을 「상품 후보」로 적고, 합의된 예외(예: 레슨 금액을 직강 회차로)는 「직접 처리」로 남긴다
 function infer(alert, d, ctx = {}) {
   if (!d || d.status !== "none") return null;
   const amount = Number(alert.amount);
-  const product = productFor(ctx.products, amount);
-  const out = { tier: 0, picks: [], multi: false, ambiguous: [], hints: [], product };
+  const products = productsFor(ctx.products, amount);
+  const product = products.length === 1 ? products[0] : null;
+  const out = { tier: 0, picks: [], multi: false, ambiguous: [], hints: [], product, products };
   const stuLabel = (s) => `${s.name} #${s.id}`;
+  const priceHint = () => {
+    if (products.length > 1) out.hints.push(`금액이 맞는 상품이 ${products.length}개라 버튼은 안 달았어요: ${products.map(prodLabel).join(" / ")}`);
+    else if (!products.length) out.hints.push("금액이 정가표에 없어요");
+  };
   if (alert.counterparty) {
     // 2순위 — 14일 안 신청(48시간은 이미 봤다 · 같은 후보 모음을 더 넓게)
     const d14 = decide(alert, ctx.wide || [], { now: ctx.now, windowMs: WIDE_MS });
@@ -142,17 +162,18 @@ function infer(alert, d, ctx = {}) {
       out.hints.push(`이름 · 금액이 같은 신청이 ${d14.others.length}개라 못 골랐어요: ${d14.others.slice(0, 3).map(ref).join(", ")}`);
       return out;
     }
-    // 3순위 — 명부 이름 · 별칭 정확 일치 한 명 + 정가표 금액
+    // 3순위 — 명부 이름 · 별칭 정확 일치 한 명 + 정가표 금액 하나
     out.tier = 3;
     const studs = ctx.students || [];
     if (studs.length > 1) {
       out.ambiguous = studs.map((s) => ({ kind: "student", student: s }));
       out.hints.push(`같은 이름이 명부에 ${studs.length}명이라 자동 반영 안 해요: ${studs.map(stuLabel).join(", ")}`);
+      priceHint();
       return out;
     }
     if (studs.length === 1) {
-      if (product) out.picks.push({ kind: "student", student: studs[0], product, reason: product.kind === "판수" ? `${product.label} 재결제 추정` : `${product.label} 추정` });
-      else out.hints.push(`명부 ${stuLabel(studs[0])}${studs[0].trainerName ? ` · 담당 ${studs[0].trainerName}` : ""} · 금액이 정가표에 없어요`);
+      if (product) out.picks.push({ kind: "student", student: studs[0], product, reason: product.kind === "판수" ? "재결제 후보" : "후보" });
+      else { out.hints.push(`명부 ${stuLabel(studs[0])}${studs[0].trainerName ? ` · 담당 ${studs[0].trainerName}` : ""}`); priceHint(); if (products.length > 1) out.ambiguous = products.map((p) => ({ kind: "product", product: p })); }
       return out;
     }
     // 3-b — 명부에 없는 이름 · 금액은 정가표에 있음 → 새 수강생으로 올릴 수 있게 · 이름 같은 최근 신청은 참고로
@@ -161,7 +182,7 @@ function infer(alert, d, ctx = {}) {
     if (product) out.picks.push({ kind: "new", name: (names[1] || names[0] || String(alert.counterparty)).slice(0, NAME_MAX), product, reason: "명부에 없는 이름" });
     if (same.length) out.hints.push(`이름 같은 최근 신청: ${same.slice(0, 3).map((c) => `${ref(c)}(${kstMd(c.created_at)} · ${c.product || KIND_LABEL[c.kind]})`).join(", ")}`);
     else out.hints.push(`${names[0] || "이 이름"} 은 명부 · 최근 14일 신청에 없어요`);
-    if (!product) out.hints.push("금액이 정가표에 없어요");
+    priceHint();
     return out;
   }
   // 4순위 — 입금자명이 푸시 자체에 없다
@@ -175,53 +196,51 @@ function infer(alert, d, ctx = {}) {
   if (product) {
     const low = (ctx.low || []).filter((s) => Number.isFinite(s.remain) && s.remain <= LOW_REMAIN)
       .sort((a, b) => a.remain - b.remain || a.id - b.id).slice(0, MAX_HINTS);
-    if (low.length) { out.picks = low.map((s) => ({ kind: "student", student: s, product, reason: `잔여 ${s.remain}판` })); out.multi = true; }
-    else out.hints.push(`잔여 ${LOW_REMAIN}판 이하 수강생이 없어요`);
-  } else {
-    out.hints.push("금액이 정가표에 없어요");
-  }
+    if (low.length) { out.picks = low.map((s) => ({ kind: "student", student: s, product, reason: `잔여 ${s.remain}P` })); out.multi = true; }
+    else out.hints.push(`잔여 ${LOW_REMAIN}P 이하 수강생이 없어요`);
+  } else priceHint();
   return out;
 }
 
-// 추정 결과 → DM 줄들
+// 추론 결과 → DM 줄들 — 「후보」로만 적는다(단정 없음) · 레슨 P · 직강 회
 function inferLines(inf) {
   if (!inf) return [];
   const L = [];
-  const stu = (s) => `${s.name} #${s.id}${s.trainerName ? ` · 담당 ${s.trainerName}` : ""}${Number.isFinite(s.remain) ? ` · 잔여 ${s.remain}판` : ""}`;
-  const prod = (p) => `${p.label}${p.kind === "판수" ? ` ${p.games}판` : ""}${p.legacyUntil ? " · 옛 가격" : ""}`;
+  const stu = (s) => `${s.name} #${s.id}${s.trainerName ? ` · 담당 ${s.trainerName}` : ""}${Number.isFinite(s.remain) ? ` · 잔여 ${s.remain}P` : ""}`;
   const picks = inf.multi ? inf.picks.slice(0, MAX_HINTS) : inf.picks;
-  if (inf.multi && picks.length) L.push(`추정 후보(재결제 임박 · ${inf.product.label}): ${picks.map((p) => stu(p.student)).join(" / ")}`);
+  if (inf.multi && picks.length) L.push(`후보(재결제 임박 · 상품 후보 ${prodLabel(inf.product)}): ${picks.map((p) => stu(p.student)).join(" / ")}`);
   else for (const p of picks) {
-    if (p.kind === "request") L.push(`추정: ${ref(p.ref)} · ${p.ref.product || KIND_LABEL[p.ref.kind]} (${p.reason})`);
-    else if (p.kind === "student") L.push(`추정: ${stu(p.student)} · ${prod(p.product)} (${p.reason})`);
-    else if (p.kind === "new") L.push(`추정: ${prod(p.product)} · ${p.name} 이름이 명부에 없어요`);
+    if (p.kind === "request") L.push(`후보: ${ref(p.ref)} · ${p.ref.product || KIND_LABEL[p.ref.kind]} (${p.reason})`);
+    else if (p.kind === "student") L.push(`후보: 명부 ${stu(p.student)} · 상품 후보 ${prodLabel(p.product)} (${p.reason})`);
+    else if (p.kind === "new") L.push(`후보: 상품 후보 ${prodLabel(p.product)} · ${p.name} 이름이 명부에 없어요`);
   }
   for (const h of inf.hints) L.push(`참고 · ${h}`);
   return L;
 }
 
-// 버튼(디스코드 API 모양 그대로 · 빌더 없이) — 오너 DM 에만 · 번호 · 상품 키만 싣는다(이름 · 금액 없음)
-//   bankok:<알림>:<명부>:<상품키> = 그 수강생 재결제 · banknew:<알림>:<상품키> = 새 수강생 · bankreq:<알림>:<신청> = 대기 결제 신청 승인 · bankno:<알림> = 직접 처리
+// 버튼(디스코드 API 모양 그대로 · 빌더 없이) — 오너 DM 에만 · 번호 · 상품 키만 싣는다(이름 · 금액 없음) · 라벨에 상품을 적어 「누른 것 = 고른 상품」이 되게
+//   bankok:<알림>:<명부>:<상품키> = 그 수강생 결제 · banknew:<알림>:<상품키> = 새 수강생 · bankreq:<알림>:<신청> = 대기 결제 신청 승인 · bankno:<알림> = 직접 처리
 function buttonsFor(alert, inf) {
   if (!inf || !inf.picks.length) return [];
   const btns = [];
+  const short = (p) => String(p.label).replace(/\(.*?\)/g, "").trim();   // 라벨 80자 한도 — 괄호 설명은 뺀다
   for (const p of inf.picks.slice(0, MAX_BUTTONS)) {
     if (p.kind === "request" && p.ref.kind === "payment_request") btns.push({ type: 2, style: 3, label: `결제 신청 #${p.ref.id} 승인`, custom_id: `bankreq:${alert.id}:${p.ref.id}` });
-    else if (p.kind === "student") btns.push({ type: 2, style: 3, label: inf.multi ? `${p.student.name} #${p.student.id} 맞음` : "맞음 · 바로 반영", custom_id: `bankok:${alert.id}:${p.student.id}:${p.product.key}` });
-    else if (p.kind === "new") btns.push({ type: 2, style: 3, label: "맞음 · 새 수강생으로 반영", custom_id: `banknew:${alert.id}:${p.product.key}` });
+    else if (p.kind === "student") btns.push({ type: 2, style: 3, label: inf.multi ? `${p.student.name} #${p.student.id} · ${short(p.product)}` : `${short(p.product)} 로 반영`, custom_id: `bankok:${alert.id}:${p.student.id}:${p.product.key}` });
+    else if (p.kind === "new") btns.push({ type: 2, style: 3, label: `새 수강생 · ${short(p.product)} 로 반영`, custom_id: `banknew:${alert.id}:${p.product.key}` });
   }
   if (!btns.length) return [];
-  btns.push({ type: 2, style: 2, label: "아니에요", custom_id: `bankno:${alert.id}` });
-  return [{ type: 1, components: btns.slice(0, 5) }];
+  btns.push({ type: 2, style: 2, label: "다른 상품 · 직접 처리", custom_id: `bankno:${alert.id}` });
+  return [{ type: 1, components: btns.slice(0, 5).map((b) => ({ ...b, label: String(b.label).slice(0, 80) })) }];
 }
 
 // 반영 결과 한 줄(버튼 뒤 · 자동 반영 DM 공용)
 function appliedLine(r) {
   if (!r || !r.ok) return "";
   const who = `${r.student.name} #${r.student.id}`;
-  const what = `${r.product.label}${r.product.kind === "판수" ? ` ${r.product.games}판` : ""}`;
+  const what = prodLabel(r.product);
   const ledger = r.paymentId ? `payments #${r.paymentId}${r.enrollmentId ? ` · 등록 #${r.enrollmentId}` : ""}`
-    : (r.product.kind === "판수" ? "본표 연결은 일일 미반영 알림이 확인해요" : `${r.product.kind} 결제라 본표는 수동 편입이에요`);
+    : (r.product.kind === "판수" || r.product.kind === "세트" ? "본표 연결은 일일 미반영 알림이 확인해요" : `${r.product.kind} 결제라 본표는 수동 편입이에요`);
   return `결제 신청 #${r.requestId} 승인 · ${who} · ${what}${r.created ? " · 예비 수강생 새로 등록" : ""}\n${ledger}`;
 }
 
@@ -246,18 +265,19 @@ function dmText(alert, d, auto = null, inf = null, applied = null) {
     return `💰 입금 확인 · ${head}\n짝 후보가 ${d.others.length}개라 못 골랐어요: ${d.others.map(ref).join(", ")}\n→ 통장 보고 맞는 신청을 골라 진행해 주세요`;
   }
   if (auto === "known" && applied && applied.ok) {
-    return `💰 입금 확인 · ${head}\n이름이 명부에 하나뿐이고 금액이 정가표와 같아 자동 반영했어요\n${appliedLine(applied)}`;
+    return `💰 입금 확인 · ${head}\n이름이 명부에 하나뿐이고 레슨 금액이라 트레이너 P로 자동 반영했어요\n${appliedLine(applied)}`;
   }
   const hint = d.amountOnly.length ? `\n참고 · 금액만 같은 신청: ${d.amountOnly.slice(0, 3).map(ref).join(", ")}` : "";
   const lines = inferLines(inf);
   const extra = lines.length ? `\n${lines.join("\n")}` : "";
-  const tail = inf && inf.picks.length ? "→ 맞으면 아래 버튼을 눌러 주세요 · 아니면 통장 보고 직접 처리" : "→ 누구 입금인지 확인해 주세요";
+  const tail = inf && inf.picks.length ? "→ 맞는 버튼을 눌러 주세요 · 다른 상품이거나 따로 합의한 건이면 직접 처리" : "→ 누구 입금인지 확인해 주세요";
   return `💰 짝 없는 입금 · ${head}\n48시간 안 열린 신청 중 금액 · 이름이 맞는 게 없어요${hint}${extra}\n${tail}`;
 }
 
 // ═══════════════ DB 읽기 · 기록 · DM ═══════════════
 // deps: sbSelect, sbPatch, sbInsert, notifyOwner(text, { components }) → true/false, levelTestFee, products() → DEPOSIT_PRODUCTS,
-//       lowRemaining() → [{ id, name, remain }], autoKnown() → bool(env AUTO_MATCH_KNOWN_STUDENT), afterApprove(info), now, log
+//       lowRemaining() → [{ id, name, remain }], autoKnown() → bool(env AUTO_MATCH_KNOWN_STUDENT ≠ "0"), autoExclude() → [명부 번호](원장 직접 담당),
+//       afterApprove(info), now, log
 function createBankMatch(deps) {
   const { sbSelect, sbPatch, sbInsert, notifyOwner } = deps;
   const now = deps.now || (() => Date.now());
@@ -266,6 +286,7 @@ function createBankMatch(deps) {
   const products = async () => { try { const p = await (typeof deps.products === "function" ? deps.products() : deps.products); return Array.isArray(p) ? p : []; } catch (_) { return []; } };
   const lowRemaining = async () => { try { const r = deps.lowRemaining ? await deps.lowRemaining() : []; return Array.isArray(r) ? r : []; } catch (_) { return []; } };
   const autoKnown = () => { try { return !!(typeof deps.autoKnown === "function" ? deps.autoKnown() : deps.autoKnown); } catch (_) { return false; } };
+  const autoExcluded = (id) => { try { const l = typeof deps.autoExclude === "function" ? deps.autoExclude() : deps.autoExclude; return Array.isArray(l) && l.map(Number).includes(Number(id)); } catch (_) { return false; } };
   const safe = (p, what) => p.catch((e) => { log.warn(`[bank-match] read ${what}`, e && e.status ? e.status : "error"); return []; });
   const enc = (s) => encodeURIComponent(String(s));
 
@@ -303,13 +324,15 @@ function createBankMatch(deps) {
     return new Map(rows.map((s) => [Number(s.id), s.name]));
   }
 
-  // 명부 이름 · 별칭 정확 일치(합친 행 제외 · 상태 무관 — 수료 · 보류가 정답인 재등록이 있다) → [{ id, name, status, trainer_id, trainerName, remain }]
+  // 명부 이름 · 디코 닉 · 별칭 정확 일치(합친 행 제외 · 상태 무관 — 수료 · 보류가 정답인 재등록이 있다) → [{ id, name, status, trainer_id, trainerName, remain }]
+  //   디코 닉은 「닉」 또는 「닉#1234」 모양 둘 다(꼬리표 뗀 「gmi폭시」 → 「폭시」 가 닉으로 잡히는 길 · 11/30 실측)
   async function studentsByName(counterparty) {
     const names = nameVariants(counterparty);
     if (!names.length) return [];
     const byId = new Map();
     for (const n of names) {
       for (const s of await safe(sbSelect("students", `select=id,name,status,trainer_id&name=eq.${enc(n)}&merged_into=is.null&limit=10`), "students")) byId.set(Number(s.id), s);
+      for (const s of await safe(sbSelect("students", `select=id,name,status,trainer_id&or=(discord_nick.eq.${enc(n)},discord_nick.ilike.${enc(n + "#*")})&merged_into=is.null&limit=10`), "students(nick)")) byId.set(Number(s.id), s);
       const al = await safe(sbSelect("student_aliases", `select=student_id&alias=eq.${enc(n)}&limit=10`), "aliases");
       const extra = [...new Set(al.map((a) => Number(a.student_id)))].filter((id) => id > 0 && !byId.has(id));
       if (extra.length) for (const s of await safe(sbSelect("students", `select=id,name,status,trainer_id&id=in.(${extra.join(",")})&merged_into=is.null`), "students(alias)")) byId.set(Number(s.id), s);
@@ -477,7 +500,7 @@ function createBankMatch(deps) {
     if (!m) return null;
     if (!ownerId || String(userId) !== String(ownerId)) return { ephemeral: "원장만 누를 수 있어요" };
     const kind = m[1], alertId = Number(m[2]), num = m[3] != null ? Number(m[3]) : 0, key = String(m[4] || "");
-    if (kind === "no") return { content: "직접 처리로 두었어요 · 결제 기록은 지금처럼 회계 대조로", components: [] };
+    if (kind === "no") return { content: "직접 처리로 두었어요 · 상품 · 회차는 통장 보고 지금처럼 정하고 결제 기록은 회계 대조로", components: [] };
     let r;
     if (kind === "req") r = await applyInferred({ alertId, requestId: num, decidedBy: String(userId) });
     else if (kind === "ok") r = await applyInferred({ alertId, studentId: num, productKey: key, decidedBy: String(userId) });
@@ -523,8 +546,12 @@ function createBankMatch(deps) {
     let inf = null, applied = null;
     if (d.status === "none") {
       try { inf = await buildInference(row, d); } catch (e) { log.warn("[bank-match] infer", e && e.message ? "error" : e); inf = null; }
-      const one = inf && inf.tier === 3 && !inf.multi && inf.picks.length === 1 && inf.picks[0].kind === "student" && inf.picks[0].product.kind === "판수" && !inf.ambiguous.length ? inf.picks[0] : null;
-      if (one && autoKnown()) {
+      // 자동 치환(오너 확정 12/2 「29만원 외 레슨 금액은 다 트레이너 P로」) — 명부 한 명 · 금액이 맞는 상품이 **레슨 P 상품 하나**(현행 · 옛 가격 다)일 때만.
+      //   직강(회) · 세트 · 기타 · 동명이인 · 새 이름 · 금액 겹침은 자동 아님(버튼 · 참고). 원장이 직접 맡는 수강생(autoExclude · 예: 폭시)은 뺀다.
+      const one = inf && inf.tier === 3 && !inf.multi && inf.picks.length === 1 && inf.picks[0].kind === "student"
+        && inf.picks[0].product.kind === "판수" && inf.products.length === 1 && !inf.ambiguous.length ? inf.picks[0] : null;
+      if (one && autoKnown() && autoExcluded(one.student.id)) inf.hints.push(`${one.student.name} #${one.student.id} 은 원장이 직접 맡는 수강생이라 자동 반영 안 해요`);
+      else if (one && autoKnown()) {
         try { applied = await applyInferred({ alertId: row.id, studentId: one.student.id, productKey: one.product.key, decidedBy: "auto" }); }
         catch (e) { applied = { ok: false, code: "error", why: "반영 중 오류" }; }
         if (applied && applied.ok) auto = "known";
@@ -544,4 +571,4 @@ function createBankMatch(deps) {
 }
 
 module.exports = { codeScore, consultCode, depositorName, WINDOW_MS, WIDE_MS, RECENT_MS, LOW_REMAIN, KIND_LABEL, AUTO_AMOUNT, autoConfirmable, nameParts, nameScore, nameVariants,
-  productFor, decide, infer, inferLines, buttonsFor, appliedLine, dmText, kstDate, createBankMatch };
+  productsFor, productFor, prodLabel, decide, infer, inferLines, buttonsFor, appliedLine, dmText, kstDate, createBankMatch };
