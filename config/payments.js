@@ -101,6 +101,39 @@ export const PRODUCT_LABELS = {
   direct8: "원장 직강 8회",
 };
 
+/**
+ * 통장 입금 금액 → 상품 추정표 (2026-12-02 · 계약 §9.45.7 · `bank-match.cjs` 전용 · 읽기만).
+ *
+ * 토스뱅크 입금 알림에 금액만 있을 때 「이 금액이면 무슨 상품인가」를 알아보는 표다. **금액이 정확히 같을 때만** 쓴다.
+ * 화면 · 수강생 앱 · 챗봇이 쓰는 상품표(PRODUCT_KEYS · PRICES)와 **별개**라 여기에 더해도 어디에도 상품이 생기지 않는다.
+ *   · 12/1 P 상품표(계약 §9.82.2 · 오너 OK 11/27) — 10P 55,000 · 20P 105,000 · 30P 150,000(회원가 135,000) · 100P 480,000(회원가 432,000).
+ *     games = P 수(§9.82.1 「1판 = 1P」 · 저장 칸은 그대로 판수).
+ *   · 옛 가격(10 · 21 · 33판)은 기존 수강생이 12/31 까지 재결제 1회(§9.82.2) — 값은 위 PRICES 와 같다. 99판 420,000 은 판매 종료지만 들어오면 알아본다.
+ *   · 원장 직강 · 통합반 · 주말 자유반 · 배린이반(사이트 가격 11/27 · §9.86 · §9.87)은 금액만 알아보고 kind 가 「강의」 · 「기타」라
+ *     승인해도 §18d 가 본표에 넣지 않는다(수동 편입 — 지금 /결제신청 과 같다).
+ * amount 가 겹치는 상품은 두지 않는다(겹치면 추정이 둘이 돼 자동 반영이 꺼진다 — bank-match 가 막는다).
+ */
+export const DEPOSIT_PRODUCTS = Object.freeze([
+  Object.freeze({ key: "p10",   label: "10P",          amount: 55000,  kind: "판수", games: 10 }),
+  Object.freeze({ key: "p20",   label: "20P",          amount: 105000, kind: "판수", games: 20 }),
+  Object.freeze({ key: "p30",   label: "30P",          amount: 150000, kind: "판수", games: 30 }),
+  Object.freeze({ key: "p30m",  label: "30P 회원가",    amount: 135000, kind: "판수", games: 30 }),
+  Object.freeze({ key: "p100",  label: "100P",         amount: 480000, kind: "판수", games: 100 }),
+  Object.freeze({ key: "p100m", label: "100P 회원가",   amount: 432000, kind: "판수", games: 100 }),
+  Object.freeze({ key: "lesson10", label: "10판(옛 가격)", amount: PRICES.lesson10, kind: "판수", games: 10, legacyUntil: "2026-12-31" }),
+  Object.freeze({ key: "lesson21", label: "21판(옛 가격)", amount: PRICES.lesson21, kind: "판수", games: 21, legacyUntil: "2026-12-31" }),
+  Object.freeze({ key: "lesson33", label: "33판(옛 가격)", amount: PRICES.lesson33, kind: "판수", games: 33, legacyUntil: "2026-12-31" }),
+  Object.freeze({ key: "lesson99", label: "99판(판매 종료)", amount: PRICES.lesson99, kind: "판수", games: 99, legacyUntil: "2026-11-30" }),
+  Object.freeze({ key: "levelTest", label: "레벨 테스트", amount: PRICES.levelTest, kind: "상담", games: 0 }),
+  Object.freeze({ key: "direct8",  label: "원장 직강 8회",  amount: PRICES.direct8, kind: "강의", games: 0 }),
+  Object.freeze({ key: "direct16", label: "원장 직강 16회", amount: 550000, kind: "강의", games: 0 }),
+  Object.freeze({ key: "combo",    label: "통합반",        amount: 449000, kind: "강의", games: 0 }),
+  Object.freeze({ key: "weekend",  label: "주말 자유반 1달", amount: 249000, kind: "기타", games: 0 }),
+  Object.freeze({ key: "weekendDirect", label: "주말 자유반 1달(직강생)", amount: 199000, kind: "기타", games: 0 }),
+  Object.freeze({ key: "weekendTrial", label: "주말 자유반 체험", amount: 39000, kind: "기타", games: 0 }),
+  Object.freeze({ key: "beginnerClub", label: "배린이반 1달", amount: 99000, kind: "기타", games: 0 }),
+]);
+
 /** 45000 → "45,000원" */
 export function formatKRW(amount) {
   return Number(amount).toLocaleString("ko-KR") + "원";
