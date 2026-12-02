@@ -1,0 +1,91 @@
+{
+  "drillId": "02_aim_lab_standard",
+  "version": "2.0.0",
+  "order": 2,
+  "enabled": true,
+  "clientReady": false,
+  "titleKo": "조준훈련장 60초",
+  "badge": "명중률 80% · 45~50개",
+  "summaryKo": "명중률 80%를 먼저 지키고 그다음 45~50개를 넘긴다. 개수 욕심으로 명중률이 깨지면 바로 잡아 준다",
+  "recommendedSec": 420,
+  "eventKind": "aimlab_result",
+  "cvPipeline": {
+    "mode": "AIMLAB_OCR_AND_FLICK_60FPS",
+    "targetFps": 60,
+    "ringBufferSec": 2.0,
+    "scoreboardRoiNorm": [0.36, 0.035, 0.28, 0.07],
+    "resultModalRoiNorm": [0.30, 0.25, 0.40, 0.50],
+    "paceIntervalSec": 5,
+    "roundSec": 60
+  },
+  "muriBenchmark": {
+    "minAccuracyPct": 80,
+    "passHits": 45,
+    "goalHits": 50,
+    "maxOvershootPx": 22
+  },
+  "ranges": {
+    "hits": [0, 120],
+    "accuracyPct": [0, 100],
+    "overshootPx": [0, 400],
+    "remainSec": [0, 60]
+  },
+  "faultCatalog": [
+    {
+      "code": "FAULT_ACCURACY_BROKEN",
+      "condition": "accuracyPct < 80 && hits >= 40",
+      "prebakedCueFile": "/audio/yubi-coach/aimlab_accuracy_first_01.mp3",
+      "prebakedSubtitle": "개수는 나오는데 명중률이 팔십 밑으로 깨졌어. 속도 한 단계 낮추고 한 발씩 확인하고 쏴.",
+      "dynamicTtsWhen": "true",
+      "dynamicTemplate": "{hits}개에 명중률 {accuracyPct}퍼센트야. 팔십부터 지키고 개수는 그다음이야, 속도 한 단계만 낮춰 봐.",
+      "ttsStyle": "playful"
+    },
+    {
+      "code": "FAULT_ACCURACY_LOW",
+      "condition": "accuracyPct < 80",
+      "prebakedCueFile": "/audio/yubi-coach/aimlab_accuracy_low_01.mp3",
+      "prebakedSubtitle": "명중률이 팔십 밑이야. 타겟에 조준점이 멈춘 걸 확인하고 누르는 것부터 다시 가자.",
+      "dynamicTtsWhen": "false",
+      "ttsStyle": "calm"
+    },
+    {
+      "code": "FAULT_OVERSHOOT",
+      "condition": "overshootPx > 22 && accuracyPct >= 80",
+      "prebakedCueFile": "/audio/yubi-coach/aimlab_overshoot_01.mp3",
+      "prebakedSubtitle": "타겟을 지나쳤다가 돌아오고 있어. 끝에서 힘을 빼고 타겟 앞에서 멈춘다는 느낌으로 가 봐.",
+      "dynamicTtsWhen": "false",
+      "ttsStyle": "calm"
+    },
+    {
+      "code": "FAULT_PACE_SLOW",
+      "condition": "accuracyPct >= 80 && hits < 45",
+      "prebakedCueFile": "/audio/yubi-coach/aimlab_pace_01.mp3",
+      "prebakedSubtitle": "명중률은 합격이야. 이제 다음 타겟으로 넘어가는 시간을 줄여 보자, 맞힌 직후에 바로 눈부터 옮겨.",
+      "dynamicTtsWhen": "true",
+      "dynamicTemplate": "명중률 {accuracyPct}퍼센트는 합격인데 {hits}개야. 사십오 개가 통과선이니까 맞힌 직후에 눈부터 다음 타겟으로 옮겨.",
+      "ttsStyle": "playful"
+    },
+    {
+      "code": "GOOD_AIMLAB_PASS",
+      "condition": "accuracyPct >= 80 && hits >= 45 && hits < 50",
+      "prebakedCueFile": "/audio/yubi-coach/aimlab_pass_01.mp3",
+      "prebakedSubtitle": "통과야! 명중률 지키면서 사십오 개 넘겼어. 다음 판은 오십 개 보고 가자.",
+      "dynamicTtsWhen": "true",
+      "dynamicTemplate": "{hits}개에 명중률 {accuracyPct}퍼센트 통과야! 다음 판은 오십 개 보고 가자.",
+      "ttsStyle": "excited"
+    },
+    {
+      "code": "GOOD_AIMLAB_GOAL",
+      "condition": "accuracyPct >= 80 && hits >= 50",
+      "prebakedCueFile": "/audio/yubi-coach/aimlab_goal_01.mp3",
+      "prebakedSubtitle": "오십 개 넘겼어! 이 정도면 조준훈련장은 졸업이야. 반동 훈련으로 넘어가도 돼.",
+      "dynamicTtsWhen": "false",
+      "ttsStyle": "excited"
+    }
+  ],
+  "fallbackSubtitle": "방금 판 기록했어. 명중률 팔십을 먼저 보고 한 판 더 가자.",
+  "deepTips": [
+    "같은 자리에서 세 번 막혔어. 감도를 건드려 보자. 화면 끝에서 끝까지 마우스가 패드 절반을 쓰는지 확인해 봐.",
+    "이번엔 눈 얘기야. 조준점 말고 다음 타겟을 먼저 보고 손이 따라가게 해 봐."
+  ]
+}
