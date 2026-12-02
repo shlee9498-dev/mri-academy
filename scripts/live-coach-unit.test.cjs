@@ -179,9 +179,17 @@ test("정적 규칙 — 서버 코드는 다섯 표만 · 화면에 키 없음 �
   assert.match(html, /new Worker\(workerUrl\(\)\)/); assert.match(html, /new Blob\(\[src\]/);
   assert.doesNotMatch(html, /<script[^>]+src=/, "따로 떨어진 프론트 .js 는 두지 않는다");
   assert.doesNotMatch(html, /backdrop-filter|text-shadow|linear-gradient/);
-  // 따뜻한 다크 스톤 팔레트(Item #56) — 캔버스 · 카드 · 상승 표면 · 코랄레드(CTA · 레드닷) · 에메랄드(정중앙 · 통과)
-  for (const c of ["#111317", "#181B21", "#20242C", "#F04438", "#22C55E"]) assert.ok(html.includes(c), c);
-  assert.match(html, /Pretendard Variable/); assert.match(html, /GmarketSans/);
+  // v3 라이트 에디토리얼 팔레트(Item #56) — 웜 오프화이트 · 순백 카드 · 소프트 서피스 · 잉크 · 인디고(CTA · 선택) · 코랄(레드닷) · 민트그린(정중앙 · 통과)
+  for (const c of ["#F7F7F5", "#FFFFFF", "#F0F1F5", "rgba(20, 22, 28, .08)", "#141518", "#646A78", "#5B5CE6", "#E5484D", "#16A34A"]) assert.ok(html.includes(c), c);
+  for (const c of ["#111317", "#F04438", "#22C55E"]) assert.ok(!html.includes(c), `v2 다크 팔레트 잔재 ${c}`);
+  assert.match(html, /color-scheme: light/); assert.match(html, /<meta name="theme-color" content="#F7F7F5">/);
+  assert.match(html, /Pretendard Variable/); assert.match(html, /Plus Jakarta Sans/); assert.doesNotMatch(html, /GmarketSans/);
+  // 로고는 타이포 워드마크 · 유비서 2.0 코치 카드는 히어로에 · 원장 크레딧은 밝은 포트레이트
+  assert.match(html, /<span class="mk" aria-hidden="true">M<\/span><b>MRI<\/b><i class="sep" aria-hidden="true"><\/i><em>Live Coach<\/em>/);
+  assert.match(html, /<div class="yc" id="ybCard">[\s\S]{0,400}img\/yubiseo\/yubi-v2-coach-main\.webp/);
+  assert.match(html, /id="btnHello"/);
+  assert.match(html, /img\/trainers\/mr-frame\.jpg/); assert.doesNotMatch(html, /img\/trainers\/mr-lead\.jpg/);
+  assert.match(html, /filter: brightness\(1\.06\) contrast\(\.96\)/);
   for (const img of html.match(/img\/yubiseo\/[a-z0-9-]+\.webp/g)) assert.ok(fs.statSync(path.join(ROOT, img)).size > 5000, img);
   // 화면 문구 — 합쇼체 · 금지어 · 겹친 느낌표 없음(태그 밖 글자와 따옴표 안 한글 문장만 본다)
   const cssFrom = html.indexOf("<style>"), cssTo = html.indexOf("</style>");
