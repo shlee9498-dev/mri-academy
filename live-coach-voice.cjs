@@ -104,7 +104,6 @@ function createSemaphore(max = TTS_MAX_CONCURRENT, maxWaitMs = TTS_MAX_WAIT_MS) 
     return new Promise((resolve) => {
       const w = { resolve, done: false, timer: null };
       w.timer = setTimeout(() => { if (!w.done) { w.done = true; resolve(false); } }, maxWaitMs);
-      if (w.timer.unref) w.timer.unref();
       waiters.push(w);
     });
   };
