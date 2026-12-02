@@ -45,7 +45,11 @@
 - *(오너 조치 반영 — 2026-08-14 오너 조치: 새 Supabase 프로젝트(학습 앱 전용) 생성 및 DRAFT 0001 전량 실행 완료. 근거: 지문 프리플라이트 통과(auth.users 존재·학습 테이블 3종 null) → DRAFT 전체 무오류 실행 → 확인쿼리 4종(learner_profiles·learning_tracks·assessment_attempts·assessment_keys) 전부 존재 → 심층검증(attempt_number CHECK 1~2 실재 · RLS 18테이블 활성 · 트랙 3종 command off · 스테이지 F1/F2/F3/O1 시드). 세션은 DB에 접근하지 않았고, 위 근거는 오너 선언과 `main@7c2090b` DRAFT 대조로만 확인했다.)*
 - *(P-08 날짜 층위 — 게이트(정본): 2026-09-03 이후 착수 허용 / 재점검(운영): 2026-09-05 10:00 KST 오너 트리거. 두 날짜는 층위가 다르며 게이트 날짜를 9/5로 바꾸지 않는다.)*
 
-## MRIacademy(수강관리) — 2026-11-27
+## MRIacademy(수강관리) — 2026-12-02
+
+- **진행(12/2)**: 강의 메인 체제 PR(`slot-sync.cjs` · 계약 §9.88) — 원장 칸 열기 · 닫기 · 캘린더 busy 멱등 동기화 + 시간 오픈 요청 큐 + 활성 명단 + 유비서 조회 3종(student-status · available-slots · owner-briefing). 오너 토큰(reqOwner) 재사용 · env 없음 · 시험 20건 통과.
+- **대기(12/2)**: 총무 2차 감사 → 머지. DDL §113 `slot_open_requests`(더하기만 · 미실행이면 요청 큐만 503) 실행은 머지 뒤 스냅샷 → 실행 → 검증 → `notify pgrst`. 화이트리스트(`PUT /api/owner/slots/rules`)는 오너가 첫 값을 정해야 자동 열기가 돈다.
+- **다음(12/2)**: 유비서 봇 Tool-Calling 연결(오너 토큰 발급 경로 · 캘린더 MCP busy 전달) · §9.65 「못 하는 시간만 막기」가 켜지면 화이트리스트를 그쪽 자료로 옮긴다.
 
 - **상시 규칙 — 커넥터 「항상 허용」 전환 뒤 스스로 지키는 안전장치(2026-11-27 · 무리가 Supabase · Google Docs/Drive · Railway · Vercel 쓰기 도구를 승인 창 없이 실행되게 바꿈)**
   - DELETE · 돈 · 판수/P 가 바뀌는 UPDATE/INSERT 는 주문함에 「오너 OK(날짜)」 원문이 있을 때만. 실행 전 대상 행 스냅샷(조회 결과를 남김) → 실행 → 재조회로 실측.
