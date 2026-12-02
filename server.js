@@ -203,7 +203,7 @@ function getUser(req) {
     const u = verifyJWT(m[1]);
     // 표지(aud)가 있는 토큰 = 킬내기 앱 토큰(앱 계약 §2) — 사이트 · 패널 · 운영진 길은 받지 않는다(github.io 출처를 여러 화면이 같이 쓴다)
     if (u.aud) return null;
-    return { id: u.sub, name: u.name, isStaff: STAFF_IDS.includes(u.sub) };
+    return { id: u.sub, name: u.name, username: u.username || null, isStaff: STAFF_IDS.includes(u.sub) };
   } catch { return null; }
 }
 
@@ -441,10 +441,10 @@ app.get("/api/auth/callback", async (req, res) => {
       // gj = 서버 입장 결과(joined · already · failed) — 신청 행 guild_join 으로 가서 카드에 「DM 안 닿음」을 띄운다
       const gj = await joinMainGuild(me.id, tok.access_token);
       console.log(`[intake] 신청 로그인 · 서버 입장 ${gj}`);   // joined = 새로 들어옴 · already = 이미 있음 · failed = 봇 권한(초대 코드 만들기) 확인
-      const jwt = signJWT({ sub: me.id, name, gj });
+      const jwt = signJWT({ sub: me.id, name, username: me.username || null, gj });
       return res.redirect(`${safeReturn(apply.ret)}#token=${jwt}&nonce=${encodeURIComponent(apply.nonce)}`);
     }
-    const jwt = signJWT({ sub: me.id, name });
+    const jwt = signJWT({ sub: me.id, name, username: me.username || null });
     res.redirect(`${safeReturn(state)}#token=${jwt}`);
   } catch (e) {
     console.error("oauth_callback", e); res.status(500).send("auth error");
@@ -454,7 +454,7 @@ app.get("/api/auth/callback", async (req, res) => {
 app.get("/api/auth/me", (req, res) => {
   const u = getUser(req);
   if (!u) return res.status(401).json({ error: "unauthorized" });
-  res.json({ id: u.id, name: u.name, isStaff: u.isStaff });
+  res.json({ id: u.id, name: u.name, username: u.username || null, isStaff: u.isStaff });
 });
 
 // ── 후기 ──
@@ -8884,6 +8884,29 @@ require("./slot-sync.cjs")(app, {
   stateGet: (k) => opsStateGet(k), stateSet: (k, v) => opsStateSet(k, v),
 });
 
+// ── GmI 정식 클랜원 비상연락망 비공개 등록 API + 정적 페이지(/clan-verify · Item #57 · DDL §115) ──
+//   실명·거주지·휴대폰번호 원문은 GET /me 와 서버 로그에 절대 노출하지 않는다.
+//   export-contacts · mark-synced 는 오너 전용(reqOwner JWT 또는 CLAN_VERIFY_OWNER_KEY / OWNER_API_KEY).
+require("./clan-verify.cjs").mountClanVerify(app, {
+  getUser, reqOwner, sbSelect, sbUpsert, sbPatch, limit,
+  resolveGuildNick: async (discordId) => {
+    if (!botClient) return null;
+    for (const gid of [process.env.LESSON_GUILD_ID, process.env.GUILD_ID].filter(Boolean)) {
+      try {
+        const g = botClient.guilds.cache.get(gid) || await botClient.guilds.fetch(gid);
+        const m = g && (g.members.cache.get(discordId) || await g.members.fetch(discordId));
+        if (m && (m.nickname || m.displayName)) return m.nickname || m.displayName;
+      } catch (_) { /* 길드 미가입이면 다음 길드 또는 OAuth 표시명으로 폴백 */ }
+    }
+    return null;
+  },
+});
+{
+  const sendClanVerify = sendGdcupPage("clan-verify.html");
+  app.get("/clan-verify", sendClanVerify);
+  app.get("/clan-verify.html", sendClanVerify);
+}
+
 // ── 트레이너 앱 「수업 기록하기(예약 없이)」·「판수 조정 요청」(계약 §9.9 · §9.10 · 오너 최우선 2026-09-30) ──
 // 수업 기록은 봇 /수업등록 과 같은 함수(lessonRecorder)로 쓴다. 조정은 요청만 남기고 오너 카드 승인(§46)이 판수를 움직인다.
 // 이 두 화면이 운영에 나간 날 /수업등록 레슨 · /판수정정 잠금을 켠다(계약 §9.7 · LESSON_LOCK_*).
@@ -9372,6 +9395,8 @@ const SCHEMA_OPTIONAL = {
   // §113 시간 오픈 요청 큐(slot-sync.cjs · 계약 §9.88 · 2026-12-02) — 미실행이면 /api/owner/slot-requests 만 503 schema_missing(칸 열기 · 닫기 · 동기화 · 명단 · 유비서 조회는 그대로)
   slot_open_requests: ["id", "student_id", "trainer_id", "requested_start", "duration_min", "lesson_type", "note", "verdict", "verdict_detail",
     "status", "slot_id", "reject_reason", "requested_by", "decided_by", "decided_at", "created_at"],
+  // §115 GmI 정식 클랜원 비상연락망(clan-verify.cjs · Item #57 · 2026-12-03) — 미실행이면 /api/clan-verify/* 만 503 schema_missing
+  clan_member_contacts: ["discord_id", "discord_nick", "real_name", "region", "phone", "consent_at", "updated_at", "synced_to_google_at"],
   // §20 전환 승인 게이트 — 미실행이면 /등록계가 종전(즉시 교체)으로 degrade하고 warnOnce로만 알린다.
   registry_transfer_requests: ["id","discord_id","season","tier","from_platform","from_pubg_name",
     "from_account_id","to_platform","to_pubg_name","to_account_id","real_name","active_hours",

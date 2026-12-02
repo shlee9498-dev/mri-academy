@@ -195,7 +195,8 @@ test("정적 규칙 — 서버 코드는 다섯 표만 · 화면에 키 없음 �
   const sql = read("supabase_admin_panel.sql");
   const at = sql.search(/^--.*§114/m);
   assert.ok(at > 0, "§114 머리말");
-  const sec = sql.slice(at);
+  const nextSec = sql.slice(at + 1).search(/^-- §(?!114\b)\d+/m);
+  const sec = nextSec > 0 ? sql.slice(at, at + 1 + nextSec) : sql.slice(at);
   for (const t of ["training_drills", "training_tickets", "ai_point_usages", "training_sessions", "training_metrics"]) assert.match(sec, new RegExp(`create table if not exists (public\\.)?${t}\\b`, "i"), t);
   assert.match(sec, /uq_training_tickets_free_once/);
   assert.equal((sec.match(/enable row level security/gi) || []).length, 5, "다섯 표 전부 RLS");
