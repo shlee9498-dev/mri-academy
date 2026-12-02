@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GmI 클랜원 비상연락망 등록 · MRI ACADEMY</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="same-origin">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #F7F7F5;
+  --surface: #FFFFFF;
+  --surface-soft: #F2F2EE;
+  --ink: #18181B;
+  --ink-sub: #52525B;
+  --ink-mute: #71717A;
+  --line: #E4E4DF;
+  --line-strong: #D4D4CE;
+  --accent: #4F46E5;
+  --accent-hover: #4338CA;
+  --accent-soft: #EEF2FF;
+  --accent-border: #C7D2FE;
+  --ok: #047857;
+  --ok-soft: #ECFDF5;
+  --ok-border: #A7F3D0;
+  --err: #B91C1C;
+  --err-soft: #FEF2F2;
+  --err-border: #FECACA;
+  --discord: #5865F2;
+  --discord-hover: #4752C4;
+  --radius-card: 16px;
+  --radius-input: 12px;
+  --font: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --display: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  min-height: 100vh;
+}
+
+.page {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 36px 20px 72px;
+}
+
+.header {
+  margin-bottom: 20px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  padding: 4px 11px;
+  margin-bottom: 12px;
+}
+
+.eyebrow-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+h1 {
+  font-family: var(--display);
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.subtitle {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--ink-sub);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 22px;
+  margin-bottom: 14px;
+}
+
+.notice-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  padding: 20px 22px;
+  margin-bottom: 16px;
+}
+
+.notice-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+
+.notice-text {
+  font-size: 13.5px;
+  color: var(--ink-sub);
+  line-height: 1.65;
+}
+
+.notice-text + .notice-text {
+  margin-top: 8px;
+}
+
+.notice-lock {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.55;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Loading state */
+.loading-box {
+  text-align: center;
+  padding: 36px 20px;
+  color: var(--ink-mute);
+  font-size: 14px;
+}
+
+/* Login card */
+.login-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin-bottom: 8px;
+}
+
+.login-desc {
+  font-size: 14px;
+  color: var(--ink-sub);
+  margin-bottom: 20px;
+  line-height: 1.6;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 50px;
+  padding: 13px 18px;
+  border: 0;
+  border-radius: var(--radius-input);
+  font-family: var(--display);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn-discord {
+  background: var(--discord);
+  color: #FFFFFF;
+}
+
+.btn-discord:hover {
+  background: var(--discord-hover);
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #FFFFFF;
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+}
+
+.btn-secondary {
+  background: var(--surface-soft);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.btn-secondary:hover {
+  background: #EAEAE4;
+}
+
+.btn[disabled] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Verified Discord bar */
+.user-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.user-meta {
+  min-width: 0;
+}
+
+.user-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-mute);
+  margin-bottom: 2px;
+}
+
+.user-name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.user-nick {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.user-handle {
+  font-size: 12.5px;
+  color: var(--ink-mute);
+}
+
+.tag-student {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+
+.btn-text {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 11px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-sub);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.btn-text:hover {
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+
+/* Revisit / Registered status card */
+.status-card {
+  background: var(--ok-soft);
+  border: 1px solid var(--ok-border);
+  border-radius: var(--radius-card);
+  padding: 20px 22px;
+  margin-bottom: 14px;
+}
+
+.status-head {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ok);
+  margin-bottom: 6px;
+}
+
+.status-sub {
+  font-size: 13.5px;
+  color: var(--ink-sub);
+  margin-bottom: 14px;
+}
+
+.summary-list {
+  background: var(--surface);
+  border: 1px solid var(--ok-border);
+  border-radius: 12px;
+  padding: 12px 15px;
+  margin-bottom: 14px;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 13.5px;
+}
+
+.summary-row + .summary-row {
+  border-top: 1px solid var(--line);
+}
+
+.summary-key {
+  color: var(--ink-mute);
+  font-weight: 600;
+}
+
+.summary-val {
+  color: var(--ink);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Form fields */
+.form-title {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  margin-bottom: 4px;
+}
+
+.form-lead {
+  font-size: 13px;
+  color: var(--ink-mute);
+  margin-bottom: 18px;
+}
+
+.field {
+  margin-bottom: 18px;
+}
+
+.field label {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 7px;
+}
+
+.req-mark {
+  color: var(--accent);
+  margin-left: 2px;
+}
+
+.field input[type="text"],
+.field input[type="tel"] {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-input);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 15px;
+  transition: border-color 0.15s ease;
+}
+
+.field input::placeholder {
+  color: #A1A1AA;
+}
+
+.field input:focus {
+  border-color: var(--accent);
+}
+
+.field-hint {
+  margin-top: 7px;
+  font-size: 12.5px;
+  color: var(--ink-sub);
+  line-height: 1.55;
+}
+
+.consent-box {
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 15px;
+  margin-bottom: 12px;
+}
+
+.consent-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.45;
+}
+
+.consent-label input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  margin-top: 1px;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+details.consent-detail {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 14px;
+  margin-bottom: 20px;
+}
+
+details.consent-detail summary {
+  padding: 12px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-sub);
+  cursor: pointer;
+}
+
+.detail-body {
+  border-top: 1px solid var(--line);
+  padding: 12px 0 14px;
+  font-size: 12.5px;
+  color: var(--ink-sub);
+  line-height: 1.6;
+}
+
+.detail-body p + p {
+  margin-top: 7px;
+}
+
+.alert {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.alert-err {
+  background: var(--err-soft);
+  border: 1px solid var(--err-border);
+  color: var(--err);
+}
+
+.alert-ok {
+  background: var(--ok-soft);
+  border: 1px solid var(--ok-border);
+  color: var(--ok);
+}
+
+.footer {
+  margin-top: 22px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-mute);
+}
+
+@media (max-width: 420px) {
+  .page {
+    padding: 24px 16px 56px;
+  }
+  h1 {
+    font-size: 22px;
+  }
+  .card,
+  .notice-card,
+  .status-card {
+    padding: 18px;
+  }
+  .user-bar {
+    padding: 12px 14px;
+  }
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="header">
+    <span class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>비공개 등록</span>
+    <h1>GmI 정식 클랜원 비상연락망</h1>
+    <p class="subtitle">디스코드 계정에 연결해 한 번만 편하게 남겨 주세요</p>
+  </header>
+
+  <section class="notice-card" aria-label="수집 목적 및 비공개 안내">
+    <p class="notice-title">왜 받는지 먼저 솔직하게 알려 드려요</p>
+    <p class="notice-text">
+      GmI 정식 클랜원 오프라인 정모·번개 지역 파악, 대회·내전·긴급 상황 비상연락, 장기 미접속/계정 문제 시 안부·본인 확인용으로만 사용해요.
+    </p>
+    <p class="notice-lock">
+      이무리 원장 1인만 비공개로 관리하며, 방송 화면 · 디스코드 채널 · 외부에 절대 공개되지 않습니다.
+    </p>
+  </section>
+
+  <main>
+    <section id="loadingView" class="card loading-box" aria-live="polite">
+      로그인 상태를 확인하고 있어요…
+    </section>
+
+    <section id="loginView" class="card hidden">
+      <h2 class="login-title">Discord 로그인으로 시작하기</h2>
+      <p class="login-desc">
+        기존 디스코드 계정으로 로그인하면 닉네임과 ID가 자동으로 연결돼요. 오타 걱정 없이 1분 안에 끝나요.
+      </p>
+      <button type="button" id="loginBtn" class="btn btn-discord">Discord로 로그인</button>
+    </section>
+
+    <section id="appView" class="hidden">
+      <div class="user-bar">
+        <div class="user-meta">
+          <div class="user-label">연결된 Discord 계정</div>
+          <div class="user-name-row">
+            <span id="userNick" class="user-nick">-</span>
+            <span id="userHandle" class="user-handle"></span>
+            <span id="studentBadge" class="tag-student hidden">MRI 수강생</span>
+          </div>
+        </div>
+        <button type="button" id="logoutBtn" class="btn-text">로그아웃</button>
+      </div>
+
+      <section id="registeredView" class="status-card hidden" aria-live="polite">
+        <p id="justSavedNote" class="hidden" style="font-size:12.5px;font-weight:700;color:var(--ok);margin-bottom:6px">방금 안전하게 저장했어요</p>
+        <h2 id="registeredTitle" class="status-head">이미 등록되어 있어요</h2>
+        <p class="status-sub">
+          안전하게 비공개 보관 중이에요. 보안을 위해 원문은 화면에 표시하지 않아요.
+        </p>
+        <div class="summary-list">
+          <div class="summary-row">
+            <span class="summary-key">본명</span>
+            <span id="sumName" class="summary-val">-</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-key">거주 지역</span>
+            <span id="sumRegion" class="summary-val">-</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-key">휴대폰 번호</span>
+            <span id="sumPhone" class="summary-val">-</span>
+          </div>
+        </div>
+        <button type="button" id="editToggleBtn" class="btn btn-secondary">정보 수정하기</button>
+      </section>
+
+      <section id="formCard" class="card hidden">
+        <h2 id="formHeading" class="form-title">비상연락망 입력</h2>
+        <p id="formLead" class="form-lead">꼭 필요한 3가지 정보만 간단히 적어 주세요</p>
+
+        <form id="contactForm" novalidate>
+          <div class="field">
+            <label for="realName">본명<span class="req-mark" aria-hidden="true">*</span></label>
+            <input id="realName" name="real_name" type="text" autocomplete="name" maxlength="20" placeholder="홍길동" required>
+          </div>
+
+          <div class="field">
+            <label for="region">현재 거주 지역<span class="req-mark" aria-hidden="true">*</span></label>
+            <input id="region" name="region" type="text" autocomplete="off" maxlength="40" placeholder="서울 강남구" required>
+            <p class="field-hint">
+              상세주소는 적지 않으셔도 돼요! 현재 지내시는 시·구 정도만 편하게 적어주세요 (예: 서울 강남구, 부산 해운대구, 경기 수원시)
+            </p>
+          </div>
+
+          <div class="field">
+            <label for="phone">휴대폰 번호<span class="req-mark" aria-hidden="true">*</span></label>
+            <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="010-1234-5678" required>
+            <p class="field-hint">숫자만 입력해도 하이픈(-)이 자동으로 들어가요</p>
+          </div>
+
+          <div class="consent-box">
+            <label class="consent-label" for="consentCheck">
+              <input id="consentCheck" name="consent" type="checkbox" required>
+              <span>개인정보 수집·이용에 동의해요 (필수)</span>
+            </label>
+          </div>
+
+          <details class="consent-detail">
+            <summary>수집 항목 및 보관 기준 보기</summary>
+            <div class="detail-body">
+              <p><strong>수집 항목</strong> — Discord ID·닉네임(자동 연결), 본명, 현재 거주 시·구, 휴대폰 번호</p>
+              <p><strong>이용 목적</strong> — GmI 클랜 오프라인 정모·번개 지역 파악, 대회·내전·긴급 상황 비상연락, 장기 미접속/계정 문제 시 안부·본인 확인</p>
+              <p><strong>관리 및 파기</strong> — 이무리 원장 1인만 비공개로 관리하며 제3자 제공·외부 공개를 하지 않아요. 클랜 탈퇴 또는 삭제 요청 시 지체 없이 파기해요.</p>
+            </div>
+          </details>
+
+          <button type="submit" id="submitBtn" class="btn btn-primary">등록하기</button>
+          <div id="formMsg" class="alert hidden" role="status" aria-live="polite"></div>
+        </form>
+      </section>
+    </section>
+
+    <div id="globalErr" class="alert alert-err hidden" role="alert"></div>
+  </main>
+
+  <footer class="footer">
+    MRI ACADEMY · GmI CLAN PRIVATE REGISTRY
+  </footer>
+</div>
+
+<script>
+const API = "https://mri-academy-production.up.railway.app";
+const TOKEN_KEY = "mri_token";
+
+// OAuth 콜백 #token= 수신 → localStorage 저장 후 주소창 해시 즉시 제거
+(function captureOAuthToken() {
+  if (location.hash && location.hash.startsWith("#token=")) {
+    const raw = location.hash.slice(7).split("&")[0];
+    if (raw) {
+      try { localStorage.setItem(TOKEN_KEY, decodeURIComponent(raw)); } catch (_) {}
+    }
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (_) {}
+  }
+})();
+
+const getToken = () => {
+  try { return localStorage.getItem(TOKEN_KEY); } catch (_) { return null; }
+};
+const clearToken = () => {
+  try { localStorage.removeItem(TOKEN_KEY); } catch (_) {}
+};
+
+const el = (id) => document.getElementById(id);
+const loadingView = el("loadingView");
+const loginView = el("loginView");
+const appView = el("appView");
+const registeredView = el("registeredView");
+const formCard = el("formCard");
+const globalErr = el("globalErr");
+const formMsg = el("formMsg");
+const contactForm = el("contactForm");
+const realNameInput = el("realName");
+const regionInput = el("region");
+const phoneInput = el("phone");
+const consentCheck = el("consentCheck");
+const submitBtn = el("submitBtn");
+const editToggleBtn = el("editToggleBtn");
+
+let currentState = null;
+
+function formatPhoneDigits(raw) {
+  const d = String(raw || "").replace(/\D/g, "").slice(0, 11);
+  if (d.length <= 3) return d;
+  if (d.length <= 6) return d.slice(0, 3) + "-" + d.slice(3);
+  if (d.length <= 10) return d.slice(0, 3) + "-" + d.slice(3, 6) + "-" + d.slice(6);
+  return d.slice(0, 3) + "-" + d.slice(3, 7) + "-" + d.slice(7);
+}
+
+phoneInput.addEventListener("input", () => {
+  const formatted = formatPhoneDigits(phoneInput.value);
+  if (phoneInput.value !== formatted) phoneInput.value = formatted;
+});
+
+function showGlobalError(text) {
+  globalErr.textContent = text;
+  globalErr.classList.remove("hidden");
+}
+
+function hideGlobalError() {
+  globalErr.textContent = "";
+  globalErr.classList.add("hidden");
+}
+
+function showFormMessage(kind, text) {
+  formMsg.textContent = text;
+  formMsg.className = "alert " + (kind === "ok" ? "alert-ok" : "alert-err");
+}
+
+function hideFormMessage() {
+  formMsg.textContent = "";
+  formMsg.className = "alert hidden";
+}
+
+function renderSummary(data) {
+  const datePart = data.submitted_date ? " (" + data.submitted_date + ")" : "";
+  el("registeredTitle").textContent = "이미 등록되어 있어요" + datePart;
+  el("sumName").textContent = data.summary?.real_name_masked || "-";
+  el("sumRegion").textContent = data.summary?.region_masked || "-";
+  el("sumPhone").textContent = data.summary?.phone_masked || "-";
+}
+
+function renderAuthenticated(data) {
+  currentState = data;
+  loadingView.classList.add("hidden");
+  loginView.classList.add("hidden");
+  appView.classList.remove("hidden");
+
+  el("userNick").textContent = data.discord_nick || "클랜원";
+  el("userHandle").textContent = data.discord_username ? "@" + data.discord_username : "";
+  el("studentBadge").classList.toggle("hidden", !data.is_student);
+
+  if (data.submitted) {
+    renderSummary(data);
+    registeredView.classList.remove("hidden");
+    formCard.classList.add("hidden");
+    el("formHeading").textContent = "비상연락망 수정";
+    el("formLead").textContent = "새로 입력해 제출하면 기존 정보가 안전하게 덮어쓰기 돼요";
+    submitBtn.textContent = "새 정보로 수정하기";
+    editToggleBtn.textContent = "정보 수정하기";
+  } else {
+    registeredView.classList.add("hidden");
+    formCard.classList.remove("hidden");
+    el("formHeading").textContent = "비상연락망 입력";
+    el("formLead").textContent = "꼭 필요한 3가지 정보만 간단히 적어 주세요";
+    submitBtn.textContent = "등록하기";
+  }
+}
+
+function renderLoginOnly() {
+  loadingView.classList.add("hidden");
+  appView.classList.add("hidden");
+  loginView.classList.remove("hidden");
+}
+
+async function boot() {
+  hideGlobalError();
+  const tok = getToken();
+  if (!tok) {
+    renderLoginOnly();
+    return;
+  }
+  try {
+    const res = await fetch(API + "/api/clan-verify/me", {
+      headers: { Authorization: "Bearer " + tok },
+    });
+    if (res.status === 401) {
+      clearToken();
+      renderLoginOnly();
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      renderLoginOnly();
+      showGlobalError(
+        data.error === "schema_missing"
+          ? "등록 페이지를 준비하는 중이에요. 잠시 후 다시 열어 주세요."
+          : "연결 상태를 확인하지 못했어요. 잠시 후 다시 시도해 주세요."
+      );
+      return;
+    }
+    renderAuthenticated(data);
+  } catch (_) {
+    renderLoginOnly();
+    showGlobalError("네트워크 연결이 잠깐 끊겼어요. 새로고침 후 다시 시도해 주세요.");
+  }
+}
+
+el("loginBtn").addEventListener("click", () => {
+  const ret = location.origin + location.pathname;
+  location.href = API + "/api/auth/login?return=" + encodeURIComponent(ret);
+});
+
+el("logoutBtn").addEventListener("click", () => {
+  clearToken();
+  currentState = null;
+  hideFormMessage();
+  hideGlobalError();
+  renderLoginOnly();
+});
+
+editToggleBtn.addEventListener("click", () => {
+  const willOpen = formCard.classList.contains("hidden");
+  formCard.classList.toggle("hidden", !willOpen);
+  editToggleBtn.textContent = willOpen ? "수정 창 닫기" : "정보 수정하기";
+  hideFormMessage();
+  if (willOpen) realNameInput.focus();
+});
+
+contactForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  hideFormMessage();
+  hideGlobalError();
+
+  const realName = realNameInput.value.trim();
+  const region = regionInput.value.trim();
+  const phone = formatPhoneDigits(phoneInput.value);
+  phoneInput.value = phone;
+
+  if (Array.from(realName).length < 2 || Array.from(realName).length > 20) {
+    showFormMessage("err", "본명은 2~20자로 적어 주세요.");
+    realNameInput.focus();
+    return;
+  }
+  if (Array.from(region).length < 2 || Array.from(region).length > 40) {
+    showFormMessage("err", "현재 거주 지역을 시·구 단위로 적어 주세요.");
+    regionInput.focus();
+    return;
+  }
+  const digits = phone.replace(/\D/g, "");
+  if (!/^01[016789]\d{7,8}$/.test(digits)) {
+    showFormMessage("err", "휴대폰 번호를 다시 확인해 주세요. (예: 010-1234-5678)");
+    phoneInput.focus();
+    return;
+  }
+  if (!consentCheck.checked) {
+    showFormMessage("err", "개인정보 수집·이용 동의에 체크해 주세요.");
+    consentCheck.focus();
+    return;
+  }
+
+  const tok = getToken();
+  if (!tok) {
+    renderLoginOnly();
+    return;
+  }
+
+  const prevLabel = submitBtn.textContent;
+  submitBtn.disabled = true;
+  submitBtn.textContent = "저장하는 중…";
+
+  try {
+    const res = await fetch(API + "/api/clan-verify/submit", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + tok,
+      },
+      body: JSON.stringify({
+        real_name: realName,
+        region,
+        phone,
+        consent: true,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      clearToken();
+      renderLoginOnly();
+      showGlobalError("로그인이 만료됐어요. Discord로 다시 로그인해 주세요.");
+      return;
+    }
+    if (!res.ok) {
+      showFormMessage("err", data.message || "저장이 안 됐어요. 잠시 후 다시 시도해 주세요.");
+      submitBtn.disabled = false;
+      submitBtn.textContent = prevLabel;
+      return;
+    }
+
+    // 제출 성공 시 입력 필드는 즉시 비워 화면 잔류 PII 방지
+    contactForm.reset();
+    currentState = {
+      ...(currentState || {}),
+      submitted: true,
+      submitted_at: data.submitted_at,
+      updated_at: data.updated_at,
+      submitted_date: data.submitted_date,
+      summary: data.summary,
+    };
+    renderSummary(currentState);
+    el("justSavedNote").classList.remove("hidden");
+    registeredView.classList.remove("hidden");
+    formCard.classList.add("hidden");
+    el("formHeading").textContent = "비상연락망 수정";
+    el("formLead").textContent = "새로 입력해 제출하면 기존 정보가 안전하게 덮어쓰기 돼요";
+    submitBtn.disabled = false;
+    submitBtn.textContent = "새 정보로 수정하기";
+    editToggleBtn.textContent = "정보 수정하기";
+  } catch (_) {
+    showFormMessage("err", "연결이 잠깐 끊겼어요. 인터넷을 확인하고 다시 시도해 주세요.");
+    submitBtn.disabled = false;
+    submitBtn.textContent = prevLabel;
+  }
+});
+
+boot();
+</script>
+</body>
+</html>

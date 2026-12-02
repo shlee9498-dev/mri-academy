@@ -21,3 +21,5 @@
   X-Robots-Tag: noindex, nofollow
 /live-coach*
   X-Robots-Tag: noindex, nofollow
+/clan-verify*
+  X-Robots-Tag: noindex, nofollow
