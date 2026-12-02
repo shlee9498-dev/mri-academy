@@ -179,9 +179,9 @@ test("정적 규칙 — 서버 코드는 다섯 표만 · 화면에 키 없음 �
   assert.match(html, /new Worker\(workerUrl\(\)\)/); assert.match(html, /new Blob\(\[src\]/);
   assert.doesNotMatch(html, /<script[^>]+src=/, "따로 떨어진 프론트 .js 는 두지 않는다");
   assert.doesNotMatch(html, /backdrop-filter|text-shadow|linear-gradient/);
-  // 2026 프로 FPS 랩 팔레트(Item #55) — 옵시디언 매트 캔버스 · 표면 2단 · 크림슨(경고 · CTA) · 라임(기준 통과)
-  for (const c of ["#07080B", "#0E1016", "#141720", "#FF3B4E", "#C8FF3E"]) assert.ok(html.includes(c), c);
-  assert.match(html, /Pretendard Variable/); assert.match(html, /Space Grotesk/); assert.match(html, /JetBrains Mono/);
+  // 따뜻한 다크 스톤 팔레트(Item #56) — 캔버스 · 카드 · 상승 표면 · 코랄레드(CTA · 레드닷) · 에메랄드(정중앙 · 통과)
+  for (const c of ["#111317", "#181B21", "#20242C", "#F04438", "#22C55E"]) assert.ok(html.includes(c), c);
+  assert.match(html, /Pretendard Variable/); assert.match(html, /GmarketSans/);
   for (const img of html.match(/img\/yubiseo\/[a-z0-9-]+\.webp/g)) assert.ok(fs.statSync(path.join(ROOT, img)).size > 5000, img);
   // 화면 문구 — 합쇼체 · 금지어 · 겹친 느낌표 없음(태그 밖 글자와 따옴표 안 한글 문장만 본다)
   const cssFrom = html.indexOf("<style>"), cssTo = html.indexOf("</style>");
