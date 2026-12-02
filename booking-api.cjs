@@ -1594,7 +1594,7 @@ module.exports = function mountBookingApi(app, deps) {
     const p = await slotAndPeople(b.slot_id, studentId);
     if (!p) return;
     const when = fmt(p.slot.slot_start);
-    const back = restored > 0 ? ` · ${restored}판 복원` : "";
+    const back = restored > 0 ? ` · ${restored}P 복원` : "";
     await discordDM(p.stu?.discord_id, `🚫 예약 취소 — ${when}${back}`);
     await discordDM(p.tr?.discord_id, `🚫 예약 취소 — ${when} · ${p.stu?.name || "?"}`);
     // 접수 DM 을 받은 담당은 취소도 받아야 한다 — 아니면 담당 쪽엔 있지도 않은 예약이 남는다.
@@ -1629,8 +1629,8 @@ module.exports = function mountBookingApi(app, deps) {
     const lateWord = o.kind === "move" ? "변경" : "취소";
     const lines = o.kind === "move"
       ? [`수업 시간이 바뀌었어요 — ${was} → ${kstShort(o.newStart)} · 진행 ${course ? "원장님" : staff.name}`]
-      : [`수업이 취소됐어요 — ${was}`, course ? "직강 남은 회차는 그대로예요" : "잡아 둔 판수는 돌아왔어요"];
-    if (o.lateCharged) lines.push(`시작 3시간 안 ${lateWord}${lateWord === "취소" ? "라" : "이라"} 약관대로 3판이 빠졌어요`);
+      : [`수업이 취소됐어요 — ${was}`, course ? "직강 남은 회차는 그대로예요" : "잡아 둔 P는 돌아왔어요"];
+    if (o.lateCharged) lines.push(`시작 3시간 안 ${lateWord}${lateWord === "취소" ? "라" : "이라"} 약관대로 3P가 빠졌어요`);
     lines.push("궁금한 건 담당 트레이너에게 물어보세요");
     await discordDM(stu?.discord_id, lines.join("\n"));
     if (stu?.trainer_id && stu.trainer_id !== staff.id) {
@@ -1641,7 +1641,7 @@ module.exports = function mountBookingApi(app, deps) {
     }
     const ownerId = process.env.MRI_OWNER_ID;
     if (o.lateWindow && staff.role !== "owner" && ownerId) {
-      const why = o.late === "student" ? `수강생 사정(늦은 ${lateWord} 3판)` : "사전 합의(차감 없음)";
+      const why = o.late === "student" ? `수강생 사정(늦은 ${lateWord} 3P)` : "사전 합의(차감 없음)";
       const what = o.kind === "move" ? `${was} → ${kstShort(o.newStart)}` : `${was} 취소`;
       await discordDM(ownerId, `[트레이너봇] 3시간 안 ${lateWord} — ${staff.name} · #${o.studentId} · ${what} · ${why}`);
     }
@@ -1649,9 +1649,9 @@ module.exports = function mountBookingApi(app, deps) {
 
   // 예약 DM 의 차감 한 줄 — 상담 · 직강 · 개인(선차감) · 그룹. 돈 · 차감 문구라 담백하게(ui-copy §2).
   function heldLine(slot, gamesHeld) {
-    if (slot.lesson_type === "consult") return "판수 차감은 없어요. 상담료는 별도예요.";
-    if (slot.lesson_type === "course") return "판수는 쓰지 않아요. 수업에 나오면 직강 남은 회차에서 1회가 빠져요.";
-    return gamesHeld > 0 ? `${gamesHeld}판이 먼저 차감되고, 수업 기록이 등록되면 맞춰져요.` : "판수는 수업 후에 차감돼요.";
+    if (slot.lesson_type === "consult") return "P 차감은 없어요. 상담료는 별도예요.";
+    if (slot.lesson_type === "course") return "P는 쓰지 않아요. 수업에 나오면 직강 남은 회차에서 1회가 빠져요.";
+    return gamesHeld > 0 ? `${gamesHeld}P가 먼저 차감되고, 수업 기록이 등록되면 맞춰져요.` : "P는 수업 후에 차감돼요.";
   }
 
   probe().catch((e) => console.error("booking_probe", e?.message));

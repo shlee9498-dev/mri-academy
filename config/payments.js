@@ -101,6 +101,48 @@ export const PRODUCT_LABELS = {
   direct8: "원장 직강 8회",
 };
 
+/**
+ * 통장 입금 금액 → 상품 추정표 (2026-12-02 · 계약 §9.45.7 · `bank-match.cjs` 전용 · 읽기만).
+ *
+ * 토스뱅크 입금 알림에 금액만 있을 때 「이 금액이면 무슨 상품인가」를 알아보는 표다. **금액이 정확히 같을 때만** 쓴다.
+ * 화면 · 수강생 앱 · 챗봇이 쓰는 상품표(PRODUCT_KEYS · PRICES)와 **별개**라 여기에 더해도 어디에도 상품이 생기지 않는다.
+ *   · 단위 표기는 **레슨 = P(포인트) · 이무리 직강 = 회**(오너 정정 12/2). 12/1 P 상품표(계약 §9.82.2 · 오너 OK 11/27) —
+ *     10P 55,000 · 20P 105,000 · 30P 150,000(회원가 135,000) · 100P 480,000(회원가 432,000). games = P 수(§9.82.1 「1판 = 1P」 · 저장 칸은 그대로).
+ *   · 옛 레슨 가격(10 · 21 · 33P = 45,000 · 90,000 · 140,000)은 기존 수강생이 12/31 까지 재결제 1회(§9.82.2) — 값은 위 PRICES 와 같다. 99P 420,000 은 판매 종료지만 들어오면 알아본다.
+ *   · 이무리 직강 — 현행은 8회 290,000 단일가(2026-10-19 오너 결정 · 종전 심화 8회 가격) · 16회 550,000(사이트 11/27).
+ *     종전 초급 250,000 · 중급 270,000 과 옛 세트(입문 280,000 · 도약 340,000 · 마스터 405,000 · §18d 가 분해하는 금액과 같다)는
+ *     판매 종료지만 **옛 계약 · 합의 건이 그 금액으로 들어올 수 있어** 「옛 가격」 후보로만 알아본다(단정하지 않는다).
+ *   · 통합반 · 주말 자유반 · 배린이반(사이트 가격 11/27 · §9.86 · §9.87)은 금액만 알아본다.
+ *   kind 가 「강의」 · 「기타」인 상품은 승인해도 §18d 가 본표에 넣지 않는다(수동 편입 — 지금 /결제신청 과 같다). 「세트」는 §18d 가 분해해 넣는다.
+ * ⚠️ 같은 금액이 두 상품에 걸리면 bank-match 는 **둘 다 후보로 적고 버튼을 달지 않는다**(틀린 상품으로 단정 금지 · 오너 정정 12/2).
+ *    옛 가격 · 직강 · 세트 금액은 합의된 예외(예: 레슨 금액을 직강 회차로 전환)가 있을 수 있으니 DM 은 언제나 「후보」로 적고 「직접 처리」 길을 남긴다.
+ */
+export const DEPOSIT_PRODUCTS = Object.freeze([
+  Object.freeze({ key: "p10",   label: "10P",          amount: 55000,  kind: "판수", games: 10 }),
+  Object.freeze({ key: "p20",   label: "20P",          amount: 105000, kind: "판수", games: 20 }),
+  Object.freeze({ key: "p30",   label: "30P",          amount: 150000, kind: "판수", games: 30 }),
+  Object.freeze({ key: "p30m",  label: "30P 회원가",    amount: 135000, kind: "판수", games: 30 }),
+  Object.freeze({ key: "p100",  label: "100P",         amount: 480000, kind: "판수", games: 100 }),
+  Object.freeze({ key: "p100m", label: "100P 회원가",   amount: 432000, kind: "판수", games: 100 }),
+  Object.freeze({ key: "lesson10", label: "10P(옛 가격)", amount: PRICES.lesson10, kind: "판수", games: 10, legacyUntil: "2026-12-31" }),
+  Object.freeze({ key: "lesson21", label: "21P(옛 가격)", amount: PRICES.lesson21, kind: "판수", games: 21, legacyUntil: "2026-12-31" }),
+  Object.freeze({ key: "lesson33", label: "33P(옛 가격)", amount: PRICES.lesson33, kind: "판수", games: 33, legacyUntil: "2026-12-31" }),
+  Object.freeze({ key: "lesson99", label: "99P(옛 가격 · 판매 종료)", amount: PRICES.lesson99, kind: "판수", games: 99, legacyUntil: "2026-11-30" }),
+  Object.freeze({ key: "levelTest", label: "레벨 테스트", amount: PRICES.levelTest, kind: "상담", games: 0 }),
+  Object.freeze({ key: "direct8",  label: "이무리 직강 8회(심화 · 현 단일가)", amount: PRICES.direct8, kind: "강의", games: 0 }),
+  Object.freeze({ key: "direct16", label: "이무리 직강 16회", amount: 550000, kind: "강의", games: 0 }),
+  Object.freeze({ key: "directBasic8", label: "이무리 직강 초급 8회(옛 가격)", amount: 250000, kind: "강의", games: 0, legacyUntil: "2026-10-18" }),
+  Object.freeze({ key: "directMid8",   label: "이무리 직강 중급 8회(옛 가격)", amount: 270000, kind: "강의", games: 0, legacyUntil: "2026-10-18" }),
+  Object.freeze({ key: "setBasic", label: "옛 세트 입문(직강 초급 8회 + 10P)",  amount: 280000, kind: "세트", games: 10, legacyUntil: "2026-10-18" }),
+  Object.freeze({ key: "setMid",   label: "옛 세트 도약(직강 중급 8회 + 21P)",  amount: 340000, kind: "세트", games: 21, legacyUntil: "2026-10-18" }),
+  Object.freeze({ key: "setAdv",   label: "옛 세트 마스터(직강 심화 8회 + 33P)", amount: 405000, kind: "세트", games: 33, legacyUntil: "2026-10-18" }),
+  Object.freeze({ key: "combo",    label: "통합반(직강 8회 + 주말 자유반 4주)", amount: 449000, kind: "강의", games: 0 }),
+  Object.freeze({ key: "weekend",  label: "주말 자유반 1달", amount: 249000, kind: "기타", games: 0 }),
+  Object.freeze({ key: "weekendDirect", label: "주말 자유반 1달(직강생)", amount: 199000, kind: "기타", games: 0 }),
+  Object.freeze({ key: "weekendTrial", label: "주말 자유반 체험", amount: 39000, kind: "기타", games: 0 }),
+  Object.freeze({ key: "beginnerClub", label: "배린이반 1달", amount: 99000, kind: "기타", games: 0 }),
+]);
+
 /** 45000 → "45,000원" */
 export function formatKRW(amount) {
   return Number(amount).toLocaleString("ko-KR") + "원";

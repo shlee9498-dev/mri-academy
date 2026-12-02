@@ -7554,11 +7554,22 @@ async function gmiGuildMember(discordId) {
 }
 // 통장 입출금 알림 받기(§88 · docs/bank-alerts.md) — POST /api/bank-alerts · /hooks/bank-alert · env BANK_ALERT_SECRET 이 없으면 503(닫힘).
 //   계좌 번호는 저장하지 않는다(원문은 「[계좌]」로 가린 뒤) · 같은 알림 두 번이면 한 줄(중복 키) · 분당 30번까지.
-// 입금 알림 → 열린 신청 짝 찾기 · 오너 DM(계약 §9.45 · bank-match.cjs) — toss 통장만. payments 는 만들지 않는다.
+// 입금 알림 → 열린 신청 짝 찾기 · 오너 DM(계약 §9.45 · bank-match.cjs) — toss 통장만. payments 는 서버가 혼자 만들지 않는다.
 //   예외: 번호 + 이름 일치 · 20,000원이면 그 상담만 입금 완료로(§9.45.6 · 오너 OK 11/14).
+//   짝 없는 입금 추론(§9.45.7 · 12/2): 14일 신청 → 명부 이름 한 명 + 정가표(DEPOSIT_PRODUCTS) → 이름 없으면 잔여 ≤5P 후보. DM 에 「후보」 + 버튼(오너만 · 아래 봇 블록).
+//   자동 치환(오너 확정 12/2 「29만원 외 레슨 금액은 다 트레이너 P로 · 폭시만 예외」): 명부 한 명 + 레슨 P 상품 하나면 버튼 없이 바로 반영 — 기본 켬.
+//   끄기 = env AUTO_MATCH_KNOWN_STUDENT=0 · 원장이 직접 맡는 수강생 = env BANK_AUTO_EXCLUDE_STUDENTS=명부번호,…(둘 다 선택 · 넣는 건 오너). 직강(회) · 세트는 버튼.
 const bankMatch = require("./bank-match.cjs").createBankMatch({
-  sbSelect, sbPatch, levelTestFee: () => require("./intake-api.cjs").levelTestWon(),
-  notifyOwner: async (text) => { const oid = process.env.MRI_OWNER_ID; if (!botClient || !oid) return false; try { const u = await botClient.users.fetch(String(oid)); await u.send(text); return true; } catch (_) { return false; } },
+  sbSelect, sbPatch, sbInsert, levelTestFee: () => require("./intake-api.cjs").levelTestWon(),
+  products: async () => (await import("./config/payments.js")).DEPOSIT_PRODUCTS,
+  lowRemaining: async () => (await remainFromDB()).lessons,            // 잔여 P(아래 remainFromDB · 수료 · 중지 제외)
+  autoKnown: () => process.env.AUTO_MATCH_KNOWN_STUDENT !== "0",
+  autoExclude: () => String(process.env.BANK_AUTO_EXCLUDE_STUDENTS || "").split(",").map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0),
+  notifyOwner: async (text, extra) => {
+    const oid = process.env.MRI_OWNER_ID; if (!botClient || !oid) return false;
+    try { const u = await botClient.users.fetch(String(oid)); await u.send(extra && Array.isArray(extra.components) && extra.components.length ? { content: text, components: extra.components } : text); return true; }
+    catch (_) { return false; }
+  },
 });
 // 통장 알림 채널 한 줄(주문함 11/27 「입금알림 연동」 · bank-channel.cjs) — 봇 쪽에서 붙인다(아래 lesson-rooms 옆). 없으면 조용히 넘어간다.
 let bankChannel = null;
@@ -9195,6 +9206,23 @@ if (process.env.DISCORD_TOKEN) {
     ownerIds: [...new Set([process.env.MRI_OWNER_ID, ...OWNER_IDS_T].filter(Boolean))] });
   const t3 = setInterval(() => { if (botClient) { clearInterval(t3); bankChannel.attach(botClient, require("discord.js")); } }, 3000);
   t3.unref?.();
+  // 짝 없는 입금 DM 의 추정 버튼(§9.45.7 · bank-match.cjs onButton) — 오너만 · 판정 · 반영은 모듈이, 여기는 디스코드 응답만.
+  //   bankok(명부 재결제) · banknew(새 수강생) · bankreq(대기 결제 신청 승인) · bankno(직접 처리). 결과는 같은 DM 을 고쳐 쓰고 버튼을 거둔다.
+  const t4 = setInterval(() => {
+    if (!botClient) return;
+    clearInterval(t4);
+    botClient.on("interactionCreate", async (itx) => {
+      try {
+        if (!itx.isButton?.() || !/^bank(ok|new|req|no):/.test(String(itx.customId || ""))) return;
+        const r = await bankMatch.onButton({ customId: itx.customId, userId: itx.user?.id, ownerId: process.env.MRI_OWNER_ID });
+        if (!r) return;
+        if (r.ephemeral) return itx.reply({ content: r.ephemeral, ephemeral: true });
+        const base = String(itx.message?.content || "").split("\n").filter((l) => !/^→ /.test(l)).join("\n");
+        await itx.update({ content: `${base}\n${r.content}`.slice(0, 1900), components: r.components || [] });
+      } catch (e) { console.error("bank_button", e?.message); try { await itx.reply({ content: "처리 중 오류가 났어요 · 잠시 뒤 다시 눌러 주세요", ephemeral: true }); } catch (_) {} }
+    });
+  }, 3000);
+  t4.unref?.();
 }
 // 공지 · 전달문(계약 §9.30 · 2026-10-04) — 초안함 → 미리보기 → 보내기 · 앱 알림함 + 봇 DM. §65 미실행이면 이 라우트군만 503.
 // TRAINER_APP_URL = 트레이너 전달문 DM 끝의 앱 링크(트레이너 앱은 다른 저장소 · 이 저장소에 주소가 없다 — 오너가 주면 적는다 ·
