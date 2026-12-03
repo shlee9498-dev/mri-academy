@@ -1511,6 +1511,284 @@ function comboBadgeMeta(streakCount) {
   return { active: true, count: count, label: "🔥 2연속!", tier: "warm" };
 }
 
+// ── 9) Phase 7: 실전 배그 미니툴 2종 (수류탄 4초 쿠킹 타이머 · eDPI/스코프 감도 계산기) ──
+const COOK_CONFIG = Object.freeze({
+  fuseSec: 4.0,
+  fuseMs: 4000,
+  targetSec: 3.3,
+  targetMs: 3300,
+  blindHideSec: 1.0,
+  blindHideMs: 1000,
+  visualGoldenMinSec: 2.8,
+  visualGoldenMaxSec: 3.6,
+  historyMax: 10,
+});
+
+const COOK_MODES = Object.freeze([
+  Object.freeze({ key: "blind", label: "눈감고 실전", desc: "1.0초 뒤 숫자 숨김 · 머릿속 카운트" }),
+  Object.freeze({ key: "visual", label: "시각 연습", desc: "0.00~4.00s 실시간 게이지 · 골든존 체감" }),
+]);
+
+const COOK_GRADES = Object.freeze([
+  Object.freeze({ key: "early", badge: "조기 투척", tone: "bad", maxSec: 1.99, comment: "너무 일찍 던짐! 적이 피하고 역투척 각" }),
+  Object.freeze({ key: "short", badge: "조금 빠름", tone: "indigo", minSec: 2.0, maxSec: 2.99, comment: "바닥에 한 번 튀고 터짐! 0.4초만 더 품고 던져요" }),
+  Object.freeze({ key: "golden", badge: "공중폭발 골든존", tone: "ok", minSec: 3.0, maxSec: 3.65, comment: "공중폭발 각! 엄폐물 뒤 적 반응도 못 함" }),
+  Object.freeze({ key: "extreme", badge: "극한 쿠킹", tone: "warn", minSec: 3.66, maxSec: 3.99, comment: "간발의 차 극한 쿠킹! 손에 땀남" }),
+  Object.freeze({ key: "boom", badge: "손에서 폭발", tone: "bad", minSec: 4.0, comment: "내 손에서 터짐… 팀원 살려줘" }),
+]);
+
+function evaluateGrenadeCook(elapsedMs) {
+  const raw = Number(elapsedMs);
+  const ms = Number.isFinite(raw) ? Math.max(0, raw) : 0;
+  const boom = ms >= COOK_CONFIG.fuseMs;
+  const elapsedSec = boom ? COOK_CONFIG.fuseSec : Math.min(3.99, Math.round(ms / 10) / 100);
+  let g = COOK_GRADES[0];
+  if (boom) g = COOK_GRADES[4];
+  else if (elapsedSec >= 3.66) g = COOK_GRADES[3];
+  else if (elapsedSec >= 3.0) g = COOK_GRADES[2];
+  else if (elapsedSec >= 2.0) g = COOK_GRADES[1];
+  const deltaSec = Math.round((elapsedSec - COOK_CONFIG.targetSec) * 100) / 100;
+  const errorSec = Math.round(Math.abs(deltaSec) * 100) / 100;
+  const inVisualGolden = !boom && elapsedSec >= COOK_CONFIG.visualGoldenMinSec && elapsedSec <= COOK_CONFIG.visualGoldenMaxSec;
+  return {
+    elapsedMs: Math.round(ms),
+    elapsedSec: elapsedSec,
+    elapsedText: elapsedSec.toFixed(2) + "s",
+    targetSec: COOK_CONFIG.targetSec,
+    deltaSec: deltaSec,
+    deltaText: (deltaSec >= 0 ? "+" : "") + deltaSec.toFixed(2) + "s",
+    errorSec: errorSec,
+    errorText: "±" + errorSec.toFixed(2) + "s",
+    grade: g.key,
+    badge: g.badge,
+    tone: g.tone,
+    comment: g.comment,
+    boom: boom,
+    isGolden: g.key === "golden",
+    inVisualGolden: inVisualGolden,
+  };
+}
+
+function normalizeCookStats(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const validGrades = COOK_GRADES.map(function (g) { return g.key; });
+  const hist = (Array.isArray(r.history) ? r.history : [])
+    .filter(function (it) { return it && typeof it === "object" && Number.isFinite(Number(it.elapsedSec)); })
+    .slice(-COOK_CONFIG.historyMax)
+    .map(function (it) {
+      const sec = Math.max(0, Math.min(COOK_CONFIG.fuseSec, Math.round(Number(it.elapsedSec) * 100) / 100));
+      const boom = it.boom === true || sec >= COOK_CONFIG.fuseSec;
+      const err = Number.isFinite(Number(it.errorSec))
+        ? Math.max(0, Math.min(COOK_CONFIG.fuseSec, Math.round(Number(it.errorSec) * 100) / 100))
+        : Math.round(Math.abs(sec - COOK_CONFIG.targetSec) * 100) / 100;
+      const grade = validGrades.indexOf(it.grade) >= 0 ? it.grade : evaluateGrenadeCook(sec * 1000).grade;
+      return {
+        elapsedSec: sec,
+        errorSec: err,
+        grade: grade,
+        boom: boom,
+        mode: it.mode === "visual" ? "visual" : "blind",
+      };
+    });
+  const rawBest = r.bestErrorSec == null ? null : Number(r.bestErrorSec);
+  const bestErrorSec = rawBest != null && Number.isFinite(rawBest) && rawBest >= 0 && rawBest <= COOK_CONFIG.fuseSec
+    ? Math.round(rawBest * 100) / 100
+    : null;
+  const avgErrorSec = hist.length
+    ? Math.round((hist.reduce(function (acc, it) { return acc + it.errorSec; }, 0) / hist.length) * 100) / 100
+    : null;
+  const totalThrows = Math.max(hist.length, Math.trunc(Number(r.totalThrows) || 0));
+  const goldenCount = Math.max(0, Math.min(totalThrows, Math.trunc(Number(r.goldenCount) || 0)));
+  return {
+    bestErrorSec: bestErrorSec,
+    avgErrorSec: avgErrorSec,
+    history: hist,
+    totalThrows: totalThrows,
+    goldenCount: goldenCount,
+  };
+}
+
+function recordCookAttempt(prevStats, result, mode) {
+  const prev = normalizeCookStats(prevStats);
+  const res = result && typeof result === "object" && Number.isFinite(Number(result.elapsedSec))
+    ? result
+    : evaluateGrenadeCook(0);
+  const entry = {
+    elapsedSec: res.elapsedSec,
+    errorSec: res.errorSec,
+    grade: res.grade,
+    boom: res.boom === true,
+    mode: mode === "visual" ? "visual" : "blind",
+  };
+  const nextHist = prev.history.concat([entry]).slice(-COOK_CONFIG.historyMax);
+  const nextBest = res.boom
+    ? prev.bestErrorSec
+    : (prev.bestErrorSec == null || res.errorSec < prev.bestErrorSec ? res.errorSec : prev.bestErrorSec);
+  return normalizeCookStats({
+    bestErrorSec: nextBest,
+    history: nextHist,
+    totalThrows: prev.totalThrows + 1,
+    goldenCount: prev.goldenCount + (res.isGolden ? 1 : 0),
+  });
+}
+
+function formatCookShare(stats, lastResult) {
+  const st = normalizeCookStats(stats);
+  const bestPart = st.bestErrorSec != null ? " · 최고 ±" + st.bestErrorSec.toFixed(2) + "s" : "";
+  const avgPart = st.avgErrorSec != null ? " · " + st.history.length + "판 평균 ±" + st.avgErrorSec.toFixed(2) + "s" : "";
+  if (lastResult && Number.isFinite(Number(lastResult.elapsedSec))) {
+    const errPart = lastResult.boom ? "" : " · 오차 ±" + Number(lastResult.errorSec).toFixed(2) + "s";
+    return "MRI 배그 수류탄 4초 쿠킹 · " + Number(lastResult.elapsedSec).toFixed(2) + "s (" + lastResult.badge + errPart + ")" + bestPart + avgPart + " 👉 https://mriacademy.gg/pubg-app#cook";
+  }
+  return "MRI 배그 수류탄 4초 쿠킹 트레이너 · 목표 3.30s 공중폭발 감각 도전" + bestPart + avgPart + " 👉 https://mriacademy.gg/pubg-app#cook";
+}
+
+// eDPI · 스코프 배율 감도 계산기 (PUBG 공식 지수 곡선: converted = 0.002 × 10^(S/50), 50 = 0.02)
+const SENS_DPI_PRESETS = Object.freeze([400, 800, 1600]);
+const SENS_SCOPES = Object.freeze([
+  Object.freeze({ key: "ads", label: "ADS (조준)", shortLabel: "ADS", zoomFactor: 1.0 }),
+  Object.freeze({ key: "x2", label: "2배율", shortLabel: "2x", zoomFactor: 1.8 }),
+  Object.freeze({ key: "x3", label: "3배율", shortLabel: "3x", zoomFactor: 2.67 }),
+  Object.freeze({ key: "x4", label: "4배율", shortLabel: "4x", zoomFactor: 3.6 }),
+  Object.freeze({ key: "x6", label: "6배율", shortLabel: "6x", zoomFactor: 5.5 }),
+  Object.freeze({ key: "x8", label: "8배율", shortLabel: "8x", zoomFactor: 7.25 }),
+]);
+
+const SENS_BANDS = Object.freeze([
+  Object.freeze({
+    key: "ultra_low",
+    label: "초저감도",
+    tone: "indigo",
+    maxEdpi: 279,
+    rangeText: "eDPI 279 이하 · 360° 52cm+",
+    tip: "팔 전체로 크게 긋는 저격 특화 구간! 넓은 패드가 필수고 근접 180도 전환 연습이 중요해요",
+  }),
+  Object.freeze({
+    key: "pro_low",
+    label: "프로 표준 저감도",
+    tone: "ok",
+    minEdpi: 280,
+    maxEdpi: 480,
+    rangeText: "eDPI 280~480 · 360° 30~52cm",
+    tip: "장거리 DMR·연사 반동 잡기 딱 좋은 프로 표준 구간! 팔로 큰 각, 손목으로 미세 보정해요",
+  }),
+  Object.freeze({
+    key: "balanced",
+    label: "밸런스 중감도",
+    tone: "warn",
+    minEdpi: 481,
+    maxEdpi: 760,
+    rangeText: "eDPI 481~760 · 360° 19~30cm",
+    tip: "시가전·근접전 전환이 빠른 올라운더 구간! 장거리 배율만 살짝 낮추면 반동이 편해져요",
+  }),
+  Object.freeze({
+    key: "high",
+    label: "고감도",
+    tone: "bad",
+    minEdpi: 761,
+    rangeText: "eDPI 761 이상 · 360° 19cm 미만",
+    tip: "손목 위주 빠른 에임 전환 구간! 중장거리 연사 때 에임이 흔들리면 일반·ADS를 5씩 낮춰 보세요",
+  }),
+]);
+
+const SENS_PRESETS = Object.freeze([
+  Object.freeze({ id: "muri_starter", label: "이무리 스타터", desc: "DPI 800 · 일반 35 · 수직 1.2", dpi: 800, general: 35, vertical: 1.2, ads: 35, x2: 35, x3: 35, x4: 35, x6: 35, x8: 35 }),
+  Object.freeze({ id: "pro_400", label: "프로 정석 400", desc: "DPI 400 · 일반 50 · 수직 1.15", dpi: 400, general: 50, vertical: 1.15, ads: 45, x2: 45, x3: 45, x4: 42, x6: 40, x8: 38 }),
+  Object.freeze({ id: "entry_balance", label: "돌격 밸런스", desc: "DPI 800 · 일반 42 · 수직 1.25", dpi: 800, general: 42, vertical: 1.25, ads: 40, x2: 38, x3: 38, x4: 36, x6: 35, x8: 34 }),
+  Object.freeze({ id: "high_dpi_low", label: "1600 저감도", desc: "DPI 1600 · 일반 20 · 수직 1.2", dpi: 1600, general: 20, vertical: 1.2, ads: 20, x2: 20, x3: 20, x4: 18, x6: 18, x8: 18 }),
+]);
+
+const SENS_DEFAULT = SENS_PRESETS[0];
+
+function clampNum(v, min, max, fallback) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function pubgConvertedSensitivity(slider) {
+  const s = clampNum(slider, 1, 100, SENS_DEFAULT.general);
+  return 0.002 * Math.pow(10, s / 50);
+}
+
+function normalizeSensInput(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const general = Math.round(clampNum(r.general, 1, 100, SENS_DEFAULT.general));
+  return {
+    dpi: Math.round(clampNum(r.dpi, 100, 6400, SENS_DEFAULT.dpi)),
+    general: general,
+    vertical: Math.round(clampNum(r.vertical, 0.5, 2.0, SENS_DEFAULT.vertical) * 100) / 100,
+    ads: Math.round(clampNum(r.ads, 1, 100, general)),
+    x2: Math.round(clampNum(r.x2, 1, 100, general)),
+    x3: Math.round(clampNum(r.x3, 1, 100, general)),
+    x4: Math.round(clampNum(r.x4, 1, 100, general)),
+    x6: Math.round(clampNum(r.x6, 1, 100, general)),
+    x8: Math.round(clampNum(r.x8, 1, 100, general)),
+  };
+}
+
+function classifySensitivityBand(edpi) {
+  const v = Number(edpi) || 0;
+  if (v <= 279) return SENS_BANDS[0];
+  if (v <= 480) return SENS_BANDS[1];
+  if (v <= 760) return SENS_BANDS[2];
+  return SENS_BANDS[3];
+}
+
+function computePubgSensitivity(rawInput) {
+  const inp = normalizeSensInput(rawInput);
+  const conv = pubgConvertedSensitivity(inp.general);
+  const edpiExact = inp.dpi * (conv / 0.02);
+  const edpi = Math.round(edpiExact);
+  const verticalEdpi = Math.round(edpiExact * inp.vertical);
+  const cm360 = Math.round(((360 / (inp.dpi * conv * Math.PI)) * 2.54) * 10) / 10;
+  const band = classifySensitivityBand(edpi);
+  const scopes = SENS_SCOPES.map(function (s) {
+    const sensVal = inp[s.key];
+    const sConv = pubgConvertedSensitivity(sensVal);
+    const sEdpi = Math.round(inp.dpi * (sConv / 0.02));
+    const sCm360 = Math.round(((360 / (inp.dpi * sConv * Math.PI)) * 2.54 * s.zoomFactor) * 10) / 10;
+    return {
+      key: s.key,
+      label: s.label,
+      shortLabel: s.shortLabel,
+      zoomFactor: s.zoomFactor,
+      sens: sensVal,
+      edpi: sEdpi,
+      cm360: sCm360,
+    };
+  });
+  const starterConv = pubgConvertedSensitivity(SENS_DEFAULT.general);
+  const starterEdpiExact = SENS_DEFAULT.dpi * (starterConv / 0.02);
+  const starterDiffPct = Math.round(((edpiExact - starterEdpiExact) / starterEdpiExact) * 100);
+  const starterCompareText = Math.abs(starterDiffPct) <= 3
+    ? "이무리 스타터(eDPI " + Math.round(starterEdpiExact) + ")와 거의 같은 속도"
+    : starterDiffPct > 0
+      ? "이무리 스타터 대비 +" + starterDiffPct + "% 빠름"
+      : "이무리 스타터 대비 " + Math.abs(starterDiffPct) + "% 느림";
+  return {
+    input: inp,
+    converted: Math.round(conv * 1000000) / 1000000,
+    edpi: edpi,
+    verticalEdpi: verticalEdpi,
+    cm360: cm360,
+    band: band,
+    scopes: scopes,
+    starterDiffPct: starterDiffPct,
+    starterCompareText: starterCompareText,
+  };
+}
+
+function formatSensitivityShare(calcOrInput) {
+  const res = calcOrInput && calcOrInput.band && calcOrInput.input
+    ? calcOrInput
+    : computePubgSensitivity(calcOrInput);
+  const i = res.input;
+  return "[배그 감도] DPI " + i.dpi + " · 일반 " + i.general + " · 수직 " + i.vertical.toFixed(2) + " · ADS " + i.ads
+    + " (2x " + i.x2 + " · 3x " + i.x3 + " · 4x " + i.x4 + " · 6x " + i.x6 + " · 8x " + i.x8 + ")"
+    + " → eDPI " + res.edpi + " · 360° " + res.cm360.toFixed(1) + "cm (" + res.band.label + ") 👉 https://mriacademy.gg/pubg-app#sens";
+}
+
 const BANK = {
   BRIEFING_QUESTIONS: BRIEFING_QUESTIONS,
   MAP_FILTERS: MAP_FILTERS,
@@ -1557,6 +1835,23 @@ const BANK = {
   formatDailyThreeShare: formatDailyThreeShare,
   computeCountdownState: computeCountdownState,
   comboBadgeMeta: comboBadgeMeta,
+  COOK_CONFIG: COOK_CONFIG,
+  COOK_MODES: COOK_MODES,
+  COOK_GRADES: COOK_GRADES,
+  evaluateGrenadeCook: evaluateGrenadeCook,
+  normalizeCookStats: normalizeCookStats,
+  recordCookAttempt: recordCookAttempt,
+  formatCookShare: formatCookShare,
+  SENS_DPI_PRESETS: SENS_DPI_PRESETS,
+  SENS_SCOPES: SENS_SCOPES,
+  SENS_BANDS: SENS_BANDS,
+  SENS_PRESETS: SENS_PRESETS,
+  SENS_DEFAULT: SENS_DEFAULT,
+  pubgConvertedSensitivity: pubgConvertedSensitivity,
+  normalizeSensInput: normalizeSensInput,
+  classifySensitivityBand: classifySensitivityBand,
+  computePubgSensitivity: computePubgSensitivity,
+  formatSensitivityShare: formatSensitivityShare,
 };
 
 if (typeof module === "object" && module.exports) module.exports = BANK;

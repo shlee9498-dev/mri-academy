@@ -37,6 +37,27 @@ function bankTexts() {
   }
   for (const t of BANK.MANNER_TAGS) push(`manner.${t.key}`, t.label);
   for (const c of BANK.COMMUNITY_CATEGORIES) { push(`community.${c.key}`, c.label); push(`community.${c.key}.hint`, c.hint); }
+  // Phase 7: 수류탄 4초 쿠킹 타이머 · eDPI/스코프 감도 계산기 문구 전수 검사
+  for (const m of BANK.COOK_MODES) { push(`cook.mode.${m.key}.label`, m.label); push(`cook.mode.${m.key}.desc`, m.desc); }
+  for (const g of BANK.COOK_GRADES) { push(`cook.grade.${g.key}.badge`, g.badge); push(`cook.grade.${g.key}.comment`, g.comment); }
+  for (const ms of [1200, 2500, 3300, 3800, 4100]) {
+    const res = BANK.evaluateGrenadeCook(ms);
+    push(`cook.share.${res.grade}`, BANK.formatCookShare({ bestErrorSec: 0.05, history: [res] }, res));
+  }
+  push("cook.share.idle", BANK.formatCookShare(null, null));
+  for (const b of BANK.SENS_BANDS) {
+    push(`sens.band.${b.key}.label`, b.label);
+    push(`sens.band.${b.key}.range`, b.rangeText);
+    push(`sens.band.${b.key}.tip`, b.tip);
+  }
+  for (const p of BANK.SENS_PRESETS) {
+    push(`sens.preset.${p.id}.label`, p.label);
+    push(`sens.preset.${p.id}.desc`, p.desc);
+    const calc = BANK.computePubgSensitivity(p);
+    push(`sens.preset.${p.id}.compare`, calc.starterCompareText);
+    push(`sens.preset.${p.id}.share`, BANK.formatSensitivityShare(calc));
+  }
+  for (const s of BANK.SENS_SCOPES) { push(`sens.scope.${s.key}.label`, s.label); }
   return out;
 }
 
@@ -149,6 +170,14 @@ test("길이: 3초 브리핑 해설 90자 · 복기 코칭 한 줄 70자 이하"
   const bad = [
     ...overLimit(BANK.BRIEFING_QUESTIONS.map((q) => [`${q.id}.explain`, q.explain]), 90),
     ...overLimit(coach, 70),
+  ];
+  assert.deepEqual(bad, [], bad.join("\n"));
+});
+
+test("길이: Phase 7 쿠킹 코멘트 40자 · 감도 실전 팁 65자 이하", () => {
+  const bad = [
+    ...overLimit(BANK.COOK_GRADES.map((g) => [`cook.${g.key}.comment`, g.comment]), 40),
+    ...overLimit(BANK.SENS_BANDS.map((b) => [`sens.${b.key}.tip`, b.tip]), 65),
   ];
   assert.deepEqual(bad, [], bad.join("\n"));
 });
