@@ -1454,11 +1454,11 @@
 
     const profile = BGTI_PROFILES[code] || BGTI_PROFILES.CABR;
     const pairProfile = BGTI_PROFILES[profile.bestPair] || BGTI_PROFILES.FSIR;
-    const certCode = `MRI-CT-2026-${code}${String(conceptScore).padStart(2, "0")}`;
+    const badgeRef = `MRI-CT-2026-${code}${String(conceptScore).padStart(2, "0")}`;
     return {
       conceptScore,
       tier,
-      certCode,
+      badgeRef,
       code,
       profile,
       pairTitle: pairProfile.title,
@@ -1514,7 +1514,7 @@
     document.getElementById("diag-quiz-card").style.display = "none";
     document.getElementById("diag-result-wrap").style.display = "flex";
     document.getElementById("res-tier-label").textContent = diagResult.tier.label;
-    document.getElementById("res-cert-code").textContent = diagResult.certCode;
+    document.getElementById("res-cert-code").textContent = diagResult.badgeRef || `MRI-CT-2026-${diagResult.code}`;
     document.getElementById("res-tier-tagline").textContent = `${diagResult.conceptScore}점 · ${diagResult.tier.tagline}`;
     document.getElementById("top-tier-badge").textContent = `${diagResult.tier.short} · ${diagResult.code}`;
     document.getElementById("top-tier-badge").className = "badge badge-indigo";
@@ -1603,7 +1603,7 @@
       ctx.fillStyle = "#111827"; ctx.font = "700 30px sans-serif";
       ctx.fillText(diagResult.profile.title, 80, 344);
       ctx.fillStyle = "#4B5563"; ctx.font = "500 21px sans-serif";
-      ctx.fillText(diagResult.certCode + " · 개념 지수 " + diagResult.conceptScore + "점", 80, 400);
+      ctx.fillText((diagResult.badgeRef || `MRI-CT-2026-${diagResult.code}`) + " · 개념 지수 " + diagResult.conceptScore + "점", 80, 400);
       diagResult.axisRows.forEach((row, idx) => {
         const y = 470 + idx * 66;
         ctx.fillStyle = "#111827"; ctx.font = "700 22px sans-serif";
@@ -1891,34 +1891,58 @@
     reviewLogs.forEach((item) => {
       const row = document.createElement("div");
       row.className = "review-item";
-      row.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-          <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
-            <strong style="font-size:13.5px;">${item.map} · #${item.rank} · ${item.phase}</strong>
-            <span class="badge badge-muted num">${item.kills}킬 · ${item.dmg}딜</span>
-            <span class="badge badge-indigo">${visLabel(item.vis)}</span>
-          </div>
-          <button type="button" class="more-report" data-del-review="${item.id}">삭제</button>
-        </div>
-        <p style="font-size:13px; font-weight:700; color:var(--ink-strong); line-height:1.45;"></p>
-        <div style="display:flex; gap:4px; flex-wrap:wrap;"></div>
-        <div class="coach-reply"><strong style="color:var(--indigo);">유비서 2.0:</strong> <span></span></div>
-      `;
-      row.querySelector("p").textContent = item.note;
-      const tagHolder = row.children[2];
+
+      const head = document.createElement("div");
+      head.style.cssText = "display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;";
+      const metaGroup = document.createElement("div");
+      metaGroup.style.cssText = "display:flex; align-items:center; gap:5px; flex-wrap:wrap;";
+
+      const titleEl = document.createElement("strong");
+      titleEl.style.fontSize = "13.5px";
+      titleEl.textContent = `${item.map} · #${item.rank} · ${item.phase}`;
+      const statBadge = document.createElement("span");
+      statBadge.className = "badge badge-muted num";
+      statBadge.textContent = `${item.kills}킬 · ${item.dmg}딜`;
+      const visBadge = document.createElement("span");
+      visBadge.className = "badge badge-indigo";
+      visBadge.textContent = visLabel(item.vis);
+      metaGroup.append(titleEl, statBadge, visBadge);
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "more-report";
+      delBtn.textContent = "삭제";
+      delBtn.addEventListener("click", () => {
+        reviewLogs = reviewLogs.filter((r) => r.id !== item.id);
+        saveJson(STORAGE_KEYS.reviews, reviewLogs);
+        renderReviewLogs();
+        showToast("복기 기록을 삭제했어요");
+      });
+      head.append(metaGroup, delBtn);
+
+      const noteEl = document.createElement("p");
+      noteEl.style.cssText = "font-size:13px; font-weight:700; color:var(--ink-strong); line-height:1.45;";
+      noteEl.textContent = item.note;
+
+      const tagHolder = document.createElement("div");
+      tagHolder.style.cssText = "display:flex; gap:4px; flex-wrap:wrap;";
       (item.tags || []).forEach((t) => {
         const sp = document.createElement("span");
         sp.className = "badge badge-muted";
         sp.textContent = "#" + t;
         tagHolder.appendChild(sp);
       });
-      row.querySelector(".coach-reply span").textContent = item.coach;
-      row.querySelector("[data-del-review]").addEventListener("click", () => {
-        reviewLogs = reviewLogs.filter((r) => r.id !== item.id);
-        saveJson(STORAGE_KEYS.reviews, reviewLogs);
-        renderReviewLogs();
-        showToast("복기 기록을 삭제했어요");
-      });
+
+      const coachBox = document.createElement("div");
+      coachBox.className = "coach-reply";
+      const coachLabel = document.createElement("strong");
+      coachLabel.style.color = "var(--indigo)";
+      coachLabel.textContent = "유비서 2.0: ";
+      const coachText = document.createElement("span");
+      coachText.textContent = item.coach;
+      coachBox.append(coachLabel, coachText);
+
+      row.append(head, noteEl, tagHolder, coachBox);
       wrap.appendChild(row);
     });
   }
