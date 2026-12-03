@@ -114,6 +114,12 @@ function createSupabaseRest({ url, serviceKey, fetchImpl = globalThis.fetch, tim
     patch(table, params, patch) {
       return call(tablePath(table, params), { method: "PATCH", headers: headers({ Prefer: "return=representation" }), body: JSON.stringify(patch) });
     },
+    // 행 삭제(계정·데이터 삭제 전용) — 필터가 하나도 없으면 거절해 테이블 전체 삭제를 원천 차단한다
+    remove(table, params) {
+      const filters = (params || []).filter((p) => Array.isArray(p) && p[0] !== "select" && /^eq./.test(String(p[1] || "")));
+      if (!filters.length) throw new Error("pubg_app_delete_needs_filter");
+      return call(tablePath(table, params), { method: "DELETE", headers: headers({ Prefer: "return=representation" }) });
+    },
     rpc(fn, args) {
       if (!ALLOWED_RPCS.has(fn)) throw new Error("pubg_app_rpc_not_allowed");
       return call(`/rest/v1/rpc/${fn}`, { method: "POST", headers: headers(), body: JSON.stringify(args || {}) });
@@ -597,8 +603,38 @@ function createPubgAppLiveStore({ rest = null, community = null, now = () => Dat
     });
   }
 
+  // ── Phase 4: 계정·데이터 삭제 (Apple 5.1.1(v) · Google Play 데이터 보안 · 앱 안에서 원클릭) ──
+  //   이 기기 열쇠가 남긴 글 · 댓글 · 공감 · 신고 · 깐부 프로필 · 퀴즈 통계를 Supabase 와 메모리 양쪽에서 지운다.
+  //   Supabase 삭제가 실패하면 성공으로 속이지 않는다(ok:false · error:"erase_retry") — 메모리 쪽은 이미 지운 상태로 둔다.
+  async function eraseViewerData({ viewerKey } = {}) {
+    if (!isValidViewerKey(viewerKey)) return { ok: false, error: "invalid_viewer" };
+    const myHash = hashViewer(viewerKey);
+    const local = mem.eraseViewer({ viewerKey });
+    const erased = { ...(local.ok ? local.erased : {}), profile: extras.profiles.delete(myHash) ? 1 : 0, stats: 0 };
+    if (extras.stats.has(myHash)) {
+      erased.stats = extras.stats.get(myHash).size;
+      extras.stats.delete(myHash);
+    }
+    if (!rest) return { ok: true, storage: "memory", erased };
+    try {
+      const count = (rows) => (Array.isArray(rows) ? rows.length : 0);
+      // 글을 지우면 그 글의 댓글 · 공감은 FK ON DELETE CASCADE 로 함께 지워진다
+      erased.posts += count(await rest.remove(TABLES.posts, [["author_hash", `eq.${myHash}`]]));
+      erased.comments += count(await rest.remove(TABLES.comments, [["author_hash", `eq.${myHash}`]]));
+      erased.likes += count(await rest.remove(TABLES.likes, [["viewer_hash", `eq.${myHash}`]]));
+      erased.reports += count(await rest.remove(TABLES.reports, [["reporter_hash", `eq.${myHash}`]]));
+      erased.profile += count(await rest.remove(TABLES.kkanbu, [["viewer_hash", `eq.${myHash}`]]));
+      erased.stats += count(await rest.remove(TABLES.stats, [["viewer_hash", `eq.${myHash}`]]));
+      return { ok: true, storage: "supabase", erased };
+    } catch (err) {
+      warn("eraseViewerData", err);
+      return { ok: false, error: "erase_retry", storage: "supabase" };
+    }
+  }
+
   return {
     mode: rest ? "supabase" : "memory",
+    eraseViewerData,
     community: mem,
     listPosts,
     getPost,

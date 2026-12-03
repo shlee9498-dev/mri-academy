@@ -51,6 +51,9 @@
 
 ## MRIacademy(수강관리) — 2026-12-03
 
+- **진행(12/3 · /pubg-app Phase 4)**: Item #61 — 브랜치 `feat/pubg-app-phase4-retention-store-ready`. `pubg-app-retention.js`(30초 복기 요약 · 추천 3초 브리핑 · 순수 SVG 스파크라인 · 스트릭 · 6종 배지 · 주간 목표) + `/api/pubg-app/features·review-summary·recent-match·data/delete` + `sw-pubg-app.js`(정적 셸만 캐시 · /api 미개입) + 설정 모달(개인정보 · 약관 · UGC 정책 · 계정·데이터 삭제) + iOS safe-area 4방향. DDL 없음.
+- **대기(12/3 · Phase 4)**: 없음(env 추가 없음 · 최근 전적은 기존 PUBG_API_KEY 있으면 자동으로 켜짐). 번들은 G드라이브 `_subpc_app_patches/phase4_pubg_app.bundle`.
+- **다음(12/3 · Phase 4)**: PR 생성 → 배포 뒤 /pubg-app 에서 서비스워커 등록 · 최근 전적 1클릭 실측.
 - **진행(12/3 · /pubg-app Phase 3)**: Item #61 — 브랜치 `feat/pubg-app-phase3-live-persistence`. `pubg-app-live.cjs`(Supabase 영속 · 실패 시 메모리 폴백) + `/api/pubg-app/posts·like·comments·report·kkanbu·stats` + DDL §117(`pubg_app_*` 6테이블 · RLS · 3명 신고 자동 숨김 · 깐부 기본 비공개) + `pubg-app-visuals.js`(1:1 · 9:16 공유 카드 PNG · 4대 맵 전술 미니맵 SVG) + `sanitizeUgcText` ReDoS 수정.
 - **대기(12/3 · Phase 3)**: 오너 — §117 실행(더하기만 · 미실행이어도 메모리로 동작) 후 `NOTIFY pgrst`. 번들은 G드라이브 `_subpc_app_patches/phase3_pubg_app.bundle`.
 - **다음(12/3 · Phase 3)**: PR 생성 → CodeQL 결과 확인 → §117 실행 뒤 storage=supabase 응답 실측.

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // ─────────────────────────────────────────────────────────────────────────────
-// /pubg-app Phase 3 Playwright E2E — 모바일 390×844 · 데스크톱 1280×900 · 콘솔 에러 0건
+// /pubg-app Phase 3 · 4 Playwright E2E — 모바일 390×844 · 데스크톱 1280×900 · 콘솔 에러 0건
+//   Phase 4: 30초 복기창(최근 전적 1클릭 · 요약 · 추천 문제 · 공유카드 PNG) · 3분 루틴 · 배지 · 오프라인 셸 · 설정/데이터 삭제
 //   서버: express + mountPubgApp(메모리 폴백 · 환경변수 0개) + pubg-app.html 그대로 서빙
 //   외부 CDN 글꼴 CSS 는 빈 응답으로 막아 네트워크와 무관하게 결정적으로 돈다.
 //   playwright 는 저장소 의존성이 아니다 — 설치된 위치를 PLAYWRIGHT_MODULE 로 넘긴다.
@@ -26,10 +27,16 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 function startServer() {
   const app = express();
   app.use(express.json({ limit: "64kb" }));
-  mountPubgApp(app, {});
+  // Phase 4: 최근 전적 1클릭은 가짜 PUBG 응답으로 돌린다(키 · 네트워크 없이 결정적)
+  mountPubgApp(app, {
+    recentMatch: async ({ nickname }) => (nickname === "E2E_Tester"
+      ? { mapName: "Tiger_Main", gameMode: "squad-fpp", createdAt: "2026-12-03T11:00:00Z", kills: 4, damageDealt: 377.4, winPlace: 6 }
+      : null),
+  });
   const html = fs.readFileSync(path.join(ROOT, "pubg-app.html"), "utf8");
   app.get("/pubg-app", (req, res) => res.type("html").send(html));
   app.get("/pubg-app.webmanifest", (req, res) => res.type("application/manifest+json").send(fs.readFileSync(path.join(ROOT, "pubg-app.webmanifest"), "utf8")));
+  app.get("/sw-pubg-app.js", (req, res) => { res.setHeader("Cache-Control", "no-cache"); res.type("application/javascript").send(fs.readFileSync(path.join(ROOT, "sw-pubg-app.js"), "utf8")); });
   app.use("/img", express.static(path.join(ROOT, "img")));
   app.get("/favicon-32.png", (req, res) => res.sendFile(path.join(ROOT, "favicon-32.png")));
   return new Promise((resolve) => {
@@ -144,6 +151,98 @@ async function runViewport(browser, base, vp) {
     assert.equal(await page.evaluate(() => window.__xss), undefined);
   });
 
+  // ── Phase 4 ─────────────────────────────────────────────────────────────
+  await step("Phase 4 데일리 3분 루틴 — 브리핑 1문항 기록 · 배지 6종 · 주간 목표 3개", async () => {
+    await page.click('.nav-item[data-tab="briefing"]');
+    await page.locator("#routine-card").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#routine-tasks .task-row").count(), 3);
+    assert.equal((await page.locator('#routine-tasks [data-task="briefing"] .task-meta').textContent()).trim(), "1/5", "앞 단계에서 1문항 풀었다");
+    assert.equal(await page.locator("#att-streak").textContent(), "1", "오늘 첫 활동으로 출석 1일");
+    await page.click("#retention-more summary");
+    assert.equal(await page.locator("#badge-grid .badge-tile").count(), 6);
+    assert.equal(await page.locator("#weekly-goals .goal-row").count(), 3);
+    assert.match(await page.locator("#retention-sync-note").textContent(), /서버 퀴즈 통계/);
+  });
+
+  await step("Phase 4 30초 복기창 — 최근 전적 1클릭 · 원인 필수 · 요약 3줄 · 추천 3문항 · 스파크라인", async () => {
+    await page.click('.nav-item[data-tab="review"]');
+    await page.waitForFunction(() => !document.getElementById("rm-load-btn").disabled);
+    await page.fill("#rm-nick", "E2E_Tester");
+    await page.selectOption("#rm-platform", "steam");
+    const rm = page.waitForResponse((r) => r.url().includes("/api/pubg-app/recent-match"));
+    await page.click("#rm-load-btn");
+    assert.equal((await rm).status(), 200);
+    await page.waitForFunction(() => document.getElementById("rev-kills").value === "4");
+    assert.deepEqual(
+      [await page.inputValue("#rev-dmg"), await page.inputValue("#rev-rank")],
+      ["377", "6"],
+    );
+    assert.equal(await page.getAttribute('#rev-map-seg [data-map="taego"]', "aria-checked"), "true");
+    // 사망 원인을 고르지 않으면 저장하지 않는다
+    await page.locator("#quick-review-form").evaluate((f) => f.requestSubmit());
+    await page.waitForFunction(() => /사망 원인/.test(document.getElementById("toast").textContent));
+    assert.equal(await page.locator("#review-result").isHidden(), true);
+    await page.click('#rev-cause-row [data-cause="intel"]');
+    await page.locator("#quick-review-form").evaluate((f) => f.requestSubmit());
+    await page.locator("#review-result").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#rr-lines li").count(), 3);
+    assert.equal(await page.locator("#rr-recs .rec-item").count(), 3);
+    assert.match(await page.locator("#rr-headline").textContent(), /정보부족/);
+    assert.match(await page.locator("#rr-lines li").first().textContent(), /태이고 #6 · 4킬 · 377딜/);
+    assert.equal(await page.getAttribute("#trend-spark svg.spark-svg", "data-points"), "1");
+    assert.equal(await page.locator("#review-log-list .review-item").count(), 3, "예시 2건 + 새 복기 1건");
+    assert.match(await page.locator("#review-count-badge").textContent(), /^1건$/, "예시는 내 기록 수에서 뺀다");
+    assert.match(await page.locator("#review-log-list .review-item").first().textContent(), /전적 불러옴/);
+  });
+
+  await step("Phase 4 복기 공유카드 PNG 저장 · 추천 3문항 바로 풀기", async () => {
+    const canvas = page.locator("#review-canvas");
+    assert.deepEqual(await canvas.evaluate((c) => [c.width, c.height]), [1080, 1080]);
+    const painted = await canvas.evaluate((c) => {
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      const colors = new Set();
+      for (let i = 0; i < d.length; i += 4 * 997) colors.add(`${d[i]},${d[i + 1]},${d[i + 2]}`);
+      return colors.size;
+    });
+    assert.ok(painted > 3, "복기 카드가 실제로 그려졌다");
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#rr-save-png")]);
+    assert.match(dl.suggestedFilename(), /^mri-pubg-review-taego-\d{1,3}\.png$/);
+    const head = fs.readFileSync(await dl.path()).subarray(0, 8);
+    assert.deepEqual([...head], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], "PNG 시그니처");
+    if (SHOTS) fs.copyFileSync(await dl.path(), path.join(SHOTS, `${vp.name}-review-card.png`));
+    await page.click("#rr-solve-btn");
+    await page.locator("#panel-briefing.active").waitFor();
+    assert.equal(await page.locator("#quiz-progress").textContent(), "1 / 3");
+    assert.equal(await page.locator("#q-retry-tag").textContent(), "복기 추천 문제");
+    const routine = await page.locator('#routine-tasks [data-task="review"]').getAttribute("class");
+    assert.match(routine, /done/, "루틴의 복기 항목이 완료로 바뀐다");
+  });
+
+  await step("Phase 4 오프라인 셸 — 서비스워커 제어 · 네트워크 끊김에도 앱이 열린다 · /api 는 가로채지 않음", async () => {
+    await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 15000 });
+    const scope = await page.evaluate(async () => (await navigator.serviceWorker.getRegistration("/pubg-app")).scope);
+    assert.ok(scope.endsWith("/pubg-app"), scope);
+    const cached = await page.evaluate(async () => {
+      const keys = await caches.keys();
+      const c = await caches.open(keys.find((k) => k.startsWith("mri-pubg-app-shell-")));
+      return (await c.keys()).map((r) => new URL(r.url).pathname);
+    });
+    assert.ok(cached.includes("/pubg-app"));
+    assert.equal(cached.some((p) => p.startsWith("/api/")), false, "API 응답은 캐시하지 않는다");
+    const before = errors.length;
+    await context.setOffline(true);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator("#routine-card").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#topbar-title").textContent(), "3초 브리핑");
+    await page.waitForTimeout(300);
+    await context.setOffline(false);
+    // 오프라인 동안 브라우저가 남기는 「연결 끊김」 네트워크 로그만 걷어 낸다(앱 오류는 그대로 남는다)
+    const offlineNoise = errors.splice(before).filter((e) => !/ERR_INTERNET_DISCONNECTED|Failed to fetch|NetworkError/.test(e));
+    errors.push(...offlineNoise);
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator("#routine-card").waitFor({ state: "visible" });
+  });
+
   await step("가로 넘침 없음", async () => {
     for (const tab of ["briefing", "tier", "kkanbu", "review", "community"]) {
       await page.click(`.nav-item[data-tab="${tab}"]`);
@@ -157,7 +256,45 @@ async function runViewport(browser, base, vp) {
     await page.screenshot({ path: path.join(SHOTS, `${vp.name}-briefing.png`), fullPage: true });
     await page.click('.nav-item[data-tab="tier"]');
     await page.screenshot({ path: path.join(SHOTS, `${vp.name}-tier.png`), fullPage: true });
+    await page.click('.nav-item[data-tab="review"]');
+    await page.screenshot({ path: path.join(SHOTS, `${vp.name}-review.png`), fullPage: true });
   }
+
+  await step("Phase 4 설정 — 개인정보 · 약관 · UGC 정책 원클릭 · 확인 전 삭제 잠금 · 서버+기기 데이터 삭제", async () => {
+    await page.click('.nav-item[data-tab="briefing"]');
+    await page.click("#open-settings-btn");
+    await page.locator("#settings-modal.open").waitFor();
+    assert.equal(await page.locator('#settings-modal a[href="/privacy.html"]').count(), 1);
+    assert.equal(await page.locator('#settings-modal a[href="/terms.html"]').count(), 1);
+    assert.match(await page.locator("#set-ugc").textContent(), /3명이 신고/);
+    assert.equal(await page.isDisabled("#erase-all-btn"), true);
+    assert.equal(await page.isDisabled("#erase-local-btn"), true);
+    await page.click("#settings-modal [data-close-modal]");
+    // 푸터 링크로 UGC 정책 바로 열기
+    await page.locator('.legal-foot [data-open-settings="set-ugc"]').click();
+    await page.locator("#settings-modal.open").waitFor();
+    await page.check("#erase-agree");
+    assert.equal(await page.isDisabled("#erase-all-btn"), false);
+    const before = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mri_pubg_app_")).length);
+    assert.ok(before >= 4, `기기 기록 ${before}개`);
+    const del = page.waitForResponse((r) => r.url().endsWith("/api/pubg-app/data/delete"));
+    const nav = page.waitForNavigation({ waitUntil: "networkidle" });
+    await page.click("#erase-all-btn");
+    const body = await (await del).json();
+    assert.equal(body.ok, true);
+    assert.ok(body.erased.stats >= 1 && body.erased.profile === 1 && body.erased.posts >= 1, JSON.stringify(body.erased));
+    await nav;
+    await page.locator("#routine-card").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#att-streak").textContent(), "0");
+    await page.click('.nav-item[data-tab="review"]');
+    assert.equal(await page.locator("#review-count-badge").textContent(), "0건");
+    const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mri_pubg_app_") && !k.startsWith("mri_pubg_app_viewer")));
+    assert.deepEqual(left, [], "새 기기 열쇠 말고는 남은 기록이 없다");
+    await page.click('.nav-item[data-tab="community"]');
+    await page.waitForFunction(() => document.querySelectorAll("#cm-list .cm-card").length > 0);
+    const mine = await page.evaluate((name) => [...document.querySelectorAll("#cm-list .cm-card")].some((c) => c.textContent.includes(name)), vp.name);
+    assert.equal(mine, false, "내가 쓴 글이 서버에서 사라졌다");
+  });
 
   await context.close();
   assert.deepEqual(errors, [], `${vp.name} 콘솔 에러 0건`);
