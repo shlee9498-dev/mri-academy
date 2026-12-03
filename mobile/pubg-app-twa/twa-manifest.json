@@ -1,0 +1,69 @@
+{
+  "packageId": "gg.mriacademy.pubgapp",
+  "host": "mriacademy.gg",
+  "name": "MRI 배그코치",
+  "launcherName": "MRI 배그코치",
+  "display": "standalone",
+  "themeColor": "#F7F8FA",
+  "themeColorDark": "#F7F8FA",
+  "navigationColor": "#FFFFFF",
+  "navigationColorDark": "#FFFFFF",
+  "navigationDividerColor": "#E8ECF2",
+  "navigationDividerColorDark": "#E8ECF2",
+  "backgroundColor": "#F7F8FA",
+  "enableNotifications": true,
+  "startUrl": "/pubg-app",
+  "iconUrl": "https://mriacademy.gg/img/pubg-app/icon-512.png",
+  "maskableIconUrl": "https://mriacademy.gg/img/pubg-app/icon-512-maskable.png",
+  "splashScreenFadeOutDuration": 250,
+  "signingKey": {
+    "path": "./mri-pubg-app-upload.keystore",
+    "alias": "mri-pubg-app"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [
+    {
+      "name": "3초 브리핑 퀴즈",
+      "shortName": "3초 브리핑",
+      "url": "https://mriacademy.gg/pubg-app#briefing",
+      "chosenIconUrl": "https://mriacademy.gg/img/pubg-app/icon-192.png"
+    },
+    {
+      "name": "개념티어 · 배그 MBTI",
+      "shortName": "개념티어",
+      "url": "https://mriacademy.gg/pubg-app#tier",
+      "chosenIconUrl": "https://mriacademy.gg/img/pubg-app/icon-192.png"
+    },
+    {
+      "name": "비공개 깐부 매칭",
+      "shortName": "깐부 매칭",
+      "url": "https://mriacademy.gg/pubg-app#kkanbu",
+      "chosenIconUrl": "https://mriacademy.gg/img/pubg-app/icon-192.png"
+    }
+  ],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://mriacademy.gg/pubg-app.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {
+    "playBilling": {
+      "enabled": false
+    },
+    "locationDelegation": {
+      "enabled": false
+    }
+  },
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://mriacademy.gg/",
+  "minSdkVersion": 24,
+  "orientation": "portrait",
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "1.0.0"
+}

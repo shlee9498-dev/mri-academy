@@ -84,9 +84,18 @@ img/trainers/mr-lead.jpg
 img/hero/target-before.jpg
 img/hero/target-after.jpg
 img/hero/intro-poster.jpg
+img/pubg-app/icon-192.png
+img/pubg-app/icon-512.png
+img/pubg-app/icon-192-maskable.png
+img/pubg-app/icon-512-maskable.png
+img/pubg-app/screen-01-briefing.png
+img/pubg-app/screen-02-tier-mbti.png
+img/pubg-app/screen-03-kkanbu.png
+img/pubg-app/screen-04-rewind.png
 site.webmanifest
 panel.webmanifest
 pubg-app.webmanifest
+.well-known/assetlinks.json
 
 # ── 검색 ──
 sitemap.xml

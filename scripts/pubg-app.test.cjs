@@ -23,7 +23,15 @@ const {
   filterKkanbuList,
   generateQuickReviewCoachLine,
   EBOOK_CHAPTERS,
+  PLAN_POLICY,
 } = require("../pubg-app-data.cjs");
+
+const {
+  PACKAGE_NAME: TWA_PACKAGE_NAME,
+  normalizeFingerprint,
+  buildAssetLinks,
+  syncAssetLinks,
+} = require("../mobile/pubg-app-twa/sync-assetlinks.cjs");
 
 const {
   DEFAULT_MRI_GUILD_ID,
@@ -267,4 +275,47 @@ test("안전선 감사 — pubg-app.html · SQL 마이그레이션에 유료 레
       `RLS 미활성 테이블 발견: ${t}`
     );
   }
+});
+
+test("무료 vs Pro 정책 정본(Phase 1 얼리액세스) & Play Store TWA assetlinks 동기화 검증", () => {
+  // 1) PLAN_POLICY 가 금지필드 가드 통과 + 얼리액세스·무료 보호 정본 준수
+  const safePolicy = guarded(PLAN_POLICY);
+  assert.equal(safePolicy.earlyAccessOpen, true);
+  assert.equal(safePolicy.billingSdkConnected, false);
+  assert.equal(safePolicy.externalCheckoutLinks, false);
+  assert.equal(safePolicy.limits.dailyFreeBriefingSets, 1);
+  assert.equal(safePolicy.limits.dailyFreeBriefingCount, 5);
+  assert.equal(safePolicy.limits.freeDiagnosticRuns, 1);
+  assert.equal(safePolicy.limits.dailyFreeKkanbuRequestsMax, 3);
+  assert.equal(safePolicy.limits.communityUnlimitedFree, true);
+  assert.equal(safePolicy.limits.ignPrivateByDefaultFree, true);
+  assert.equal(safePolicy.tiers.length, 2);
+
+  // 2) pubg-app.html 내 무료 vs Pro 안내 시트 & 얼리액세스 표시 + privacy.html 계정 삭제 앵커 확인
+  const html = fs.readFileSync(path.join(ROOT, "pubg-app.html"), "utf8");
+  assert.ok(html.includes('id="plan-modal"'), "무료 vs Pro 안내 시트 존재");
+  assert.ok(html.includes("얼리액세스 무료 개방 중"), "얼리액세스 배지 존재");
+  assert.ok(html.includes("아이디 기본 비공개"), "아이디 기본 비공개 무료 보호 문구");
+  assert.ok(html.includes("월 4,900~7,900원 예정"), "Pro 예정 요금대 명시");
+  assert.ok(html.includes("/privacy.html#account-delete"), "계정 삭제 안내 링크 포함");
+
+  const privacyHtml = fs.readFileSync(path.join(ROOT, "privacy.html"), "utf8");
+  assert.ok(privacyHtml.includes('id="account-delete"'), "privacy.html 내 계정 삭제 앵커 존재");
+
+  // 3) TWA packageId & sync-assetlinks.cjs SHA-256 정규화·출력 검증
+  assert.equal(TWA_PACKAGE_NAME, "gg.mriacademy.pubgapp");
+  const sampleHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90";
+  const norm = normalizeFingerprint(sampleHex);
+  assert.equal(norm.split(":").length, 32);
+  const built = buildAssetLinks([sampleHex, norm]);
+  assert.equal(built[0].target.package_name, "gg.mriacademy.pubgapp");
+  assert.equal(built[0].target.sha256_cert_fingerprints.length, 1, "중복 지문 자동 제거");
+  assert.throws(() => buildAssetLinks(["INVALID_SHA"]), /유효하지 않은 SHA-256/);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "assetlinks-"));
+  const outFile = path.join(tmpDir, "assetlinks.json");
+  const synced = syncAssetLinks([norm], outFile);
+  assert.equal(synced.count, 1);
+  const parsed = JSON.parse(fs.readFileSync(outFile, "utf8"));
+  assert.equal(parsed[0].target.sha256_cert_fingerprints[0], norm);
 });

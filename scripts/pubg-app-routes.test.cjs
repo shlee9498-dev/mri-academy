@@ -109,6 +109,14 @@ test("pubg-app API 라우트 — 정답키 분리 · portal/guard 금지필드 0
     assert.equal(ebook.status, 200);
     assert.equal(ebook.data.chapters.length, 4);
     assertNoForbiddenKeys(ebook.data);
+
+    // 6) 무료 vs Pro 정책 API: 금지필드 0건 · Phase 1 얼리액세스 무료 개방 확인
+    const plan = await reqJson(baseUrl, "/api/pubg-app/plan");
+    assert.equal(plan.status, 200);
+    assert.equal(plan.data.policy.earlyAccessOpen, true);
+    assert.equal(plan.data.policy.billingSdkConnected, false);
+    assert.equal(plan.data.policy.tiers.length, 2);
+    assertNoForbiddenKeys(plan.data);
   } finally {
     await new Promise((r) => server.close(r));
   }
