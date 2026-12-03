@@ -20,6 +20,7 @@ const {
   filterKkanbuList,
   generateQuickReviewCoachLine,
   EBOOK_CHAPTERS,
+  PLAN_POLICY,
 } = require("./pubg-app-data.cjs");
 
 function sanitizeQuestionForClient(q) {
@@ -163,6 +164,11 @@ function mountPubgApp(app, deps = {}) {
       quizOptions: ch.quizOptions.map((o) => ({ label: o.label })),
     }));
     return res.json(guarded({ ok: true, chapters }));
+  });
+
+  // 6) 무료 vs Pro 수익화 · 프라이버시 정책 정본 (Phase 1 얼리액세스 무료 개방)
+  app.get("/api/pubg-app/plan", readLimit, (req, res) => {
+    return res.json(guarded({ ok: true, policy: PLAN_POLICY }));
   });
 }
 

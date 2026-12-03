@@ -1,0 +1,23 @@
+{
+  "name": "mri-pubg-app-twa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MRI 배그코치 (gg.mriacademy.pubgapp) Google Play TWA (Bubblewrap) & Capacitor 8 AAB 패키징 워크스페이스",
+  "scripts": {
+    "twa:init": "npx --yes @bubblewrap/cli init --manifest https://mriacademy.gg/pubg-app.webmanifest",
+    "twa:update": "npx --yes @bubblewrap/cli update --skipPwaValidation=false",
+    "twa:build": "npx --yes @bubblewrap/cli build",
+    "twa:fingerprint": "npx --yes @bubblewrap/cli fingerprint list",
+    "assetlinks:sync": "node ./sync-assetlinks.cjs",
+    "cap:add:android": "npx @capacitor/cli add android",
+    "cap:sync:android": "npx @capacitor/cli sync android"
+  },
+  "devDependencies": {
+    "@bubblewrap/cli": "^1.23.0",
+    "@capacitor/cli": "^8.5.2",
+    "@capacitor/core": "^8.5.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
