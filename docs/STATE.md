@@ -49,7 +49,11 @@
 - *(오너 조치 반영 — 2026-08-14 오너 조치: 새 Supabase 프로젝트(학습 앱 전용) 생성 및 DRAFT 0001 전량 실행 완료. 근거: 지문 프리플라이트 통과(auth.users 존재·학습 테이블 3종 null) → DRAFT 전체 무오류 실행 → 확인쿼리 4종(learner_profiles·learning_tracks·assessment_attempts·assessment_keys) 전부 존재 → 심층검증(attempt_number CHECK 1~2 실재 · RLS 18테이블 활성 · 트랙 3종 command off · 스테이지 F1/F2/F3/O1 시드). 세션은 DB에 접근하지 않았고, 위 근거는 오너 선언과 `main@7c2090b` DRAFT 대조로만 확인했다.)*
 - *(P-08 날짜 층위 — 게이트(정본): 2026-09-03 이후 착수 허용 / 재점검(운영): 2026-09-05 10:00 KST 오너 트리거. 두 날짜는 층위가 다르며 게이트 날짜를 9/5로 바꾸지 않는다.)*
 
-## MRIacademy(수강관리) — 2026-12-03
+## MRIacademy(수강관리) — 2026-12-04
+
+- **진행(12/4 · /pubg-app 탈-AI 카피)**: Item #71 — 브랜치 `shlee9498-dev/mri-coach-copy-rewrite`. 오너 피드백(12/4 00:48) 반영해 BG-TI 16유형 · 개념티어 7단계 · 진단 12문항 · 3초 브리핑 해설 34개 · 복기 코칭을 배그 디코 말투로 리라이팅(점수 · 정답 인덱스 · 유형 코드 · id 그대로). 오탈자 `핀→핑` · 수류탄 `안전핀` 정리, `scripts/pubg-app-copy-lint.test.cjs`(핀 · 재 · 솔로 · AI 번역투 · 길이 · 서버↔화면 사본 대조 11건) 추가.
+- **대기(12/4 · Item #71)**: 없음(DDL · env 없음).
+- **다음(12/4 · Item #71)**: PR 체크 통과 → 코디네이터 머지 → /pubg-app 진단 탭 문구 실측.
 
 - **진행(12/3 · /pubg-app Phase 5)**: Item #61 — 브랜치 `feat/pubg-app-phase5-dictionary-bomb-live`. 4맵 브리핑 콜아웃 사전 72개(초성 · 한글 · 영문 검색 · 맵/상황 태그 · 즐겨찾기 · 바로 3초 퀴즈) + GmI 5v5 폭파 라이브 카드(공개 `/bomb/live` 30초 폴링 · 커뮤니티 탭에서만 · 텍스트만 표시 · 방 비밀번호 미노출) + `scripts/verify-pubg-app-store-ready.cjs`(스토어 프리플라이트 8개 그룹). DDL · env 없음.
 - **대기(12/3 · Phase 5)**: 오너 — Play Console 앱 서명 지문을 `.well-known/assetlinks.json` 에 넣기(검증기 WARN 1). 워커 `/bomb/live` 응답에 `room_pw` 가 공개로 실려 있음(앱은 표시 안 함 · 워커 쪽 제거 권장). 번들은 G드라이브 `_subpc_app_patches/phase5_pubg_app.bundle`.

@@ -884,7 +884,7 @@
           </div>
           <span class="badge badge-bad num" id="wrong-map-count">0</span>
         </div>
-        <p class="sub-text">빨간 점이 적, 파란 점이 우리 위치예요. 정본 콜을 지도와 같이 읽어 보세요</p>
+        <p class="sub-text">빨간 점이 적, 파란 점이 우리예요. 정답 콜을 지도랑 같이 보세요</p>
         <div class="wrong-list" id="wrong-map-list"></div>
       </article>
     </section>
@@ -900,7 +900,7 @@
           </div>
           <span class="badge badge-indigo num" id="diag-progress-label">1 / 12</span>
         </div>
-        <p class="sub-text">인게임 경쟁전 티어와 무관한 독립 판단력 진단 4문항 + 플레이 성향 8문항을 측정합니다.</p>
+        <p class="sub-text">랭크 티어랑은 상관없어요. 판단력 4문항이랑 플레이 성향 8문항이면 끝</p>
         <div class="progress-track"><div class="progress-fill" id="diag-progress-bar"></div></div>
 
         <div style="margin-top:14px;">
@@ -934,7 +934,7 @@
           <div class="card-head">
             <div>
               <span class="eyebrow">16유형 배그 MBTI (BG-TI)</span>
-              <h3 class="sec-title" id="res-bgti-title">CABR · 치킨 설계 야전사령관</h3>
+              <h3 class="sec-title" id="res-bgti-title">CABR · 판 짜는 야전 오더</h3>
             </div>
             <span class="badge badge-ok" id="res-bgti-pair">추천 깐부 FSIR</span>
           </div>
@@ -1512,7 +1512,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "당황한 팀원의 9초 콜",
     badQuote: "“야 저기 차 뒤에 한 명 있어! 아니 차 앞인가 뒤인가 아무튼 빨간 차 뒤에 반피야 빨리 쏴!”",
-    prompt: "빨간 다치아 뒤쪽(트렁크 방향)에 적이 웅크렸을 때 3초 정본 브리핑은?",
+    prompt: "빨간 다치아 뒤쪽(트렁크 방향)에 적이 웅크렸을 때 3초 브리핑은?",
     choices: [
       "“저기 빨간 차 뒤에 적 있어! 나 피 없으니까 누가 빨리 잡아줘”",
       "“북쪽 빨간 다치아 뒷범퍼 1명 반피! 나 좌측 각 벌릴게 우측만 잠가줘”",
@@ -1520,7 +1520,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“빨간 차 쪽으로 수류탄 아무 데나 두 개만 던져줘 제발”",
     ],
     correctIndex: 1,
-    explain: "차량 엄폐 적은 ‘차 뒤’라고 하면 시점에 따라 앞/뒤가 헷갈립니다. 앞범퍼(엔진)·뒷범퍼(트렁크)로 고정해 콜해야 팀원 크로스헤어가 0.3초 안에 붙습니다.",
+    explain: "‘차 뒤’는 보는 사람마다 앞뒤가 바뀌어요. 앞범퍼(엔진)·뒷범퍼(트렁크)로 찍어 주면 팀원 에임이 바로 붙어요.",
     formulaPills: ["① 어디: 북쪽 빨간 다치아 뒷범퍼", "② 상태: 1명 반피", "③ 행동: 좌측 각 벌림·우측 잠금 요청"],
     principleRef: 1,
   },
@@ -1533,7 +1533,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "ridge_clock",
     badLabel: "오디오를 막는 11초 당황 콜",
     badQuote: "“아 거기 오른쪽 언덕 바위 뒤에 아까 걔네 두 명인데 한 명 피 많이 깠어! 나 피 없는데 어떡해 살려줘!”",
-    prompt: "방위 210 능선 첫 바위에 2명(우측 반피 Kar98)이 있을 때 3초 정본 콜은?",
+    prompt: "방위 210 능선 첫 바위에 2명(우측 반피 Kar98)이 있을 때 3초 콜은?",
     choices: [
       "“거기 바위 뒤 두 명! 한 명 개피니까 전부 지금 당장 뛰어!”",
       "“210 능선 첫 바위 2명, 우측 반피 카구팔! 내 앞 연막 칠게 포탑만 봐줘”",
@@ -1541,7 +1541,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“오른쪽 위에 스나이퍼 있어 조심해, 나 뒤로 뺄게 알아서 해”",
     ],
     correctIndex: 1,
-    explain: "‘내 기준 오른쪽·거기’와 감정 호소를 버리고 [방위·지형 + 인원·화기·피격 + 내 행동·포탑 요구] 3요소를 3초 안에 압축해 화력을 즉시 연결합니다.",
+    explain: "‘거기’, ‘내 오른쪽’, ‘살려줘’는 다 버려요. 방위랑 지형, 몇 명에 피 얼마, 내가 뭐 할지. 이 세 개만 3초 안에 말하면 끝이에요.",
     formulaPills: ["① 어디: 210 능선 첫 바위", "② 상태: 2명(1반피·Kar98)", "③ 요구: 연막 칠게 포탑 유지"],
     principleRef: 1,
   },
@@ -1562,7 +1562,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“나 지금 창문에서 맞았어 일단 다들 집 안으로 숨어”",
     ],
     correctIndex: 1,
-    explain: "건물 브리핑은 [건물 색/별칭 → 층수 → 바라보는 기준 좌/중/우 창문] 순으로 말해야 포탑이 첫 줌에 바로 머리를 잡습니다.",
+    explain: "건물은 색 → 층 → 창문 순서로 불러요. 그래야 포탑이 첫 줌에 바로 머리를 잡아요.",
     formulaPills: ["① 어디: 파란집 2층 좌측 창문", "② 상태: 1명 Mini14·헤드1", "③ 행동: 연막 후 근접 진입"],
     principleRef: 4,
   },
@@ -1575,7 +1575,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "smoke_timing",
     badLabel: "연막 안 피었는데 출발하는 실수 콜",
     badQuote: "“야 연막 던졌어 빨리 건너와! 아 왜 아직 안 터졌지 나 맞았어!”",
-    prompt: "기절 팀원을 살리거나 개활지를 건널 때, 연막 타이밍을 맞추는 3초 정본 콜은?",
+    prompt: "기절 팀원을 살리거나 개활지를 건널 때, 연막 타이밍을 맞추는 3초 콜은?",
     choices: [
       "“연막 던졌으니까 보이면 알아서 눈치껏 건너와”",
       "“앞 개활지 연막 2개 투척, 3초 뒤 퍼지면 동시 횡단! 우측 능선 견제해줘”",
@@ -1583,7 +1583,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“일단 다 뛰고 맞으면 그때 연막 깔아줘”",
     ],
     correctIndex: 1,
-    explain: "연막은 투척 직후가 아니라 2.5~3초 뒤 시야가 완전히 가려질 때 이동해야 합니다. 개수·대기 초·견제 방향을 함께 불러야 횡단 사고가 0건이 됩니다.",
+    explain: "연막은 던지자마자가 아니라 2~3초 뒤 꽉 찼을 때 뛰는 거예요. 몇 개 깔지, 몇 초 기다릴지, 누가 어디 볼지 같이 불러요.",
     formulaPills: ["① 어디: 앞 개활지", "② 상태: 연막 2개·3초 전개", "③ 요구: 동시 횡단·우측 견제"],
     principleRef: 1,
   },
@@ -1604,7 +1604,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“총 쏘지 말고 창고 애들 나올 때까지 엎드려 숨어 있자”",
     ],
     correctIndex: 1,
-    explain: "서바이버 원칙 #2: 유리한 점서클 고지대에서 킬 욕심으로 선돌진하다 섬광이 빗나가면 연쇄 전멸합니다. 적의 연막·회복을 빼며 서클로 말려 죽이는 게 정석입니다.",
+    explain: "고지대 다 먹었는데 킬 욕심에 내려가면 섬광 하나 빗나가서 전멸각이에요. 쟤네 연막이랑 힐템 빼먹게 하고 자기장이 태우게 두면 이겨요.",
     formulaPills: ["① 상황: 점서클 고지대 4인 독점", "② 금지: 킬 욕심 차량 돌진", "③ 정석: 물자 소모·서클 압박"],
     principleRef: 2,
   },
@@ -1617,7 +1617,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "no_heal_nade",
     badLabel: "1초 망설임으로 찬스를 놓치는 콜",
     badQuote: "“나 반피 깎였으니까 바위 뒤에서 구상부터 감고 천천히 갈게, 기절한 애 기다려줘”",
-    prompt: "내가 뛰다 반피가 됐지만 포탑이 날 쏘던 적을 즉시 기절시킨 직후, 3초 정본 콜은?",
+    prompt: "내가 뛰다 반피가 됐지만 포탑이 날 쏘던 적을 즉시 기절시킨 직후, 3초 콜은?",
     choices: [
       "“나 위험하니까 구상 감고 부스트 다 채우고 15초 뒤에 붙을게”",
       "“노힐로 바로 폭 거리 붙는다! 살리는 바위 뒤에 수류탄 2개 넣을게 포탑만 봐줘”",
@@ -1625,7 +1625,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“기절한 애 확킬 날 때까지 제자리에서 DMR만 계속 쏘자”",
     ],
     correctIndex: 1,
-    explain: "서바이버 원칙 #3·#5: 상대는 ‘피 갈았으니 구상 감겠지’라고 판단해 바로 소생을 겁니다. 그 심리를 역이용해 노힐로 폭 거리까지 붙어 투척물로 확정 마감합니다.",
+    explain: "하나 기절하면 쟤네는 ‘저쪽도 피 없으니까 힐하겠지’ 하고 바로 살리러 와요. 그때 노힐로 붙어서 수류탄 넣으면 둘 다 정리돼요.",
     formulaPills: ["① 심리 역이용: 노힐 전진", "② 대상: 기절 소생 바위", "③ 행동: 수류탄 2방·포탑 엄호"],
     principleRef: 5,
   },
@@ -1636,9 +1636,9 @@ const BRIEFING_QUESTIONS = Object.freeze([
     sourceTag: "11/28 론도 987딜 치킨 복기",
     category: "killfeed",
     svgPreset: "killfeed_push",
-    badLabel: "정보 계산 없이 감으로 외치는 콜",
+    badLabel: "몇 명인지 안 세고 감으로 외치는 콜",
     badQuote: "“앞집에 몇 명인지 모르겠는데 그냥 가만히 있으면 죽을 것 같아 다 같이 들이박자!”",
-    prompt: "북쪽 교전 킬로그와 생존 인원을 역산해 앞집 수비가 최대 2명 이하일 때 3초 정본 콜은?",
+    prompt: "북쪽 교전 킬로그와 생존 인원을 역산해 앞집 수비가 최대 2명 이하일 때 3초 콜은?",
     choices: [
       "“몇 명인지 모르겠으니 일단 서클 닿을 때까지 풀숲에 엎드리자”",
       "“생존수 역산 앞집 최대 2명! 북쪽 총소리 맞춰 차 2대 좌우 벽면 붙여 돌파한다”",
@@ -1646,7 +1646,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“차 버리고 반대편 빈 들판으로 걸어 나가자”",
     ],
     correctIndex: 1,
-    explain: "서바이버 원칙 #6: 킬로그와 남은 생존 인원을 빼기 계산하면 앞집 잔여 수비 인원을 좁힐 수 있습니다. 타 팀 총소리에 타이밍을 맞춰 주도권을 뺏습니다.",
+    explain: "킬로그랑 남은 인원으로 빼기만 해도 앞집에 몇 명 있는지 감이 와요. 옆에서 총소리 날 때 같이 밀면 쟤네는 어디 볼지 몰라요.",
     formulaPills: ["① 근거: 킬로그+생존수 역산(≤2명)", "② 타이밍: 북쪽 교전 총소리", "③ 행동: 차 2대 벽면 돌파"],
     principleRef: 6,
   },
@@ -1667,7 +1667,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“아무것도 던지지 말고 탄창 다 비울 때까지 연사할게”",
     ],
     correctIndex: 1,
-    explain: "불리한 저지대에서의 조급한 재피킹은 ‘실수’가 아니라 습관적 실력 구멍입니다. 상대 볼트액션 확인 전 피킹을 끊고 투척물로 시야부터 차단해야 합니다.",
+    explain: "저지대에서 같은 각으로 또 고개 내미는 건 실수가 아니라 습관이에요. 상대가 볼트 들었는지 모를 땐 연막부터 깔고 각을 바꿔요.",
     formulaPills: ["① 상태: 저지대·SR 미확인", "② 금지: 같은 각 재피킹", "③ 행동: 선연막·사각 이탈"],
     principleRef: 1,
   },
@@ -1680,7 +1680,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "차량 바퀴를 다 내주는 주차 콜",
     badQuote: "“야 차 그냥 여기 대충 세워! 아 바퀴 다 터졌네 어떡해!”",
-    prompt: "개활지 능선 뒤에 다치아를 엄폐용으로 붙일 때 팀원과 맞추는 3초 정본 콜은?",
+    prompt: "개활지 능선 뒤에 다치아를 엄폐용으로 붙일 때 팀원과 맞추는 3초 콜은?",
     choices: [
       "“차 아무렇게나 세우고 바로 내려서 총부터 쏘자”",
       "“능선 사각에 차 옆면 수평 주차! 앞범퍼 서쪽, 뒷바퀴 가리게 바짝 붙여 세운다”",
@@ -1688,7 +1688,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“바퀴 하나 터졌으니 차 버리고 400m 뛰어가자”",
     ],
     correctIndex: 1,
-    explain: "차량은 후반부 이동식 방패이자 탈출 수단입니다. 주차 방향(앞/뒷범퍼 기준)과 바퀴 보호 각도를 3초 안에 공유해야 엄폐 중 차량 폭파를 막습니다.",
+    explain: "후반 차는 움직이는 벽이자 탈출용이에요. 어느 쪽으로 세울지, 바퀴 가리게 붙일지 미리 맞춰야 차가 안 터져요.",
     formulaPills: ["① 위치: 능선 사각 수평 주차", "② 기준: 앞범퍼 서쪽 고정", "③ 목표: 뒷바퀴·차체 보존"],
     principleRef: 4,
   },
@@ -1701,7 +1701,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "warehouse_cross",
     badLabel: "어느 문인지 안 알려주는 창고 콜",
     badQuote: "“창고 안에 상자 뒤에 한 명 있어! 문 쪽으로 들어가 봐!”",
-    prompt: "창고 북쪽 입구 왼쪽 파란 상자 뒤에 적 1명이 숨었을 때 3초 정본 콜은?",
+    prompt: "창고 북쪽 입구 왼쪽 파란 상자 뒤에 적 1명이 숨었을 때 3초 콜은?",
     choices: [
       "“창고 안에 적 하나 있으니까 알아서 양쪽에서 들어가”",
       "“창고 북문 좌측 파란상자 1명! 나 화염병 깐다, 남문 탈출각만 잠가줘”",
@@ -1709,7 +1709,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“나 혼자 북문으로 뛰어들어갈게 죽으면 복수해 줘”",
     ],
     correctIndex: 1,
-    explain: "창고는 북문/남문(또는 동/서문)과 좌/우 상자를 짚어 줘야 화염병 투척 후 반대편 탈출구로 나오는 적을 포탑이 무료 킬로 먹습니다.",
+    explain: "창고는 북문 남문에 좌우 상자까지 찍어 줘야 해요. 화염병에 튀어나오는 애를 반대 문 포탑이 그냥 주워 먹어요.",
     formulaPills: ["① 어디: 창고 북문 좌측 파란상자", "② 상태: 1명 은신", "③ 요구: 화염병 투척·남문 봉쇄"],
     principleRef: 4,
   },
@@ -1730,7 +1730,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“연막도 없는데 그냥 전력질주로 넘어갈게”",
     ],
     correctIndex: 1,
-    explain: "포탑이 적을 쏘려면 0.5초의 조준 시간이 필요합니다. 출발 2초 전에 이동 방향과 사격 개시 타이밍을 미리 불러야 적이 고개를 못 들고 반격 기절각이 나옵니다.",
+    explain: "포탑도 조준할 시간이 필요해요. 뛰기 2초 전에 어디로 언제 갈지 먼저 불러야 쟤네 고개를 눌러 줄 수 있어요.",
     formulaPills: ["① 타이밍: 2초 뒤 이동", "② 어디: 240 능선·앞 바위", "③ 요구: 출발 전 선제 제압사격"],
     principleRef: 3,
   },
@@ -1751,7 +1751,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“그냥 여기서 자기장 올 때까지 버텨 보자”",
     ],
     correctIndex: 1,
-    explain: "3인칭 고지대에게 정면 대치는 정보 비대칭 싸움입니다. 불리한 각을 즉시 손절하고 연막·우회 방위를 3초 안에 선언해야 팀 체력과 투척물을 지킵니다.",
+    explain: "3인칭 고지대랑 정면으로 버티면 쟤네만 나를 보는 싸움이에요. 이 각은 바로 버리고 연막이랑 돌아갈 길을 같이 불러요.",
     formulaPills: ["① 판단: 3인칭 불리 각 손절", "② 행동: 좌측 연막 전개", "③ 동선: 150 우회 능선 전환"],
     principleRef: 1,
   },
@@ -1764,7 +1764,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "two_story_window",
     badLabel: "계단 진입 타이밍이 어긋나는 콜",
     badQuote: "“야 위에 계단에 있는 것 같아! 내가 섬광 던질 테니까 눈 감고 들어가!”",
-    prompt: "2층 꺾인 계단 벽면에 대기 중인 적 1명을 섬광으로 뚫을 때 3초 정본 콜은?",
+    prompt: "2층 꺾인 계단 벽면에 대기 중인 적 1명을 섬광으로 뚫을 때 3초 콜은?",
     choices: [
       "“섬광 던졌어 지금 바로 아무나 먼저 올라가”",
       "“2층 꺾인 계단 1명 확인! 벽 튕겨 섬광 깐다, 터지는 소리 듣고 2명 동시 진입”",
@@ -1772,7 +1772,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“1층 창문 밖에서 발소리만 계속 들어보자”",
     ],
     correctIndex: 1,
-    explain: "계단 공성은 ‘던진다’가 아니라 ‘터지는 소리 듣고 동시 진입’으로 타이밍을 고정해야 아군 실명(팀섬광) 없이 2:1 트레이드 각을 만듭니다.",
+    explain: "섬광은 ‘던졌어’가 아니라 ‘터지는 소리 듣고 같이 들어가’로 맞춰요. 그래야 팀섬광 없이 2대1을 만들어요.",
     formulaPills: ["① 어디: 2층 꺾인 계단", "② 상태: 1명 대기", "③ 타이밍: 섬광 폭음 직후 2인 진입"],
     principleRef: 4,
   },
@@ -1785,7 +1785,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "smoke_timing",
     badLabel: "연막이 한 곳에 겹쳐 낭비되는 콜",
     badQuote: "“야 다들 연막 빨리 던져! 아 왜 다 똑같은 자리에 4개나 던졌어!”",
-    prompt: "4명이 60m 평지를 연막길로 뚫고 서클에 붙을 때 3초 정본 콜은?",
+    prompt: "4명이 60m 평지를 연막길로 뚫고 서클에 붙을 때 3초 콜은?",
     choices: [
       "“각자 갖고 있는 연막 지금 전부 정면에 다 던져!”",
       "“연막길 3단 연결! 내가 20m, 2번이 40m, 3번이 서클 턱에 순차 투척한다”",
@@ -1793,7 +1793,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“한 명만 먼저 뛰어가서 맞으면 연막 던져 줄게”",
     ],
     correctIndex: 1,
-    explain: "연막을 거리별로 분담(20m·40m·서클 턱)해 3초 안에 오더하면 중복 낭비 없이 안전한 직선 통로가 열립니다.",
+    explain: "연막을 다 한 자리에 던지면 네 개가 한 개 된 거예요. 20m, 40m, 서클 턱처럼 거리 나눠서 던지면 길이 쭉 열려요.",
     formulaPills: ["① 목표: 60m 평지 연막길", "② 분담: 20m / 40m / 서클 턱", "③ 효과: 중복 낭비 0·안전 진입"],
     principleRef: 4,
   },
@@ -1806,7 +1806,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "어느 좌석인지 안 보이는 추격 콜",
     badQuote: "“저기 하얀 차 지나간다! 안에 사람 많아 빨리 쏴!”",
-    prompt: "서쪽 도로를 달리는 흰 픽업트럭(3명 탑승)을 끊을 때 3초 정본 콜은?",
+    prompt: "서쪽 도로를 달리는 흰 픽업트럭(3명 탑승)을 끊을 때 3초 콜은?",
     choices: [
       "“하얀 차 지나가니까 아무나 총알 다 부어!”",
       "“서쪽 도로 흰 픽업 3명! 조수석 반피, 우측 앞바퀴 먼저 터뜨리고 바로 추격하자”",
@@ -1814,7 +1814,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“운전자 헤드만 노려서 한 발씩 천천히 쏴 봐”",
     ],
     correctIndex: 1,
-    explain: "차량 교전은 [방향·차종·탑승 인원 + 좌석/타이어 우선 타깃]을 3초에 묶어줘야 4명의 탄이 앞바퀴와 운전석에 집중돼 차량을 즉시 멈춥니다.",
+    explain: "차 끊을 땐 방향, 차종, 몇 명 탔는지에 어디 쏠지까지 한 번에 불러요. 넷이 같은 바퀴를 쏴야 차가 바로 서요.",
     formulaPills: ["① 어디: 서쪽 도로 흰 픽업", "② 상태: 3명·조수석 반피", "③ 목표: 우측 앞바퀴 집중 사격"],
     principleRef: 3,
   },
@@ -1831,7 +1831,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "compass_bearing",
     badLabel: "말하는 사람 기준 시계 방향 콜",
     badQuote: "“내 2시 방향! 2시! 아니 너 기준 말고 내 기준 2시라고!”",
-    prompt: "학교 옥상에서 넷이 서로 다른 방향을 보고 있을 때, 로족 쪽 능선 적 2명을 알리는 3초 정본 콜은?",
+    prompt: "학교 옥상에서 넷이 서로 다른 방향을 보고 있을 때, 로족 쪽 능선 적 2명을 알리는 3초 콜은?",
     choices: [
       "“내 2시 방향 능선 2명! 내 기준으로 봐!”",
       "“능선에 두 명 있어, 거기 거기!”",
@@ -1839,7 +1839,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“오른쪽 언덕 위에 적! 다들 오른쪽 봐!”",
     ],
     correctIndex: 2,
-    explain: "시계 방향·왼쪽/오른쪽은 말하는 사람이 보는 방향 기준이라 팀원마다 다르게 들립니다. 화면 상단 나침반 방위(0=북, 90=동)는 모두에게 같은 숫자라 고개가 동시에 돌아갑니다.",
+    explain: "‘내 2시’는 말하는 나만 아는 방향이에요. 화면 위 나침반 방위(0 북, 90 동)는 넷 다 똑같이 보니까 고개가 한 번에 돌아가요.",
     formulaPills: ["① 어디: 방위 045 능선", "② 상태: 2명 풀피", "③ 행동: 포탑 + 연막 보험"],
     principleRef: 1,
   },
@@ -1852,7 +1852,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "grid_ping",
     badLabel: "핑이 세 개 찍힌 이동 콜",
     badQuote: "“핑 찍었어! 어? 핑이 왜 세 개야? 누구 핑 따라가?”",
-    prompt: "포친키에서 다음 서클로 이동하려는데 네 명이 각자 핑을 찍어 동선이 꼬였다. 오더의 3초 정본 콜은?",
+    prompt: "포친키에서 다음 서클로 이동하려는데 네 명이 각자 핑을 찍어 동선이 꼬였다. 오더의 3초 콜은?",
     choices: [
       "“이동 핑은 내가 하나만 찍는다, 다들 핑 지워! 차량 2대로 남동쪽 능선 따라 이동”",
       "“각자 좋아 보이는 곳에 핑 찍고 제일 가까운 데로 가자”",
@@ -1860,7 +1860,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“핑 말고 그냥 저기 저 집으로 가자 저기!”",
     ],
     correctIndex: 0,
-    explain: "한국 커뮤니티에서 가장 많이 지적되는 혼선이 ‘핑 여러 개’입니다. 이동 핑은 오더 1명만 찍고, 적 위치는 핑보다 방위·지형 콜로 말해야 동선이 꼬이지 않습니다.",
+    explain: "제일 흔한 사고가 ‘핑 세 개’예요. 이동 핑은 오더 한 명만 찍고, 적 위치는 핑 말고 방위랑 지형으로 말해요.",
     formulaPills: ["① 어디: 남동쪽 능선 경로", "② 상태: 차량 2대 탑승", "③ 행동: 오더 핑 1개만 유지"],
     principleRef: 1,
   },
@@ -1873,7 +1873,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "window_lr",
     badLabel: "반대편 팀원에게 뒤집혀 들리는 창문 콜",
     badQuote: "“2층 왼쪽 창문! 아 너 반대편이구나, 그럼 오른쪽인가?”",
-    prompt: "페카도 건물을 아군 둘이 남쪽과 북쪽에서 각각 보고 있다. 2층 창문 적을 헷갈림 없이 찍는 3초 정본 콜은?",
+    prompt: "페카도 건물을 아군 둘이 남쪽과 북쪽에서 각각 보고 있다. 2층 창문 적을 헷갈림 없이 찍는 3초 콜은?",
     choices: [
       "“2층 왼쪽 창문 1명! 왼쪽!”",
       "“2층 창문에 누구 있어, 아무 창문이나 쏴”",
@@ -1881,7 +1881,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“남쪽 면 2층, 동쪽 끝 창문 1명 SR! 나 남쪽에서 잠글게 북쪽은 계단 봐줘”",
     ],
     correctIndex: 3,
-    explain: "같은 창문도 반대편에서 보면 좌/우가 뒤집힙니다. ‘어느 면(방위) + 끝/가운데 창문’처럼 건물 기준 좌표로 주면 두 사람의 조준점이 겹칩니다.",
+    explain: "같은 창문도 반대편에서 보면 좌우가 뒤집혀요. ‘남쪽 면, 동쪽 끝 창문’처럼 건물 기준으로 찍어야 둘이 같은 데를 봐요.",
     formulaPills: ["① 어디: 남쪽 면 2층 동쪽 끝 창문", "② 상태: 1명 SR", "③ 행동: 남쪽 잠금 · 북쪽 계단"],
     principleRef: 1,
   },
@@ -1894,7 +1894,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "ridge_turn",
     badLabel: "어느 꺾임인지 모르는 능선 콜",
     badQuote: "“능선 오른쪽으로 꺾인 데! 아니 그 꺾인 데 말고 더 꺾인 데!”",
-    prompt: "로스 레오네스 외곽 능선이 서쪽으로 꺾이는 지점, 큰 바위 뒤에 적 1명이 숨었다. 3초 정본 콜은?",
+    prompt: "로스 레오네스 외곽 능선이 서쪽으로 꺾이는 지점, 큰 바위 뒤에 적 1명이 숨었다. 3초 콜은?",
     choices: [
       "“방위 300 능선, 서쪽으로 꺾이는 큰 바위 바로 뒤 1명! 내가 앞각 잡을 테니 꺾인 쪽 사각 막아줘”",
       "“능선 꺾인 데 오른쪽에 있어!”",
@@ -1902,7 +1902,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“우리 오른쪽 능선에 하나, 아니 왼쪽인가”",
     ],
     correctIndex: 0,
-    explain: "능선의 ‘좌/우 꺾임’은 보는 위치마다 반대로 들립니다. 방위 + 꺾이는 방향(동·서) + 고정 랜드마크(큰 바위) 세 가지를 묶어야 팀 전원이 같은 바위를 봅니다.",
+    explain: "능선 ‘왼쪽 꺾인 데’는 서 있는 데 따라 반대로 들려요. 방위, 꺾이는 방향, 큰 바위 하나를 묶으면 다 같은 바위를 봐요.",
     formulaPills: ["① 어디: 방위 300 · 서쪽 꺾임 큰 바위", "② 상태: 1명 은신", "③ 행동: 앞각 · 꺾임 사각 분담"],
     principleRef: 1,
   },
@@ -1915,7 +1915,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "knock_count",
     badLabel: "몇 명 남았는지 모르는 진입 콜",
     badQuote: "“한 명 잡았어! 몇 명 남았지? 몰라 그냥 들어가!”",
-    prompt: "호산 교도소 담장 교전에서 적 1명이 기절 없이 바로 사망했다. 킬로그상 그 팀은 이미 2명이 죽어 있었다. 3초 정본 콜은?",
+    prompt: "호산 교도소 담장 교전에서 적 1명이 기절 없이 바로 사망했다. 킬로그상 그 팀은 이미 2명이 죽어 있었다. 3초 콜은?",
     choices: [
       "“한 명 잡았으니 나머지 셋 조심하자, 천천히 가자”",
       "“기절 없이 즉사 = 그 팀 전멸! 담장 안 잔여 0, 바로 다음 팀 방향 체크”",
@@ -1923,7 +1923,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“킬로그 볼 시간 없어 일단 다 쏴”",
     ],
     correctIndex: 1,
-    explain: "스쿼드에서 기절 없이 바로 사망 처리되면 그 팀에 서 있는 팀원이 없다는 뜻입니다. 킬로그의 이전 처치 수와 합치면 잔여 인원을 바로 역산할 수 있습니다.",
+    explain: "스쿼드에서 기절 없이 바로 죽으면 그 팀에 서 있는 애가 없다는 뜻이에요. 킬로그에 먼저 죽은 수랑 합치면 남은 인원이 바로 나와요.",
     formulaPills: ["① 어디: 호산 교도소 담장", "② 상태: 즉사 = 팀 전멸", "③ 행동: 다음 팀 방향 체크"],
     principleRef: 6,
   },
@@ -1936,7 +1936,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "smoke_revive",
     badLabel: "정보 없이 구조만 외치는 기절 콜",
     badQuote: "“나 기절! 빨리 살려줘! 아무나 와! 어디서 맞았는지 몰라!”",
-    prompt: "갈대밭에서 기절했는데 팀원들은 쏜 적 위치를 모른다. 기절한 본인의 3초 정본 콜은?",
+    prompt: "갈대밭에서 기절했는데 팀원들은 쏜 적 위치를 모른다. 기절한 본인의 3초 콜은?",
     choices: [
       "“나 기절, 대충 북쪽에서 맞은 것 같아 빨리 와!”",
       "“살려줘 살려줘 살려줘!”",
@@ -1944,7 +1944,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“나 버리고 가, 어차피 못 살아”",
     ],
     correctIndex: 2,
-    explain: "기절자는 맞은 방향을 아는 마지막 정보원입니다. 총성 방위·화기를 먼저 넘기고 ‘연막 → 소생’ 순서를 요청해야 구하러 온 팀원까지 2연속 기절하지 않습니다.",
+    explain: "기절한 사람이 어디서 맞았는지 제일 잘 알아요. 총소리 방위랑 총 종류 먼저 넘기고 연막 깔고 살려 달라고 해야 살리러 온 애까지 안 누워요.",
     formulaPills: ["① 어디: 방위 170 총성", "② 상태: 기절 · 단발 SR 추정", "③ 행동: 연막 2개 → 소생"],
     principleRef: 5,
   },
@@ -1957,7 +1957,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "보는 사람마다 앞뒤가 바뀌는 차량 콜",
     badQuote: "“차 앞에! 아니 내가 보는 쪽 말고 반대쪽 앞!”",
-    prompt: "아군 둘이 도로 위 파란 세단을 서로 반대편에서 보고 있고, 적은 엔진 쪽에 붙어 있다. 3초 정본 콜은?",
+    prompt: "아군 둘이 도로 위 파란 세단을 서로 반대편에서 보고 있고, 적은 엔진 쪽에 붙어 있다. 3초 콜은?",
     choices: [
       "“차 앞쪽 1명! 앞!”",
       "“동쪽 도로 파란 세단 앞범퍼(엔진) 1명 반피! 내가 앞범퍼 각, 너는 차 밑 바퀴 사이 봐줘”",
@@ -1965,7 +1965,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“차 터뜨리자, 다들 차에 쏴!”",
     ],
     correctIndex: 1,
-    explain: "‘차 앞’은 보는 사람 기준이지만 ‘앞범퍼(엔진)·뒷범퍼(트렁크)’는 차 자체의 고정 좌표입니다. 바퀴 사이 하단 각까지 나눠 맡으면 숨은 적이 빠져나가지 못합니다.",
+    explain: "‘차 앞’은 보는 사람 기준이고 ‘앞범퍼(엔진)’는 차 기준이에요. 차 밑 바퀴 사이까지 나눠 보면 숨은 애가 못 빠져요.",
     formulaPills: ["① 어디: 동쪽 도로 파란 세단 앞범퍼", "② 상태: 1명 반피", "③ 행동: 범퍼 각 · 바퀴 사이 분담"],
     principleRef: 1,
   },
@@ -1978,7 +1978,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "no_heal_nade",
     badLabel: "기회를 회복 시간으로 날리는 콜",
     badQuote: "“잠깐만 나 구상 먼저 감을게, 부스트도 먹고 갈게”",
-    prompt: "포탑 팀원이 55m 앞 적을 기절시켰고 적 팀원이 소생을 시작했다. 나는 피 40%. 3초 정본 콜은?",
+    prompt: "포탑 팀원이 55m 앞 적을 기절시켰고 적 팀원이 소생을 시작했다. 나는 피 40%. 3초 콜은?",
     choices: [
       "“구상 감고 부스트 채운 다음 천천히 가자”",
       "“기절 났네, 일단 거리 두고 지켜보자”",
@@ -1986,7 +1986,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“노힐 전진! 기절 1 소생 중, 폭 거리 붙어 수류탄 던질게 포탑은 소생 각만 잠가줘”",
     ],
     correctIndex: 3,
-    explain: "소생하는 동안 소생자와 기절자는 둘 다 움직이지 못합니다. 회복 시간을 아껴 수류탄 거리까지 붙으면 둘을 한 번에 정리할 수 있는 가장 큰 기회입니다.",
+    explain: "살리는 동안엔 살리는 애도 기절한 애도 못 움직여요. 힐할 시간에 수류탄 거리까지 붙으면 둘 다 한 번에 정리돼요.",
     formulaPills: ["① 어디: 55m 앞 소생 지점", "② 상태: 1기절 · 1소생 중", "③ 행동: 노힐 전진 · 수류탄"],
     principleRef: 5,
   },
@@ -1999,7 +1999,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "highrise_floor",
     badLabel: "층수를 세다 늦는 고층 콜",
     badQuote: "“저기 빌딩 위에! 위층! 엄청 위에!”",
-    prompt: "자데나 시티 유리 빌딩 위층에서 적 저격수가 쏘고 있다. 3초 정본 콜은?",
+    prompt: "자데나 시티 유리 빌딩 위층에서 적 저격수가 쏘고 있다. 3초 콜은?",
     choices: [
       "“방위 020 유리 빌딩, 옥상 바로 아래층 1명 SR! 연막으로 시야 끊고 빌딩 정문 쪽으로 붙자”",
       "“위에서 쏴! 위에!”",
@@ -2007,7 +2007,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“제일 높은 데 있는 것 같은데 몇 층인지 몰라, 대충 쏴”",
     ],
     correctIndex: 0,
-    explain: "고층 건물은 층수를 세는 데 시간이 걸립니다. ‘옥상 / 옥상 아래 / 중간 / 1층’처럼 기준층으로 부르고 방위를 붙이면 팀원 조준이 바로 붙습니다.",
+    explain: "고층은 층수 세다가 늦어요. 옥상, 옥상 바로 아래, 중간, 1층으로 끊고 방위 붙이면 바로 조준돼요.",
     formulaPills: ["① 어디: 방위 020 유리 빌딩 옥상 아래층", "② 상태: 1명 SR", "③ 행동: 연막 · 정문 접근"],
     principleRef: 1,
   },
@@ -2020,7 +2020,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "escalator_chase",
     badLabel: "그대로 따라 올라가 잡히는 추격 콜",
     badQuote: "“따라가! 다 따라 올라가!”",
-    prompt: "적 1명(반피)이 에스컬레이터를 타고 위층으로 도망쳤다. 3초 정본 콜은?",
+    prompt: "적 1명(반피)이 에스컬레이터를 타고 위층으로 도망쳤다. 3초 콜은?",
     choices: [
       "“따라가! 다 같이 에스컬레이터로 올라가!”",
       "“에스컬레이터로 1명 위층 이동, 반피! 나 에스컬레이터 입구 잠글게 너는 반대편 계단으로 협공”",
@@ -2028,7 +2028,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“어디로 갔지? 위로 간 것 같은데”",
     ],
     correctIndex: 1,
-    explain: "에스컬레이터는 빠르지만 출구가 하나라 그대로 따라 올라가면 위에서 기다린 적에게 잡힙니다. 출구 잠금과 다른 동선 협공으로 나눠야 합니다.",
+    explain: "에스컬레이터는 출구가 하나라 그대로 따라가면 위에서 기다리던 애한테 잡혀요. 출구 잠그는 사람이랑 계단으로 도는 사람을 나눠요.",
     formulaPills: ["① 어디: 에스컬레이터 위층", "② 상태: 1명 반피 도주", "③ 행동: 입구 잠금 · 계단 협공"],
     principleRef: 3,
   },
@@ -2041,7 +2041,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "hard_shift_circle",
     badLabel: "서클 정보 없이 미루는 이동 콜",
     badQuote: "“서클 어디야? 아 몰라 그냥 가까운 데 가자”",
-    prompt: "NEOX 팩토리에서 파밍을 끝냈고 다음 서클이 북동쪽으로 치우쳤다. 오더의 3초 정본 콜은?",
+    prompt: "NEOX 팩토리에서 파밍을 끝냈고 다음 서클이 북동쪽으로 치우쳤다. 오더의 3초 콜은?",
     choices: [
       "“서클 줄어들 때까지 공장에서 더 파밍하자”",
       "“서클 반대쪽으로 크게 돌아서 안전하게 가자”",
@@ -2049,7 +2049,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“북동 서클, 지금 차량 1대로 출발! 서클 가장자리 능선 먼저 잡고 안쪽은 다음 페이즈에 판단”",
     ],
     correctIndex: 3,
-    explain: "NEOX 팩토리는 맵 중앙이라 어느 서클로도 빠르게 움직일 수 있는 자리입니다. 이 장점은 ‘일찍 출발’할 때만 살아납니다. 목적지(가장자리 능선)와 출발 시점을 한 번에 콜하세요.",
+    explain: "NEOX 팩토리는 맵 한가운데라 어디로든 빨리 가요. 근데 일찍 출발할 때 얘기예요. 어디로, 언제 출발할지 한 번에 불러요.",
     formulaPills: ["① 어디: 북동 서클 가장자리 능선", "② 상태: 파밍 완료 · 차량 1대", "③ 행동: 지금 출발"],
     principleRef: 2,
   },
@@ -2062,7 +2062,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "compass_bearing",
     badLabel: "어느 나무인지 모르는 숲 콜",
     badQuote: "“나무 뒤! 저 나무! 나무 많잖아 그 나무!”",
-    prompt: "Yu Lin 숲 지대에서 나무 사이로 적이 보였다. 랜드마크가 없는 숲에서 3초 정본 콜은?",
+    prompt: "Yu Lin 숲 지대에서 나무 사이로 적이 보였다. 랜드마크가 없는 숲에서 3초 콜은?",
     choices: [
       "“저 나무 뒤!”",
       "“숲에 누구 있어 조심해”",
@@ -2070,7 +2070,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“나무 사이 어딘가 소리 났어”",
     ],
     correctIndex: 2,
-    explain: "숲은 나무가 다 비슷해 ‘저 나무’가 의미가 없습니다. 방위 + 거리(m) 두 숫자가 가장 빠른 좌표이고, 눈에 띄는 지형지물(쓰러진 나무·바위)은 하나만 붙입니다.",
+    explain: "숲에선 ‘저 나무’가 아무 의미 없어요. 방위랑 거리(m) 숫자 두 개가 제일 빠르고, 쓰러진 나무 같은 눈에 띄는 거 하나만 붙여요.",
     formulaPills: ["① 어디: 방위 135 · 30m 쓰러진 나무", "② 상태: 1명", "③ 행동: 견제 · 좌우 벌려 진입"],
     principleRef: 1,
   },
@@ -2083,7 +2083,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "knock_count",
     badLabel: "적 수를 세지 않고 숨는 콜",
     badQuote: "“몇 명 남았는지 모르겠어, 그냥 끝까지 숨어 있자”",
-    prompt: "생존 8명 중 우리 팀 4명 전원 생존. 방금 킬로그에 서쪽 팀이 다른 팀 1명을 처치해 생존이 7명이 됐다. 3초 정본 콜은?",
+    prompt: "생존 8명 중 우리 팀 4명 전원 생존. 방금 킬로그에 서쪽 팀이 다른 팀 1명을 처치해 생존이 7명이 됐다. 3초 콜은?",
     choices: [
       "“적 4명 남았어, 조심하자”",
       "“생존 7 중 우리 4, 적 3명! 서쪽 팀 방금 교전했으니 지금 측면 치자”",
@@ -2091,7 +2091,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“다른 팀끼리 싸우니까 끝날 때까지 무조건 기다리자”",
     ],
     correctIndex: 1,
-    explain: "화면 생존 수 − 우리 팀 생존 수 = 적 잔여 인원입니다. 막 교전을 끝낸 팀은 회복·장전 중이라 측면 진입 타이밍이 가장 좋습니다.",
+    explain: "화면 생존 수에서 우리 팀 빼면 남은 적이에요. 방금 싸운 팀은 힐하고 장전하는 중이라 지금 옆을 치기 딱 좋아요.",
     formulaPills: ["① 어디: 서쪽 팀 측면", "② 상태: 적 3명 · 교전 직후", "③ 행동: 지금 측면 진입"],
     principleRef: 6,
   },
@@ -2104,7 +2104,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "smoke_timing",
     badLabel: "적 쪽을 막지 못하는 연막 콜",
     badQuote: "“연막 아무 데나 던져! 아 내 발밑에 떨어졌어!”",
-    prompt: "대나무 숲 밖 40m 평지를 건너야 하고 북쪽 언덕에 적이 있다. 3초 정본 콜은?",
+    prompt: "대나무 숲 밖 40m 평지를 건너야 하고 북쪽 언덕에 적이 있다. 3초 콜은?",
     choices: [
       "“연막 아끼고 그냥 빨리 뛰자”",
       "“각자 자기 발밑에 연막 하나씩 던지고 뛰어”",
@@ -2112,7 +2112,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“한 명씩 차례로 건너자”",
     ],
     correctIndex: 2,
-    explain: "연막은 적과 이동 경로 사이(적이 있는 쪽)에 벽처럼 깔아야 합니다. 완전히 퍼진 뒤 동시에 건너야 한 명씩 잘리지 않습니다.",
+    explain: "연막은 적이랑 내가 갈 길 사이에 벽처럼 세워요. 다 퍼지고 나서 같이 건너야 한 명씩 안 잘려요.",
     formulaPills: ["① 어디: 북쪽 언덕 방향 연막 벽", "② 상태: 40m 평지", "③ 행동: 다 퍼지면 동시 횡단"],
     principleRef: 3,
   },
@@ -2125,7 +2125,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "총 맞는 쪽으로 내리게 하는 콜",
     badQuote: "“총 맞아! 다 내려! 아무 데나 내려!”",
-    prompt: "차량 이동 중 방위 090(동쪽)에서 총을 맞았다. 운전자의 3초 정본 콜은?",
+    prompt: "차량 이동 중 방위 090(동쪽)에서 총을 맞았다. 운전자의 3초 콜은?",
     choices: [
       "“동쪽에서 쏴! 다 내려!”",
       "“계속 달려, 무시해”",
@@ -2133,7 +2133,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“차에서 내려서 동쪽으로 바로 달려가”",
     ],
     correctIndex: 2,
-    explain: "하차 직후가 가장 무방비합니다. 차 옆면을 사격 방향으로 세우면 차체가 벽이 되고, 내린 뒤 전원이 반대편(서쪽)에 붙어야 노출이 줄어듭니다.",
+    explain: "차에서 내리는 순간이 제일 위험해요. 차 옆면을 총 쏘는 쪽으로 세우면 차가 벽이 되고, 내리면 다 반대편에 붙어요.",
     formulaPills: ["① 어디: 방위 090 사격", "② 상태: 차량 피격", "③ 행동: 옆면 세우기 · 서쪽 하차"],
     principleRef: 3,
   },
@@ -2146,7 +2146,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "smoke_revive",
     badLabel: "같이 기절하러 뛰어가는 콜",
     badQuote: "“어 너 기절했어? 내가 바로 갈게!” (그리고 같이 기절)",
-    prompt: "팀원이 개활지에서 기절했고 적 방향은 방위 250으로 확인됐다. 가장 가까운 팀원의 3초 정본 콜은?",
+    prompt: "팀원이 개활지에서 기절했고 적 방향은 방위 250으로 확인됐다. 가장 가까운 팀원의 3초 콜은?",
     choices: [
       "“바로 갈게 기다려!”",
       "“250 적! 내가 250 쪽에 연막 2개 깔게, 한 명은 250 견제. 연막 다 퍼지면 소생”",
@@ -2154,7 +2154,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“다 같이 기절한 데로 뛰어가자”",
     ],
     correctIndex: 1,
-    explain: "기절한 팀원은 적에게 미끼가 됩니다. 연막 → 견제 → 소생 순서를 지키지 않으면 소생하러 간 사람까지 2연속 기절합니다.",
+    explain: "기절한 팀원은 쟤네한테 미끼예요. 연막 → 견제 → 소생 순서 안 지키면 살리러 간 사람까지 같이 누워요.",
     formulaPills: ["① 어디: 방위 250 적", "② 상태: 팀원 1기절 · 개활지", "③ 행동: 연막 → 견제 → 소생"],
     principleRef: 5,
   },
@@ -2165,17 +2165,17 @@ const BRIEFING_QUESTIONS = Object.freeze([
     sourceTag: "PC Gamer·가이드 공통 · 교전 중 정보 콜만",
     category: "comms",
     svgPreset: "grid_ping",
-    badLabel: "감정어가 콜을 덮는 오디오",
+    badLabel: "한숨이 콜을 덮어 버리는 마이크",
     badQuote: "“아 아까 그 판도 그렇고 진짜 왜 이래… 어? 지금 누가 쏘는 거야?”",
-    prompt: "교전 중 한 팀원이 지난 판 얘기와 감정 섞인 말을 계속해 적 위치 콜이 묻힌다. 오더의 3초 정본 콜은?",
+    prompt: "교전 중 한 팀원이 지난 판 얘기와 감정 섞인 말을 계속해 적 위치 콜이 묻힌다. 오더의 3초 콜은?",
     choices: [
-      "“다들 조용히 해!!!”",
+      "“다들 조용히 좀 해!”",
       "“그냥 다 마이크 끄자”",
       "“교전 중엔 콜만! 방위·인원·행동만 말하고 나머진 판 끝나고 하자”",
       "“아 진짜 짜증나 그만해”",
     ],
     correctIndex: 2,
-    explain: "교전 중 오디오는 팀 공용 자원입니다. 감정·잡담이 섞이면 적 위치 콜이 묻혀 반응이 늦어집니다. 교전 중엔 정보 콜만, 복기는 판이 끝난 뒤에 합니다.",
+    explain: "교전 중 마이크는 넷이 같이 쓰는 거예요. 한숨이랑 잡담이 섞이면 적 위치 콜이 묻혀요. 싸울 땐 콜만, 얘기는 판 끝나고 해요.",
     formulaPills: ["① 규칙: 교전 중 정보 콜만", "② 형식: 방위 · 인원 · 행동", "③ 복기: 판 끝난 뒤"],
     principleRef: 1,
   },
@@ -2188,7 +2188,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "knock_count",
     badLabel: "기절인지 킬인지 모르는 콜",
     badQuote: "“한 명 잡았어! 들어가!”",
-    prompt: "팀원이 적을 기절시키고 “한 명 잡았어!”라고만 말했다. 팀이 오판하지 않게 하는 3초 정본 콜은?",
+    prompt: "팀원이 적을 기절시키고 “한 명 잡았어!”라고만 말했다. 팀이 오판하지 않게 하는 3초 콜은?",
     choices: [
       "“한 명 잡았어!”",
       "“맞춘 것 같아”",
@@ -2196,7 +2196,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“1명 기절(킬 아님)! 방위 200 바위 뒤, 소생 들어오는지 봐줘”",
     ],
     correctIndex: 3,
-    explain: "‘잡았다’는 기절인지 확킬인지 구분이 안 됩니다. 기절/확킬을 나눠 말해야 팀이 소생 저지와 진입 중 무엇을 할지 바로 정합니다.",
+    explain: "‘잡았다’만 하면 기절인지 확킬인지 몰라요. 기절이면 소생 막으러 가고 확킬이면 들어가면 되니까 꼭 나눠서 말해요.",
     formulaPills: ["① 어디: 방위 200 바위 뒤", "② 상태: 1명 기절(킬 아님)", "③ 행동: 소생 저지"],
     principleRef: 6,
   },
@@ -2209,7 +2209,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
     svgPreset: "smoke_timing",
     badLabel: "연막 터지자마자 뛰어나가는 콜",
     badQuote: "“연막 던졌어 가! 가! 가!” (연막이 아직 얇다)",
-    prompt: "지난번 횡단에서 연막이 터지자마자 한 명이 뛰어나가 기절했다. 이번 횡단 때 오더의 3초 정본 콜은?",
+    prompt: "지난번 횡단에서 연막이 터지자마자 한 명이 뛰어나가 기절했다. 이번 횡단 때 오더의 3초 콜은?",
     choices: [
       "“연막 투척, 완전히 퍼질 때까지 대기! 내가 ‘고’ 하면 동시에 횡단”",
       "“연막 던지면 각자 알아서 뛰어”",
@@ -2217,7 +2217,7 @@ const BRIEFING_QUESTIONS = Object.freeze([
       "“한 명 먼저 뛰어서 안전한지 보고 와”",
     ],
     correctIndex: 0,
-    explain: "연막은 터진 직후 얇아서 실루엣이 보입니다. 완전히 퍼진 뒤 오더 신호에 맞춰 동시에 건너야 한 명씩 잘리지 않습니다.",
+    explain: "연막은 터진 직후엔 얇아서 실루엣이 다 보여요. 꽉 찰 때까지 기다렸다가 ‘고’ 소리에 같이 건너요.",
     formulaPills: ["① 어디: 횡단 경로", "② 상태: 연막 전개 대기", "③ 행동: ‘고’ 신호에 동시 횡단"],
     principleRef: 3,
   },
@@ -2650,7 +2650,7 @@ const CALLOUT_DICTIONARY = Object.freeze([
   callout("cd-c07", "스플릿 콜", ["Split", "갈라 치기", "양각"], "common", ["fight", "ops"], "rotation", "팀을 둘로 나눠 두 방향에서 동시에 압박하는 오더. 누가 어느 쪽인지 이름으로 나눈다.", "스플릿! 나랑 민기 좌측, 둘은 우측 3초 뒤 동시에!"),
   callout("cd-c08", "기절 · 확킬", ["Knock", "기절", "확킬", "컨펌"], "common", ["fight"], "knock", "적을 쓰러뜨림(기절)과 완전히 처치(확킬)를 구분해서 콜해야 소생 타이밍을 노릴 수 있다.", "1명 기절! 확킬 아직, 소생 각 잠가!"),
   callout("cd-c09", "노힐 푸시", ["No-heal push", "노힐"], "common", ["fight"], "grenade", "회복을 미루고 바로 거리 좁히기. 기절 직후 소생하는 적에게 가장 강하다.", "노힐로 붙는다! 수류탄 2개 소생 바위에!"),
-  callout("cd-c10", "쿠킹", ["Cooking", "쿠킹 수류탄"], "common", ["fight"], "grenade", "수류탄 핀을 뽑고 잠깐 쥐었다 던져 피할 시간을 줄이는 것.", "쿠킹 2초 넣고 창문으로 던진다!"),
+  callout("cd-c10", "쿠킹", ["Cooking", "쿠킹 수류탄"], "common", ["fight"], "grenade", "수류탄 안전핀을 뽑고 잠깐 쥐었다 던져 피할 시간을 줄이는 것.", "쿠킹 2초 넣고 창문으로 던진다!"),
   callout("cd-c11", "반피 · 딸피", ["Half HP", "반피", "딸피", "개피"], "common", ["fight"], "comms", "적 체력 상태 콜. ‘많이 깠어’ 대신 반피·딸피처럼 짧게.", "앞 바위 1명 딸피! 마무리 간다!"),
   callout("cd-c12", "자기장 끝각", ["Edge play", "엣지", "끝각"], "common", ["ops"], "circle", "자기장 끝선을 따라 들어오는 운영. 뒤가 비어 있어 안쪽 팀만 보면 된다.", "자기장 끝각 타고 북쪽으로! 뒤 신경 쓰지 마!"),
   callout("cd-c13", "점서클", ["Hard shift", "하드시프트", "점자기장"], "common", ["ops"], "circle", "다음 자기장이 크게 한쪽으로 쏠리는 상황. 고지대를 쥐었으면 킬 욕심보다 버티기.", "점서클 우리 쪽! 내려가지 말고 연막만 빼!"),
@@ -4347,7 +4347,7 @@ else root.MRI_PUBG_RETENTION = RETENTION;
       wq.textContent = q.prompt;
       const wa = document.createElement("div");
       wa.className = "wa";
-      wa.textContent = "정본 콜 " + q.choices[q.correctIndex];
+      wa.textContent = "정답 콜 " + q.choices[q.correctIndex];
       body.append(wq, wa);
       item.append(fig, body);
       wrap.appendChild(item);
@@ -4642,7 +4642,7 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     if (displayIdx === -1) head = "⏰ 3.0초 초과 — 오답노트에 담았어요";
     else if (isOk && wasInNote) head = "✅ 정답 — 오답노트에서 지웠어요";
     else if (isOk) head = "✅ 정답, 서바이버 기준 3초 브리핑";
-    else head = "❌ 오답노트에 담았어요 — 정본 콜을 확인해 보세요";
+    else head = "❌ 오답노트에 담았어요. 정답 콜 한 번 보고 가요";
     document.getElementById("q-result-head").textContent = head;
     document.getElementById("q-explain-body").textContent = q.explain;
     const pillWrap = document.getElementById("q-formula-pills");
@@ -4702,9 +4702,9 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     wrongBtn.textContent = `오답노트 ${wc}문항 다시 풀기`;
     document.getElementById("quiz-final-copy").textContent =
       quizMode === "retry"
-        ? (wc === 0 ? "오답노트를 전부 비웠어요. 다른 맵 탭에서 새 문항에 도전해 보세요." : `아직 ${wc}문항이 남았어요. 정본 콜의 [어디 → 상태 → 행동] 순서를 다시 확인해 보세요.`)
+        ? (wc === 0 ? "오답노트를 전부 비웠어요. 다른 맵 탭에서 새 문항에 도전해 보세요." : `아직 ${wc}문항이 남았어요. 정답 콜의 [어디 → 상태 → 행동] 순서를 다시 봐요.`)
         : qCorrectCount >= Math.ceil(quizList.length * 0.8)
-          ? "3초 브리핑 압축 감각이 탄탄합니다. 이제 탭 2에서 배그 개념티어와 BG-TI를 측정해 보세요."
+          ? "3초 콜 감 좋은데요? 이제 탭 2에서 개념티어랑 배그 MBTI도 재 봐요."
           : "틀린 문항은 오답노트에 모였어요. [어디 → 상태 → 행동] 순서만 익히면 다음 세트에서 정답률이 올라갑니다.";
   });
   document.getElementById("quiz-retry-btn").addEventListener("click", () => setQuizMode(quizMode));
@@ -4713,86 +4713,86 @@ else root.MRI_PUBG_RETENTION = RETENTION;
 
   // ── 탭 2: 개념티어(7단계) · 배그 MBTI(16유형) ────────────────────────────
   const CONCEPT_TIERS = [
-    { level: 1, label: "개념 브론즈", short: "브론즈", minScore: 0, tagline: "방위각과 기본 엄폐 콜부터 다지는 입문 운영가" },
-    { level: 2, label: "개념 실버", short: "실버", minScore: 25, tagline: "건물 층수·연막 기초를 실전에 옮기는 성장형 플레이어" },
-    { level: 3, label: "개념 골드", short: "골드", minScore: 42, tagline: "민기님 3초 브리핑 공식과 차량 보존을 익힌 스쿼드 핵심" },
-    { level: 4, label: "개념 플래티넘", short: "플래", minScore: 58, tagline: "화기 식별 후 재피킹 통제와 포탑 분담이 되는 실전파" },
-    { level: 5, label: "개념 크리스탈", short: "크리스탈", minScore: 72, tagline: "급박한 교전 3초 안에 투척·포탑 요구를 꽂는 상위 뇌지컬" },
-    { level: 6, label: "개념 다이아", short: "다이아", minScore: 86, tagline: "3인칭 각 손절과 점서클 물자 고갈 운영을 설계하는 오더급" },
-    { level: 7, label: "개념 서바이버", short: "서바", minScore: 95, tagline: "킬로그 역산·노힐 투척 마감까지 읽는 상위 1% 뇌지컬" },
+    { level: 1, label: "개념 브론즈", short: "브론즈", minScore: 0, tagline: "아직 ‘저기 저기!’가 먼저 튀어나오는 단계" },
+    { level: 2, label: "개념 실버", short: "실버", minScore: 25, tagline: "층수랑 연막은 아는데 급하면 까먹는 단계" },
+    { level: 3, label: "개념 골드", short: "골드", minScore: 42, tagline: "콜이 팀원 귀에 꽂히기 시작한 스쿼드 허리" },
+    { level: 4, label: "개념 플래티넘", short: "플래", minScore: 58, tagline: "같은 각 재피킹을 참을 줄 아는 실전파" },
+    { level: 5, label: "개념 크리스탈", short: "크리스탈", minScore: 72, tagline: "교전 터져도 3초 안에 연막 콜이 나오는 손" },
+    { level: 6, label: "개념 다이아", short: "다이아", minScore: 86, tagline: "아닌 각은 바로 버리고 점서클을 읽는 오더감" },
+    { level: 7, label: "개념 서바이버", short: "서바", minScore: 95, tagline: "킬로그로 남은 적 세면서 노힐로 끝내는 괴물" },
   ];
 
   const BGTI_PROFILES = {
-    CABR: { title: "치킨 설계 야전사령관", tagline: "3초 콜로 판을 짜고 필요할 때 1선 각까지 여는 육각형 리더", bestPair: "FSIR" },
-    CABK: { title: "트럭 운전 여포 대장", tagline: "총소리 나는 곳으로 스쿼드를 몰고 들어가 킬로그를 도배하는 선봉장", bestPair: "CSIK" },
-    CAIR: { title: "침착한 1선 해결사", tagline: "말은 3초 팩트만 남기고 선기절로 치킨 발판을 만드는 실속 엔트리", bestPair: "FSBR" },
-    CAIK: { title: "무소음 베릴 폭격기", tagline: "오디오 낭비 없이 1선에서 각 벌리고 연쇄 기절을 뽑는 에이스", bestPair: "CSBR" },
-    CSBR: { title: "전장 조율 포탑 지휘관", tagline: "교전 각을 넓히면서도 뒤에서 DMR·연막 오더로 팀을 살리는 사령탑", bestPair: "FAIR" },
-    CSBK: { title: "화력 유도 전술 포병", tagline: "적 숨통을 죄는 포탑 사격과 공격 오더로 킬을 휩쓰는 전략가", bestPair: "CAIK" },
-    CSIR: { title: "철벽 연막 백업 요원", tagline: "교전 중에도 정확한 3초 정보와 타이밍 연막으로 전멸을 막는 수호자", bestPair: "CABR" },
-    CSIK: { title: "카구팔 저격 스나이퍼", tagline: "깔끔한 위치 콜과 장거리 헤드샷 한 방으로 교전 구도를 부수는 저격수", bestPair: "CABK" },
-    FABR: { title: "서클 선점 돌격 설계사", tagline: "중앙 명당을 먼저 꽂고 들어오는 적을 1선에서 끊어내는 치킨 머신", bestPair: "CSIR" },
-    FABK: { title: "명당 습격 기습 대장", tagline: "좋은 자리를 빠르게 선점해 지나가는 팀을 낚아먹는 매복 리더", bestPair: "FSIK" },
-    FAIR: { title: "정석 운영 행동대장", tagline: "오더 동선을 100% 신뢰하고 집 돌파 1선에서 임무를 완수하는 정예", bestPair: "CSBR" },
-    FAIK: { title: "숨은 명당 암살자", tagline: "조용히 중앙 요충지에 숨어 들어온 적을 근접전으로 정리하는 해결사", bestPair: "FSBK" },
-    FSBR: { title: "서바이버 점서클 마에스트로", tagline: "차량·물자·킬로그 역산으로 엔드게임까지 설계하는 전략 두뇌", bestPair: "CAIR" },
-    FSBK: { title: "고지대 포탑 통제관", tagline: "최고의 고지대를 선점해 사방 교전을 포탑 화력으로 쓸어 담는 통제자", bestPair: "FAIK" },
-    FSIR: { title: "든든한 치킨 수호 포탑", tagline: "오더에 맞춰 포탑 각을 잠그고 기절 팀원에게 연막길을 여는 1티어 깐부", bestPair: "CABR" },
-    FSIK: { title: "원거리 킬 스틸 명사수", tagline: "안전한 고지대 자리에서 침착한 브리핑과 고딜 포탑으로 킬을 쌓는 명사수", bestPair: "FABK" },
+    CABR: { title: "판 짜는 야전 오더", tagline: "콜로 판 짜다가 필요하면 본인이 먼저 문 따는 리더", bestPair: "FSIR" },
+    CABK: { title: "트럭 운전 여포", tagline: "총소리 나면 핸들부터 꺾는 킬로그 도배 대장", bestPair: "CSIK" },
+    CAIR: { title: "말 없는 1선 해결사", tagline: "말은 짧게, 기절은 제일 먼저 띄우는 엔트리", bestPair: "FSBR" },
+    CAIK: { title: "무소음 베릴 폭격기", tagline: "디코에선 조용한데 킬로그엔 이름 도배", bestPair: "CSBR" },
+    CSBR: { title: "뒷선 포탑 오더", tagline: "뒤에서 DMR 쏘면서 ‘연막 쳐, 지금 밀어’ 다 불러줌", bestPair: "FAIR" },
+    CSBK: { title: "화력 지원 포병", tagline: "포탑으로 고개 눌러놓고 ‘지금 밀어!’ 외치는 타입", bestPair: "CAIK" },
+    CSIR: { title: "연막 자판기", tagline: "누가 기절하면 연막부터 깔리는 팀의 보험", bestPair: "CABR" },
+    CSIK: { title: "카구팔 저격수", tagline: "위치 콜 하나 던지고 헤드 한 방으로 판 뒤집음", bestPair: "CABK" },
+    FABR: { title: "서클 명당 선점러", tagline: "자기장 뜨자마자 명당 집 박고 들어오는 애 끊음", bestPair: "CSIR" },
+    FABK: { title: "명당 매복 대장", tagline: "좋은 자리 먼저 잡고 지나가는 차 다 낚아먹음", bestPair: "FSIK" },
+    FAIR: { title: "오더 믿고 가는 행동대장", tagline: "가라면 가고 문 따라면 따는 스쿼드 1선", bestPair: "CSBR" },
+    FAIK: { title: "명당 숨은 칼잡이", tagline: "중앙 집 구석에 숨었다가 들어오는 애 샷건으로 정리", bestPair: "FSBK" },
+    FSBR: { title: "점서클 운영 장인", tagline: "차 두 대 살리고 연막 아껴서 마지막 원까지 끌고 감", bestPair: "CAIR" },
+    FSBK: { title: "고지대 포탑 사장님", tagline: "제일 높은 데 먼저 올라가서 밑에 싸움 다 주워 먹음", bestPair: "FAIK" },
+    FSIR: { title: "든든한 연막 포탑", tagline: "오더한 데 포탑 잠가두고 기절하면 연막길 까는 국밥 깐부", bestPair: "CABR" },
+    FSIK: { title: "고지대 킬 줍는 명사수", tagline: "안전한 고지대에서 차분하게 콜하고 딸피 다 주워 먹음", bestPair: "FABK" },
   };
 
   const DIAG_QUESTIONS = [
-    { id: "diag-01", section: "concept", badge: "개념 판단 1/4", title: "저지대 3:4 교전, 상대 총기 미확인", prompt: "팀원이 먼저 깎였고 적이 고지대 바위 뒤에 있습니다. 가장 먼저 할 판단은?", options: [
-      { id: "a", label: "같은 바위 옆으로 바로 재피킹해 맞딜로 1명 눕힌다", pts: 4 },
-      { id: "b", label: "잠깐 숨어 체력만 채우고 다시 같은 각을 본다", pts: 12 },
-      { id: "c", label: "재피킹을 끊고 연막·사각 동선으로 정보부터 확보한다", pts: 25 },
+    { id: "diag-01", section: "concept", badge: "개념 판단 1/4", title: "고지대 바위 뒤에서 한 대 맞았다", prompt: "팀원 하나 벌써 깎였고 적은 위쪽 바위 뒤, 무슨 총인지는 아직 몰라요. 제일 먼저 뭐 해요?", options: [
+      { id: "a", label: "방금 그 바위에서 바로 다시 고개 내밀어 맞딜", pts: 4 },
+      { id: "b", label: "숨어서 피만 채우고 아까 그 각 다시 보기", pts: 12 },
+      { id: "c", label: "그 각은 버리고 연막 깔고 옆으로 돌면서 정보부터", pts: 25 },
     ]},
-    { id: "diag-02", section: "concept", badge: "개념 판단 2/4", title: "P7 점서클 고지대 4인 선점", prompt: "아래 창고에 적 3명이 서클 밖으로 몰렸고 1명을 기절시켰습니다. 당신의 오더는?", options: [
-      { id: "a", label: "차량에 전부 타서 섬광 던지고 지금 바로 창고를 민다", pts: 4 },
-      { id: "b", label: "1~2명만 내려가 확킬을 찍고 돌아오게 한다", pts: 12 },
-      { id: "c", label: "고지대를 지키며 연막·회복 물자를 빼고 서클로 태워 죽인다", pts: 25 },
+    { id: "diag-02", section: "concept", badge: "개념 판단 2/4", title: "점서클이 우리 쪽, 고지대도 우리 거", prompt: "밑에 창고로 적 셋이 몰렸고 하나 기절시켰어요. 오더로 뭐라고 불러요?", options: [
+      { id: "a", label: "“차 타! 섬광 들고 지금 창고 박자”", pts: 4 },
+      { id: "b", label: "“둘만 내려가서 확킬 찍고 올라와”", pts: 12 },
+      { id: "c", label: "“내려가지 마, 연막만 빼먹고 자기장이 태우게 두자”", pts: 25 },
     ]},
-    { id: "diag-03", section: "concept", badge: "개념 판단 3/4", title: "차량 엄폐 적 3초 브리핑", prompt: "다치아 뒤쪽(트렁크)에 반피 적 1명을 봤을 때 입에서 나오는 콜은?", options: [
-      { id: "a", label: "“거기 차 뒤에 한 명 개피야 빨리 와서 잡아줘!”", pts: 5 },
-      { id: "b", label: "“북쪽 빨간 차 뒤에 한 명 있어, 조심해”", pts: 14 },
-      { id: "c", label: "“북쪽 빨간 다치아 뒷범퍼 1명 반피, 내 앞 연막 칠게 우측 봐줘”", pts: 25 },
+    { id: "diag-03", section: "concept", badge: "개념 판단 3/4", title: "빨간 차 뒤에 반피 하나", prompt: "다치아 트렁크 쪽에 반피 하나가 숨었어요. 입에서 바로 나오는 콜은?", options: [
+      { id: "a", label: "“차 뒤! 차 뒤에 개피! 빨리 와서 잡아!”", pts: 5 },
+      { id: "b", label: "“북쪽 빨간 차 뒤에 하나 있어, 조심”", pts: 14 },
+      { id: "c", label: "“북쪽 빨간 다치아 뒷범퍼 1명 반피, 연막 칠게 우측 봐줘”", pts: 25 },
     ]},
-    { id: "diag-04", section: "concept", badge: "개념 판단 4/4", title: "P8 2:2, 반피지만 포탑이 적 1명 기절", prompt: "적이 바위 뒤로 기어가고 상대가 소생을 겁니다. 최적 행동은?", options: [
-      { id: "a", label: "안전하게 바위 뒤에서 구상과 부스트를 끝까지 감는다", pts: 6 },
-      { id: "b", label: "제자리에서 DMR만 쏘며 확킬이 나길 기다린다", pts: 14 },
-      { id: "c", label: "구상을 생략하고 폭 사거리까지 즉시 붙어 수류탄으로 끝낸다", pts: 25 },
+    { id: "diag-04", section: "concept", badge: "개념 판단 4/4", title: "2:2 막판, 포탑이 하나 눕혔다", prompt: "나는 반피예요. 기절한 애는 바위 뒤로 기어가고 쟤네 팀원이 살리러 붙었어요. 어떻게 해요?", options: [
+      { id: "a", label: "일단 바위 뒤에서 구상 감고 부스트까지 채우기", pts: 6 },
+      { id: "b", label: "제자리에서 DMR로 확킬 날 때까지 쏘기", pts: 14 },
+      { id: "c", label: "힐 안 하고 바로 붙어서 살리는 자리에 수류탄", pts: 25 },
     ]},
-    { id: "diag-05", section: "bgti", axis: "CF", w: 58, badge: "배그 MBTI 1/8 · 운영 템포", title: "3페이즈 외곽, 앞 두 팀 교전 중", prompt: "차량과 물자가 충분할 때 더 끌리는 선택은?", options: [
-      { id: "C", label: "총소리 난 쪽 고지대를 잡아 킬을 줍고 외곽을 넓힌다 (C)", letter: "C" },
-      { id: "F", label: "교전을 피해 비어 있는 서클 중앙 명당 집부터 선점한다 (F)", letter: "F" },
+    { id: "diag-05", section: "bgti", axis: "CF", w: 58, badge: "배그 MBTI 1/8 · 운영 템포", title: "외곽에서 두 팀이 싸우는 중", prompt: "차도 있고 템도 넉넉해요. 솔직히 더 끌리는 쪽은?", options: [
+      { id: "C", label: "총소리 나는 쪽 고지대 잡고 싸움 주워 먹기 (C)", letter: "C" },
+      { id: "F", label: "싸움은 냅두고 비어 있는 서클 안 명당 집부터 먹기 (F)", letter: "F" },
     ]},
-    { id: "diag-06", section: "bgti", axis: "CF", w: 42, badge: "배그 MBTI 2/8 · 운영 템포", title: "1페이즈 파밍 직후", prompt: "내 손에 더 편하게 느껴지는 이동 템포는?", options: [
-      { id: "C", label: "근처 낙하 팀 동선을 끊고 싸워가며 장비를 업그레이드한다 (C)", letter: "C" },
-      { id: "F", label: "차량 2대와 투척물을 먼저 챙겨 다음 자기장을 예측 이동한다 (F)", letter: "F" },
+    { id: "diag-06", section: "bgti", axis: "CF", w: 42, badge: "배그 MBTI 2/8 · 운영 템포", title: "파밍 막 끝낸 타이밍", prompt: "다음 움직임, 뭐가 더 내 스타일이에요?", options: [
+      { id: "C", label: "옆에 떨어진 팀 털러 가면서 템 업그레이드 (C)", letter: "C" },
+      { id: "F", label: "차 두 대랑 연막 챙겨서 다음 자기장 쪽으로 미리 이동 (F)", letter: "F" },
     ]},
-    { id: "diag-07", section: "bgti", axis: "AS", w: 58, badge: "배그 MBTI 3/8 · 교전 포지션", title: "2층 집 공성 직전", prompt: "4인 스쿼드에서 가장 자신 있는 역할은?", options: [
-      { id: "A", label: "베릴·샷건 들고 1선으로 붙어 계단 각을 열고 선기절을 만든다 (A)", letter: "A" },
-      { id: "S", label: "뒤에서 창문 포탑 각을 잠그고 수류탄·연막길로 진입을 연다 (S)", letter: "S" },
+    { id: "diag-07", section: "bgti", axis: "AS", w: 58, badge: "배그 MBTI 3/8 · 교전 포지션", title: "2층 집 밀기 직전", prompt: "스쿼드 넷이서 집 하나 밀어요. 내 자리는?", options: [
+      { id: "A", label: "베릴이나 샷건 들고 계단 제일 먼저 올라가기 (A)", letter: "A" },
+      { id: "S", label: "밖에서 창문 포탑 잡고 수류탄이랑 연막으로 길 열기 (S)", letter: "S" },
     ]},
-    { id: "diag-08", section: "bgti", axis: "AS", w: 42, badge: "배그 MBTI 4/8 · 교전 포지션", title: "능선 대치 중 팀원 1명 기절", prompt: "순간적으로 내가 맡고 싶은 포지션은?", options: [
-      { id: "A", label: "상대가 밀고 못 오게 앞으로 각을 벌려 선제 압박을 건다 (A)", letter: "A" },
-      { id: "S", label: "즉시 연막을 뿌리고 안전한 각에서 소생·후방 커버를 책임진다 (S)", letter: "S" },
+    { id: "diag-08", section: "bgti", axis: "AS", w: 42, badge: "배그 MBTI 4/8 · 교전 포지션", title: "능선 대치 중 팀원이 기절", prompt: "그 순간 몸이 먼저 가는 쪽은?", options: [
+      { id: "A", label: "쟤네 못 밀고 오게 앞으로 나가서 먼저 압박 (A)", letter: "A" },
+      { id: "S", label: "바로 연막 깔고 뒤에서 커버 보면서 살리기 (S)", letter: "S" },
     ]},
-    { id: "diag-09", section: "bgti", axis: "BI", w: 58, badge: "배그 MBTI 5/8 · 브리핑 스타일", title: "자기장이 크게 튀어 이동할 때", prompt: "음성방에서 내가 주로 맡는 말의 형태는?", options: [
-      { id: "B", label: "“차 타, 3번 핀 능선으로 10초 안에 붙자” 동선과 타이밍을 정한다 (B)", letter: "B" },
-      { id: "I", label: "“오케이, 오른쪽 차 1대 이동 체크” 정밀 팩트 브리핑으로 돕는다 (I)", letter: "I" },
+    { id: "diag-09", section: "bgti", axis: "BI", w: 58, badge: "배그 MBTI 5/8 · 브리핑 스타일", title: "자기장이 멀리 튀었다", prompt: "디코에서 내 입에서 나오는 말은?", options: [
+      { id: "B", label: "“차 타, 3번 핑 능선으로 10초 안에 붙자” (B)", letter: "B" },
+      { id: "I", label: "“오케이, 오른쪽에 차 한 대 지나감” (I)", letter: "I" },
     ]},
-    { id: "diag-10", section: "bgti", axis: "BI", w: 42, badge: "배그 MBTI 6/8 · 브리핑 스타일", title: "교전 개시와 손절 결정 순간", prompt: "팀 호흡이 가장 잘 맞는 소통 방식은?", options: [
-      { id: "B", label: "내가 진입·손절 시그널을 명확하게 찍어 팀 템포를 통일한다 (B)", letter: "B" },
-      { id: "I", label: "오더 방향에 맞춰 적 인원·체력·화기 정보를 3초 콜로 채워준다 (I)", letter: "I" },
+    { id: "diag-10", section: "bgti", axis: "BI", w: 42, badge: "배그 MBTI 6/8 · 브리핑 스타일", title: "싸울지 뺄지 정하는 순간", prompt: "나랑 제일 잘 맞는 디코 분위기는?", options: [
+      { id: "B", label: "내가 ‘들어가’ ‘빼’ 딱 찍어주는 게 편함 (B)", letter: "B" },
+      { id: "I", label: "오더가 정하면 나는 몇 명, 피 얼마, 무슨 총인지 채워줌 (I)", letter: "I" },
     ]},
-    { id: "diag-11", section: "bgti", axis: "RK", w: 58, badge: "배그 MBTI 7/8 · 승리 가치관", title: "오늘 마지막 판 최고의 엔딩", prompt: "한 판을 마치고 로비로 나올 때 더 짜릿한 결과는?", options: [
-      { id: "R", label: "팀 합계 5킬이어도 빈틈없는 운영으로 깔끔하게 먹은 치킨 (R)", letter: "R" },
-      { id: "K", label: "아쉽게 2등이어도 스쿼드 합계 18킬 넘게 쓸어 담은 트럭 판 (K)", letter: "K" },
+    { id: "diag-11", section: "bgti", axis: "RK", w: 58, badge: "배그 MBTI 7/8 · 승리 가치관", title: "오늘 막판, 제일 짜릿한 엔딩은?", prompt: "로비로 나올 때 더 기분 좋은 쪽은?", options: [
+      { id: "R", label: "팀 5킬이어도 운영으로 깔끔하게 먹은 치킨 (R)", letter: "R" },
+      { id: "K", label: "2등이어도 스쿼드 18킬 쓸어 담은 트럭 판 (K)", letter: "K" },
     ]},
-    { id: "diag-12", section: "bgti", axis: "RK", w: 42, badge: "배그 MBTI 8/8 · 승리 가치관", title: "깐부를 고를 때 더 중요한 기준", prompt: "함께 돌릴 파트너에게 바라는 우선순위는?", options: [
-      { id: "R", label: "무리한 킬 욕심 없이 끝까지 치킨 각을 지키는 침착한 운영 (R)", letter: "R" },
-      { id: "K", label: "싸움 각이 보이면 화끈하게 같이 붙어주는 시원한 교전 합 (K)", letter: "K" },
+    { id: "diag-12", section: "bgti", axis: "RK", w: 42, badge: "배그 MBTI 8/8 · 승리 가치관", title: "깐부 고를 때 제일 중요한 거", prompt: "같이 스쿼드 돌릴 사람한테 바라는 건?", options: [
+      { id: "R", label: "킬 욕심 안 부리고 끝까지 치킨 각 보는 침착함 (R)", letter: "R" },
+      { id: "K", label: "싸움 각 보이면 같이 화끈하게 붙어주는 깡 (K)", letter: "K" },
     ]},
   ];
 
@@ -5359,12 +5359,12 @@ else root.MRI_PUBG_RETENTION = RETENTION;
   function realReviews() { return reviewLogs.filter((r) => !isSampleReview(r)); }
 
   function buildCoachLine(map, phase, tags) {
-    if (tags.includes("재피킹주의")) return `${map} ${phase} 교전에서 상대 SR 확인 전 같은 각 재피킹은 기절 확률이 가장 높아요. 원칙 #1대로 선연막 후 각을 바꿔 보세요.`;
-    if (tags.includes("서클운영")) return "유리한 서클에서는 킬 욕심 돌진보다 적 연막·회복을 빼는 게 핵심이에요. 원칙 #2대로 고지대 주도권을 유지해 보세요.";
-    if (tags.includes("연막·투척")) return "연막은 2.5~3초 완전히 퍼진 뒤 이동해야 안전해요. 기절 직후에는 노힐 폭 거리 진입 각도 함께 체크해 보세요.";
-    if (tags.includes("콜·소통")) return "민기님 3초 공식(어디 → 상태 → 행동/요구)으로 감정어를 빼고 말하면 팀 포탑 합류 속도가 2배 빨라져요.";
-    if (tags.includes("차량보존")) return "후반 차량은 이동식 방패예요. 능선 사각에 앞/뒷범퍼 방향을 맞춰 세워 바퀴 손실을 막아 보세요.";
-    return `${map} ${phase} 복기가 저장됐어요. 다음 판에서는 교전 전 3초 브리핑과 선연막 한 가지만 의식해 보세요.`;
+    if (tags.includes("재피킹주의")) return `${map} ${phase} 교전, 상대 총 확인도 안 하고 같은 각 재피킹하면 그대로 헤드 맞아요. 연막 깔고 각부터 바꿔 봐요.`;
+    if (tags.includes("서클운영")) return "유리한 서클에선 내려가서 킬 먹는 것보다 쟤네 연막이랑 힐템 빼먹는 게 이겨요. 고지대는 끝까지 쥐고 있어요.";
+    if (tags.includes("연막·투척")) return "연막은 던지고 2~3초 꽉 찼을 때 뛰어요. 기절 띄웠으면 노힐로 수류탄 거리까지 붙는 것도 같이 생각해 봐요.";
+    if (tags.includes("콜·소통")) return "어디 → 몇 명, 피 얼마 → 내가 뭐 할지. 한숨 빼고 3초 안에 끊어 말하면 포탑이 훨씬 빨리 붙어요.";
+    if (tags.includes("차량보존")) return "후반 차는 움직이는 벽이에요. 능선 뒤에 바퀴 가리게 바짝 붙여 세우면 다음 서클까지 타고 가요.";
+    return `${map} ${phase} 복기 저장 완료. 다음 판은 싸우기 전 3초 콜이랑 연막 먼저 던지기, 이 두 개만 신경 써 봐요.`;
   }
 
   function visLabel(vis) {

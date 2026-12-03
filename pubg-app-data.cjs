@@ -105,32 +105,32 @@ function updateStreak(prevState, isCorrect) {
 // ── 3) 경쟁전 독립 배그 개념티어 7단계 + 16유형 배그 MBTI(BG-TI) ──────────────
 // 주의: 기존 유료 상담 상품명과 100% 독립된 명칭(배그 개념티어 7단계)만 사용
 const CONCEPT_TIERS = Object.freeze([
-  { level: 1, code: "bronze", label: "개념 브론즈", minScore: 0, badge: "브론즈", tagline: "방위각과 기본 엄폐 콜부터 다지는 입문 운영가" },
-  { level: 2, code: "silver", label: "개념 실버", minScore: 25, badge: "실버", tagline: "건물 층수·연막 기초를 실전에 옮기는 성장형 플레이어" },
-  { level: 3, code: "gold", label: "개념 골드", minScore: 42, badge: "골드", tagline: "민기님 3초 브리핑 공식과 차량 보존을 익힌 스쿼드 핵심" },
-  { level: 4, code: "platinum", label: "개념 플래티넘", minScore: 58, badge: "플래티넘", tagline: "화기 식별 후 재피킹 통제와 포탑 분담이 되는 실전파" },
-  { level: 5, code: "crystal", label: "개념 크리스탈", minScore: 72, badge: "크리스탈", tagline: "급박한 교전 3초 안에 투척·포탑 요구를 꽂는 상위 뇌지컬" },
-  { level: 6, code: "diamond", label: "개념 다이아", minScore: 86, badge: "다이아", tagline: "3인칭 각 손절과 점서클 물자 고갈 운영을 설계하는 오더급" },
-  { level: 7, code: "survivor", label: "개념 서바이버", minScore: 95, badge: "서바이버", tagline: "킬로그 역산·노힐 투척 마감까지 완벽히 읽는 상위 1% 뇌지컬" },
+  { level: 1, code: "bronze", label: "개념 브론즈", minScore: 0, badge: "브론즈", tagline: "아직 ‘저기 저기!’가 먼저 튀어나오는 단계" },
+  { level: 2, code: "silver", label: "개념 실버", minScore: 25, badge: "실버", tagline: "층수랑 연막은 아는데 급하면 까먹는 단계" },
+  { level: 3, code: "gold", label: "개념 골드", minScore: 42, badge: "골드", tagline: "콜이 팀원 귀에 꽂히기 시작한 스쿼드 허리" },
+  { level: 4, code: "platinum", label: "개념 플래티넘", minScore: 58, badge: "플래티넘", tagline: "같은 각 재피킹을 참을 줄 아는 실전파" },
+  { level: 5, code: "crystal", label: "개념 크리스탈", minScore: 72, badge: "크리스탈", tagline: "교전 터져도 3초 안에 연막 콜이 나오는 손" },
+  { level: 6, code: "diamond", label: "개념 다이아", minScore: 86, badge: "다이아", tagline: "아닌 각은 바로 버리고 점서클을 읽는 오더감" },
+  { level: 7, code: "survivor", label: "개념 서바이버", minScore: 95, badge: "서바이버", tagline: "킬로그로 남은 적 세면서 노힐로 끝내는 괴물" },
 ]);
 
 const BGTI_PROFILES = Object.freeze({
-  CABR: { code: "CABR", title: "치킨 설계 야전사령관", tagline: "3초 콜로 판을 짜고 필요할 때 1선 각까지 여는 육각형 리더", bestPair: "FSIR", traits: ["선제 교전 리드", "1선 진입 판단", "명확한 오더", "최종 치킨 집착"] },
-  CABK: { code: "CABK", title: "트럭 운전 여포 대장", tagline: "총소리 나는 곳으로 스쿼드를 몰고 들어가 킬로그를 도배하는 선봉장", bestPair: "CSIK", traits: ["공격적 템포", "돌격 엔트리", "과감한 교전 콜", "고딜·다킬 쾌감"] },
-  CAIR: { code: "CAIR", title: "침착한 1선 해결사", tagline: "말은 3초 팩트만 남기고 선기절로 치킨 발판을 만드는 실속 엔트리", bestPair: "FSBR", traits: ["교전 개입 감각", "초탄 기절 메이킹", "간결한 팩트 콜", "안정 치킨 지향"] },
-  CAIK: { code: "CAIK", title: "무소음 베릴 폭격기", tagline: "오디오 낭비 없이 1선에서 각 벌리고 연쇄 기절을 뽑는 피지컬 에이스", bestPair: "CSBR", traits: ["빠른 교전 합류", "근접 1선 돌파", "짧은 상태 브리핑", "교전 손맛 최우선"] },
-  CSBR: { code: "CSBR", title: "전장 조율 포탑 지휘관", tagline: "교전 각을 넓히면서도 뒤에서 DMR·연막 오더로 팀을 살리는 사령탑", bestPair: "FAIR", traits: ["외곽 정리 템포", "포탑·투척 지원", "안정적 메인 오더", "높은 생존률"] },
-  CSBK: { code: "CSBK", title: "화력 유도 전술 포병", tagline: "적 숨통을 죄는 포탑 사격과 공격 오더로 킬 포인트를 휩쓰는 전략가", bestPair: "CAIK", traits: ["교전 압박 템포", "DMR 킬 어시스트", "공격적 오더", "고화력 교전 선호"] },
-  CSIR: { code: "CSIR", title: "철벽 연막 백업 요원", tagline: "교전 중에도 정확한 3초 정보와 타이밍 연막으로 전멸을 막는 수호자", bestPair: "CABR", traits: ["적극 교전 지원", "완벽한 커버·연막", "정밀 3초 브리핑", "팀 치킨 헌신"] },
-  CSIK: { code: "CSIK", title: "카구팔 저격 스나이퍼", tagline: "깔끔한 위치 콜과 장거리 헤드샷 한 방으로 교전 구도를 부수는 저격수", bestPair: "CABK", traits: ["교전 개입 선호", "중장거리 포탑", "핵심 팩트 콜", "시원한 킬 캐치"] },
-  FABR: { code: "FABR", title: "서클 선점 돌격 설계사", tagline: "중앙 명당을 먼저 꽂고 들어오는 적을 1선에서 끊어내는 치킨 머신", bestPair: "CSIR", traits: ["빠른 서클 선점", "집 공성 주도", "동선 핀 오더", "치킨 확률 극대화"] },
-  FABK: { code: "FABK", title: "명당 습격 기습 대장", tagline: "좋은 자리를 빠르게 선점해 지나가는 팀을 전부 낚아먹는 매복 리더", bestPair: "FSIK", traits: ["서클 예측 이동", "선제 급습 엔트리", "타이밍 돌격 콜", "매복 다킬 지향"] },
-  FAIR: { code: "FAIR", title: "정석 운영 행동대장", tagline: "오더의 동선을 100% 신뢰하고 집 돌파 1선에서 임무를 완수하는 정예", bestPair: "CSBR", traits: ["서클 중심 동선", "깔끔한 1선 진입", "3초 정보 보고", "정석 치킨 지향"] },
-  FAIK: { code: "FAIK", title: "숨은 명당 암살자", tagline: "조용히 중앙 요충지에 숨어 들어온 적을 근접전으로 정리하는 해결사", bestPair: "FSBK", traits: ["효율적 자리 선점", "근접 1선 마무리", "필요한 콜만 전달", "시원한 교전 선호"] },
-  FSBR: { code: "FSBR", title: "서바이버 점서클 마에스트로", tagline: "차량·물자·킬로그 역산으로 엔드게임까지 한 치 오차 없이 설계하는 두뇌", bestPair: "CAIR", traits: ["최우선 서클 선점", "포탑·물자 관리", "정교한 운영 오더", "압도적 치킨율"] },
-  FSBK: { code: "FSBK", title: "고지대 포탑 통제관", tagline: "최고의 고지대를 선점해 사방 교전을 포탑 화력으로 쓸어 담는 통제자", bestPair: "FAIK", traits: ["고지대 우선 확보", "DMR 화력 투사", "집중 사격 오더", "고딜 포탑 플레이"] },
-  FSIR: { code: "FSIR", title: "든든한 치킨 수호 포탑", tagline: "오더에 맞춰 포탑 각을 잠그고 기절 팀원에게 연막길을 여는 1티어 깐부", bestPair: "CABR", traits: ["안정 서클 동선", "포탑·연막 장인", "정밀 3초 브리핑", "팀 치킨 1순위"] },
-  FSIK: { code: "FSIK", title: "원거리 킬 스틸 명사수", tagline: "안전한 고지대 자리에서 침착한 브리핑과 고딜 포탑으로 킬을 쌓는 명사수", bestPair: "FABK", traits: ["안전 자리 선점", "후방 화력 지원", "차분한 정보 전달", "고딜·킬 쾌감"] },
+  CABR: { code: "CABR", title: "판 짜는 야전 오더", tagline: "콜로 판 짜다가 필요하면 본인이 먼저 문 따는 리더", bestPair: "FSIR", traits: ["먼저 싸움 검", "1선 진입", "메인 오더", "치킨이 목표"] },
+  CABK: { code: "CABK", title: "트럭 운전 여포", tagline: "총소리 나면 핸들부터 꺾는 킬로그 도배 대장", bestPair: "CSIK", traits: ["총소리가 출발 신호", "돌격 엔트리", "들어가! 콜", "킬 맛에 삼"] },
+  CAIR: { code: "CAIR", title: "말 없는 1선 해결사", tagline: "말은 짧게, 기절은 제일 먼저 띄우는 엔트리", bestPair: "FSBR", traits: ["싸움 감 좋음", "선기절 메이커", "팩트만 콜", "치킨 우선"] },
+  CAIK: { code: "CAIK", title: "무소음 베릴 폭격기", tagline: "디코에선 조용한데 킬로그엔 이름 도배", bestPair: "CSBR", traits: ["합류 빠름", "근접 1선 돌파", "상태 콜만 짧게", "손맛 최우선"] },
+  CSBR: { code: "CSBR", title: "뒷선 포탑 오더", tagline: "뒤에서 DMR 쏘면서 ‘연막 쳐, 지금 밀어’ 다 불러줌", bestPair: "FAIR", traits: ["외곽부터 정리", "포탑 지원", "메인 오더", "끝까지 생존"] },
+  CSBK: { code: "CSBK", title: "화력 지원 포병", tagline: "포탑으로 고개 눌러놓고 ‘지금 밀어!’ 외치는 타입", bestPair: "CAIK", traits: ["압박 템포", "DMR 어시 장인", "공격 오더", "화력전 좋아함"] },
+  CSIR: { code: "CSIR", title: "연막 자판기", tagline: "누가 기절하면 연막부터 깔리는 팀의 보험", bestPair: "CABR", traits: ["교전 백업", "연막 커버 담당", "3초 브리핑", "팀 치킨 우선"] },
+  CSIK: { code: "CSIK", title: "카구팔 저격수", tagline: "위치 콜 하나 던지고 헤드 한 방으로 판 뒤집음", bestPair: "CABK", traits: ["교전 개입 좋아함", "중장거리 포탑", "핵심만 콜", "원샷 손맛"] },
+  FABR: { code: "FABR", title: "서클 명당 선점러", tagline: "자기장 뜨자마자 명당 집 박고 들어오는 애 끊음", bestPair: "CSIR", traits: ["서클 선점 빠름", "집 공성 주도", "이동 핑 오더", "치킨 각 계산"] },
+  FABK: { code: "FABK", title: "명당 매복 대장", tagline: "좋은 자리 먼저 잡고 지나가는 차 다 낚아먹음", bestPair: "FSIK", traits: ["다음 서클 예측", "기습 엔트리", "타이밍 돌격 콜", "매복 다킬"] },
+  FAIR: { code: "FAIR", title: "오더 믿고 가는 행동대장", tagline: "가라면 가고 문 따라면 따는 스쿼드 1선", bestPair: "CSBR", traits: ["서클 따라 이동", "깔끔한 1선 진입", "정보 보고 성실", "정석 치킨"] },
+  FAIK: { code: "FAIK", title: "명당 숨은 칼잡이", tagline: "중앙 집 구석에 숨었다가 들어오는 애 샷건으로 정리", bestPair: "FSBK", traits: ["자리 선점", "근접 마무리", "필요한 콜만", "교전 손맛"] },
+  FSBR: { code: "FSBR", title: "점서클 운영 장인", tagline: "차 두 대 살리고 연막 아껴서 마지막 원까지 끌고 감", bestPair: "CAIR", traits: ["서클 먼저", "물자 관리", "운영 오더", "치킨율 높음"] },
+  FSBK: { code: "FSBK", title: "고지대 포탑 사장님", tagline: "제일 높은 데 먼저 올라가서 밑에 싸움 다 주워 먹음", bestPair: "FAIK", traits: ["고지대 먼저", "DMR 화력", "집중 사격 오더", "포탑 딜러"] },
+  FSIR: { code: "FSIR", title: "든든한 연막 포탑", tagline: "오더한 데 포탑 잠가두고 기절하면 연막길 까는 국밥 깐부", bestPair: "CABR", traits: ["안전 동선", "포탑 연막 장인", "3초 브리핑", "팀 치킨 1순위"] },
+  FSIK: { code: "FSIK", title: "고지대 킬 줍는 명사수", tagline: "안전한 고지대에서 차분하게 콜하고 딸피 다 주워 먹음", bestPair: "FABK", traits: ["안전 자리", "후방 화력", "차분한 콜", "킬 손맛"] },
 });
 
 // 12문항 인터랙티브 진단:
@@ -140,45 +140,45 @@ const DIAGNOSTIC_QUESTIONS = Object.freeze([
   {
     id: "diag-01",
     section: "concept",
-    title: "저지대 3:4 교전, 상대 총기 미확인 상태",
-    prompt: "팀원 1명이 먼저 깎였고 상대가 고지대 바위 뒤에 있습니다. 가장 먼저 선택할 판단은?",
+    title: "고지대 바위 뒤에서 한 대 맞았다",
+    prompt: "팀원 하나 벌써 깎였고 적은 위쪽 바위 뒤, 무슨 총인지는 아직 몰라요. 제일 먼저 뭐 해요?",
     options: [
-      { id: "a", label: "같은 바위 옆으로 바로 재피킹해 맞딜로 1명 눕힌다", conceptPoints: 4 },
-      { id: "b", label: "잠깐 숨어 체력만 채우고 다시 같은 각을 본다", conceptPoints: 12 },
-      { id: "c", label: "재피킹을 끊고 연막·사각 동선으로 정보부터 확보한다", conceptPoints: 25 },
+      { id: "a", label: "방금 그 바위에서 바로 다시 고개 내밀어 맞딜", conceptPoints: 4 },
+      { id: "b", label: "숨어서 피만 채우고 아까 그 각 다시 보기", conceptPoints: 12 },
+      { id: "c", label: "그 각은 버리고 연막 깔고 옆으로 돌면서 정보부터", conceptPoints: 25 },
     ],
   },
   {
     id: "diag-02",
     section: "concept",
-    title: "P7 점서클 고지대 4인 완전체 선점",
-    prompt: "아래 창고에 적 3명이 서클 밖으로 몰렸고 1명을 기절시켰습니다. 당신의 오더는?",
+    title: "점서클이 우리 쪽, 고지대도 우리 거",
+    prompt: "밑에 창고로 적 셋이 몰렸고 하나 기절시켰어요. 오더로 뭐라고 불러요?",
     options: [
-      { id: "a", label: "차량에 전부 타서 섬광 던지고 지금 바로 창고를 민다", conceptPoints: 4 },
-      { id: "b", label: "1~2명만 내려가 확킬을 찍고 돌아오게 한다", conceptPoints: 12 },
-      { id: "c", label: "고지대를 지키며 연막·회복 물자를 빼고 서클로 태워 죽인다", conceptPoints: 25 },
+      { id: "a", label: "“차 타! 섬광 들고 지금 창고 박자”", conceptPoints: 4 },
+      { id: "b", label: "“둘만 내려가서 확킬 찍고 올라와”", conceptPoints: 12 },
+      { id: "c", label: "“내려가지 마, 연막만 빼먹고 자기장이 태우게 두자”", conceptPoints: 25 },
     ],
   },
   {
     id: "diag-03",
     section: "concept",
-    title: "교전 중 적 위치 3초 브리핑",
-    prompt: "다치아 뒤쪽(트렁크)에 반피 적 1명을 봤을 때 가장 먼저 입에서 나오는 콜은?",
+    title: "빨간 차 뒤에 반피 하나",
+    prompt: "다치아 트렁크 쪽에 반피 하나가 숨었어요. 입에서 바로 나오는 콜은?",
     options: [
-      { id: "a", label: "“거기 차 뒤에 한 명 개피야 빨리 와서 잡아줘!”", conceptPoints: 5 },
-      { id: "b", label: "“북쪽 빨간 차 뒤에 한 명 있어, 조심해”", conceptPoints: 14 },
-      { id: "c", label: "“북쪽 빨간 다치아 뒷범퍼 1명 반피, 내 앞 연막 칠게 우측 봐줘”", conceptPoints: 25 },
+      { id: "a", label: "“차 뒤! 차 뒤에 개피! 빨리 와서 잡아!”", conceptPoints: 5 },
+      { id: "b", label: "“북쪽 빨간 차 뒤에 하나 있어, 조심”", conceptPoints: 14 },
+      { id: "c", label: "“북쪽 빨간 다치아 뒷범퍼 1명 반피, 연막 칠게 우측 봐줘”", conceptPoints: 25 },
     ],
   },
   {
     id: "diag-04",
     section: "concept",
-    title: "P8 2:2 엔드게임, 내가 반피지만 포탑이 적 1명 기절",
-    prompt: "적이 바위 뒤로 기어가고 상대가 살리려는 기색이 보입니다. 최적 행동은?",
+    title: "2:2 막판, 포탑이 하나 눕혔다",
+    prompt: "나는 반피예요. 기절한 애는 바위 뒤로 기어가고 쟤네 팀원이 살리러 붙었어요. 어떻게 해요?",
     options: [
-      { id: "a", label: "안전하게 바위 뒤에서 구상과 부스트를 끝까지 감는다", conceptPoints: 6 },
-      { id: "b", label: "제자리에서 DMR만 쏘며 확킬이 나길 기다린다", conceptPoints: 14 },
-      { id: "c", label: "구상을 생략하고 폭 사거리까지 즉시 붙어 수류탄으로 끝낸다", conceptPoints: 25 },
+      { id: "a", label: "일단 바위 뒤에서 구상 감고 부스트까지 채우기", conceptPoints: 6 },
+      { id: "b", label: "제자리에서 DMR로 확킬 날 때까지 쏘기", conceptPoints: 14 },
+      { id: "c", label: "힐 안 하고 바로 붙어서 살리는 자리에 수류탄", conceptPoints: 25 },
     ],
   },
   {
@@ -186,11 +186,11 @@ const DIAGNOSTIC_QUESTIONS = Object.freeze([
     section: "bgti",
     axis: "CF",
     weight: 58,
-    title: "3페이즈 외곽, 앞 두 팀이 교전 중일 때",
-    prompt: "차가 있고 물자도 충분합니다. 본능적으로 끌리는 선택은?",
+    title: "외곽에서 두 팀이 싸우는 중",
+    prompt: "차도 있고 템도 넉넉해요. 솔직히 더 끌리는 쪽은?",
     options: [
-      { id: "C", label: "총소리 난 쪽 고지대를 잡아 킬 로그를 줍고 외곽을 넓힌다", letter: "C" },
-      { id: "F", label: "교전을 피해 지금 비어 있는 서클 중앙 명당 집부터 선점한다", letter: "F" },
+      { id: "C", label: "총소리 나는 쪽 고지대 잡고 싸움 주워 먹기", letter: "C" },
+      { id: "F", label: "싸움은 냅두고 비어 있는 서클 안 명당 집부터 먹기", letter: "F" },
     ],
   },
   {
@@ -198,11 +198,11 @@ const DIAGNOSTIC_QUESTIONS = Object.freeze([
     section: "bgti",
     axis: "CF",
     weight: 42,
-    title: "1페이즈 파밍을 막 끝낸 시점",
-    prompt: "다음 움직임으로 더 편하게 느껴지는 템포는?",
+    title: "파밍 막 끝낸 타이밍",
+    prompt: "다음 움직임, 뭐가 더 내 스타일이에요?",
     options: [
-      { id: "C", label: "근처 낙하 팀 동선을 끊고 싸워가며 장비를 업그레이드한다", letter: "C" },
-      { id: "F", label: "차량 2대와 투척물을 먼저 챙겨 다음 자기장을 예측 이동한다", letter: "F" },
+      { id: "C", label: "옆에 떨어진 팀 털러 가면서 템 업그레이드", letter: "C" },
+      { id: "F", label: "차 두 대랑 연막 챙겨서 다음 자기장 쪽으로 미리 이동", letter: "F" },
     ],
   },
   {
@@ -210,11 +210,11 @@ const DIAGNOSTIC_QUESTIONS = Object.freeze([
     section: "bgti",
     axis: "AS",
     weight: 58,
-    title: "집 공성 직전, 내 손에 먼저 드는 무기",
-    prompt: "4인 스쿼드가 2층 집을 밀어야 합니다. 가장 자신 있는 역할은?",
+    title: "2층 집 밀기 직전",
+    prompt: "스쿼드 넷이서 집 하나 밀어요. 내 자리는?",
     options: [
-      { id: "A", label: "베릴·샷건 들고 1선으로 붙어 계단 각을 열고 선기절을 만든다", letter: "A" },
-      { id: "S", label: "뒤에서 창문 포탑 각을 잠그고 수류탄·연막길로 진입을 연다", letter: "S" },
+      { id: "A", label: "베릴이나 샷건 들고 계단 제일 먼저 올라가기", letter: "A" },
+      { id: "S", label: "밖에서 창문 포탑 잡고 수류탄이랑 연막으로 길 열기", letter: "S" },
     ],
   },
   {
@@ -222,11 +222,11 @@ const DIAGNOSTIC_QUESTIONS = Object.freeze([
     section: "bgti",
     axis: "AS",
     weight: 42,
-    title: "능선 대치 중 팀원 1명이 기절했을 때",
-    prompt: "순간적으로 내가 맡고 싶은 포지션은?",
+    title: "능선 대치 중 팀원이 기절",
+    prompt: "그 순간 몸이 먼저 가는 쪽은?",
     options: [
-      { id: "A", label: "상대가 밀고 못 오게 앞으로 각을 벌려 선제 압박을 건다", letter: "A" },
-      { id: "S", label: "즉시 연막을 뿌리고 안전한 각에서 소생·후방 커버를 책임진다", letter: "S" },
+      { id: "A", label: "쟤네 못 밀고 오게 앞으로 나가서 먼저 압박", letter: "A" },
+      { id: "S", label: "바로 연막 깔고 뒤에서 커버 보면서 살리기", letter: "S" },
     ],
   },
   {
@@ -234,11 +234,11 @@ const DIAGNOSTIC_QUESTIONS = Object.freeze([
     section: "bgti",
     axis: "BI",
     weight: 58,
-    title: "자기장이 크게 튀어 이동해야 할 때",
-    prompt: "스쿼드 음성방에서 내가 주로 맡는 말의 형태는?",
+    title: "자기장이 멀리 튀었다",
+    prompt: "디코에서 내 입에서 나오는 말은?",
     options: [
-      { id: "B", label: "“차 타, 3번 핀 능선으로 10초 안에 붙자” 동선과 타이밍을 정한다", letter: "B" },
-      { id: "I", label: "“오케이, 오른쪽 차 1대 이동 체크” 정밀 팩트 브리핑으로 돕는다", letter: "I" },
+      { id: "B", label: "“차 타, 3번 핑 능선으로 10초 안에 붙자”", letter: "B" },
+      { id: "I", label: "“오케이, 오른쪽에 차 한 대 지나감”", letter: "I" },
     ],
   },
   {
@@ -246,11 +246,11 @@ const DIAGNOSTIC_QUESTIONS = Object.freeze([
     section: "bgti",
     axis: "BI",
     weight: 42,
-    title: "교전 개시와 후퇴를 결정하는 순간",
-    prompt: "팀 호흡이 가장 잘 맞는 소통 방식은?",
+    title: "싸울지 뺄지 정하는 순간",
+    prompt: "나랑 제일 잘 맞는 디코 분위기는?",
     options: [
-      { id: "B", label: "내가 진입·손절 시그널을 명확하게 찍어 팀 템포를 통일한다", letter: "B" },
-      { id: "I", label: "오더 방향에 맞춰 적 인원·체력·화기 정보를 3초 콜로 채워준다", letter: "I" },
+      { id: "B", label: "내가 ‘들어가’ ‘빼’ 딱 찍어주는 게 편함", letter: "B" },
+      { id: "I", label: "오더가 정하면 나는 몇 명, 피 얼마, 무슨 총인지 채워줌", letter: "I" },
     ],
   },
   {
@@ -258,11 +258,11 @@ const DIAGNOSTIC_QUESTIONS = Object.freeze([
     section: "bgti",
     axis: "RK",
     weight: 58,
-    title: "오늘 마지막 판, 가장 기분 좋은 엔딩은?",
-    prompt: "한 판을 마치고 로비로 나올 때 더 짜릿한 결과는?",
+    title: "오늘 막판, 제일 짜릿한 엔딩은?",
+    prompt: "로비로 나올 때 더 기분 좋은 쪽은?",
     options: [
-      { id: "R", label: "팀 합계 5킬이어도 빈틈없는 운영으로 깔끔하게 먹은 치킨", letter: "R" },
-      { id: "K", label: "아쉽게 2등이어도 스쿼드 합계 18킬 넘게 쓸어 담은 교전 트럭 판", letter: "K" },
+      { id: "R", label: "팀 5킬이어도 운영으로 깔끔하게 먹은 치킨", letter: "R" },
+      { id: "K", label: "2등이어도 스쿼드 18킬 쓸어 담은 트럭 판", letter: "K" },
     ],
   },
   {
@@ -270,11 +270,11 @@ const DIAGNOSTIC_QUESTIONS = Object.freeze([
     section: "bgti",
     axis: "RK",
     weight: 42,
-    title: "깐부를 고를 때 더 중요하게 보는 기준",
-    prompt: "함께 듀오·스쿼드를 돌릴 파트너에게 바라는 우선순위는?",
+    title: "깐부 고를 때 제일 중요한 거",
+    prompt: "같이 스쿼드 돌릴 사람한테 바라는 건?",
     options: [
-      { id: "R", label: "무리한 킬 욕심 없이 끝까지 치킨 각을 지키는 침착한 운영", letter: "R" },
-      { id: "K", label: "싸움 각이 보이면 화끈하게 같이 붙어주는 시원한 교전 합", letter: "K" },
+      { id: "R", label: "킬 욕심 안 부리고 끝까지 치킨 각 보는 침착함", letter: "R" },
+      { id: "K", label: "싸움 각 보이면 같이 화끈하게 붙어주는 깡", letter: "K" },
     ],
   },
 ]);
@@ -553,21 +553,21 @@ function filterKkanbuList(list, {
 function generateQuickReviewCoachLine({ phase, tags = [], mapLabel = "에란겔" } = {}) {
   const tagSet = new Set(tags);
   if (tagSet.has("재피킹주의")) {
-    return `${mapLabel} ${phase || "중반"} 교전에서 상대 SR 확인 전 같은 각 재피킹은 기절 확률이 가장 높아요. 원칙 #1대로 투척물로 시야부터 끊고 각을 바꿔 보세요.`;
+    return `${mapLabel} ${phase || "중반"} 교전, 상대 총 확인도 안 하고 같은 각 재피킹하면 그대로 헤드 맞아요. 연막 깔고 각부터 바꿔 봐요.`;
   }
   if (tagSet.has("서클운영")) {
-    return `유리한 서클에서는 킬 욕심 돌진보다 적의 연막·회복 물자를 빼는 게 핵심이에요. 원칙 #2에 따라 고지대 주도권을 끝까지 유지해 보세요.`;
+    return "유리한 서클에선 내려가서 킬 먹는 것보다 쟤네 연막이랑 힐템 빼먹는 게 이겨요. 고지대는 끝까지 쥐고 있어요.";
   }
   if (tagSet.has("연막·투척")) {
-    return `연막은 던진 뒤 2.5~3초 완전히 퍼진 타이밍에 이동해야 안전해요. 기절 직후에는 노힐 폭 거리 진입 각도 함께 체크해 보세요.`;
+    return "연막은 던지고 2~3초 꽉 찼을 때 뛰어요. 기절 띄웠으면 노힐로 수류탄 거리까지 붙는 것도 같이 생각해 봐요.";
   }
   if (tagSet.has("콜·소통")) {
-    return `민기님 3초 공식(어디 → 인원·피격 → 내 행동·요구)으로 감정어를 빼고 3초 안에 끊어 말하면 팀 포탑 합류 속도가 2배 빨라져요.`;
+    return "어디 → 몇 명, 피 얼마 → 내가 뭐 할지. 한숨 빼고 3초 안에 끊어 말하면 포탑이 훨씬 빨리 붙어요.";
   }
   if (tagSet.has("차량보존")) {
-    return `후반부 차량은 이동식 방패예요. 능선 사각에 앞/뒷범퍼 방향을 맞춰 바짝 붙여 세우면 바퀴 손실 없이 다음 서클을 탈 수 있어요.`;
+    return "후반 차는 움직이는 벽이에요. 능선 뒤에 바퀴 가리게 바짝 붙여 세우면 다음 서클까지 타고 가요.";
   }
-  return `${mapLabel} ${phase || "교전"} 복기가 저장됐어요. 다음 판에서는 교전 전 3초 브리핑과 투척물 선투입 한 가지만 의식해 보세요.`;
+  return `${mapLabel} ${phase || "교전"} 복기 저장 완료. 다음 판은 싸우기 전 3초 콜이랑 연막 먼저 던지기, 이 두 개만 신경 써 봐요.`;
 }
 
 // 인터랙티브 서바이버 교과서 — Phase 2 정본 3개 챕터(읽기 → 체크리스트 → 중간 퀴즈 → 다음 장 해금)
