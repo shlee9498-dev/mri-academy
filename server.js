@@ -8916,6 +8916,32 @@ require("./clan-verify.cjs").mountClanVerify(app, {
   app.get("/clan-verify.html", pageLimit, sendClanVerify);
 }
 
+// ── MRI 배그 성장·브리핑퀴즈·개념티어·BG-TI·깐부매칭 모바일 앱 MVP(/pubg-app · Item #61 · DDL §116) ──
+//   portal/guard.ts 금지 필드 가드 준수 · 기존 유료 상담 상품명과 완전 독립 · 안티치트 안전 읽기전용 상태 UI
+require("./pubg-app.cjs").mountPubgApp(app, { limit });
+{
+  let pubgAppHtml = null;
+  let pubgAppManifest = null;
+  try { pubgAppHtml = require("node:fs").readFileSync(nodePath.join(__dirname, "pubg-app.html"), "utf8"); }
+  catch (e) { console.error("pubg_app_html_load", e?.message); }
+  try { pubgAppManifest = require("node:fs").readFileSync(nodePath.join(__dirname, "pubg-app.webmanifest"), "utf8"); }
+  catch (e) { console.error("pubg_app_manifest_load", e?.message); }
+  const sendPubgApp = (req, res) => {
+    res.setHeader("Cache-Control", "no-cache");
+    if (!pubgAppHtml) return res.status(503).send("page_unavailable");
+    res.type("html").send(pubgAppHtml);
+  };
+  const sendPubgAppManifest = (req, res) => {
+    if (!pubgAppManifest) return res.status(404).send("manifest_unavailable");
+    res.type("application/manifest+json").send(pubgAppManifest);
+  };
+  const pubgAppPageLimit = limit("pubg_app_page", 60, 60_000);
+  app.get("/pubg-app", pubgAppPageLimit, sendPubgApp);
+  app.get("/pubg-app/", pubgAppPageLimit, sendPubgApp);
+  app.get("/pubg-app.html", pubgAppPageLimit, sendPubgApp);
+  app.get("/pubg-app.webmanifest", pubgAppPageLimit, sendPubgAppManifest);
+}
+
 // ── 트레이너 앱 「수업 기록하기(예약 없이)」·「판수 조정 요청」(계약 §9.9 · §9.10 · 오너 최우선 2026-09-30) ──
 // 수업 기록은 봇 /수업등록 과 같은 함수(lessonRecorder)로 쓴다. 조정은 요청만 남기고 오너 카드 승인(§46)이 판수를 움직인다.
 // 이 두 화면이 운영에 나간 날 /수업등록 레슨 · /판수정정 잠금을 켠다(계약 §9.7 · LESSON_LOCK_*).
@@ -9406,6 +9432,21 @@ const SCHEMA_OPTIONAL = {
     "status", "slot_id", "reject_reason", "requested_by", "decided_by", "decided_at", "created_at"],
   // §115 GmI 정식 클랜원 비상연락망(clan-verify.cjs · Item #57 · 2026-12-03) — 미실행이면 /api/clan-verify/* 만 503 schema_missing
   clan_member_contacts: ["discord_id", "discord_nick", "real_name", "region", "phone", "consent_at", "updated_at", "synced_to_google_at"],
+  // §116 MRI 배그 성장·브리핑퀴즈·개념티어·BG-TI·깐부매칭 모바일 앱 MVP(Item #61 · 2026-12-03) — 미실행 시 /pubg-app 은 시드/로컬 모드로 정상 동작
+  app_profiles: ["discord_id", "public_handle", "nickname_display", "concept_tier", "concept_tier_label", "bgti_code", "away_status", "ign_visibility", "streak_days", "created_at", "updated_at"],
+  app_private_identities: ["discord_id", "pubg_platform", "pubg_ign", "verified_at", "updated_at"],
+  briefing_questions: ["id", "source_kind", "source_ref", "map_name", "question_kind", "difficulty_tier", "prompt_text", "choices_json", "review_status", "created_at"],
+  briefing_answer_keys: ["question_id", "correct_choice_idx", "canonical_3sec_call", "explanation_short"],
+  briefing_quiz_attempts: ["id", "discord_id", "question_id", "chosen_idx", "is_correct", "response_ms", "streak_after", "created_at"],
+  concept_tier_attempts: ["id", "discord_id", "target_tier", "total_questions", "correct_count", "score_pct", "status", "cert_code", "started_at"],
+  bgti_assessments: ["id", "discord_id", "bgti_code", "axis_c_pct", "axis_a_pct", "axis_b_pct", "axis_r_pct", "share_slug", "created_at"],
+  kkanbu_posts: ["id", "host_discord_id", "mode", "party_size", "min_concept_tier", "preferred_bgti", "title_line", "away_status", "status", "expires_at", "created_at"],
+  kkanbu_matches: ["id", "post_id", "host_discord_id", "guest_discord_id", "status", "accepted_at", "voice_channel_id", "created_at"],
+  user_blocks: ["blocker_discord_id", "blocked_discord_id", "created_at"],
+  ugc_reports: ["id", "reporter_discord_id", "target_kind", "target_id", "reason_code", "status", "created_at"],
+  quick_review_logs: ["id", "discord_id", "map_name", "placement", "kills", "damage", "phase_tag", "tags", "one_line_note", "visibility", "coach_line", "created_at"],
+  ebook_progress: ["discord_id", "chapter_slug", "quiz_passed", "unlocked_at", "completed_at"],
+  account_deletion_logs: ["id", "anonymized_hash", "requested_via", "processed_at"],
   // §20 전환 승인 게이트 — 미실행이면 /등록계가 종전(즉시 교체)으로 degrade하고 warnOnce로만 알린다.
   registry_transfer_requests: ["id","discord_id","season","tier","from_platform","from_pubg_name",
     "from_account_id","to_platform","to_pubg_name","to_account_id","real_name","active_hours",

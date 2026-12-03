@@ -1,0 +1,15 @@
+{
+  "name": "MRI 배그코치 — 3초 브리핑 · 개념티어 · 깐부매칭",
+  "short_name": "MRI 배그코치",
+  "description": "3초 브리핑 퀴즈, 경쟁전 독립 배그 개념티어, 배그 MBTI(BG-TI), 비공개 깐부 매칭, 30초 복기 및 인터랙티브 전자책",
+  "start_url": "/pubg-app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7F8FA",
+  "theme_color": "#F7F8FA",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
