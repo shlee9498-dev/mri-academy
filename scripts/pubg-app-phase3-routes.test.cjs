@@ -150,7 +150,8 @@ test("Phase 3 라우트 — 새 라우트 전부 레이트 리밋 통과 · 저�
   const broken = new Proxy({}, { get: (t, prop) => (prop === "mode" ? "memory" : async () => { throw new Error("db password leaked?"); }) });
   const { server, base } = await start({ limit, liveStore: broken });
   try {
-    assert.deepEqual(used.map((u) => u.name).sort(), ["pubg_app_read", "pubg_app_ugc", "pubg_app_write"]);
+    // Phase 4 가 전적 조회 · 데이터 삭제 전용 버킷 2개를 더했다(더 좁은 한도)
+    assert.deepEqual(used.map((u) => u.name).sort(), ["pubg_app_erase", "pubg_app_read", "pubg_app_recent_match", "pubg_app_ugc", "pubg_app_write"]);
     assert.ok(used.find((u) => u.name === "pubg_app_ugc").max <= 20);
     const r = await req(base, `/api/pubg-app/posts?viewer=${A}`);
     assert.equal(r.status, 500);

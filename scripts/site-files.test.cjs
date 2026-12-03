@@ -20,7 +20,8 @@ test("목록의 파일은 전부 있고 git 이 추적한다 · 겹치는 줄 �
   assert.equal(new Set(LIST).size, LIST.length);
 });
 
-const ALLOWED_SPECIAL_FILES = new Set(["robots.txt", ".well-known/assetlinks.json"]);
+// sw-pubg-app.js = /pubg-app 오프라인 서비스워커(Phase 4 · 브라우저 전용 앱 셸 캐시 · 서버 비밀 없음) — 이름으로만 허용
+const ALLOWED_SPECIAL_FILES = new Set(["robots.txt", ".well-known/assetlinks.json", "sw-pubg-app.js"]);
 
 test("운영 문서 · SQL · 서버 코드 · 설정 · 점 경로는 목록에 못 들어간다", () => {
   const forbidden = LIST.filter((f) => {

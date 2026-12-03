@@ -8923,10 +8923,39 @@ require("./clan-verify.cjs").mountClanVerify(app, {
   const { createSupabaseRest, createPubgAppLiveStore } = require("./pubg-app-live.cjs");
   const pubgAppRest = createSupabaseRest({ url: process.env.SUPABASE_URL, serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY });
   const pubgAppCommunity = require("./pubg-app-data.cjs").createCommunityStore({ filePath: process.env.PUBG_APP_COMMUNITY_FILE || null });
+  // Phase 4: 30초 복기 「최근 전적 1클릭」 — PUBG_API_KEY 가 있을 때만 켠다(없으면 라우트가 503 + 직접 입력 폴백)
+  //   기존 findPlayer · pubgGet(캐시) 재사용 · 선수 조회 60초 캐시(최근 매치가 1시간 묵지 않게) · 매치 본문 1시간 캐시
+  //   PUBG 키(기본 10 RPM)는 G드컵 · 전적 기능과 함께 쓴다 — 앱 조회는 전체 합쳐 분당 4회로 묶어 다른 기능 몫을 지킨다(초과 시 429 → 직접 입력 안내)
+  const PUBG_APP_LOOKUPS_PER_MIN = 4;
+  const pubgAppLookupTimes = [];
+  const pubgAppRecentMatch = process.env.PUBG_API_KEY
+    ? async ({ platform, nickname }) => {
+        const nowMs = Date.now();
+        while (pubgAppLookupTimes.length && nowMs - pubgAppLookupTimes[0] > 60_000) pubgAppLookupTimes.shift();
+        if (pubgAppLookupTimes.length >= PUBG_APP_LOOKUPS_PER_MIN) { const e = new Error("pubg_app_lookup_cap"); e.status = 429; throw e; }
+        pubgAppLookupTimes.push(nowMs);
+        const player = await findPlayer(platform, nickname, 60_000);
+        const matchRef = player?.relationships?.matches?.data?.[0];
+        if (!matchRef?.id) return null;
+        const match = await pubgGet(`/shards/${platform}/matches/${encodeURIComponent(matchRef.id)}`, 3600_000);
+        const me = (match.included || []).find((x) => x.type === "participant" && x.attributes?.stats?.playerId === player.id);
+        if (!me) return null;
+        const st = me.attributes.stats;
+        return {
+          mapName: match.data?.attributes?.mapName,
+          gameMode: match.data?.attributes?.gameMode,
+          createdAt: match.data?.attributes?.createdAt,
+          kills: st.kills,
+          damageDealt: st.damageDealt,
+          winPlace: st.winPlace,
+        };
+      }
+    : null;
   require("./pubg-app.cjs").mountPubgApp(app, {
     limit,
     communityStore: pubgAppCommunity,
     liveStore: createPubgAppLiveStore({ rest: pubgAppRest, community: pubgAppCommunity }),
+    recentMatch: pubgAppRecentMatch,
   });
 }
 {
@@ -8950,6 +8979,15 @@ require("./clan-verify.cjs").mountClanVerify(app, {
   app.get("/pubg-app/", pubgAppPageLimit, sendPubgApp);
   app.get("/pubg-app.html", pubgAppPageLimit, sendPubgApp);
   app.get("/pubg-app.webmanifest", pubgAppPageLimit, sendPubgAppManifest);
+  // Phase 4 오프라인 서비스워커 — 정적 앱 셸만 캐시 · /api 는 언제나 네트워크(sw-pubg-app.js 주석 참조)
+  let pubgAppSw = null;
+  try { pubgAppSw = require("node:fs").readFileSync(nodePath.join(__dirname, "sw-pubg-app.js"), "utf8"); }
+  catch (e) { console.error("pubg_app_sw_load", e?.message); }
+  app.get("/sw-pubg-app.js", pubgAppPageLimit, (req, res) => {
+    if (!pubgAppSw) return res.status(404).send("sw_unavailable");
+    res.setHeader("Cache-Control", "no-cache");
+    res.type("application/javascript").send(pubgAppSw);
+  });
 }
 
 // ── 트레이너 앱 「수업 기록하기(예약 없이)」·「판수 조정 요청」(계약 §9.9 · §9.10 · 오너 최우선 2026-09-30) ──

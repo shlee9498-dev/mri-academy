@@ -31,3 +31,8 @@
 /pubg-app.webmanifest
   Content-Type: application/manifest+json
   Cache-Control: public, max-age=3600
+
+# /pubg-app 오프라인 서비스워커(Phase 4) — 새 버전이 바로 퍼지도록 캐시하지 않는다
+/sw-pubg-app.js
+  Content-Type: application/javascript
+  Cache-Control: no-cache

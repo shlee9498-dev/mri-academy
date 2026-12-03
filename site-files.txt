@@ -95,6 +95,8 @@ img/pubg-app/screen-04-rewind.png
 site.webmanifest
 panel.webmanifest
 pubg-app.webmanifest
+# /pubg-app 오프라인 서비스워커(Phase 4) — 브라우저에서 도는 앱 셸 캐시 스크립트(서버 코드 아님 · site-files.test 예외 목록에 이름으로만 허용)
+sw-pubg-app.js
 .well-known/assetlinks.json
 
 # ── 검색 ──

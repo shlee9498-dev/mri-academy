@@ -3,6 +3,7 @@
 // pubg-app 공유 정본 → pubg-app.html 인라인 블록 동기화
 //   · pubg-app-bank.js    (문항 · 교과서 · 매너 태그 · 커뮤니티 규칙)  → <script id="pubg-app-bank">
 //   · pubg-app-visuals.js (공유 카드 명세 · 4대 맵 전술 미니맵 SVG)    → <script id="pubg-app-visuals">  (Phase 3)
+//   · pubg-app-retention.js (30초 복기 요약 · 스파크라인 · 스트릭/배지)  → <script id="pubg-app-retention"> (Phase 4)
 //   정적 사이트 허용 목록(site-files.txt)은 .js 파일을 올리지 않는다(서버 코드 유출 방지 규칙).
 //   그래서 브라우저용 사본을 페이지 안 인라인 블록에 그대로 넣는다.
 //   사용: node scripts/sync-pubg-app-bank.cjs          → HTML 갱신
@@ -18,6 +19,7 @@ const CLOSE = "</script>";
 const TARGETS = Object.freeze([
   Object.freeze({ file: "pubg-app-bank.js", open: '<script id="pubg-app-bank">' }),
   Object.freeze({ file: "pubg-app-visuals.js", open: '<script id="pubg-app-visuals">' }),
+  Object.freeze({ file: "pubg-app-retention.js", open: '<script id="pubg-app-retention">' }),
 ]);
 const OPEN = TARGETS[0].open;
 
