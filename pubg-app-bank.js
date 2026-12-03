@@ -1282,6 +1282,235 @@ function practiceQuizIds(entry, questions, n) {
   return out;
 }
 
+// ── 8) Phase 6: 스쿼드(4인) 중심 깐부 매칭 · BG-TI 케미 · 오늘의 3문제(KST) · 3초 카운트다운/콤보 ──
+const DEFAULT_KKANBU_PARTY_MODE = "squad";
+const SQUAD_MODES = Object.freeze([
+  Object.freeze({ key: "squad", label: "스쿼드 (4인)", size: 4 }),
+  Object.freeze({ key: "duo", label: "듀오 (2인)", size: 2 }),
+  Object.freeze({ key: "all", label: "전체", size: 0 }),
+]);
+const SQUAD_MODE_KEYS = Object.freeze(SQUAD_MODES.map(function (m) { return m.key; }));
+
+const SQUAD_ROLES = Object.freeze([
+  Object.freeze({ key: "igl", label: "메인오더" }),
+  Object.freeze({ key: "entry", label: "돌격" }),
+  Object.freeze({ key: "turret", label: "포탑" }),
+  Object.freeze({ key: "support", label: "서폿" }),
+]);
+const SQUAD_ROLE_KEYS = Object.freeze(SQUAD_ROLES.map(function (r) { return r.key; }));
+const SQUAD_ROLE_LABELS = Object.freeze({
+  igl: "메인오더",
+  entry: "돌격",
+  turret: "포탑",
+  support: "서폿",
+});
+
+function normalizePartyMode(raw, fallback) {
+  const k = String(raw == null ? "" : raw).trim().toLowerCase();
+  if (k === "squad" || k === "duo" || k === "all") return k;
+  return fallback || DEFAULT_KKANBU_PARTY_MODE;
+}
+
+function normalizeSquadRoles(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw == null ? "" : raw).split(",");
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const k = String(list[i] == null ? "" : list[i]).trim().toLowerCase();
+    if (SQUAD_ROLE_KEYS.indexOf(k) >= 0 && out.indexOf(k) < 0) out.push(k);
+  }
+  return out;
+}
+
+// 찰떡 조합별 실전 배그 케미 한 줄 (순서 무관 키: 정렬된 두 코드 연결)
+const BGTI_PAIR_LINES = Object.freeze({
+  "CABR_FSIR": "앞에서 판 짜고 들어가면 뒤에서 포탑이랑 연막이 딱 받쳐줌",
+  "CABK_CSIK": "앞에서 트럭 몰아붙이면 뒤에서 헤드 한 방으로 정리해 줌",
+  "CAIR_FSBR": "서클 명당 먼저 찍어두면 말없이 1선 정리해 주는 치킨 조합",
+  "CAIK_CSBR": "오더 콜 따라 움직이면서 근접 교전 킬로그 쓸어 담는 조합",
+  "CSBR_FAIR": "뒤에서 오더 불러주면 앞에서 바로 뚫어줌",
+  "CAIK_CSBK": "포탑으로 고개 눌러놓으면 1선이 바로 들어가 마무리함",
+  "CABR_CSIR": "먼저 싸움 걸어도 연막이랑 백업이 바로 붙는 안정 조합",
+  "CSIR_FABR": "명당 집 먼저 박고 누가 눕기 전에 연막부터 깔리는 수비 조합",
+  "FABK_FSIK": "고지대 명당 잡고 지나가는 차마다 같이 낚아먹는 매복 조합",
+  "FAIK_FSBK": "위에서 딜 깎아두면 집 안 근접전으로 깔끔하게 끝내는 조합",
+});
+
+function isBgtiCode(raw) {
+  return /^[CF][AS][BI][RK]$/.test(String(raw || ""));
+}
+
+// 내 BG-TI × 상대 BG-TI 궁합도(%) + 한 줄 케미 설명
+function describeBgtiChemistry(myCode, partnerCode, bestPairOf) {
+  const a = String(myCode || "CABR").toUpperCase();
+  const b = String(partnerCode || "FSIR").toUpperCase();
+  const validA = isBgtiCode(a) ? a : "CABR";
+  const validB = isBgtiCode(b) ? b : "FSIR";
+  const pct = bgtiCompatibility(validA, validB, bestPairOf);
+  const tier = pct >= 95 ? "찰떡" : pct >= 88 ? "호흡 좋음" : pct >= 80 ? "무난함" : "역할 조율 필요";
+  const pairKey = validA < validB ? validA + "_" + validB : validB + "_" + validA;
+  let line = BGTI_PAIR_LINES[pairKey] || "";
+  if (!line) {
+    const asComp = validA[1] !== validB[1];
+    const biComp = validA[2] !== validB[2];
+    const rkSame = validA[3] === validB[3];
+    if (asComp && biComp) {
+      line = rkSame
+        ? "앞뒤 포지션이랑 오더·정보 역할이 딱 갈려서 콜이 안 겹침"
+        : "앞뒤 역할은 딱 맞으니 싸울 타이밍만 한 번 맞춰두면 편함";
+    } else if (asComp) {
+      line = validA[2] === "B" && validB[2] === "B"
+        ? "돌격·포탑 호흡은 좋은데 메인오더 한 명만 정하면 깔끔함"
+        : "1선 돌파랑 뒤선 포탑이 자연스럽게 나뉘는 편한 조합";
+    } else if (biComp) {
+      line = rkSame
+        ? "오더 주고 정보 채워주는 호흡이 좋아서 운영 템포가 빠름"
+        : "콜 주고받기는 편해서 교전각만 맞추면 바로 손발 맞음";
+    } else if (rkSame) {
+      line = validA[3] === "R"
+        ? "둘 다 치킨 운영파라 무리한 교전 없이 후반까지 잘 버팀"
+        : "둘 다 화끈한 교전파라 총소리 나면 같이 붙기 좋음";
+    } else {
+      line = "스타일이 달라서 첫 판에 오더랑 포지션부터 나누면 좋음";
+    }
+  }
+  const pairLabel = validA + " × " + validB;
+  return {
+    myCode: validA,
+    partnerCode: validB,
+    pct: pct,
+    tier: tier,
+    pairLabel: pairLabel,
+    line: line,
+    summary: pairLabel + " · " + pct + "% " + tier + "! " + line,
+  };
+}
+
+// 디코방 초대 / 스쿼드 구인 한 줄 복사 문구 (수락 전 인게임 ID · PII 미포함)
+function buildSquadRecruitCopy(item, opts) {
+  const it = item && typeof item === "object" ? item : {};
+  const o = opts && typeof opts === "object" ? opts : {};
+  const mode = normalizePartyMode(it.partyMode, "squad");
+  const modeLabel = mode === "duo" ? "듀오(2인)" : "스쿼드(4인)";
+  const fill = String(it.squadFill || (mode === "duo" ? "1/2" : "2/4")).trim();
+  const roles = normalizeSquadRoles(it.needRoles || []).map(function (k) { return SQUAD_ROLE_LABELS[k]; });
+  const rolePart = roles.length ? "빈 자리: " + roles.join("·") : "전 포지션 환영";
+  const myBgti = isBgtiCode(o.myBgti) ? String(o.myBgti) : "CABR";
+  const partnerBgti = isBgtiCode(it.bgtiCode || it.bgti) ? String(it.bgtiCode || it.bgti) : "FSIR";
+  const pct = Number.isFinite(Number(o.compatPct)) ? Math.round(Number(o.compatPct)) : bgtiCompatibility(myBgti, partnerBgti);
+  const timeText = String(it.playTime || it.time || "시간 협의").replace(/\s+/g, " ").trim().slice(0, 24);
+  return "[MRI 배그 " + modeLabel + " 구인 " + fill + "] " + rolePart + " · " + myBgti + "×" + partnerBgti + " 궁합 " + pct + "% · " + timeText + " 👉 https://mriacademy.gg/pubg-app#kkanbu";
+}
+
+// KST(UTC+9) 기준 YYYY-MM-DD 날짜 키
+function kstDateKey(tsOrKey) {
+  if (typeof tsOrKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(tsOrKey.trim())) {
+    return tsOrKey.trim();
+  }
+  const ms = Number.isFinite(Number(tsOrKey)) ? Number(tsOrKey) : Date.now();
+  return new Date(ms + 540 * 60000).toISOString().slice(0, 10);
+}
+
+// FNV-1a 32-bit 결정론적 해시 + mulberry32 PRNG (같은 KST 날짜면 항상 같은 3문제)
+function dailyThreeSeed(dateKey) {
+  const s = "mri-pubg-daily3:" + kstDateKey(dateKey);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function pickDailyThreeQuestions(questions, dateKeyOrTs) {
+  const list = Array.isArray(questions) ? questions.slice() : [];
+  if (list.length <= 3) return list;
+  let state = dailyThreeSeed(dateKeyOrTs) || 1;
+  const nextRand = function () {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const indices = list.map(function (_, i) { return i; });
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    const tmp = indices[i];
+    indices[i] = indices[j];
+    indices[j] = tmp;
+  }
+  return [list[indices[0]], list[indices[1]], list[indices[2]]];
+}
+
+function normalizeDailyThreeState(raw, todayKey) {
+  const key = kstDateKey(todayKey);
+  const r = raw && typeof raw === "object" ? raw : {};
+  const hist = {};
+  if (r.history && typeof r.history === "object") {
+    Object.keys(r.history)
+      .filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); })
+      .sort()
+      .slice(-30)
+      .forEach(function (k) {
+        const n = Math.trunc(Number(r.history[k]));
+        if (Number.isFinite(n) && n >= 0 && n <= 3) hist[k] = n;
+      });
+  }
+  const sameDay = r.dateKey === key;
+  const results = sameDay && Array.isArray(r.results)
+    ? r.results.slice(0, 3).map(function (v) { return v === true; })
+    : [];
+  const todayDone = sameDay && r.todayDone === true && results.length === 3;
+  const score = results.filter(Boolean).length;
+  return {
+    dateKey: key,
+    todayDone: todayDone,
+    results: results,
+    score: score,
+    completedAt: todayDone && Number.isFinite(Number(r.completedAt)) ? Number(r.completedAt) : null,
+    history: hist,
+  };
+}
+
+// Wordle 스타일 원클릭 공유 포맷
+// 예: MRI 배그코치 12/04 오늘의 3문제 🟩🟩🟥 (2/3) · 내 유형 CSBR 👉 https://mriacademy.gg/pubg-app
+function formatDailyThreeShare(opts) {
+  const o = opts && typeof opts === "object" ? opts : {};
+  const key = kstDateKey(o.dateKey);
+  const mmdd = key.slice(5, 7) + "/" + key.slice(8, 10);
+  const res = Array.isArray(o.results) ? o.results.slice(0, 3).map(function (v) { return v === true; }) : [];
+  while (res.length < 3) res.push(false);
+  const squares = res.map(function (ok) { return ok ? "🟩" : "🟥"; }).join("");
+  const score = res.filter(Boolean).length;
+  const bgti = isBgtiCode(String(o.bgtiCode || "").toUpperCase()) ? String(o.bgtiCode).toUpperCase() : "";
+  const bgtiPart = bgti ? " · 내 유형 " + bgti : "";
+  return "MRI 배그코치 " + mmdd + " 오늘의 3문제 " + squares + " (" + score + "/3)" + bgtiPart + " 👉 https://mriacademy.gg/pubg-app";
+}
+
+// 3초 카운트다운 실시간 게이지 상태 계산
+function computeCountdownState(remainingMs, limitMs) {
+  const limit = Math.max(1000, Math.min(10000, Number(limitMs) || 3000));
+  const rem = Math.max(0, Math.min(limit, Number.isFinite(Number(remainingMs)) ? Number(remainingMs) : limit));
+  const ratio = rem / limit;
+  const phase = rem <= 0 ? "expired" : ratio <= 0.34 ? "danger" : ratio <= 0.55 ? "warn" : "safe";
+  return {
+    remainingMs: Math.round(rem),
+    limitMs: limit,
+    ratio: Math.round(ratio * 1000) / 1000,
+    secondsText: (rem / 1000).toFixed(1) + "s",
+    phase: phase,
+    urgent: phase === "danger" || phase === "expired",
+  };
+}
+
+// 연속 정답 콤보 배지 상태 계산
+function comboBadgeMeta(streakCount) {
+  const count = Math.max(0, Math.trunc(Number(streakCount) || 0));
+  if (count < 2) return { active: false, count: count, label: "", tier: "none" };
+  if (count >= 5) return { active: true, count: count, label: "🔥 " + count + "연속 콤보!", tier: "blaze" };
+  if (count >= 3) return { active: true, count: count, label: "🔥 " + count + "연속!", tier: "hot" };
+  return { active: true, count: count, label: "🔥 2연속!", tier: "warm" };
+}
+
 const BANK = {
   BRIEFING_QUESTIONS: BRIEFING_QUESTIONS,
   MAP_FILTERS: MAP_FILTERS,
@@ -1310,6 +1539,24 @@ const BANK = {
   normalizeFavorites: normalizeFavorites,
   toggleFavorite: toggleFavorite,
   practiceQuizIds: practiceQuizIds,
+  DEFAULT_KKANBU_PARTY_MODE: DEFAULT_KKANBU_PARTY_MODE,
+  SQUAD_MODES: SQUAD_MODES,
+  SQUAD_MODE_KEYS: SQUAD_MODE_KEYS,
+  SQUAD_ROLES: SQUAD_ROLES,
+  SQUAD_ROLE_KEYS: SQUAD_ROLE_KEYS,
+  SQUAD_ROLE_LABELS: SQUAD_ROLE_LABELS,
+  normalizePartyMode: normalizePartyMode,
+  normalizeSquadRoles: normalizeSquadRoles,
+  BGTI_PAIR_LINES: BGTI_PAIR_LINES,
+  describeBgtiChemistry: describeBgtiChemistry,
+  buildSquadRecruitCopy: buildSquadRecruitCopy,
+  kstDateKey: kstDateKey,
+  dailyThreeSeed: dailyThreeSeed,
+  pickDailyThreeQuestions: pickDailyThreeQuestions,
+  normalizeDailyThreeState: normalizeDailyThreeState,
+  formatDailyThreeShare: formatDailyThreeShare,
+  computeCountdownState: computeCountdownState,
+  comboBadgeMeta: comboBadgeMeta,
 };
 
 if (typeof module === "object" && module.exports) module.exports = BANK;
