@@ -4,6 +4,7 @@
 //   이 파일을 고치면 node scripts/sync-pubg-app-bank.cjs 로 HTML 사본을 갱신한다(테스트가 일치 여부를 검사).
 //   · 바이럴 공유 카드: 1:1(1080×1080 · 인스타/카톡) · 9:16(1080×1920 · 릴스/쇼츠) 그리기 명세 + Canvas 렌더러
 //   · 4대 맵 전술 미니맵: 에란겔 · 미라마 · 태이고 · 론도 + 공통 전술 — 능선 · 서클 · 건물 · 콜아웃 포인트
+//   · Phase 5: GmI 5v5 폭파 랭크전 라이브 응답 정규화(화이트리스트 · 길이/범위 자르기 · 방 비밀번호 미노출)
 //   안전선: 외부 이미지 · 폰트 파일 · 유료 에셋 0개(순수 코드 도형) · SVG 문자열의 모든 글자는 XML 이스케이프
 //   지형은 실제 맵을 베낀 것이 아니라 맵 분위기만 살린 추상 도식이다(저작권 이미지 미사용).
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -473,6 +474,118 @@ function minimapMeta(q) {
   return { mapKey: mapKey, mapLabel: MAP_THEMES[mapKey].label, scene: kind, sceneLabel: SCENE_LABELS[kind], callout: calloutFromQuestion(q) };
 }
 
+// ── 4) Phase 5: GmI 5v5 폭파 랭크전 라이브 관전 & 시즌 랭킹 카드 ──────────────
+//   공개 읽기 전용 CORS 엔드포인트를 30초마다 읽는다(브라우저 fetch · 쿠키 미전송 · 8초 타임아웃).
+//   응답은 믿지 않는다: 필드를 화이트리스트로만 골라 길이·범위를 자르고, 화면에는 textContent 로만 넣는다(innerHTML 0).
+//   room_pw(내전 방 비밀번호) · room_name 은 공개 앱에 띄우지 않는다 — 방 정보는 GmI 디스코드에서만 안내.
+const BOMB_LIVE = Object.freeze({
+  url: "https://worker-production-06b8.up.railway.app/bomb/live",
+  pollMs: 30000,
+  timeoutMs: 8000,
+  maxBytes: 65536,
+  discordUrl: "https://discord.gg/YfZD8d22wJ",
+  teamSize: 5,
+  topMax: 10,
+});
+const BOMB_STATUS_LABELS = Object.freeze({
+  playing: "경기 중",
+  live: "경기 중",
+  waiting: "대기 중",
+  lobby: "대기 중",
+  picking: "팀 구성 중",
+  drafting: "팀 구성 중",
+  finished: "경기 종료",
+  done: "경기 종료",
+});
+
+// 제어문자 · 양방향 덮어쓰기 문자(RLO 등) · 영폭 문자를 지우고 코드포인트 기준으로 자른다
+function bombText(raw, max) {
+  const s = String(raw == null ? "" : raw)
+    .replace(/[\u0000-\u001F\u007F-\u009F​-‏‪-‮⁠-⁩﻿]/g, "")
+    .trim();
+  const chars = Array.from(s);
+  return chars.length > max ? chars.slice(0, max).join("") + "…" : chars.join("");
+}
+
+function bombInt(raw, min, max) {
+  const n = Math.trunc(Number(raw));
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, n));
+}
+
+function bombPlayer(p, rank) {
+  const o = p && typeof p === "object" ? p : {};
+  const wins = bombInt(o.wins, 0, 99999);
+  const losses = bombInt(o.losses, 0, 99999);
+  const games = wins + losses;
+  return {
+    rank: rank,
+    nick: bombText(o.nick, 16) || "익명",
+    tier: bombText(o.tier, 12),
+    rp: bombInt(o.rp, 0, 999999),
+    mmr: bombInt(o.mmr, 0, 99999),
+    wins: wins,
+    losses: losses,
+    winRatePct: games ? Math.round((wins / games) * 100) : 0,
+  };
+}
+
+function bombTeam(raw) {
+  return (Array.isArray(raw) ? raw : []).slice(0, BOMB_LIVE.teamSize).map(function (p) { return bombPlayer(p, 0); });
+}
+
+function bombAvg(raw, team) {
+  const n = Number(raw);
+  if (Number.isFinite(n) && n >= 0) return Math.round(Math.min(n, 99999));
+  if (!team.length) return 0;
+  return Math.round(team.reduce(function (a, p) { return a + p.mmr; }, 0) / team.length);
+}
+
+function bombMatch(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const teamA = bombTeam(raw.team_a);
+  const teamB = bombTeam(raw.team_b);
+  const statusKey = String(raw.status || "").toLowerCase();
+  const winnerKey = String(raw.winner || "").toLowerCase();
+  return {
+    id: bombInt(raw.id, 0, 99999999),
+    status: Object.prototype.hasOwnProperty.call(BOMB_STATUS_LABELS, statusKey) ? statusKey : "unknown",
+    statusLabel: BOMB_STATUS_LABELS[statusKey] || "진행 상황 확인 중",
+    teamA: teamA,
+    teamB: teamB,
+    avgA: bombAvg(raw.a_avg_mmr, teamA),
+    avgB: bombAvg(raw.b_avg_mmr, teamB),
+    scoreA: raw.score_a == null ? null : bombInt(raw.score_a, 0, 99),
+    scoreB: raw.score_b == null ? null : bombInt(raw.score_b, 0, 99),
+    winner: winnerKey === "a" || winnerKey === "team_a" ? "A" : winnerKey === "b" || winnerKey === "team_b" ? "B" : "",
+  };
+}
+
+// /bomb/live 응답 → 화면용 안전한 객체(실패·이상 응답이면 ok:false)
+function normalizeBombLive(json) {
+  if (!json || typeof json !== "object" || Array.isArray(json) || json.ok !== true) return { ok: false };
+  const top = (Array.isArray(json.season_top) ? json.season_top : []).slice(0, BOMB_LIVE.topMax)
+    .map(function (p, i) { return bombPlayer(p, i + 1); });
+  return {
+    ok: true,
+    season: bombInt(json.season, 0, 999),
+    lobbyCount: bombInt(json.lobby_count, 0, 9999),
+    active: bombMatch(json.active_match),
+    last: bombMatch(json.last_match),
+    top: top,
+  };
+}
+
+function bombLiveHeadline(state) {
+  if (!state || !state.ok) return "지금은 라이브 정보를 불러올 수 없어요";
+  const a = state.active;
+  if (a && (a.status === "playing" || a.status === "unknown")) {
+    return "LIVE · 시즌 " + state.season + " 5v5 " + a.statusLabel + " · 평균 MMR " + a.avgA + " vs " + a.avgB;
+  }
+  if (a) return "시즌 " + state.season + " · " + a.statusLabel + " · 대기실 " + state.lobbyCount + "명";
+  return "시즌 " + state.season + " · 지금 진행 중인 경기 없음 · 대기실 " + state.lobbyCount + "명";
+}
+
 const VISUALS = {
   escapeXml: escapeXml,
   seededRandom: seededRandom,
@@ -493,6 +606,11 @@ const VISUALS = {
   minimapMeta: minimapMeta,
   gridCellLabel: gridCellLabel,
   bearingFromQuestion: bearingFromQuestion,
+  BOMB_LIVE: BOMB_LIVE,
+  BOMB_STATUS_LABELS: BOMB_STATUS_LABELS,
+  bombText: bombText,
+  normalizeBombLive: normalizeBombLive,
+  bombLiveHeadline: bombLiveHeadline,
 };
 
 if (typeof module === "object" && module.exports) module.exports = VISUALS;

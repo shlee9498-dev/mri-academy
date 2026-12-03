@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // ─────────────────────────────────────────────────────────────────────────────
-// /pubg-app Phase 3 · 4 Playwright E2E — 모바일 390×844 · 데스크톱 1280×900 · 콘솔 에러 0건
+// /pubg-app Phase 3 · 4 · 5 Playwright E2E — 모바일 390×844 · 데스크톱 1280×900 · 콘솔 에러 0건
 //   Phase 4: 30초 복기창(최근 전적 1클릭 · 요약 · 추천 문제 · 공유카드 PNG) · 3분 루틴 · 배지 · 오프라인 셸 · 설정/데이터 삭제
+//   Phase 5: 콜아웃 사전(초성 검색 · 즐겨찾기 · 3초 퀴즈 연결) · GmI 폭파 라이브 카드(고정 응답 · XSS 닉네임 · 실패 폴백)
 //   서버: express + mountPubgApp(메모리 폴백 · 환경변수 0개) + pubg-app.html 그대로 서빙
 //   외부 CDN 글꼴 CSS 는 빈 응답으로 막아 네트워크와 무관하게 결정적으로 돈다.
 //   playwright 는 저장소 의존성이 아니다 — 설치된 위치를 PLAYWRIGHT_MODULE 로 넘긴다.
@@ -45,6 +46,19 @@ function startServer() {
   });
 }
 
+const BOMB_URL = "https://worker-production-06b8.up.railway.app/bomb/live";
+const XSS_NICK = "<img src=x onerror=window.__xss=1>";
+const BOMB_FIXTURE = {
+  ok: true, season: 1, room_name: "GmI", room_pw: "e2e-secret-pw", lobby_count: 3,
+  active_match: {
+    id: 7, status: "playing", a_avg_mmr: 1079.4, b_avg_mmr: 1079.8,
+    team_a: [{ nick: XSS_NICK, rp: 1000, tier: "골드", wins: 1, losses: 0, mmr: 1180 }, { nick: "모트", rp: 1000, tier: "골드", wins: 0, losses: 1, mmr: 1152 }],
+    team_b: [{ nick: "무리", rp: 1010, tier: "골드", wins: 2, losses: 0, mmr: 1180 }, { nick: "민기‮gnp.exe", rp: 990, tier: "골드", wins: 0, losses: 2, mmr: 1090 }],
+  },
+  last_match: null,
+  season_top: [{ nick: "무리", rp: 1040, tier: "🥇 골드", wins: 4, losses: 1 }, { nick: "<script>alert(1)</script>", rp: 1020, tier: "골드", wins: 2, losses: 1 }],
+};
+
 const VIEWPORTS = [
   { name: "mobile", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
   { name: "desktop", viewport: { width: 1280, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 },
@@ -57,6 +71,13 @@ async function runViewport(browser, base, vp) {
   });
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
   await context.route(/^https:\/\/cdn\.jsdelivr\.net\//, (route) => route.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  // Phase 5: 폭파 랭크전 라이브는 고정 응답(XSS 닉네임 · 방 비밀번호 포함)으로 돌린다 — bombMode 로 실패 응답 전환
+  const bombCalls = { n: 0, mode: "ok" };
+  await context.route(BOMB_URL, (route) => {
+    bombCalls.n += 1;
+    const body = bombCalls.mode === "ok" ? JSON.stringify(BOMB_FIXTURE) : "<html>gateway</html>";
+    return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body });
+  });
   const page = await context.newPage();
   const errors = [];
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -241,6 +262,63 @@ async function runViewport(browser, base, vp) {
     errors.push(...offlineNoise);
     await page.reload({ waitUntil: "networkidle" });
     await page.locator("#routine-card").waitFor({ state: "visible" });
+  });
+
+  await step("Phase 5 콜아웃 사전 — 초성 검색 · 맵/상황 필터 · 즐겨찾기 저장 · 바로 3초 퀴즈", async () => {
+    await page.click('.nav-item[data-tab="briefing"]');
+    const card = page.locator("#callout-dict-card");
+    await card.scrollIntoViewIfNeeded();
+    assert.match(await page.locator("#dict-count").textContent(), /^7\d개$/);
+    await page.fill("#dict-q", "ㅍㅊㅋ");
+    await page.waitForFunction(() => document.querySelector("#dict-list .dict-item .dict-term")?.textContent === "포친키");
+    await page.fill("#dict-q", "smoke");
+    await page.waitForFunction(() => document.querySelector("#dict-list .dict-item .dict-term")?.textContent === "연막 브리지");
+    await page.fill("#dict-q", "");
+    await page.click('#dict-map-row [data-key="rondo"]');
+    await page.click('#dict-tag-row [data-key="fight"]');
+    const terms = await page.locator("#dict-list .dict-term").allTextContents();
+    assert.ok(terms.length >= 5 && terms.includes("자데나 시티"), terms.join(","));
+    // 즐겨찾기 → 내 단어장 필터 → 새로고침 뒤에도 남는다
+    await page.locator('#dict-list .dict-item[data-id="cd-r01"] .fav-btn').click();
+    assert.equal(await page.locator('#dict-list .dict-item[data-id="cd-r01"] .fav-btn').getAttribute("aria-pressed"), "true");
+    await page.reload({ waitUntil: "networkidle" });
+    await page.click('#dict-map-row [data-key="fav"]');
+    assert.deepEqual(await page.locator("#dict-list .dict-term").allTextContents(), ["자데나 시티"]);
+    assert.equal(await page.locator("#dict-fav-count").textContent(), "★ 1");
+    await page.locator('#dict-list .dict-item[data-id="cd-r01"] .dict-practice').click();
+    await page.locator("#quiz-card").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#q-cat-tag").textContent(), "건물·창문");
+    assert.match(await page.locator("#quiz-progress").textContent(), /^1 \/ 5$/);
+  });
+
+  await step("Phase 5 GmI 폭파 라이브 — 30초 폴링 카드 · 텍스트 이스케이프 · 방 비밀번호 미노출 · 실패 시 조용한 폴백", async () => {
+    await page.click('.nav-item[data-tab="community"]');
+    await page.waitForFunction(() => document.querySelectorAll("#bomb-team-a .bomb-player").length === 2);
+    assert.match(await page.locator("#bomb-headline").textContent(), /LIVE · 시즌 1 5v5 경기 중 · 평균 MMR 1079 vs 1080/);
+    assert.equal(await page.locator("#bomb-team-a .bomb-player .nk").first().textContent(), "<img src=x onerr…", "닉네임은 16자에서 잘리고 글자 그대로 보인다");
+    assert.equal(await page.locator("#bomb-live-card img, #bomb-live-card script").count(), 0, "응답 문자열이 태그로 해석되지 않는다");
+    assert.equal(await page.evaluate(() => window.__xss), undefined);
+    const cardText = await page.locator("#bomb-live-card").textContent();
+    assert.ok(!cardText.includes("e2e-secret-pw") && !cardText.includes("‮"), "방 비밀번호 · 방향 덮어쓰기 문자 미노출");
+    assert.equal(await page.locator("#bomb-top-list .bomb-rank").count(), 2);
+    assert.match(await page.locator("#bomb-top-list .bomb-rank").first().textContent(), /1무리 · 🥇 골드1040RP · 4승 1패/);
+    const link = page.locator("#bomb-discord-btn");
+    assert.equal(await link.getAttribute("href"), "https://discord.gg/YfZD8d22wJ");
+    assert.match(await link.getAttribute("rel"), /noopener/);
+    // 이상 응답(HTML) → 마지막 정상 화면 유지 + 「연결 끊김」만 표시 · 콘솔 에러 0
+    bombCalls.mode = "broken";
+    const before = bombCalls.n;
+    await page.click('.nav-item[data-tab="briefing"]');
+    await page.click('.nav-item[data-tab="community"]');
+    await page.waitForFunction(() => /연결 끊김/.test(document.getElementById("bomb-updated").textContent));
+    assert.ok(bombCalls.n > before);
+    assert.equal(await page.locator("#bomb-team-a .bomb-player").count(), 2, "마지막 정상 데이터 유지");
+    bombCalls.mode = "ok";
+    // 다른 탭에서는 폴링하지 않는다
+    await page.click('.nav-item[data-tab="briefing"]');
+    const idle = bombCalls.n;
+    await page.waitForTimeout(400);
+    assert.equal(bombCalls.n, idle);
   });
 
   await step("가로 넘침 없음", async () => {
