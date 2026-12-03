@@ -8918,7 +8918,17 @@ require("./clan-verify.cjs").mountClanVerify(app, {
 
 // ── MRI 배그 성장·브리핑퀴즈·개념티어·BG-TI·깐부매칭 모바일 앱 MVP(/pubg-app · Item #61 · DDL §116) ──
 //   portal/guard.ts 금지 필드 가드 준수 · 기존 유료 상담 상품명과 완전 독립 · 안티치트 안전 읽기전용 상태 UI
-require("./pubg-app.cjs").mountPubgApp(app, { limit });
+//   Phase 3: SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY 가 있으면 pubg_app_* (§117) 에 영속, 없거나 실패하면 메모리로 폴백
+{
+  const { createSupabaseRest, createPubgAppLiveStore } = require("./pubg-app-live.cjs");
+  const pubgAppRest = createSupabaseRest({ url: process.env.SUPABASE_URL, serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY });
+  const pubgAppCommunity = require("./pubg-app-data.cjs").createCommunityStore({ filePath: process.env.PUBG_APP_COMMUNITY_FILE || null });
+  require("./pubg-app.cjs").mountPubgApp(app, {
+    limit,
+    communityStore: pubgAppCommunity,
+    liveStore: createPubgAppLiveStore({ rest: pubgAppRest, community: pubgAppCommunity }),
+  });
+}
 {
   let pubgAppHtml = null;
   let pubgAppManifest = null;
@@ -9447,6 +9457,13 @@ const SCHEMA_OPTIONAL = {
   quick_review_logs: ["id", "discord_id", "map_name", "placement", "kills", "damage", "phase_tag", "tags", "one_line_note", "visibility", "coach_line", "created_at"],
   ebook_progress: ["discord_id", "chapter_slug", "quiz_passed", "unlocked_at", "completed_at"],
   account_deletion_logs: ["id", "anonymized_hash", "requested_via", "processed_at"],
+  // §117 /pubg-app Phase 3 실서버 영속(pubg-app-live.cjs · Item #61 · 2026-12-03) — 미실행 시 커뮤니티 · 깐부 프로필 · 퀴즈 통계는 메모리 저장소로 자동 폴백
+  pubg_app_posts: ["id", "category", "title", "body", "author_hash", "author_handle", "like_count", "hidden", "deleted", "created_at"],
+  pubg_app_comments: ["id", "post_id", "body", "author_hash", "author_handle", "hidden", "created_at"],
+  pubg_app_post_likes: ["post_id", "viewer_hash", "created_at"],
+  pubg_app_reports: ["id", "target_type", "target_id", "reason", "reporter_hash", "created_at"],
+  pubg_app_kkanbu_profiles: ["viewer_hash", "public_id", "handle", "is_public", "bgti_code", "concept_tier_level", "manner_tags", "mic_on", "away_status", "updated_at"],
+  pubg_app_quiz_stats: ["viewer_hash", "question_id", "map_key", "attempts", "correct_count", "best_ms", "updated_at"],
   // §20 전환 승인 게이트 — 미실행이면 /등록계가 종전(즉시 교체)으로 degrade하고 warnOnce로만 알린다.
   registry_transfer_requests: ["id","discord_id","season","tier","from_platform","from_pubg_name",
     "from_account_id","to_platform","to_pubg_name","to_account_id","real_name","active_hours",

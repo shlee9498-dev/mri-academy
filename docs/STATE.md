@@ -49,8 +49,11 @@
 - *(오너 조치 반영 — 2026-08-14 오너 조치: 새 Supabase 프로젝트(학습 앱 전용) 생성 및 DRAFT 0001 전량 실행 완료. 근거: 지문 프리플라이트 통과(auth.users 존재·학습 테이블 3종 null) → DRAFT 전체 무오류 실행 → 확인쿼리 4종(learner_profiles·learning_tracks·assessment_attempts·assessment_keys) 전부 존재 → 심층검증(attempt_number CHECK 1~2 실재 · RLS 18테이블 활성 · 트랙 3종 command off · 스테이지 F1/F2/F3/O1 시드). 세션은 DB에 접근하지 않았고, 위 근거는 오너 선언과 `main@7c2090b` DRAFT 대조로만 확인했다.)*
 - *(P-08 날짜 층위 — 게이트(정본): 2026-09-03 이후 착수 허용 / 재점검(운영): 2026-09-05 10:00 KST 오너 트리거. 두 날짜는 층위가 다르며 게이트 날짜를 9/5로 바꾸지 않는다.)*
 
-## MRIacademy(수강관리) — 2026-12-02
+## MRIacademy(수강관리) — 2026-12-03
 
+- **진행(12/3 · /pubg-app Phase 3)**: Item #61 — 브랜치 `feat/pubg-app-phase3-live-persistence`. `pubg-app-live.cjs`(Supabase 영속 · 실패 시 메모리 폴백) + `/api/pubg-app/posts·like·comments·report·kkanbu·stats` + DDL §117(`pubg_app_*` 6테이블 · RLS · 3명 신고 자동 숨김 · 깐부 기본 비공개) + `pubg-app-visuals.js`(1:1 · 9:16 공유 카드 PNG · 4대 맵 전술 미니맵 SVG) + `sanitizeUgcText` ReDoS 수정.
+- **대기(12/3 · Phase 3)**: 오너 — §117 실행(더하기만 · 미실행이어도 메모리로 동작) 후 `NOTIFY pgrst`. 번들은 G드라이브 `_subpc_app_patches/phase3_pubg_app.bundle`.
+- **다음(12/3 · Phase 3)**: PR 생성 → CodeQL 결과 확인 → §117 실행 뒤 storage=supabase 응답 실측.
 - **진행(12/2 · 실시간 화면코칭 MVP)**: Item #48 Draft PR — `live-coach.html`(인라인 워커 60fps CV) + `/api/live-coach/*`(`live-coach.cjs` · `-voice` · `-billing`) + `data/drills/` 4종 + DDL §114(파일만). 기본 닫힘(`LIVE_COACH_ENABLED=1` 이어야 열림) · `payments` · `lesson_sessions` 무접촉.
 - **대기(12/2 · 실시간 화면코칭)**: 오너 — §114 실행 · env `LIVE_COACH_ENABLED` · `ELEVENLABS_API_KEY` · 화면의 5,000원 · 10,000원 표기 확인. 포인트 차감(1P · 2P)은 지갑 잔여식 변경이 B 구간이라 닫아 둠. 머지는 총무 감사 뒤.
 - **다음(12/2 · 실시간 화면코칭)**: 실제 배그 영상으로 탄창 숫자 ROI · 탄흔 문턱 보정 → 훈련 02 · 04 클라이언트 파이프라인 · 사전 녹음 멘트 파일.

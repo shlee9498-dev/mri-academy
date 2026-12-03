@@ -915,7 +915,17 @@ function createCommunityStore({ filePath = null, now = () => Date.now(), seed = 
     return { ok: true };
   }
 
-  return { list, createPost, toggleLike, addComment, report, block, unblockAll, removeOwnPost, viewerHandle };
+  function getPost({ viewerKey = "", postId } = {}) {
+    const post = findPost(postId);
+    if (!post || blockedFor(viewerKey).has(post.authorHandle)) return null;
+    return viewPost(post, viewerKey);
+  }
+
+  function blockedHandles(viewerKey) {
+    return isValidViewerKey(viewerKey) ? [...blockedFor(viewerKey)] : [];
+  }
+
+  return { list, createPost, toggleLike, addComment, report, block, unblockAll, removeOwnPost, viewerHandle, blockedHandles, getPost };
 }
 
 module.exports = {
