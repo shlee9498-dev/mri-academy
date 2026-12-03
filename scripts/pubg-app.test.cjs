@@ -71,9 +71,9 @@ test("portal/guard.ts 금지 필드 가드 — 신원·정산 어간 차단 및 
   assert.equal(safe.bgtiCode, "FSIR");
 });
 
-test("3초 브리핑 퀴즈 시드 — 12문항 이상(15문항), 민기님 핵심 원칙 포함, 채점·타임아웃·스트릭 정확성", () => {
+test("3초 브리핑 퀴즈 시드 — 32문항 이상(34문항), 민기님 핵심 원칙 포함, 채점·타임아웃·스트릭 정확성", () => {
   assert.ok(BRIEFING_SEED_QUESTIONS.length >= 12, `기대 >=12, 실제 ${BRIEFING_SEED_QUESTIONS.length}`);
-  assert.equal(BRIEFING_SEED_QUESTIONS.length, 15);
+  assert.equal(BRIEFING_SEED_QUESTIONS.length, 34);
 
   const ids = new Set(BRIEFING_SEED_QUESTIONS.map((q) => q.id));
   assert.equal(ids.size, BRIEFING_SEED_QUESTIONS.length);
@@ -180,7 +180,7 @@ test("깐부 매칭 — 궁합 계산, 티어/성향/마이크/차단 필터, �
   // 복기 코칭 & 전자책 챕터
   const coach = generateQuickReviewCoachLine({ phase: "P5", tags: ["재피킹주의"], mapLabel: "미라마" });
   assert.ok(coach.includes("미라마") && coach.includes("재피킹"));
-  assert.ok(EBOOK_CHAPTERS.length >= 4);
+  assert.equal(EBOOK_CHAPTERS.length, 3);
 });
 
 test("#배그맵정보 읽기전용 수집기 — 파서·PII 마스킹·첨부 메타·멱등 병합·토큰 미설정 안전 종료", async () => {
