@@ -29,6 +29,7 @@ const {
   BANK,
   createCommunityStore,
 } = require("./pubg-app-data.cjs");
+const { createPubgAppLiveStore } = require("./pubg-app-live.cjs");
 
 const MAP_KEYS = BANK.MAP_FILTERS.map((m) => m.key);
 
@@ -66,6 +67,7 @@ function sanitizeKkanbuForFeed(item) {
     voiceServerLabel: item.voiceServerLabel,
     compatibilityPct: item.compatibilityPct,
     matchReasons: [...(item.matchReasons || [])],
+    isLive: item.isLive === true,
     ignVisible: false,
   };
 }
@@ -93,8 +95,19 @@ function viewerKeyFrom(req) {
 const COMMUNITY_ERROR_STATUS = Object.freeze({
   post_not_found: 404,
   target_not_found: 404,
+  question_not_found: 404,
   too_fast: 429,
 });
+
+// 비동기 라우트 — 예외는 내부 정보 없이 500 으로만 응답한다
+function asyncRoute(fn) {
+  return (req, res) => {
+    Promise.resolve(fn(req, res)).catch((err) => {
+      console.error("pubg_app_route_error", err && err.message ? err.message : String(err));
+      if (!res.headersSent) res.status(500).json({ ok: false, error: "server_error" });
+    });
+  };
+}
 
 function mountPubgApp(app, deps = {}) {
   const limitFn = typeof deps.limit === "function"
@@ -109,6 +122,8 @@ function mountPubgApp(app, deps = {}) {
     ? deps.communityFile
     : (process.env.PUBG_APP_COMMUNITY_FILE || null);
   const community = deps.communityStore || createCommunityStore({ filePath: communityFile || null });
+  // Phase 3 영속 계층: Supabase 가 주입되면 pubg_app_* 테이블, 아니면 같은 community 메모리 저장소를 쓴다
+  const live = deps.liveStore || createPubgAppLiveStore({ rest: null, community });
 
   // 1) 브리핑 퀴즈 문항 조회 (정답키 분리 · 4대 맵 + 공통 전술 필터 · 카테고리 필터 · 오답노트 ids)
   app.get("/api/pubg-app/questions", readLimit, (req, res) => {
@@ -192,7 +207,7 @@ function mountPubgApp(app, deps = {}) {
   });
 
   // 4) 프라이버시 깐부 매칭 피드 (수락 전 인게임 ID 100% 비공개 · 매너 태그 궁합 · 자리비움 숨김 옵션)
-  app.get("/api/pubg-app/kkanbu", readLimit, (req, res) => {
+  app.get("/api/pubg-app/kkanbu", readLimit, asyncRoute(async (req, res) => {
     const minTier = Math.max(0, Math.min(7, Number(req.query.minTier || 0) || 0));
     const axisFilter = String(req.query.axis || "all").trim();
     const micOnly = req.query.micOnly === "1" || req.query.micOnly === "true";
@@ -204,15 +219,19 @@ function mountPubgApp(app, deps = {}) {
     const blockedRaw = String(req.query.blocked || "").trim();
     const blockedIds = blockedRaw ? blockedRaw.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 50) : [];
 
-    const filtered = filterKkanbuList(KKANBU_SEEDS, {
+    const livePublic = await live.listPublicKkanbu({ viewerKey: viewerKeyFrom(req) });
+    const pool = [...(livePublic.ok ? livePublic.items : []), ...KKANBU_SEEDS];
+    const filtered = filterKkanbuList(pool, {
       minTier, axisFilter, micOnly, blockedIds, myBgti, myTags, myMicOn, requireTags, hideAway,
     });
     return res.json(guarded({
       ok: true,
       mannerTags: BANK.MANNER_TAGS.map((t) => ({ key: t.key, label: t.label })),
+      liveCount: livePublic.ok ? livePublic.items.length : 0,
+      storage: livePublic.storage,
       items: filtered.map(sanitizeKkanbuForFeed),
     }));
-  });
+  }));
 
   // 5) 30초 퀵 복기 코칭 피드백 & 서바이버 교과서 3개 챕터
   app.post("/api/pubg-app/review-coach", writeLimit, (req, res) => {
@@ -309,6 +328,112 @@ function mountPubgApp(app, deps = {}) {
     if (body.reset === true) return sendCommunity(res, community.unblockAll({ viewerKey: viewerKeyFrom(req) }));
     return sendCommunity(res, community.block({ viewerKey: viewerKeyFrom(req), targetHandle: body.targetHandle }));
   });
+
+  // ═══ 8) Phase 3 실서버 영속 API (Supabase §117 · 미설정/오류 시 메모리 폴백 · 응답 storage 로 표시) ═══
+  const bodyOf = (req) => (req.body && typeof req.body === "object" ? req.body : {});
+
+  // 8-1) 커뮤니티 글 목록 · 글쓰기
+  app.get("/api/pubg-app/posts", readLimit, asyncRoute(async (req, res) => {
+    const result = await live.listPosts({
+      viewerKey: viewerKeyFrom(req),
+      category: String(req.query.category || "all"),
+      limit: req.query.limit,
+    });
+    return res.json(guarded({
+      ok: true,
+      storage: result.storage,
+      categories: BANK.COMMUNITY_CATEGORIES.map((c) => ({ key: c.key, label: c.label, hint: c.hint })),
+      reportReasons: BANK.COMMUNITY_REPORT_REASONS.map((r) => ({ key: r.key, label: r.label })),
+      freeForAll: true,
+      items: result.items,
+    }));
+  }));
+
+  app.post("/api/pubg-app/posts", ugcLimit, asyncRoute(async (req, res) => {
+    const body = bodyOf(req);
+    return sendCommunity(res, await live.createPost({
+      viewerKey: viewerKeyFrom(req),
+      category: String(body.category || ""),
+      title: body.title,
+      body: body.body,
+    }), 201);
+  }));
+
+  app.get("/api/pubg-app/posts/:postId", readLimit, asyncRoute(async (req, res) => {
+    return sendCommunity(res, await live.getPost({ viewerKey: viewerKeyFrom(req), postId: req.params.postId }));
+  }));
+
+  // 8-2) 공감 토글
+  app.post("/api/pubg-app/posts/:postId/like", writeLimit, asyncRoute(async (req, res) => {
+    return sendCommunity(res, await live.toggleLike({ viewerKey: viewerKeyFrom(req), postId: req.params.postId }));
+  }));
+
+  // 8-3) 댓글 목록 · 댓글 달기
+  app.get("/api/pubg-app/posts/:postId/comments", readLimit, asyncRoute(async (req, res) => {
+    const result = await live.getPost({ viewerKey: viewerKeyFrom(req), postId: req.params.postId });
+    if (!result.ok) return sendCommunity(res, result);
+    return res.json(guarded({ ok: true, storage: result.storage, postId: result.post.id, items: result.post.comments }));
+  }));
+
+  app.post("/api/pubg-app/posts/:postId/comments", ugcLimit, asyncRoute(async (req, res) => {
+    return sendCommunity(res, await live.addComment({
+      viewerKey: viewerKeyFrom(req),
+      postId: req.params.postId,
+      body: bodyOf(req).body,
+    }), 201);
+  }));
+
+  // 8-4) 신고 (글 또는 commentId 로 그 글의 댓글) — 서로 다른 3명 이상이면 자동 숨김
+  app.post("/api/pubg-app/posts/:postId/report", writeLimit, asyncRoute(async (req, res) => {
+    const body = bodyOf(req);
+    const commentId = String(body.commentId || "").trim();
+    return sendCommunity(res, await live.report({
+      viewerKey: viewerKeyFrom(req),
+      targetType: commentId ? "comment" : "post",
+      targetId: commentId || req.params.postId,
+      reason: String(body.reason || ""),
+    }));
+  }));
+
+  app.post("/api/pubg-app/posts/:postId/remove", writeLimit, asyncRoute(async (req, res) => {
+    return sendCommunity(res, await live.removeOwnPost({ viewerKey: viewerKeyFrom(req), postId: req.params.postId }));
+  }));
+
+  // 8-5) 내 깐부 프로필 (기본 비공개 · 공개로 바꾼 사람만 피드에 노출 · 인게임 아이디 칸 없음)
+  app.get("/api/pubg-app/kkanbu/me", readLimit, asyncRoute(async (req, res) => {
+    return sendCommunity(res, await live.getKkanbuProfile({ viewerKey: viewerKeyFrom(req) }));
+  }));
+
+  app.post("/api/pubg-app/kkanbu", writeLimit, asyncRoute(async (req, res) => {
+    const body = bodyOf(req);
+    return sendCommunity(res, await live.saveKkanbuProfile({
+      viewerKey: viewerKeyFrom(req),
+      isPublic: body.isPublic === true,
+      bgtiCode: body.bgtiCode,
+      conceptTierLevel: body.conceptTierLevel,
+      mannerTags: Array.isArray(body.mannerTags) ? body.mannerTags.slice(0, 10) : [],
+      micOn: body.micOn,
+      awayStatus: body.awayStatus,
+      styleTag: body.styleTag,
+      playTime: body.playTime,
+      intro: body.intro,
+    }));
+  }));
+
+  // 8-6) 3초 브리핑 통계 (정답 여부는 서버가 다시 채점 · 클라이언트 isCorrect 는 받지 않는다)
+  app.get("/api/pubg-app/stats", readLimit, asyncRoute(async (req, res) => {
+    return sendCommunity(res, await live.getStats({ viewerKey: viewerKeyFrom(req) }));
+  }));
+
+  app.post("/api/pubg-app/stats", writeLimit, asyncRoute(async (req, res) => {
+    const body = bodyOf(req);
+    return sendCommunity(res, await live.recordQuizAttempt({
+      viewerKey: viewerKeyFrom(req),
+      questionId: String(body.questionId || "").slice(0, 16),
+      choiceIndex: body.choiceIndex,
+      elapsedMs: body.elapsedMs,
+    }));
+  }));
 }
 
 module.exports = {

@@ -1050,17 +1050,20 @@ const COMMUNITY_REPORT_REASONS = Object.freeze([
 const COMMUNITY_LIMITS = Object.freeze({ titleMax: 60, bodyMax: 600, commentMax: 300, autoHideReports: 3 });
 
 // 개인정보·피싱 마스킹: 연락처 · 이메일 · 계좌형 숫자 · 외부 링크(스팀 피싱 방지) · 디스코드 멘션
+// Phase 3: 마스킹 정규식이 긴 입력에서 제곱 시간이 되지 않게(ReDoS) 반복 횟수에 상한을 두고, 입력 길이도 먼저 자른다.
+//   결과는 어차피 maxLen 으로 잘리므로, 가림 문구로 줄어드는 몫을 감안해 4배 + 여유분만 검사한다.
 function sanitizeUgcText(raw, maxLen) {
+  const limit = Math.max(1, Number(maxLen) || 600);
   let text = String(raw == null ? "" : raw);
+  if (text.length > limit * 4 + 64) text = text.slice(0, limit * 4 + 64);
   text = text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
   text = text.replace(/<@[!&]?\d+>/g, "[멘션]");
   text = text.replace(/\b01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}\b/g, "[연락처 가림]");
-  text = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[이메일 가림]");
+  text = text.replace(/[A-Z0-9._%+-]{1,64}@[A-Z0-9-]{1,63}(?:\.[A-Z0-9-]{1,63}){0,8}\.[A-Z]{2,24}/gi, "[이메일 가림]");
   text = text.replace(/\b\d{2,6}-\d{2,6}-\d{2,7}\b/g, "[번호 가림]");
   text = text.replace(/\b(?:https?:\/\/|www\.)\S+/gi, "[링크 차단]");
-  text = text.replace(/\b[a-z0-9-]+\.(?:com|net|gg|io|ru|xyz|top|me|co|kr)(?:\/\S*)?/gi, "[링크 차단]");
+  text = text.replace(/\b[a-z0-9-]{1,63}\.(?:com|net|gg|io|ru|xyz|top|me|co|kr)(?:\/\S*)?/gi, "[링크 차단]");
   text = text.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-  const limit = Math.max(1, Number(maxLen) || 600);
   return text.length > limit ? text.slice(0, limit) : text;
 }
 
