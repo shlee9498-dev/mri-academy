@@ -20,9 +20,15 @@ test("목록의 파일은 전부 있고 git 이 추적한다 · 겹치는 줄 �
   assert.equal(new Set(LIST).size, LIST.length);
 });
 
+const ALLOWED_SPECIAL_FILES = new Set(["robots.txt", ".well-known/assetlinks.json"]);
+
 test("운영 문서 · SQL · 서버 코드 · 설정 · 점 경로는 목록에 못 들어간다", () => {
-  const forbidden = LIST.filter((f) => /\.(md|sql|cjs|js|json|yml|yaml|env|txt)$/i.test(f) && !["robots.txt"].includes(f)
-    || /^(docs|scripts|config|node_modules|tmp|dist)\//.test(f) || f.split("/").some((p) => p.startsWith(".") || p.startsWith("_")));
+  const forbidden = LIST.filter((f) => {
+    if (ALLOWED_SPECIAL_FILES.has(f)) return false;
+    return /\.(md|sql|cjs|js|json|yml|yaml|env|txt)$/i.test(f)
+      || /^(docs|scripts|config|mobile|node_modules|tmp|dist)\//.test(f)
+      || f.split("/").some((p) => p.startsWith(".") || p.startsWith("_"));
+  });
   assert.deepEqual(forbidden, []);
 });
 
@@ -59,9 +65,30 @@ test("빌드 — 목록 + _headers · _redirects 만 나온다 · 없는 파일 
   assert.throws(() => build({ root: fake, out: path.join(fake, "dist") }), /쓸 수 없는 경로/);
 });
 
-test("_redirects · _headers — /discord 한 줄 · 운영 화면 noindex", () => {
-  const red = fs.readFileSync(path.join(ROOT, "_redirects"), "utf8");
+test("_redirects · _headers — /discord 한 줄 · 운영 화면 noindex · TWA 헤더", () => {
+  const red = fs.readFileSync(path.join(ROOT, "_redirects"), "utf8").replace(/\r\n/g, "\n");
   assert.match(red, /^\/discord\s+https:\/\/discord\.gg\/\S+\s+302$/m);
-  const hdr = fs.readFileSync(path.join(ROOT, "_headers"), "utf8");
+  const hdr = fs.readFileSync(path.join(ROOT, "_headers"), "utf8").replace(/\r\n/g, "\n");
   for (const p of ["/staff-panel*", "/student-progress*", "/lesson-feedback-admin*"]) assert.ok(hdr.includes(`${p}\n  X-Robots-Tag: noindex`), p);
+  assert.ok(hdr.includes("/.well-known/assetlinks.json\n  Content-Type: application/json"), "assetlinks.json Content-Type");
+});
+
+test("Google Play TWA 필수 자산 — .well-known/assetlinks.json · pubg-app.webmanifest 완비", () => {
+  const links = JSON.parse(fs.readFileSync(path.join(ROOT, ".well-known", "assetlinks.json"), "utf8"));
+  assert.ok(Array.isArray(links) && links.length >= 1);
+  assert.equal(links[0].target.namespace, "android_app");
+  assert.equal(links[0].target.package_name, "gg.mriacademy.pubgapp");
+  assert.ok(Array.isArray(links[0].target.sha256_cert_fingerprints) && links[0].target.sha256_cert_fingerprints.length >= 1);
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "pubg-app.webmanifest"), "utf8"));
+  assert.equal(manifest.id, "/pubg-app");
+  assert.equal(manifest.start_url, "/pubg-app");
+  assert.equal(manifest.scope, "/");
+  assert.equal(manifest.display, "standalone");
+  assert.equal(manifest.orientation, "portrait");
+  assert.ok(manifest.icons.some((i) => i.sizes === "192x192" && i.purpose === "any"));
+  assert.ok(manifest.icons.some((i) => i.sizes === "512x512" && i.purpose === "any"));
+  assert.ok(manifest.icons.some((i) => i.sizes === "192x192" && i.purpose === "maskable"));
+  assert.ok(manifest.icons.some((i) => i.sizes === "512x512" && i.purpose === "maskable"));
+  assert.ok(Array.isArray(manifest.screenshots) && manifest.screenshots.length >= 4);
 });

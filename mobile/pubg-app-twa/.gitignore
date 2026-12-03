@@ -1,0 +1,14 @@
+# Android signing keystores & build outputs (NEVER commit secrets or binaries)
+*.keystore
+*.jks
+*.aab
+*.apk
+*.idsig
+keystore.properties
+google-services.json
+node_modules/
+android/
+ios/
+app/build/
+.gradle/
+build/

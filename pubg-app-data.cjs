@@ -881,6 +881,60 @@ const EBOOK_CHAPTERS = Object.freeze([
   },
 ]);
 
+// ── 7) 무료 vs Pro 수익화 · 프라이버시 정책 정본 (Phase 1 얼리액세스 무료 개방) ──
+const PLAN_POLICY = Object.freeze({
+  phase: "phase1_early_access",
+  earlyAccessOpen: true,
+  billingSdkConnected: false,
+  externalCheckoutLinks: false,
+  bannerBadge: "🎉 Phase 1 얼리액세스 무료 개방 중",
+  bannerCopy: "현재 앱 내 결제(IAP) 미연동 얼리액세스 기간으로 Pro 예정 기능을 무료로 먼저 체험할 수 있어요.",
+  privacyGuarantee: "아이디 기본 비공개 보호(쌍방 수락 시 공개)는 무료·Pro 구분 없이 영구 무료 기본 보호로 유지됩니다.",
+  limits: Object.freeze({
+    dailyFreeBriefingSets: 1,
+    dailyFreeBriefingCount: 5,
+    freeDiagnosticRuns: 1,
+    dailyFreeKkanbuRequestsMin: 1,
+    dailyFreeKkanbuRequestsMax: 3,
+    communityUnlimitedFree: true,
+    ignPrivateByDefaultFree: true,
+  }),
+  tiers: Object.freeze([
+    Object.freeze({
+      code: "free",
+      title: "무료 기본",
+      badge: "🆓 영구 무료",
+      monthlyBandLabel: "월 0원 · 영구 무료",
+      statusLabel: "가입 즉시 기본 제공",
+      highlights: Object.freeze([
+        Object.freeze({ tag: "커뮤니티", text: "복기 피드 공감·댓글 커뮤니티 무제한 무료" }),
+        Object.freeze({ tag: "프라이버시", text: "인게임 아이디 기본 비공개 (무료 보호 · 쌍방 수락 시 공개)" }),
+        Object.freeze({ tag: "3초 브리핑", text: "데일리 3초 브리핑 퀴즈 일일 1세트 (5문항)" }),
+        Object.freeze({ tag: "진단", text: "경쟁전 독립 배그 개념티어 · 16유형 배그 MBTI 1회 진단" }),
+        Object.freeze({ tag: "깐부 매칭", text: "하루 1~3회 프라이버시 깐부 매칭 신청 & 임시 음성방 연결" }),
+      ]),
+    }),
+    Object.freeze({
+      code: "pro",
+      title: "MRI Pro 구독",
+      badge: "💎 얼리액세스 무료 개방",
+      monthlyBandLabel: "월 4,900~7,900원 예정",
+      statusLabel: "Phase 1 무료 체험 · 정식 도입 시 Google Play 인앱 구독",
+      highlights: Object.freeze([
+        Object.freeze({ tag: "무제한 훈련", text: "무제한 3초 브리핑 훈련 & 개인 오답노트 자동 복습", phaseLabel: "Phase 1 무료 개방" }),
+        Object.freeze({ tag: "전 맵 분석", text: "에란겔·미라마·태이고·론도 전 맵 약점 분석 리포트", phaseLabel: "Phase 1 무료 개방" }),
+        Object.freeze({ tag: "전자책", text: "MRI 서바이버 인터랙티브 전자책 풀버전 무제한 열람", phaseLabel: "Phase 1 무료 개방" }),
+        Object.freeze({ tag: "정밀 매칭", text: "나한테 매칭 신청한 유저 미리 보기 · 정밀 티어/MBTI 필터 · 직접 연락 무제한", phaseLabel: "Phase 2 예정" }),
+      ]),
+    }),
+  ]),
+  urls: Object.freeze({
+    privacyPath: "/privacy.html",
+    accountDeletePath: "/privacy.html#account-delete",
+    termsPath: "/terms.html",
+  }),
+});
+
 module.exports = {
   FORBIDDEN_EXACT_KEYS,
   FORBIDDEN_STEMS,
@@ -903,4 +957,5 @@ module.exports = {
   filterKkanbuList,
   generateQuickReviewCoachLine,
   EBOOK_CHAPTERS,
+  PLAN_POLICY,
 };

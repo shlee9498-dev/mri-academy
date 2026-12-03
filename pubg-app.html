@@ -9,8 +9,9 @@
 <meta name="description" content="MRI 배그코치 모바일 PWA — 3초 브리핑 퀴즈, 경쟁전 독립 배그 개념티어, 배그 MBTI(BG-TI), 프라이버시 깐부 매칭, 30초 복기 노트와 인터랙티브 전자책">
 <link rel="canonical" href="https://mriacademy.gg/pubg-app">
 <link rel="manifest" href="/pubg-app.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/img/pubg-app/icon-192.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/img/pubg-app/icon-192.png">
 <title>MRI 배그코치 — 3초 브리핑 · 개념티어 · BG-TI · 깐부매칭</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
@@ -416,9 +417,45 @@
   }
   .modal-backdrop.open { display: flex; }
   .modal-sheet {
-    width: 100%; max-width: 368px; background: var(--card);
+    width: 100%; max-width: 368px; max-height: 86dvh; overflow-y: auto; background: var(--card);
     border: 1px solid var(--line); border-radius: 22px; padding: 18px;
     box-shadow: 0 20px 40px rgba(0, 0, 0, 0.22);
+  }
+  .pro-chip {
+    background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok);
+  }
+  .plan-strip {
+    width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 10px 12px; border-radius: 14px;
+    background: var(--ok-soft); border: 1px solid var(--ok-line);
+    color: var(--ink-strong); font-family: var(--font); font-size: 12px; font-weight: 700;
+    cursor: pointer;
+  }
+  .plan-strip strong { color: var(--ok); }
+  .plan-tier-card {
+    border: 1px solid var(--line); border-radius: 16px; padding: 13px 14px;
+    background: var(--bg); margin-top: 10px;
+  }
+  .plan-tier-card.pro {
+    background: var(--indigo-soft); border-color: var(--indigo-line);
+  }
+  .plan-tier-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px;
+  }
+  .plan-tier-title { font-size: 14.5px; font-weight: 800; color: var(--ink-strong); }
+  .plan-price-line { font-size: 12px; font-weight: 800; color: var(--indigo); margin-bottom: 8px; }
+  .plan-tier-card:not(.pro) .plan-price-line { color: var(--ok); }
+  .plan-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .plan-list li {
+    font-size: 12.5px; color: var(--ink-strong); line-height: 1.44;
+    display: flex; align-items: flex-start; gap: 6px;
+  }
+  .plan-dot { color: var(--ok); font-weight: 800; flex: none; }
+  .plan-tier-card.pro .plan-dot { color: var(--indigo); }
+  .plan-privacy-note {
+    margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+    background: var(--ok-soft); border: 1px solid var(--ok-line);
+    font-size: 12px; font-weight: 700; color: var(--ok); line-height: 1.45;
   }
   .toast {
     position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%);
@@ -438,6 +475,9 @@
       <h1 class="brand-title" id="topbar-title">3초 브리핑</h1>
     </div>
     <div class="top-actions">
+      <button type="button" class="chip-mini pro-chip" id="open-plan-btn" aria-label="무료 vs Pro 얼리액세스 안내">
+        💎 무료·Pro
+      </button>
       <button type="button" class="chip-mini streak-pill" id="streak-chip" aria-label="연속 정답 스트릭">
         🔥 <span class="num" id="streak-num">0</span>연속
       </button>
@@ -448,6 +488,10 @@
   <main class="screen-body">
     <!-- ==================== 탭 1: 3초 브리핑 ==================== -->
     <section class="tab-panel active" id="panel-briefing" aria-label="3초 브리핑 퀴즈">
+      <button type="button" class="plan-strip" data-open-plan>
+        <span>🎉 <strong>얼리액세스 무료 개방 중</strong> · 무료 일일 1세트(5문항) + Pro 무제한 훈련 무료 체험</span>
+        <span style="flex:none; color:var(--ok);">안내 ›</span>
+      </button>
       <article class="card">
         <div class="card-head" style="margin-bottom:6px;">
           <div>
@@ -598,11 +642,16 @@
 
         <div class="toggle-row">
           <div>
-            <div style="font-size:13px; font-weight:800;">인게임 아이디 공개 범위</div>
-            <div class="sub-text" style="font-size:11.5px;" id="ign-vis-desc">쌍방 수락 전까지 닉네임이 마스킹됩니다</div>
+            <div style="font-size:13px; font-weight:800;">인게임 아이디 공개 범위 <span class="badge badge-ok" style="margin-left:4px;">무료 보호</span></div>
+            <div class="sub-text" style="font-size:11.5px;" id="ign-vis-desc">아이디 기본 비공개(무료 보호) · 쌍방 수락 시에만 공개됩니다</div>
           </div>
           <button type="button" class="switch-btn private" id="ign-vis-toggle" aria-pressed="false">🔒 비공개</button>
         </div>
+
+        <button type="button" class="plan-strip" style="margin-top:10px; background:var(--indigo-soft); border-color:var(--indigo-line);" data-open-plan>
+          <span>🆓 하루 1~3회 무료 매칭 신청 · <strong style="color:var(--indigo);">💎 나에게 신청한 유저 미리보기·정밀 필터 (Phase 2 Pro 예정)</strong></span>
+          <span style="flex:none; color:var(--indigo);">보기 ›</span>
+        </button>
 
         <div style="margin-top:10px;">
           <div style="font-size:12px; font-weight:700; color:var(--ink-muted);">내 실시간 상태 배지 (읽기전용 안전 표시)</div>
@@ -750,12 +799,13 @@
       <article class="card">
         <div class="card-head">
           <div>
-            <span class="eyebrow">불법 PDF 유출 0% · 원칙 + 도해 + 3초 확인 퀴즈</span>
+            <span class="eyebrow">💎 Pro 풀버전 · Phase 1 얼리액세스 무료 개방 중</span>
             <h3 class="sec-title">MRI 서바이버 운영 교과서</h3>
           </div>
           <span class="badge badge-ok num" id="ebook-progress-badge">1 / 4장</span>
         </div>
         <div id="ebook-chapters"></div>
+        <button type="button" class="btn-sec" style="margin-top:12px;" data-open-plan>🆓 무료 vs 💎 Pro 혜택 전체 보기</button>
       </article>
 
       <!-- PC live-coach 연계 카드 -->
@@ -773,8 +823,8 @@
     </section>
 
     <footer class="legal-foot">
-      본 서비스는 KRAFTON Inc.의 공식 앱이 아니며 PUBG 공식 API 약관을 준수하는 MRI ACADEMY 독립 코칭·커뮤니티 PWA입니다.<br>
-      <a href="/privacy.html">개인정보처리방침</a> · <a href="/terms.html">이용약관</a> · <a href="/">MRI ACADEMY 홈</a>
+      본 서비스는 KRAFTON Inc.의 공식 앱이 아니며 PUBG 공식 API 약관을 준수하는 MRI ACADEMY 독립 코칭·커뮤니티 앱입니다.<br>
+      <a href="/privacy.html">개인정보처리방침</a> · <a href="/privacy.html#account-delete">계정·데이터 삭제</a> · <a href="/terms.html">이용약관</a> · <a href="/">MRI ACADEMY 홈</a>
     </footer>
   </main>
 
@@ -826,6 +876,55 @@
       <button type="button" class="btn-danger" id="confirm-block-btn">🚫 이 유저 즉시 차단하기</button>
       <button type="button" class="btn-sec" data-close-modal>취소</button>
     </div>
+  </div>
+</div>
+
+<!-- 무료 vs Pro 수익화 · 프라이버시 정책 안내 시트 (Phase 1 얼리액세스 무료 개방 · 결제 SDK 미연동) -->
+<div class="modal-backdrop" id="plan-modal" role="dialog" aria-modal="true" aria-labelledby="plan-modal-title">
+  <div class="modal-sheet">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+      <span class="badge badge-ok">🎉 얼리액세스 무료 개방 중</span>
+      <span class="badge badge-muted">결제 미연동 베타</span>
+    </div>
+    <h3 id="plan-modal-title" style="font-size:18px; font-weight:800; margin:8px 0 4px;">무료 vs MRI Pro 안내</h3>
+    <p class="sub-text">
+      Phase 1 기간에는 앱 내 결제(IAP)가 연동되지 않으며, Pro 예정 기능을 무료로 먼저 체험하실 수 있어요.
+    </p>
+
+    <div class="plan-tier-card">
+      <div class="plan-tier-head">
+        <span class="plan-tier-title">🆓 무료 기본</span>
+        <span class="badge badge-ok">영구 무료</span>
+      </div>
+      <div class="plan-price-line">월 0원 · 누구나 기본 이용</div>
+      <ul class="plan-list">
+        <li><span class="plan-dot">✓</span><span>커뮤니티(복기 공감·댓글) 무제한 무료</span></li>
+        <li><span class="plan-dot">✓</span><span><strong>아이디 기본 비공개</strong> (무료 보호 · 쌍방 수락 시 공개)</span></li>
+        <li><span class="plan-dot">✓</span><span>3초 브리핑 퀴즈 일일 1세트 (5문항)</span></li>
+        <li><span class="plan-dot">✓</span><span>배그 개념티어 · 배그 MBTI(BG-TI) 1회 진단</span></li>
+        <li><span class="plan-dot">✓</span><span>하루 1~3회 프라이버시 깐부 매칭 신청</span></li>
+      </ul>
+    </div>
+
+    <div class="plan-tier-card pro">
+      <div class="plan-tier-head">
+        <span class="plan-tier-title">💎 MRI Pro 구독</span>
+        <span class="badge badge-indigo">Phase 1 무료 오픈</span>
+      </div>
+      <div class="plan-price-line">월 4,900~7,900원 예정 · 정식 도입 시 스토어 인앱 구독</div>
+      <ul class="plan-list">
+        <li><span class="plan-dot">✦</span><span>무제한 3초 브리핑 훈련 &amp; 오답노트 자동 복습</span></li>
+        <li><span class="plan-dot">✦</span><span>전 맵(에란겔·미라마·태이고·론도) 약점 분석</span></li>
+        <li><span class="plan-dot">✦</span><span>MRI 서바이버 인터랙티브 전자책 풀버전</span></li>
+        <li><span class="plan-dot">✦</span><span><strong>(Phase 2 예정)</strong> 나한테 매칭 신청한 유저 미리 보기 · 정밀 티어/MBTI 필터 · 직접 연락 무제한</span></li>
+      </ul>
+    </div>
+
+    <div class="plan-privacy-note">
+      🔒 프라이버시 기본 보호 약속: 인게임 아이디 비공개 보호는 유료 결제로 잠그지 않으며, 무료 유저에게도 100% 동일하게 기본 적용됩니다.
+    </div>
+
+    <button type="button" class="btn-main" style="margin-top:12px;" data-close-modal>확인했어요</button>
   </div>
 </div>
 
@@ -2127,6 +2226,12 @@
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
   document.getElementById("streak-chip").addEventListener("click", () => switchTab("briefing"));
+
+  function openPlanModal() {
+    document.getElementById("plan-modal").classList.add("open");
+  }
+  document.getElementById("open-plan-btn").addEventListener("click", openPlanModal);
+  document.querySelectorAll("[data-open-plan]").forEach((el) => el.addEventListener("click", openPlanModal));
 
   function closeModals() {
     document.querySelectorAll(".modal-backdrop").forEach((m) => m.classList.remove("open"));
