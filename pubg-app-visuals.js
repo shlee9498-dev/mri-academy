@@ -1,0 +1,500 @@
+// ═══════════════════════════════════════════════════════════════════════════════
+// MRI 배그코치 /pubg-app 시각화 정본 (Item #61 · Phase 3 · 2026-12-03)
+//   서버/테스트는 require 로, 브라우저는 pubg-app.html 인라인 사본(window.MRI_PUBG_VISUALS)으로 같은 코드를 쓴다.
+//   이 파일을 고치면 node scripts/sync-pubg-app-bank.cjs 로 HTML 사본을 갱신한다(테스트가 일치 여부를 검사).
+//   · 바이럴 공유 카드: 1:1(1080×1080 · 인스타/카톡) · 9:16(1080×1920 · 릴스/쇼츠) 그리기 명세 + Canvas 렌더러
+//   · 4대 맵 전술 미니맵: 에란겔 · 미라마 · 태이고 · 론도 + 공통 전술 — 능선 · 서클 · 건물 · 콜아웃 포인트
+//   안전선: 외부 이미지 · 폰트 파일 · 유료 에셋 0개(순수 코드 도형) · SVG 문자열의 모든 글자는 XML 이스케이프
+//   지형은 실제 맵을 베낀 것이 아니라 맵 분위기만 살린 추상 도식이다(저작권 이미지 미사용).
+// ═══════════════════════════════════════════════════════════════════════════════
+(function (root) {
+"use strict";
+
+// ── 0) 공용 ────────────────────────────────────────────────────────────────
+function escapeXml(raw) {
+  return String(raw == null ? "" : raw)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+// 문항 id 로 고정되는 의사 난수(같은 문항은 늘 같은 배치)
+function seededRandom(seedText) {
+  let h = 2166136261;
+  const s = String(seedText || "mri");
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return function next() {
+    h += 0x6D2B79F5;
+    let t = h;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function round1(n) { return Math.round(n * 10) / 10; }
+
+// ── 1) 3초 브리핑 등급 ──────────────────────────────────────────────────────
+const BRIEFING_GRADES = Object.freeze([
+  Object.freeze({ letter: "S", minPct: 90, label: "3초 오더 장인", color: "#4F46E5" }),
+  Object.freeze({ letter: "A", minPct: 75, label: "팀이 믿는 브리퍼", color: "#2563EB" }),
+  Object.freeze({ letter: "B", minPct: 60, label: "콜이 붙는 중", color: "#0891B2" }),
+  Object.freeze({ letter: "C", minPct: 40, label: "핵심만 남기는 연습 중", color: "#D97706" }),
+  Object.freeze({ letter: "D", minPct: 0, label: "공식부터 다시", color: "#DC2626" }),
+]);
+const GRADE_MIN_SOLVED = 5;
+
+function briefingGrade(input) {
+  const solved = Math.max(0, Math.trunc(Number(input && input.solved) || 0));
+  const correct = Math.max(0, Math.min(solved, Math.trunc(Number(input && input.correct) || 0)));
+  const pct = solved ? Math.round((correct / solved) * 100) : 0;
+  if (solved < GRADE_MIN_SOLVED) {
+    return { letter: "-", label: GRADE_MIN_SOLVED + "문항 풀면 등급 공개", color: "#6B7280", accuracyPct: pct, solved: solved, measured: false };
+  }
+  const g = BRIEFING_GRADES.find(function (x) { return pct >= x.minPct; }) || BRIEFING_GRADES[BRIEFING_GRADES.length - 1];
+  return { letter: g.letter, label: g.label, color: g.color, accuracyPct: pct, solved: solved, measured: true };
+}
+
+// ── 2) 바이럴 공유 카드 그리기 명세 (토스/애플 톤 클린 화이트) ────────────────
+const SHARE_FORMATS = Object.freeze({
+  square: Object.freeze({ key: "square", width: 1080, height: 1080, label: "1:1 인스타 · 카톡", fileSuffix: "1x1" }),
+  story: Object.freeze({ key: "story", width: 1080, height: 1920, label: "9:16 릴스 · 쇼츠", fileSuffix: "9x16" }),
+});
+const SHARE_WATERMARK = "mriacademy.gg/pubg-app";
+const CARD_COLORS = Object.freeze({
+  page: "#F2F4F6",
+  card: "#FFFFFF",
+  line: "#E5E8EB",
+  ink: "#191F28",
+  sub: "#4E5968",
+  mute: "#8B95A1",
+  accent: "#4F46E5",
+  accentSoft: "#EEF2FF",
+  track: "#F2F4F6",
+});
+const CARD_FONT = "\"Pretendard Variable\", Pretendard, -apple-system, BlinkMacSystemFont, \"Apple SD Gothic Neo\", \"Malgun Gothic\", sans-serif";
+const TIER_SHORTS = Object.freeze(["브론즈", "실버", "골드", "플래티넘", "크리스탈", "다이아", "서바이버"]);
+
+function clampLevel(level) {
+  const n = Math.trunc(Number(level) || 0);
+  return Math.max(0, Math.min(7, n));
+}
+
+function cleanCode(code) {
+  const c = String(code || "").toUpperCase();
+  return /^[CF][AS][BI][RK]$/.test(c) ? c : "----";
+}
+
+function shortText(raw, max) {
+  const s = String(raw == null ? "" : raw).replace(/\s+/g, " ").trim();
+  return s.length > max ? s.slice(0, max - 1) + "…" : s;
+}
+
+// data: { tierLevel, tierLabel, conceptScore, bgtiCode, bgtiTitle, bestPair, grade:{letter,label,color,accuracyPct,solved}, streakBest }
+function buildShareCardSpec(formatKey, data) {
+  const fmt = SHARE_FORMATS[formatKey] || SHARE_FORMATS.square;
+  const W = fmt.width;
+  const H = fmt.height;
+  const d = data || {};
+  const level = clampLevel(d.tierLevel);
+  const code = cleanCode(d.bgtiCode);
+  const grade = d.grade && d.grade.letter ? d.grade : briefingGrade({ solved: 0, correct: 0 });
+  const story = fmt.key === "story";
+  const ops = [];
+  const pad = 72;
+  const cardX = pad;
+  const cardW = W - pad * 2;
+  const cardY = story ? 220 : 72;
+  const cardH = story ? H - 220 - 260 : H - 144;
+  const inner = cardX + 64;
+  const innerW = cardW - 128;
+
+  ops.push({ type: "rect", x: 0, y: 0, w: W, h: H, r: 0, fill: CARD_COLORS.page });
+  if (story) {
+    ops.push({ type: "text", x: W / 2, y: 130, text: "나의 배그 개념 리포트", size: 52, weight: 800, color: CARD_COLORS.ink, align: "center" });
+    ops.push({ type: "text", x: W / 2, y: 184, text: "3초 브리핑 · 개념티어 · 배그 MBTI", size: 30, weight: 600, color: CARD_COLORS.mute, align: "center" });
+  }
+  ops.push({ type: "rect", x: cardX, y: cardY, w: cardW, h: cardH, r: 48, fill: CARD_COLORS.card, stroke: CARD_COLORS.line, lineWidth: 2 });
+
+  let y = cardY + 96;
+  ops.push({ type: "text", x: inner, y: y, text: "MRI 배그코치", size: 30, weight: 800, color: CARD_COLORS.accent, align: "left" });
+  ops.push({ type: "pill", x: cardX + cardW - 64 - 236, y: y - 38, w: 236, h: 52, fill: CARD_COLORS.accentSoft, text: "경쟁전 독립 진단", size: 24, weight: 700, color: CARD_COLORS.accent });
+
+  // 개념티어
+  y += story ? 120 : 96;
+  ops.push({ type: "text", x: inner, y: y, text: "배그 개념티어", size: 28, weight: 600, color: CARD_COLORS.mute, align: "left" });
+  y += story ? 92 : 78;
+  ops.push({ type: "text", x: inner, y: y, text: shortText(d.tierLabel || "개념 측정 전", 12), size: story ? 84 : 72, weight: 800, color: CARD_COLORS.ink, align: "left", maxWidth: innerW - 200 });
+  ops.push({ type: "text", x: inner + innerW, y: y, text: (Math.max(0, Math.trunc(Number(d.conceptScore) || 0))) + "점", size: 40, weight: 800, color: CARD_COLORS.accent, align: "right" });
+
+  // 7단계 사다리
+  y += story ? 52 : 40;
+  const gap = 10;
+  const stepW = (innerW - gap * 6) / 7;
+  for (let i = 0; i < 7; i++) {
+    const on = level > 0 && i + 1 <= level;
+    const cur = level === i + 1;
+    ops.push({ type: "rect", x: round1(inner + i * (stepW + gap)), y: y, w: round1(stepW), h: 18, r: 9, fill: cur ? CARD_COLORS.accent : on ? "#A5B4FC" : CARD_COLORS.track });
+  }
+  y += 50;
+  ops.push({ type: "text", x: inner, y: y, text: TIER_SHORTS[0], size: 22, weight: 600, color: CARD_COLORS.mute, align: "left" });
+  ops.push({ type: "text", x: inner + innerW, y: y, text: TIER_SHORTS[6], size: 22, weight: 600, color: CARD_COLORS.mute, align: "right" });
+
+  // 구분선
+  y += story ? 70 : 44;
+  ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 2, r: 0, fill: CARD_COLORS.line });
+
+  // 배그 MBTI + 3초 브리핑 등급 (2열)
+  y += story ? 86 : 70;
+  const colW = (innerW - 40) / 2;
+  const col2 = inner + colW + 40;
+  ops.push({ type: "text", x: inner, y: y, text: "배그 MBTI", size: 28, weight: 600, color: CARD_COLORS.mute, align: "left" });
+  ops.push({ type: "text", x: col2, y: y, text: "3초 브리핑 등급", size: 28, weight: 600, color: CARD_COLORS.mute, align: "left" });
+  y += story ? 110 : 96;
+  ops.push({ type: "text", x: inner, y: y, text: code, size: story ? 104 : 92, weight: 900, color: CARD_COLORS.ink, align: "left", letterSpacing: 4 });
+  ops.push({ type: "text", x: col2, y: y, text: grade.letter, size: story ? 104 : 92, weight: 900, color: grade.color || CARD_COLORS.accent, align: "left" });
+  y += story ? 58 : 50;
+  ops.push({ type: "text", x: inner, y: y, text: shortText(d.bgtiTitle || "성향 측정 전", 13), size: 28, weight: 700, color: CARD_COLORS.sub, align: "left", maxWidth: colW });
+  ops.push({ type: "text", x: col2, y: y, text: shortText(grade.label, 13), size: 28, weight: 700, color: CARD_COLORS.sub, align: "left", maxWidth: colW });
+  y += 44;
+  const pairText = d.bestPair ? "찰떡 깐부 " + cleanCode(d.bestPair) : "깐부 궁합 측정 전";
+  ops.push({ type: "text", x: inner, y: y, text: pairText, size: 24, weight: 600, color: CARD_COLORS.mute, align: "left" });
+  ops.push({ type: "text", x: col2, y: y, text: grade.measured ? "정답률 " + grade.accuracyPct + "% · " + grade.solved + "문항" : "정답률 측정 중", size: 24, weight: 600, color: CARD_COLORS.mute, align: "left" });
+
+  if (story) {
+    // 9:16 은 정답률 막대 + 스트릭 + 한 줄 도전장을 더한다
+    y += 110;
+    ops.push({ type: "text", x: inner, y: y, text: "3초 브리핑 정답률", size: 28, weight: 600, color: CARD_COLORS.mute, align: "left" });
+    y += 28;
+    ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 28, r: 14, fill: CARD_COLORS.track });
+    const pct = Math.max(0, Math.min(100, Number(grade.accuracyPct) || 0));
+    if (pct > 0) ops.push({ type: "rect", x: inner, y: y, w: round1(Math.max(28, innerW * pct / 100)), h: 28, r: 14, fill: CARD_COLORS.accent });
+    y += 100;
+    const best = Math.max(0, Math.trunc(Number(d.streakBest) || 0));
+    ops.push({ type: "text", x: inner, y: y, text: "최고 연속 정답 " + best + "문항", size: 36, weight: 800, color: CARD_COLORS.ink, align: "left" });
+    y += 120;
+    ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 150, r: 28, fill: CARD_COLORS.accentSoft });
+    ops.push({ type: "text", x: inner + innerW / 2, y: y + 66, text: "너도 3초 안에 콜 할 수 있어?", size: 38, weight: 800, color: CARD_COLORS.accent, align: "center" });
+    ops.push({ type: "text", x: inner + innerW / 2, y: y + 114, text: "어디 → 상태 → 행동", size: 28, weight: 600, color: CARD_COLORS.sub, align: "center" });
+  }
+
+  // 워터마크
+  const wmY = story ? H - 150 : cardY + cardH - 64;
+  ops.push({ type: "text", x: W / 2, y: wmY, text: SHARE_WATERMARK, size: story ? 40 : 30, weight: 800, color: story ? CARD_COLORS.ink : CARD_COLORS.mute, align: "center", watermark: true });
+  if (story) ops.push({ type: "text", x: W / 2, y: H - 96, text: "무료로 내 개념티어 측정하기", size: 28, weight: 600, color: CARD_COLORS.mute, align: "center" });
+
+  return { format: fmt.key, width: W, height: H, fileName: "mri-pubg-card-" + (code === "----" ? "result" : code.toLowerCase()) + "-" + fmt.fileSuffix + ".png", ops: ops };
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  const rr = Math.max(0, Math.min(r || 0, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.lineTo(x + w - rr, y);
+  ctx.arcTo(x + w, y, x + w, y + rr, rr);
+  ctx.lineTo(x + w, y + h - rr);
+  ctx.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+  ctx.lineTo(x + rr, y + h);
+  ctx.arcTo(x, y + h, x, y + h - rr, rr);
+  ctx.lineTo(x, y + rr);
+  ctx.arcTo(x, y, x + rr, y, rr);
+  ctx.closePath();
+}
+
+// spec 을 2D 컨텍스트에 그린다(브라우저 Canvas · 테스트용 기록 컨텍스트 모두 동작)
+function drawShareCard(ctx, spec, fontFamily) {
+  const family = fontFamily || CARD_FONT;
+  ctx.textBaseline = "alphabetic";
+  spec.ops.forEach(function (op) {
+    if (op.type === "rect" || op.type === "pill") {
+      ctx.fillStyle = op.fill;
+      roundRectPath(ctx, op.x, op.y, op.w, op.h, op.type === "pill" ? op.h / 2 : op.r);
+      ctx.fill();
+      if (op.stroke) {
+        ctx.strokeStyle = op.stroke;
+        ctx.lineWidth = op.lineWidth || 1;
+        ctx.stroke();
+      }
+      if (op.type === "pill") {
+        ctx.fillStyle = op.color;
+        ctx.font = op.weight + " " + op.size + "px " + family;
+        ctx.textAlign = "center";
+        ctx.fillText(op.text, op.x + op.w / 2, op.y + op.h / 2 + op.size * 0.36);
+      }
+      return;
+    }
+    if (op.type === "text") {
+      ctx.fillStyle = op.color;
+      ctx.font = op.weight + " " + op.size + "px " + family;
+      ctx.textAlign = op.align || "left";
+      if ("letterSpacing" in ctx && op.letterSpacing) ctx.letterSpacing = op.letterSpacing + "px";
+      if (op.maxWidth) ctx.fillText(op.text, op.x, op.y, op.maxWidth);
+      else ctx.fillText(op.text, op.x, op.y);
+      if ("letterSpacing" in ctx && op.letterSpacing) ctx.letterSpacing = "0px";
+    }
+  });
+}
+
+function shareCardText(data) {
+  const d = data || {};
+  const grade = d.grade && d.grade.letter ? d.grade : briefingGrade({ solved: 0, correct: 0 });
+  return [
+    "[MRI 배그 개념 리포트]",
+    "배그 개념티어 " + (d.tierLabel || "측정 전") + " (" + (Math.trunc(Number(d.conceptScore) || 0)) + "점 · 경쟁전 독립)",
+    "배그 MBTI " + cleanCode(d.bgtiCode) + " " + (d.bgtiTitle || ""),
+    "3초 브리핑 등급 " + grade.letter + " " + grade.label,
+    "https://" + SHARE_WATERMARK,
+  ].join("\n");
+}
+
+// ── 3) 4대 맵 전술 미니맵 SVG ────────────────────────────────────────────────
+const MINIMAP_W = 320;
+const MINIMAP_H = 200;
+const GRID_COLS = 8;
+const GRID_ROWS = 5;
+const GRID_LETTERS = "ABCDEFGH";
+
+// 맵 분위기만 살린 추상 지형(실제 맵 이미지 미사용)
+const MAP_THEMES = Object.freeze({
+  erangel: Object.freeze({
+    label: "에란겔", water: "#BFDBFE", land: "#D9F0C9", land2: "#BFE3A8", ink: "#14532D",
+    island: "M22 40 L96 18 L178 22 L250 14 L300 44 L304 104 L282 150 L214 176 L140 168 L74 182 L28 150 L14 96 Z",
+    extra: "M118 184 L168 178 L190 196 L120 198 Z",
+    river: "M150 22 C140 70 178 104 160 140 C150 158 156 170 150 178",
+  }),
+  miramar: Object.freeze({
+    label: "미라마", water: "#BFDBFE", land: "#F3E2C3", land2: "#E7CB9A", ink: "#78350F",
+    island: "M8 8 L312 8 L312 170 L262 192 L170 186 L96 194 L8 178 Z",
+    extra: "",
+    river: "M40 60 C110 80 120 40 190 70 C240 92 270 80 312 96",
+  }),
+  taego: Object.freeze({
+    label: "태이고", water: "#BAE6FD", land: "#E2EBC6", land2: "#C9D99A", ink: "#3F6212",
+    island: "M14 22 L120 10 L232 16 L306 34 L310 128 L292 182 L190 192 L84 186 L16 164 L8 90 Z",
+    extra: "",
+    river: "M12 120 C80 110 120 140 180 126 C230 114 270 132 310 120",
+  }),
+  rondo: Object.freeze({
+    label: "론도", water: "#C7D2FE", land: "#E3E8EE", land2: "#CBD5E1", ink: "#1E293B",
+    island: "M10 16 L150 8 L304 18 L312 110 L300 188 L160 194 L18 186 L8 100 Z",
+    extra: "",
+    river: "M160 8 C150 60 196 90 170 130 C156 154 168 176 160 194",
+  }),
+  common: Object.freeze({
+    label: "공통 전술", water: "#E5E7EB", land: "#F3F4F6", land2: "#E5E7EB", ink: "#1F2937",
+    island: "M8 8 L312 8 L312 192 L8 192 Z",
+    extra: "",
+    river: "",
+  }),
+});
+
+const SCENE_KIND = Object.freeze({
+  bumper: "vehicle", vehicle: "vehicle",
+  ridge: "ridge",
+  window: "building",
+  smoke: "smoke",
+  circle: "circle",
+  grenade: "grenade",
+  killfeed: "killfeed", knock: "killfeed",
+  bearing: "bearing",
+  rotation: "rotation",
+  comms: "comms",
+});
+
+const SCENE_LABELS = Object.freeze({
+  vehicle: "차량 엄폐 · 앞/뒷범퍼 기준",
+  ridge: "능선 · 첫 바위 · 등고선",
+  building: "건물 · 층수 · 창문 면",
+  smoke: "연막 벽 · 이동 경로",
+  circle: "서클 · 자기장 · 진입로",
+  grenade: "투척 궤적 · 노힐 마감",
+  killfeed: "킬로그 · 기절 수 역산",
+  bearing: "나침반 방위각 콜",
+  rotation: "그리드 핑 · 이동로",
+  comms: "콜 규율 · 3초 압축",
+});
+
+function calloutFromQuestion(q) {
+  const pills = (q && q.formulaPills) || [];
+  const first = String(pills[0] || "");
+  const cleaned = first.replace(/^[①-⑩]\s*/, "").replace(/^(어디|위치|Where)\s*:\s*/, "");
+  return shortText(cleaned || (q && q.mapTag) || "콜아웃", 18);
+}
+
+function bearingFromQuestion(q) {
+  const text = String((q && q.prompt) || "") + " " + ((q && q.formulaPills) || []).join(" ");
+  const m = text.match(/(?:^|[^0-9])([0-3][0-9]{2})(?![0-9])/);
+  const v = m ? Number(m[1]) : NaN;
+  return Number.isFinite(v) && v >= 0 && v < 360 ? v : 45;
+}
+
+function gridCellLabel(x, y) {
+  const col = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(x / (MINIMAP_W / GRID_COLS))));
+  const row = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(y / (MINIMAP_H / GRID_ROWS))));
+  return GRID_LETTERS.charAt(col) + (row + 1);
+}
+
+function marker(x, y, kind, label) {
+  const fill = kind === "enemy" ? "#EF4444" : kind === "knocked" ? "#F59E0B" : "#2563EB";
+  const parts = ["<g class=\"mm-" + kind + "\">"];
+  if (kind === "knocked") {
+    parts.push("<path d=\"M" + (x - 5) + " " + (y - 5) + " L" + (x + 5) + " " + (y + 5) + " M" + (x + 5) + " " + (y - 5) + " L" + (x - 5) + " " + (y + 5) + "\" stroke=\"" + fill + "\" stroke-width=\"3\" stroke-linecap=\"round\"/>");
+  } else {
+    parts.push("<circle cx=\"" + x + "\" cy=\"" + y + "\" r=\"6\" fill=\"" + fill + "\" stroke=\"#FFFFFF\" stroke-width=\"2\"/>");
+  }
+  if (label) {
+    parts.push("<text x=\"" + (x + 9) + "\" y=\"" + (y + 4) + "\" font-size=\"9.5\" font-weight=\"800\" fill=\"" + fill + "\" paint-order=\"stroke\" stroke=\"#FFFFFF\" stroke-width=\"3\">" + escapeXml(label) + "</text>");
+  }
+  parts.push("</g>");
+  return parts.join("");
+}
+
+function sceneOverlay(kind, rnd, q, pts) {
+  const e = pts.enemy;
+  const a = pts.ally;
+  const out = [];
+  if (kind === "vehicle") {
+    out.push("<g class=\"mm-vehicle\"><rect x=\"" + (e.x - 30) + "\" y=\"" + (e.y - 9) + "\" width=\"26\" height=\"18\" rx=\"4\" fill=\"#B91C1C\" stroke=\"#7F1D1D\"/>"
+      + "<text x=\"" + (e.x - 46) + "\" y=\"" + (e.y - 13) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#1E3A8A\">앞범퍼</text>"
+      + "<text x=\"" + (e.x - 14) + "\" y=\"" + (e.y + 22) + "\" font-size=\"8\" font-weight=\"800\" fill=\"#92400E\">뒷범퍼</text></g>");
+  } else if (kind === "ridge") {
+    for (let i = 0; i < 3; i++) {
+      const off = i * 12;
+      out.push("<path class=\"mm-ridge\" d=\"M" + (e.x - 70 + off) + " " + (e.y + 22 - off) + " Q" + e.x + " " + (e.y - 30 - off) + " " + (e.x + 70 - off) + " " + (e.y + 18 - off) + "\" fill=\"none\" stroke=\"#92400E\" stroke-opacity=\"" + (0.35 + i * 0.2) + "\" stroke-width=\"1.6\"/>");
+    }
+    out.push("<path d=\"M" + (e.x - 8) + " " + (e.y + 7) + " L" + e.x + " " + (e.y - 6) + " L" + (e.x + 9) + " " + (e.y + 7) + " Z\" fill=\"#78716C\"/>");
+  } else if (kind === "building") {
+    out.push("<g class=\"mm-building\"><rect x=\"" + (e.x - 22) + "\" y=\"" + (e.y - 18) + "\" width=\"44\" height=\"34\" rx=\"3\" fill=\"#FFFFFF\" stroke=\"#334155\" stroke-width=\"1.6\"/>"
+      + "<rect x=\"" + (e.x - 16) + "\" y=\"" + (e.y - 12) + "\" width=\"10\" height=\"8\" fill=\"#93C5FD\"/><rect x=\"" + (e.x + 6) + "\" y=\"" + (e.y - 12) + "\" width=\"10\" height=\"8\" fill=\"#FCA5A5\"/>"
+      + "<text x=\"" + (e.x - 20) + "\" y=\"" + (e.y + 28) + "\" font-size=\"8\" font-weight=\"800\" fill=\"#334155\">2층 · 창문 면</text></g>");
+    out.push("<rect x=\"" + (e.x + 34) + "\" y=\"" + (e.y - 4) + "\" width=\"22\" height=\"18\" rx=\"2\" fill=\"#F8FAFC\" stroke=\"#64748B\"/>");
+  } else if (kind === "smoke") {
+    for (let i = 0; i < 4; i++) {
+      const sx = a.x + (e.x - a.x) * (0.3 + i * 0.13);
+      const sy = a.y + (e.y - a.y) * (0.3 + i * 0.13) - 14;
+      out.push("<circle class=\"mm-smoke\" cx=\"" + round1(sx) + "\" cy=\"" + round1(sy) + "\" r=\"11\" fill=\"#CBD5E1\" fill-opacity=\"0.85\"/>");
+    }
+    out.push("<path d=\"M" + a.x + " " + a.y + " Q" + round1((a.x + e.x) / 2) + " " + round1((a.y + e.y) / 2 + 26) + " " + (e.x - 20) + " " + (e.y + 10) + "\" fill=\"none\" stroke=\"#2563EB\" stroke-width=\"2\" stroke-dasharray=\"4 3\"/>");
+  } else if (kind === "circle") {
+    const cx = round1(MINIMAP_W * (0.45 + rnd() * 0.15));
+    const cy = round1(MINIMAP_H * (0.42 + rnd() * 0.12));
+    out.push("<circle class=\"mm-bluezone\" cx=\"" + cx + "\" cy=\"" + cy + "\" r=\"86\" fill=\"none\" stroke=\"#2563EB\" stroke-width=\"2\" stroke-opacity=\"0.7\"/>");
+    out.push("<circle class=\"mm-safezone\" cx=\"" + round1(cx + 18) + "\" cy=\"" + round1(cy - 6) + "\" r=\"44\" fill=\"#FFFFFF\" fill-opacity=\"0.35\" stroke=\"#FFFFFF\" stroke-width=\"2.4\"/>");
+    out.push("<path d=\"M" + a.x + " " + a.y + " L" + round1(cx + 4) + " " + round1(cy + 18) + "\" stroke=\"#0F172A\" stroke-width=\"2\" stroke-dasharray=\"5 3\" marker-end=\"url(#" + pts.arrowId + ")\"/>");
+  } else if (kind === "grenade") {
+    out.push("<path class=\"mm-throw\" d=\"M" + a.x + " " + a.y + " Q" + round1((a.x + e.x) / 2) + " " + round1(Math.min(a.y, e.y) - 46) + " " + e.x + " " + e.y + "\" fill=\"none\" stroke=\"#B45309\" stroke-width=\"2\" stroke-dasharray=\"3 3\"/>");
+    out.push("<circle cx=\"" + e.x + "\" cy=\"" + e.y + "\" r=\"16\" fill=\"#FDE68A\" fill-opacity=\"0.6\" stroke=\"#F59E0B\" stroke-width=\"1.4\"/>");
+  } else if (kind === "killfeed") {
+    out.push(marker(e.x + 20, e.y - 14, "knocked", ""));
+    out.push(marker(e.x - 18, e.y + 16, "knocked", ""));
+    out.push("<g class=\"mm-feed\"><rect x=\"206\" y=\"10\" width=\"104\" height=\"36\" rx=\"6\" fill=\"#0F172A\" fill-opacity=\"0.78\"/>"
+      + "<text x=\"214\" y=\"24\" font-size=\"8.5\" font-weight=\"700\" fill=\"#FCA5A5\">기절 2 · 남은 적 1~2</text>"
+      + "<text x=\"214\" y=\"38\" font-size=\"8.5\" font-weight=\"700\" fill=\"#E2E8F0\">스쿼드 4 − 확킬/기절 역산</text></g>");
+  } else if (kind === "bearing") {
+    const deg = bearingFromQuestion(q);
+    const rad = (deg - 90) * Math.PI / 180;
+    const ex = round1(a.x + Math.cos(rad) * 70);
+    const ey = round1(a.y + Math.sin(rad) * 70);
+    out.push("<circle class=\"mm-compass\" cx=\"" + a.x + "\" cy=\"" + a.y + "\" r=\"30\" fill=\"#FFFFFF\" fill-opacity=\"0.6\" stroke=\"#334155\" stroke-width=\"1.2\"/>");
+    out.push("<path d=\"M" + a.x + " " + a.y + " L" + ex + " " + ey + "\" stroke=\"#4F46E5\" stroke-width=\"2.4\" marker-end=\"url(#" + pts.arrowId + ")\"/>");
+    out.push("<text class=\"mm-bearing\" x=\"" + (a.x - 14) + "\" y=\"" + (a.y + 44) + "\" font-size=\"10\" font-weight=\"900\" fill=\"#4F46E5\">방위 " + String(deg).padStart(3, "0") + "</text>");
+  } else if (kind === "rotation") {
+    out.push("<path class=\"mm-route\" d=\"M" + a.x + " " + a.y + " C" + round1(a.x + 40) + " " + round1(a.y - 50) + " " + round1(e.x - 50) + " " + round1(e.y + 40) + " " + e.x + " " + e.y + "\" fill=\"none\" stroke=\"#0F766E\" stroke-width=\"2.4\" stroke-dasharray=\"6 4\"/>");
+    out.push("<path d=\"M" + e.x + " " + (e.y - 22) + " l6 10 h-12 Z\" fill=\"#F59E0B\" stroke=\"#FFFFFF\"/>");
+  } else if (kind === "comms") {
+    out.push("<g class=\"mm-comms\"><rect x=\"" + (a.x + 10) + "\" y=\"" + (a.y - 38) + "\" width=\"86\" height=\"24\" rx=\"12\" fill=\"#FFFFFF\" stroke=\"#4F46E5\"/>"
+      + "<text x=\"" + (a.x + 22) + "\" y=\"" + (a.y - 22) + "\" font-size=\"9\" font-weight=\"800\" fill=\"#4F46E5\">어디 → 상태 → 행동</text></g>");
+  }
+  return out.join("");
+}
+
+// q: 브리핑 문항(BANK.BRIEFING_QUESTIONS 항목) · opts: { compact }
+function renderMinimapSvg(q, opts) {
+  const o = opts || {};
+  const mapKey = q && MAP_THEMES[q.mapKey] ? q.mapKey : "common";
+  const theme = MAP_THEMES[mapKey];
+  const kind = SCENE_KIND[q && q.category] || "comms";
+  const rnd = seededRandom((q && q.id) || "mri");
+  const ally = { x: Math.round(56 + rnd() * 60), y: Math.round(118 + rnd() * 44) };
+  const enemy = { x: Math.round(176 + rnd() * 70), y: Math.round(58 + rnd() * 54) };
+  const callout = calloutFromQuestion(q);
+  const cell = gridCellLabel(enemy.x, enemy.y);
+  const arrowId = "mm-arrow-" + String((q && q.id) || "x").replace(/[^A-Za-z0-9-]/g, "") + (o.compact ? "-c" : "");
+  const title = theme.label + " 전술 미니맵 · " + SCENE_LABELS[kind];
+  const parts = [];
+  parts.push("<svg class=\"mm-svg\" viewBox=\"0 0 " + MINIMAP_W + " " + MINIMAP_H + "\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"" + escapeXml(title + " · " + callout) + "\" data-map=\"" + mapKey + "\" data-scene=\"" + kind + "\">");
+  parts.push("<defs><marker id=\"" + arrowId + "\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\"><path d=\"M0 0 L10 5 L0 10 Z\" fill=\"#0F172A\"/></marker></defs>");
+  parts.push("<rect width=\"" + MINIMAP_W + "\" height=\"" + MINIMAP_H + "\" fill=\"" + theme.water + "\"/>");
+  parts.push("<path class=\"mm-land\" d=\"" + theme.island + "\" fill=\"" + theme.land + "\" stroke=\"" + theme.land2 + "\" stroke-width=\"2\"/>");
+  if (theme.extra) parts.push("<path d=\"" + theme.extra + "\" fill=\"" + theme.land + "\" stroke=\"" + theme.land2 + "\" stroke-width=\"2\"/>");
+  // 지형 질감(맵별 분위기): 언덕 등고선 · 논 · 도심 블록
+  for (let i = 0; i < 5; i++) {
+    const hx = round1(30 + rnd() * 260);
+    const hy = round1(30 + rnd() * 140);
+    if (mapKey === "rondo") {
+      parts.push("<rect x=\"" + hx + "\" y=\"" + hy + "\" width=\"" + round1(12 + rnd() * 16) + "\" height=\"" + round1(10 + rnd() * 12) + "\" fill=\"" + theme.land2 + "\" opacity=\"0.8\"/>");
+    } else if (mapKey === "taego") {
+      parts.push("<rect x=\"" + hx + "\" y=\"" + hy + "\" width=\"26\" height=\"14\" fill=\"none\" stroke=\"" + theme.land2 + "\" stroke-width=\"1.4\"/>");
+    } else if (mapKey !== "common") {
+      parts.push("<ellipse cx=\"" + hx + "\" cy=\"" + hy + "\" rx=\"" + round1(14 + rnd() * 18) + "\" ry=\"" + round1(8 + rnd() * 10) + "\" fill=\"none\" stroke=\"" + theme.land2 + "\" stroke-width=\"1.4\"/>");
+    }
+  }
+  if (theme.river) parts.push("<path class=\"mm-river\" d=\"" + theme.river + "\" fill=\"none\" stroke=\"" + theme.water + "\" stroke-width=\"7\" stroke-linecap=\"round\"/>");
+  // 그리드(A~H · 1~5)
+  const gw = MINIMAP_W / GRID_COLS;
+  const gh = MINIMAP_H / GRID_ROWS;
+  const grid = [];
+  for (let c = 1; c < GRID_COLS; c++) grid.push("M" + round1(c * gw) + " 0V" + MINIMAP_H);
+  for (let r = 1; r < GRID_ROWS; r++) grid.push("M0 " + round1(r * gh) + "H" + MINIMAP_W);
+  parts.push("<path class=\"mm-grid\" d=\"" + grid.join(" ") + "\" stroke=\"#0F172A\" stroke-opacity=\"0.12\" stroke-width=\"1\"/>");
+  if (!o.compact) {
+    for (let c = 0; c < GRID_COLS; c++) parts.push("<text x=\"" + round1(c * gw + 3) + "\" y=\"10\" font-size=\"7\" font-weight=\"700\" fill=\"#0F172A\" fill-opacity=\"0.45\">" + GRID_LETTERS.charAt(c) + "</text>");
+    for (let r = 0; r < GRID_ROWS; r++) parts.push("<text x=\"3\" y=\"" + round1(r * gh + 20) + "\" font-size=\"7\" font-weight=\"700\" fill=\"#0F172A\" fill-opacity=\"0.45\">" + (r + 1) + "</text>");
+  }
+  // 상황 오버레이 + 아군/적 콜아웃
+  parts.push(sceneOverlay(kind, rnd, q, { ally: ally, enemy: enemy, arrowId: arrowId }));
+  parts.push(marker(ally.x, ally.y, "ally", "아군"));
+  parts.push(marker(enemy.x, enemy.y, "enemy", callout));
+  // 나침반 N · 그리드 셀 · 맵 라벨
+  parts.push("<g class=\"mm-north\"><circle cx=\"" + (MINIMAP_W - 18) + "\" cy=\"" + (MINIMAP_H - 20) + "\" r=\"11\" fill=\"#FFFFFF\" stroke=\"#334155\"/><path d=\"M" + (MINIMAP_W - 18) + " " + (MINIMAP_H - 29) + " l4 9 h-8 Z\" fill=\"#DC2626\"/><text x=\"" + (MINIMAP_W - 21) + "\" y=\"" + (MINIMAP_H - 13) + "\" font-size=\"7\" font-weight=\"900\" fill=\"#334155\">N</text></g>");
+  parts.push("<g class=\"mm-badge\"><rect x=\"8\" y=\"" + (MINIMAP_H - 26) + "\" width=\"" + (o.compact ? 76 : 118) + "\" height=\"18\" rx=\"9\" fill=\"#FFFFFF\" fill-opacity=\"0.92\"/><text x=\"16\" y=\"" + (MINIMAP_H - 13) + "\" font-size=\"9\" font-weight=\"800\" fill=\"" + theme.ink + "\">" + escapeXml(theme.label + " · " + cell + (o.compact ? "" : " 그리드")) + "</text></g>");
+  parts.push("</svg>");
+  return parts.join("");
+}
+
+function minimapMeta(q) {
+  const mapKey = q && MAP_THEMES[q.mapKey] ? q.mapKey : "common";
+  const kind = SCENE_KIND[q && q.category] || "comms";
+  return { mapKey: mapKey, mapLabel: MAP_THEMES[mapKey].label, scene: kind, sceneLabel: SCENE_LABELS[kind], callout: calloutFromQuestion(q) };
+}
+
+const VISUALS = {
+  escapeXml: escapeXml,
+  seededRandom: seededRandom,
+  BRIEFING_GRADES: BRIEFING_GRADES,
+  GRADE_MIN_SOLVED: GRADE_MIN_SOLVED,
+  briefingGrade: briefingGrade,
+  SHARE_FORMATS: SHARE_FORMATS,
+  SHARE_WATERMARK: SHARE_WATERMARK,
+  CARD_COLORS: CARD_COLORS,
+  CARD_FONT: CARD_FONT,
+  buildShareCardSpec: buildShareCardSpec,
+  drawShareCard: drawShareCard,
+  shareCardText: shareCardText,
+  MAP_THEMES: MAP_THEMES,
+  SCENE_KIND: SCENE_KIND,
+  SCENE_LABELS: SCENE_LABELS,
+  renderMinimapSvg: renderMinimapSvg,
+  minimapMeta: minimapMeta,
+  gridCellLabel: gridCellLabel,
+  bearingFromQuestion: bearingFromQuestion,
+};
+
+if (typeof module === "object" && module.exports) module.exports = VISUALS;
+else root.MRI_PUBG_VISUALS = VISUALS;
+})(typeof self !== "undefined" ? self : this);
