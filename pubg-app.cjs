@@ -30,6 +30,12 @@ const {
   createCommunityStore,
 } = require("./pubg-app-data.cjs");
 const { createPubgAppLiveStore } = require("./pubg-app-live.cjs");
+const RETENTION = require("./pubg-app-retention.js");
+
+// PUBG 닉네임 · 플랫폼 입력 검증 — 고정 길이 문자 클래스만(ReDoS 없음)
+const PUBG_NICK_RE = /^[A-Za-z0-9_-]{2,24}$/;
+const RECENT_MATCH_PLATFORMS = Object.freeze(["kakao", "steam"]);
+const RECENT_MATCH_ERRORS = Object.freeze({ 404: "player_not_found", 429: "rate_limited", 503: "pubg_disabled" });
 
 const MAP_KEYS = BANK.MAP_FILTERS.map((m) => m.key);
 
@@ -433,6 +439,60 @@ function mountPubgApp(app, deps = {}) {
       choiceIndex: body.choiceIndex,
       elapsedMs: body.elapsedMs,
     }));
+  }));
+
+  // ═══ 9) Phase 4 실전 30초 복기 · 데이터 삭제 ═══
+  const recentLimit = limitFn("pubg_app_recent_match", 10, 60_000);
+  const eraseLimit = limitFn("pubg_app_erase", 5, 60_000);
+
+  // 9-0) 기능 스위치 — 화면이 「최근 전적 불러오기」 버튼을 켤지 미리 안다(키 없으면 버튼을 잠그고 직접 입력 안내)
+  app.get("/api/pubg-app/features", readLimit, (req, res) => {
+    return res.json(guarded({ ok: true, recentMatch: typeof deps.recentMatch === "function", dataDelete: true, offlineShell: true }));
+  });
+
+  // 9-1) 30초 핵심 복기 요약 (맵 · 사망 원인 · 킬/딜/등수 → 점수 · 3줄 요약 · 추천 3초 브리핑 3문항)
+  app.post("/api/pubg-app/review-summary", writeLimit, (req, res) => {
+    const input = RETENTION.normalizeReviewInput(bodyOf(req));
+    if (!input.ok) return res.status(400).json(guarded({ ok: false, error: input.error }));
+    const summary = RETENTION.buildReviewSummary(input.value, BRIEFING_SEED_QUESTIONS);
+    const recommended = summary.recommendedIds
+      .map((id) => BRIEFING_SEED_QUESTIONS.find((q) => q.id === id))
+      .filter(Boolean)
+      .map(sanitizeQuestionForClient);
+    return res.json(guarded({ ok: true, input: input.value, summary, recommended }));
+  });
+
+  // 9-2) 최근 전적 1클릭 불러오기 — 서버에 PUBG 키가 없으면 503 + fallback:"manual"(직접 입력으로 안전 폴백)
+  //   닉네임은 응답에 다시 싣지 않는다 · PUBG 원본 응답도 그대로 넘기지 않고 복기 입력값으로만 정리한다
+  app.get("/api/pubg-app/recent-match", recentLimit, asyncRoute(async (req, res) => {
+    const nick = String(req.query.nickname || "").trim();
+    const platform = String(req.query.platform || "kakao").toLowerCase();
+    if (!PUBG_NICK_RE.test(nick)) return res.status(400).json(guarded({ ok: false, error: "invalid_nickname", fallback: "manual" }));
+    if (!RECENT_MATCH_PLATFORMS.includes(platform)) return res.status(400).json(guarded({ ok: false, error: "invalid_platform", fallback: "manual" }));
+    if (typeof deps.recentMatch !== "function") {
+      return res.status(503).json(guarded({ ok: false, error: "pubg_disabled", fallback: "manual" }));
+    }
+    try {
+      const raw = await deps.recentMatch({ platform, nickname: nick });
+      if (!raw) return res.status(404).json(guarded({ ok: false, error: "no_recent_match", fallback: "manual" }));
+      return res.json(guarded({ ok: true, match: RETENTION.matchToReviewInput(raw) }));
+    } catch (err) {
+      const status = Number(err && err.status) || 502;
+      const code = RECENT_MATCH_ERRORS[status] || "upstream_error";
+      return res.status(RECENT_MATCH_ERRORS[status] ? status : 502).json(guarded({ ok: false, error: code, fallback: "manual" }));
+    }
+  }));
+
+  // 9-3) 계정·데이터 삭제 (Apple 5.1.1(v) · Google Play 데이터 삭제 요구) — confirm:"DELETE" 가 있어야만 지운다
+  app.post("/api/pubg-app/data/delete", eraseLimit, asyncRoute(async (req, res) => {
+    const body = bodyOf(req);
+    if (body.confirm !== "DELETE") return res.status(400).json(guarded({ ok: false, error: "confirm_required" }));
+    const result = await live.eraseViewerData({ viewerKey: viewerKeyFrom(req) });
+    if (!result.ok) {
+      const status = result.error === "invalid_viewer" ? 400 : 503;
+      return res.status(status).json(guarded({ ok: false, error: result.error, storage: result.storage }));
+    }
+    return res.json(guarded(result));
   }));
 }
 

@@ -2,7 +2,7 @@
   "id": "/pubg-app",
   "name": "MRI 배그코치 — 3초 브리핑 · 개념티어 · 깐부매칭",
   "short_name": "MRI 배그코치",
-  "description": "3초 브리핑 퀴즈, 경쟁전 독립 배그 개념티어, 배그 MBTI(BG-TI), 비공개 깐부 매칭, 30초 복기 및 인터랙티브 전자책",
+  "description": "3초 브리핑 퀴즈, 경쟁전 독립 배그 개념티어, 배그 MBTI(BG-TI), 비공개 깐부 매칭, 실전 30초 복기와 약점 진단, 데일리 3분 루틴 스트릭 · 배지",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "/pubg-app",
@@ -20,6 +20,7 @@
     "education",
     "social"
   ],
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "/img/pubg-app/icon-192.png",
@@ -74,6 +75,34 @@
       "type": "image/png",
       "form_factor": "narrow",
       "label": "30초 퀵 복기 노트 & 서바이버 인터랙티브 전자책"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "실전 30초 복기",
+      "short_name": "30초 복기",
+      "description": "방금 판 맵 · 패인 · 킬/딜/등수를 30초 안에 기록",
+      "url": "/pubg-app#review",
+      "icons": [
+        {
+          "src": "/img/pubg-app/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "데일리 3분 루틴",
+      "short_name": "3분 루틴",
+      "description": "오늘의 3초 브리핑 5문항 · 스트릭 · 배지",
+      "url": "/pubg-app#briefing",
+      "icons": [
+        {
+          "src": "/img/pubg-app/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

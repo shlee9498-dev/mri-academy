@@ -925,7 +925,41 @@ function createCommunityStore({ filePath = null, now = () => Date.now(), seed = 
     return isValidViewerKey(viewerKey) ? [...blockedFor(viewerKey)] : [];
   }
 
-  return { list, createPost, toggleLike, addComment, report, block, unblockAll, removeOwnPost, viewerHandle, blockedHandles, getPost };
+  // 계정·데이터 삭제(Apple 5.1.1(v) · Google Play 데이터 삭제) — 이 기기 열쇠가 남긴 글 · 댓글 · 공감 · 신고 · 차단 목록을 완전히 지운다.
+  //   신고로 숨겨진 남의 글은 숨김 상태를 그대로 두고(신고 기록만 지움 → 숨김이 풀리지 않도록 hidden 고정) 내 흔적만 걷어 낸다.
+  function eraseViewer({ viewerKey } = {}) {
+    if (!isValidViewerKey(viewerKey)) return { ok: false, error: "invalid_viewer" };
+    const erased = { posts: 0, comments: 0, likes: 0, reports: 0, blocks: 0 };
+    const keep = [];
+    for (const p of state.posts) {
+      if (p.authorKey === viewerKey && p.isSample !== true) { erased.posts += 1; continue; }
+      const before = (p.likes || []).length;
+      p.likes = (p.likes || []).filter((k) => k !== viewerKey);
+      erased.likes += before - p.likes.length;
+      const wasHidden = isHidden(p);
+      const rBefore = (p.reports || []).length;
+      p.reports = (p.reports || []).filter((r) => r.viewerKey !== viewerKey);
+      erased.reports += rBefore - p.reports.length;
+      if (wasHidden && !isHidden(p)) p.deleted = true;
+      const cBefore = (p.comments || []).length;
+      p.comments = (p.comments || []).filter((c) => c.authorKey !== viewerKey);
+      erased.comments += cBefore - p.comments.length;
+      for (const c of p.comments) {
+        const hid = isHidden(c);
+        const n = (c.reports || []).length;
+        c.reports = (c.reports || []).filter((r) => r.viewerKey !== viewerKey);
+        erased.reports += n - c.reports.length;
+        if (hid && !isHidden(c)) c.deleted = true;
+      }
+      keep.push(p);
+    }
+    state.posts = keep;
+    if (state.blocks[viewerKey]) { erased.blocks = state.blocks[viewerKey].length; delete state.blocks[viewerKey]; }
+    persist();
+    return { ok: true, erased };
+  }
+
+  return { list, createPost, toggleLike, addComment, report, block, unblockAll, removeOwnPost, viewerHandle, blockedHandles, getPost, eraseViewer };
 }
 
 module.exports = {
