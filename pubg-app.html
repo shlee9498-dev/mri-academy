@@ -571,7 +571,16 @@
   }
   .toast { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
   .icon-btn { width: 32px; padding: 0; }
-  @media (max-width: 400px) { #top-tier-badge { display: none; } }
+  /* Phase 8: 430px 모바일 셸에서는 상단 액션(Pro·스트릭·효과음·설정) 우선 — #top-tier-badge 로 인한 제목 잘림 방지 */
+  #top-tier-badge { display: none; }
+  @media (max-width: 420px) {
+    .topbar { padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px; gap: 6px; }
+    .brand-row { gap: 6px; }
+    .brand-title { font-size: 15px; }
+    .top-actions { gap: 4px; }
+    .topbar .chip-mini { height: 30px; padding: 0 8px; font-size: 11.5px; }
+    .topbar .icon-btn { width: 30px; padding: 0; }
+  }
 
   /* Phase 4: 데일리 3분 루틴 · 스트릭 · 주간 목표 · 배지 */
   .streak-box { display: flex; align-items: baseline; gap: 2px; flex: none; color: var(--indigo); }
@@ -774,7 +783,6 @@
   }
   .role-pill.match { background: var(--indigo-soft); color: var(--indigo); border-color: var(--indigo-line); }
   .kk-copy-btn { min-height: 40px; font-size: 13px; }
-  @media (max-width: 390px) { #top-tier-badge { display: none; } }
 
   /* Phase 7: 실전 배그 미니툴 2종 (4초 쿠킹 타이머 · eDPI/스코프 감도 계산기) */
   .minitool-launch {
@@ -878,13 +886,13 @@
   /* eDPI · 스코프 감도 계산기 */
   .sens-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
   .sens-preset-btn {
-    padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg);
+    padding: 8px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg);
     text-align: left; cursor: pointer; font-family: var(--font); min-width: 0;
     transition: border-color 120ms ease, background-color 120ms ease;
   }
   .sens-preset-btn:hover, .sens-preset-btn.on { border-color: var(--indigo); background: var(--indigo-soft); }
   .sens-preset-btn strong { display: block; font-size: 12px; font-weight: 800; color: var(--ink-strong); }
-  .sens-preset-btn span { display: block; font-size: 11px; font-weight: 600; color: var(--ink-muted); font-variant-numeric: tabular-nums; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sens-preset-btn span { display: block; font-size: 10.5px; font-weight: 600; color: var(--ink-muted); font-variant-numeric: tabular-nums; letter-spacing: -0.025em; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   .sens-hero {
     padding: 13px; border-radius: 16px; background: var(--bg); border: 1px solid var(--line);
@@ -937,7 +945,8 @@
   .sens-copy-preview {
     margin-top: 8px; padding: 9px 10px; border-radius: 11px;
     background: var(--bg); border: 1px solid var(--line);
-    font-size: 11.5px; font-weight: 700; color: var(--ink); line-height: 1.45; word-break: break-all;
+    font-size: 11.5px; font-weight: 700; color: var(--ink); line-height: 1.45;
+    word-break: keep-all; overflow-wrap: anywhere;
   }
 </style>
 </head>
@@ -7808,9 +7817,9 @@ else root.MRI_PUBG_RETENTION = RETENTION;
   // ── 탭 전환 & 모달 관리 ─────────────────────────────────────────────────
   const TAB_META = {
     briefing: { title: "3초 브리핑", panel: "panel-briefing" },
-    tier: { title: "개념티어 · 배그 MBTI", panel: "panel-tier" },
-    kkanbu: { title: "프라이버시 깐부 매칭", panel: "panel-kkanbu" },
-    review: { title: "복기 · 서바이버 교과서", panel: "panel-review" },
+    tier: { title: "개념티어·MBTI", panel: "panel-tier" },
+    kkanbu: { title: "깐부 매칭", panel: "panel-kkanbu" },
+    review: { title: "복기·교과서", panel: "panel-review" },
     community: { title: "커뮤니티", panel: "panel-community" },
   };
 
@@ -8580,9 +8589,9 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     renderSensPresets();
   }
 
-  function applySensState(nextRaw, forceInputs) {
+  function applySensState(nextRaw, forceInputs, skipSave) {
     sensState = BANK.normalizeSensInput(nextRaw);
-    saveJson(STORAGE_KEYS.sens, sensState);
+    if (!skipSave) saveJson(STORAGE_KEYS.sens, sensState);
     if (forceInputs) {
       Object.keys(SENS_FIELD_IDS).forEach((k) => {
         const el = document.getElementById(SENS_FIELD_IDS[k]);
@@ -8649,7 +8658,7 @@ else root.MRI_PUBG_RETENTION = RETENTION;
   renderDailyThreeCard();
   setCookMode("blind");
   renderCookStats();
-  applySensState(sensState, true);
+  applySensState(sensState, true, true);
   switchMiniTool("cook", false);
   renderMyKkanbuBar();
   renderMyRoles();

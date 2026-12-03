@@ -10,7 +10,7 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 "use strict";
 
-const SHELL_CACHE = "mri-pubg-app-shell-v5";
+const SHELL_CACHE = "mri-pubg-app-shell-v8";
 const SHELL_PREFIX = "mri-pubg-app-shell-";
 const SHELL_PAGE = "/pubg-app";
 const SHELL_ASSETS = [
