@@ -5,6 +5,7 @@
 //   · 3초 브리핑 34문항(에란겔·미라마·태이고·론도 각 7 + 공통 전술 6) · 맵/카테고리 필터 · 오답노트
 //   · 깐부 매너/브리핑 스타일 태그 + 궁합 % · 서바이버 교과서 3개 챕터(체크리스트·중간 퀴즈 해금)
 //   · 커뮤니티 말머리/신고 사유/UGC 마스킹
+//   · Phase 5: 4맵 브리핑 콜아웃 사전 72개(초성·한글·영문 부분일치 검색 · 맵/상황 태그 필터 · 즐겨찾기 · 3초 퀴즈 연결)
 //   리서치 근거와 출처 URL: docs/pubg_app_market_research_phase2.md
 //   안전선: 개인 식별 키 0개(portal/guard 금지 필드) · 유료 상담 상품명 미사용 · 외부 키 입력/매크로 0%
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1067,6 +1068,220 @@ function sanitizeUgcText(raw, maxLen) {
   return text.length > limit ? text.slice(0, limit) : text;
 }
 
+// ── 7) Phase 5: 4맵 브리핑 콜아웃 실시간 사전 & 즐겨찾기 ───────────────────────
+//   72개 용어 = 에란겔 12 · 미라마 12 · 태이고 12 · 론도 12 · 공통 교전·운영 14 · GmI 5v5 폭파 10
+//   상황 태그: position(포지션) · fight(교전) · ops(운영) · bomb(폭파)
+//   category 는 CATEGORY_LABELS 키 → "바로 3초 퀴즈로 연습하기"가 같은 카테고리 문항으로 이어진다.
+//   검색은 정규식을 만들지 않는다(사용자 입력은 indexOf 로만 비교 · 길이 상한) → ReDoS 불가.
+//   지명은 공식 맵 지명 + 한국 스쿼드에서 실제로 부르는 줄임말 위주이며, 해설은 콜 습관에 대한 코칭 문구다.
+const CALLOUT_TAGS = Object.freeze([
+  Object.freeze({ key: "all", label: "전체 상황" }),
+  Object.freeze({ key: "position", label: "포지션" }),
+  Object.freeze({ key: "fight", label: "교전" }),
+  Object.freeze({ key: "ops", label: "운영" }),
+  Object.freeze({ key: "bomb", label: "폭파" }),
+]);
+const CALLOUT_MAP_FILTERS = Object.freeze([
+  Object.freeze({ key: "all", label: "전체" }),
+  Object.freeze({ key: "erangel", label: "에란겔" }),
+  Object.freeze({ key: "miramar", label: "미라마" }),
+  Object.freeze({ key: "taego", label: "태이고" }),
+  Object.freeze({ key: "rondo", label: "론도" }),
+  Object.freeze({ key: "common", label: "공통 용어" }),
+  Object.freeze({ key: "fav", label: "★ 내 단어장" }),
+]);
+
+function callout(id, term, aliases, mapKey, tags, category, meaning, call) {
+  return Object.freeze({
+    id: id, term: term, aliases: Object.freeze(aliases.slice()), mapKey: mapKey,
+    tags: Object.freeze(tags.slice()), category: category, meaning: meaning, call: call,
+  });
+}
+
+const CALLOUT_DICTIONARY = Object.freeze([
+  // ── 에란겔 12 ──
+  callout("cd-e01", "포친키", ["Pochinki", "포칭키"], "erangel", ["position", "fight"], "window", "섬 한가운데 2층 주택 밀집 시가전 지역. 집 색 + 층 + 창문 방향으로 콜해야 포탑이 바로 붙는다.", "포친키 성당 옆 노란집 2층 동쪽 창 1명!"),
+  callout("cd-e02", "학교", ["School", "스쿨", "학교 아파트"], "erangel", ["position", "fight"], "window", "학교 본관과 남쪽 아파트 단지. 옥상·복도·계단 위치를 층수로 끊어서 콜한다.", "학교 2층 북쪽 복도 2명, 계단 내가 잠근다!"),
+  callout("cd-e03", "야스나", ["Yasnaya Polyana", "야스나야"], "erangel", ["position", "ops"], "window", "북동쪽 대도시. 건물이 많아 위치 콜은 큰 건물 기준 동서남북 상대 위치로 한다.", "야스나 남쪽 큰 아파트 옥상 1명 DMR!"),
+  callout("cd-e04", "밀타 파워", ["Mylta Power", "밀파", "발전소"], "erangel", ["position", "ops"], "rotation", "동쪽 해안 발전소. 굴뚝·고압선 철탑이 랜드마크라 방위 콜 기준점으로 좋다.", "밀파 굴뚝 기준 서쪽 철탑 아래 차량 2대!"),
+  callout("cd-e05", "군사기지", ["Military Base", "밀베", "솔노"], "erangel", ["position", "ops"], "rotation", "남쪽 섬. 들어가고 나오는 길이 다리 두 개뿐이라 자기장 운영을 미리 정해야 한다.", "자기장 북쪽이면 밀베 3분 안에 다리 건넌다!"),
+  callout("cd-e06", "다리 막기", ["Bridge camp", "다리 캠핑", "브릿지"], "erangel", ["ops", "fight"], "vehicle", "섬 다리 양 끝에서 건너오는 차량을 막는 운영. 막는 쪽은 바리케이드 차량을, 건너는 쪽은 연막을 먼저 콜한다.", "동쪽 다리 끝 차 2대 바리케이드! 연막 3개 깔고 건넌다!"),
+  callout("cd-e07", "조지폴", ["Georgopol", "조지", "컨테이너"], "erangel", ["position", "fight"], "window", "북서쪽 항구 도시. 컨테이너 단지 위·사이 콜은 크레인을 기준으로 한다.", "조지 크레인 아래 파란 컨테이너 위 1명!"),
+  callout("cd-e08", "로족", ["Rozhok", "로족 언덕"], "erangel", ["position", "ops"], "ridge", "중앙 작은 마을과 학교 사이 언덕. 학교 쪽 능선을 먼저 잡으면 사방 견제가 된다.", "로족 북쪽 능선 먼저 잡는다! 학교 쪽 포탑!"),
+  callout("cd-e09", "감옥", ["Prison", "프리즌"], "erangel", ["position"], "window", "북동쪽 감옥 건물. 감방 복도가 길어 복도 방향(동·서)을 꼭 붙인다.", "감옥 서쪽 복도 끝 1명 샷건!"),
+  callout("cd-e10", "빨간집", ["Red house", "2층 빨간집", "빨집"], "erangel", ["position", "fight"], "window", "에란겔 시골에 흔한 빨간 지붕 2층 집. 창문 기준 좌/중/우로 콜한다.", "빨간집 2층 정면 좌측 창 1명 미니!"),
+  callout("cd-e11", "노보", ["Novorepnoye", "노보렙", "노보 항구"], "erangel", ["position", "fight"], "bumper", "남동쪽 컨테이너 항구. 컨테이너 사이로 차량 엄폐 교전이 잦다.", "노보 컨테이너 사이 하얀 차 뒷범퍼 1명!"),
+  callout("cd-e12", "페리 피어", ["Ferry Pier", "페리"], "erangel", ["position", "ops"], "rotation", "남쪽 해안 부두. 보트 이동 루트로 쓰여 바다 쪽 시야 콜이 필요하다.", "페리 부두 보트 1대 동쪽으로 빠진다!"),
+  // ── 미라마 12 ──
+  callout("cd-m01", "페카도", ["Pecado", "투기장", "카지노"], "miramar", ["position", "fight"], "window", "중앙 도시. 투기장(아레나)과 카지노 고층 건물이 랜드마크.", "페카도 투기장 2층 남쪽 출구 2명!"),
+  callout("cd-m02", "로스 레오네스", ["Los Leones", "로스", "레오네스"], "miramar", ["position", "fight"], "window", "남동쪽 큰 도시. 고층 빌딩 옥상 저격이 많아 몇 층인지 꼭 콜한다.", "로스 시청 옥상 1명 SR! 길 건너지 마!"),
+  callout("cd-m03", "하시엔다", ["Hacienda del Patron", "하시", "저택"], "miramar", ["position", "fight"], "window", "북쪽 담장 저택. 담장 문 방향(정문·뒷문)으로 진입 콜을 맞춘다.", "하시엔다 정문 담장 뒤 2명! 뒷문으로 돈다!"),
+  callout("cd-m04", "엘 포조", ["El Pozo", "포조", "엘포조"], "miramar", ["position", "fight"], "window", "서쪽 도시. 경기장(투기장) 건물이 있어 실내 교전이 많다.", "엘포조 경기장 북문 1명 근접!"),
+  callout("cd-m05", "산 마르틴", ["San Martin", "산마르틴"], "miramar", ["position", "ops"], "window", "중앙 북쪽 마을. 낮은 건물이 많아 옥상 콜보다 담장·건물 색 콜이 정확하다.", "산마르틴 흰 담장 남쪽 2명!"),
+  callout("cd-m06", "몬테 누에보", ["Monte Nuevo", "몬테"], "miramar", ["position"], "ridge", "서쪽 산악 마을. 마을을 둘러싼 능선이 높아 능선 바위 콜이 핵심.", "몬테 동쪽 능선 큰 바위 1명!"),
+  callout("cd-m07", "능선 바위", ["Ridge rock", "능선", "바위"], "miramar", ["position", "fight"], "ridge", "미라마 교전의 기본 엄폐. 방위 + 능선 몇 번째 바위로 콜한다.", "210 능선 첫 바위 2명, 우측 반피!"),
+  callout("cd-m08", "캄포 밀리타르", ["Campo Militar", "캄포", "미라마 군기지"], "miramar", ["position", "ops"], "rotation", "동쪽 끝 군사 시설. 활주로가 길게 뚫려 있어 개활지 이동 콜을 먼저 한다.", "캄포 활주로 건너기 전에 연막 2개!"),
+  callout("cd-m09", "임팔라", ["Impala"], "miramar", ["position"], "window", "서남쪽 해안 도시. 해안 도로와 언덕 위 건물 높이 차이를 콜에 넣는다.", "임팔라 언덕 위 파란 건물 옥상 1명!"),
+  callout("cd-m10", "크루즈 델 바예", ["Cruz del Valle", "크루즈"], "miramar", ["position", "ops"], "rotation", "북쪽 계곡 마을. 계곡 안은 저지대라 들어가기 전에 능선 위 확인 콜.", "크루즈 들어가기 전 양쪽 능선부터 본다!"),
+  callout("cd-m11", "급수탑", ["Water tower", "물탱크"], "miramar", ["position", "fight"], "bearing", "미라마 평지에 흔한 높은 탱크. 랜드마크 겸 저격 포인트라 방위각과 같이 부른다.", "방위 135 급수탑 위 1명 SR!"),
+  callout("cd-m12", "사막 개활지", ["Open desert", "개활지", "평지 횡단"], "miramar", ["ops", "fight"], "smoke", "엄폐가 없는 긴 평지. 차량이 없으면 연막 개수·횡단 타이밍을 먼저 맞춘다.", "개활지 연막 3개! 퍼지면 동시에 뛴다!"),
+  // ── 태이고 12 ──
+  callout("cd-t01", "호산", ["Ho San", "호산시"], "taego", ["position", "fight"], "window", "태이고 남쪽 큰 도시. 아파트·상가 층수와 간판 색으로 콜한다.", "호산 상가 3층 동쪽 창 1명!"),
+  callout("cd-t02", "터미널", ["Terminal", "버스터미널"], "taego", ["position", "fight"], "window", "넓은 정류장 건물. 승강장 번호·건물 출구 방향을 붙인다.", "터미널 남쪽 출구 버스 뒤 2명!"),
+  callout("cd-t03", "월송", ["Wol Song", "월송리"], "taego", ["position"], "window", "태이고 마을 지역. 기와집·한옥 담장이 많아 담 너머 위치를 콜한다.", "월송 한옥 담장 북쪽 1명!"),
+  callout("cd-t04", "북산사", ["Buk San Sa", "절", "산사"], "taego", ["position", "ops"], "ridge", "산 위 절. 높은 곳이라 아래 논·길을 내려다보는 견제 포인트.", "북산사 위에서 논두렁 견제! 아래 차량 1대!"),
+  callout("cd-t05", "조선소", ["Shipyard", "배 공장"], "taego", ["position", "fight"], "window", "해안 대형 공장. 크레인·배 선체 위 아래로 층이 나뉜다.", "조선소 배 위 갑판 2명! 아래 창고 비었어!"),
+  callout("cd-t06", "논두렁", ["Rice paddy", "논", "논길"], "taego", ["ops", "fight"], "smoke", "태이고 평지 논. 엄폐가 낮아 엎드려도 보인다 → 연막·차량 콜을 먼저.", "논두렁 횡단 연막 2개, 3초 뒤 같이 간다!"),
+  callout("cd-t07", "컴백 BR", ["Comeback BR", "컴백", "부활 전장"], "taego", ["ops"], "knock", "태이고 고유 규칙. 조건이 맞으면 죽은 팀원이 컴백 전장에서 싸워 돌아올 수 있다. 콜은 남은 시간·합류 위치.", "컴백 BR 이기면 북쪽 비행기 경로로 합류!"),
+  callout("cd-t08", "셀프 AED", ["Self AED", "셀프 부활"], "taego", ["fight", "ops"], "knock", "기절 상태에서 혼자 일어나는 태이고 아이템. 가진 사람을 미리 콜해 둔다.", "나 셀프 AED 있어, 나 기절하면 엄호만!"),
+  callout("cd-t09", "비밀의 방", ["Secret room", "비밀방", "열쇠방"], "taego", ["ops"], "rotation", "열쇠로 여는 숨은 방. 열쇠 루팅 여부와 방 위치를 팀에 공유한다.", "열쇠 먹었어, 호산 쪽 비밀방 들렀다 간다!"),
+  callout("cd-t10", "성곽", ["Palace", "궁", "고려 궁"], "taego", ["position", "fight"], "ridge", "궁궐 담장과 성벽 지역. 성벽 위 vs 아래를 반드시 구분한다.", "성곽 위 남쪽 망루 1명! 아래 문은 비었어!"),
+  callout("cd-t11", "태이고 공항", ["Airport", "공항"], "taego", ["position", "ops"], "rotation", "넓은 활주로와 격납고. 격납고 번호·활주로 방향으로 콜한다.", "공항 2번 격납고 안 2명! 활주로 건너지 마!"),
+  callout("cd-t12", "고덕", ["Go Dok", "고덕리"], "taego", ["position"], "bumper", "태이고 마을. 골목에 차량 엄폐가 많아 앞·뒷범퍼로 콜한다.", "고덕 골목 트럭 앞범퍼 1명!"),
+  // ── 론도 12 ──
+  callout("cd-r01", "자데나 시티", ["Jadena City", "자데나", "시티"], "rondo", ["position", "fight"], "window", "론도 대도시 고층 빌딩 지역. 층수 + 빌딩 색 + 방향이 필수.", "자데나 회색 빌딩 7층 동쪽 1명 DMR!"),
+  callout("cd-r02", "경기장", ["Stadium", "스타디움"], "rondo", ["position", "fight"], "window", "론도 대형 경기장. 관중석 구역·출입구 번호로 나눠 콜한다.", "경기장 남쪽 관중석 위 2명! 3번 출입구로 붙는다!"),
+  callout("cd-r03", "네오엑스 공장", ["NEOX Factory", "네오엑스", "공장"], "rondo", ["position", "fight"], "window", "대형 공장 단지. 실내 2층 철제 통로가 있어 층 구분 콜이 중요.", "공장 2층 철제 통로 1명! 1층 기계 뒤 1명!"),
+  callout("cd-r04", "린장", ["Rin Jiang", "린지앙"], "rondo", ["position"], "window", "강을 끼고 있는 마을. 강 건너편/이쪽편을 꼭 붙인다.", "린장 강 건너편 2층 1명!"),
+  callout("cd-r05", "틴롱 가든", ["Tin Long Garden", "틴롱", "정원"], "rondo", ["position"], "smoke", "정원·연못 지역. 낮은 엄폐가 많아 이동할 때 연막 콜이 잦다.", "틴롱 연못 건너면서 연막 1개만!"),
+  callout("cd-r06", "메이란", ["Mey Ran", "메이랑"], "rondo", ["position"], "window", "론도 마을. 좁은 골목이 많아 골목 입구 방향으로 콜한다.", "메이란 북쪽 골목 입구 1명 근접!"),
+  callout("cd-r07", "고층 옥상", ["Rooftop", "옥상", "루프"], "rondo", ["position", "fight"], "window", "론도는 높이 차가 큰 맵. 옥상 위 적은 몇 층 건물인지부터 콜.", "앞 12층 건물 옥상 2명! 길 건너지 마!"),
+  callout("cd-r08", "고가도로", ["Overpass", "고가", "육교"], "rondo", ["position", "ops"], "vehicle", "도로 위 다리. 위/아래 구분이 핵심이고 차량 이동 매복 포인트.", "고가 위 차 1대 서쪽으로! 아래 기둥 뒤 숨는다!"),
+  callout("cd-r09", "대나무 숲", ["Bamboo", "대숲"], "rondo", ["position", "fight"], "ridge", "시야가 짧은 숲 지대. 총구 섬광·발소리 방향으로 콜한다.", "대숲 남쪽 50m 발소리 2명!"),
+  callout("cd-r10", "강변 다리", ["River bridge", "강다리"], "rondo", ["ops", "fight"], "vehicle", "강을 건너는 다리. 자기장 반대편이면 다리 끝 매복을 먼저 확인.", "다리 끝 차 매복 있어, 수영으로 돈다!"),
+  callout("cd-r11", "돌파 집", ["Push house", "앞집", "돌파"], "rondo", ["fight", "ops"], "killfeed", "후반에 집 한 채를 뺏어야 할 때. 킬로그 역산으로 잔여 인원을 먼저 콜한다.", "생존수 역산 앞집 최대 2명! 총소리 맞춰 돌파!"),
+  callout("cd-r12", "론도 언덕길", ["Hill road", "언덕길"], "rondo", ["position", "ops"], "ridge", "도시 외곽 경사 도로. 위쪽을 먼저 잡는 팀이 유리하다.", "언덕길 위쪽 먼저 잡아! 아래는 차로 막는다!"),
+  // ── 공통 교전 · 운영 14 ──
+  callout("cd-c01", "포탑", ["Turret", "고정 사수", "견제 담당"], "common", ["fight", "position"], "comms", "한 자리에서 각을 잡고 견제·엄호만 맡는 역할. 움직이는 사람이 포탑에게 볼 곳을 콜해 준다.", "포탑은 북쪽 능선만 봐, 나 좌측으로 돈다!"),
+  callout("cd-c02", "2층 꺾각", ["Corner angle", "꺾각", "꺾인 각"], "common", ["fight", "position"], "window", "2층 계단·문틀처럼 꺾인 곳에서 한쪽만 보이게 잡는 각. 들어오는 쪽이 불리하다.", "2층 계단 꺾각 1명 대기! 섬광 먼저 넣는다!"),
+  callout("cd-c03", "빼꼼", ["Peek", "피킹", "빼꼼샷"], "common", ["fight"], "ridge", "엄폐물 옆으로 잠깐 나와 쏘고 들어가는 것. 같은 각 재피킹은 금지.", "같은 각 빼꼼 금지! 반대쪽으로 바꿔서 본다!"),
+  callout("cd-c04", "연막 브리지", ["Smoke bridge", "연막 다리", "연막 길"], "common", ["fight", "ops"], "smoke", "연막을 여러 개 이어 던져 개활지에 길을 만드는 것. 개수·방향·출발 신호를 같이 콜.", "연막 브리지 3개 남쪽으로! 다 퍼지면 ‘고’!"),
+  callout("cd-c05", "핑 콜", ["Ping", "방향 콜", "방위 콜"], "common", ["fight", "position"], "bearing", "‘저기’ 대신 나침반 숫자로 말하는 콜. 숫자 + 지형 + 인원 순서.", "방위 245 큰 나무 2명!"),
+  callout("cd-c06", "리로드 캔슬 콜", ["Reload cancel", "장전 캔슬", "리캔"], "common", ["fight"], "comms", "장전 중에 적이 나오면 장전을 끊고 보조무기로 바꿨다고 알리는 콜. 팀이 화력 공백을 메운다.", "리캔! 권총 들었어, 앞에 한 명 같이 쏴줘!"),
+  callout("cd-c07", "스플릿 콜", ["Split", "갈라 치기", "양각"], "common", ["fight", "ops"], "rotation", "팀을 둘로 나눠 두 방향에서 동시에 압박하는 오더. 누가 어느 쪽인지 이름으로 나눈다.", "스플릿! 나랑 민기 좌측, 둘은 우측 3초 뒤 동시에!"),
+  callout("cd-c08", "기절 · 확킬", ["Knock", "기절", "확킬", "컨펌"], "common", ["fight"], "knock", "적을 쓰러뜨림(기절)과 완전히 처치(확킬)를 구분해서 콜해야 소생 타이밍을 노릴 수 있다.", "1명 기절! 확킬 아직, 소생 각 잠가!"),
+  callout("cd-c09", "노힐 푸시", ["No-heal push", "노힐"], "common", ["fight"], "grenade", "회복을 미루고 바로 거리 좁히기. 기절 직후 소생하는 적에게 가장 강하다.", "노힐로 붙는다! 수류탄 2개 소생 바위에!"),
+  callout("cd-c10", "쿠킹", ["Cooking", "쿠킹 수류탄"], "common", ["fight"], "grenade", "수류탄 핀을 뽑고 잠깐 쥐었다 던져 피할 시간을 줄이는 것.", "쿠킹 2초 넣고 창문으로 던진다!"),
+  callout("cd-c11", "반피 · 딸피", ["Half HP", "반피", "딸피", "개피"], "common", ["fight"], "comms", "적 체력 상태 콜. ‘많이 깠어’ 대신 반피·딸피처럼 짧게.", "앞 바위 1명 딸피! 마무리 간다!"),
+  callout("cd-c12", "자기장 끝각", ["Edge play", "엣지", "끝각"], "common", ["ops"], "circle", "자기장 끝선을 따라 들어오는 운영. 뒤가 비어 있어 안쪽 팀만 보면 된다.", "자기장 끝각 타고 북쪽으로! 뒤 신경 쓰지 마!"),
+  callout("cd-c13", "점서클", ["Hard shift", "하드시프트", "점자기장"], "common", ["ops"], "circle", "다음 자기장이 크게 한쪽으로 쏠리는 상황. 고지대를 쥐었으면 킬 욕심보다 버티기.", "점서클 우리 쪽! 내려가지 말고 연막만 빼!"),
+  callout("cd-c14", "서드파티", ["Third party", "3자 개입", "어부지리"], "common", ["ops", "fight"], "killfeed", "두 팀이 싸울 때 제3의 팀이 끼어드는 것. 교전 직후(회복·장전 중)가 진입 타이밍.", "북쪽 두 팀 교전 중! 끝나면 바로 서드파티!"),
+  // ── GmI 5v5 폭파 랭크전 10 ──
+  callout("cd-b01", "A 사이트", ["A site", "에이", "A 설치"], "common", ["bomb", "position"], "comms", "폭탄을 설치할 수 있는 첫 번째 구역. 사이트 안 위치(박스·입구)까지 붙인다.", "A 사이트 박스 뒤 2명!"),
+  callout("cd-b02", "B 사이트", ["B site", "비", "B 설치"], "common", ["bomb", "position"], "comms", "두 번째 설치 구역. 공격팀 몰림을 보면 즉시 로테이션 콜.", "B 메인 3명 몰렸어! A 둘 남고 B로 로테!"),
+  callout("cd-b03", "설치 · 플랜트", ["Plant", "설치", "폭탄 설치"], "common", ["bomb", "fight"], "smoke", "공격팀이 폭탄을 놓는 순간. 연막으로 설치 각을 가리고 남은 시간을 콜한다.", "A 연막 2개 깔고 설치 간다! 커버해!"),
+  callout("cd-b04", "해체 · 디퓨즈", ["Defuse", "해체", "디퓨즈"], "common", ["bomb", "fight"], "smoke", "수비팀이 폭탄을 해체하는 것. 해체 중엔 움직일 수 없으니 연막·견제 담당을 나눈다.", "해체 들어간다! 연막 하나, 둘은 입구 봐!"),
+  callout("cd-b05", "리테이크", ["Retake", "재탈환"], "common", ["bomb", "ops"], "rotation", "설치된 사이트를 수비팀이 다시 뺏는 것. 인원을 모아 동시에 들어간다.", "3명 모이면 B 리테이크, 셋 셀게!"),
+  callout("cd-b06", "미드 장악", ["Mid control", "미드", "중앙"], "common", ["bomb", "position"], "rotation", "두 사이트 사이 중앙 통로를 쥐는 것. 미드를 잡으면 로테이션이 빨라진다.", "미드 먼저 먹는다! 연막 하나 미드 입구!"),
+  callout("cd-b07", "세이브 라운드", ["Save", "세이브", "에코"], "common", ["bomb", "ops"], "comms", "이길 확률이 낮은 라운드에서 총·장비를 아끼는 선택. 전원 동의를 짧게 받는다.", "이번 판 세이브! 무리하지 말고 장비 살려!"),
+  callout("cd-b08", "페이크", ["Fake", "페이크 설치", "속임수"], "common", ["bomb", "ops"], "smoke", "한 사이트에 소리·연막만 내고 실제로는 반대 사이트로 가는 작전.", "A 연막 페이크 2개 던지고 전원 B로!"),
+  callout("cd-b09", "클러치", ["Clutch", "1대다"], "common", ["bomb", "fight"], "comms", "혼자 남아 여러 명을 상대하는 상황. 나머지는 조용히 정보만 짧게 준다.", "클러치 상황! 다들 조용, 정보만 한 줄씩!"),
+  callout("cd-b10", "엔트리", ["Entry", "진입", "선진입"], "common", ["bomb", "fight"], "grenade", "사이트에 가장 먼저 들어가는 역할. 섬광·수류탄 신호와 진입 순서를 같이 콜.", "섬광 터지면 내가 엔트리, 2번 바로 따라와!"),
+]);
+
+const CALLOUT_QUERY_MAX = 40;
+const FAVORITES_MAX = 200;
+const CHOSEONG = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+
+// 한글 음절 → 초성 문자열(그 밖의 글자는 그대로 · 소문자)
+function choseongOf(raw) {
+  const s = String(raw == null ? "" : raw);
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    if (code >= 0xAC00 && code <= 0xD7A3) out += CHOSEONG.charAt(Math.floor((code - 0xAC00) / 588));
+    else out += s.charAt(i).toLowerCase();
+  }
+  return out;
+}
+
+function compactText(raw) {
+  return String(raw == null ? "" : raw).toLowerCase().replace(/\s+/g, "");
+}
+
+function isChoseongOnly(q) {
+  if (!q) return false;
+  for (let i = 0; i < q.length; i++) if (CHOSEONG.indexOf(q.charAt(i)) < 0) return false;
+  return true;
+}
+
+function normalizeCalloutQuery(raw) {
+  return compactText(String(raw == null ? "" : raw).slice(0, CALLOUT_QUERY_MAX));
+}
+
+// 한 용어가 검색어와 얼마나 맞는지(0 = 안 맞음 · 클수록 위) — 정규식 미사용
+function calloutMatchScore(entry, rawQuery) {
+  const q = normalizeCalloutQuery(rawQuery);
+  if (!q) return 1;
+  const term = compactText(entry.term);
+  const names = [term].concat(entry.aliases.map(compactText));
+  if (isChoseongOnly(q)) {
+    const cs = names.map(choseongOf);
+    if (cs[0].indexOf(q) === 0) return 90;
+    if (cs[0].indexOf(q) >= 0) return 80;
+    if (cs.some(function (c) { return c.indexOf(q) >= 0; })) return 60;
+    return 0;
+  }
+  if (term === q) return 100;
+  if (term.indexOf(q) === 0) return 95;
+  if (term.indexOf(q) >= 0) return 85;
+  if (names.some(function (n) { return n.indexOf(q) >= 0; })) return 70;
+  if (compactText(entry.meaning).indexOf(q) >= 0 || compactText(entry.call).indexOf(q) >= 0) return 40;
+  return 0;
+}
+
+// opts: { query, map: all|erangel|…|common|fav, tag: all|position|fight|ops|bomb, favorites: [id] }
+function searchCallouts(list, opts) {
+  const o = opts || {};
+  const map = String(o.map || "all").toLowerCase();
+  const tag = String(o.tag || "all").toLowerCase();
+  const fav = new Set((Array.isArray(o.favorites) ? o.favorites : []).map(String));
+  const scored = [];
+  list.forEach(function (entry, idx) {
+    if (map === "fav") { if (!fav.has(entry.id)) return; }
+    else if (map !== "all" && entry.mapKey !== map) return;
+    if (tag !== "all" && entry.tags.indexOf(tag) < 0) return;
+    const score = calloutMatchScore(entry, o.query);
+    if (score > 0) scored.push({ entry: entry, score: score, idx: idx });
+  });
+  scored.sort(function (a, b) { return b.score - a.score || a.idx - b.idx; });
+  return scored.map(function (s) { return s.entry; });
+}
+
+// 즐겨찾기(내 단어장): 아는 id 만 · 중복 없이 · 상한 200
+function normalizeFavorites(raw, list) {
+  const known = new Set((list || CALLOUT_DICTIONARY).map(function (c) { return c.id; }));
+  const out = [];
+  (Array.isArray(raw) ? raw : []).forEach(function (id) {
+    const k = String(id);
+    if (known.has(k) && out.indexOf(k) < 0 && out.length < FAVORITES_MAX) out.push(k);
+  });
+  return out;
+}
+
+function toggleFavorite(favorites, id, list) {
+  const cur = normalizeFavorites(favorites, list);
+  const k = String(id || "");
+  const at = cur.indexOf(k);
+  if (at >= 0) { cur.splice(at, 1); return cur; }
+  return normalizeFavorites(cur.concat([k]), list);
+}
+
+// "바로 3초 퀴즈로 연습하기": 같은 카테고리+같은 맵 → 같은 카테고리 → (모자라면) 같은 맵 → 전체 순으로 최대 n문항(결정적)
+function practiceQuizIds(entry, questions, n) {
+  const max = Math.max(1, Math.min(10, Number(n) || 5));
+  const out = [];
+  const add = function (pred) {
+    questions.forEach(function (q) { if (out.length < max && out.indexOf(q.id) < 0 && pred(q)) out.push(q.id); });
+  };
+  if (!entry) return out;
+  add(function (q) { return q.category === entry.category && q.mapKey === entry.mapKey; });
+  add(function (q) { return q.category === entry.category; });
+  if (out.length < 3) add(function (q) { return q.mapKey === entry.mapKey; });
+  if (out.length < 3) add(function () { return true; });
+  return out;
+}
+
 const BANK = {
   BRIEFING_QUESTIONS: BRIEFING_QUESTIONS,
   MAP_FILTERS: MAP_FILTERS,
@@ -1085,6 +1300,16 @@ const BANK = {
   COMMUNITY_REPORT_REASONS: COMMUNITY_REPORT_REASONS,
   COMMUNITY_LIMITS: COMMUNITY_LIMITS,
   sanitizeUgcText: sanitizeUgcText,
+  CALLOUT_TAGS: CALLOUT_TAGS,
+  CALLOUT_MAP_FILTERS: CALLOUT_MAP_FILTERS,
+  CALLOUT_DICTIONARY: CALLOUT_DICTIONARY,
+  CALLOUT_QUERY_MAX: CALLOUT_QUERY_MAX,
+  choseongOf: choseongOf,
+  calloutMatchScore: calloutMatchScore,
+  searchCallouts: searchCallouts,
+  normalizeFavorites: normalizeFavorites,
+  toggleFavorite: toggleFavorite,
+  practiceQuizIds: practiceQuizIds,
 };
 
 if (typeof module === "object" && module.exports) module.exports = BANK;
