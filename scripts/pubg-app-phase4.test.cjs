@@ -362,10 +362,10 @@ test("오프라인 서비스워커 — /api 와 다른 출처는 절대 가로�
 test("화면 XSS 점검 — innerHTML 에는 정적 문자열 · 숫자 · 이스케이프된 값 · 정본 SVG 생성기 결과만 들어간다", () => {
   const main = HTML.slice(HTML.lastIndexOf("<script>"));
   const SAFE_INTERP = /^(displayIdx \+ 1|i \+ 1|streakState\.(current|best)|acc|row\.pct)$/;
-  const lines = main.split("\n").filter((l) => /\.innerHTML\s*=/.test(l));
+  const lines = main.split(/\r?\n/).filter((l) => /\.innerHTML\s*=/.test(l));
   assert.ok(lines.length >= 10);
   for (const l of lines) {
-    const rhs = l.slice(l.indexOf("innerHTML") + 9).replace(/^\s*=\s*/, "");
+    const rhs = l.slice(l.indexOf("innerHTML") + 9).replace(/^\s*=\s*/, "").trim();
     if (rhs === "`") continue; // 여러 줄 템플릿은 아래에서 따로 본다
     const ok = rhs === '"";'
       || /^(VIS|RET)\.[a-zA-Z]+\(/.test(rhs)
