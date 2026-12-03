@@ -19,7 +19,7 @@ const require = createRequire(import.meta.url);
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const express = require(path.join(ROOT, "node_modules", "express"));
-const { mountPubgApp } = require(path.join(ROOT, "pubg-app.cjs"));
+const { mountPubgApp, mountPubgAppScenes } = require(path.join(ROOT, "pubg-app.cjs"));
 
 const shotsIdx = process.argv.indexOf("--shots");
 const SHOTS = shotsIdx > 0 ? process.argv[shotsIdx + 1] : null;
@@ -38,6 +38,7 @@ function startServer() {
   app.get("/pubg-app", (req, res) => res.type("html").send(html));
   app.get("/pubg-app.webmanifest", (req, res) => res.type("application/manifest+json").send(fs.readFileSync(path.join(ROOT, "pubg-app.webmanifest"), "utf8")));
   app.get("/sw-pubg-app.js", (req, res) => { res.setHeader("Cache-Control", "no-cache"); res.type("application/javascript").send(fs.readFileSync(path.join(ROOT, "sw-pubg-app.js"), "utf8")); });
+  mountPubgAppScenes(app, { dir: path.join(ROOT, "pubg-app-scenes") });
   app.use("/img", express.static(path.join(ROOT, "img")));
   app.get("/favicon-32.png", (req, res) => res.sendFile(path.join(ROOT, "favicon-32.png")));
   return new Promise((resolve) => {
@@ -87,7 +88,15 @@ async function runViewport(browser, base, vp) {
 
   await page.goto(`${base}/pubg-app`, { waitUntil: "networkidle" });
 
-  await step("브리핑 문항 전술 미니맵 렌더", async () => {
+  await step("Phase 9 실사·무음 영상 · 3D 전술 스테이지 · 접이식 미니맵 렌더", async () => {
+    await page.waitForFunction(() => {
+      const v = document.getElementById("q-scene-video");
+      const img = document.getElementById("q-scene-img");
+      if (v && !v.hidden) return v.readyState >= 2 && v.muted === true;
+      return Boolean(img && img.complete && img.naturalWidth >= 900);
+    });
+    assert.equal(await page.locator("#q-scene-viewport.is-3d").count(), 0, "풀이 전에는 평면 실전 화면");
+    await page.click("#q-minimap-toggle");
     const svg = page.locator("#q-minimap svg.mm-svg");
     await svg.waitFor({ state: "visible" });
     const map = await svg.getAttribute("data-map");
@@ -95,9 +104,10 @@ async function runViewport(browser, base, vp) {
     assert.ok((await page.locator("#q-minimap-scene").textContent()).includes("전술 미니맵"));
     const box = await svg.boundingBox();
     assert.ok(box.width > 200 && box.height > 100, "미니맵이 충분히 크다");
+    await page.click("#q-minimap-toggle");
   });
 
-  await step("오답 → 오답노트 지도 카드 · 통계 서버 기록", async () => {
+  await step("오답 → 3D 전술 해설 자동 전개 · 오답노트 지도 카드 · 통계 서버 기록", async () => {
     const statsReq = page.waitForResponse((r) => r.url().endsWith("/api/pubg-app/stats") && r.request().method() === "POST");
     const correctText = await page.evaluate(() => {
       const q = window.MRI_PUBG_BANK.BRIEFING_QUESTIONS.find((x) => x.prompt === document.getElementById("q-prompt").textContent);
@@ -112,6 +122,8 @@ async function runViewport(browser, base, vp) {
     const res = await statsReq;
     assert.equal(res.status(), 200);
     assert.equal((await res.json()).isCorrect, false);
+    await page.locator("#q-scene-viewport.is-3d").waitFor({ state: "visible" });
+    assert.ok(await page.locator("#q-t3d-callouts .t3d-callout").count() >= 2, "3D 플로팅 콜아웃 라벨 표시");
     await page.locator("#wrong-map-card").waitFor({ state: "visible" });
     assert.ok(await page.locator("#wrong-map-list .wrong-item svg.mm-svg").count() >= 1);
   });
@@ -380,7 +392,7 @@ async function runViewport(browser, base, vp) {
 }
 
 const { server, base } = await startServer();
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {});
 let failed = false;
 try {
   for (const vp of VIEWPORTS) {

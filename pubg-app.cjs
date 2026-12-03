@@ -12,6 +12,8 @@
 //   · 환경변수 0개(로컬/CI 스모크)에서도 안전하게 기동·응답 (DB 미연결 시 시드/순수 계산 모드)
 //     커뮤니티 파일 영속화는 deps.communityFile 또는 env PUBG_APP_COMMUNITY_FILE 이 있을 때만 켠다
 // ═══════════════════════════════════════════════════════════════════════════════
+const fs = require("node:fs");
+const nodePath = require("node:path");
 const {
   guarded,
   BRIEFING_SEED_QUESTIONS,
@@ -48,6 +50,10 @@ function sanitizeQuestionForClient(q) {
     category: q.category,
     categoryLabel: BANK.CATEGORY_LABELS[q.category] || q.category,
     svgPreset: q.svgPreset,
+    sceneImg: q.sceneImg || "",
+    sceneVideo: q.sceneVideo || "",
+    sceneAlt: q.sceneAlt || "",
+    tactical3d: q.tactical3d || null,
     badLabel: q.badLabel,
     badQuote: q.badQuote,
     prompt: q.prompt,
@@ -522,8 +528,68 @@ function mountPubgApp(app, deps = {}) {
   }));
 }
 
+// Phase 9: 실사 배그 장면 WebP · 무음 루프 영상 MP4 정적 서빙 (/pubg-app-scenes/*.webp|*.mp4)
+//   기동 시 화이트리스트 파일만 메모리 Map 에 적재 → 요청 경로로 파일시스템에 접근하지 않는다(경로 조작 0%).
+//   MP4 는 모바일 Safari/Chrome 호환을 위해 HTTP Range (206 Partial Content) 를 지원한다.
+const SCENE_FILE_RE = /^[a-z0-9_-]{1,64}\.(webp|mp4)$/;
+const RANGE_RE = /^bytes=(\d+)-(\d*)$/;
+
+function loadPubgAppScenes(dir = nodePath.join(__dirname, "pubg-app-scenes")) {
+  const map = new Map();
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch { return map; }
+  for (const name of names) {
+    if (!SCENE_FILE_RE.test(name)) continue;
+    try {
+      const buf = fs.readFileSync(nodePath.join(dir, name));
+      if (buf.length > 0) map.set(name, buf);
+    } catch { /* unreadable file skipped */ }
+  }
+  return map;
+}
+
+function mountPubgAppScenes(app, deps = {}) {
+  const limitFn = typeof deps.limit === "function" ? deps.limit : () => (req, res, next) => next();
+  const sceneLimit = limitFn("pubg_app_scene", 240, 60_000);
+  const scenes = loadPubgAppScenes(deps.dir);
+  app.get("/pubg-app-scenes/:sceneFile", sceneLimit, (req, res) => {
+    const key = String(req.params.sceneFile || "");
+    if (!SCENE_FILE_RE.test(key) || !scenes.has(key)) {
+      return res.status(404).type("text/plain").send("scene_not_found");
+    }
+    const buf = scenes.get(key);
+    const isMp4 = key.endsWith(".mp4");
+    const mime = isMp4 ? "video/mp4" : "image/webp";
+    res.setHeader("Cache-Control", "public, max-age=604800");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Accept-Ranges", "bytes");
+    if (isMp4 && typeof req.headers.range === "string") {
+      const m = RANGE_RE.exec(req.headers.range.trim());
+      if (m) {
+        const total = buf.length;
+        const start = Number(m[1]);
+        const end = m[2] ? Math.min(Number(m[2]), total - 1) : total - 1;
+        if (!Number.isInteger(start) || !Number.isInteger(end) || start >= total || start > end) {
+          res.setHeader("Content-Range", `bytes */${total}`);
+          return res.status(416).end();
+        }
+        const chunk = buf.subarray(start, end + 1);
+        res.status(206);
+        res.setHeader("Content-Range", `bytes ${start}-${end}/${total}`);
+        res.setHeader("Content-Length", String(chunk.length));
+        return res.type(mime).send(chunk);
+      }
+    }
+    res.setHeader("Content-Length", String(buf.length));
+    return res.type(mime).send(buf);
+  });
+  return scenes;
+}
+
 module.exports = {
   mountPubgApp,
+  mountPubgAppScenes,
+  loadPubgAppScenes,
   sanitizeQuestionForClient,
   sanitizeKkanbuForFeed,
   sanitizeChapterForClient,

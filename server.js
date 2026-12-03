@@ -8988,6 +8988,8 @@ require("./clan-verify.cjs").mountClanVerify(app, {
     res.setHeader("Cache-Control", "no-cache");
     res.type("application/javascript").send(pubgAppSw);
   });
+  // Phase 9 실사 배그 장면 정적 서빙(/pubg-app-scenes/*.webp · Cache-Control 포함 · 메모리 화이트리스트)
+  require("./pubg-app.cjs").mountPubgAppScenes(app, { limit });
 }
 
 // ── 트레이너 앱 「수업 기록하기(예약 없이)」·「판수 조정 요청」(계약 §9.9 · §9.10 · 오너 최우선 2026-09-30) ──
