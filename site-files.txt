@@ -26,6 +26,7 @@ graphics-guide.html
 sound-guide.html
 trainer-apply.html
 trainer-recruit.html
+pubg-app.html
 
 # ── 운영 화면(로그인 · 키로 막힌 화면 · _headers 가 검색 제외) ──
 staff-panel.html
@@ -85,6 +86,7 @@ img/hero/target-after.jpg
 img/hero/intro-poster.jpg
 site.webmanifest
 panel.webmanifest
+pubg-app.webmanifest
 
 # ── 검색 ──
 sitemap.xml
