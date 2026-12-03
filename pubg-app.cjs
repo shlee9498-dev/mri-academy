@@ -66,6 +66,9 @@ function sanitizeKkanbuForFeed(item) {
     styleTag: item.styleTag,
     playTime: item.playTime,
     micOn: item.micOn,
+    partyMode: item.partyMode || "squad",
+    squadFill: item.squadFill || "2/4",
+    needRoles: [...(item.needRoles || [])],
     mannerTags: [...(item.mannerTags || [])],
     awayStatus: item.awayStatus,
     intro: item.intro,
@@ -73,6 +76,10 @@ function sanitizeKkanbuForFeed(item) {
     voiceServerLabel: item.voiceServerLabel,
     compatibilityPct: item.compatibilityPct,
     matchReasons: [...(item.matchReasons || [])],
+    chemistryLine: item.chemistryLine || "",
+    chemistrySummary: item.chemistrySummary || "",
+    chemistryTier: item.chemistryTier || "",
+    recruitCopy: item.recruitCopy || "",
     isLive: item.isLive === true,
     ignVisible: false,
   };
@@ -131,11 +138,25 @@ function mountPubgApp(app, deps = {}) {
   // Phase 3 영속 계층: Supabase 가 주입되면 pubg_app_* 테이블, 아니면 같은 community 메모리 저장소를 쓴다
   const live = deps.liveStore || createPubgAppLiveStore({ rest: null, community });
 
-  // 1) 브리핑 퀴즈 문항 조회 (정답키 분리 · 4대 맵 + 공통 전술 필터 · 카테고리 필터 · 오답노트 ids)
+  // 1) 브리핑 퀴즈 문항 조회 (정답키 분리 · 4대 맵 + 공통 전술 필터 · 카테고리 필터 · 오답노트 ids · Phase 6 오늘의 3문제 daily3)
   app.get("/api/pubg-app/questions", readLimit, (req, res) => {
     const mode = String(req.query.mode || "daily").toLowerCase();
     const mapFilter = String(req.query.map || "all").toLowerCase();
     const category = String(req.query.category || "all").toLowerCase();
+    if (mode === "daily3") {
+      const rawDate = String(req.query.date || "").trim();
+      const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : BANK.kstDateKey(Date.now());
+      const picked = BANK.pickDailyThreeQuestions(BRIEFING_SEED_QUESTIONS, dateKey);
+      return res.json(guarded({
+        ok: true,
+        mode: "daily3",
+        dateKey,
+        map: "all",
+        totalPool: BRIEFING_SEED_QUESTIONS.length,
+        filteredPool: picked.length,
+        items: picked.map(sanitizeQuestionForClient),
+      }));
+    }
     if (!MAP_KEYS.includes(mapFilter)) {
       return res.status(400).json(guarded({ ok: false, error: "invalid_map" }));
     }
@@ -212,7 +233,7 @@ function mountPubgApp(app, deps = {}) {
     return res.json(guarded({ ok: true, result: evaluation }));
   });
 
-  // 4) 프라이버시 깐부 매칭 피드 (수락 전 인게임 ID 100% 비공개 · 매너 태그 궁합 · 자리비움 숨김 옵션)
+  // 4) 프라이버시 깐부 매칭 피드 (수락 전 인게임 ID 100% 비공개 · 스쿼드/포지션/매너 태그 궁합 · 자리비움 숨김 옵션)
   app.get("/api/pubg-app/kkanbu", readLimit, asyncRoute(async (req, res) => {
     const minTier = Math.max(0, Math.min(7, Number(req.query.minTier || 0) || 0));
     const axisFilter = String(req.query.axis || "all").trim();
@@ -222,16 +243,21 @@ function mountPubgApp(app, deps = {}) {
     const myBgti = String(req.query.myBgti || "CABR").toUpperCase().replace(/[^CFASBIRK]/g, "").slice(0, 4) || "CABR";
     const myTags = normalizeMannerTags(String(req.query.tags || ""));
     const requireTags = normalizeMannerTags(String(req.query.require || ""));
+    const partyMode = BANK.normalizePartyMode(req.query.partyMode, "all");
+    const needRole = String(req.query.role || "all").trim().toLowerCase();
     const blockedRaw = String(req.query.blocked || "").trim();
     const blockedIds = blockedRaw ? blockedRaw.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 50) : [];
 
     const livePublic = await live.listPublicKkanbu({ viewerKey: viewerKeyFrom(req) });
     const pool = [...(livePublic.ok ? livePublic.items : []), ...KKANBU_SEEDS];
     const filtered = filterKkanbuList(pool, {
-      minTier, axisFilter, micOnly, blockedIds, myBgti, myTags, myMicOn, requireTags, hideAway,
+      minTier, axisFilter, micOnly, blockedIds, myBgti, myTags, myMicOn, requireTags, hideAway, partyMode, needRole,
     });
     return res.json(guarded({
       ok: true,
+      defaultPartyMode: BANK.DEFAULT_KKANBU_PARTY_MODE,
+      squadModes: BANK.SQUAD_MODES.map((m) => ({ key: m.key, label: m.label, size: m.size })),
+      squadRoles: BANK.SQUAD_ROLES.map((r) => ({ key: r.key, label: r.label })),
       mannerTags: BANK.MANNER_TAGS.map((t) => ({ key: t.key, label: t.label })),
       liveCount: livePublic.ok ? livePublic.items.length : 0,
       storage: livePublic.storage,

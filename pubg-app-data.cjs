@@ -360,7 +360,7 @@ function evaluateConceptAndBgti(answers) {
   };
 }
 
-// ── 4) 프라이버시 깐부 매칭 시드 (금지 필드 0개 · 수락 전 인게임 ID 마스킹) ──
+// ── 4) 프라이버시 깐부 매칭 시드 (금지 필드 0개 · 수락 전 인게임 ID 마스킹 · Phase 6 스쿼드 중심) ──
 const KKANBU_SEEDS = Object.freeze([
   {
     id: "kk-01",
@@ -372,10 +372,13 @@ const KKANBU_SEEDS = Object.freeze([
     styleTag: "포탑·연막 서폿",
     playTime: "평일 밤 21~01시",
     micOn: true,
+    partyMode: "squad",
+    squadFill: "2/4",
+    needRoles: ["igl", "entry"],
     mannerTags: ["brief3s","mic_required","backup_smoke"],
     awayStatus: "online",
     intro: "오더 주시면 뒤에서 DMR 백업이랑 연막길 3단으로 깔아드려요. 3초 콜 지향합니다.",
-    voiceRoomLabel: "🎧 깐부-#A8F2 (2인 전용 임시방)",
+    voiceRoomLabel: "🎧 깐부-#A8F2 (4인 스쿼드 임시방)",
     voiceServerLabel: "MRI 깐부 라운지 전용 서버",
     revealedIgnMask: "Steam · Kkanbu_Turret04",
   },
@@ -389,6 +392,9 @@ const KKANBU_SEEDS = Object.freeze([
     styleTag: "메인 오더·1선",
     playTime: "매일 밤 22~02시",
     micOn: true,
+    partyMode: "squad",
+    squadFill: "2/4",
+    needRoles: ["turret", "support"],
     mannerTags: ["order_pref","brief3s","mental_clean"],
     awayStatus: "online",
     intro: "차량 보존하면서 점서클 먼저 먹는 운영 좋아합니다. 화 안 내고 깔끔하게 브리핑해요.",
@@ -406,6 +412,9 @@ const KKANBU_SEEDS = Object.freeze([
     styleTag: "1선 엔트리·투척",
     playTime: "주말 오후·밤",
     micOn: true,
+    partyMode: "duo",
+    squadFill: "1/2",
+    needRoles: ["igl"],
     mannerTags: ["brief3s","mic_required"],
     awayStatus: "afk_smoke",
     intro: "잠깐 담배 타임 중(🚬 자리비움) — 10분 뒤 복귀! 복귀 후 경쟁전 듀오/스쿼드 바로 돌려요.",
@@ -423,6 +432,9 @@ const KKANBU_SEEDS = Object.freeze([
     styleTag: "서클 선점 오더",
     playTime: "평일 저녁 20~23시",
     micOn: true,
+    partyMode: "squad",
+    squadFill: "3/4",
+    needRoles: ["entry"],
     mannerTags: ["order_pref","mental_clean"],
     awayStatus: "online",
     intro: "킬 욕심보다 치킨 운영 위주! 민기님 3초 브리핑 연습하면서 같이 티어 올릴 깐부 구해요.",
@@ -440,6 +452,9 @@ const KKANBU_SEEDS = Object.freeze([
     styleTag: "교전 주도·여포",
     playTime: "심야 23~03시",
     micOn: true,
+    partyMode: "duo",
+    squadFill: "1/2",
+    needRoles: ["turret"],
     mannerTags: ["mic_required"],
     awayStatus: "in_game",
     intro: "총소리 나면 같이 붙어서 시원하게 교전할 깐부! 존버보다 합 맞춘 트럭 판 선호해요.",
@@ -457,6 +472,9 @@ const KKANBU_SEEDS = Object.freeze([
     styleTag: "백업·브리핑 집중",
     playTime: "평일 밤 21~24시",
     micOn: false,
+    partyMode: "duo",
+    squadFill: "1/2",
+    needRoles: ["igl", "entry"],
     mannerTags: ["backup_smoke","mental_clean"],
     awayStatus: "online",
     intro: "지금은 듣코(핑+채팅) 위주지만 연막·포탑 백업 성실하게 맞춰요. 매너 게임 지향!",
@@ -474,10 +492,13 @@ const KKANBU_SEEDS = Object.freeze([
     styleTag: "1선 진입·오더 수행",
     playTime: "평일 밤 22~01시",
     micOn: true,
+    partyMode: "squad",
+    squadFill: "2/4",
+    needRoles: ["igl", "turret"],
     mannerTags: ["brief3s", "mental_clean"],
     awayStatus: "online",
     intro: "오더 콜 들으면 바로 1선 들어가요. 방위 숫자로 말해 주시면 제일 편합니다.",
-    voiceRoomLabel: "🎧 깐부-#F118 (2인 전용 임시방)",
+    voiceRoomLabel: "🎧 깐부-#F118 (4인 스쿼드 임시방)",
     voiceServerLabel: "MRI 깐부 라운지 전용 서버",
     revealedIgnMask: "Steam · Entry_Fair1",
   },
@@ -491,6 +512,9 @@ const KKANBU_SEEDS = Object.freeze([
     styleTag: "백업 오더·연막벽",
     playTime: "주말 낮·밤",
     micOn: true,
+    partyMode: "squad",
+    squadFill: "3/4",
+    needRoles: ["entry", "support"],
     mannerTags: ["backup_smoke", "brief3s", "mic_required"],
     awayStatus: "afk_smoke",
     intro: "잠깐 자리비움 중이에요. 연막벽·소생 커버 담당으로 같이 치킨 노리실 분 구해요.",
@@ -507,6 +531,11 @@ const BGTI_BEST_PAIR = Object.freeze(
 // A/S 보완(+10), B/I 보완(+10), R/K 일치(+8), C/F 일치(+3) · 찰떡 페어 97 — 정본은 pubg-app-bank.js
 function computeBgtiCompatibility(myCode, partnerCode) {
   return BANK.bgtiCompatibility(myCode, partnerCode, BGTI_BEST_PAIR);
+}
+
+// Phase 6: BG-TI 궁합도(%) + 한 줄 케미 설명
+function describeBgtiChemistry(myCode, partnerCode) {
+  return BANK.describeBgtiChemistry(myCode, partnerCode, BGTI_BEST_PAIR);
 }
 
 // Phase 2 궁합: BG-TI + 매너/브리핑 스타일 태그(오더↔백업 보완 · 오더 충돌 · 마이크 필수 조건)
@@ -527,19 +556,39 @@ function normalizeMannerTags(raw) {
 function filterKkanbuList(list, {
   minTier = 0, axisFilter = "all", micOnly = false, blockedIds = [], myBgti = "CABR",
   myTags = [], myMicOn = true, requireTags = [], hideAway = false,
+  partyMode = "all", needRole = "all",
 } = {}) {
   const blocked = new Set(blockedIds);
   const mine = normalizeMannerTags(myTags);
   const required = normalizeMannerTags(requireTags);
+  const mode = BANK.normalizePartyMode(partyMode, "all");
+  const roleKey = BANK.SQUAD_ROLE_KEYS.includes(String(needRole || "").toLowerCase())
+    ? String(needRole).toLowerCase()
+    : "all";
   return list
     .filter((item) => !blocked.has(item.id))
     .filter((item) => item.conceptTierLevel >= Number(minTier || 0))
     .filter((item) => (!micOnly ? true : item.micOn === true))
     .filter((item) => (!hideAway ? true : item.awayStatus !== "afk_smoke"))
+    .filter((item) => (mode === "all" ? true : (item.partyMode || "squad") === mode))
+    .filter((item) => (roleKey === "all" ? true : (item.needRoles || []).includes(roleKey)))
     .filter((item) => required.every((t) => (item.mannerTags || []).includes(t)))
     .map((item) => {
       const match = computeKkanbuMatch({ bgti: myBgti, tags: mine, micOn: myMicOn }, item);
-      return { ...item, compatibilityPct: match.pct, matchReasons: match.reasons };
+      const chem = describeBgtiChemistry(myBgti, item.bgtiCode);
+      const recruitCopy = BANK.buildSquadRecruitCopy(item, { myBgti, compatPct: match.pct });
+      return {
+        ...item,
+        partyMode: item.partyMode || "squad",
+        squadFill: item.squadFill || ((item.partyMode || "squad") === "duo" ? "1/2" : "2/4"),
+        needRoles: [...(item.needRoles || [])],
+        compatibilityPct: match.pct,
+        matchReasons: match.reasons,
+        chemistryLine: chem.line,
+        chemistrySummary: chem.summary,
+        chemistryTier: chem.tier,
+        recruitCopy,
+      };
     })
     .filter((item) => {
       if (!axisFilter || axisFilter === "all") return true;
@@ -981,6 +1030,7 @@ module.exports = {
   evaluateConceptAndBgti,
   KKANBU_SEEDS,
   computeBgtiCompatibility,
+  describeBgtiChemistry,
   computeKkanbuMatch,
   normalizeMannerTags,
   filterKkanbuList,

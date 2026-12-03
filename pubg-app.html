@@ -726,6 +726,55 @@
   .bomb-note { font-size: 11.5px; color: var(--ink-muted); margin-top: 8px; }
   .bomb-cta { display: flex; align-items: center; justify-content: center; text-decoration: none; margin-top: 10px; }
   @media (max-width: 360px) { .bomb-teams { grid-template-columns: 1fr; } .bomb-vs { justify-self: center; } }
+
+  /* Phase 6: 오늘의 3문제(Wordle) · 3초 실시간 게이지/콤보 · 스쿼드 깐부 · BG-TI 케미 */
+  .daily3-card { border-color: var(--indigo-line); }
+  .daily3-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+  .daily3-tiles { display: flex; align-items: center; gap: 6px; }
+  .daily3-tile {
+    width: 38px; height: 38px; border-radius: 10px;
+    border: 1.5px solid var(--line-strong); background: var(--bg);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 800; color: var(--ink-muted);
+    transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease;
+  }
+  .daily3-tile.ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+  .daily3-tile.bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
+  .daily3-share-box {
+    margin-top: 10px; padding: 11px 12px; border-radius: 12px;
+    background: var(--bg); border: 1px solid var(--indigo-line);
+    font-size: 12.5px; font-weight: 700; color: var(--ink-strong);
+    line-height: 1.5; word-break: keep-all; text-align: left;
+  }
+  .timer-track { height: 8px; }
+  .timer-fill.warn { background: #D97706; }
+  .timer-fill.danger { background: var(--bad); }
+  .timer-readout-urgent { color: var(--bad) !important; }
+  .combo-badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+    background: var(--indigo-soft); color: var(--indigo); border: 1px solid var(--indigo-line);
+    white-space: nowrap;
+  }
+  .combo-badge.hot { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-line); }
+  .combo-badge.blaze { background: var(--bad-soft); color: var(--bad); border-color: var(--bad-line); }
+  .combo-badge.pop { animation: comboPop 240ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+  @keyframes comboPop { 0% { transform: scale(0.84); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+  .chem-box {
+    padding: 9px 11px; border-radius: 12px;
+    background: var(--indigo-soft); border: 1px solid var(--indigo-line);
+    font-size: 12.5px; font-weight: 700; color: var(--ink-strong); line-height: 1.44;
+  }
+  .chem-box .chem-head { color: var(--indigo); font-weight: 800; }
+  .role-pills { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .role-pill {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 8px; border-radius: 8px; font-size: 11px; font-weight: 800;
+    background: var(--card-muted); color: var(--ink-strong); border: 1px solid var(--line);
+  }
+  .role-pill.match { background: var(--indigo-soft); color: var(--indigo); border-color: var(--indigo-line); }
+  .kk-copy-btn { min-height: 40px; font-size: 13px; }
+  @media (max-width: 390px) { #top-tier-badge { display: none; } }
 </style>
 </head>
 <body>
@@ -744,6 +793,7 @@
         🔥 <span class="num" id="streak-num">0</span>연속
       </button>
       <span class="badge badge-muted" id="top-tier-badge">개념 측정 전</span>
+      <button type="button" class="chip-mini icon-btn on" id="top-sfx-btn" aria-pressed="true" aria-label="효과음 ON/OFF" title="효과음 ON/OFF">🔊</button>
       <button type="button" class="chip-mini icon-btn" id="open-settings-btn" aria-label="설정 · 개인정보 · 데이터 삭제">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
       </button>
@@ -773,6 +823,26 @@
         </details>
       </article>
 
+      <!-- Phase 6: 오늘의 배그 3문제 (Wordle식 KST 데일리 챌린지 · 원클릭 공유) -->
+      <article class="card daily3-card" id="daily3-card">
+        <div class="card-head" style="margin-bottom:4px;">
+          <div>
+            <span class="eyebrow" id="daily3-eyebrow">KST 매일 자정 새 출제 · 전 유저 같은 3문제</span>
+            <h2 class="sec-title">오늘의 배그 3문제</h2>
+          </div>
+          <span class="badge badge-indigo num" id="daily3-status-badge">도전 전</span>
+        </div>
+        <p class="sub-text" id="daily3-sub">하루 3문제만 풀고 결과를 복사해 디코방·카톡에서 친구한테 붙여넣어 보세요</p>
+        <div class="daily3-row">
+          <div class="daily3-tiles" id="daily3-tiles" aria-label="오늘의 3문제 결과 타일"></div>
+          <button type="button" class="btn-indigo" id="daily3-start-btn" style="width:auto; min-height:40px; padding:0 14px; font-size:13px;">오늘의 3문제 풀기</button>
+        </div>
+        <div id="daily3-share-wrap" hidden>
+          <div class="daily3-share-box" id="daily3-share-preview"></div>
+          <button type="button" class="btn-main" id="daily3-copy-btn" style="margin-top:8px; min-height:42px;">📋 Wordle 결과 복사하고 친구 도발</button>
+        </div>
+      </article>
+
       <button type="button" class="plan-strip" data-open-plan>
         <span>🎉 <strong>얼리액세스 무료 개방 중</strong> · 무료 일일 1세트(5문항) + Pro 무제한 훈련 무료 체험</span>
         <span style="flex:none; color:var(--ok);">안내 ›</span>
@@ -783,24 +853,31 @@
             <span class="eyebrow">민기님 3초 브리핑 공식 · Where → State → Action</span>
             <h2 class="sec-title">실전 3초 브리핑 번역기</h2>
           </div>
-          <span class="badge badge-indigo num" id="quiz-progress">1 / 5</span>
+          <div style="display:flex; align-items:center; gap:5px; flex:none;">
+            <span class="combo-badge num" id="quiz-combo-badge" hidden>🔥 2연속!</span>
+            <span class="badge badge-indigo num" id="quiz-progress">1 / 5</span>
+          </div>
         </div>
 
         <div class="filter-scroll" id="map-filter-row" role="tablist" aria-label="맵 필터" style="margin-bottom:8px;"></div>
         <div class="mode-row">
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="chip-mini" id="mode-daily3-btn">오늘의 3문제</button>
             <button type="button" class="chip-mini on" id="mode-daily-btn">데일리 5문항</button>
             <button type="button" class="chip-mini" id="mode-all-btn">전체 34문항</button>
             <button type="button" class="chip-mini" id="mode-retry-btn">오답노트 0</button>
           </div>
-          <button type="button" class="chip-mini" id="timer-start-btn">⏱ 3초 시작</button>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <button type="button" class="chip-mini on" id="sfx-toggle-btn" aria-pressed="true">🔊 효과음 ON</button>
+            <button type="button" class="chip-mini" id="timer-start-btn">⏱ 3초 시작</button>
+          </div>
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
           <span class="sub-text" id="timer-status">3.0초 카운트다운 대기 중 · 바로 답을 골라도 채점돼요</span>
           <span class="num" style="font-size:12.5px; color:var(--indigo);" id="timer-readout">3.0s</span>
         </div>
-        <div class="timer-track"><div class="timer-fill" id="timer-bar"></div></div>
+        <div class="timer-track" role="progressbar" aria-label="3초 카운트다운 게이지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="timer-track-wrap"><div class="timer-fill" id="timer-bar"></div></div>
       </article>
 
       <article class="card" id="quiz-card">
@@ -838,9 +915,13 @@
       </article>
 
       <article class="card" id="quiz-summary" style="display:none; text-align:center;">
-        <span class="badge badge-ok" style="margin-bottom:8px;">세트 완료</span>
+        <span class="badge badge-ok" style="margin-bottom:8px;" id="quiz-summary-badge">세트 완료</span>
         <h3 style="font-size:22px; font-weight:800; letter-spacing:-0.03em;" id="quiz-final-score">5 / 5 정답</h3>
         <p class="sub-text" style="margin:6px 0 12px;" id="quiz-final-copy"></p>
+        <div id="quiz-daily3-share" hidden style="margin-bottom:12px;">
+          <div class="daily3-share-box" id="quiz-daily3-text"></div>
+          <button type="button" class="btn-indigo" id="quiz-daily3-copy-btn" style="margin-top:8px;">📋 Wordle 결과 한 줄 복사</button>
+        </div>
         <div class="kpi-row">
           <div class="kpi-box"><div class="v" id="sum-cur-streak">0<span class="u">연속</span></div><div class="l">현재 스트릭</div></div>
           <div class="kpi-box"><div class="v" id="sum-best-streak">0<span class="u">최고</span></div><div class="l">최고 기록</div></div>
@@ -1006,6 +1087,11 @@
         </div>
 
         <div style="margin-top:12px;">
+          <div style="font-size:12px; font-weight:700; color:var(--ink-muted);">내 스쿼드 주 포지션 (빈 자리 매칭에 강조 표시)</div>
+          <div class="tag-wrap" id="my-role-row" aria-label="내 스쿼드 포지션"></div>
+        </div>
+
+        <div style="margin-top:12px;">
           <div style="font-size:12px; font-weight:700; color:var(--ink-muted);">내 매너 · 브리핑 스타일 태그 (궁합 %에 반영)</div>
           <div class="tag-wrap" id="my-manner-row" aria-label="내 매너 태그"></div>
         </div>
@@ -1045,14 +1131,26 @@
         <p class="storage-note" id="kk-profile-note">개념티어 · BG-TI 진단 결과와 위 매너 태그가 함께 저장돼요</p>
       </article>
 
-      <!-- 필터 바 -->
+      <!-- 필터 바 (Phase 6: 스쿼드 4인 기본 + 빈 포지션 필터) -->
       <article class="card" style="padding:13px 14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <strong style="font-size:13px;">개념티어 · MBTI · 성향 필터</strong>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <strong style="font-size:13px;">스쿼드 · 포지션 · BG-TI 필터</strong>
           <div style="display:flex; gap:6px;">
             <button type="button" class="chip-mini" id="filter-away-btn">자리비움 숨기기</button>
             <button type="button" class="chip-mini" id="filter-mic-btn">🎙 마이크 ON만</button>
           </div>
+        </div>
+        <div class="seg-wrap" id="party-mode-row" role="tablist" aria-label="스쿼드·듀오 모드 선택" style="margin-top:0; margin-bottom:8px;">
+          <button type="button" class="seg-btn on" role="tab" aria-selected="true" data-party="squad">스쿼드 (4인)</button>
+          <button type="button" class="seg-btn" role="tab" aria-selected="false" data-party="duo">듀오 (2인)</button>
+          <button type="button" class="seg-btn" role="tab" aria-selected="false" data-party="all">전체 보기</button>
+        </div>
+        <div class="filter-scroll" id="role-filter-row" aria-label="빈 포지션 필터" style="margin-bottom:6px;">
+          <button type="button" class="chip-mini on" data-role="all">빈 자리 전체</button>
+          <button type="button" class="chip-mini" data-role="igl">메인오더</button>
+          <button type="button" class="chip-mini" data-role="entry">돌격</button>
+          <button type="button" class="chip-mini" data-role="turret">포탑</button>
+          <button type="button" class="chip-mini" data-role="support">서폿</button>
         </div>
         <div class="filter-scroll" id="tier-filter-row" aria-label="개념티어 필터">
           <button type="button" class="chip-mini on" data-mintier="0">티어 전체</button>
@@ -2771,6 +2869,235 @@ function practiceQuizIds(entry, questions, n) {
   return out;
 }
 
+// ── 8) Phase 6: 스쿼드(4인) 중심 깐부 매칭 · BG-TI 케미 · 오늘의 3문제(KST) · 3초 카운트다운/콤보 ──
+const DEFAULT_KKANBU_PARTY_MODE = "squad";
+const SQUAD_MODES = Object.freeze([
+  Object.freeze({ key: "squad", label: "스쿼드 (4인)", size: 4 }),
+  Object.freeze({ key: "duo", label: "듀오 (2인)", size: 2 }),
+  Object.freeze({ key: "all", label: "전체", size: 0 }),
+]);
+const SQUAD_MODE_KEYS = Object.freeze(SQUAD_MODES.map(function (m) { return m.key; }));
+
+const SQUAD_ROLES = Object.freeze([
+  Object.freeze({ key: "igl", label: "메인오더" }),
+  Object.freeze({ key: "entry", label: "돌격" }),
+  Object.freeze({ key: "turret", label: "포탑" }),
+  Object.freeze({ key: "support", label: "서폿" }),
+]);
+const SQUAD_ROLE_KEYS = Object.freeze(SQUAD_ROLES.map(function (r) { return r.key; }));
+const SQUAD_ROLE_LABELS = Object.freeze({
+  igl: "메인오더",
+  entry: "돌격",
+  turret: "포탑",
+  support: "서폿",
+});
+
+function normalizePartyMode(raw, fallback) {
+  const k = String(raw == null ? "" : raw).trim().toLowerCase();
+  if (k === "squad" || k === "duo" || k === "all") return k;
+  return fallback || DEFAULT_KKANBU_PARTY_MODE;
+}
+
+function normalizeSquadRoles(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw == null ? "" : raw).split(",");
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const k = String(list[i] == null ? "" : list[i]).trim().toLowerCase();
+    if (SQUAD_ROLE_KEYS.indexOf(k) >= 0 && out.indexOf(k) < 0) out.push(k);
+  }
+  return out;
+}
+
+// 찰떡 조합별 실전 배그 케미 한 줄 (순서 무관 키: 정렬된 두 코드 연결)
+const BGTI_PAIR_LINES = Object.freeze({
+  "CABR_FSIR": "앞에서 판 짜고 들어가면 뒤에서 포탑이랑 연막이 딱 받쳐줌",
+  "CABK_CSIK": "앞에서 트럭 몰아붙이면 뒤에서 헤드 한 방으로 정리해 줌",
+  "CAIR_FSBR": "서클 명당 먼저 찍어두면 말없이 1선 정리해 주는 치킨 조합",
+  "CAIK_CSBR": "오더 콜 따라 움직이면서 근접 교전 킬로그 쓸어 담는 조합",
+  "CSBR_FAIR": "뒤에서 오더 불러주면 앞에서 바로 뚫어줌",
+  "CAIK_CSBK": "포탑으로 고개 눌러놓으면 1선이 바로 들어가 마무리함",
+  "CABR_CSIR": "먼저 싸움 걸어도 연막이랑 백업이 바로 붙는 안정 조합",
+  "CSIR_FABR": "명당 집 먼저 박고 누가 눕기 전에 연막부터 깔리는 수비 조합",
+  "FABK_FSIK": "고지대 명당 잡고 지나가는 차마다 같이 낚아먹는 매복 조합",
+  "FAIK_FSBK": "위에서 딜 깎아두면 집 안 근접전으로 깔끔하게 끝내는 조합",
+});
+
+function isBgtiCode(raw) {
+  return /^[CF][AS][BI][RK]$/.test(String(raw || ""));
+}
+
+// 내 BG-TI × 상대 BG-TI 궁합도(%) + 한 줄 케미 설명
+function describeBgtiChemistry(myCode, partnerCode, bestPairOf) {
+  const a = String(myCode || "CABR").toUpperCase();
+  const b = String(partnerCode || "FSIR").toUpperCase();
+  const validA = isBgtiCode(a) ? a : "CABR";
+  const validB = isBgtiCode(b) ? b : "FSIR";
+  const pct = bgtiCompatibility(validA, validB, bestPairOf);
+  const tier = pct >= 95 ? "찰떡" : pct >= 88 ? "호흡 좋음" : pct >= 80 ? "무난함" : "역할 조율 필요";
+  const pairKey = validA < validB ? validA + "_" + validB : validB + "_" + validA;
+  let line = BGTI_PAIR_LINES[pairKey] || "";
+  if (!line) {
+    const asComp = validA[1] !== validB[1];
+    const biComp = validA[2] !== validB[2];
+    const rkSame = validA[3] === validB[3];
+    if (asComp && biComp) {
+      line = rkSame
+        ? "앞뒤 포지션이랑 오더·정보 역할이 딱 갈려서 콜이 안 겹침"
+        : "앞뒤 역할은 딱 맞으니 싸울 타이밍만 한 번 맞춰두면 편함";
+    } else if (asComp) {
+      line = validA[2] === "B" && validB[2] === "B"
+        ? "돌격·포탑 호흡은 좋은데 메인오더 한 명만 정하면 깔끔함"
+        : "1선 돌파랑 뒤선 포탑이 자연스럽게 나뉘는 편한 조합";
+    } else if (biComp) {
+      line = rkSame
+        ? "오더 주고 정보 채워주는 호흡이 좋아서 운영 템포가 빠름"
+        : "콜 주고받기는 편해서 교전각만 맞추면 바로 손발 맞음";
+    } else if (rkSame) {
+      line = validA[3] === "R"
+        ? "둘 다 치킨 운영파라 무리한 교전 없이 후반까지 잘 버팀"
+        : "둘 다 화끈한 교전파라 총소리 나면 같이 붙기 좋음";
+    } else {
+      line = "스타일이 달라서 첫 판에 오더랑 포지션부터 나누면 좋음";
+    }
+  }
+  const pairLabel = validA + " × " + validB;
+  return {
+    myCode: validA,
+    partnerCode: validB,
+    pct: pct,
+    tier: tier,
+    pairLabel: pairLabel,
+    line: line,
+    summary: pairLabel + " · " + pct + "% " + tier + "! " + line,
+  };
+}
+
+// 디코방 초대 / 스쿼드 구인 한 줄 복사 문구 (수락 전 인게임 ID · PII 미포함)
+function buildSquadRecruitCopy(item, opts) {
+  const it = item && typeof item === "object" ? item : {};
+  const o = opts && typeof opts === "object" ? opts : {};
+  const mode = normalizePartyMode(it.partyMode, "squad");
+  const modeLabel = mode === "duo" ? "듀오(2인)" : "스쿼드(4인)";
+  const fill = String(it.squadFill || (mode === "duo" ? "1/2" : "2/4")).trim();
+  const roles = normalizeSquadRoles(it.needRoles || []).map(function (k) { return SQUAD_ROLE_LABELS[k]; });
+  const rolePart = roles.length ? "빈 자리: " + roles.join("·") : "전 포지션 환영";
+  const myBgti = isBgtiCode(o.myBgti) ? String(o.myBgti) : "CABR";
+  const partnerBgti = isBgtiCode(it.bgtiCode || it.bgti) ? String(it.bgtiCode || it.bgti) : "FSIR";
+  const pct = Number.isFinite(Number(o.compatPct)) ? Math.round(Number(o.compatPct)) : bgtiCompatibility(myBgti, partnerBgti);
+  const timeText = String(it.playTime || it.time || "시간 협의").replace(/\s+/g, " ").trim().slice(0, 24);
+  return "[MRI 배그 " + modeLabel + " 구인 " + fill + "] " + rolePart + " · " + myBgti + "×" + partnerBgti + " 궁합 " + pct + "% · " + timeText + " 👉 https://mriacademy.gg/pubg-app#kkanbu";
+}
+
+// KST(UTC+9) 기준 YYYY-MM-DD 날짜 키
+function kstDateKey(tsOrKey) {
+  if (typeof tsOrKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(tsOrKey.trim())) {
+    return tsOrKey.trim();
+  }
+  const ms = Number.isFinite(Number(tsOrKey)) ? Number(tsOrKey) : Date.now();
+  return new Date(ms + 540 * 60000).toISOString().slice(0, 10);
+}
+
+// FNV-1a 32-bit 결정론적 해시 + mulberry32 PRNG (같은 KST 날짜면 항상 같은 3문제)
+function dailyThreeSeed(dateKey) {
+  const s = "mri-pubg-daily3:" + kstDateKey(dateKey);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function pickDailyThreeQuestions(questions, dateKeyOrTs) {
+  const list = Array.isArray(questions) ? questions.slice() : [];
+  if (list.length <= 3) return list;
+  let state = dailyThreeSeed(dateKeyOrTs) || 1;
+  const nextRand = function () {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const indices = list.map(function (_, i) { return i; });
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    const tmp = indices[i];
+    indices[i] = indices[j];
+    indices[j] = tmp;
+  }
+  return [list[indices[0]], list[indices[1]], list[indices[2]]];
+}
+
+function normalizeDailyThreeState(raw, todayKey) {
+  const key = kstDateKey(todayKey);
+  const r = raw && typeof raw === "object" ? raw : {};
+  const hist = {};
+  if (r.history && typeof r.history === "object") {
+    Object.keys(r.history)
+      .filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); })
+      .sort()
+      .slice(-30)
+      .forEach(function (k) {
+        const n = Math.trunc(Number(r.history[k]));
+        if (Number.isFinite(n) && n >= 0 && n <= 3) hist[k] = n;
+      });
+  }
+  const sameDay = r.dateKey === key;
+  const results = sameDay && Array.isArray(r.results)
+    ? r.results.slice(0, 3).map(function (v) { return v === true; })
+    : [];
+  const todayDone = sameDay && r.todayDone === true && results.length === 3;
+  const score = results.filter(Boolean).length;
+  return {
+    dateKey: key,
+    todayDone: todayDone,
+    results: results,
+    score: score,
+    completedAt: todayDone && Number.isFinite(Number(r.completedAt)) ? Number(r.completedAt) : null,
+    history: hist,
+  };
+}
+
+// Wordle 스타일 원클릭 공유 포맷
+// 예: MRI 배그코치 12/04 오늘의 3문제 🟩🟩🟥 (2/3) · 내 유형 CSBR 👉 https://mriacademy.gg/pubg-app
+function formatDailyThreeShare(opts) {
+  const o = opts && typeof opts === "object" ? opts : {};
+  const key = kstDateKey(o.dateKey);
+  const mmdd = key.slice(5, 7) + "/" + key.slice(8, 10);
+  const res = Array.isArray(o.results) ? o.results.slice(0, 3).map(function (v) { return v === true; }) : [];
+  while (res.length < 3) res.push(false);
+  const squares = res.map(function (ok) { return ok ? "🟩" : "🟥"; }).join("");
+  const score = res.filter(Boolean).length;
+  const bgti = isBgtiCode(String(o.bgtiCode || "").toUpperCase()) ? String(o.bgtiCode).toUpperCase() : "";
+  const bgtiPart = bgti ? " · 내 유형 " + bgti : "";
+  return "MRI 배그코치 " + mmdd + " 오늘의 3문제 " + squares + " (" + score + "/3)" + bgtiPart + " 👉 https://mriacademy.gg/pubg-app";
+}
+
+// 3초 카운트다운 실시간 게이지 상태 계산
+function computeCountdownState(remainingMs, limitMs) {
+  const limit = Math.max(1000, Math.min(10000, Number(limitMs) || 3000));
+  const rem = Math.max(0, Math.min(limit, Number.isFinite(Number(remainingMs)) ? Number(remainingMs) : limit));
+  const ratio = rem / limit;
+  const phase = rem <= 0 ? "expired" : ratio <= 0.34 ? "danger" : ratio <= 0.55 ? "warn" : "safe";
+  return {
+    remainingMs: Math.round(rem),
+    limitMs: limit,
+    ratio: Math.round(ratio * 1000) / 1000,
+    secondsText: (rem / 1000).toFixed(1) + "s",
+    phase: phase,
+    urgent: phase === "danger" || phase === "expired",
+  };
+}
+
+// 연속 정답 콤보 배지 상태 계산
+function comboBadgeMeta(streakCount) {
+  const count = Math.max(0, Math.trunc(Number(streakCount) || 0));
+  if (count < 2) return { active: false, count: count, label: "", tier: "none" };
+  if (count >= 5) return { active: true, count: count, label: "🔥 " + count + "연속 콤보!", tier: "blaze" };
+  if (count >= 3) return { active: true, count: count, label: "🔥 " + count + "연속!", tier: "hot" };
+  return { active: true, count: count, label: "🔥 2연속!", tier: "warm" };
+}
+
 const BANK = {
   BRIEFING_QUESTIONS: BRIEFING_QUESTIONS,
   MAP_FILTERS: MAP_FILTERS,
@@ -2799,6 +3126,24 @@ const BANK = {
   normalizeFavorites: normalizeFavorites,
   toggleFavorite: toggleFavorite,
   practiceQuizIds: practiceQuizIds,
+  DEFAULT_KKANBU_PARTY_MODE: DEFAULT_KKANBU_PARTY_MODE,
+  SQUAD_MODES: SQUAD_MODES,
+  SQUAD_MODE_KEYS: SQUAD_MODE_KEYS,
+  SQUAD_ROLES: SQUAD_ROLES,
+  SQUAD_ROLE_KEYS: SQUAD_ROLE_KEYS,
+  SQUAD_ROLE_LABELS: SQUAD_ROLE_LABELS,
+  normalizePartyMode: normalizePartyMode,
+  normalizeSquadRoles: normalizeSquadRoles,
+  BGTI_PAIR_LINES: BGTI_PAIR_LINES,
+  describeBgtiChemistry: describeBgtiChemistry,
+  buildSquadRecruitCopy: buildSquadRecruitCopy,
+  kstDateKey: kstDateKey,
+  dailyThreeSeed: dailyThreeSeed,
+  pickDailyThreeQuestions: pickDailyThreeQuestions,
+  normalizeDailyThreeState: normalizeDailyThreeState,
+  formatDailyThreeShare: formatDailyThreeShare,
+  computeCountdownState: computeCountdownState,
+  comboBadgeMeta: comboBadgeMeta,
 };
 
 if (typeof module === "object" && module.exports) module.exports = BANK;
@@ -4069,6 +4414,8 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     retention: "mri_pubg_app_retention_v1",
     recentNick: "mri_pubg_app_recent_nick_v1",
     dictFav: "mri_pubg_app_dict_fav_v1",
+    daily3: "mri_pubg_app_daily3_v1",
+    sfx: "mri_pubg_app_sfx_v1",
   };
 
   function loadJson(key, fallback) {
@@ -4088,6 +4435,32 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     el.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove("show"), 2300);
+  }
+
+  async function copyPlainText(text, okMsg) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        showToast(okMsg);
+        return true;
+      }
+    } catch { /* fallback below */ }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      const copied = document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast(copied ? okMsg : "복사 권한이 막혀 있어요. 위 문구를 길게 눌러 복사해 주세요");
+      return copied;
+    } catch {
+      showToast("복사 권한이 막혀 있어요. 위 문구를 길게 눌러 복사해 주세요");
+      return false;
+    }
   }
 
   // ── SVG 전술 상황 도식 생성기 ──────────────────────────────────────────
@@ -4470,6 +4843,160 @@ else root.MRI_PUBG_RETENTION = RETENTION;
       ? "서버 퀴즈 통계와 맞춰 배지를 계산했어요"
       : "서버에 닿지 않아 이 기기 기록으로 계산했어요";
   }
+  // ── Phase 6: 순수 Web Audio API 효과음 (외부 파일 0개 · 사용자 클릭 제스처 이후에만 AudioContext 생성) ──
+  let sfxEnabled = loadJson(STORAGE_KEYS.sfx, true) !== false;
+  let audioCtx = null;
+
+  function ensureAudioCtx() {
+    if (!sfxEnabled) return null;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      return audioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  function playTone(ctx, freq, startOffset, duration, type, peakGain) {
+    const now = ctx.currentTime + startOffset;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(peakGain || 0.08, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function playSfx(kind) {
+    if (!sfxEnabled) return;
+    const ctx = ensureAudioCtx();
+    if (!ctx) return;
+    try {
+      if (kind === "combo") {
+        playTone(ctx, 523.25, 0.00, 0.11, "triangle", 0.08);
+        playTone(ctx, 659.25, 0.07, 0.11, "triangle", 0.08);
+        playTone(ctx, 783.99, 0.14, 0.12, "triangle", 0.09);
+        playTone(ctx, 1046.5, 0.21, 0.18, "sine", 0.09);
+      } else if (kind === "correct") {
+        playTone(ctx, 523.25, 0.00, 0.11, "sine", 0.08);
+        playTone(ctx, 659.25, 0.08, 0.16, "triangle", 0.08);
+      } else if (kind === "wrong") {
+        playTone(ctx, 220.0, 0.00, 0.09, "triangle", 0.07);
+        playTone(ctx, 164.8, 0.07, 0.14, "triangle", 0.06);
+      } else if (kind === "toggle") {
+        playTone(ctx, 659.25, 0.00, 0.08, "sine", 0.05);
+      }
+    } catch { /* 오디오 재생 제한 환경은 조용히 건너뜀 */ }
+  }
+
+  function syncSfxButtons() {
+    const mainBtn = document.getElementById("sfx-toggle-btn");
+    const topBtn = document.getElementById("top-sfx-btn");
+    if (mainBtn) {
+      mainBtn.classList.toggle("on", sfxEnabled);
+      mainBtn.setAttribute("aria-pressed", String(sfxEnabled));
+      mainBtn.textContent = sfxEnabled ? "🔊 효과음 ON" : "🔇 효과음 OFF";
+    }
+    if (topBtn) {
+      topBtn.classList.toggle("on", sfxEnabled);
+      topBtn.setAttribute("aria-pressed", String(sfxEnabled));
+      topBtn.textContent = sfxEnabled ? "🔊" : "🔇";
+    }
+  }
+
+  function toggleSfx() {
+    sfxEnabled = !sfxEnabled;
+    saveJson(STORAGE_KEYS.sfx, sfxEnabled);
+    syncSfxButtons();
+    if (sfxEnabled) playSfx("toggle");
+    showToast(sfxEnabled ? "3초 브리핑 효과음을 켰어요" : "효과음을 껐어요");
+  }
+  document.getElementById("sfx-toggle-btn").addEventListener("click", toggleSfx);
+  document.getElementById("top-sfx-btn").addEventListener("click", toggleSfx);
+
+  // ── Phase 6: 오늘의 배그 3문제 (Wordle식 KST 데일리 챌린지) ──────────────────
+  let daily3State = BANK.normalizeDailyThreeState(loadJson(STORAGE_KEYS.daily3, null), BANK.kstDateKey(Date.now()));
+  let daily3RunResults = [];
+
+  function daily3ShareLine(resultsOverride) {
+    const todayKey = BANK.kstDateKey(Date.now());
+    const res = Array.isArray(resultsOverride) ? resultsOverride : daily3State.results;
+    const bgtiCode = diagResult ? diagResult.code : "";
+    return BANK.formatDailyThreeShare({ dateKey: todayKey, results: res, bgtiCode });
+  }
+
+  function renderDailyThreeCard() {
+    const todayKey = BANK.kstDateKey(Date.now());
+    if (daily3State.dateKey !== todayKey) {
+      daily3State = BANK.normalizeDailyThreeState(loadJson(STORAGE_KEYS.daily3, null), todayKey);
+    }
+    const mmdd = todayKey.slice(5, 7) + "/" + todayKey.slice(8, 10);
+    document.getElementById("daily3-eyebrow").textContent = `${mmdd} KST 출제 · 전 유저 같은 3문제`;
+    const badge = document.getElementById("daily3-status-badge");
+    const sub = document.getElementById("daily3-sub");
+    const btn = document.getElementById("daily3-start-btn");
+    const shareWrap = document.getElementById("daily3-share-wrap");
+    const tiles = document.getElementById("daily3-tiles");
+    tiles.textContent = "";
+
+    const activeResults = daily3State.todayDone
+      ? daily3State.results
+      : (quizMode === "daily3" ? daily3RunResults : []);
+    for (let i = 0; i < 3; i++) {
+      const tile = document.createElement("span");
+      tile.className = "daily3-tile";
+      if (i < activeResults.length) {
+        tile.classList.add(activeResults[i] ? "ok" : "bad");
+        tile.textContent = activeResults[i] ? "🟩" : "🟥";
+      } else {
+        tile.textContent = "⬜";
+      }
+      tiles.appendChild(tile);
+    }
+
+    if (daily3State.todayDone) {
+      badge.textContent = `오늘 완료 ${daily3State.score}/3`;
+      badge.className = "badge badge-ok num";
+      sub.textContent = "오늘의 3문제 완료 · 아래 결과를 복사해 디코방·카톡에 붙여넣어 보세요";
+      btn.textContent = "한 번 더 연습";
+      shareWrap.hidden = false;
+      document.getElementById("daily3-share-preview").textContent = daily3ShareLine(daily3State.results);
+    } else if (quizMode === "daily3" && daily3RunResults.length > 0) {
+      badge.textContent = `진행 중 ${daily3RunResults.length}/3`;
+      badge.className = "badge badge-indigo num";
+      sub.textContent = "남은 문제를 풀면 오늘의 Wordle 결과 카드가 열려요";
+      btn.textContent = "이어 풀기";
+      shareWrap.hidden = true;
+    } else {
+      badge.textContent = "도전 전";
+      badge.className = "badge badge-indigo num";
+      sub.textContent = "하루 3문제만 풀고 결과를 복사해 디코방·카톡에서 친구한테 붙여넣어 보세요";
+      btn.textContent = "오늘의 3문제 풀기";
+      shareWrap.hidden = true;
+    }
+  }
+
+  function startDailyThree() {
+    setQuizMode("daily3");
+    document.getElementById("quiz-card").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  document.getElementById("daily3-start-btn").addEventListener("click", startDailyThree);
+  document.getElementById("daily3-copy-btn").addEventListener("click", () => {
+    copyPlainText(daily3ShareLine(daily3State.results), "오늘의 3문제 Wordle 결과를 복사했어요");
+  });
+  document.getElementById("quiz-daily3-copy-btn").addEventListener("click", () => {
+    const res = daily3State.todayDone ? daily3State.results : daily3RunResults;
+    copyPlainText(daily3ShareLine(res), "오늘의 3문제 Wordle 결과를 복사했어요");
+  });
+
   function mapPool() { return BANK.filterQuestions(BRIEFING_QUESTIONS, { map: quizMap }); }
 
   // 데일리 5문항은 날짜마다 다른 5문항을 돌려 보여준다(같은 날은 같은 세트)
@@ -4483,6 +5010,7 @@ else root.MRI_PUBG_RETENTION = RETENTION;
   }
 
   function buildQuizList(mode) {
+    if (mode === "daily3") return BANK.pickDailyThreeQuestions(BRIEFING_QUESTIONS, BANK.kstDateKey(Date.now()));
     if (mode === "retry") return BANK.buildRetryList(wrongNote, BRIEFING_QUESTIONS);
     if (mode === "custom") return customQuizIds.map((id) => BRIEFING_QUESTIONS.find((q) => q.id === id)).filter(Boolean);
     const pool = mapPool();
@@ -4498,8 +5026,23 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     return arr;
   }
 
-  function updateStreakUI() {
+  function renderComboBadge(animate) {
+    const el = document.getElementById("quiz-combo-badge");
+    if (!el) return;
+    const meta = BANK.comboBadgeMeta(streakState.current || 0);
+    el.hidden = !meta.active;
+    if (!meta.active) return;
+    el.textContent = meta.label;
+    el.className = "combo-badge num" + (meta.tier === "blaze" ? " blaze" : meta.tier === "hot" ? " hot" : "");
+    if (animate) {
+      void el.offsetWidth;
+      el.classList.add("pop");
+    }
+  }
+
+  function updateStreakUI(animateCombo) {
     document.getElementById("streak-num").textContent = String(streakState.current || 0);
+    renderComboBadge(Boolean(animateCombo));
   }
 
   function updateModeLabels() {
@@ -4508,6 +5051,11 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     const retryBtn = document.getElementById("mode-retry-btn");
     retryBtn.textContent = `오답노트 ${wc}`;
     retryBtn.classList.toggle("has-wrong", wc > 0);
+    const d3Btn = document.getElementById("mode-daily3-btn");
+    if (d3Btn) {
+      d3Btn.textContent = daily3State.todayDone ? `오늘의 3문제 ✓` : "오늘의 3문제";
+      d3Btn.classList.toggle("on", quizMode === "daily3");
+    }
     document.getElementById("mode-daily-btn").classList.toggle("on", quizMode === "daily");
     document.getElementById("mode-all-btn").classList.toggle("on", quizMode === "all");
     retryBtn.classList.toggle("on", quizMode === "retry");
@@ -4520,7 +5068,7 @@ else root.MRI_PUBG_RETENTION = RETENTION;
       const count = BANK.filterQuestions(BRIEFING_QUESTIONS, { map: m.key }).length;
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "chip-mini" + (m.key === quizMap && quizMode !== "retry" ? " on" : "");
+      b.className = "chip-mini" + (m.key === quizMap && quizMode !== "retry" && quizMode !== "daily3" ? " on" : "");
       b.setAttribute("role", "tab");
       b.setAttribute("aria-selected", String(m.key === quizMap));
       b.dataset.map = m.key;
@@ -4528,38 +5076,54 @@ else root.MRI_PUBG_RETENTION = RETENTION;
       b.addEventListener("click", () => {
         quizMap = m.key;
         saveJson(STORAGE_KEYS.quizMap, quizMap);
-        setQuizMode(quizMode === "retry" ? "daily" : quizMode);
+        setQuizMode(quizMode === "retry" || quizMode === "daily3" ? "daily" : quizMode);
       });
       row.appendChild(b);
     });
   }
 
+  let timerRaf = null;
+  let timerStartPerf = 0;
+
+  function applyTimerVisual(remainingMs) {
+    const st = BANK.computeCountdownState(remainingMs, 3000);
+    const bar = document.getElementById("timer-bar");
+    const readout = document.getElementById("timer-readout");
+    const trackWrap = document.getElementById("timer-track-wrap");
+    bar.style.transform = `scaleX(${st.ratio})`;
+    bar.classList.toggle("warn", st.phase === "warn");
+    bar.classList.toggle("danger", st.urgent);
+    readout.textContent = st.secondsText;
+    readout.classList.toggle("timer-readout-urgent", st.urgent);
+    if (trackWrap) trackWrap.setAttribute("aria-valuenow", String(Math.round(st.ratio * 100)));
+    return st;
+  }
+
   function stopTimer() {
     if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+    if (timerRaf) { cancelAnimationFrame(timerRaf); timerRaf = null; }
   }
 
   function startThreeSecTimer() {
     if (qAnswered || !quizList.length) return;
+    ensureAudioCtx();
     stopTimer();
     timerRemainingMs = 3000;
-    const bar = document.getElementById("timer-bar");
-    const status = document.getElementById("timer-status");
-    const readout = document.getElementById("timer-readout");
-    bar.style.transform = "scaleX(1)";
-    bar.style.backgroundColor = "var(--indigo)";
-    status.textContent = "3초 실전 카운트다운 진행 중";
-    readout.textContent = "3.0s";
-    timerHandle = setInterval(() => {
-      timerRemainingMs -= 100;
-      const ratio = Math.max(0, timerRemainingMs / 3000);
-      bar.style.transform = `scaleX(${ratio})`;
-      readout.textContent = Math.max(0, timerRemainingMs / 1000).toFixed(1) + "s";
-      if (timerRemainingMs <= 1000) bar.style.backgroundColor = "var(--bad)";
-      if (timerRemainingMs <= 0) {
+    timerStartPerf = typeof performance !== "undefined" ? performance.now() : Date.now();
+    document.getElementById("timer-status").textContent = "3초 실전 카운트다운 진행 중";
+    applyTimerVisual(3000);
+    const tick = () => {
+      const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+      timerRemainingMs = Math.max(0, 3000 - (now - timerStartPerf));
+      const st = applyTimerVisual(timerRemainingMs);
+      if (st.phase === "expired") {
         stopTimer();
         handleQuizPick(-1);
+        return;
       }
-    }, 100);
+      timerRaf = requestAnimationFrame(tick);
+    };
+    timerRaf = requestAnimationFrame(tick);
   }
 
   function renderQuizQuestion() {
@@ -4574,8 +5138,10 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     document.getElementById("q-map-tag").textContent = q.mapTag;
     document.getElementById("q-cat-tag").textContent = BANK.CATEGORY_LABELS[q.category] || q.category;
     const retryTag = document.getElementById("q-retry-tag");
-    retryTag.style.display = quizMode === "retry" || quizMode === "custom" ? "inline-flex" : "none";
-    retryTag.textContent = quizMode === "custom" ? "복기 추천 문제" : "오답 다시 풀기";
+    const showModeTag = quizMode === "retry" || quizMode === "custom" || quizMode === "daily3";
+    retryTag.style.display = showModeTag ? "inline-flex" : "none";
+    retryTag.className = "badge " + (quizMode === "daily3" ? "badge-indigo" : "badge-bad");
+    retryTag.textContent = quizMode === "daily3" ? "오늘의 3문제" : quizMode === "custom" ? "복기 추천 문제" : "오답 다시 풀기";
     document.getElementById("q-source-tag").textContent = q.sourceTag;
     document.getElementById("q-svg-box").innerHTML = renderTacticalSvg(q.svgPreset);
     renderQuestionMinimap(q);
@@ -4585,9 +5151,7 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     document.getElementById("q-bad-quote").textContent = q.badQuote;
     document.getElementById("q-prompt").textContent = q.prompt;
     document.getElementById("q-explain").classList.remove("show");
-    document.getElementById("timer-bar").style.transform = "scaleX(1)";
-    document.getElementById("timer-bar").style.backgroundColor = "var(--indigo)";
-    document.getElementById("timer-readout").textContent = "3.0s";
+    applyTimerVisual(3000);
     document.getElementById("timer-status").textContent = "3.0초 타이머 시작 또는 바로 선택해 채점하세요";
 
     const holder = document.getElementById("q-choices");
@@ -4618,6 +5182,7 @@ else root.MRI_PUBG_RETENTION = RETENTION;
 
     const isOk = origIdx === q.correctIndex;
     if (isOk) qCorrectCount++;
+    if (quizMode === "daily3") daily3RunResults.push(isOk);
     const wasInNote = Boolean(wrongNote.items && wrongNote.items[q.id]);
     wrongNote = BANK.applyWrongNote(wrongNote, q.id, isOk, Date.now());
     saveJson(STORAGE_KEYS.wrong, wrongNote);
@@ -4630,17 +5195,22 @@ else root.MRI_PUBG_RETENTION = RETENTION;
       streakState.totalCorrect = (streakState.totalCorrect || 0) + 1;
       streakState.current = (streakState.current || 0) + 1;
       streakState.best = Math.max(streakState.best || 0, streakState.current);
+      playSfx(streakState.current >= 3 ? "combo" : "correct");
     } else {
       streakState.current = 0;
+      playSfx("wrong");
     }
     saveJson(STORAGE_KEYS.streak, streakState);
-    updateStreakUI();
+    updateStreakUI(isOk);
     updateModeLabels();
+    renderDailyThreeCard();
     trackActivity("briefing_q");
 
+    const comboMeta = BANK.comboBadgeMeta(streakState.current);
     let head;
     if (displayIdx === -1) head = "⏰ 3.0초 초과 — 오답노트에 담았어요";
     else if (isOk && wasInNote) head = "✅ 정답 — 오답노트에서 지웠어요";
+    else if (isOk && comboMeta.active) head = `✅ 정답 · ${comboMeta.label}`;
     else if (isOk) head = "✅ 정답, 서바이버 기준 3초 브리핑";
     else head = "❌ 오답노트에 담았어요. 정답 콜 한 번 보고 가요";
     document.getElementById("q-result-head").textContent = head;
@@ -4653,7 +5223,7 @@ else root.MRI_PUBG_RETENTION = RETENTION;
       sp.textContent = p;
       pillWrap.appendChild(sp);
     });
-    document.getElementById("q-next-btn").textContent = qIdx < quizList.length - 1 ? "다음 문항 ›" : "세트 결과 보기 ›";
+    document.getElementById("q-next-btn").textContent = qIdx < quizList.length - 1 ? "다음 문항 ›" : (quizMode === "daily3" ? "오늘의 3문제 결과 보기 ›" : "세트 결과 보기 ›");
     document.getElementById("q-explain").classList.add("show");
   }
 
@@ -4665,14 +5235,17 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     }
     if (mode === "custom" && !customQuizIds.length) mode = "daily";
     quizMode = mode;
+    if (mode === "daily3") daily3RunResults = [];
     quizList = buildQuizList(mode);
     qIdx = 0;
     qCorrectCount = 0;
     updateModeLabels();
     renderMapFilters();
+    renderDailyThreeCard();
     renderQuizQuestion();
   }
 
+  document.getElementById("mode-daily3-btn").addEventListener("click", () => setQuizMode("daily3"));
   document.getElementById("mode-daily-btn").addEventListener("click", () => setQuizMode("daily"));
   document.getElementById("mode-all-btn").addEventListener("click", () => setQuizMode("all"));
   document.getElementById("mode-retry-btn").addEventListener("click", () => setQuizMode("retry"));
@@ -4686,6 +5259,32 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     document.getElementById("quiz-card").style.display = "none";
     document.getElementById("quiz-summary").style.display = "block";
     document.getElementById("quiz-final-score").textContent = `${qCorrectCount} / ${quizList.length} 정답`;
+    const isDaily3 = quizMode === "daily3";
+    document.getElementById("quiz-summary-badge").textContent = isDaily3 ? "오늘의 3문제 완료" : "세트 완료";
+    const d3ShareWrap = document.getElementById("quiz-daily3-share");
+    if (isDaily3) {
+      const todayKey = BANK.kstDateKey(Date.now());
+      const finalRes = daily3RunResults.slice(0, 3);
+      while (finalRes.length < 3) finalRes.push(false);
+      if (!daily3State.todayDone || daily3State.dateKey !== todayKey) {
+        const nextHist = Object.assign({}, daily3State.history || {});
+        nextHist[todayKey] = finalRes.filter(Boolean).length;
+        daily3State = BANK.normalizeDailyThreeState({
+          dateKey: todayKey,
+          todayDone: true,
+          results: finalRes,
+          completedAt: Date.now(),
+          history: nextHist,
+        }, todayKey);
+        saveJson(STORAGE_KEYS.daily3, daily3State);
+      }
+      d3ShareWrap.hidden = false;
+      document.getElementById("quiz-daily3-text").textContent = daily3ShareLine(daily3State.results);
+      updateModeLabels();
+      renderDailyThreeCard();
+    } else {
+      d3ShareWrap.hidden = true;
+    }
     trackActivity("briefing_set", {
       mapKey: quizMode === "daily" || quizMode === "all" ? quizMap : "",
       correct: qCorrectCount,
@@ -4701,11 +5300,13 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     wrongBtn.style.display = wc > 0 ? "inline-flex" : "none";
     wrongBtn.textContent = `오답노트 ${wc}문항 다시 풀기`;
     document.getElementById("quiz-final-copy").textContent =
-      quizMode === "retry"
-        ? (wc === 0 ? "오답노트를 전부 비웠어요. 다른 맵 탭에서 새 문항에 도전해 보세요." : `아직 ${wc}문항이 남았어요. 정답 콜의 [어디 → 상태 → 행동] 순서를 다시 봐요.`)
-        : qCorrectCount >= Math.ceil(quizList.length * 0.8)
-          ? "3초 콜 감 좋은데요? 이제 탭 2에서 개념티어랑 배그 MBTI도 재 봐요."
-          : "틀린 문항은 오답노트에 모였어요. [어디 → 상태 → 행동] 순서만 익히면 다음 세트에서 정답률이 올라갑니다.";
+      isDaily3
+        ? "오늘의 3문제 결과를 복사해서 디코방·카톡에 올리고 친구 점수도 물어보세요."
+        : quizMode === "retry"
+          ? (wc === 0 ? "오답노트를 전부 비웠어요. 다른 맵 탭에서 새 문항에 도전해 보세요." : `아직 ${wc}문항이 남았어요. 정답 콜의 [어디 → 상태 → 행동] 순서를 다시 봐요.`)
+          : qCorrectCount >= Math.ceil(quizList.length * 0.8)
+            ? "3초 콜 감 좋은데요? 이제 탭 2에서 개념티어랑 배그 MBTI도 재 봐요."
+            : "틀린 문항은 오답노트에 모였어요. [어디 → 상태 → 행동] 순서만 익히면 다음 세트에서 정답률이 올라갑니다.";
   });
   document.getElementById("quiz-retry-btn").addEventListener("click", () => setQuizMode(quizMode));
   document.getElementById("quiz-wrong-btn").addEventListener("click", () => setQuizMode("retry"));
@@ -4884,6 +5485,7 @@ else root.MRI_PUBG_RETENTION = RETENTION;
           diagResult = computeDiagnostic(diagAnswers);
           saveJson(STORAGE_KEYS.diag, diagResult);
           renderDiagResult();
+          renderDailyThreeCard();
           renderKkanbuFeed();
           showToast(`${diagResult.tier.label} · ${diagResult.code} 진단 완료`);
         }
@@ -4943,6 +5545,7 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     diagResult = computeDiagnostic(diagAnswers);
     saveJson(STORAGE_KEYS.diag, diagResult);
     renderDiagResult();
+    renderDailyThreeCard();
     renderKkanbuFeed();
     showToast("샘플 진단 결과를 불러왔어요");
   });
@@ -5055,16 +5658,16 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     }
   });
 
-  // ── 탭 3: 프라이버시 깐부 매칭 ─────────────────────────────────────────
+  // ── 탭 3: 프라이버시 깐부 매칭 (Phase 6: 스쿼드 4인 중심 · 빈 포지션 · BG-TI 케미 · 한 줄 구인 복사) ──
   const KKANBU_LIST = [
-    { id: "kk-01", handle: "익명 #포탑장인_4K", tierLevel: 6, tierLabel: "개념 다이아", bgti: "FSIR", style: "포탑·연막 서폿", time: "평일 밤 21~01시", mic: true, tags: ["brief3s", "mic_required", "backup_smoke"], status: "online", intro: "오더 주시면 뒤에서 DMR 백업이랑 연막길 3단으로 깔아드려요. 3초 콜 지향합니다.", voice: "🎧 깐부-#A8F2 (2인 전용 임시방)", ign: "Steam · Kkanbu_Turret04" },
-    { id: "kk-02", handle: "익명 #능선오더_9R", tierLevel: 5, tierLabel: "개념 크리스탈", bgti: "CABR", style: "메인 오더·1선", time: "매일 밤 22~02시", mic: true, tags: ["order_pref", "brief3s", "mental_clean"], status: "online", intro: "차량 보존하면서 점서클 먼저 먹는 운영 좋아합니다. 화 안 내고 깔끔하게 브리핑해요.", voice: "🎧 깐부-#C41B (4인 스쿼드 임시방)", ign: "Steam · Ridge_Order99" },
-    { id: "kk-03", handle: "익명 #노힐수류탄_2M", tierLevel: 7, tierLabel: "개념 서바이버", bgti: "CAIR", style: "1선 엔트리·투척", time: "주말 오후·밤", mic: true, tags: ["brief3s", "mic_required"], status: "afk_smoke", intro: "잠깐 담배 타임 중(🚬 자리비움) — 10분 뒤 복귀! 복귀 후 경쟁전 듀오 바로 돌려요.", voice: "🎧 깐부-#S709 (2인 전용 임시방)", ign: "Steam · Nade_Entry07" },
-    { id: "kk-04", handle: "익명 #차량보존_7P", tierLevel: 4, tierLabel: "개념 플래티넘", bgti: "FSBR", style: "서클 선점 오더", time: "평일 저녁 20~23시", mic: true, tags: ["order_pref", "mental_clean"], status: "online", intro: "킬 욕심보다 치킨 운영 위주! 3초 브리핑 연습하면서 같이 티어 올릴 깐부 구해요.", voice: "🎧 깐부-#P310 (4인 스쿼드 임시방)", ign: "Steam · Circle_Safe7" },
-    { id: "kk-05", handle: "익명 #베릴트럭_5K", tierLevel: 5, tierLabel: "개념 크리스탈", bgti: "CABK", style: "교전 주도·여포", time: "심야 23~03시", mic: true, tags: ["mic_required"], status: "in_game", intro: "총소리 나면 같이 붙어서 시원하게 교전할 깐부! 합 맞춘 트럭 판 선호해요.", voice: "🎧 깐부-#K902 (2인 전용 임시방)", ign: "Steam · Beryl_Truck5" },
-    { id: "kk-06", handle: "익명 #연막타이밍_3S", tierLevel: 3, tierLabel: "개념 골드", bgti: "CSIR", style: "백업·브리핑 집중", time: "평일 밤 21~24시", mic: false, tags: ["backup_smoke", "mental_clean"], status: "online", intro: "지금은 듣코(핑+채팅) 위주지만 연막·포탑 백업 성실하게 맞춰요.", voice: "🎧 깐부-#G215 (2인 전용 임시방)", ign: "Steam · Smoke_Sync3" },
-    { id: "kk-07", handle: "익명 #정석진입_1F", tierLevel: 4, tierLabel: "개념 플래티넘", bgti: "FAIR", style: "1선 진입·오더 수행", time: "평일 밤 22~01시", mic: true, tags: ["brief3s", "mental_clean"], status: "online", intro: "오더 콜 들으면 바로 1선 들어가요. 방위 숫자로 말해 주시면 제일 편합니다.", voice: "🎧 깐부-#F118 (2인 전용 임시방)", ign: "Steam · Entry_Fair1" },
-    { id: "kk-08", handle: "익명 #연막벽_6B", tierLevel: 5, tierLabel: "개념 크리스탈", bgti: "CSBR", style: "백업 오더·연막벽", time: "주말 낮·밤", mic: true, tags: ["backup_smoke", "brief3s", "mic_required"], status: "afk_smoke", intro: "잠깐 자리비움 중이에요. 연막벽·소생 커버 담당으로 같이 치킨 노리실 분 구해요.", voice: "🎧 깐부-#B604 (4인 스쿼드 임시방)", ign: "Steam · Smoke_Wall6" },
+    { id: "kk-01", handle: "익명 #포탑장인_4K", tierLevel: 6, tierLabel: "개념 다이아", bgti: "FSIR", style: "포탑·연막 서폿", time: "평일 밤 21~01시", mic: true, partyMode: "squad", squadFill: "2/4", needRoles: ["igl", "entry"], tags: ["brief3s", "mic_required", "backup_smoke"], status: "online", intro: "오더 주시면 뒤에서 DMR 백업이랑 연막길 3단으로 깔아드려요. 3초 콜 지향합니다.", voice: "🎧 깐부-#A8F2 (4인 스쿼드 임시방)", ign: "Steam · Kkanbu_Turret04" },
+    { id: "kk-02", handle: "익명 #능선오더_9R", tierLevel: 5, tierLabel: "개념 크리스탈", bgti: "CABR", style: "메인 오더·1선", time: "매일 밤 22~02시", mic: true, partyMode: "squad", squadFill: "2/4", needRoles: ["turret", "support"], tags: ["order_pref", "brief3s", "mental_clean"], status: "online", intro: "차량 보존하면서 점서클 먼저 먹는 운영 좋아합니다. 화 안 내고 깔끔하게 브리핑해요.", voice: "🎧 깐부-#C41B (4인 스쿼드 임시방)", ign: "Steam · Ridge_Order99" },
+    { id: "kk-03", handle: "익명 #노힐수류탄_2M", tierLevel: 7, tierLabel: "개념 서바이버", bgti: "CAIR", style: "1선 엔트리·투척", time: "주말 오후·밤", mic: true, partyMode: "duo", squadFill: "1/2", needRoles: ["igl"], tags: ["brief3s", "mic_required"], status: "afk_smoke", intro: "잠깐 담배 타임 중(🚬 자리비움) — 10분 뒤 복귀! 복귀 후 경쟁전 듀오 바로 돌려요.", voice: "🎧 깐부-#S709 (2인 전용 임시방)", ign: "Steam · Nade_Entry07" },
+    { id: "kk-04", handle: "익명 #차량보존_7P", tierLevel: 4, tierLabel: "개념 플래티넘", bgti: "FSBR", style: "서클 선점 오더", time: "평일 저녁 20~23시", mic: true, partyMode: "squad", squadFill: "3/4", needRoles: ["entry"], tags: ["order_pref", "mental_clean"], status: "online", intro: "킬 욕심보다 치킨 운영 위주! 3초 브리핑 연습하면서 같이 티어 올릴 깐부 구해요.", voice: "🎧 깐부-#P310 (4인 스쿼드 임시방)", ign: "Steam · Circle_Safe7" },
+    { id: "kk-05", handle: "익명 #베릴트럭_5K", tierLevel: 5, tierLabel: "개념 크리스탈", bgti: "CABK", style: "교전 주도·여포", time: "심야 23~03시", mic: true, partyMode: "duo", squadFill: "1/2", needRoles: ["turret"], tags: ["mic_required"], status: "in_game", intro: "총소리 나면 같이 붙어서 시원하게 교전할 깐부! 합 맞춘 트럭 판 선호해요.", voice: "🎧 깐부-#K902 (2인 전용 임시방)", ign: "Steam · Beryl_Truck5" },
+    { id: "kk-06", handle: "익명 #연막타이밍_3S", tierLevel: 3, tierLabel: "개념 골드", bgti: "CSIR", style: "백업·브리핑 집중", time: "평일 밤 21~24시", mic: false, partyMode: "duo", squadFill: "1/2", needRoles: ["igl", "entry"], tags: ["backup_smoke", "mental_clean"], status: "online", intro: "지금은 듣코(핑+채팅) 위주지만 연막·포탑 백업 성실하게 맞춰요.", voice: "🎧 깐부-#G215 (2인 전용 임시방)", ign: "Steam · Smoke_Sync3" },
+    { id: "kk-07", handle: "익명 #정석진입_1F", tierLevel: 4, tierLabel: "개념 플래티넘", bgti: "FAIR", style: "1선 진입·오더 수행", time: "평일 밤 22~01시", mic: true, partyMode: "squad", squadFill: "2/4", needRoles: ["igl", "turret"], tags: ["brief3s", "mental_clean"], status: "online", intro: "오더 콜 들으면 바로 1선 들어가요. 방위 숫자로 말해 주시면 제일 편합니다.", voice: "🎧 깐부-#F118 (4인 스쿼드 임시방)", ign: "Steam · Entry_Fair1" },
+    { id: "kk-08", handle: "익명 #연막벽_6B", tierLevel: 5, tierLabel: "개념 크리스탈", bgti: "CSBR", style: "백업 오더·연막벽", time: "주말 낮·밤", mic: true, partyMode: "squad", squadFill: "3/4", needRoles: ["entry", "support"], tags: ["backup_smoke", "brief3s", "mic_required"], status: "afk_smoke", intro: "잠깐 자리비움 중이에요. 연막벽·소생 커버 담당으로 같이 치킨 노리실 분 구해요.", voice: "🎧 깐부-#B604 (4인 스쿼드 임시방)", ign: "Steam · Smoke_Wall6" },
   ];
 
   let kkanbuState = loadJson(STORAGE_KEYS.kkanbu, {
@@ -5073,11 +5676,15 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     acceptedIds: [],
     blockedIds: [],
     myTags: [],
+    myRole: "",
   });
   if (typeof kkanbuState.ignPrivate !== "boolean") kkanbuState.ignPrivate = true;
   kkanbuState.acceptedIds = kkanbuState.acceptedIds || [];
   kkanbuState.blockedIds = kkanbuState.blockedIds || [];
   kkanbuState.myTags = (kkanbuState.myTags || []).filter((t) => BANK.MANNER_TAG_KEYS.includes(t));
+  kkanbuState.myRole = BANK.SQUAD_ROLE_KEYS.includes(kkanbuState.myRole) ? kkanbuState.myRole : "";
+  let kFilterPartyMode = BANK.DEFAULT_KKANBU_PARTY_MODE;
+  let kFilterRole = "all";
   let kFilterMinTier = 0;
   let kFilterAxis = "all";
   let kFilterMicOnly = false;
@@ -5086,6 +5693,7 @@ else root.MRI_PUBG_RETENTION = RETENTION;
 
   const BGTI_BEST_PAIR = Object.fromEntries(Object.entries(BGTI_PROFILES).map(([code, p]) => [code, p.bestPair]));
   const MANNER_LABEL = Object.fromEntries(BANK.MANNER_TAGS.map((t) => [t.key, t.label]));
+  const SQUAD_ROLE_LABEL = BANK.SQUAD_ROLE_LABELS;
 
   function kkanbuMatch(myCode, k) {
     return BANK.computeKkanbuMatch(
@@ -5099,6 +5707,28 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     if (status === "afk_smoke") return { text: "🚬 자리비움", cls: "badge-warn" };
     if (status === "in_game") return { text: "🎮 게임 중", cls: "badge-indigo" };
     return { text: "🟢 대기 중", cls: "badge-ok" };
+  }
+
+  function renderMyRoles() {
+    const row = document.getElementById("my-role-row");
+    if (!row) return;
+    row.textContent = "";
+    BANK.SQUAD_ROLES.forEach((r) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      const on = kkanbuState.myRole === r.key;
+      b.className = "chip-mini" + (on ? " on" : "");
+      b.setAttribute("aria-pressed", String(on));
+      b.dataset.myRole = r.key;
+      b.textContent = r.label;
+      b.addEventListener("click", () => {
+        kkanbuState.myRole = kkanbuState.myRole === r.key ? "" : r.key;
+        saveJson(STORAGE_KEYS.kkanbu, kkanbuState);
+        renderMyRoles();
+        renderKkanbuFeed();
+      });
+      row.appendChild(b);
+    });
   }
 
   function renderMyMannerTags() {
@@ -5152,12 +5782,19 @@ else root.MRI_PUBG_RETENTION = RETENTION;
 
     const items = KKANBU_LIST
       .filter((k) => !blocked.has(k.id))
+      .filter((k) => (kFilterPartyMode === "all" ? true : (k.partyMode || "squad") === kFilterPartyMode))
+      .filter((k) => (kFilterRole === "all" ? true : (k.needRoles || []).includes(kFilterRole)))
       .filter((k) => k.tierLevel >= kFilterMinTier)
       .filter((k) => (!kFilterMicOnly ? true : k.mic))
       .filter((k) => (!kFilterHideAway ? true : k.status !== "afk_smoke"))
       .map((k) => {
         const m = kkanbuMatch(myCode, k);
-        return { ...k, compat: m.pct, reasons: m.reasons };
+        const chem = BANK.describeBgtiChemistry(myCode, k.bgti, BGTI_BEST_PAIR);
+        const recruitCopy = BANK.buildSquadRecruitCopy(
+          { partyMode: k.partyMode, squadFill: k.squadFill, needRoles: k.needRoles, bgtiCode: k.bgti, playTime: k.time },
+          { myBgti: myCode, compatPct: m.pct }
+        );
+        return { ...k, compat: m.pct, reasons: m.reasons, chem, recruitCopy };
       })
       .filter((k) => {
         if (kFilterAxis === "all") return true;
@@ -5178,6 +5815,9 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     items.forEach((k) => {
       const isAccepted = accepted.has(k.id);
       const st = statusBadgeMeta(k.status);
+      const modeBadgeText = (k.partyMode || "squad") === "duo"
+        ? `듀오 (2인) · ${k.squadFill || "1/2"}`
+        : `스쿼드 (4인) · ${k.squadFill || "2/4"}`;
       const card = document.createElement("article");
       card.className = "kkanbu-card";
       card.innerHTML = `
@@ -5185,18 +5825,21 @@ else root.MRI_PUBG_RETENTION = RETENTION;
           <div style="min-width:0;">
             <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
               <strong style="font-size:14.5px;">${esc(k.handle)}</strong>
-              <span class="badge badge-indigo">${esc(k.tierLabel)}</span>
+              <span class="badge badge-indigo">${esc(modeBadgeText)}</span>
               <span class="badge ${st.cls}">${st.text}</span>
             </div>
             <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:5px;">
+              <span class="badge badge-muted">${esc(k.tierLabel)}</span>
               <span class="badge badge-muted">${esc(k.bgti)} · ${esc(k.style)}</span>
               <span class="badge badge-ok num">궁합 ${Number(k.compat) || 0}%</span>
               <span class="badge badge-muted">${k.mic ? "🎙 마이크 ON" : "🔇 듣코"}</span>
             </div>
+            <div class="role-pills" data-need-roles style="margin-top:6px;"></div>
             <div class="manner-tags" data-manner-tags></div>
           </div>
           <button type="button" class="more-report" data-report-id="${esc(k.id)}">⋯ 신고/차단</button>
         </div>
+        <div class="chem-box" data-chem-box></div>
         <p class="sub-text" style="color:var(--ink);" data-intro></p>
         <div class="match-reason" data-reasons></div>
         <div style="font-size:11.5px; color:var(--ink-muted); font-weight:600;">주 플레이: ${esc(k.time)}</div>
@@ -5207,8 +5850,38 @@ else root.MRI_PUBG_RETENTION = RETENTION;
         <button type="button" class="btn-discord ${isAccepted ? "" : "btn-disabled"}" data-voice-id="${esc(k.id)}">
           ${isAccepted ? "🔊 전용 디코 음성방 1탭 연결 (" + esc(k.voice) + ")" : "🔊 전용 디코 음성방 (수락 후 열림)"}
         </button>
+        <button type="button" class="btn-sec kk-copy-btn" data-copy-recruit-id="${esc(k.id)}">📋 디코방 초대 · 스쿼드 구인 한 줄 복사</button>
       `;
       card.querySelector("[data-intro]").textContent = k.intro;
+
+      const roleWrap = card.querySelector("[data-need-roles]");
+      const needList = BANK.normalizeSquadRoles(k.needRoles || []);
+      if (needList.length) {
+        const lbl = document.createElement("span");
+        lbl.style.fontSize = "11px";
+        lbl.style.fontWeight = "800";
+        lbl.style.color = "var(--ink-muted)";
+        lbl.textContent = "빈 자리";
+        roleWrap.appendChild(lbl);
+        needList.forEach((rk) => {
+          const sp = document.createElement("span");
+          const isMatch = kkanbuState.myRole && kkanbuState.myRole === rk;
+          sp.className = "role-pill" + (isMatch ? " match" : "");
+          sp.textContent = (isMatch ? "★ " : "") + (SQUAD_ROLE_LABEL[rk] || rk);
+          roleWrap.appendChild(sp);
+        });
+      } else {
+        roleWrap.remove();
+      }
+
+      const chemBox = card.querySelector("[data-chem-box]");
+      const chemHead = document.createElement("span");
+      chemHead.className = "chem-head";
+      chemHead.textContent = `${k.chem.pairLabel} · ${k.compat}% ${k.chem.tier}! `;
+      const chemLine = document.createElement("span");
+      chemLine.textContent = k.chem.line;
+      chemBox.append(chemHead, chemLine);
+
       const tagWrap = card.querySelector("[data-manner-tags]");
       k.tags.forEach((t) => {
         const sp = document.createElement("span");
@@ -5248,9 +5921,33 @@ else root.MRI_PUBG_RETENTION = RETENTION;
         document.getElementById("vc-modal").classList.add("open");
       });
 
+      card.querySelector("[data-copy-recruit-id]").addEventListener("click", () => {
+        copyPlainText(k.recruitCopy, "디코방·카톡에 바로 붙여넣을 스쿼드 구인 한 줄을 복사했어요");
+      });
+
       wrap.appendChild(card);
     });
   }
+
+  document.getElementById("party-mode-row").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-party]");
+    if (!b) return;
+    kFilterPartyMode = BANK.normalizePartyMode(b.dataset.party, "squad");
+    document.querySelectorAll("#party-mode-row .seg-btn").forEach((el) => {
+      const on = el === b;
+      el.classList.toggle("on", on);
+      el.setAttribute("aria-selected", String(on));
+    });
+    renderKkanbuFeed();
+  });
+
+  document.getElementById("role-filter-row").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-role]");
+    if (!b) return;
+    kFilterRole = b.dataset.role || "all";
+    document.querySelectorAll("#role-filter-row .chip-mini").forEach((el) => el.classList.toggle("on", el === b));
+    renderKkanbuFeed();
+  });
 
   document.getElementById("filter-away-btn").addEventListener("click", (e) => {
     kFilterHideAway = !kFilterHideAway;
@@ -6548,6 +7245,9 @@ else root.MRI_PUBG_RETENTION = RETENTION;
         style: it.styleTag,
         time: it.playTime,
         mic: it.micOn === true,
+        partyMode: BANK.normalizePartyMode(it.partyMode, "squad"),
+        squadFill: it.squadFill || "1/4",
+        needRoles: BANK.normalizeSquadRoles(it.needRoles || []),
         tags: Array.isArray(it.mannerTags) ? it.mannerTags.filter((t) => BANK.MANNER_TAG_KEYS.includes(t)) : [],
         status: it.awayStatus,
         intro: it.intro,
@@ -6890,10 +7590,13 @@ else root.MRI_PUBG_RETENTION = RETENTION;
   window.addEventListener("online", () => { if (bomb.active) pollBombLive(); });
 
   // ── 초기 렌더 ───────────────────────────────────────────────────────────
-  updateStreakUI();
+  syncSfxButtons();
+  updateStreakUI(false);
   setQuizMode("daily");
   if (diagResult) renderDiagResult(); else renderDiagQuestion();
+  renderDailyThreeCard();
   renderMyKkanbuBar();
+  renderMyRoles();
   renderMyMannerTags();
   renderKkanbuFeed();
   renderCommunityCats();
