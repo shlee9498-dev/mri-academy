@@ -64,8 +64,10 @@ function htmlTexts() {
   const out = [];
   const lits = HTML.match(/"(?:[^"\\\n]|\\.)*[가-힣](?:[^"\\\n]|\\.)*"|`[^`]*[가-힣][^`]*`/g) || [];
   lits.forEach((s, i) => out.push({ where: `html.literal[${i}]`, s: s.slice(1, -1) }));
-  const body = HTML.slice(HTML.indexOf("<body"), HTML.indexOf("<script"));
-  body.replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, "\n").split("\n")
+  // 화면 글자만 본다(검사용으로 읽기만 하고 다시 HTML 로 쓰지 않는다) — 태그 경계로 잘라 글자 조각만 남긴다
+  const bodyAt = HTML.indexOf("<body");
+  const body = HTML.slice(bodyAt, HTML.indexOf("<script", bodyAt));
+  body.split(/<[^>]*>/).flatMap((chunk) => chunk.split("\n"))
     .map((s) => s.trim()).filter((s) => /[가-힣]/.test(s))
     .forEach((s, i) => out.push({ where: `html.text[${i}]`, s }));
   return out;
