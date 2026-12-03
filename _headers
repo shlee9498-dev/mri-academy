@@ -36,3 +36,7 @@
 /sw-pubg-app.js
   Content-Type: application/javascript
   Cache-Control: no-cache
+
+# /pubg-app Phase 9 실사 배그 리플레이 장면 WebP
+/pubg-app-scenes/*
+  Cache-Control: public, max-age=604800

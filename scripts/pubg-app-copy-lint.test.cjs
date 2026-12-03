@@ -22,9 +22,15 @@ function bankTexts() {
   const out = [];
   const push = (where, s) => { if (typeof s === "string" && s) out.push({ where, s }); };
   for (const q of BANK.BRIEFING_QUESTIONS) {
-    for (const k of ["mapTag", "badLabel", "badQuote", "prompt", "explain"]) push(`${q.id}.${k}`, q[k]);
+    for (const k of ["mapTag", "badLabel", "badQuote", "prompt", "explain", "sceneAlt"]) push(`${q.id}.${k}`, q[k]);
     q.choices.forEach((c, i) => push(`${q.id}.choices[${i}]`, c));
     q.formulaPills.forEach((p, i) => push(`${q.id}.formulaPills[${i}]`, p));
+    if (q.tactical3d) {
+      push(`${q.id}.t3d.elevDiff`, q.tactical3d.elevDiff);
+      if (q.tactical3d.target) push(`${q.id}.t3d.target`, q.tactical3d.target.tag);
+      if (q.tactical3d.ally) push(`${q.id}.t3d.ally`, q.tactical3d.ally.tag);
+      (q.tactical3d.callouts || []).forEach((co, i) => push(`${q.id}.t3d.callout[${i}]`, co.text));
+    }
   }
   for (const ch of BANK.SURVIVOR_BOOK) {
     push(`${ch.id}.title`, ch.title);

@@ -12,8 +12,8 @@
 (function (root) {
 "use strict";
 
-// ── 1) 3초 브리핑 문항 (bq-01~15 Phase 1 원본 · bq-16~34 Phase 2 리서치 반영) ──
-const BRIEFING_QUESTIONS = Object.freeze([
+// ── 1) 3초 브리핑 문항 (bq-01~15 Phase 1 원본 · bq-16~34 Phase 2 리서치 · Phase 9 실사 장면+3D 전술 해설) ──
+const BRIEFING_QUESTIONS_RAW = Object.freeze([
   {
     id: "bq-01",
     mapTag: "에란겔 · 차량 엄폐 근접전",
@@ -733,6 +733,659 @@ const BRIEFING_QUESTIONS = Object.freeze([
     principleRef: 3,
   },
 ]);
+
+// Phase 9 (2026-12-04): 실제 배그 리플레이·인게임 실사 장면(20종 WebP · 960×540) + 34문항 인터랙티브 3D 전술 오버레이 정본
+const BRIEFING_SCENES_3D = Object.freeze({
+  "bq-01": Object.freeze({
+    sceneImg: "/pubg-app-scenes/erangel_vehicle_cover.webp",
+    sceneAlt: "에란겔 언덕길 차량 엄폐 실전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -7, elevDiff: "차량 근접전 · 앞/뒷범퍼 구분",
+      target: Object.freeze({ x: 52, y: 74, z: 36, tag: "적 · 뒷범퍼 반피" }),
+      ally: Object.freeze({ x: 24, y: 80, z: 24, tag: "나 · 좌측 각 벌림" }),
+      cone: Object.freeze({ fromX: 52, fromY: 74, angle: 215, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 24, y1: 80, cx: 20, cy: 52, x2: 40, y2: 44, tone: "ally" }),
+        Object.freeze({ x1: 78, y1: 76, cx: 70, cy: 64, x2: 60, y2: 66, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 54, y: 42, z: 54, text: "뒷범퍼(트렁크) 1명 반피", tone: "danger" }),
+        Object.freeze({ x: 22, y: 54, z: 40, text: "좌측 각 벌림", tone: "ally" }),
+        Object.freeze({ x: 78, y: 58, z: 38, text: "우측 사선 잠금", tone: "warn" }),
+      ]),
+    }),
+  }),
+  "bq-02": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_ridge_rock.webp",
+    sceneAlt: "미라마 사막 능선 바위·연기 교전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 21, tiltY: 6, elevDiff: "능선 고저차 +8m",
+      target: Object.freeze({ x: 26, y: 34, z: 42, tag: "적 2명 · 우측 반피" }),
+      ally: Object.freeze({ x: 46, y: 80, z: 24, tag: "나 · 앞 연막 전개" }),
+      cone: Object.freeze({ fromX: 26, fromY: 34, angle: 64, spread: 42, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 46, y1: 80, cx: 38, cy: 62, x2: 34, y2: 52, tone: "smoke" }),
+        Object.freeze({ x1: 74, y1: 72, cx: 56, cy: 48, x2: 32, y2: 36, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 28, y: 18, z: 56, text: "210 능선 첫 바위 2명", tone: "danger" }),
+        Object.freeze({ x: 52, y: 54, z: 42, text: "앞 연막 투척", tone: "smoke" }),
+        Object.freeze({ x: 76, y: 54, z: 40, text: "포탑 고개 견제", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-03": Object.freeze({
+    sceneImg: "/pubg-app-scenes/erangel_house_window.webp",
+    sceneAlt: "에란겔 2층 건물 창문 시가전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 18, tiltY: -6, elevDiff: "2층 창문 +5m",
+      target: Object.freeze({ x: 34, y: 52, z: 40, tag: "적 1명 · Mini14" }),
+      ally: Object.freeze({ x: 64, y: 80, z: 24, tag: "우리 진입각" }),
+      cone: Object.freeze({ fromX: 34, fromY: 52, angle: 34, spread: 46, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 64, y1: 80, cx: 52, cy: 70, x2: 42, y2: 60, tone: "smoke" }),
+        Object.freeze({ x1: 78, y1: 62, cx: 60, cy: 52, x2: 40, y2: 52, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 34, y: 28, z: 54, text: "2층 정면 좌측 창문", tone: "danger" }),
+        Object.freeze({ x: 68, y: 36, z: 40, text: "포탑 1차 헤드 잠금", tone: "ally" }),
+        Object.freeze({ x: 54, y: 74, z: 36, text: "연막 치고 근접 붙기", tone: "smoke" }),
+      ]),
+    }),
+  }),
+  "bq-04": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_smoke_revive.webp",
+    sceneAlt: "태이고 개활지 연막 횡단 실전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -6, elevDiff: "개활지 평지 횡단",
+      target: Object.freeze({ x: 80, y: 26, z: 38, tag: "우측 능선 적 시야" }),
+      ally: Object.freeze({ x: 24, y: 74, z: 24, tag: "연막 2개 대기" }),
+      cone: Object.freeze({ fromX: 80, fromY: 26, angle: 148, spread: 48, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 24, y1: 74, cx: 46, cy: 52, x2: 68, y2: 54, tone: "ally" }),
+        Object.freeze({ x1: 30, y1: 42, cx: 46, cy: 36, x2: 64, y2: 34, tone: "smoke" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 42, y: 22, z: 52, text: "연막 2개 · 3초 꽉 찬 뒤 출발", tone: "smoke" }),
+        Object.freeze({ x: 78, y: 42, z: 44, text: "우측 능선 견제", tone: "danger" }),
+        Object.freeze({ x: 30, y: 66, z: 38, text: "동시 횡단 라인", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-05": Object.freeze({
+    sceneImg: "/pubg-app-scenes/erangel_highground_circle.webp",
+    sceneAlt: "에란겔 3D 고지대 서클과 아래쪽 집 전경",
+    tactical3d: Object.freeze({
+      tiltX: 22, tiltY: -8, elevDiff: "우리 고지대 +14m 독점",
+      target: Object.freeze({ x: 74, y: 58, z: 34, tag: "아래 창고 적 3명" }),
+      ally: Object.freeze({ x: 32, y: 34, z: 48, tag: "고지대 4인 포탑" }),
+      cone: Object.freeze({ fromX: 32, fromY: 34, angle: 28, spread: 50, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 32, y1: 34, cx: 52, cy: 40, x2: 70, y2: 54, tone: "ally" }),
+        Object.freeze({ x1: 74, y1: 58, cx: 78, cy: 42, x2: 86, y2: 34, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 30, y: 18, z: 56, text: "내려가지 마 · 고지대 유지", tone: "ally" }),
+        Object.freeze({ x: 74, y: 40, z: 44, text: "창고 연막·힐템만 소모", tone: "danger" }),
+        Object.freeze({ x: 64, y: 76, z: 36, text: "자기장으로 태워 정리", tone: "warn" }),
+      ]),
+    }),
+  }),
+  "bq-06": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_endgame_nade.webp",
+    sceneAlt: "미라마 사막 능선 엔드게임 근접전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: 7, elevDiff: "능선 너머 35m 폭 거리",
+      target: Object.freeze({ x: 38, y: 34, z: 40, tag: "적 기절·소생 바위" }),
+      ally: Object.freeze({ x: 68, y: 78, z: 24, tag: "반피 노힐 전진" }),
+      cone: Object.freeze({ fromX: 38, fromY: 34, angle: 46, spread: 38, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 68, y1: 78, cx: 58, cy: 36, x2: 40, y2: 34, tone: "warn" }),
+        Object.freeze({ x1: 68, y1: 78, cx: 56, cy: 62, x2: 48, y2: 50, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 36, y: 18, z: 56, text: "소생 바위 뒤 수류탄 2방", tone: "warn" }),
+        Object.freeze({ x: 68, y: 56, z: 44, text: "구상 생략 · 노힐 전진", tone: "ally" }),
+        Object.freeze({ x: 22, y: 66, z: 36, text: "포탑 엄호 유지", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-07": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_car_push.webp",
+    sceneAlt: "론도 차량 2대 언덕·집 돌파 실전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -7, elevDiff: "차 2대 동시 벽면 돌파",
+      target: Object.freeze({ x: 74, y: 24, z: 40, tag: "앞집 잔여 ≤2명" }),
+      ally: Object.freeze({ x: 42, y: 66, z: 28, tag: "차 2대 돌파대" }),
+      cone: Object.freeze({ fromX: 74, fromY: 24, angle: 138, spread: 42, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 38, y1: 66, cx: 46, cy: 42, x2: 64, y2: 26, tone: "ally" }),
+        Object.freeze({ x1: 70, y1: 58, cx: 80, cy: 42, x2: 78, y2: 28, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 70, y: 14, z: 54, text: "킬로그 역산 앞집 최대 2명", tone: "danger" }),
+        Object.freeze({ x: 28, y: 36, z: 42, text: "북쪽 총소리 타이밍 진입", tone: "warn" }),
+        Object.freeze({ x: 48, y: 78, z: 38, text: "차 2대 좌우 벽면 붙이기", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-08": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_lowground_peek.webp",
+    sceneAlt: "미라마 저지대 엎드림 vs 고지대 적 차량 화면",
+    tactical3d: Object.freeze({
+      tiltX: 21, tiltY: 7, elevDiff: "저지대 불리 -10m",
+      target: Object.freeze({ x: 76, y: 22, z: 48, tag: "고지대 적 · SR 미확인" }),
+      ally: Object.freeze({ x: 52, y: 76, z: 22, tag: "저지대 · 재피킹 금지" }),
+      cone: Object.freeze({ fromX: 76, fromY: 22, angle: 124, spread: 50, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 52, y1: 76, cx: 34, cy: 64, x2: 20, y2: 52, tone: "ally" }),
+        Object.freeze({ x1: 44, y1: 56, cx: 36, cy: 46, x2: 26, y2: 38, tone: "smoke" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 72, y: 14, z: 56, text: "고지대 시야 잠김 · 맞딜 금지", tone: "danger" }),
+        Object.freeze({ x: 26, y: 36, z: 44, text: "선연막으로 시선 끊기", tone: "smoke" }),
+        Object.freeze({ x: 24, y: 68, z: 40, text: "좌측 사각으로 이탈", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-09": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_vehicle_park.webp",
+    sceneAlt: "태이고 평지 차량 엄폐 수평 주차 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -6, elevDiff: "능선 사각 차량 벽 생성",
+      target: Object.freeze({ x: 64, y: 24, z: 38, tag: "전방 능선 적 사선" }),
+      ally: Object.freeze({ x: 52, y: 72, z: 28, tag: "옆면 수평 주차" }),
+      cone: Object.freeze({ fromX: 64, fromY: 24, angle: 108, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 30, y1: 74, cx: 52, cy: 76, x2: 74, y2: 70, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 52, y: 46, z: 54, text: "앞범퍼 서쪽 · 옆면 수평 주차", tone: "ally" }),
+        Object.freeze({ x: 76, y: 66, z: 42, text: "뒷바퀴 사각으로 가리기", tone: "warn" }),
+        Object.freeze({ x: 64, y: 16, z: 40, text: "적 정면 사선 차단", tone: "danger" }),
+      ]),
+    }),
+  }),
+  "bq-10": Object.freeze({
+    sceneImg: "/pubg-app-scenes/erangel_compound_wall.webp",
+    sceneAlt: "에란겔 창고·담장 마당 근접 교차각 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -7, elevDiff: "창고 양문 교차각",
+      target: Object.freeze({ x: 26, y: 44, z: 38, tag: "북문 좌측 상자 1명" }),
+      ally: Object.freeze({ x: 54, y: 78, z: 24, tag: "화염병 투척각" }),
+      cone: Object.freeze({ fromX: 26, fromY: 44, angle: 44, spread: 40, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 54, y1: 78, cx: 40, cy: 40, x2: 28, y2: 46, tone: "warn" }),
+        Object.freeze({ x1: 78, y1: 60, cx: 66, cy: 52, x2: 52, y2: 46, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 28, y: 22, z: 54, text: "북문 좌측 파란상자 1명", tone: "danger" }),
+        Object.freeze({ x: 52, y: 46, z: 44, text: "화염병으로 몰아내기", tone: "warn" }),
+        Object.freeze({ x: 78, y: 44, z: 40, text: "남문 탈출각 포탑 봉쇄", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-11": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_ridge_horizon.webp",
+    sceneAlt: "미라마 능선 지평선 원거리 교전·포탑 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: 6, elevDiff: "240 능선 횡단 전 제압",
+      target: Object.freeze({ x: 60, y: 32, z: 42, tag: "앞 바위 적 포탑" }),
+      ally: Object.freeze({ x: 32, y: 72, z: 24, tag: "2초 뒤 날개 이동" }),
+      cone: Object.freeze({ fromX: 60, fromY: 32, angle: 142, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 32, y1: 72, cx: 24, cy: 50, x2: 36, y2: 36, tone: "ally" }),
+        Object.freeze({ x1: 72, y1: 74, cx: 66, cy: 54, x2: 60, y2: 36, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 60, y: 18, z: 54, text: "출발 전 앞 바위 고개 누르기", tone: "warn" }),
+        Object.freeze({ x: 26, y: 46, z: 42, text: "2초 뒤 240 능선 횡단", tone: "ally" }),
+        Object.freeze({ x: 78, y: 66, z: 38, text: "포탑 선제 제압사격", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-12": Object.freeze({
+    sceneImg: "/pubg-app-scenes/erangel_ridge_flank.webp",
+    sceneAlt: "에란겔 차량 엄폐에서 고지대 능선을 올려다보는 화면",
+    tactical3d: Object.freeze({
+      tiltX: 21, tiltY: -7, elevDiff: "고지대 3인칭 불리 -9m",
+      target: Object.freeze({ x: 76, y: 30, z: 48, tag: "고지대 3인칭 잠금" }),
+      ally: Object.freeze({ x: 34, y: 70, z: 24, tag: "정면 각 손절" }),
+      cone: Object.freeze({ fromX: 76, fromY: 30, angle: 144, spread: 48, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 34, y1: 70, cx: 24, cy: 58, x2: 16, y2: 46, tone: "smoke" }),
+        Object.freeze({ x1: 34, y1: 70, cx: 22, cy: 76, x2: 14, y2: 60, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 74, y: 16, z: 56, text: "3인칭 고지대 · 정면 대치 손절", tone: "danger" }),
+        Object.freeze({ x: 24, y: 40, z: 44, text: "좌측 차 뒤 연막 전개", tone: "smoke" }),
+        Object.freeze({ x: 28, y: 78, z: 40, text: "150 우회 능선 전환", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-13": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_house_breach.webp",
+    sceneAlt: "태이고 2층 집 외벽·창문·입구 공성 화면",
+    tactical3d: Object.freeze({
+      tiltX: 18, tiltY: -6, elevDiff: "2층 꺾인 계단 공성",
+      target: Object.freeze({ x: 72, y: 46, z: 40, tag: "계단 대기 적 1명" }),
+      ally: Object.freeze({ x: 46, y: 78, z: 24, tag: "2인 동시 진입조" }),
+      cone: Object.freeze({ fromX: 72, fromY: 46, angle: 144, spread: 36, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 46, y1: 78, cx: 60, cy: 52, x2: 70, y2: 46, tone: "warn" }),
+        Object.freeze({ x1: 38, y1: 80, cx: 56, cy: 70, x2: 68, y2: 56, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 72, y: 24, z: 54, text: "벽 튕겨 섬광 · 폭음 직후 진입", tone: "warn" }),
+        Object.freeze({ x: 34, y: 44, z: 40, text: "1층 창문 백업 사선", tone: "ally" }),
+        Object.freeze({ x: 52, y: 78, z: 38, text: "팀섬광 없이 2:1 진입", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-14": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_smoke_revive.webp",
+    sceneAlt: "평지 개활지 60m 연막길 3단 연결 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -7, elevDiff: "60m 평지 연막 체인",
+      target: Object.freeze({ x: 78, y: 24, z: 38, tag: "서클 안 수비 사선" }),
+      ally: Object.freeze({ x: 20, y: 76, z: 24, tag: "1번 20m → 2번 40m → 3번 턱" }),
+      cone: Object.freeze({ fromX: 78, fromY: 24, angle: 146, spread: 48, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 20, y1: 76, cx: 44, cy: 56, x2: 72, y2: 40, tone: "smoke" }),
+        Object.freeze({ x1: 22, y1: 80, cx: 48, cy: 62, x2: 74, y2: 48, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 28, y: 58, z: 48, text: "① 20m 첫 연막", tone: "smoke" }),
+        Object.freeze({ x: 50, y: 42, z: 52, text: "② 40m 중간 연결", tone: "smoke" }),
+        Object.freeze({ x: 74, y: 34, z: 54, text: "③ 서클 턱 마감", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-15": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_road_vehicle.webp",
+    sceneAlt: "미라마 도로 차량 추격 및 바퀴 사격 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: 7, elevDiff: "도로 이동 차량 제압",
+      target: Object.freeze({ x: 46, y: 66, z: 38, tag: "우측 앞바퀴 집중" }),
+      ally: Object.freeze({ x: 22, y: 34, z: 28, tag: "4인 동시 타이어 사격" }),
+      cone: Object.freeze({ fromX: 22, fromY: 34, angle: 44, spread: 34, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 22, y1: 34, cx: 34, cy: 48, x2: 45, y2: 64, tone: "warn" }),
+        Object.freeze({ x1: 58, y1: 58, cx: 70, cy: 52, x2: 82, y2: 46, tone: "danger" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 44, y: 42, z: 54, text: "조수석 반피 · 우측 앞바퀴 1순위", tone: "warn" }),
+        Object.freeze({ x: 78, y: 34, z: 42, text: "서쪽 도로 3명 이동 중", tone: "danger" }),
+        Object.freeze({ x: 24, y: 22, z: 40, text: "바퀴 터뜨리고 바로 추격", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-16": Object.freeze({
+    sceneImg: "/pubg-app-scenes/erangel_highground_circle.webp",
+    sceneAlt: "에란겔 고지대 포탑 시야 · 방위 045 능선 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -6, elevDiff: "나침반 방위 045° 기준",
+      target: Object.freeze({ x: 70, y: 28, z: 42, tag: "방위 045 능선 2명" }),
+      ally: Object.freeze({ x: 30, y: 70, z: 28, tag: "옥상 포탑 · 방위 기준" }),
+      cone: Object.freeze({ fromX: 30, fromY: 70, angle: 318, spread: 36, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 30, y1: 70, cx: 50, cy: 48, x2: 68, y2: 30, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 70, y: 16, z: 56, text: "방위 045 능선 2명 풀피", tone: "danger" }),
+        Object.freeze({ x: 30, y: 52, z: 44, text: "‘내 2시’ 금지 → 숫자 방위", tone: "warn" }),
+        Object.freeze({ x: 56, y: 72, z: 38, text: "포탑 유지 + 연막 보험", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-17": Object.freeze({
+    sceneImg: "/pubg-app-scenes/erangel_vehicle_cover.webp",
+    sceneAlt: "에란겔 차량 이동 로테이션 실전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -5, elevDiff: "오더 이동 핑 1개 원칙",
+      target: Object.freeze({ x: 56, y: 24, z: 42, tag: "오더 단일 이동 핑" }),
+      ally: Object.freeze({ x: 52, y: 72, z: 26, tag: "차량 2대 남동 이동" }),
+      cone: Object.freeze({ fromX: 52, fromY: 72, angle: 274, spread: 40, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 52, y1: 72, cx: 48, cy: 48, x2: 56, y2: 26, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 56, y: 14, z: 54, text: "오더 핑 1개만 유지 · 나머지 삭제", tone: "ally" }),
+        Object.freeze({ x: 24, y: 48, z: 42, text: "적 위치는 핑 말고 방위+지형", tone: "warn" }),
+        Object.freeze({ x: 78, y: 66, z: 38, text: "차 2대 남동 능선 따라 이동", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-18": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_town_building.webp",
+    sceneAlt: "미라마 도심 건물 외벽·입구 시가전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 18, tiltY: 6, elevDiff: "건물 면(남/동) 고정 좌표",
+      target: Object.freeze({ x: 70, y: 30, z: 44, tag: "남쪽 면 2층 동쪽 끝" }),
+      ally: Object.freeze({ x: 46, y: 78, z: 24, tag: "남쪽 잠금 · 북쪽 계단" }),
+      cone: Object.freeze({ fromX: 70, fromY: 30, angle: 122, spread: 40, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 46, y1: 78, cx: 56, cy: 56, x2: 68, y2: 34, tone: "ally" }),
+        Object.freeze({ x1: 26, y1: 56, cx: 42, cy: 48, x2: 62, y2: 52, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 68, y: 16, z: 56, text: "남쪽 면 2층 동쪽 끝 창문 SR", tone: "danger" }),
+        Object.freeze({ x: 28, y: 40, z: 42, text: "좌/우 뒤집힘 방지 → 방위 면", tone: "warn" }),
+        Object.freeze({ x: 50, y: 76, z: 38, text: "남쪽 잠금 · 북쪽 계단 체크", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-19": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_ridge_horizon.webp",
+    sceneAlt: "미라마 로스 레오네스 외곽 꺾이는 능선 화면",
+    tactical3d: Object.freeze({
+      tiltX: 21, tiltY: 7, elevDiff: "방위 300 서쪽 꺾임 바위",
+      target: Object.freeze({ x: 74, y: 36, z: 42, tag: "서쪽 꺾임 큰 바위 1명" }),
+      ally: Object.freeze({ x: 34, y: 74, z: 24, tag: "앞각 고정 · 꺾임 사각 분담" }),
+      cone: Object.freeze({ fromX: 74, fromY: 36, angle: 150, spread: 42, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 34, y1: 74, cx: 52, cy: 56, x2: 70, y2: 38, tone: "ally" }),
+        Object.freeze({ x1: 76, y1: 72, cx: 82, cy: 54, x2: 78, y2: 40, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 72, y: 20, z: 56, text: "방위 300 · 서쪽 꺾임 큰 바위", tone: "danger" }),
+        Object.freeze({ x: 32, y: 48, z: 42, text: "앞각 내가 잠금", tone: "ally" }),
+        Object.freeze({ x: 78, y: 68, z: 40, text: "꺾인 쪽 사각 막기", tone: "warn" }),
+      ]),
+    }),
+  }),
+  "bq-20": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_house_breach.webp",
+    sceneAlt: "태이고 호산 교도소 담장·건물 근접 교전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -6, elevDiff: "킬로그 즉사 = 전멸 판정",
+      target: Object.freeze({ x: 72, y: 46, z: 38, tag: "기절 없이 즉사 → 0명" }),
+      ally: Object.freeze({ x: 46, y: 78, z: 24, tag: "즉시 다음 팀 경계" }),
+      cone: Object.freeze({ fromX: 46, fromY: 78, angle: 310, spread: 54, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 46, y1: 78, cx: 34, cy: 52, x2: 24, y2: 34, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 72, y: 26, z: 54, text: "즉사 확인 = 그 팀 전멸(잔여 0)", tone: "ally" }),
+        Object.freeze({ x: 28, y: 34, z: 46, text: "바로 다음 팀 방향 전환", tone: "warn" }),
+        Object.freeze({ x: 48, y: 76, z: 38, text: "불필요한 대기 시간 제거", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-21": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_smoke_revive.webp",
+    sceneAlt: "태이고 개활지 기절 · 연막 소생 실전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -6, elevDiff: "기절 본인 → 총성 방위 전달",
+      target: Object.freeze({ x: 78, y: 22, z: 42, tag: "방위 170 단발 SR 추정" }),
+      ally: Object.freeze({ x: 48, y: 48, z: 28, tag: "나 기절 · 남쪽 연막 2개 요청" }),
+      cone: Object.freeze({ fromX: 78, fromY: 22, angle: 142, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 24, y1: 72, cx: 38, cy: 60, x2: 46, y2: 50, tone: "ally" }),
+        Object.freeze({ x1: 56, y1: 38, cx: 64, cy: 34, x2: 70, y2: 30, tone: "smoke" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 76, y: 14, z: 56, text: "방위 170 총성 · 단발 SR", tone: "danger" }),
+        Object.freeze({ x: 48, y: 32, z: 46, text: "내 남쪽 연막 2개 먼저", tone: "smoke" }),
+        Object.freeze({ x: 26, y: 72, z: 38, text: "연막 퍼진 뒤 안전 소생", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-22": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_vehicle_park.webp",
+    sceneAlt: "태이고 도로 위 차량 앞범퍼(엔진) 엄폐 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -6, elevDiff: "차량 고정 좌표 · 앞범퍼(엔진)",
+      target: Object.freeze({ x: 52, y: 58, z: 38, tag: "앞범퍼(엔진) 1명 반피" }),
+      ally: Object.freeze({ x: 26, y: 78, z: 24, tag: "앞범퍼 각 · 바퀴 밑 분담" }),
+      cone: Object.freeze({ fromX: 52, fromY: 58, angle: 152, spread: 40, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 26, y1: 78, cx: 36, cy: 68, x2: 48, y2: 60, tone: "ally" }),
+        Object.freeze({ x1: 76, y1: 78, cx: 66, cy: 76, x2: 54, y2: 74, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 52, y: 36, z: 54, text: "파란 세단 앞범퍼(엔진) 1명 반피", tone: "danger" }),
+        Object.freeze({ x: 24, y: 60, z: 42, text: "내가 앞범퍼 상단 각", tone: "ally" }),
+        Object.freeze({ x: 76, y: 72, z: 40, text: "너는 차 밑 바퀴 사이 감시", tone: "warn" }),
+      ]),
+    }),
+  }),
+  "bq-23": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_rock_plain.webp",
+    sceneAlt: "태이고 평원 통나무 엄폐와 앞집 55m 교전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -7, elevDiff: "55m 소생각 · 노힐 수류탄",
+      target: Object.freeze({ x: 72, y: 38, z: 40, tag: "1기절 · 1소생 고정" }),
+      ally: Object.freeze({ x: 50, y: 78, z: 24, tag: "피 40% 노힐 전진" }),
+      cone: Object.freeze({ fromX: 72, fromY: 38, angle: 132, spread: 36, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 50, y1: 78, cx: 64, cy: 40, x2: 72, y2: 38, tone: "warn" }),
+        Object.freeze({ x1: 24, y1: 60, cx: 48, cy: 46, x2: 68, y2: 40, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 72, y: 20, z: 56, text: "소생 중 이동 불가 → 수류탄", tone: "warn" }),
+        Object.freeze({ x: 50, y: 62, z: 44, text: "구상 생략 · 폭 거리 바로 붙기", tone: "ally" }),
+        Object.freeze({ x: 24, y: 44, z: 38, text: "포탑은 소생 각만 잠금", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-24": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_skyline_ridge.webp",
+    sceneAlt: "론도 자데나 시티 고층 빌딩 스카이라인 전경",
+    tactical3d: Object.freeze({
+      tiltX: 21, tiltY: -7, elevDiff: "고층 빌딩 +22m 저격각",
+      target: Object.freeze({ x: 36, y: 24, z: 50, tag: "방위 020 옥상 바로 아래층 SR" }),
+      ally: Object.freeze({ x: 54, y: 74, z: 24, tag: "연막 차단 → 정문 접근" }),
+      cone: Object.freeze({ fromX: 36, fromY: 24, angle: 72, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 54, y1: 74, cx: 46, cy: 54, x2: 38, y2: 38, tone: "smoke" }),
+        Object.freeze({ x1: 54, y1: 74, cx: 36, cy: 62, x2: 32, y2: 42, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 36, y: 12, z: 56, text: "층수 세지 말고 ‘옥상 바로 아래층’", tone: "danger" }),
+        Object.freeze({ x: 64, y: 48, z: 44, text: "연막으로 저격 시야 끊기", tone: "smoke" }),
+        Object.freeze({ x: 26, y: 64, z: 38, text: "빌딩 정문 사각으로 붙기", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-25": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_car_push.webp",
+    sceneAlt: "론도 도심 진입 및 양각 협공 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -6, elevDiff: "단일 출구 잠금 + 우회 협공",
+      target: Object.freeze({ x: 76, y: 28, z: 42, tag: "위층 도주 적 1명 반피" }),
+      ally: Object.freeze({ x: 42, y: 66, z: 26, tag: "입구 잠금 · 반대편 계단 우회" }),
+      cone: Object.freeze({ fromX: 76, fromY: 28, angle: 146, spread: 38, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 42, y1: 66, cx: 56, cy: 48, x2: 72, y2: 32, tone: "warn" }),
+        Object.freeze({ x1: 24, y1: 74, cx: 18, cy: 44, x2: 64, y2: 24, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 74, y: 16, z: 56, text: "그대로 따라가기 금지 · 대기각 위험", tone: "danger" }),
+        Object.freeze({ x: 54, y: 54, z: 44, text: "1명 에스컬레이터 입구 잠금", tone: "warn" }),
+        Object.freeze({ x: 24, y: 36, z: 42, text: "1명 반대편 계단으로 협공", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-26": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_skyline_ridge.webp",
+    sceneAlt: "론도 중앙 지역에서 북동 서클 능선으로 이동하는 3D 뷰",
+    tactical3d: Object.freeze({
+      tiltX: 22, tiltY: 7, elevDiff: "중앙 출발 → 북동 서클 턱",
+      target: Object.freeze({ x: 74, y: 30, z: 42, tag: "북동 서클 가장자리 능선" }),
+      ally: Object.freeze({ x: 38, y: 72, z: 26, tag: "NEOX 파밍 완료 · 지금 출발" }),
+      cone: Object.freeze({ fromX: 38, fromY: 72, angle: 312, spread: 40, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 38, y1: 72, cx: 58, cy: 54, x2: 72, y2: 34, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 72, y: 18, z: 56, text: "북동 서클 능선 선점", tone: "ally" }),
+        Object.freeze({ x: 34, y: 54, z: 44, text: "차 1대 · 지금 즉시 출발", tone: "warn" }),
+        Object.freeze({ x: 68, y: 66, z: 38, text: "안쪽 진입은 다음 페이즈 판단", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-27": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_forest_karst.webp",
+    sceneAlt: "론도 Yu Lin 숲 나무 지대와 기암 능선 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -6, elevDiff: "숲 시야 제한 · 방위+거리(m)",
+      target: Object.freeze({ x: 32, y: 46, z: 38, tag: "방위 135 · 30m 쓰러진 나무" }),
+      ally: Object.freeze({ x: 52, y: 80, z: 24, tag: "정면 견제 · 좌우 벌려 진입" }),
+      cone: Object.freeze({ fromX: 32, fromY: 46, angle: 64, spread: 42, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 52, y1: 80, cx: 30, cy: 70, x2: 26, y2: 52, tone: "ally" }),
+        Object.freeze({ x1: 52, y1: 80, cx: 66, cy: 62, x2: 42, y2: 48, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 34, y: 24, z: 54, text: "방위 135 · 30m 쓰러진 나무 1명", tone: "danger" }),
+        Object.freeze({ x: 72, y: 46, z: 42, text: "‘저 나무’ 금지 → 숫자 2개 필수", tone: "warn" }),
+        Object.freeze({ x: 52, y: 74, z: 38, text: "견제 + 좌우 벌려 협공", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-28": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_aerial_3d.webp",
+    sceneAlt: "론도 최종 서클 3D 항공 전경 · 도로와 능선 구도",
+    tactical3d: Object.freeze({
+      tiltX: 23, tiltY: -8, elevDiff: "3D 항공 전술 · 생존 7(적 3)",
+      target: Object.freeze({ x: 30, y: 44, z: 42, tag: "서쪽 팀 · 방금 교전 직후" }),
+      ally: Object.freeze({ x: 64, y: 68, z: 30, tag: "우리 4명 전원 생존" }),
+      cone: Object.freeze({ fromX: 30, fromY: 44, angle: 315, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 64, y1: 68, cx: 48, cy: 60, x2: 34, y2: 48, tone: "ally" }),
+        Object.freeze({ x1: 64, y1: 68, cx: 52, cy: 40, x2: 36, y2: 40, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 30, y: 24, z: 56, text: "생존 7 − 우리 4 = 적 3명", tone: "danger" }),
+        Object.freeze({ x: 70, y: 44, z: 46, text: "힐·장전 타이밍 측면 타격", tone: "warn" }),
+        Object.freeze({ x: 62, y: 78, z: 40, text: "4인 풀스쿼드 수적 우세", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-29": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_smoke_field.webp",
+    sceneAlt: "론도 평지 40m 횡단과 북쪽 언덕 연막 벽 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: 6, elevDiff: "북쪽 언덕 사선 차단 연막 벽",
+      target: Object.freeze({ x: 64, y: 22, z: 44, tag: "북쪽 언덕 적 시야" }),
+      ally: Object.freeze({ x: 36, y: 74, z: 24, tag: "40m 평지 동시 횡단" }),
+      cone: Object.freeze({ fromX: 64, fromY: 22, angle: 122, spread: 50, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 36, y1: 74, cx: 56, cy: 66, x2: 78, y2: 60, tone: "ally" }),
+        Object.freeze({ x1: 36, y1: 48, cx: 54, cy: 44, x2: 72, y2: 40, tone: "smoke" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 64, y: 12, z: 56, text: "북쪽 언덕 적 사선", tone: "danger" }),
+        Object.freeze({ x: 54, y: 38, z: 48, text: "적과 길 사이에 연막 2개 벽", tone: "smoke" }),
+        Object.freeze({ x: 68, y: 72, z: 38, text: "다 퍼진 뒤 동시 횡단", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-30": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_vehicle_park.webp",
+    sceneAlt: "차량 이동 중 동쪽 피격 시 차체 엄폐 하차 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -7, elevDiff: "090(동) 피격 → 서쪽 하차",
+      target: Object.freeze({ x: 84, y: 36, z: 40, tag: "방위 090(동) 사격" }),
+      ally: Object.freeze({ x: 46, y: 72, z: 28, tag: "차체 서쪽 엄폐 하차" }),
+      cone: Object.freeze({ fromX: 84, fromY: 36, angle: 150, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 52, y1: 68, cx: 38, cy: 70, x2: 26, y2: 72, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 80, y: 22, z: 54, text: "090(동) 피격 방향", tone: "danger" }),
+        Object.freeze({ x: 52, y: 48, z: 46, text: "차 옆면을 동쪽으로 세워 방패화", tone: "warn" }),
+        Object.freeze({ x: 24, y: 76, z: 40, text: "전원 반대편(서쪽) 하차", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-31": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_smoke_revive.webp",
+    sceneAlt: "개활지 팀원 기절 · 연막→견제→소생 순서 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: 6, elevDiff: "연막 → 견제 → 소생 3단계",
+      target: Object.freeze({ x: 24, y: 22, z: 42, tag: "방위 250 적 · 미끼 감시" }),
+      ally: Object.freeze({ x: 48, y: 48, z: 28, tag: "기절 팀원 · 연막 2개 후 소생" }),
+      cone: Object.freeze({ fromX: 24, fromY: 22, angle: 44, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 74, y1: 72, cx: 56, cy: 52, x2: 34, y2: 34, tone: "smoke" }),
+        Object.freeze({ x1: 76, y1: 52, cx: 54, cy: 36, x2: 28, y2: 24, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 26, y: 12, z: 56, text: "250 적 · 기절한 팀원은 미끼", tone: "danger" }),
+        Object.freeze({ x: 48, y: 34, z: 48, text: "① 250 방향 연막 2개", tone: "smoke" }),
+        Object.freeze({ x: 74, y: 64, z: 40, text: "② 1명 견제 → ③ 퍼지면 소생", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-32": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_aerial_3d.webp",
+    sceneAlt: "스쿼드 교전 3D 구도 · 오디오 규율 실전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 22, tiltY: -6, elevDiff: "교전 중 마이크 3요소만",
+      target: Object.freeze({ x: 44, y: 36, z: 40, tag: "교전 대상 · 방위+인원" }),
+      ally: Object.freeze({ x: 54, y: 74, z: 28, tag: "스쿼드 공용 오디오 채널" }),
+      cone: Object.freeze({ fromX: 54, fromY: 74, angle: 256, spread: 44, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 54, y1: 74, cx: 48, cy: 56, x2: 44, y2: 40, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 46, y: 20, z: 56, text: "① 방위 · ② 인원 · ③ 행동만", tone: "ally" }),
+        Object.freeze({ x: 76, y: 50, z: 44, text: "한숨·지난 판 얘기 금지", tone: "danger" }),
+        Object.freeze({ x: 26, y: 66, z: 38, text: "복기는 판 끝난 뒤", tone: "warn" }),
+      ]),
+    }),
+  }),
+  "bq-33": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_ridge_rock.webp",
+    sceneAlt: "미라마 바위 뒤 적 기절 · 소생 저지 구도 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: 6, elevDiff: "기절(킬 아님) · 소생 저지",
+      target: Object.freeze({ x: 28, y: 36, z: 42, tag: "200 바위 뒤 1명 기절" }),
+      ally: Object.freeze({ x: 54, y: 78, z: 24, tag: "소생 진입 여부 감시" }),
+      cone: Object.freeze({ fromX: 54, fromY: 78, angle: 238, spread: 36, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 54, y1: 78, cx: 42, cy: 56, x2: 30, y2: 38, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 30, y: 18, z: 56, text: "1명 기절(킬 아님) 명확히 구분", tone: "warn" }),
+        Object.freeze({ x: 72, y: 42, z: 44, text: "확킬 착각 → 무리한 돌진 방지", tone: "danger" }),
+        Object.freeze({ x: 56, y: 74, z: 38, text: "소생 붙는 적까지 각 잠금", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-34": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_smoke_field.webp",
+    sceneAlt: "개활지 연막 완전 전개 후 동시 횡단 실전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -6, elevDiff: "연막 전개 3초 대기 → 동시 출발",
+      target: Object.freeze({ x: 70, y: 26, z: 40, tag: "적 시야 · 얇은 연막 투시 위험" }),
+      ally: Object.freeze({ x: 36, y: 74, z: 24, tag: "오더 ‘고’ 신호 대기" }),
+      cone: Object.freeze({ fromX: 70, fromY: 26, angle: 130, spread: 46, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 36, y1: 74, cx: 56, cy: 62, x2: 76, y2: 52, tone: "ally" }),
+        Object.freeze({ x1: 42, y1: 48, cx: 56, cy: 44, x2: 72, y2: 38, tone: "smoke" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 54, y: 36, z: 54, text: "연막 꽉 찰 때까지 대기", tone: "smoke" }),
+        Object.freeze({ x: 72, y: 16, z: 46, text: "터진 직후엔 실루엣 다 보임", tone: "danger" }),
+        Object.freeze({ x: 34, y: 70, z: 40, text: "‘고’ 신호에 전원 동시 횡단", tone: "ally" }),
+      ]),
+    }),
+  }),
+});
+
+const BRIEFING_QUESTIONS = Object.freeze(
+  BRIEFING_QUESTIONS_RAW.map(function (q) {
+    const s = BRIEFING_SCENES_3D[q.id];
+    return Object.freeze(Object.assign({}, q, s ? {
+      sceneImg: s.sceneImg,
+      sceneAlt: s.sceneAlt,
+      tactical3d: s.tactical3d,
+    } : {}));
+  })
+);
 
 // ── 2) 4대 맵 + 공통 전술 필터 탭 & 카테고리 라벨 ─────────────────────────
 const MAP_FILTERS = Object.freeze([
@@ -1790,6 +2443,7 @@ function formatSensitivityShare(calcOrInput) {
 }
 
 const BANK = {
+  BRIEFING_SCENES_3D: BRIEFING_SCENES_3D,
   BRIEFING_QUESTIONS: BRIEFING_QUESTIONS,
   MAP_FILTERS: MAP_FILTERS,
   CATEGORY_LABELS: CATEGORY_LABELS,
