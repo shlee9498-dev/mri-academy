@@ -679,6 +679,53 @@
   .btn-main[disabled], .btn-sec[disabled], .btn-danger[disabled] { opacity: 0.45; cursor: not-allowed; }
   /* iOS Safari 는 16px 미만 입력칸에 초점이 가면 화면을 확대한다 — iOS 에서만 16px 로 올린다 */
   @supports (-webkit-touch-callout: none) { .field-input, .field-select, .field-textarea { font-size: 16px; } }
+
+  /* Phase 5: 4맵 브리핑 콜아웃 사전 & 즐겨찾기 */
+  .dict-search { position: relative; margin-top: 8px; }
+  .dict-search .field-input { padding-right: 64px; }
+  .dict-count { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 11.5px; font-weight: 800; color: var(--ink-muted); pointer-events: none; }
+  .dict-filters { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .dict-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .dict-item { border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; background: var(--card); }
+  .dict-item.fav { border-color: var(--indigo-line); background: var(--indigo-soft); }
+  .dict-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .dict-term { font-size: 15px; font-weight: 800; color: var(--ink-strong); letter-spacing: -0.02em; line-height: 1.3; }
+  .dict-alias { font-size: 11.5px; color: var(--ink-muted); font-weight: 700; margin-top: 1px; overflow-wrap: anywhere; }
+  .dict-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .dict-meaning { font-size: 12.5px; color: var(--ink); line-height: 1.5; margin-top: 6px; }
+  .dict-call { font-size: 12.5px; font-weight: 800; color: var(--indigo); margin-top: 6px; line-height: 1.45; }
+  .dict-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .fav-btn { flex: none; min-width: 36px; height: 32px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 16px; line-height: 1; cursor: pointer; color: var(--ink-muted); }
+  .fav-btn[aria-pressed="true"] { color: #D97706; border-color: #FCD34D; background: #FFFBEB; }
+  .fav-btn:focus-visible, .dict-practice:focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--indigo); }
+  .dict-practice { border: 1px solid var(--indigo-line); background: var(--card); color: var(--indigo); border-radius: 10px; padding: 7px 10px; font-family: var(--font); font-size: 12px; font-weight: 800; cursor: pointer; }
+  .dict-empty { text-align: center; padding: 18px 8px; font-size: 12.5px; color: var(--ink-muted); }
+  .dict-more { width: 100%; margin-top: 8px; }
+
+  /* Phase 5: GmI 5v5 폭파 랭크전 라이브 · 시즌 랭킹 (클린 화이트 중계 카드) */
+  .bomb-card { border: 1px solid var(--line); }
+  .bomb-live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); margin-right: 6px; vertical-align: 1px; }
+  .bomb-live-dot.on { background: #DC2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18); }
+  .bomb-headline { font-size: 13px; font-weight: 800; color: var(--ink-strong); line-height: 1.45; margin-top: 4px; }
+  .bomb-teams { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: start; margin-top: 10px; }
+  .bomb-team { border: 1px solid var(--line); border-radius: 12px; padding: 8px; min-width: 0; background: var(--card); }
+  .bomb-team h4 { font-size: 12px; font-weight: 800; color: var(--ink-muted); margin-bottom: 4px; display: flex; justify-content: space-between; gap: 4px; }
+  .bomb-team.a h4 { color: #2563EB; }
+  .bomb-team.b h4 { color: #DC2626; }
+  .bomb-vs { align-self: center; font-size: 13px; font-weight: 900; color: var(--ink-muted); }
+  .bomb-player { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; padding: 3px 0; border-top: 1px dashed var(--line); min-width: 0; }
+  .bomb-player:first-of-type { border-top: 0; }
+  .bomb-player .nk { font-weight: 800; color: var(--ink-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .bomb-player .mm { flex: none; color: var(--ink-muted); font-weight: 700; }
+  .bomb-top { margin-top: 12px; }
+  .bomb-top h4 { font-size: 13px; font-weight: 800; color: var(--ink-strong); margin-bottom: 6px; }
+  .bomb-rank { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+  .bomb-rank .rk { font-weight: 900; color: var(--indigo); text-align: center; }
+  .bomb-rank .nm { font-weight: 800; color: var(--ink-strong); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bomb-rank .st { color: var(--ink-muted); font-weight: 700; white-space: nowrap; }
+  .bomb-note { font-size: 11.5px; color: var(--ink-muted); margin-top: 8px; }
+  .bomb-cta { display: flex; align-items: center; justify-content: center; text-decoration: none; margin-top: 10px; }
+  @media (max-width: 360px) { .bomb-teams { grid-template-columns: 1fr; } .bomb-vs { justify-self: center; } }
 </style>
 </head>
 <body>
@@ -804,6 +851,29 @@
           <button type="button" class="btn-sec" id="quiz-retry-btn">다시 풀기</button>
           <button type="button" class="btn-main" id="go-tier-btn">개념티어 진단</button>
         </div>
+      </article>
+
+      <!-- Phase 5: 4맵 브리핑 콜아웃 실시간 사전 & 즐겨찾기(내 단어장) → 바로 3초 퀴즈 -->
+      <article class="card" id="callout-dict-card">
+        <div class="card-head" style="margin-bottom:4px;">
+          <div>
+            <span class="eyebrow">에란겔 · 미라마 · 태이고 · 론도 + 교전 · 폭파 용어</span>
+            <h2 class="sec-title">브리핑 콜아웃 사전</h2>
+          </div>
+          <span class="badge badge-indigo num" id="dict-fav-count">★ 0</span>
+        </div>
+        <p class="sub-text">초성(ㅍㅊㅋ) · 한글 · 영문 일부만 쳐도 바로 찾아요. ☆ 를 누르면 내 단어장에 저장돼요</p>
+        <div class="dict-search">
+          <label class="field-label" for="dict-q" style="position:absolute; left:-9999px;">콜아웃 검색</label>
+          <input class="field-input" id="dict-q" type="search" maxlength="40" autocomplete="off" spellcheck="false" placeholder="예: ㅍㅊㅋ · 포탑 · smoke · 꺾각" enterkeyhint="search">
+          <span class="dict-count num" id="dict-count" aria-live="polite">0개</span>
+        </div>
+        <div class="dict-filters">
+          <div class="filter-scroll" id="dict-map-row" role="tablist" aria-label="콜아웃 맵 필터"></div>
+          <div class="filter-scroll" id="dict-tag-row" role="tablist" aria-label="콜아웃 상황 태그"></div>
+        </div>
+        <div class="dict-list" id="dict-list"></div>
+        <button type="button" class="btn-sec dict-more" id="dict-more-btn" hidden>더 보기</button>
       </article>
 
       <article class="card" id="wrong-map-card" hidden>
@@ -1191,6 +1261,29 @@
 
     <!-- ==================== 탭 5: 커뮤니티 ==================== -->
     <section class="tab-panel" id="panel-community" aria-label="커뮤니티 피드">
+      <!-- Phase 5: GmI 5v5 폭파 랭크전 라이브 관전 · 시즌 TOP 랭킹 (공개 읽기 전용 · 30초 갱신 · 텍스트만 표시) -->
+      <article class="card bomb-card" id="bomb-live-card" aria-live="polite">
+        <div class="card-head" style="margin-bottom:2px;">
+          <div>
+            <span class="eyebrow"><span class="bomb-live-dot" id="bomb-dot" aria-hidden="true"></span>GmI 5v5 폭파 랭크전</span>
+            <h2 class="sec-title">라이브 관전 · 시즌 랭킹</h2>
+          </div>
+          <span class="badge badge-muted num" id="bomb-updated">연결 중</span>
+        </div>
+        <p class="bomb-headline" id="bomb-headline">라이브 정보를 불러오는 중이에요</p>
+        <div class="bomb-teams" id="bomb-teams" hidden>
+          <div class="bomb-team a"><h4><span>A팀</span><span class="num" id="bomb-avg-a"></span></h4><div id="bomb-team-a"></div></div>
+          <span class="bomb-vs" id="bomb-vs">VS</span>
+          <div class="bomb-team b"><h4><span>B팀</span><span class="num" id="bomb-avg-b"></span></h4><div id="bomb-team-b"></div></div>
+        </div>
+        <div class="bomb-top" id="bomb-top-wrap" hidden>
+          <h4 id="bomb-top-title">시즌 TOP 랭킹</h4>
+          <div id="bomb-top-list"></div>
+        </div>
+        <p class="bomb-note" id="bomb-note">30초마다 자동 갱신 · 경기 방 정보는 GmI 디스코드에서만 안내해요</p>
+        <a class="btn-discord bomb-cta" id="bomb-discord-btn" href="https://discord.gg/YfZD8d22wJ" target="_blank" rel="noopener noreferrer">GmI 클랜 디코 합류</a>
+      </article>
+
       <article class="card">
         <div class="card-head" style="margin-bottom:6px;">
           <div>
@@ -1401,6 +1494,7 @@
 //   · 3초 브리핑 34문항(에란겔·미라마·태이고·론도 각 7 + 공통 전술 6) · 맵/카테고리 필터 · 오답노트
 //   · 깐부 매너/브리핑 스타일 태그 + 궁합 % · 서바이버 교과서 3개 챕터(체크리스트·중간 퀴즈 해금)
 //   · 커뮤니티 말머리/신고 사유/UGC 마스킹
+//   · Phase 5: 4맵 브리핑 콜아웃 사전 72개(초성·한글·영문 부분일치 검색 · 맵/상황 태그 필터 · 즐겨찾기 · 3초 퀴즈 연결)
 //   리서치 근거와 출처 URL: docs/pubg_app_market_research_phase2.md
 //   안전선: 개인 식별 키 0개(portal/guard 금지 필드) · 유료 상담 상품명 미사용 · 외부 키 입력/매크로 0%
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -2463,6 +2557,220 @@ function sanitizeUgcText(raw, maxLen) {
   return text.length > limit ? text.slice(0, limit) : text;
 }
 
+// ── 7) Phase 5: 4맵 브리핑 콜아웃 실시간 사전 & 즐겨찾기 ───────────────────────
+//   72개 용어 = 에란겔 12 · 미라마 12 · 태이고 12 · 론도 12 · 공통 교전·운영 14 · GmI 5v5 폭파 10
+//   상황 태그: position(포지션) · fight(교전) · ops(운영) · bomb(폭파)
+//   category 는 CATEGORY_LABELS 키 → "바로 3초 퀴즈로 연습하기"가 같은 카테고리 문항으로 이어진다.
+//   검색은 정규식을 만들지 않는다(사용자 입력은 indexOf 로만 비교 · 길이 상한) → ReDoS 불가.
+//   지명은 공식 맵 지명 + 한국 스쿼드에서 실제로 부르는 줄임말 위주이며, 해설은 콜 습관에 대한 코칭 문구다.
+const CALLOUT_TAGS = Object.freeze([
+  Object.freeze({ key: "all", label: "전체 상황" }),
+  Object.freeze({ key: "position", label: "포지션" }),
+  Object.freeze({ key: "fight", label: "교전" }),
+  Object.freeze({ key: "ops", label: "운영" }),
+  Object.freeze({ key: "bomb", label: "폭파" }),
+]);
+const CALLOUT_MAP_FILTERS = Object.freeze([
+  Object.freeze({ key: "all", label: "전체" }),
+  Object.freeze({ key: "erangel", label: "에란겔" }),
+  Object.freeze({ key: "miramar", label: "미라마" }),
+  Object.freeze({ key: "taego", label: "태이고" }),
+  Object.freeze({ key: "rondo", label: "론도" }),
+  Object.freeze({ key: "common", label: "공통 용어" }),
+  Object.freeze({ key: "fav", label: "★ 내 단어장" }),
+]);
+
+function callout(id, term, aliases, mapKey, tags, category, meaning, call) {
+  return Object.freeze({
+    id: id, term: term, aliases: Object.freeze(aliases.slice()), mapKey: mapKey,
+    tags: Object.freeze(tags.slice()), category: category, meaning: meaning, call: call,
+  });
+}
+
+const CALLOUT_DICTIONARY = Object.freeze([
+  // ── 에란겔 12 ──
+  callout("cd-e01", "포친키", ["Pochinki", "포칭키"], "erangel", ["position", "fight"], "window", "섬 한가운데 2층 주택 밀집 시가전 지역. 집 색 + 층 + 창문 방향으로 콜해야 포탑이 바로 붙는다.", "포친키 성당 옆 노란집 2층 동쪽 창 1명!"),
+  callout("cd-e02", "학교", ["School", "스쿨", "학교 아파트"], "erangel", ["position", "fight"], "window", "학교 본관과 남쪽 아파트 단지. 옥상·복도·계단 위치를 층수로 끊어서 콜한다.", "학교 2층 북쪽 복도 2명, 계단 내가 잠근다!"),
+  callout("cd-e03", "야스나", ["Yasnaya Polyana", "야스나야"], "erangel", ["position", "ops"], "window", "북동쪽 대도시. 건물이 많아 위치 콜은 큰 건물 기준 동서남북 상대 위치로 한다.", "야스나 남쪽 큰 아파트 옥상 1명 DMR!"),
+  callout("cd-e04", "밀타 파워", ["Mylta Power", "밀파", "발전소"], "erangel", ["position", "ops"], "rotation", "동쪽 해안 발전소. 굴뚝·고압선 철탑이 랜드마크라 방위 콜 기준점으로 좋다.", "밀파 굴뚝 기준 서쪽 철탑 아래 차량 2대!"),
+  callout("cd-e05", "군사기지", ["Military Base", "밀베", "솔노"], "erangel", ["position", "ops"], "rotation", "남쪽 섬. 들어가고 나오는 길이 다리 두 개뿐이라 자기장 운영을 미리 정해야 한다.", "자기장 북쪽이면 밀베 3분 안에 다리 건넌다!"),
+  callout("cd-e06", "다리 막기", ["Bridge camp", "다리 캠핑", "브릿지"], "erangel", ["ops", "fight"], "vehicle", "섬 다리 양 끝에서 건너오는 차량을 막는 운영. 막는 쪽은 바리케이드 차량을, 건너는 쪽은 연막을 먼저 콜한다.", "동쪽 다리 끝 차 2대 바리케이드! 연막 3개 깔고 건넌다!"),
+  callout("cd-e07", "조지폴", ["Georgopol", "조지", "컨테이너"], "erangel", ["position", "fight"], "window", "북서쪽 항구 도시. 컨테이너 단지 위·사이 콜은 크레인을 기준으로 한다.", "조지 크레인 아래 파란 컨테이너 위 1명!"),
+  callout("cd-e08", "로족", ["Rozhok", "로족 언덕"], "erangel", ["position", "ops"], "ridge", "중앙 작은 마을과 학교 사이 언덕. 학교 쪽 능선을 먼저 잡으면 사방 견제가 된다.", "로족 북쪽 능선 먼저 잡는다! 학교 쪽 포탑!"),
+  callout("cd-e09", "감옥", ["Prison", "프리즌"], "erangel", ["position"], "window", "북동쪽 감옥 건물. 감방 복도가 길어 복도 방향(동·서)을 꼭 붙인다.", "감옥 서쪽 복도 끝 1명 샷건!"),
+  callout("cd-e10", "빨간집", ["Red house", "2층 빨간집", "빨집"], "erangel", ["position", "fight"], "window", "에란겔 시골에 흔한 빨간 지붕 2층 집. 창문 기준 좌/중/우로 콜한다.", "빨간집 2층 정면 좌측 창 1명 미니!"),
+  callout("cd-e11", "노보", ["Novorepnoye", "노보렙", "노보 항구"], "erangel", ["position", "fight"], "bumper", "남동쪽 컨테이너 항구. 컨테이너 사이로 차량 엄폐 교전이 잦다.", "노보 컨테이너 사이 하얀 차 뒷범퍼 1명!"),
+  callout("cd-e12", "페리 피어", ["Ferry Pier", "페리"], "erangel", ["position", "ops"], "rotation", "남쪽 해안 부두. 보트 이동 루트로 쓰여 바다 쪽 시야 콜이 필요하다.", "페리 부두 보트 1대 동쪽으로 빠진다!"),
+  // ── 미라마 12 ──
+  callout("cd-m01", "페카도", ["Pecado", "투기장", "카지노"], "miramar", ["position", "fight"], "window", "중앙 도시. 투기장(아레나)과 카지노 고층 건물이 랜드마크.", "페카도 투기장 2층 남쪽 출구 2명!"),
+  callout("cd-m02", "로스 레오네스", ["Los Leones", "로스", "레오네스"], "miramar", ["position", "fight"], "window", "남동쪽 큰 도시. 고층 빌딩 옥상 저격이 많아 몇 층인지 꼭 콜한다.", "로스 시청 옥상 1명 SR! 길 건너지 마!"),
+  callout("cd-m03", "하시엔다", ["Hacienda del Patron", "하시", "저택"], "miramar", ["position", "fight"], "window", "북쪽 담장 저택. 담장 문 방향(정문·뒷문)으로 진입 콜을 맞춘다.", "하시엔다 정문 담장 뒤 2명! 뒷문으로 돈다!"),
+  callout("cd-m04", "엘 포조", ["El Pozo", "포조", "엘포조"], "miramar", ["position", "fight"], "window", "서쪽 도시. 경기장(투기장) 건물이 있어 실내 교전이 많다.", "엘포조 경기장 북문 1명 근접!"),
+  callout("cd-m05", "산 마르틴", ["San Martin", "산마르틴"], "miramar", ["position", "ops"], "window", "중앙 북쪽 마을. 낮은 건물이 많아 옥상 콜보다 담장·건물 색 콜이 정확하다.", "산마르틴 흰 담장 남쪽 2명!"),
+  callout("cd-m06", "몬테 누에보", ["Monte Nuevo", "몬테"], "miramar", ["position"], "ridge", "서쪽 산악 마을. 마을을 둘러싼 능선이 높아 능선 바위 콜이 핵심.", "몬테 동쪽 능선 큰 바위 1명!"),
+  callout("cd-m07", "능선 바위", ["Ridge rock", "능선", "바위"], "miramar", ["position", "fight"], "ridge", "미라마 교전의 기본 엄폐. 방위 + 능선 몇 번째 바위로 콜한다.", "210 능선 첫 바위 2명, 우측 반피!"),
+  callout("cd-m08", "캄포 밀리타르", ["Campo Militar", "캄포", "미라마 군기지"], "miramar", ["position", "ops"], "rotation", "동쪽 끝 군사 시설. 활주로가 길게 뚫려 있어 개활지 이동 콜을 먼저 한다.", "캄포 활주로 건너기 전에 연막 2개!"),
+  callout("cd-m09", "임팔라", ["Impala"], "miramar", ["position"], "window", "서남쪽 해안 도시. 해안 도로와 언덕 위 건물 높이 차이를 콜에 넣는다.", "임팔라 언덕 위 파란 건물 옥상 1명!"),
+  callout("cd-m10", "크루즈 델 바예", ["Cruz del Valle", "크루즈"], "miramar", ["position", "ops"], "rotation", "북쪽 계곡 마을. 계곡 안은 저지대라 들어가기 전에 능선 위 확인 콜.", "크루즈 들어가기 전 양쪽 능선부터 본다!"),
+  callout("cd-m11", "급수탑", ["Water tower", "물탱크"], "miramar", ["position", "fight"], "bearing", "미라마 평지에 흔한 높은 탱크. 랜드마크 겸 저격 포인트라 방위각과 같이 부른다.", "방위 135 급수탑 위 1명 SR!"),
+  callout("cd-m12", "사막 개활지", ["Open desert", "개활지", "평지 횡단"], "miramar", ["ops", "fight"], "smoke", "엄폐가 없는 긴 평지. 차량이 없으면 연막 개수·횡단 타이밍을 먼저 맞춘다.", "개활지 연막 3개! 퍼지면 동시에 뛴다!"),
+  // ── 태이고 12 ──
+  callout("cd-t01", "호산", ["Ho San", "호산시"], "taego", ["position", "fight"], "window", "태이고 남쪽 큰 도시. 아파트·상가 층수와 간판 색으로 콜한다.", "호산 상가 3층 동쪽 창 1명!"),
+  callout("cd-t02", "터미널", ["Terminal", "버스터미널"], "taego", ["position", "fight"], "window", "넓은 정류장 건물. 승강장 번호·건물 출구 방향을 붙인다.", "터미널 남쪽 출구 버스 뒤 2명!"),
+  callout("cd-t03", "월송", ["Wol Song", "월송리"], "taego", ["position"], "window", "태이고 마을 지역. 기와집·한옥 담장이 많아 담 너머 위치를 콜한다.", "월송 한옥 담장 북쪽 1명!"),
+  callout("cd-t04", "북산사", ["Buk San Sa", "절", "산사"], "taego", ["position", "ops"], "ridge", "산 위 절. 높은 곳이라 아래 논·길을 내려다보는 견제 포인트.", "북산사 위에서 논두렁 견제! 아래 차량 1대!"),
+  callout("cd-t05", "조선소", ["Shipyard", "배 공장"], "taego", ["position", "fight"], "window", "해안 대형 공장. 크레인·배 선체 위 아래로 층이 나뉜다.", "조선소 배 위 갑판 2명! 아래 창고 비었어!"),
+  callout("cd-t06", "논두렁", ["Rice paddy", "논", "논길"], "taego", ["ops", "fight"], "smoke", "태이고 평지 논. 엄폐가 낮아 엎드려도 보인다 → 연막·차량 콜을 먼저.", "논두렁 횡단 연막 2개, 3초 뒤 같이 간다!"),
+  callout("cd-t07", "컴백 BR", ["Comeback BR", "컴백", "부활 전장"], "taego", ["ops"], "knock", "태이고 고유 규칙. 조건이 맞으면 죽은 팀원이 컴백 전장에서 싸워 돌아올 수 있다. 콜은 남은 시간·합류 위치.", "컴백 BR 이기면 북쪽 비행기 경로로 합류!"),
+  callout("cd-t08", "셀프 AED", ["Self AED", "셀프 부활"], "taego", ["fight", "ops"], "knock", "기절 상태에서 혼자 일어나는 태이고 아이템. 가진 사람을 미리 콜해 둔다.", "나 셀프 AED 있어, 나 기절하면 엄호만!"),
+  callout("cd-t09", "비밀의 방", ["Secret room", "비밀방", "열쇠방"], "taego", ["ops"], "rotation", "열쇠로 여는 숨은 방. 열쇠 루팅 여부와 방 위치를 팀에 공유한다.", "열쇠 먹었어, 호산 쪽 비밀방 들렀다 간다!"),
+  callout("cd-t10", "성곽", ["Palace", "궁", "고려 궁"], "taego", ["position", "fight"], "ridge", "궁궐 담장과 성벽 지역. 성벽 위 vs 아래를 반드시 구분한다.", "성곽 위 남쪽 망루 1명! 아래 문은 비었어!"),
+  callout("cd-t11", "태이고 공항", ["Airport", "공항"], "taego", ["position", "ops"], "rotation", "넓은 활주로와 격납고. 격납고 번호·활주로 방향으로 콜한다.", "공항 2번 격납고 안 2명! 활주로 건너지 마!"),
+  callout("cd-t12", "고덕", ["Go Dok", "고덕리"], "taego", ["position"], "bumper", "태이고 마을. 골목에 차량 엄폐가 많아 앞·뒷범퍼로 콜한다.", "고덕 골목 트럭 앞범퍼 1명!"),
+  // ── 론도 12 ──
+  callout("cd-r01", "자데나 시티", ["Jadena City", "자데나", "시티"], "rondo", ["position", "fight"], "window", "론도 대도시 고층 빌딩 지역. 층수 + 빌딩 색 + 방향이 필수.", "자데나 회색 빌딩 7층 동쪽 1명 DMR!"),
+  callout("cd-r02", "경기장", ["Stadium", "스타디움"], "rondo", ["position", "fight"], "window", "론도 대형 경기장. 관중석 구역·출입구 번호로 나눠 콜한다.", "경기장 남쪽 관중석 위 2명! 3번 출입구로 붙는다!"),
+  callout("cd-r03", "네오엑스 공장", ["NEOX Factory", "네오엑스", "공장"], "rondo", ["position", "fight"], "window", "대형 공장 단지. 실내 2층 철제 통로가 있어 층 구분 콜이 중요.", "공장 2층 철제 통로 1명! 1층 기계 뒤 1명!"),
+  callout("cd-r04", "린장", ["Rin Jiang", "린지앙"], "rondo", ["position"], "window", "강을 끼고 있는 마을. 강 건너편/이쪽편을 꼭 붙인다.", "린장 강 건너편 2층 1명!"),
+  callout("cd-r05", "틴롱 가든", ["Tin Long Garden", "틴롱", "정원"], "rondo", ["position"], "smoke", "정원·연못 지역. 낮은 엄폐가 많아 이동할 때 연막 콜이 잦다.", "틴롱 연못 건너면서 연막 1개만!"),
+  callout("cd-r06", "메이란", ["Mey Ran", "메이랑"], "rondo", ["position"], "window", "론도 마을. 좁은 골목이 많아 골목 입구 방향으로 콜한다.", "메이란 북쪽 골목 입구 1명 근접!"),
+  callout("cd-r07", "고층 옥상", ["Rooftop", "옥상", "루프"], "rondo", ["position", "fight"], "window", "론도는 높이 차가 큰 맵. 옥상 위 적은 몇 층 건물인지부터 콜.", "앞 12층 건물 옥상 2명! 길 건너지 마!"),
+  callout("cd-r08", "고가도로", ["Overpass", "고가", "육교"], "rondo", ["position", "ops"], "vehicle", "도로 위 다리. 위/아래 구분이 핵심이고 차량 이동 매복 포인트.", "고가 위 차 1대 서쪽으로! 아래 기둥 뒤 숨는다!"),
+  callout("cd-r09", "대나무 숲", ["Bamboo", "대숲"], "rondo", ["position", "fight"], "ridge", "시야가 짧은 숲 지대. 총구 섬광·발소리 방향으로 콜한다.", "대숲 남쪽 50m 발소리 2명!"),
+  callout("cd-r10", "강변 다리", ["River bridge", "강다리"], "rondo", ["ops", "fight"], "vehicle", "강을 건너는 다리. 자기장 반대편이면 다리 끝 매복을 먼저 확인.", "다리 끝 차 매복 있어, 수영으로 돈다!"),
+  callout("cd-r11", "돌파 집", ["Push house", "앞집", "돌파"], "rondo", ["fight", "ops"], "killfeed", "후반에 집 한 채를 뺏어야 할 때. 킬로그 역산으로 잔여 인원을 먼저 콜한다.", "생존수 역산 앞집 최대 2명! 총소리 맞춰 돌파!"),
+  callout("cd-r12", "론도 언덕길", ["Hill road", "언덕길"], "rondo", ["position", "ops"], "ridge", "도시 외곽 경사 도로. 위쪽을 먼저 잡는 팀이 유리하다.", "언덕길 위쪽 먼저 잡아! 아래는 차로 막는다!"),
+  // ── 공통 교전 · 운영 14 ──
+  callout("cd-c01", "포탑", ["Turret", "고정 사수", "견제 담당"], "common", ["fight", "position"], "comms", "한 자리에서 각을 잡고 견제·엄호만 맡는 역할. 움직이는 사람이 포탑에게 볼 곳을 콜해 준다.", "포탑은 북쪽 능선만 봐, 나 좌측으로 돈다!"),
+  callout("cd-c02", "2층 꺾각", ["Corner angle", "꺾각", "꺾인 각"], "common", ["fight", "position"], "window", "2층 계단·문틀처럼 꺾인 곳에서 한쪽만 보이게 잡는 각. 들어오는 쪽이 불리하다.", "2층 계단 꺾각 1명 대기! 섬광 먼저 넣는다!"),
+  callout("cd-c03", "빼꼼", ["Peek", "피킹", "빼꼼샷"], "common", ["fight"], "ridge", "엄폐물 옆으로 잠깐 나와 쏘고 들어가는 것. 같은 각 재피킹은 금지.", "같은 각 빼꼼 금지! 반대쪽으로 바꿔서 본다!"),
+  callout("cd-c04", "연막 브리지", ["Smoke bridge", "연막 다리", "연막 길"], "common", ["fight", "ops"], "smoke", "연막을 여러 개 이어 던져 개활지에 길을 만드는 것. 개수·방향·출발 신호를 같이 콜.", "연막 브리지 3개 남쪽으로! 다 퍼지면 ‘고’!"),
+  callout("cd-c05", "핑 콜", ["Ping", "방향 콜", "방위 콜"], "common", ["fight", "position"], "bearing", "‘저기’ 대신 나침반 숫자로 말하는 콜. 숫자 + 지형 + 인원 순서.", "방위 245 큰 나무 2명!"),
+  callout("cd-c06", "리로드 캔슬 콜", ["Reload cancel", "장전 캔슬", "리캔"], "common", ["fight"], "comms", "장전 중에 적이 나오면 장전을 끊고 보조무기로 바꿨다고 알리는 콜. 팀이 화력 공백을 메운다.", "리캔! 권총 들었어, 앞에 한 명 같이 쏴줘!"),
+  callout("cd-c07", "스플릿 콜", ["Split", "갈라 치기", "양각"], "common", ["fight", "ops"], "rotation", "팀을 둘로 나눠 두 방향에서 동시에 압박하는 오더. 누가 어느 쪽인지 이름으로 나눈다.", "스플릿! 나랑 민기 좌측, 둘은 우측 3초 뒤 동시에!"),
+  callout("cd-c08", "기절 · 확킬", ["Knock", "기절", "확킬", "컨펌"], "common", ["fight"], "knock", "적을 쓰러뜨림(기절)과 완전히 처치(확킬)를 구분해서 콜해야 소생 타이밍을 노릴 수 있다.", "1명 기절! 확킬 아직, 소생 각 잠가!"),
+  callout("cd-c09", "노힐 푸시", ["No-heal push", "노힐"], "common", ["fight"], "grenade", "회복을 미루고 바로 거리 좁히기. 기절 직후 소생하는 적에게 가장 강하다.", "노힐로 붙는다! 수류탄 2개 소생 바위에!"),
+  callout("cd-c10", "쿠킹", ["Cooking", "쿠킹 수류탄"], "common", ["fight"], "grenade", "수류탄 핀을 뽑고 잠깐 쥐었다 던져 피할 시간을 줄이는 것.", "쿠킹 2초 넣고 창문으로 던진다!"),
+  callout("cd-c11", "반피 · 딸피", ["Half HP", "반피", "딸피", "개피"], "common", ["fight"], "comms", "적 체력 상태 콜. ‘많이 깠어’ 대신 반피·딸피처럼 짧게.", "앞 바위 1명 딸피! 마무리 간다!"),
+  callout("cd-c12", "자기장 끝각", ["Edge play", "엣지", "끝각"], "common", ["ops"], "circle", "자기장 끝선을 따라 들어오는 운영. 뒤가 비어 있어 안쪽 팀만 보면 된다.", "자기장 끝각 타고 북쪽으로! 뒤 신경 쓰지 마!"),
+  callout("cd-c13", "점서클", ["Hard shift", "하드시프트", "점자기장"], "common", ["ops"], "circle", "다음 자기장이 크게 한쪽으로 쏠리는 상황. 고지대를 쥐었으면 킬 욕심보다 버티기.", "점서클 우리 쪽! 내려가지 말고 연막만 빼!"),
+  callout("cd-c14", "서드파티", ["Third party", "3자 개입", "어부지리"], "common", ["ops", "fight"], "killfeed", "두 팀이 싸울 때 제3의 팀이 끼어드는 것. 교전 직후(회복·장전 중)가 진입 타이밍.", "북쪽 두 팀 교전 중! 끝나면 바로 서드파티!"),
+  // ── GmI 5v5 폭파 랭크전 10 ──
+  callout("cd-b01", "A 사이트", ["A site", "에이", "A 설치"], "common", ["bomb", "position"], "comms", "폭탄을 설치할 수 있는 첫 번째 구역. 사이트 안 위치(박스·입구)까지 붙인다.", "A 사이트 박스 뒤 2명!"),
+  callout("cd-b02", "B 사이트", ["B site", "비", "B 설치"], "common", ["bomb", "position"], "comms", "두 번째 설치 구역. 공격팀 몰림을 보면 즉시 로테이션 콜.", "B 메인 3명 몰렸어! A 둘 남고 B로 로테!"),
+  callout("cd-b03", "설치 · 플랜트", ["Plant", "설치", "폭탄 설치"], "common", ["bomb", "fight"], "smoke", "공격팀이 폭탄을 놓는 순간. 연막으로 설치 각을 가리고 남은 시간을 콜한다.", "A 연막 2개 깔고 설치 간다! 커버해!"),
+  callout("cd-b04", "해체 · 디퓨즈", ["Defuse", "해체", "디퓨즈"], "common", ["bomb", "fight"], "smoke", "수비팀이 폭탄을 해체하는 것. 해체 중엔 움직일 수 없으니 연막·견제 담당을 나눈다.", "해체 들어간다! 연막 하나, 둘은 입구 봐!"),
+  callout("cd-b05", "리테이크", ["Retake", "재탈환"], "common", ["bomb", "ops"], "rotation", "설치된 사이트를 수비팀이 다시 뺏는 것. 인원을 모아 동시에 들어간다.", "3명 모이면 B 리테이크, 셋 셀게!"),
+  callout("cd-b06", "미드 장악", ["Mid control", "미드", "중앙"], "common", ["bomb", "position"], "rotation", "두 사이트 사이 중앙 통로를 쥐는 것. 미드를 잡으면 로테이션이 빨라진다.", "미드 먼저 먹는다! 연막 하나 미드 입구!"),
+  callout("cd-b07", "세이브 라운드", ["Save", "세이브", "에코"], "common", ["bomb", "ops"], "comms", "이길 확률이 낮은 라운드에서 총·장비를 아끼는 선택. 전원 동의를 짧게 받는다.", "이번 판 세이브! 무리하지 말고 장비 살려!"),
+  callout("cd-b08", "페이크", ["Fake", "페이크 설치", "속임수"], "common", ["bomb", "ops"], "smoke", "한 사이트에 소리·연막만 내고 실제로는 반대 사이트로 가는 작전.", "A 연막 페이크 2개 던지고 전원 B로!"),
+  callout("cd-b09", "클러치", ["Clutch", "1대다"], "common", ["bomb", "fight"], "comms", "혼자 남아 여러 명을 상대하는 상황. 나머지는 조용히 정보만 짧게 준다.", "클러치 상황! 다들 조용, 정보만 한 줄씩!"),
+  callout("cd-b10", "엔트리", ["Entry", "진입", "선진입"], "common", ["bomb", "fight"], "grenade", "사이트에 가장 먼저 들어가는 역할. 섬광·수류탄 신호와 진입 순서를 같이 콜.", "섬광 터지면 내가 엔트리, 2번 바로 따라와!"),
+]);
+
+const CALLOUT_QUERY_MAX = 40;
+const FAVORITES_MAX = 200;
+const CHOSEONG = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+
+// 한글 음절 → 초성 문자열(그 밖의 글자는 그대로 · 소문자)
+function choseongOf(raw) {
+  const s = String(raw == null ? "" : raw);
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    if (code >= 0xAC00 && code <= 0xD7A3) out += CHOSEONG.charAt(Math.floor((code - 0xAC00) / 588));
+    else out += s.charAt(i).toLowerCase();
+  }
+  return out;
+}
+
+function compactText(raw) {
+  return String(raw == null ? "" : raw).toLowerCase().replace(/\s+/g, "");
+}
+
+function isChoseongOnly(q) {
+  if (!q) return false;
+  for (let i = 0; i < q.length; i++) if (CHOSEONG.indexOf(q.charAt(i)) < 0) return false;
+  return true;
+}
+
+function normalizeCalloutQuery(raw) {
+  return compactText(String(raw == null ? "" : raw).slice(0, CALLOUT_QUERY_MAX));
+}
+
+// 한 용어가 검색어와 얼마나 맞는지(0 = 안 맞음 · 클수록 위) — 정규식 미사용
+function calloutMatchScore(entry, rawQuery) {
+  const q = normalizeCalloutQuery(rawQuery);
+  if (!q) return 1;
+  const term = compactText(entry.term);
+  const names = [term].concat(entry.aliases.map(compactText));
+  if (isChoseongOnly(q)) {
+    const cs = names.map(choseongOf);
+    if (cs[0].indexOf(q) === 0) return 90;
+    if (cs[0].indexOf(q) >= 0) return 80;
+    if (cs.some(function (c) { return c.indexOf(q) >= 0; })) return 60;
+    return 0;
+  }
+  if (term === q) return 100;
+  if (term.indexOf(q) === 0) return 95;
+  if (term.indexOf(q) >= 0) return 85;
+  if (names.some(function (n) { return n.indexOf(q) >= 0; })) return 70;
+  if (compactText(entry.meaning).indexOf(q) >= 0 || compactText(entry.call).indexOf(q) >= 0) return 40;
+  return 0;
+}
+
+// opts: { query, map: all|erangel|…|common|fav, tag: all|position|fight|ops|bomb, favorites: [id] }
+function searchCallouts(list, opts) {
+  const o = opts || {};
+  const map = String(o.map || "all").toLowerCase();
+  const tag = String(o.tag || "all").toLowerCase();
+  const fav = new Set((Array.isArray(o.favorites) ? o.favorites : []).map(String));
+  const scored = [];
+  list.forEach(function (entry, idx) {
+    if (map === "fav") { if (!fav.has(entry.id)) return; }
+    else if (map !== "all" && entry.mapKey !== map) return;
+    if (tag !== "all" && entry.tags.indexOf(tag) < 0) return;
+    const score = calloutMatchScore(entry, o.query);
+    if (score > 0) scored.push({ entry: entry, score: score, idx: idx });
+  });
+  scored.sort(function (a, b) { return b.score - a.score || a.idx - b.idx; });
+  return scored.map(function (s) { return s.entry; });
+}
+
+// 즐겨찾기(내 단어장): 아는 id 만 · 중복 없이 · 상한 200
+function normalizeFavorites(raw, list) {
+  const known = new Set((list || CALLOUT_DICTIONARY).map(function (c) { return c.id; }));
+  const out = [];
+  (Array.isArray(raw) ? raw : []).forEach(function (id) {
+    const k = String(id);
+    if (known.has(k) && out.indexOf(k) < 0 && out.length < FAVORITES_MAX) out.push(k);
+  });
+  return out;
+}
+
+function toggleFavorite(favorites, id, list) {
+  const cur = normalizeFavorites(favorites, list);
+  const k = String(id || "");
+  const at = cur.indexOf(k);
+  if (at >= 0) { cur.splice(at, 1); return cur; }
+  return normalizeFavorites(cur.concat([k]), list);
+}
+
+// "바로 3초 퀴즈로 연습하기": 같은 카테고리+같은 맵 → 같은 카테고리 → (모자라면) 같은 맵 → 전체 순으로 최대 n문항(결정적)
+function practiceQuizIds(entry, questions, n) {
+  const max = Math.max(1, Math.min(10, Number(n) || 5));
+  const out = [];
+  const add = function (pred) {
+    questions.forEach(function (q) { if (out.length < max && out.indexOf(q.id) < 0 && pred(q)) out.push(q.id); });
+  };
+  if (!entry) return out;
+  add(function (q) { return q.category === entry.category && q.mapKey === entry.mapKey; });
+  add(function (q) { return q.category === entry.category; });
+  if (out.length < 3) add(function (q) { return q.mapKey === entry.mapKey; });
+  if (out.length < 3) add(function () { return true; });
+  return out;
+}
+
 const BANK = {
   BRIEFING_QUESTIONS: BRIEFING_QUESTIONS,
   MAP_FILTERS: MAP_FILTERS,
@@ -2481,6 +2789,16 @@ const BANK = {
   COMMUNITY_REPORT_REASONS: COMMUNITY_REPORT_REASONS,
   COMMUNITY_LIMITS: COMMUNITY_LIMITS,
   sanitizeUgcText: sanitizeUgcText,
+  CALLOUT_TAGS: CALLOUT_TAGS,
+  CALLOUT_MAP_FILTERS: CALLOUT_MAP_FILTERS,
+  CALLOUT_DICTIONARY: CALLOUT_DICTIONARY,
+  CALLOUT_QUERY_MAX: CALLOUT_QUERY_MAX,
+  choseongOf: choseongOf,
+  calloutMatchScore: calloutMatchScore,
+  searchCallouts: searchCallouts,
+  normalizeFavorites: normalizeFavorites,
+  toggleFavorite: toggleFavorite,
+  practiceQuizIds: practiceQuizIds,
 };
 
 if (typeof module === "object" && module.exports) module.exports = BANK;
@@ -2495,6 +2813,7 @@ else root.MRI_PUBG_BANK = BANK;
 //   이 파일을 고치면 node scripts/sync-pubg-app-bank.cjs 로 HTML 사본을 갱신한다(테스트가 일치 여부를 검사).
 //   · 바이럴 공유 카드: 1:1(1080×1080 · 인스타/카톡) · 9:16(1080×1920 · 릴스/쇼츠) 그리기 명세 + Canvas 렌더러
 //   · 4대 맵 전술 미니맵: 에란겔 · 미라마 · 태이고 · 론도 + 공통 전술 — 능선 · 서클 · 건물 · 콜아웃 포인트
+//   · Phase 5: GmI 5v5 폭파 랭크전 라이브 응답 정규화(화이트리스트 · 길이/범위 자르기 · 방 비밀번호 미노출)
 //   안전선: 외부 이미지 · 폰트 파일 · 유료 에셋 0개(순수 코드 도형) · SVG 문자열의 모든 글자는 XML 이스케이프
 //   지형은 실제 맵을 베낀 것이 아니라 맵 분위기만 살린 추상 도식이다(저작권 이미지 미사용).
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -2964,6 +3283,118 @@ function minimapMeta(q) {
   return { mapKey: mapKey, mapLabel: MAP_THEMES[mapKey].label, scene: kind, sceneLabel: SCENE_LABELS[kind], callout: calloutFromQuestion(q) };
 }
 
+// ── 4) Phase 5: GmI 5v5 폭파 랭크전 라이브 관전 & 시즌 랭킹 카드 ──────────────
+//   공개 읽기 전용 CORS 엔드포인트를 30초마다 읽는다(브라우저 fetch · 쿠키 미전송 · 8초 타임아웃).
+//   응답은 믿지 않는다: 필드를 화이트리스트로만 골라 길이·범위를 자르고, 화면에는 textContent 로만 넣는다(innerHTML 0).
+//   room_pw(내전 방 비밀번호) · room_name 은 공개 앱에 띄우지 않는다 — 방 정보는 GmI 디스코드에서만 안내.
+const BOMB_LIVE = Object.freeze({
+  url: "https://worker-production-06b8.up.railway.app/bomb/live",
+  pollMs: 30000,
+  timeoutMs: 8000,
+  maxBytes: 65536,
+  discordUrl: "https://discord.gg/YfZD8d22wJ",
+  teamSize: 5,
+  topMax: 10,
+});
+const BOMB_STATUS_LABELS = Object.freeze({
+  playing: "경기 중",
+  live: "경기 중",
+  waiting: "대기 중",
+  lobby: "대기 중",
+  picking: "팀 구성 중",
+  drafting: "팀 구성 중",
+  finished: "경기 종료",
+  done: "경기 종료",
+});
+
+// 제어문자 · 양방향 덮어쓰기 문자(RLO 등) · 영폭 문자를 지우고 코드포인트 기준으로 자른다
+function bombText(raw, max) {
+  const s = String(raw == null ? "" : raw)
+    .replace(/[\u0000-\u001F\u007F-\u009F​-‏‪-‮⁠-⁩﻿]/g, "")
+    .trim();
+  const chars = Array.from(s);
+  return chars.length > max ? chars.slice(0, max).join("") + "…" : chars.join("");
+}
+
+function bombInt(raw, min, max) {
+  const n = Math.trunc(Number(raw));
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, n));
+}
+
+function bombPlayer(p, rank) {
+  const o = p && typeof p === "object" ? p : {};
+  const wins = bombInt(o.wins, 0, 99999);
+  const losses = bombInt(o.losses, 0, 99999);
+  const games = wins + losses;
+  return {
+    rank: rank,
+    nick: bombText(o.nick, 16) || "익명",
+    tier: bombText(o.tier, 12),
+    rp: bombInt(o.rp, 0, 999999),
+    mmr: bombInt(o.mmr, 0, 99999),
+    wins: wins,
+    losses: losses,
+    winRatePct: games ? Math.round((wins / games) * 100) : 0,
+  };
+}
+
+function bombTeam(raw) {
+  return (Array.isArray(raw) ? raw : []).slice(0, BOMB_LIVE.teamSize).map(function (p) { return bombPlayer(p, 0); });
+}
+
+function bombAvg(raw, team) {
+  const n = Number(raw);
+  if (Number.isFinite(n) && n >= 0) return Math.round(Math.min(n, 99999));
+  if (!team.length) return 0;
+  return Math.round(team.reduce(function (a, p) { return a + p.mmr; }, 0) / team.length);
+}
+
+function bombMatch(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const teamA = bombTeam(raw.team_a);
+  const teamB = bombTeam(raw.team_b);
+  const statusKey = String(raw.status || "").toLowerCase();
+  const winnerKey = String(raw.winner || "").toLowerCase();
+  return {
+    id: bombInt(raw.id, 0, 99999999),
+    status: Object.prototype.hasOwnProperty.call(BOMB_STATUS_LABELS, statusKey) ? statusKey : "unknown",
+    statusLabel: BOMB_STATUS_LABELS[statusKey] || "진행 상황 확인 중",
+    teamA: teamA,
+    teamB: teamB,
+    avgA: bombAvg(raw.a_avg_mmr, teamA),
+    avgB: bombAvg(raw.b_avg_mmr, teamB),
+    scoreA: raw.score_a == null ? null : bombInt(raw.score_a, 0, 99),
+    scoreB: raw.score_b == null ? null : bombInt(raw.score_b, 0, 99),
+    winner: winnerKey === "a" || winnerKey === "team_a" ? "A" : winnerKey === "b" || winnerKey === "team_b" ? "B" : "",
+  };
+}
+
+// /bomb/live 응답 → 화면용 안전한 객체(실패·이상 응답이면 ok:false)
+function normalizeBombLive(json) {
+  if (!json || typeof json !== "object" || Array.isArray(json) || json.ok !== true) return { ok: false };
+  const top = (Array.isArray(json.season_top) ? json.season_top : []).slice(0, BOMB_LIVE.topMax)
+    .map(function (p, i) { return bombPlayer(p, i + 1); });
+  return {
+    ok: true,
+    season: bombInt(json.season, 0, 999),
+    lobbyCount: bombInt(json.lobby_count, 0, 9999),
+    active: bombMatch(json.active_match),
+    last: bombMatch(json.last_match),
+    top: top,
+  };
+}
+
+function bombLiveHeadline(state) {
+  if (!state || !state.ok) return "지금은 라이브 정보를 불러올 수 없어요";
+  const a = state.active;
+  if (a && (a.status === "playing" || a.status === "unknown")) {
+    return "LIVE · 시즌 " + state.season + " 5v5 " + a.statusLabel + " · 평균 MMR " + a.avgA + " vs " + a.avgB;
+  }
+  if (a) return "시즌 " + state.season + " · " + a.statusLabel + " · 대기실 " + state.lobbyCount + "명";
+  return "시즌 " + state.season + " · 지금 진행 중인 경기 없음 · 대기실 " + state.lobbyCount + "명";
+}
+
 const VISUALS = {
   escapeXml: escapeXml,
   seededRandom: seededRandom,
@@ -2984,6 +3415,11 @@ const VISUALS = {
   minimapMeta: minimapMeta,
   gridCellLabel: gridCellLabel,
   bearingFromQuestion: bearingFromQuestion,
+  BOMB_LIVE: BOMB_LIVE,
+  BOMB_STATUS_LABELS: BOMB_STATUS_LABELS,
+  bombText: bombText,
+  normalizeBombLive: normalizeBombLive,
+  bombLiveHeadline: bombLiveHeadline,
 };
 
 if (typeof module === "object" && module.exports) module.exports = VISUALS;
@@ -3632,6 +4068,7 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     communityLocal: "mri_pubg_app_cm_local_v1",
     retention: "mri_pubg_app_retention_v1",
     recentNick: "mri_pubg_app_recent_nick_v1",
+    dictFav: "mri_pubg_app_dict_fav_v1",
   };
 
   function loadJson(key, fallback) {
@@ -5998,6 +6435,7 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     document.querySelectorAll(".bottom-nav .nav-item").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabKey));
     document.getElementById("topbar-title").textContent = meta.title;
     if (tabKey === "community") loadCommunity();
+    if (typeof setBombLiveActive === "function") setBombLiveActive(tabKey === "community");
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
@@ -6198,6 +6636,259 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     }
   });
 
+  // ── Phase 5: 4맵 브리핑 콜아웃 사전 & 즐겨찾기 ─────────────────────────────
+  //   검색은 BANK.searchCallouts(정규식 미사용 · 40자 상한) · 화면은 textContent 로만 채운다
+  const DICT_PAGE = 6;
+  const dict = {
+    map: "all",
+    tag: "all",
+    query: "",
+    shown: DICT_PAGE,
+    favorites: BANK.normalizeFavorites(loadJson(STORAGE_KEYS.dictFav, []), BANK.CALLOUT_DICTIONARY),
+  };
+  const CALLOUT_MAP_LABEL = {};
+  BANK.CALLOUT_MAP_FILTERS.forEach((m) => { CALLOUT_MAP_LABEL[m.key] = m.label; });
+  const CALLOUT_TAG_LABEL = {};
+  BANK.CALLOUT_TAGS.forEach((t) => { CALLOUT_TAG_LABEL[t.key] = t.label; });
+
+  function dictChipRow(rowId, items, current, onPick) {
+    const row = document.getElementById(rowId);
+    row.textContent = "";
+    items.forEach((it) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip-mini" + (it.key === current ? " on" : "");
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(it.key === current));
+      b.dataset.key = it.key;
+      b.textContent = it.key === "fav" ? `${it.label} ${dict.favorites.length}` : it.label;
+      b.addEventListener("click", () => onPick(it.key));
+      row.appendChild(b);
+    });
+  }
+
+  function practiceCallout(entry) {
+    const ids = BANK.practiceQuizIds(entry, BRIEFING_QUESTIONS, 5);
+    if (!ids.length) return;
+    customQuizIds = ids;
+    setQuizMode("custom");
+    document.getElementById("quiz-card").style.display = "";
+    document.getElementById("quiz-summary").style.display = "none";
+    document.getElementById("quiz-card").scrollIntoView({ block: "start" });
+    showToast(`‘${entry.term}’ 관련 3초 퀴즈 ${ids.length}문항을 준비했어요`);
+  }
+
+  function dictItem(entry) {
+    const isFav = dict.favorites.includes(entry.id);
+    const el = document.createElement("div");
+    el.className = "dict-item" + (isFav ? " fav" : "");
+    el.dataset.id = entry.id;
+    const top = document.createElement("div");
+    top.className = "dict-top";
+    const head = document.createElement("div");
+    head.style.minWidth = "0";
+    const term = document.createElement("div");
+    term.className = "dict-term";
+    term.textContent = entry.term;
+    const alias = document.createElement("div");
+    alias.className = "dict-alias";
+    alias.textContent = entry.aliases.join(" · ");
+    head.append(term, alias);
+    const fav = document.createElement("button");
+    fav.type = "button";
+    fav.className = "fav-btn";
+    fav.setAttribute("aria-pressed", String(isFav));
+    fav.setAttribute("aria-label", `${entry.term} 내 단어장 ${isFav ? "빼기" : "저장"}`);
+    fav.textContent = isFav ? "★" : "☆";
+    fav.addEventListener("click", () => {
+      dict.favorites = BANK.toggleFavorite(dict.favorites, entry.id, BANK.CALLOUT_DICTIONARY);
+      saveJson(STORAGE_KEYS.dictFav, dict.favorites);
+      showToast(dict.favorites.includes(entry.id) ? `‘${entry.term}’ 내 단어장에 저장` : `‘${entry.term}’ 내 단어장에서 뺐어요`);
+      renderDictionary();
+    });
+    top.append(head, fav);
+    const tags = document.createElement("div");
+    tags.className = "dict-tags";
+    const mapBadge = document.createElement("span");
+    mapBadge.className = "badge badge-muted";
+    mapBadge.textContent = CALLOUT_MAP_LABEL[entry.mapKey] || "공통";
+    tags.appendChild(mapBadge);
+    entry.tags.forEach((t) => {
+      const tb = document.createElement("span");
+      tb.className = "badge " + (t === "bomb" ? "badge-bad" : "badge-indigo");
+      tb.textContent = CALLOUT_TAG_LABEL[t] || t;
+      tags.appendChild(tb);
+    });
+    const meaning = document.createElement("p");
+    meaning.className = "dict-meaning";
+    meaning.textContent = entry.meaning;
+    const call = document.createElement("p");
+    call.className = "dict-call";
+    call.textContent = `3초 콜 · “${entry.call}”`;
+    const actions = document.createElement("div");
+    actions.className = "dict-actions";
+    const practice = document.createElement("button");
+    practice.type = "button";
+    practice.className = "dict-practice";
+    practice.textContent = "바로 3초 퀴즈로 연습하기 ›";
+    practice.addEventListener("click", () => practiceCallout(entry));
+    actions.appendChild(practice);
+    el.append(top, tags, meaning, call, actions);
+    return el;
+  }
+
+  function renderDictionary() {
+    dictChipRow("dict-map-row", BANK.CALLOUT_MAP_FILTERS, dict.map, (k) => { dict.map = k; dict.shown = DICT_PAGE; renderDictionary(); });
+    dictChipRow("dict-tag-row", BANK.CALLOUT_TAGS, dict.tag, (k) => { dict.tag = k; dict.shown = DICT_PAGE; renderDictionary(); });
+    const results = BANK.searchCallouts(BANK.CALLOUT_DICTIONARY, { query: dict.query, map: dict.map, tag: dict.tag, favorites: dict.favorites });
+    document.getElementById("dict-count").textContent = `${results.length}개`;
+    document.getElementById("dict-fav-count").textContent = `★ ${dict.favorites.length}`;
+    const list = document.getElementById("dict-list");
+    list.textContent = "";
+    if (!results.length) {
+      const empty = document.createElement("div");
+      empty.className = "dict-empty";
+      empty.textContent = dict.map === "fav" ? "아직 저장한 단어가 없어요. ☆ 를 눌러 내 단어장을 채워 보세요" : "맞는 콜아웃이 없어요. 초성이나 다른 이름으로 찾아보세요";
+      list.appendChild(empty);
+    }
+    results.slice(0, dict.shown).forEach((entry) => list.appendChild(dictItem(entry)));
+    const more = document.getElementById("dict-more-btn");
+    more.hidden = results.length <= dict.shown;
+    more.textContent = `더 보기 (${Math.max(0, results.length - dict.shown)}개 남음)`;
+  }
+
+  let dictInputTimer = null;
+  document.getElementById("dict-q").addEventListener("input", (e) => {
+    clearTimeout(dictInputTimer);
+    const v = String(e.target.value || "").slice(0, BANK.CALLOUT_QUERY_MAX);
+    dictInputTimer = setTimeout(() => { dict.query = v; dict.shown = DICT_PAGE; renderDictionary(); }, 60);
+  });
+  document.getElementById("dict-more-btn").addEventListener("click", () => { dict.shown += DICT_PAGE; renderDictionary(); });
+
+  // ── Phase 5: GmI 5v5 폭파 랭크전 라이브 관전 & 시즌 랭킹 ─────────────────────
+  //   공개 읽기 전용 CORS 엔드포인트를 커뮤니티 탭이 보일 때만 30초마다 읽는다.
+  //   실패 · 오프라인 · 이상 응답이면 조용히 마지막 정상 화면을 유지한다(에러 로그 · 알림 0).
+  //   응답은 VIS.normalizeBombLive 로 화이트리스트 정규화 후 textContent 로만 넣는다(XSS 방어).
+  const bomb = { timer: null, inflight: false, last: null, lastAt: 0, active: false };
+
+  function bombPlayerRow(p) {
+    const row = document.createElement("div");
+    row.className = "bomb-player";
+    const nk = document.createElement("span");
+    nk.className = "nk";
+    nk.textContent = p.nick;
+    const mm = document.createElement("span");
+    mm.className = "mm num";
+    mm.textContent = `${p.mmr}`;
+    row.append(nk, mm);
+    return row;
+  }
+
+  function bombTimeLabel(ms) {
+    const d = new Date(ms);
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} 갱신`;
+  }
+
+  function renderBombLive(state, failed) {
+    const dot = document.getElementById("bomb-dot");
+    const upd = document.getElementById("bomb-updated");
+    const head = document.getElementById("bomb-headline");
+    if (!state || !state.ok) {
+      dot.classList.remove("on");
+      upd.textContent = navigator.onLine === false ? "오프라인" : "잠시 후 다시";
+      head.textContent = VIS.bombLiveHeadline(null);
+      document.getElementById("bomb-teams").hidden = true;
+      document.getElementById("bomb-top-wrap").hidden = true;
+      return;
+    }
+    const a = state.active;
+    const live = Boolean(a && (a.status === "playing" || a.status === "unknown"));
+    dot.classList.toggle("on", live && !failed);
+    upd.textContent = failed ? `연결 끊김 · ${bombTimeLabel(bomb.lastAt)}` : bombTimeLabel(bomb.lastAt);
+    head.textContent = VIS.bombLiveHeadline(state);
+    const teams = document.getElementById("bomb-teams");
+    const match = a || state.last;
+    teams.hidden = !match || (!match.teamA.length && !match.teamB.length);
+    if (match) {
+      const ta = document.getElementById("bomb-team-a");
+      const tb = document.getElementById("bomb-team-b");
+      ta.textContent = "";
+      tb.textContent = "";
+      match.teamA.forEach((p) => ta.appendChild(bombPlayerRow(p)));
+      match.teamB.forEach((p) => tb.appendChild(bombPlayerRow(p)));
+      document.getElementById("bomb-avg-a").textContent = match.avgA ? `평균 ${match.avgA}` : "";
+      document.getElementById("bomb-avg-b").textContent = match.avgB ? `평균 ${match.avgB}` : "";
+      document.getElementById("bomb-vs").textContent = match.scoreA != null && match.scoreB != null ? `${match.scoreA} : ${match.scoreB}` : "VS";
+    }
+    const topWrap = document.getElementById("bomb-top-wrap");
+    const topList = document.getElementById("bomb-top-list");
+    topList.textContent = "";
+    document.getElementById("bomb-top-title").textContent = `시즌 ${state.season} TOP 랭킹`;
+    if (state.top.length) {
+      state.top.forEach((p) => {
+        const row = document.createElement("div");
+        row.className = "bomb-rank";
+        const rk = document.createElement("span");
+        rk.className = "rk num";
+        rk.textContent = String(p.rank);
+        const nm = document.createElement("span");
+        nm.className = "nm";
+        nm.textContent = p.tier ? `${p.nick} · ${p.tier}` : p.nick;
+        const st = document.createElement("span");
+        st.className = "st num";
+        st.textContent = `${p.rp}RP · ${p.wins}승 ${p.losses}패`;
+        row.append(rk, nm, st);
+        topList.appendChild(row);
+      });
+    } else {
+      const empty = document.createElement("div");
+      empty.className = "dict-empty";
+      empty.textContent = "시즌 첫 경기가 끝나면 랭킹이 채워져요";
+      topList.appendChild(empty);
+    }
+    topWrap.hidden = false;
+  }
+
+  async function pollBombLive() {
+    if (bomb.inflight || document.visibilityState === "hidden") return;
+    if (navigator.onLine === false) { renderBombLive(bomb.last, true); return; }
+    bomb.inflight = true;
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const killer = setTimeout(() => { if (ctrl) ctrl.abort(); }, VIS.BOMB_LIVE.timeoutMs);
+    try {
+      const res = await fetch(VIS.BOMB_LIVE.url, {
+        method: "GET", mode: "cors", credentials: "omit", cache: "no-store", redirect: "error",
+        referrerPolicy: "no-referrer", headers: { Accept: "application/json" }, signal: ctrl ? ctrl.signal : undefined,
+      });
+      if (!res.ok) throw new Error("http");
+      const text = await res.text();
+      if (text.length > VIS.BOMB_LIVE.maxBytes) throw new Error("too_big");
+      const state = VIS.normalizeBombLive(JSON.parse(text));
+      if (!state.ok) throw new Error("bad");
+      bomb.last = state;
+      bomb.lastAt = Date.now();
+      renderBombLive(state, false);
+    } catch {
+      renderBombLive(bomb.last, true);
+    } finally {
+      clearTimeout(killer);
+      bomb.inflight = false;
+    }
+  }
+
+  function setBombLiveActive(on) {
+    bomb.active = Boolean(on);
+    clearInterval(bomb.timer);
+    bomb.timer = null;
+    if (!bomb.active) return;
+    pollBombLive();
+    bomb.timer = setInterval(pollBombLive, VIS.BOMB_LIVE.pollMs);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (bomb.active && document.visibilityState === "visible") pollBombLive();
+  });
+  window.addEventListener("online", () => { if (bomb.active) pollBombLive(); });
+
   // ── 초기 렌더 ───────────────────────────────────────────────────────────
   updateStreakUI();
   setQuizMode("daily");
@@ -6214,6 +6905,7 @@ else root.MRI_PUBG_RETENTION = RETENTION;
   loadFeatures();
   renderEbook();
   renderWrongMap();
+  renderDictionary();
   renderProfileCard();
   loadServerStats();
   loadMyProfile();

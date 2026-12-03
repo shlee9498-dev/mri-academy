@@ -51,6 +51,9 @@
 
 ## MRIacademy(수강관리) — 2026-12-03
 
+- **진행(12/3 · /pubg-app Phase 5)**: Item #61 — 브랜치 `feat/pubg-app-phase5-dictionary-bomb-live`. 4맵 브리핑 콜아웃 사전 72개(초성 · 한글 · 영문 검색 · 맵/상황 태그 · 즐겨찾기 · 바로 3초 퀴즈) + GmI 5v5 폭파 라이브 카드(공개 `/bomb/live` 30초 폴링 · 커뮤니티 탭에서만 · 텍스트만 표시 · 방 비밀번호 미노출) + `scripts/verify-pubg-app-store-ready.cjs`(스토어 프리플라이트 8개 그룹). DDL · env 없음.
+- **대기(12/3 · Phase 5)**: 오너 — Play Console 앱 서명 지문을 `.well-known/assetlinks.json` 에 넣기(검증기 WARN 1). 워커 `/bomb/live` 응답에 `room_pw` 가 공개로 실려 있음(앱은 표시 안 함 · 워커 쪽 제거 권장). 번들은 G드라이브 `_subpc_app_patches/phase5_pubg_app.bundle`.
+- **다음(12/3 · Phase 5)**: PR 생성 → 배포 뒤 /pubg-app 커뮤니티 탭에서 라이브 카드 실측.
 - **진행(12/3 · /pubg-app Phase 4)**: Item #61 — 브랜치 `feat/pubg-app-phase4-retention-store-ready`. `pubg-app-retention.js`(30초 복기 요약 · 추천 3초 브리핑 · 순수 SVG 스파크라인 · 스트릭 · 6종 배지 · 주간 목표) + `/api/pubg-app/features·review-summary·recent-match·data/delete` + `sw-pubg-app.js`(정적 셸만 캐시 · /api 미개입) + 설정 모달(개인정보 · 약관 · UGC 정책 · 계정·데이터 삭제) + iOS safe-area 4방향. DDL 없음.
 - **대기(12/3 · Phase 4)**: 없음(env 추가 없음 · 최근 전적은 기존 PUBG_API_KEY 있으면 자동으로 켜짐). 번들은 G드라이브 `_subpc_app_patches/phase4_pubg_app.bundle`.
 - **다음(12/3 · Phase 4)**: PR 생성 → 배포 뒤 /pubg-app 에서 서비스워커 등록 · 최근 전적 1클릭 실측.
