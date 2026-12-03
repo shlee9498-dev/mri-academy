@@ -61,324 +61,10 @@ function guarded(value) {
   return value;
 }
 
-// ── 2) 실전 3초 브리핑 퀴즈 시드 데이터 (15문항 · 민기님 3초 공식 + PRD 정본) ──
-const BRIEFING_SEED_QUESTIONS = Object.freeze([
-  {
-    id: "bq-01",
-    mapTag: "에란겔 · 차량 엄폐 근접전",
-    mapKey: "erangel",
-    sourceTag: "민기님 브리핑 원칙 · 차량 범퍼",
-    category: "bumper",
-    svgPreset: "car_bumper",
-    badLabel: "당황한 팀원의 9초 콜",
-    badQuote: "“야 저기 차 뒤에 한 명 있어! 아니 차 앞인가 뒤인가 아무튼 빨간 차 뒤에 반피야 빨리 쏴!”",
-    prompt: "빨간 다치아 뒤쪽(트렁크 방향)에 적이 웅크렸을 때 3초 정본 브리핑은?",
-    choices: [
-      "“저기 빨간 차 뒤에 적 있어! 나 피 없으니까 누가 빨리 잡아줘”",
-      "“북쪽 빨간 다치아 뒷범퍼 1명 반피! 나 좌측 각 벌릴게 우측만 잠가줘”",
-      "“차량 엄폐 적 1명 확인, 앞쪽인지 뒤쪽인지는 모르겠는데 헤드 노려”",
-      "“빨간 차 쪽으로 수류탄 아무 데나 두 개만 던져줘 제발”",
-    ],
-    correctIndex: 1,
-    explain: "차량 엄폐 적은 ‘차 뒤’라고 하면 시점에 따라 앞/뒤가 헷갈립니다. 앞범퍼(엔진)·뒷범퍼(트렁크)로 고정해 콜해야 팀원 크로스헤어가 0.3초 안에 붙습니다.",
-    formulaPills: ["① 어디: 북쪽 빨간 다치아 뒷범퍼", "② 상태: 1명 반피", "③ 행동: 좌측 각 벌림·우측 잠금 요청"],
-    principleRef: 1,
-  },
-  {
-    id: "bq-02",
-    mapTag: "미라마 · P5 능선 바위 교전",
-    mapKey: "miramar",
-    sourceTag: "민기님 3초 공식 · 능선 시계방향",
-    category: "ridge",
-    svgPreset: "ridge_clock",
-    badLabel: "오디오를 막는 11초 당황 콜",
-    badQuote: "“아 거기 오른쪽 언덕 바위 뒤에 아까 걔네 두 명인데 한 명 피 많이 깠어! 나 피 없는데 어떡해 살려줘!”",
-    prompt: "방위 210 능선 첫 바위에 2명(우측 반피 Kar98)이 있을 때 3초 정본 콜은?",
-    choices: [
-      "“거기 바위 뒤 두 명! 한 명 개피니까 전부 지금 당장 뛰어!”",
-      "“210 능선 첫 바위 2명, 우측 반피 카구팔! 내 앞 연막 칠게 포탑만 봐줘”",
-      "“아까 우리 쏘던 애들 능선에 있어, 나 구상 감을 때까지 쏘지 마”",
-      "“오른쪽 위에 스나이퍼 있어 조심해, 나 뒤로 뺄게 알아서 해”",
-    ],
-    correctIndex: 1,
-    explain: "‘내 기준 오른쪽·거기’와 감정 호소를 버리고 [방위·지형 + 인원·화기·피격 + 내 행동·포탑 요구] 3요소를 3초 안에 압축해 화력을 즉시 연결합니다.",
-    formulaPills: ["① 어디: 210 능선 첫 바위", "② 상태: 2명(1반피·Kar98)", "③ 요구: 연막 칠게 포탑 유지"],
-    principleRef: 1,
-  },
-  {
-    id: "bq-03",
-    mapTag: "에란겔 · 2층 빨간집 시가전",
-    mapKey: "erangel",
-    sourceTag: "민기님 브리핑 원칙 · 2층 창문",
-    category: "window",
-    svgPreset: "two_story_window",
-    badLabel: "팀원을 헷갈리게 하는 창문 콜",
-    badQuote: "“앞에 집 위층 창문에서 나 쏘고 있어! 거기 창문 봐봐 거기!”",
-    prompt: "정면 파란 2층집 2층 왼쪽 창문에서 Mini14를 쏘는 적 1명을 알리는 3초 콜은?",
-    choices: [
-      "“앞집 위에 적 있어! 창문 몇 개 있으니까 하나씩 다 체크해”",
-      "“파란집 2층 정면 좌측 창문 1명 미니! 머리 한 발 맞췄어 연막 치고 붙을게”",
-      "“2층 건물 옥상인가 창문인가에서 DMR 쏘는데 엄청 아파”",
-      "“나 지금 창문에서 맞았어 일단 다들 집 안으로 숨어”",
-    ],
-    correctIndex: 1,
-    explain: "건물 브리핑은 [건물 색/별칭 → 층수 → 바라보는 기준 좌/중/우 창문] 순으로 말해야 포탑이 첫 줌에 바로 머리를 잡습니다.",
-    formulaPills: ["① 어디: 파란집 2층 좌측 창문", "② 상태: 1명 Mini14·헤드1", "③ 행동: 연막 후 근접 진입"],
-    principleRef: 4,
-  },
-  {
-    id: "bq-04",
-    mapTag: "태이고 · P6 개활지 횡단",
-    mapKey: "taego",
-    sourceTag: "민기님 브리핑 원칙 · 연막 타이밍",
-    category: "smoke",
-    svgPreset: "smoke_timing",
-    badLabel: "연막 안 피었는데 출발하는 실수 콜",
-    badQuote: "“야 연막 던졌어 빨리 건너와! 아 왜 아직 안 터졌지 나 맞았어!”",
-    prompt: "기절 팀원을 살리거나 개활지를 건널 때, 연막 타이밍을 맞추는 3초 정본 콜은?",
-    choices: [
-      "“연막 던졌으니까 보이면 알아서 눈치껏 건너와”",
-      "“앞 개활지 연막 2개 투척, 3초 뒤 퍼지면 동시 횡단! 우측 능선 견제해줘”",
-      "“연막 하나뿐인데 그냥 뛰어가면서 던질게 기도하자”",
-      "“일단 다 뛰고 맞으면 그때 연막 깔아줘”",
-    ],
-    correctIndex: 1,
-    explain: "연막은 투척 직후가 아니라 2.5~3초 뒤 시야가 완전히 가려질 때 이동해야 합니다. 개수·대기 초·견제 방향을 함께 불러야 횡단 사고가 0건이 됩니다.",
-    formulaPills: ["① 어디: 앞 개활지", "② 상태: 연막 2개·3초 전개", "③ 요구: 동시 횡단·우측 견제"],
-    principleRef: 1,
-  },
-  {
-    id: "bq-05",
-    mapTag: "에란겔 · P7 점서클 (4:1:3)",
-    mapKey: "erangel",
-    sourceTag: "11/29 에란겔 1,048딜 복기 정본",
-    category: "circle",
-    svgPreset: "hard_shift_circle",
-    badLabel: "1등 눈앞에서 2등으로 미끄러지는 뇌절 콜",
-    badQuote: "“야 저 밑에 창고 한 명 기절시켰어! 차 타고 섬광 던져서 지금 다 밀어버리자!”",
-    prompt: "이미 점서클 고지대를 4명이 온전히 쥐고 있을 때, 서바이버 정석 3초 오더는?",
-    choices: [
-      "“차량 2대로 나눠서 창고 양문으로 지금 바로 박자”",
-      "“내려가지 마! 창고 입구 연막·물자만 빼고 서클로 태워 죽이자”",
-      "“혼자 내려가서 확킬만 찍고 연막 치고 다시 올라올게”",
-      "“총 쏘지 말고 창고 애들 나올 때까지 엎드려 숨어 있자”",
-    ],
-    correctIndex: 1,
-    explain: "서바이버 원칙 #2: 유리한 점서클 고지대에서 킬 욕심으로 선돌진하다 섬광이 빗나가면 연쇄 전멸합니다. 적의 연막·회복을 빼며 서클로 말려 죽이는 게 정석입니다.",
-    formulaPills: ["① 상황: 점서클 고지대 4인 독점", "② 금지: 킬 욕심 차량 돌진", "③ 정석: 물자 소모·서클 압박"],
-    principleRef: 2,
-  },
-  {
-    id: "bq-06",
-    mapTag: "미라마 · P8 엔드게임 2:2",
-    mapKey: "miramar",
-    sourceTag: "11/27 미라마 10K 치킨 VOD",
-    category: "grenade",
-    svgPreset: "no_heal_nade",
-    badLabel: "1초 망설임으로 찬스를 놓치는 콜",
-    badQuote: "“나 반피 깎였으니까 바위 뒤에서 구상부터 감고 천천히 갈게, 기절한 애 기다려줘”",
-    prompt: "내가 뛰다 반피가 됐지만 포탑이 날 쏘던 적을 즉시 기절시킨 직후, 3초 정본 콜은?",
-    choices: [
-      "“나 위험하니까 구상 감고 부스트 다 채우고 15초 뒤에 붙을게”",
-      "“노힐로 바로 폭 거리 붙는다! 살리는 바위 뒤에 수류탄 2개 넣을게 포탑만 봐줘”",
-      "“총으로 멋있게 헤드 따러 점프샷으로 들어가 볼게”",
-      "“기절한 애 확킬 날 때까지 제자리에서 DMR만 계속 쏘자”",
-    ],
-    correctIndex: 1,
-    explain: "서바이버 원칙 #3·#5: 상대는 ‘피 갈았으니 구상 감겠지’라고 판단해 바로 소생을 겁니다. 그 심리를 역이용해 노힐로 폭 거리까지 붙어 투척물로 확정 마감합니다.",
-    formulaPills: ["① 심리 역이용: 노힐 전진", "② 대상: 기절 소생 바위", "③ 행동: 수류탄 2방·포탑 엄호"],
-    principleRef: 5,
-  },
-  {
-    id: "bq-07",
-    mapTag: "론도 · P6 집 돌파 오더",
-    mapKey: "rondo",
-    sourceTag: "11/28 론도 987딜 치킨 복기",
-    category: "killfeed",
-    svgPreset: "killfeed_push",
-    badLabel: "정보 계산 없이 감으로 외치는 콜",
-    badQuote: "“앞집에 몇 명인지 모르겠는데 그냥 가만히 있으면 죽을 것 같아 다 같이 들이박자!”",
-    prompt: "북쪽 교전 킬로그와 생존 인원을 역산해 앞집 수비가 최대 2명 이하일 때 3초 정본 콜은?",
-    choices: [
-      "“몇 명인지 모르겠으니 일단 서클 닿을 때까지 풀숲에 엎드리자”",
-      "“생존수 역산 앞집 최대 2명! 북쪽 총소리 맞춰 차 2대 좌우 벽면 붙여 돌파한다”",
-      "“앞집에 4명 풀스쿼드 있을 수도 있으니 한 명씩 걸어가서 정찰하자”",
-      "“차 버리고 반대편 빈 들판으로 걸어 나가자”",
-    ],
-    correctIndex: 1,
-    explain: "서바이버 원칙 #6: 킬로그와 남은 생존 인원을 빼기 계산하면 앞집 잔여 수비 인원을 좁힐 수 있습니다. 타 팀 총소리에 타이밍을 맞춰 주도권을 뺏습니다.",
-    formulaPills: ["① 근거: 킬로그+생존수 역산(≤2명)", "② 타이밍: 북쪽 교전 총소리", "③ 행동: 차 2대 벽면 돌파"],
-    principleRef: 6,
-  },
-  {
-    id: "bq-08",
-    mapTag: "미라마 · P4 저지대 3:4 교전",
-    mapKey: "miramar",
-    sourceTag: "서바이버 운영 원칙 #1",
-    category: "ridge",
-    svgPreset: "low_ground_peek",
-    badLabel: "조급한 재피킹으로 헤드 기절하는 콜",
-    badQuote: "“방금 쟤가 나 쳤어! 내가 다시 고개 내밀어서 무조건 한 명 눕히고 올게!”",
-    prompt: "저지대 인원 불리 상황에서 상대 화기(SR 여부) 확인 전 가장 안전한 3초 콜은?",
-    choices: [
-      "“같은 바위 우측으로 1초 뒤에 한 번 더 빼꼼 쏴 볼게”",
-      "“저지대 불리, 상대 SR 미확인! 재피킹 끊고 앞 연막 깐 뒤 좌측 사각으로 빠진다”",
-      "“모두 동시에 고개 들어서 맞딜 이겨 보자”",
-      "“아무것도 던지지 말고 탄창 다 비울 때까지 연사할게”",
-    ],
-    correctIndex: 1,
-    explain: "불리한 저지대에서의 조급한 재피킹은 ‘실수’가 아니라 습관적 실력 구멍입니다. 상대 볼트액션 확인 전 피킹을 끊고 투척물로 시야부터 차단해야 합니다.",
-    formulaPills: ["① 상태: 저지대·SR 미확인", "② 금지: 같은 각 재피킹", "③ 행동: 선연막·사각 이탈"],
-    principleRef: 1,
-  },
-  {
-    id: "bq-09",
-    mapTag: "태이고 · 평지 차량 엄폐 주차",
-    mapKey: "taego",
-    sourceTag: "민기님 브리핑 원칙 · 차량 각도",
-    category: "vehicle",
-    svgPreset: "car_bumper",
-    badLabel: "차량 바퀴를 다 내주는 주차 콜",
-    badQuote: "“야 차 그냥 여기 대충 세워! 아 바퀴 다 터졌네 어떡해!”",
-    prompt: "개활지 능선 뒤에 다치아를 엄폐용으로 붙일 때 팀원과 맞추는 3초 정본 콜은?",
-    choices: [
-      "“차 아무렇게나 세우고 바로 내려서 총부터 쏘자”",
-      "“능선 사각에 차 옆면 수평 주차! 앞범퍼 서쪽, 뒷바퀴 가리게 바짝 붙여 세운다”",
-      "“차 타고 적 정면으로 직진하다가 중간에 내릴게”",
-      "“바퀴 하나 터졌으니 차 버리고 400m 뛰어가자”",
-    ],
-    correctIndex: 1,
-    explain: "차량은 후반부 이동식 방패이자 탈출 수단입니다. 주차 방향(앞/뒷범퍼 기준)과 바퀴 보호 각도를 3초 안에 공유해야 엄폐 중 차량 폭파를 막습니다.",
-    formulaPills: ["① 위치: 능선 사각 수평 주차", "② 기준: 앞범퍼 서쪽 고정", "③ 목표: 뒷바퀴·차체 보존"],
-    principleRef: 4,
-  },
-  {
-    id: "bq-10",
-    mapTag: "에란겔 · 창고 양문 교차각",
-    mapKey: "erangel",
-    sourceTag: "MRI #배그맵정보 · 창고 콜아웃",
-    category: "window",
-    svgPreset: "warehouse_cross",
-    badLabel: "어느 문인지 안 알려주는 창고 콜",
-    badQuote: "“창고 안에 상자 뒤에 한 명 있어! 문 쪽으로 들어가 봐!”",
-    prompt: "창고 북쪽 입구 왼쪽 파란 상자 뒤에 적 1명이 숨었을 때 3초 정본 콜은?",
-    choices: [
-      "“창고 안에 적 하나 있으니까 알아서 양쪽에서 들어가”",
-      "“창고 북문 좌측 파란상자 1명! 나 화염병 깐다, 남문 탈출각만 잠가줘”",
-      "“창고 안쪽 어딘가에 샷건 들고 숨어 있는 것 같아”",
-      "“나 혼자 북문으로 뛰어들어갈게 죽으면 복수해 줘”",
-    ],
-    correctIndex: 1,
-    explain: "창고는 북문/남문(또는 동/서문)과 좌/우 상자를 짚어 줘야 화염병 투척 후 반대편 탈출구로 나오는 적을 포탑이 무료 킬로 먹습니다.",
-    formulaPills: ["① 어디: 창고 북문 좌측 파란상자", "② 상태: 1명 은신", "③ 요구: 화염병 투척·남문 봉쇄"],
-    principleRef: 4,
-  },
-  {
-    id: "bq-11",
-    mapTag: "미라마 · 날개 이동 전 포탑 콜",
-    mapKey: "miramar",
-    sourceTag: "11/27 미라마 10K · 포탑 낚시",
-    category: "ridge",
-    svgPreset: "ridge_clock",
-    badLabel: "이미 뛰어나간 뒤에 부르는 늦은 콜",
-    badQuote: "“아 나 건너가다 맞았어! 야 포탑 왜 안 봐줬어!”",
-    prompt: "3인칭 날개 적을 압박하러 건너가기 직전, 포탑 팀원에게 주는 3초 사전 콜은?",
-    choices: [
-      "“일단 내가 뛰어볼게 맞으면 그때 쏴 줘”",
-      "“2초 뒤 240 능선으로 건너간다! 출발 전에 앞 바위 포탑 먼저 쏴서 고개 눌러줘”",
-      "“포탑님 적 보이면 대충 알아서 견제해 주세요”",
-      "“연막도 없는데 그냥 전력질주로 넘어갈게”",
-    ],
-    correctIndex: 1,
-    explain: "포탑이 적을 쏘려면 0.5초의 조준 시간이 필요합니다. 출발 2초 전에 이동 방향과 사격 개시 타이밍을 미리 불러야 적이 고개를 못 들고 반격 기절각이 나옵니다.",
-    formulaPills: ["① 타이밍: 2초 뒤 이동", "② 어디: 240 능선·앞 바위", "③ 요구: 출발 전 선제 제압사격"],
-    principleRef: 3,
-  },
-  {
-    id: "bq-12",
-    mapTag: "에란겔 · 고지대 3인칭 각 손절",
-    mapKey: "erangel",
-    sourceTag: "서바이버 운영 원칙 · 정보 비대칭",
-    category: "ridge",
-    svgPreset: "low_ground_peek",
-    badLabel: "불리한 각에 계속 매달리는 콜",
-    badQuote: "“위에서 3인칭으로 계속 보고 있는데 한 번만 더 각 재서 따볼게!”",
-    prompt: "고지대 적이 3인칭으로 내 움직임을 다 보고 있을 때 팀을 살리는 3초 콜은?",
-    choices: [
-      "“내가 정면에서 계속 대치할 테니 다 같이 위만 쳐다보자”",
-      "“고지대 3인칭 잠김, 이 각 손절! 좌측 차 뒤 연막 깔고 150 우회 능선으로 돌린다”",
-      "“한 명씩 번갈아 고개 내밀어서 탄을 빼 보자”",
-      "“그냥 여기서 자기장 올 때까지 버텨 보자”",
-    ],
-    correctIndex: 1,
-    explain: "3인칭 고지대에게 정면 대치는 정보 비대칭 싸움입니다. 불리한 각을 즉시 손절하고 연막·우회 방위를 3초 안에 선언해야 팀 체력과 투척물을 지킵니다.",
-    formulaPills: ["① 판단: 3인칭 불리 각 손절", "② 행동: 좌측 연막 전개", "③ 동선: 150 우회 능선 전환"],
-    principleRef: 1,
-  },
-  {
-    id: "bq-13",
-    mapTag: "태이고 · 2층 꺾인 계단 공성",
-    mapKey: "taego",
-    sourceTag: "민기님 브리핑 원칙 · 건물 공성",
-    category: "window",
-    svgPreset: "two_story_window",
-    badLabel: "계단 진입 타이밍이 어긋나는 콜",
-    badQuote: "“야 위에 계단에 있는 것 같아! 내가 섬광 던질 테니까 눈 감고 들어가!”",
-    prompt: "2층 꺾인 계단 벽면에 대기 중인 적 1명을 섬광으로 뚫을 때 3초 정본 콜은?",
-    choices: [
-      "“섬광 던졌어 지금 바로 아무나 먼저 올라가”",
-      "“2층 꺾인 계단 1명 확인! 벽 튕겨 섬광 깐다, 터지는 소리 듣고 2명 동시 진입”",
-      "“계단에 수류탄 있는지 모르겠으니 한 명만 천천히 걸어 올라가 봐”",
-      "“1층 창문 밖에서 발소리만 계속 들어보자”",
-    ],
-    correctIndex: 1,
-    explain: "계단 공성은 ‘던진다’가 아니라 ‘터지는 소리 듣고 동시 진입’으로 타이밍을 고정해야 아군 실명(팀섬광) 없이 2:1 트레이드 각을 만듭니다.",
-    formulaPills: ["① 어디: 2층 꺾인 계단", "② 상태: 1명 대기", "③ 타이밍: 섬광 폭음 직후 2인 진입"],
-    principleRef: 4,
-  },
-  {
-    id: "bq-14",
-    mapTag: "비켄디 · P6 평지 연막길 연결",
-    mapKey: "vikendi",
-    sourceTag: "민기님 브리핑 원칙 · 연막 체인",
-    category: "smoke",
-    svgPreset: "smoke_timing",
-    badLabel: "연막이 한 곳에 겹쳐 낭비되는 콜",
-    badQuote: "“야 다들 연막 빨리 던져! 아 왜 다 똑같은 자리에 4개나 던졌어!”",
-    prompt: "4명이 60m 평지를 연막길로 뚫고 서클에 붙을 때 3초 정본 콜은?",
-    choices: [
-      "“각자 갖고 있는 연막 지금 전부 정면에 다 던져!”",
-      "“연막길 3단 연결! 내가 20m, 2번이 40m, 3번이 서클 턱에 순차 투척한다”",
-      "“연막 아끼고 엎드려서 기어가 보자”",
-      "“한 명만 먼저 뛰어가서 맞으면 연막 던져 줄게”",
-    ],
-    correctIndex: 1,
-    explain: "연막을 거리별로 분담(20m·40m·서클 턱)해 3초 안에 오더하면 중복 낭비 없이 안전한 직선 통로가 열립니다.",
-    formulaPills: ["① 목표: 60m 평지 연막길", "② 분담: 20m / 40m / 서클 턱", "③ 효과: 중복 낭비 0·안전 진입"],
-    principleRef: 4,
-  },
-  {
-    id: "bq-15",
-    mapTag: "미라마 · 도로 차량 추격전",
-    mapKey: "miramar",
-    sourceTag: "MRI #배그맵정보 · 차량 좌석 콜",
-    category: "bumper",
-    svgPreset: "car_bumper",
-    badLabel: "어느 좌석인지 안 보이는 추격 콜",
-    badQuote: "“저기 하얀 차 지나간다! 안에 사람 많아 빨리 쏴!”",
-    prompt: "서쪽 도로를 달리는 흰 픽업트럭(3명 탑승)을 끊을 때 3초 정본 콜은?",
-    choices: [
-      "“하얀 차 지나가니까 아무나 총알 다 부어!”",
-      "“서쪽 도로 흰 픽업 3명! 조수석 반피, 우측 앞바퀴 먼저 터뜨리고 바로 추격하자”",
-      "“차 빠르니까 쏘지 말고 어디로 가는지 구경하자”",
-      "“운전자 헤드만 노려서 한 발씩 천천히 쏴 봐”",
-    ],
-    correctIndex: 1,
-    explain: "차량 교전은 [방향·차종·탑승 인원 + 좌석/타이어 우선 타깃]을 3초에 묶어줘야 4명의 탄이 앞바퀴와 운전석에 집중돼 차량을 즉시 멈춥니다.",
-    formulaPills: ["① 어디: 서쪽 도로 흰 픽업", "② 상태: 3명·조수석 반피", "③ 목표: 우측 앞바퀴 집중 사격"],
-    principleRef: 3,
-  },
-]);
+// ── 2) 실전 3초 브리핑 퀴즈 문항 — 공유 뱅크(pubg-app-bank.js) 정본 34문항 ─────────
+//   브라우저와 서버가 같은 파일을 쓰므로 문항·정답·해설이 갈라지지 않는다.
+const BANK = require("./pubg-app-bank.js");
+const BRIEFING_SEED_QUESTIONS = BANK.BRIEFING_QUESTIONS;
 
 function gradeBriefingAnswer(questionId, choiceIndex, elapsedMs = 0, limitMs = 3000, enforceTimeout = false) {
   const q = BRIEFING_SEED_QUESTIONS.find((item) => item.id === questionId);
@@ -686,6 +372,7 @@ const KKANBU_SEEDS = Object.freeze([
     styleTag: "포탑·연막 서폿",
     playTime: "평일 밤 21~01시",
     micOn: true,
+    mannerTags: ["brief3s","mic_required","backup_smoke"],
     awayStatus: "online",
     intro: "오더 주시면 뒤에서 DMR 백업이랑 연막길 3단으로 깔아드려요. 3초 콜 지향합니다.",
     voiceRoomLabel: "🎧 깐부-#A8F2 (2인 전용 임시방)",
@@ -702,6 +389,7 @@ const KKANBU_SEEDS = Object.freeze([
     styleTag: "메인 오더·1선",
     playTime: "매일 밤 22~02시",
     micOn: true,
+    mannerTags: ["order_pref","brief3s","mental_clean"],
     awayStatus: "online",
     intro: "차량 보존하면서 점서클 먼저 먹는 운영 좋아합니다. 화 안 내고 깔끔하게 브리핑해요.",
     voiceRoomLabel: "🎧 깐부-#C41B (4인 스쿼드 임시방)",
@@ -718,6 +406,7 @@ const KKANBU_SEEDS = Object.freeze([
     styleTag: "1선 엔트리·투척",
     playTime: "주말 오후·밤",
     micOn: true,
+    mannerTags: ["brief3s","mic_required"],
     awayStatus: "afk_smoke",
     intro: "잠깐 담배 타임 중(🚬 자리비움) — 10분 뒤 복귀! 복귀 후 경쟁전 듀오/스쿼드 바로 돌려요.",
     voiceRoomLabel: "🎧 깐부-#S709 (2인 전용 임시방)",
@@ -734,6 +423,7 @@ const KKANBU_SEEDS = Object.freeze([
     styleTag: "서클 선점 오더",
     playTime: "평일 저녁 20~23시",
     micOn: true,
+    mannerTags: ["order_pref","mental_clean"],
     awayStatus: "online",
     intro: "킬 욕심보다 치킨 운영 위주! 민기님 3초 브리핑 연습하면서 같이 티어 올릴 깐부 구해요.",
     voiceRoomLabel: "🎧 깐부-#P310 (4인 스쿼드 임시방)",
@@ -750,6 +440,7 @@ const KKANBU_SEEDS = Object.freeze([
     styleTag: "교전 주도·여포",
     playTime: "심야 23~03시",
     micOn: true,
+    mannerTags: ["mic_required"],
     awayStatus: "in_game",
     intro: "총소리 나면 같이 붙어서 시원하게 교전할 깐부! 존버보다 합 맞춘 트럭 판 선호해요.",
     voiceRoomLabel: "🎧 깐부-#K902 (2인 전용 임시방)",
@@ -766,42 +457,95 @@ const KKANBU_SEEDS = Object.freeze([
     styleTag: "백업·브리핑 집중",
     playTime: "평일 밤 21~24시",
     micOn: false,
+    mannerTags: ["backup_smoke","mental_clean"],
     awayStatus: "online",
     intro: "지금은 듣코(핑+채팅) 위주지만 연막·포탑 백업 성실하게 맞춰요. 매너 게임 지향!",
     voiceRoomLabel: "🎧 깐부-#G215 (2인 전용 임시방)",
     voiceServerLabel: "MRI 깐부 라운지 전용 서버",
     revealedIgnMask: "Steam · Smoke_Sync3",
   },
+  {
+    id: "kk-07",
+    handle: "익명 #정석진입_1F",
+    conceptTierLevel: 4,
+    conceptTierLabel: "개념 플래티넘",
+    rankedBand: "플래티넘 구간",
+    bgtiCode: "FAIR",
+    styleTag: "1선 진입·오더 수행",
+    playTime: "평일 밤 22~01시",
+    micOn: true,
+    mannerTags: ["brief3s", "mental_clean"],
+    awayStatus: "online",
+    intro: "오더 콜 들으면 바로 1선 들어가요. 방위 숫자로 말해 주시면 제일 편합니다.",
+    voiceRoomLabel: "🎧 깐부-#F118 (2인 전용 임시방)",
+    voiceServerLabel: "MRI 깐부 라운지 전용 서버",
+    revealedIgnMask: "Steam · Entry_Fair1",
+  },
+  {
+    id: "kk-08",
+    handle: "익명 #연막벽_6B",
+    conceptTierLevel: 5,
+    conceptTierLabel: "개념 크리스탈",
+    rankedBand: "다이아 구간",
+    bgtiCode: "CSBR",
+    styleTag: "백업 오더·연막벽",
+    playTime: "주말 낮·밤",
+    micOn: true,
+    mannerTags: ["backup_smoke", "brief3s", "mic_required"],
+    awayStatus: "afk_smoke",
+    intro: "잠깐 자리비움 중이에요. 연막벽·소생 커버 담당으로 같이 치킨 노리실 분 구해요.",
+    voiceRoomLabel: "🎧 깐부-#B604 (4인 스쿼드 임시방)",
+    voiceServerLabel: "MRI 깐부 라운지 전용 서버",
+    revealedIgnMask: "Steam · Smoke_Wall6",
+  },
 ]);
 
+const BGTI_BEST_PAIR = Object.freeze(
+  Object.fromEntries(Object.values(BGTI_PROFILES).map((p) => [p.code, p.bestPair]))
+);
+
+// A/S 보완(+10), B/I 보완(+10), R/K 일치(+8), C/F 일치(+3) · 찰떡 페어 97 — 정본은 pubg-app-bank.js
 function computeBgtiCompatibility(myCode, partnerCode) {
-  if (!myCode || !partnerCode || myCode.length !== 4 || partnerCode.length !== 4) return 82;
-  const profile = BGTI_PROFILES[myCode];
-  if (profile && profile.bestPair === partnerCode) return 97;
-  let score = 74;
-  // A/S 보완(+10), B/I 보완(+10), R/K 일치(+8), C/F 보완 또는 일치(+3)
-  if (myCode[1] !== partnerCode[1]) score += 10;
-  if (myCode[2] !== partnerCode[2]) score += 10;
-  if (myCode[3] === partnerCode[3]) score += 8;
-  if (myCode[0] === partnerCode[0]) score += 3;
-  return Math.min(96, score);
+  return BANK.bgtiCompatibility(myCode, partnerCode, BGTI_BEST_PAIR);
 }
 
-function filterKkanbuList(list, { minTier = 0, axisFilter = "all", micOnly = false, blockedIds = [], myBgti = "CABR" } = {}) {
+// Phase 2 궁합: BG-TI + 매너/브리핑 스타일 태그(오더↔백업 보완 · 오더 충돌 · 마이크 필수 조건)
+function computeKkanbuMatch(me, partner) {
+  return BANK.computeKkanbuMatch(me, partner, BGTI_BEST_PAIR);
+}
+
+function normalizeMannerTags(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw || "").split(",");
+  const out = [];
+  for (const t of list) {
+    const k = String(t || "").trim();
+    if (BANK.MANNER_TAG_KEYS.includes(k) && !out.includes(k)) out.push(k);
+  }
+  return out;
+}
+
+function filterKkanbuList(list, {
+  minTier = 0, axisFilter = "all", micOnly = false, blockedIds = [], myBgti = "CABR",
+  myTags = [], myMicOn = true, requireTags = [], hideAway = false,
+} = {}) {
   const blocked = new Set(blockedIds);
+  const mine = normalizeMannerTags(myTags);
+  const required = normalizeMannerTags(requireTags);
   return list
     .filter((item) => !blocked.has(item.id))
     .filter((item) => item.conceptTierLevel >= Number(minTier || 0))
     .filter((item) => (!micOnly ? true : item.micOn === true))
+    .filter((item) => (!hideAway ? true : item.awayStatus !== "afk_smoke"))
+    .filter((item) => required.every((t) => (item.mannerTags || []).includes(t)))
+    .map((item) => {
+      const match = computeKkanbuMatch({ bgti: myBgti, tags: mine, micOn: myMicOn }, item);
+      return { ...item, compatibilityPct: match.pct, matchReasons: match.reasons };
+    })
     .filter((item) => {
       if (!axisFilter || axisFilter === "all") return true;
-      if (axisFilter === "best") return computeBgtiCompatibility(myBgti, item.bgtiCode) >= 90;
+      if (axisFilter === "best") return item.compatibilityPct >= 90;
       return item.bgtiCode.includes(axisFilter);
     })
-    .map((item) => ({
-      ...item,
-      compatibilityPct: computeBgtiCompatibility(myBgti, item.bgtiCode),
-    }))
     .sort((a, b) => b.compatibilityPct - a.compatibilityPct);
 }
 
@@ -826,60 +570,20 @@ function generateQuickReviewCoachLine({ phase, tags = [], mapLabel = "에란겔"
   return `${mapLabel} ${phase || "교전"} 복기가 저장됐어요. 다음 판에서는 교전 전 3초 브리핑과 투척물 선투입 한 가지만 의식해 보세요.`;
 }
 
-const EBOOK_CHAPTERS = Object.freeze([
-  {
-    id: "ch-01",
-    numberLabel: "Ch.01",
-    title: "불리한 상황의 조급한 재피킹 끊기",
-    principleRef: 1,
-    summary: "저지대·인원 불리 상황에서 상대 볼트액션(SR) 여부를 모른 채 같은 각으로 재피킹하면 헤드 기절로 팀이 무너집니다. 피킹을 끊고 연막·사각으로 전환하는 냉정함이 서바이버의 기준입니다.",
-    clipTitle: "10초 실전 비교 도해 · 미라마 P5 90m 저지대 교전",
-    quizPrompt: "저지대 3:4 인원 불리 교전 중 상대 총기 정보가 없을 때 첫 행동은?",
-    quizOptions: [
-      { label: "같은 바위에서 빠른 재피킹", correct: false },
-      { label: "피킹 끊고 화기 확인·선연막", correct: true },
-    ],
-  },
-  {
-    id: "ch-02",
-    numberLabel: "Ch.02",
-    title: "유리한 점서클(4:1:3) — 서클로 태워 죽이기",
-    principleRef: 2,
-    summary: "점서클 고지대를 이미 쥐고 있다면 적이 저지대에서 불리하게 기어 올라와야 합니다. 킬 욕심 차량 돌진이 섬광 빗나감 한 번에 연쇄 전멸로 이어지므로 적 물자만 빼며 서클로 말려 죽입니다.",
-    clipTitle: "10초 실전 비교 도해 · 에란겔 P7 1,048딜 4:1:3 복기",
-    quizPrompt: "점서클 고지대를 4인이 선점했을 때 서클 밖 창고 적을 상대하는 정석은?",
-    quizOptions: [
-      { label: "차량 2대로 창고 양문 선돌진", correct: false },
-      { label: "고지대 유지·적 연막/회복 소모 유도", correct: true },
-    ],
-  },
-  {
-    id: "ch-03",
-    numberLabel: "Ch.03",
-    title: "기절 직후 노힐 폭 사거리 진입 공식",
-    principleRef: 5,
-    summary: "포탑이 적을 기절시킨 직후 상대는 ‘반피니까 구상 감겠지’라고 방심해 소생을 겁니다. 구상을 과감히 생략하고 수류탄 투척 거리까지 즉시 붙어 리스크 0%로 마감합니다.",
-    clipTitle: "10초 실전 비교 도해 · 미라마 P8 74m 노힐 수류탄 2방",
-    quizPrompt: "내가 반피지만 포탑이 적을 기절시켜 상대가 소생 중일 때 최상위 판단은?",
-    quizOptions: [
-      { label: "구상·부스트 다 채운 뒤 천천히 이동", correct: false },
-      { label: "노힐로 즉시 폭 거리 붙어 수류탄 마감", correct: true },
-    ],
-  },
-  {
-    id: "ch-04",
-    numberLabel: "Ch.04",
-    title: "킬로그 + 생존수 역산으로 집 돌파하기",
-    principleRef: 6,
-    summary: "후반부 생존 인원과 타 팀 교전 킬로그를 역산해 앞 건물의 잔여 수비가 2명 이하임을 확신한 순간, 다른 팀 총소리에 맞춰 과감하게 진입해 주도권을 뺏습니다.",
-    clipTitle: "10초 실전 비교 도해 · 론도 P6 987딜 집 돌파 치킨",
-    quizPrompt: "앞집 수비 인원을 확신하고 돌파 타이밍을 잡는 핵심 근거는?",
-    quizOptions: [
-      { label: "감으로 찍고 조용할 때 정면 돌진", correct: false },
-      { label: "킬로그·생존수 역산 + 타 팀 교전 총소리", correct: true },
-    ],
-  },
-]);
+// 인터랙티브 서바이버 교과서 — Phase 2 정본 3개 챕터(읽기 → 체크리스트 → 중간 퀴즈 → 다음 장 해금)
+//   본문·체크리스트·퀴즈 정답은 pubg-app-bank.js SURVIVOR_BOOK 이 정본이다.
+const EBOOK_CHAPTERS = BANK.SURVIVOR_BOOK;
+
+function gradeEbookChapter(chapterId, progress) {
+  const ch = EBOOK_CHAPTERS.find((c) => c.id === String(chapterId || ""));
+  if (!ch) return { ok: false, error: "chapter_not_found" };
+  const res = BANK.evaluateChapterProgress(ch, progress);
+  return {
+    ok: true,
+    ...res,
+    explains: ch.quiz.map((q) => ({ id: q.id, correctIndex: q.correctIndex, explain: q.explain })),
+  };
+}
 
 // ── 7) 무료 vs Pro 수익화 · 프라이버시 정책 정본 (Phase 1 얼리액세스 무료 개방) ──
 const PLAN_POLICY = Object.freeze({
@@ -897,6 +601,9 @@ const PLAN_POLICY = Object.freeze({
     dailyFreeKkanbuRequestsMin: 1,
     dailyFreeKkanbuRequestsMax: 3,
     communityUnlimitedFree: true,
+    communityWriteFree: true,
+    communityCommentFree: true,
+    communityLikeFree: true,
     ignPrivateByDefaultFree: true,
   }),
   tiers: Object.freeze([
@@ -907,7 +614,7 @@ const PLAN_POLICY = Object.freeze({
       monthlyBandLabel: "월 0원 · 영구 무료",
       statusLabel: "가입 즉시 기본 제공",
       highlights: Object.freeze([
-        Object.freeze({ tag: "커뮤니티", text: "복기 피드 공감·댓글 커뮤니티 무제한 무료" }),
+        Object.freeze({ tag: "커뮤니티", text: "커뮤니티 글쓰기·공감·댓글 100% 무료 (브리핑 제보 · 복기 질문 · 깐부 후기)" }),
         Object.freeze({ tag: "프라이버시", text: "인게임 아이디 기본 비공개 (무료 보호 · 쌍방 수락 시 공개)" }),
         Object.freeze({ tag: "3초 브리핑", text: "데일리 3초 브리핑 퀴즈 일일 1세트 (5문항)" }),
         Object.freeze({ tag: "진단", text: "경쟁전 독립 배그 개념티어 · 16유형 배그 MBTI 1회 진단" }),
@@ -935,6 +642,282 @@ const PLAN_POLICY = Object.freeze({
   }),
 });
 
+// ── 8) 커뮤니티 피드 — 공감 · 글쓰기 · 댓글 100% 무료 (Phase 2) ──────────────
+//   말머리: 브리핑 제보 / 복기 질문 / 깐부 후기 · 신고(사유 4종) · 작성자 차단(UGC 스토어 심사 필수)
+//   신원: 로그인 없이 기기별 임의 열쇠(viewerKey)만 받는다. 응답에는 열쇠 원문을 절대 싣지 않고
+//         열쇠 해시 앞 4자리로 만든 익명 표시명(authorHandle)과 mine/likedByMe 불리언만 내려보낸다.
+//   영속화: filePath 를 주면 JSON 파일에 원자적으로 저장(tmp → rename), 없으면 메모리 모드.
+//   서로 다른 3명이 신고하면 운영 검토 전까지 자동 숨김.
+const nodeFs = require("node:fs");
+const nodePath = require("node:path");
+const nodeCrypto = require("node:crypto");
+
+const COMMUNITY_CATEGORY_KEYS = BANK.COMMUNITY_CATEGORIES.map((c) => c.key);
+const COMMUNITY_REASON_KEYS = BANK.COMMUNITY_REPORT_REASONS.map((r) => r.key);
+const COMMUNITY_MAX_POSTS = 500;
+const COMMUNITY_MAX_COMMENTS_PER_POST = 200;
+const COMMUNITY_MIN_INTERVAL_MS = 15_000;
+
+const COMMUNITY_SAMPLE_POSTS = Object.freeze([
+  {
+    id: "cp-sample-1",
+    category: "brief_report",
+    title: "“내 2시”라고 했다가 팀원이 반대쪽 봄",
+    body: "시계 방향은 말하는 사람 기준이라 팀원마다 다르게 들린다는 걸 이번에 체감했어요. 상단 나침반 숫자로 바꾸니까 바로 고개가 같이 돌아가네요. 방위 045 능선 2명 이런 식으로요.",
+    createdAt: "2026-12-02T09:00:00.000Z",
+  },
+  {
+    id: "cp-sample-2",
+    category: "review_q",
+    title: "저지대 바위에서 재피킹하다 기절, 뭐가 문제였을까요",
+    body: "미라마 5페이즈, 바위 뒤에서 한 번 쏘고 같은 자리로 다시 나갔다가 단발에 머리 맞았습니다. 연막이 1개 있었는데 먼저 깔았어야 했는지 궁금해요.",
+    createdAt: "2026-12-02T09:10:00.000Z",
+  },
+  {
+    id: "cp-sample-3",
+    category: "kkanbu_review",
+    title: "오더 ↔ 백업 조합으로 처음 치킨",
+    body: "저는 오더 선호, 깐부는 백업/연막 태그였는데 역할이 안 겹쳐서 콜 충돌이 없었어요. 연막벽 타이밍을 ‘고’ 신호로 맞춘 게 컸습니다.",
+    createdAt: "2026-12-02T09:20:00.000Z",
+  },
+]);
+
+function isValidViewerKey(key) {
+  return typeof key === "string" && /^[A-Za-z0-9_-]{12,64}$/.test(key);
+}
+
+function viewerHandle(viewerKey) {
+  const h = nodeCrypto.createHash("sha256").update(`mri-pubg-community:${viewerKey}`).digest("hex");
+  return `익명 #${h.slice(0, 4).toUpperCase()}`;
+}
+
+function emptyCommunityState(seed) {
+  const posts = seed
+    ? COMMUNITY_SAMPLE_POSTS.map((p) => ({
+        ...p,
+        authorKey: "",
+        authorHandle: "MRI 운영팀 예시",
+        isSample: true,
+        likes: [],
+        comments: [],
+        reports: [],
+        deleted: false,
+      }))
+    : [];
+  return { version: 1, seq: 0, posts, blocks: {} };
+}
+
+function createCommunityStore({ filePath = null, now = () => Date.now(), seed = true } = {}) {
+  let state = null;
+
+  function load() {
+    if (filePath && nodeFs.existsSync(filePath)) {
+      try {
+        const parsed = JSON.parse(nodeFs.readFileSync(filePath, "utf8"));
+        if (parsed && Array.isArray(parsed.posts)) {
+          return { version: 1, seq: Number(parsed.seq) || 0, posts: parsed.posts, blocks: parsed.blocks || {} };
+        }
+      } catch {
+        // 손상된 파일은 덮어쓰지 않고 메모리 시드로 시작한다(운영자가 파일을 확인할 수 있게)
+        return emptyCommunityState(seed);
+      }
+    }
+    return emptyCommunityState(seed);
+  }
+
+  function persist() {
+    if (!filePath) return;
+    nodeFs.mkdirSync(nodePath.dirname(filePath), { recursive: true });
+    const tmp = `${filePath}.${process.pid}.tmp`;
+    nodeFs.writeFileSync(tmp, JSON.stringify(state), "utf8");
+    nodeFs.renameSync(tmp, filePath);
+  }
+
+  state = load();
+
+  function nextId(prefix) {
+    state.seq += 1;
+    return `${prefix}-${now().toString(36)}-${state.seq.toString(36)}`;
+  }
+
+  function isHidden(item) {
+    return item.deleted === true || new Set((item.reports || []).map((r) => r.viewerKey)).size >= BANK.COMMUNITY_LIMITS.autoHideReports;
+  }
+
+  function blockedFor(viewerKey) {
+    return new Set((viewerKey && state.blocks[viewerKey]) || []);
+  }
+
+  function viewComment(c, viewerKey) {
+    return {
+      id: c.id,
+      authorHandle: c.authorHandle,
+      body: c.body,
+      createdAt: c.createdAt,
+      mine: Boolean(viewerKey) && c.authorKey === viewerKey,
+    };
+  }
+
+  function viewPost(p, viewerKey) {
+    const blocked = blockedFor(viewerKey);
+    const comments = (p.comments || []).filter((c) => !isHidden(c) && !blocked.has(c.authorHandle));
+    const cat = BANK.COMMUNITY_CATEGORIES.find((c) => c.key === p.category);
+    return {
+      id: p.id,
+      category: p.category,
+      categoryLabel: cat ? cat.label : p.category,
+      title: p.title,
+      body: p.body,
+      authorHandle: p.authorHandle,
+      isSample: p.isSample === true,
+      createdAt: p.createdAt,
+      likeCount: (p.likes || []).length,
+      likedByMe: Boolean(viewerKey) && (p.likes || []).includes(viewerKey),
+      mine: Boolean(viewerKey) && p.authorKey === viewerKey,
+      commentCount: comments.length,
+      comments: comments.map((c) => viewComment(c, viewerKey)),
+    };
+  }
+
+  function findPost(postId) {
+    return state.posts.find((p) => p.id === String(postId || "") && !isHidden(p)) || null;
+  }
+
+  function list({ viewerKey = "", category = "all", limit = 50 } = {}) {
+    const blocked = blockedFor(viewerKey);
+    const cat = COMMUNITY_CATEGORY_KEYS.includes(category) ? category : "all";
+    const max = Math.max(1, Math.min(100, Number(limit) || 50));
+    return state.posts
+      .filter((p) => !isHidden(p))
+      .filter((p) => !blocked.has(p.authorHandle))
+      .filter((p) => cat === "all" || p.category === cat)
+      // 운영팀 예시 글은 항상 실제 글 아래에 둔다
+      .sort((a, b) => (a.isSample === true) - (b.isSample === true) || String(b.createdAt).localeCompare(String(a.createdAt)))
+      .slice(0, max)
+      .map((p) => viewPost(p, viewerKey));
+  }
+
+  function createPost({ viewerKey, category, title, body } = {}) {
+    if (!isValidViewerKey(viewerKey)) return { ok: false, error: "invalid_viewer" };
+    if (!COMMUNITY_CATEGORY_KEYS.includes(category)) return { ok: false, error: "invalid_category" };
+    const cleanTitle = BANK.sanitizeUgcText(title, BANK.COMMUNITY_LIMITS.titleMax).replace(/\n+/g, " ");
+    const cleanBody = BANK.sanitizeUgcText(body, BANK.COMMUNITY_LIMITS.bodyMax);
+    if (cleanTitle.length < 2) return { ok: false, error: "title_too_short" };
+    if (cleanBody.length < 5) return { ok: false, error: "body_too_short" };
+    const last = state.posts.filter((p) => p.authorKey === viewerKey).map((p) => Date.parse(p.createdAt) || 0);
+    if (last.length && now() - Math.max(...last) < COMMUNITY_MIN_INTERVAL_MS) return { ok: false, error: "too_fast" };
+    const post = {
+      id: nextId("cp"),
+      category,
+      title: cleanTitle,
+      body: cleanBody,
+      authorKey: viewerKey,
+      authorHandle: viewerHandle(viewerKey),
+      isSample: false,
+      createdAt: new Date(now()).toISOString(),
+      likes: [],
+      comments: [],
+      reports: [],
+      deleted: false,
+    };
+    state.posts.push(post);
+    const live = state.posts.filter((p) => !p.isSample);
+    if (live.length > COMMUNITY_MAX_POSTS) {
+      const drop = new Set(live.slice(0, live.length - COMMUNITY_MAX_POSTS).map((p) => p.id));
+      state.posts = state.posts.filter((p) => !drop.has(p.id));
+    }
+    persist();
+    return { ok: true, post: viewPost(post, viewerKey) };
+  }
+
+  function toggleLike({ viewerKey, postId } = {}) {
+    if (!isValidViewerKey(viewerKey)) return { ok: false, error: "invalid_viewer" };
+    const post = findPost(postId);
+    if (!post) return { ok: false, error: "post_not_found" };
+    post.likes = post.likes || [];
+    const idx = post.likes.indexOf(viewerKey);
+    if (idx >= 0) post.likes.splice(idx, 1); else post.likes.push(viewerKey);
+    persist();
+    return { ok: true, likedByMe: idx < 0, likeCount: post.likes.length };
+  }
+
+  function addComment({ viewerKey, postId, body } = {}) {
+    if (!isValidViewerKey(viewerKey)) return { ok: false, error: "invalid_viewer" };
+    const post = findPost(postId);
+    if (!post) return { ok: false, error: "post_not_found" };
+    const cleanBody = BANK.sanitizeUgcText(body, BANK.COMMUNITY_LIMITS.commentMax);
+    if (cleanBody.length < 1) return { ok: false, error: "body_too_short" };
+    post.comments = post.comments || [];
+    if (post.comments.length >= COMMUNITY_MAX_COMMENTS_PER_POST) return { ok: false, error: "comments_full" };
+    const comment = {
+      id: nextId("cc"),
+      authorKey: viewerKey,
+      authorHandle: viewerHandle(viewerKey),
+      body: cleanBody,
+      createdAt: new Date(now()).toISOString(),
+      reports: [],
+      deleted: false,
+    };
+    post.comments.push(comment);
+    persist();
+    return { ok: true, comment: viewComment(comment, viewerKey), commentCount: post.comments.filter((c) => !isHidden(c)).length };
+  }
+
+  function report({ viewerKey, targetType, targetId, reason } = {}) {
+    if (!isValidViewerKey(viewerKey)) return { ok: false, error: "invalid_viewer" };
+    if (!COMMUNITY_REASON_KEYS.includes(reason)) return { ok: false, error: "invalid_reason" };
+    let target = null;
+    if (targetType === "post") {
+      target = state.posts.find((p) => p.id === String(targetId || "")) || null;
+    } else if (targetType === "comment") {
+      for (const p of state.posts) {
+        const c = (p.comments || []).find((x) => x.id === String(targetId || ""));
+        if (c) { target = c; break; }
+      }
+    } else {
+      return { ok: false, error: "invalid_target_type" };
+    }
+    if (!target) return { ok: false, error: "target_not_found" };
+    target.reports = target.reports || [];
+    if (!target.reports.some((r) => r.viewerKey === viewerKey)) {
+      target.reports.push({ viewerKey, reason, at: new Date(now()).toISOString() });
+    }
+    persist();
+    return { ok: true, hiddenNow: isHidden(target) };
+  }
+
+  function block({ viewerKey, targetHandle } = {}) {
+    if (!isValidViewerKey(viewerKey)) return { ok: false, error: "invalid_viewer" };
+    const handle = String(targetHandle || "").slice(0, 40);
+    if (!/^익명 #[0-9A-F]{4}$/.test(handle)) return { ok: false, error: "invalid_target" };
+    if (handle === viewerHandle(viewerKey)) return { ok: false, error: "cannot_block_self" };
+    const cur = new Set(state.blocks[viewerKey] || []);
+    cur.add(handle);
+    state.blocks[viewerKey] = [...cur].slice(-200);
+    persist();
+    return { ok: true, blockedCount: state.blocks[viewerKey].length };
+  }
+
+  function unblockAll({ viewerKey } = {}) {
+    if (!isValidViewerKey(viewerKey)) return { ok: false, error: "invalid_viewer" };
+    delete state.blocks[viewerKey];
+    persist();
+    return { ok: true, blockedCount: 0 };
+  }
+
+  // 내 글 내리기 — 숨김 처리(소프트 삭제)만 한다. 신고 이력 보존을 위해 파일에서 지우지 않는다.
+  function removeOwnPost({ viewerKey, postId } = {}) {
+    if (!isValidViewerKey(viewerKey)) return { ok: false, error: "invalid_viewer" };
+    const post = state.posts.find((p) => p.id === String(postId || ""));
+    if (!post || post.authorKey !== viewerKey) return { ok: false, error: "post_not_found" };
+    post.deleted = true;
+    persist();
+    return { ok: true };
+  }
+
+  return { list, createPost, toggleLike, addComment, report, block, unblockAll, removeOwnPost, viewerHandle };
+}
+
 module.exports = {
   FORBIDDEN_EXACT_KEYS,
   FORBIDDEN_STEMS,
@@ -954,8 +937,16 @@ module.exports = {
   evaluateConceptAndBgti,
   KKANBU_SEEDS,
   computeBgtiCompatibility,
+  computeKkanbuMatch,
+  normalizeMannerTags,
   filterKkanbuList,
   generateQuickReviewCoachLine,
   EBOOK_CHAPTERS,
+  gradeEbookChapter,
   PLAN_POLICY,
+  BANK,
+  COMMUNITY_SAMPLE_POSTS,
+  isValidViewerKey,
+  viewerHandle,
+  createCommunityStore,
 };
