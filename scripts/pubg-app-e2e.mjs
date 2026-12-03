@@ -88,12 +88,12 @@ async function runViewport(browser, base, vp) {
 
   await page.goto(`${base}/pubg-app`, { waitUntil: "networkidle" });
 
-  await step("Phase 9 실사 장면 · 3D 전술 스테이지 · 접이식 미니맵 렌더", async () => {
-    const img = page.locator("#q-scene-img");
-    await img.waitFor({ state: "visible" });
+  await step("Phase 9 실사·무음 영상 · 3D 전술 스테이지 · 접이식 미니맵 렌더", async () => {
     await page.waitForFunction(() => {
-      const el = document.getElementById("q-scene-img");
-      return Boolean(el && el.complete && el.naturalWidth >= 900);
+      const v = document.getElementById("q-scene-video");
+      const img = document.getElementById("q-scene-img");
+      if (v && !v.hidden) return v.readyState >= 2 && v.muted === true;
+      return Boolean(img && img.complete && img.naturalWidth >= 900);
     });
     assert.equal(await page.locator("#q-scene-viewport.is-3d").count(), 0, "풀이 전에는 평면 실전 화면");
     await page.click("#q-minimap-toggle");

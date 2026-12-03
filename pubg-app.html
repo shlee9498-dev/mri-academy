@@ -253,12 +253,14 @@
     border-radius: 12px;
     box-shadow: 0 22px 34px rgba(2, 6, 23, 0.72), 0 0 0 1.5px rgba(148, 163, 184, 0.35);
   }
-  .scene3d-photo {
+  .scene3d-photo, .scene3d-video {
     display: block; width: 100%; height: 100%; object-fit: cover;
     border-radius: 12px; pointer-events: none;
     transition: filter 320ms ease;
   }
-  .scene3d-viewport.is-3d .scene3d-photo { filter: brightness(0.84) contrast(1.06) saturate(1.06); }
+  .scene3d-photo[hidden], .scene3d-video[hidden] { display: none; }
+  .scene3d-viewport.is-3d .scene3d-photo,
+  .scene3d-viewport.is-3d .scene3d-video { filter: brightness(0.84) contrast(1.06) saturate(1.06); }
   .scene3d-vignette {
     position: absolute; inset: 0; border-radius: 12px; pointer-events: none;
     background: linear-gradient(180deg, rgba(2,6,23,0.46) 0%, rgba(2,6,23,0.04) 32%, rgba(2,6,23,0.08) 70%, rgba(2,6,23,0.44) 100%);
@@ -1258,6 +1260,7 @@
             <div class="scene3d-viewport" id="q-scene-viewport" aria-label="실제 배그 장면 및 3D 전술 해설 뷰어">
               <div class="scene3d-board" id="q-scene-board">
                 <img class="scene3d-photo" id="q-scene-img" src="/pubg-app-scenes/erangel_vehicle_cover.webp" alt="실제 배그 리플레이 실전 화면" width="960" height="540" decoding="async" />
+                <video class="scene3d-video" id="q-scene-video" autoplay muted loop playsinline preload="metadata" poster="/pubg-app-scenes/erangel_vehicle_cover.webp" aria-label="실제 배그 리플레이 무음 루프 영상" hidden></video>
                 <div class="scene3d-vignette" aria-hidden="true"></div>
                 <div class="scene3d-live-layer" id="q-live-layer" aria-hidden="true">
                   <div class="live-ping" id="q-live-ping">
@@ -1276,6 +1279,7 @@
           <div class="scene3d-controls">
             <div class="scene3d-controls-left">
               <button type="button" class="scene3d-btn" id="q-3d-toggle-btn" aria-pressed="false">3D 전술 해설</button>
+              <button type="button" class="scene3d-btn sub" id="q-video-play-btn" aria-pressed="true" hidden>일시정지</button>
               <button type="button" class="scene3d-btn sub" id="q-3d-reset-btn" hidden>3D 기울기 리셋</button>
             </div>
             <button type="button" class="scene3d-btn sub" id="q-minimap-toggle" aria-expanded="false" aria-controls="q-minimap-box">미니맵</button>
@@ -3517,11 +3521,24 @@ const BRIEFING_SCENES_3D = Object.freeze({
   }),
 });
 
+const BRIEFING_SCENE_VIDEOS = Object.freeze({
+  "/pubg-app-scenes/erangel_vehicle_cover.webp": "/pubg-app-scenes/erangel_vehicle_cover.mp4",
+  "/pubg-app-scenes/erangel_highground_circle.webp": "/pubg-app-scenes/erangel_highground_circle.mp4",
+  "/pubg-app-scenes/miramar_ridge_rock.webp": "/pubg-app-scenes/miramar_ridge_rock.mp4",
+  "/pubg-app-scenes/miramar_lowground_peek.webp": "/pubg-app-scenes/miramar_lowground_peek.mp4",
+  "/pubg-app-scenes/taego_smoke_revive.webp": "/pubg-app-scenes/taego_smoke_revive.mp4",
+  "/pubg-app-scenes/taego_house_breach.webp": "/pubg-app-scenes/taego_house_breach.mp4",
+  "/pubg-app-scenes/rondo_aerial_3d.webp": "/pubg-app-scenes/rondo_aerial_3d.mp4",
+  "/pubg-app-scenes/rondo_car_push.webp": "/pubg-app-scenes/rondo_car_push.mp4",
+});
+
 const BRIEFING_QUESTIONS = Object.freeze(
   BRIEFING_QUESTIONS_RAW.map(function (q) {
     const s = BRIEFING_SCENES_3D[q.id];
+    const video = s ? (BRIEFING_SCENE_VIDEOS[s.sceneImg] || "") : "";
     return Object.freeze(Object.assign({}, q, s ? {
       sceneImg: s.sceneImg,
+      sceneVideo: video,
       sceneAlt: s.sceneAlt,
       tactical3d: s.tactical3d,
     } : {}));
@@ -4585,6 +4602,7 @@ function formatSensitivityShare(calcOrInput) {
 
 const BANK = {
   BRIEFING_SCENES_3D: BRIEFING_SCENES_3D,
+  BRIEFING_SCENE_VIDEOS: BRIEFING_SCENE_VIDEOS,
   BRIEFING_QUESTIONS: BRIEFING_QUESTIONS,
   MAP_FILTERS: MAP_FILTERS,
   CATEGORY_LABELS: CATEGORY_LABELS,
@@ -6308,8 +6326,9 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     document.getElementById("q-minimap-cell").textContent = meta.callout;
   }
 
-  // Phase 9: 실제 배그 리플레이 실사 화면 + 인터랙티브 3D 전술 해설 스테이지 제어
+  // Phase 9: 실제 배그 리플레이 실사·무음 영상 + 인터랙티브 3D 전술 해설 스테이지 제어
   let stage3dActive = false;
+  let stageHasVideo = false;
   let stageTiltX = 20;
   let stageTiltY = -7;
   let stageDefaultX = 20;
@@ -6319,6 +6338,20 @@ else root.MRI_PUBG_RETENTION = RETENTION;
   let stageDragStartY = 0;
   let stageDragOriginX = 20;
   let stageDragOriginY = -7;
+
+  function syncVideoPlayBtn() {
+    const vid = document.getElementById("q-scene-video");
+    const btn = document.getElementById("q-video-play-btn");
+    if (!btn) return;
+    if (!stageHasVideo || !vid || vid.hidden) {
+      btn.hidden = true;
+      return;
+    }
+    btn.hidden = false;
+    const playing = !vid.paused;
+    btn.textContent = playing ? "일시정지" : "영상 재생";
+    btn.setAttribute("aria-pressed", playing ? "true" : "false");
+  }
 
   function applyStage3dTransform() {
     const vp = document.getElementById("q-scene-viewport");
@@ -6352,7 +6385,8 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     }
     if (resetBtn) resetBtn.hidden = !stage3dActive;
     if (modePill) {
-      modePill.textContent = stage3dActive ? "3D 전술 해설 · 드래그로 회전" : "실전 화면 · 3초 브리핑";
+      if (stage3dActive) modePill.textContent = stageHasVideo ? "3D 전술 해설 · 영상+드래그 회전" : "3D 전술 해설 · 드래그로 회전";
+      else modePill.textContent = stageHasVideo ? "실전 영상 · 무음 루프" : "실전 화면 · 3초 브리핑";
     }
     if (elevPill) elevPill.hidden = !stage3dActive || !elevPill.textContent;
     if (t3dLayer) t3dLayer.setAttribute("aria-hidden", stage3dActive ? "false" : "true");
@@ -6372,12 +6406,40 @@ else root.MRI_PUBG_RETENTION = RETENTION;
     const t = q && q.tactical3d ? q.tactical3d : null;
     stageDefaultX = t && Number.isFinite(t.tiltX) ? t.tiltX : 20;
     stageDefaultY = t && Number.isFinite(t.tiltY) ? t.tiltY : -7;
+    stageHasVideo = Boolean(q && q.sceneVideo);
 
     const img = document.getElementById("q-scene-img");
+    const vid = document.getElementById("q-scene-video");
     if (img && q && q.sceneImg) {
       img.src = q.sceneImg;
       img.alt = q.sceneAlt || q.mapTag || "실제 배그 리플레이 실전 화면";
     }
+    if (vid) {
+      if (stageHasVideo) {
+        if (img) img.hidden = true;
+        vid.hidden = false;
+        vid.muted = true;
+        vid.loop = true;
+        vid.playsInline = true;
+        vid.poster = (q && q.sceneImg) || "";
+        vid.setAttribute("aria-label", (q && q.sceneAlt) || "실제 배그 리플레이 무음 루프 영상");
+        if (vid.getAttribute("src") !== q.sceneVideo) {
+          vid.setAttribute("src", q.sceneVideo);
+          vid.load();
+        }
+        const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (!reduceMotion) {
+          const p = vid.play();
+          if (p && typeof p.catch === "function") p.catch(() => { syncVideoPlayBtn(); });
+        }
+      } else {
+        try { vid.pause(); } catch {}
+        vid.removeAttribute("src");
+        vid.hidden = true;
+        if (img) img.hidden = false;
+      }
+    }
+    syncVideoPlayBtn();
 
     const ping = document.getElementById("q-live-ping");
     if (ping) {
@@ -6454,12 +6516,37 @@ else root.MRI_PUBG_RETENTION = RETENTION;
 
   (function bindStage3dControls() {
     const vp = document.getElementById("q-scene-viewport");
+    const vid = document.getElementById("q-scene-video");
+    const img = document.getElementById("q-scene-img");
     const toggleBtn = document.getElementById("q-3d-toggle-btn");
+    const playBtn = document.getElementById("q-video-play-btn");
     const resetBtn = document.getElementById("q-3d-reset-btn");
     const mmBtn = document.getElementById("q-minimap-toggle");
     const mmBox = document.getElementById("q-minimap-box");
     if (toggleBtn) toggleBtn.addEventListener("click", () => setStage3dMode(!stage3dActive));
     if (resetBtn) resetBtn.addEventListener("click", resetStage3dTilt);
+    if (playBtn && vid) {
+      playBtn.addEventListener("click", () => {
+        if (!stageHasVideo || vid.hidden) return;
+        if (vid.paused) {
+          const p = vid.play();
+          if (p && typeof p.catch === "function") p.catch(() => { syncVideoPlayBtn(); });
+        } else {
+          vid.pause();
+        }
+        syncVideoPlayBtn();
+      });
+      vid.addEventListener("play", syncVideoPlayBtn);
+      vid.addEventListener("pause", syncVideoPlayBtn);
+      vid.addEventListener("error", () => {
+        if (!stageHasVideo) return;
+        stageHasVideo = false;
+        vid.hidden = true;
+        if (img) img.hidden = false;
+        syncVideoPlayBtn();
+        setStage3dMode(stage3dActive);
+      });
+    }
     if (mmBtn && mmBox) {
       mmBtn.addEventListener("click", () => {
         const nextOpen = mmBox.hidden;

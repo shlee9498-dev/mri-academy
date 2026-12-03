@@ -1376,11 +1376,24 @@ const BRIEFING_SCENES_3D = Object.freeze({
   }),
 });
 
+const BRIEFING_SCENE_VIDEOS = Object.freeze({
+  "/pubg-app-scenes/erangel_vehicle_cover.webp": "/pubg-app-scenes/erangel_vehicle_cover.mp4",
+  "/pubg-app-scenes/erangel_highground_circle.webp": "/pubg-app-scenes/erangel_highground_circle.mp4",
+  "/pubg-app-scenes/miramar_ridge_rock.webp": "/pubg-app-scenes/miramar_ridge_rock.mp4",
+  "/pubg-app-scenes/miramar_lowground_peek.webp": "/pubg-app-scenes/miramar_lowground_peek.mp4",
+  "/pubg-app-scenes/taego_smoke_revive.webp": "/pubg-app-scenes/taego_smoke_revive.mp4",
+  "/pubg-app-scenes/taego_house_breach.webp": "/pubg-app-scenes/taego_house_breach.mp4",
+  "/pubg-app-scenes/rondo_aerial_3d.webp": "/pubg-app-scenes/rondo_aerial_3d.mp4",
+  "/pubg-app-scenes/rondo_car_push.webp": "/pubg-app-scenes/rondo_car_push.mp4",
+});
+
 const BRIEFING_QUESTIONS = Object.freeze(
   BRIEFING_QUESTIONS_RAW.map(function (q) {
     const s = BRIEFING_SCENES_3D[q.id];
+    const video = s ? (BRIEFING_SCENE_VIDEOS[s.sceneImg] || "") : "";
     return Object.freeze(Object.assign({}, q, s ? {
       sceneImg: s.sceneImg,
+      sceneVideo: video,
       sceneAlt: s.sceneAlt,
       tactical3d: s.tactical3d,
     } : {}));
@@ -2444,6 +2457,7 @@ function formatSensitivityShare(calcOrInput) {
 
 const BANK = {
   BRIEFING_SCENES_3D: BRIEFING_SCENES_3D,
+  BRIEFING_SCENE_VIDEOS: BRIEFING_SCENE_VIDEOS,
   BRIEFING_QUESTIONS: BRIEFING_QUESTIONS,
   MAP_FILTERS: MAP_FILTERS,
   CATEGORY_LABELS: CATEGORY_LABELS,

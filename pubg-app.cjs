@@ -51,6 +51,7 @@ function sanitizeQuestionForClient(q) {
     categoryLabel: BANK.CATEGORY_LABELS[q.category] || q.category,
     svgPreset: q.svgPreset,
     sceneImg: q.sceneImg || "",
+    sceneVideo: q.sceneVideo || "",
     sceneAlt: q.sceneAlt || "",
     tactical3d: q.tactical3d || null,
     badLabel: q.badLabel,
@@ -527,9 +528,11 @@ function mountPubgApp(app, deps = {}) {
   }));
 }
 
-// Phase 9: 실사 배그 장면 WebP 정적 서빙 (/pubg-app-scenes/*.webp)
+// Phase 9: 실사 배그 장면 WebP · 무음 루프 영상 MP4 정적 서빙 (/pubg-app-scenes/*.webp|*.mp4)
 //   기동 시 화이트리스트 파일만 메모리 Map 에 적재 → 요청 경로로 파일시스템에 접근하지 않는다(경로 조작 0%).
-const SCENE_FILE_RE = /^[a-z0-9_-]{1,64}\.webp$/;
+//   MP4 는 모바일 Safari/Chrome 호환을 위해 HTTP Range (206 Partial Content) 를 지원한다.
+const SCENE_FILE_RE = /^[a-z0-9_-]{1,64}\.(webp|mp4)$/;
+const RANGE_RE = /^bytes=(\d+)-(\d*)$/;
 
 function loadPubgAppScenes(dir = nodePath.join(__dirname, "pubg-app-scenes")) {
   const map = new Map();
@@ -547,16 +550,38 @@ function loadPubgAppScenes(dir = nodePath.join(__dirname, "pubg-app-scenes")) {
 
 function mountPubgAppScenes(app, deps = {}) {
   const limitFn = typeof deps.limit === "function" ? deps.limit : () => (req, res, next) => next();
-  const sceneLimit = limitFn("pubg_app_scene", 180, 60_000);
+  const sceneLimit = limitFn("pubg_app_scene", 240, 60_000);
   const scenes = loadPubgAppScenes(deps.dir);
   app.get("/pubg-app-scenes/:sceneFile", sceneLimit, (req, res) => {
     const key = String(req.params.sceneFile || "");
     if (!SCENE_FILE_RE.test(key) || !scenes.has(key)) {
       return res.status(404).type("text/plain").send("scene_not_found");
     }
+    const buf = scenes.get(key);
+    const isMp4 = key.endsWith(".mp4");
+    const mime = isMp4 ? "video/mp4" : "image/webp";
     res.setHeader("Cache-Control", "public, max-age=604800");
     res.setHeader("X-Content-Type-Options", "nosniff");
-    return res.type("image/webp").send(scenes.get(key));
+    res.setHeader("Accept-Ranges", "bytes");
+    if (isMp4 && typeof req.headers.range === "string") {
+      const m = RANGE_RE.exec(req.headers.range.trim());
+      if (m) {
+        const total = buf.length;
+        const start = Number(m[1]);
+        const end = m[2] ? Math.min(Number(m[2]), total - 1) : total - 1;
+        if (!Number.isInteger(start) || !Number.isInteger(end) || start >= total || start > end) {
+          res.setHeader("Content-Range", `bytes */${total}`);
+          return res.status(416).end();
+        }
+        const chunk = buf.subarray(start, end + 1);
+        res.status(206);
+        res.setHeader("Content-Range", `bytes ${start}-${end}/${total}`);
+        res.setHeader("Content-Length", String(chunk.length));
+        return res.type(mime).send(chunk);
+      }
+    }
+    res.setHeader("Content-Length", String(buf.length));
+    return res.type(mime).send(buf);
   });
   return scenes;
 }

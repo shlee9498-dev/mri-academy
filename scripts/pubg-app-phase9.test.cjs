@@ -31,6 +31,15 @@ function isWebpBuffer(buf) {
     && buf.subarray(8, 12).toString("ascii") === "WEBP";
 }
 
+function isMp4Buffer(buf) {
+  return buf.length >= 12 && buf.subarray(4, 8).toString("ascii") === "ftyp";
+}
+
+function hasMp4AudioTrack(buf) {
+  // ISO BMFF 오디오 핸들러('soun') 또는 오디오 샘플 엔트리('mp4a')가 있으면 오디오 트랙 존재
+  return buf.includes(Buffer.from("soun", "ascii")) || buf.includes(Buffer.from("mp4a", "ascii"));
+}
+
 test("Phase 9: 34문항 전원 sceneImg 실파일 존재 · WebP 헤더 · 75KB 이하 · 4대 맵 실사 장면 14종+", () => {
   assert.equal(BANK.BRIEFING_QUESTIONS.length, 34);
   assert.equal(DATA.BRIEFING_SEED_QUESTIONS.length, 34);
@@ -94,12 +103,42 @@ test("Phase 9: VIS.renderTacticalSceneSvg — 34문항 전부 렌더 · 화살�
   assert.equal(fallback.includes("<script>"), false);
 });
 
-test("Phase 9: /pubg-app-scenes/*.webp HTTP 200 정적 서빙 · Cache-Control · 경로 조작 404 차단", async () => {
+test("Phase 9: 무음 실전 배그 영상 클립 8종 — 12문항+ 매핑 · 실파일 존재 · 오디오 트랙 0개 · 총 용량 5MB 이내", () => {
+  const withVideo = BANK.BRIEFING_QUESTIONS.filter((q) => Boolean(q.sceneVideo));
+  assert.ok(withVideo.length >= 12, `영상 매핑 문항 ${withVideo.length}개 >= 12개`);
+  const uniqueVideos = new Set();
+  const videoMaps = new Set();
+  for (const q of withVideo) {
+    assert.match(q.sceneVideo, /^\/pubg-app-scenes\/[a-z0-9_-]+\.mp4$/, `${q.id} sceneVideo 형식`);
+    const rel = q.sceneVideo.replace(/^\//, "");
+    const abs = path.join(ROOT, rel);
+    assert.ok(fs.existsSync(abs), `${q.id} 영상 파일 없음: ${rel}`);
+    const buf = fs.readFileSync(abs);
+    assert.ok(isMp4Buffer(buf), `${q.id} MP4 ftyp 헤더 불일치: ${rel}`);
+    assert.equal(hasMp4AudioTrack(buf), false, `${q.id} 오디오 트랙(-an 위반) 감지: ${rel}`);
+    assert.ok(buf.length <= 500 * 1024, `${q.id} 영상 크기 500KB 초과(${(buf.length / 1024).toFixed(1)}KB): ${rel}`);
+    assert.ok(SITE_FILES.includes(rel), `site-files.txt 에 없음: ${rel}`);
+    uniqueVideos.add(rel);
+    const prefix = path.basename(rel).split("_")[0];
+    if (["erangel", "miramar", "taego", "rondo"].includes(prefix)) videoMaps.add(prefix);
+  }
+  assert.ok(uniqueVideos.size >= 6, `고유 영상 클립 ${uniqueVideos.size}종 >= 6종`);
+  assert.deepEqual([...videoMaps].sort(), ["erangel", "miramar", "rondo", "taego"]);
+
+  // pubg-app-scenes/ 전체 합계 용량(WebP + MP4) 5MB 이내
+  const scenesDir = path.join(ROOT, "pubg-app-scenes");
+  const totalBytes = fs.readdirSync(scenesDir)
+    .filter((f) => /\.(webp|mp4)$/.test(f))
+    .reduce((sum, f) => sum + fs.statSync(path.join(scenesDir, f)).size, 0);
+  assert.ok(totalBytes <= 5 * 1024 * 1024, `pubg-app-scenes 전체 용량 5MB 초과: ${(totalBytes / 1024 / 1024).toFixed(2)}MB`);
+});
+
+test("Phase 9: /pubg-app-scenes/*.webp|*.mp4 HTTP 200 · MP4 Range 206 서빙 · 경로 조작 404 차단", async () => {
   const app = express();
   app.use(express.json());
   mountPubgApp(app, {});
   const loaded = mountPubgAppScenes(app, {});
-  assert.ok(loaded.size >= 14, `메모리 적재 장면 ${loaded.size}종`);
+  assert.ok(loaded.size >= 22, `메모리 적재 장면(WebP+MP4) ${loaded.size}종`);
 
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -115,28 +154,44 @@ test("Phase 9: /pubg-app-scenes/*.webp HTTP 200 정적 서빙 · Cache-Control �
       const buf = Buffer.from(await res.arrayBuffer());
       assert.ok(isWebpBuffer(buf), `${imgPath} WebP body`);
     }
-    for (const bad of ["/pubg-app-scenes/..%2Fserver.js", "/pubg-app-scenes/missing.webp", "/pubg-app-scenes/server.js"]) {
+    const uniqueVideos = [...new Set(BANK.BRIEFING_QUESTIONS.map((q) => q.sceneVideo).filter(Boolean))];
+    for (const vidPath of uniqueVideos) {
+      const res = await fetch(`${base}${vidPath}`);
+      assert.equal(res.status, 200, `${vidPath} HTTP 200`);
+      assert.match(res.headers.get("content-type") || "", /video\/mp4/);
+      assert.equal(res.headers.get("accept-ranges"), "bytes");
+      const fullBuf = Buffer.from(await res.arrayBuffer());
+      assert.ok(isMp4Buffer(fullBuf), `${vidPath} MP4 body`);
+
+      const r206 = await fetch(`${base}${vidPath}`, { headers: { Range: "bytes=0-1023" } });
+      assert.equal(r206.status, 206, `${vidPath} HTTP 206 Range`);
+      assert.equal(r206.headers.get("content-range"), `bytes 0-1023/${fullBuf.length}`);
+      const partBuf = Buffer.from(await r206.arrayBuffer());
+      assert.equal(partBuf.length, 1024);
+    }
+    for (const bad of ["/pubg-app-scenes/..%2Fserver.js", "/pubg-app-scenes/missing.webp", "/pubg-app-scenes/missing.mp4", "/pubg-app-scenes/server.js"]) {
       const res = await fetch(`${base}${bad}`);
       assert.equal(res.status, 404, `${bad} 차단`);
     }
     const qRes = await fetch(`${base}/api/pubg-app/questions?mode=all`);
     assert.equal(qRes.status, 200);
     const body = await qRes.json();
-    assert.equal(body.questions.length, 34);
-    assert.ok(body.questions.every((q) => /^\/pubg-app-scenes\/.*\.webp$/.test(q.sceneImg) && q.tactical3d));
+    assert.equal(body.items.length, 34);
+    assert.ok(body.items.every((q) => /^\/pubg-app-scenes\/.*\.webp$/.test(q.sceneImg) && q.tactical3d));
+    assert.ok(body.items.filter((q) => /^\/pubg-app-scenes\/.*\.mp4$/.test(q.sceneVideo)).length >= 12);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
 });
 
-test("Phase 9: pubg-app.html 3D 스테이지 · SW v9 · server.js 마운트 확인", () => {
+test("Phase 9: pubg-app.html 3D 스테이지·비디오 태그 · SW v9 · server.js 마운트 확인", () => {
   assert.match(SW, /const SHELL_CACHE = "mri-pubg-app-shell-v9";/);
   assert.match(SERVER_JS, /mountPubgAppScenes\(app,\s*\{\s*limit\s*\}\)/);
   assert.equal(HTML.includes('id="q-svg-box"'), false, "평면 2D 파란 도식 박스 퇴출 완료");
   for (const id of [
-    "q-stage-wrap", "q-scene-viewport", "q-scene-board", "q-scene-img",
+    "q-stage-wrap", "q-scene-viewport", "q-scene-board", "q-scene-img", "q-scene-video",
     "q-live-ping", "q-t3d-svg", "q-t3d-pillars", "q-t3d-callouts",
-    "q-3d-toggle-btn", "q-3d-reset-btn", "q-minimap-toggle", "q-minimap-box",
+    "q-3d-toggle-btn", "q-video-play-btn", "q-3d-reset-btn", "q-minimap-toggle", "q-minimap-box",
   ]) {
     assert.ok(HTML.includes(`id="${id}"`), `pubg-app.html 에 id="${id}" 누락`);
   }

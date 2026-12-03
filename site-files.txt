@@ -112,6 +112,14 @@ pubg-app-scenes/taego_house_breach.webp
 pubg-app-scenes/taego_rock_plain.webp
 pubg-app-scenes/taego_smoke_revive.webp
 pubg-app-scenes/taego_vehicle_park.webp
+pubg-app-scenes/erangel_highground_circle.mp4
+pubg-app-scenes/erangel_vehicle_cover.mp4
+pubg-app-scenes/miramar_lowground_peek.mp4
+pubg-app-scenes/miramar_ridge_rock.mp4
+pubg-app-scenes/rondo_aerial_3d.mp4
+pubg-app-scenes/rondo_car_push.mp4
+pubg-app-scenes/taego_house_breach.mp4
+pubg-app-scenes/taego_smoke_revive.mp4
 site.webmanifest
 panel.webmanifest
 pubg-app.webmanifest
