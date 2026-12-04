@@ -112,6 +112,23 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
 .sec,.pii-note{border-radius:16px}
 .submit{border-radius:999px}
 .krafton-footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:12px;line-height:1.6;color:var(--ink-dim)}
+/* 사업자 정보 푸터 — index.html bizinfo 정본과 같은 내용(토스 PG 심사 · 오너 12/4) */
+.site-legal{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.8;color:var(--ink-dim);text-align:center;word-break:keep-all}
+.site-legal .legal-links{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin-bottom:8px}
+.site-legal .legal-links a{color:var(--ink);font-weight:700;text-decoration:none;padding:6px 0}
+.site-legal .legal-links a:hover,.site-legal .legal-links a:focus-visible{color:var(--gold);text-decoration:underline}
+.site-legal + .krafton-footer{margin-top:12px}
+/* 결제 수단 전환 — 카드·간편결제(토스) ↔ 계좌이체 */
+.pay-switch{display:block;width:100%;margin-top:12px;background:#fff;color:var(--gold);border:1.5px solid var(--gold-soft);border-radius:999px;padding:13px;font-family:var(--body);font-weight:800;font-size:14px;cursor:pointer}
+.pay-switch:hover{border-color:var(--gold)}
+.pay-switch:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.pay-terms{margin:10px 0 0;font-size:12.5px;line-height:1.7;color:var(--ink-dim)}
+.pay-terms a{color:var(--gold)}
+/* 심사 테스트 키 동안 실제 수강생 길 — 결제창 맨 위(레드팀 #768 · 12/4) */
+.test-guard{margin:0 0 16px;padding:14px 14px 4px;border:1.5px solid var(--gold);border-radius:12px;background:#FFF7EE}
+.test-guard p{margin:0 0 10px;font-size:13.5px;line-height:1.65;color:var(--ink)}
+.test-guard .pay-switch{margin:0 0 10px;background:var(--gold);color:#fff;border-color:var(--gold)}
+.member-note{margin:8px 0 0;padding:10px 12px;border-radius:9px;background:#F4ECE1;font-size:12.5px;line-height:1.65;color:var(--ink-dim)}
 .yubi-diag-box{margin-bottom:16px;padding:15px 17px;border-radius:16px;background:#fff;border:1.5px solid var(--gold);box-shadow:0 4px 14px rgba(194,97,28,.08)}
 .yubi-diag-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .yubi-diag-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(194,97,28,.12);color:var(--gold);font-size:12px;font-weight:800}
@@ -370,12 +387,17 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
 
     <!-- 4. 입금 안내 — 금액 · 환불 문구는 사이트 정본(index.html lt-note) 그대로. 토스 심사 대상 · 입금 확인 방법 = §9.64.3 의 1번(입금자명 = 신청한 이름) -->
     <div class="sec pay-box">
-      <h2>입금 안내</h2>
-      <p class="pay-main" id="payMainLine">1:1 정밀 레벨 테스트 <b>20,000원</b> · 입금하면 신청이 끝나요</p>
+      <h2>결제 안내</h2>
+      <p class="pay-main" id="payMainLine">1:1 정밀 레벨 테스트 <b>20,000원</b></p>
+      <p class="member-note" id="formMemberNote" hidden></p>
+      <!-- 결제 수단 · 서비스 제공 기간(이용약관 제6조의2) · 환불(제7조) — 토스 PG 심사 요건(오너 12/4 통화) -->
+      <p class="pay-sub">신청하면 카드·간편결제(토스페이먼츠) 결제창이 바로 열려요. 계좌이체(무통장 입금)도 고를 수 있어요</p>
+      <p class="pay-sub">서비스 제공 기간: 레슨 P는 결제일로부터 6개월, 레벨 테스트(단품)는 예약한 날 진행해요</p>
       <p class="pay-sub">레벨 테스트는 60~90분 단품 유료 진단이에요(수강료 차감·진행 후 환불 없음). 예약 3시간 전까지 취소하면 전액 환불이고, 그 뒤 취소와 불참은 환불되지 않아요</p>
       <!-- 7일 환불 — 오너 OK 11/9(「넣기」) · 문장은 계약 §9.61.5 확정본 그대로(#673 · 새로 짓지 않음 · 토스 심사 대상) -->
       <p class="pay-sub">신청 뒤 7일 안에 일정을 맞추지 못하면 20,000원을 전액 환불해요</p>
       <p class="pay-sub">레벨 테스트 없이 「레슨 바로 시작」을 고르면 별도 테스트비 없이 1회차 첫날 수업에서 진단과 1:1 코칭을 바로 시작해요</p>
+      <p class="pay-sub">레슨 환불은 남은 P × 1P당 단가이고 위약금은 없어요. 자세한 기준은 <a href="terms.html" style="color:var(--gold)">이용약관 제7조(환불 규정)</a>에 있어요</p>
       <div class="fld" style="margin-top:14px">
         <label for="fDepositor">입금하실 분 이름<span class="opt">(신청자와 다르면 고쳐 주세요)</span></label>
         <input id="fDepositor" name="depositor" type="text" maxlength="40" placeholder="입금하실 분 성함">
@@ -418,28 +440,36 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       </label>
     </div>
 
-    <button class="submit" id="submit" type="submit">신청하고 입금 안내 받기</button>
+    <button class="submit" id="submit" type="submit">신청하고 결제하기</button>
     <div class="msg" id="msg"></div>
     <div class="pii-note">
       문의: <a href="https://open.kakao.com/o/sAUU6OGf" style="color:var(--gold)">카카오</a> · <a href="https://discord.gg/szFa7teEJs" style="color:var(--gold)">디스코드</a>
     </div>
   </form>
 
-  <!-- ===== 상담비 결제 (신청서 접수 후 노출) ===== -->
+  <!-- ===== 토스페이먼츠 결제위젯 (신청서 접수 직후 기본 노출 · 토스 PG 심사 오너 12/4) ===== -->
   <div class="sec" id="payStep" style="display:none;margin-top:22px">
-    <h2>💳 레벨 테스트 결제</h2>
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:6px">
-      <span id="payName" style="font-weight:700"></span>
-      <span id="payAmount" style="color:var(--gold);font-weight:800;font-size:18px"></span>
+    <!-- 테스트 키(test_) 동안만 보인다 — 심사원 결제창은 아래 그대로, 실제 수강생은 여기서 계좌이체로 바로 접수 -->
+    <div class="test-guard" id="testGuard" hidden>
+      <p><b>실제 수강 접수는 아래 [계좌이체(무통장 입금)로 바로 접수]를 이용해 주세요</b> · 카드·간편결제는 PG 심사 연동 확인(테스트) 중입니다</p>
+      <button class="pay-switch" id="toDepositTop" type="button">계좌이체(무통장 입금)로 바로 접수</button>
     </div>
-    <p class="hint" style="margin:8px 0 16px">카드·계좌이체·토스페이·간편결제 중 편하신 방법으로 결제하세요. 결제 후 운영진이 일정·반 배정을 안내드립니다.</p>
+    <h2>결제하기</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:6px">
+      <span id="payName" style="font-weight:700"></span>
+      <span id="payAmount" style="color:var(--gold);font-weight:800;font-size:18px;white-space:nowrap"></span>
+    </div>
+    <p class="member-note" id="payMemberNote" hidden></p>
+    <p class="hint" style="margin:8px 0 16px">카드·토스페이·간편결제 중 편한 방법으로 결제해요. 결제가 끝나면 원장이 디스코드로 일정을 잡아 드려요</p>
     <div id="payment-method"></div>
     <div id="agreement" style="margin-top:10px"></div>
     <button class="submit" id="payBtn" type="button" disabled style="margin-top:14px">결제하기</button>
     <div class="msg" id="payMsg"></div>
+    <p class="pay-terms">서비스 제공 기간: 레슨 P는 결제일로부터 6개월, 레벨 테스트(단품)는 예약한 날 진행해요. 환불은 <a href="terms.html">이용약관 제7조(환불 규정)</a>를 따라요</p>
+    <button class="pay-switch" id="toDeposit" type="button" hidden>계좌이체(무통장 입금)로 신청하기</button>
   </div>
 
-  <!-- ===== 입금 안내 (PAYMENT_LIVE=false · 계좌이체) — 계약 §9.61.3 상태 「입금 대기」 · 기한 48시간 ===== -->
+  <!-- ===== 입금 안내 (계좌이체 · 결제창에서 전환 또는 PAYMENT_LIVE=false) — 계약 §9.61.3 상태 「입금 대기」 · 기한 48시간 ===== -->
   <div class="sec" id="depositStep" style="display:none;margin-top:22px">
     <div class="state-pill">입금 대기<span id="depNo"></span></div>
     <!-- 연락 길 — 서버 응답 contact.discordInvite · contact.ownerDiscord 그대로(계약 §9.67.2 · 값이 없으면 칸을 숨긴다) -->
@@ -456,6 +486,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <span id="depName" style="font-weight:700"></span>
       <span class="dep-final" id="depFinal"></span>
     </div>
+    <p class="member-note" id="depMemberNote" hidden></p>
     <div class="dep-line">
       <span>입금 금액 <b id="depAmountText"></b></span>
       <button type="button" class="copy-btn" id="copyAmount" data-copy="">금액복사</button>
@@ -476,9 +507,18 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <li><b>입금이 확인되면 원장이 디스코드로 연락드려요</b><span>고른 시간 안에서 일정을 맞춰요</span></li>
       <li><b>다시보기는 파일로 보내 주셔도 되고, 게임 안에서 잠금만 해 두셔도 돼요</b><span>잠금만 해 두면 수업 때 화면 공유로 같이 봐요. 파일로 보낼 때는 <a href="mailto:shlee9498@gmail.com">shlee9498@gmail.com</a>으로 보내 주세요. PC 리플레이 폴더(윈도우키 + R → <code>%localappdata%</code> → TslGame → Saved → Demos)에서 「수정한 날짜」로 정렬하면 최근 판을 찾기 쉬워요</span></li>
     </ol>
+    <button class="pay-switch" id="toCard" type="button" hidden>카드·간편결제로 결제하기</button>
   </div>
 
   <div style="text-align:center"><a class="back" href="index.html">← MRI ACADEMY 홈으로</a></div>
+  <!-- 사업자 정보 — index.html bizinfo 정본과 같은 글(토스 상점관리자 회사·MID 정보 원문 · 오너 12/4 승인) -->
+  <div class="site-legal" id="bizinfo">
+    <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
+    상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+    통신판매업신고번호: 2026-화도수동-0325<br>
+    사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+    고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
+  </div>
   <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
 </div>
 
@@ -707,15 +747,17 @@ form.addEventListener("submit", async (e) => {
     form.querySelectorAll("input,select,textarea,button").forEach(el => el.disabled = true);
     if (window.umami) umami.track("apply_submit", { applyType: payload.applyType, source: payload.source });
     form.hidden = true;
+    // 계좌이체 안내는 늘 같이 채워 둔다 — 결제창에서 「계좌이체로 신청하기」 한 번이면 그대로 열린다(접수는 이미 끝남)
+    startDeposit(payload.applyType, depositor, d.consultNo, d.depositDueAt, d.depositorName, !PAYMENT_LIVE);
+    showContact(d.contact);
     if (PAYMENT_LIVE) {
-      startPayment(payload.applyType, payload.name, payload.phone);
-    } else {
-      startDeposit(payload.applyType, depositor, d.consultNo, d.depositDueAt, d.depositorName);
-      showContact(d.contact);
+      document.getElementById("toDeposit").hidden = false;
+      document.getElementById("toCard").hidden = false;
+      startPayment(payload.applyType, payload.name, payload.phone, d.consultNo);
     }
   } catch (err) {
     show("err", (err.message || "신청을 보내지 못했어요") + " · 안 되면 디스코드나 카카오로 알려 주세요");
-    submit.disabled = false; submit.textContent = "신청하고 입금 안내 받기";
+    submit.disabled = false; submit.textContent = "신청하고 결제하기";
   }
 });
 // 서버 400 오류 키(§9.64.1) → 화면 문구
@@ -731,12 +773,16 @@ const ERRORS = {
 function show(type, text) { msg.className = "msg " + type; msg.textContent = text; msg.scrollIntoView({behavior:"smooth", block:"center"}); }
 
 // ===== 토스페이먼츠 결제위젯 =====
-// TODO: 토스 상점관리자 > 개발자센터 > API 키 > 결제위젯 연동 키 > "클라이언트 키"로 교체.
-//       지금은 토스 공개 테스트 키 → 본인 상점 테스트키로 바꿔야 심사 연동됨 → 심사 통과 후 라이브 키로 교체.
+// 본인 상점(무리아카데미 · MID gshlees6xq) 결제위젯 연동 「테스트」 클라이언트 키 — 토스 개발자센터 확인(오너 12/4).
+// PG 심사 통과 후 같은 자리의 라이브 클라이언트 키(live_gck_…)로 바꾼다. 시크릿 키는 절대 여기 두지 않는다(Railway TOSS_SECRET_KEY 전용).
 const TOSS_CLIENT_KEY = "test_gck_GePWvyJnrKRq46aB1kEqVgLzN97E";
-// ── 결제 오픈 스위치: 토스 심사 통과 후 true로 변경 ──
-// false: 계좌이체 입금 안내(depositStep) 노출 / true: 토스 결제위젯(payStep) 노출
-const PAYMENT_LIVE = false;
+// ── 결제 수단 스위치 (오너 12/4 토스 통화 · PG 심사원이 신청 직후 결제창을 바로 봐야 함) ──
+// true : 신청 직후 토스 결제위젯(payStep)이 기본으로 열리고, 「계좌이체(무통장 입금)로 신청하기」 한 번에 depositStep 으로 바뀐다
+// false: 종전처럼 계좌이체 입금 안내(depositStep)만 연다
+const PAYMENT_LIVE = true;
+// 테스트 키 동안은 결제창 맨 위에 실제 수강생용 「계좌이체로 바로 접수」 카드를 둔다(심사원 결제창은 그대로 · 레드팀 #768)
+const isTestMode = TOSS_CLIENT_KEY.startsWith("test_");
+let depositReady = false;
 let tossWidgets = null, payReady = false, currentFee = null;
 const payBtn = document.getElementById("payBtn");
 const payMsg = document.getElementById("payMsg");
@@ -745,25 +791,39 @@ function consultFee(applyType){
   // 2026-12-01 무리 확정 2-트랙: 단품 레벨 테스트(20,000원) vs 정규 레슨 바로 시작(첫날 진단 포함)
   if (applyType === "레슨 바로 시작 (10P)")  return { amount: 55000,  name: "정규 레슨 10P 바로 시작 (첫날 진단 포함)" };
   if (applyType === "레슨 바로 시작 (20P)")  return { amount: 105000, name: "정규 레슨 20P 바로 시작 (첫날 진단 포함)" };
-  if (applyType === "레슨 바로 시작 (30P)")  return { amount: 150000, name: "정규 레슨 30P 바로 시작 (첫날 진단 포함)" };
-  if (applyType === "레슨 바로 시작 (100P)") return { amount: 480000, name: "정규 레슨 100P 바로 시작 (첫날 진단 포함)" };
+  // member = 유튜브 MRI 회원 첫 결제 10% 할인가(index.html 가격표 · 1회) — 카드 결제창은 정가, 할인은 회원 화면 확인 뒤 적용
+  if (applyType === "레슨 바로 시작 (30P)")  return { amount: 150000, name: "정규 레슨 30P 바로 시작 (첫날 진단 포함)", member: 135000 };
+  if (applyType === "레슨 바로 시작 (100P)") return { amount: 480000, name: "정규 레슨 100P 바로 시작 (첫날 진단 포함)", member: 432000 };
   return { amount: 20000, name: "1:1 정밀 레벨 테스트 (단품)" };
 }
 document.querySelectorAll('input[name="applyType"]').forEach((el) => {
   el.addEventListener("change", () => {
     const f = consultFee(el.value);
     const line = document.getElementById("payMainLine");
-    if (line) line.innerHTML = `${f.name} <b>${f.amount.toLocaleString()}원</b> · 입금하면 신청이 끝나요`;
+    if (line) line.innerHTML = `${f.name} <b>${f.amount.toLocaleString()}원</b>`;
+    setMemberNote("formMemberNote", f);
   });
 });
+// 30P · 100P — 유튜브 MRI 회원 첫 결제 10% 할인 안내(카드 정가 결제 오인 방지 · 레드팀 #768)
+function memberNoteText(f){
+  return f && f.member ? `유튜브 MRI 회원 첫 결제 10% 할인(${f.member.toLocaleString()}원)은 신청·상담 시 회원 화면 확인 후 적용됩니다(계좌이체로 할인 금액 입금 가능)` : "";
+}
+function setMemberNote(id, f){
+  const el = document.getElementById(id);
+  if (!el) return;
+  const t = memberNoteText(f);
+  el.textContent = t; el.hidden = !t;
+}
 
-async function startPayment(applyType, customerName, phone){
+async function startPayment(applyType, customerName, phone, consultNo){
   // 상담비는 할인 대상 아님(원가 유지). 할인은 '수강료 할인 자격'이며,
   // 추후 수강료 결제(PAYMENT_LIVE) 붙을 때 applyDiscount()로 수강료에 적용.
   const fee = consultFee(applyType);
-  currentFee = { name: fee.name, amount: fee.amount };
+  currentFee = { name: fee.name, amount: fee.amount, consultNo: /^\d+$/.test(String(consultNo ?? "")) ? String(consultNo) : "" };
   document.getElementById("payName").textContent = fee.name;
   document.getElementById("payAmount").textContent = fee.amount.toLocaleString() + "원";
+  setMemberNote("payMemberNote", fee);
+  document.getElementById("testGuard").hidden = !isTestMode;
   const payStep = document.getElementById("payStep");
   payStep.style.display = "block";
   payStep.scrollIntoView({ behavior:"smooth", block:"start" });
@@ -778,21 +838,27 @@ async function startPayment(applyType, customerName, phone){
     payReady = true; payBtn.disabled = false;
     window._payMeta = { customerName, phone };
   } catch (e) {
-    payMsg.className = "msg err"; payMsg.textContent = "결제창 로드 실패 — 카카오/디스코드로 문의해 주세요.";
+    payMsg.className = "msg err";
+    payMsg.textContent = document.getElementById("toDeposit").hidden
+      ? "결제창을 열지 못했어요. 카카오나 디스코드로 알려 주세요"
+      : "결제창을 열지 못했어요. 아래 계좌이체로 신청하면 바로 끝나요";
   }
 }
 
 payBtn.addEventListener("click", async () => {
   if (!payReady || !tossWidgets) return;
   payBtn.disabled = true; payBtn.textContent = "결제창 여는 중…";
-  const orderId = "MRI-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+  // 주문번호에 신청 번호를 넣어 통장 · 신청 대조가 쉽게(토스 orderId 규칙: 영문 · 숫자 · - · _ 6~64자)
+  const orderId = "MRI-" + (currentFee.consultNo ? "A" + currentFee.consultNo + "-" : "") + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
   const meta = window._payMeta || {};
+  // 신청 번호를 넘겨 성공 · 실패 화면이 「이미 접수된 신청」을 알게 한다(서버는 orderId 의 번호로 대조)
+  const consultQ = currentFee.consultNo ? "?consultNo=" + currentFee.consultNo : "";
   try {
     await tossWidgets.requestPayment({
       orderId,
       orderName: currentFee.name,
-      successUrl: window.location.origin + "/payment-success.html",
-      failUrl: window.location.origin + "/payment-fail.html",
+      successUrl: window.location.origin + "/payment-success.html" + consultQ,
+      failUrl: window.location.origin + "/payment-fail.html" + consultQ,
       customerName: meta.customerName || undefined,
       customerMobilePhone: (meta.phone || "").replace(/[^0-9]/g, "") || undefined,
     });
@@ -856,12 +922,14 @@ function showContact(c){
   document.getElementById("copyOwner").dataset.copy = owner;
   box.hidden = false;
 }
-function startDeposit(applyType, depositor, consultNo, dueIso, depositorName){
+function startDeposit(applyType, depositor, consultNo, dueIso, depositorName, reveal = true){
   const fee = consultFee(applyType);
   document.getElementById("depName").textContent = fee.name;
   document.getElementById("depFinal").textContent = fee.amount.toLocaleString() + "원";
   document.getElementById("depAmountText").textContent = fee.amount.toLocaleString() + "원";
   document.getElementById("copyAmount").dataset.copy = String(fee.amount);
+  setMemberNote("depMemberNote", fee);
+  depositReady = true;
   // 입금자명 = 서버가 준 값 그대로(이름 + 신청 번호 두 자리 · §9.64.3 3번) — 응답에 없을 때만 이름
   const who = typeof depositorName === "string" && depositorName.trim() ? depositorName.trim().slice(0, 40) : (depositor || "");
   document.getElementById("depWho").textContent = who;
@@ -871,10 +939,27 @@ function startDeposit(applyType, depositor, consultNo, dueIso, depositorName){
   const due = dueIso && !isNaN(new Date(dueIso)) ? dueIso : new Date(Date.now() + 48 * 3600 * 1000).toISOString();
   const k = kstFmt(due);
   document.getElementById("depDue").textContent = k.md + " " + k.kor;
-  const dep = document.getElementById("depositStep");
-  dep.style.display = "block";
-  dep.scrollIntoView({ behavior:"smooth", block:"start" });
+  if (reveal) showPayStep("depositStep");
 }
+// 결제창 ↔ 계좌이체 안내 — 둘 중 하나만 보인다. 신청은 이미 접수돼 있어 어느 쪽으로 바꿔도 다시 보내지 않는다
+function showPayStep(id){
+  for (const s of ["payStep", "depositStep"]) document.getElementById(s).style.display = s === id ? "block" : "none";
+  document.getElementById(id).scrollIntoView({ behavior:"smooth", block:"start" });
+}
+document.getElementById("toDeposit").addEventListener("click", () => {
+  showPayStep("depositStep");
+  if (window.umami) umami.track("apply_pay_switch", { to: "deposit" });
+});
+// 결제창 맨 위 「계좌이체로 바로 접수」 — 신청은 이미 접수돼 있어 다시 보내지 않고 입금 안내로 바뀐다
+document.getElementById("toDepositTop").addEventListener("click", () => {
+  if (!depositReady) { location.href = "apply.html"; return; }   // 결제 직행(?pay=) 화면 — 신청서부터
+  showPayStep("depositStep");
+  if (window.umami) umami.track("apply_pay_switch", { to: "deposit", from: "test_guard" });
+});
+document.getElementById("toCard").addEventListener("click", () => {
+  showPayStep("payStep");
+  if (window.umami) umami.track("apply_pay_switch", { to: "card" });
+});
 
 function copyText(text, btn){
   const label = btn.textContent;
@@ -895,13 +980,14 @@ document.getElementById("copyAcct").addEventListener("click", (e) => copyText(e.
 document.getElementById("copyWho").addEventListener("click", (e) => copyText(e.currentTarget.dataset.copy, e.currentTarget));
 document.getElementById("copyOwner").addEventListener("click", (e) => copyText(e.currentTarget.dataset.copy, e.currentTarget));
 
-// ── 결제 직행 모드 (?pay=1|lesson / ?pay=lecture) ──
-// 신청서 제출 없이 결제창 바로 노출 — PG 심사 확인용 + "상담비만 먼저 결제" 동선.
+// ── 결제 직행 모드 (?pay=1 | 10p | 20p | 30p | 100p) ──
+// 신청서 제출 없이 결제창 바로 노출 — PG 심사 확인용. 상품은 신청서 5가지와 같은 이름 · 금액(consultFee)
 (function(){
-  const p = new URLSearchParams(location.search).get("pay");
+  const p = String(new URLSearchParams(location.search).get("pay") || "").toLowerCase();
   if (!p) return;
-  const applyType = (p === "lecture" || p === "강의") ? "강의 (이무리 직강)" : "레슨";
-  startPayment(applyType, "", "");
+  const PAY_PICK = { "10p": "레슨 바로 시작 (10P)", "20p": "레슨 바로 시작 (20P)", "30p": "레슨 바로 시작 (30P)", "100p": "레슨 바로 시작 (100P)" };
+  startPayment(PAY_PICK[p] || "레벨 테스트", "", "");
+  showPayStep("payStep");
 })();
 </script>
 </body>
