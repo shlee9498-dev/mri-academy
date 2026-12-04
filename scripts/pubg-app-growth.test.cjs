@@ -10,8 +10,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const http = require("node:http");
-const express = require("express");
 
 const ROOT = path.join(__dirname, "..");
 const G = require("../pubg-app-growth.js");
@@ -264,22 +262,74 @@ test("서버 저장소: 사전예약은 기기 열쇠로 한 번만 세고 · �
 });
 
 // ── 5) API 라우트 ──────────────────────────────────────────────────────────
-function startServer() {
-  const app = express();
-  app.use(express.json());
-  mountPubgApp(app, {});
-  return new Promise((resolve) => {
-    const server = http.createServer(app);
-    server.listen(0, "127.0.0.1", () => resolve({ server, base: `http://127.0.0.1:${server.address().port}` }));
+// 외부 의존성 0개 — express 없이 라우트 핸들러를 직접 돌리는 메모리 앱(CI syntax 잡은 node_modules 없이 npm run check 를 돈다)
+function createMockApp() {
+  const routes = [];
+  const add = (method) => (p, ...handlers) => {
+    const keys = [];
+    // 경로는 /api/pubg-app/... 고정 문자열 + :param 조각뿐이다 — 조각별로 비교해 정규식 이스케이프가 필요 없다
+    const parts = p.split("/").map((seg) => (seg.startsWith(":") ? (keys.push(seg.slice(1)), null) : seg));
+    const re = {
+      test: (pathname) => Boolean(re.exec(pathname)),
+      exec: (pathname) => {
+        const segs = pathname.split("/");
+        if (segs.length !== parts.length) return null;
+        const vals = [];
+        for (let i = 0; i < parts.length; i++) {
+          if (parts[i] === null) { if (!segs[i]) return null; vals.push(segs[i]); } else if (parts[i] !== segs[i]) return null;
+        }
+        return [pathname, ...vals];
+      },
+    };
+    routes.push({ method, re, keys, handlers });
+  };
+  const app = { get: add("GET"), post: add("POST"), use() {} };
+  app.inject = (method, url, body) => new Promise((resolve, reject) => {
+    const u = new URL(url, "http://mock.local");
+    const route = routes.find((r) => r.method === method && r.re.test(u.pathname));
+    if (!route) return resolve({ status: 404, data: { ok: false, error: "not_found" } });
+    const m = route.re.exec(u.pathname);
+    const headers = {};
+    const req = {
+      method, path: u.pathname, url,
+      query: Object.fromEntries(u.searchParams),
+      params: Object.fromEntries(route.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])])),
+      body: body === undefined ? {} : JSON.parse(JSON.stringify(body)),
+      headers: {}, ip: "127.0.0.1",
+      get(h) { return this.headers[String(h).toLowerCase()]; },
+    };
+    const res = {
+      statusCode: 200, headersSent: false,
+      status(c) { this.statusCode = c; return this; },
+      setHeader(k, v) { headers[k.toLowerCase()] = v; return this; },
+      set(k, v) { return this.setHeader(k, v); },
+      type() { return this; },
+      json(v) { this.headersSent = true; resolve({ status: this.statusCode, data: JSON.parse(JSON.stringify(v)), headers }); return this; },
+      send(v) { this.headersSent = true; resolve({ status: this.statusCode, data: v, headers }); return this; },
+    };
+    let i = 0;
+    const next = (err) => {
+      if (err) return reject(err);
+      const h = route.handlers[i++];
+      if (!h) return resolve({ status: 404, data: { ok: false, error: "not_found" } });
+      try { h(req, res, next); } catch (e) { reject(e); }
+    };
+    next();
   });
+  return app;
 }
-async function call(base, p, body) {
-  const res = await fetch(base + p, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
-  return { status: res.status, data: await res.json() };
+
+function startServer() {
+  const app = createMockApp();
+  mountPubgApp(app, {});
+  return Promise.resolve({ app });
+}
+async function call(app, p, body) {
+  return app.inject(body ? "POST" : "GET", p, body);
 }
 
 test("라우트: POST /funnel · POST /earlybird · GET /funnel/summary · 데이터 삭제 연동 · 금지필드 0", async () => {
-  const { server, base } = await startServer();
+  const { app: base } = await startServer();
   try {
     for (const ev of ["onboarding_start", "onboarding_start", "onboarding_complete", "magic_trial_complete", "paywall_view"]) {
       const r = await call(base, "/api/pubg-app/funnel", { event: ev });
@@ -312,7 +362,7 @@ test("라우트: POST /funnel · POST /earlybird · GET /funnel/summary · 데�
     assert.equal(del.status, 200);
     assert.equal((await call(base, "/api/pubg-app/earlybird", { plan: "yearly", channel: "points", viewerKey })).data.already, false, "삭제 후 다시 신청 가능");
   } finally {
-    await new Promise((r) => server.close(r));
+    // 메모리 앱이라 닫을 서버가 없다
   }
 });
 
