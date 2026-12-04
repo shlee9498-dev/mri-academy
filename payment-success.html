@@ -25,6 +25,9 @@
   .spin{color:var(--ink-dim);font-size:14px}
   .err{color:var(--red);font-size:13.5px;line-height:1.7}
   .detail{text-align:left;margin:18px 0 0}
+  .testnote{background:#FFF7EE;border:1.5px solid var(--gold);border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.7;color:var(--ink);text-align:left;margin:0 0 6px}
+  .alt{display:block;margin-top:14px;color:var(--ink-dim);font-size:12.5px;line-height:1.7}
+  .alt a{color:var(--gold);text-decoration:none}
 /* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
 :root{color-scheme:light}
 h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
@@ -41,8 +44,10 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
 
   <div id="done" style="display:none">
     <div class="icon">✅</div>
-    <h1>결제가 완료됐어요</h1>
-    <p class="sub">결제가 정상 처리됐어요.<br>곧 원장이 디스코드로 일정을 잡아 드려요</p>
+    <h1 id="doneTitle">결제가 완료됐어요</h1>
+    <p class="sub" id="doneSub">결제가 정상 처리됐어요.<br>곧 원장이 디스코드로 일정을 잡아 드려요</p>
+    <!-- 서버 isTest(테스트 키 결제) — 실제 결제로 오인하지 않게(레드팀 #768) -->
+    <p class="testnote" id="testNote" hidden>PG 심사 테스트 결제 확인 완료 (실제 청구가 발생하지 않은 테스트 건입니다). 실제 수강 접수는 계좌이체(토스뱅크 1002-4781-4797 · MRI아카데미)나 디스코드 <b>e_muri</b> 로 이어서 진행해 주세요</p>
     <div class="detail">
       <div class="row"><span class="k">항목</span><span class="v" id="dName">-</span></div>
       <div class="row"><span class="k">결제 금액</span><span class="v gold" id="dAmount">-</span></div>
@@ -55,7 +60,9 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <div class="icon">⚠️</div>
     <h1>결제 승인에 실패했어요</h1>
     <p class="err" id="failmsg">잠시 후 다시 시도하거나, 카카오/디스코드로 문의해 주세요.</p>
-    <a class="btn" href="apply.html">신청 페이지로</a>
+    <!-- 신청서는 이미 접수돼 있다 — 새 신청서로 보내 중복을 만들지 않는다(레드팀 #768) -->
+    <span class="alt">이미 접수된 신청서가 있으니 새로 신청하지 않아도 돼요. 계좌이체(토스뱅크 1002-4781-4797)나 디스코드 <b>e_muri</b> 로 이어서 진행할 수 있어요</span>
+    <a class="btn" href="index.html">홈으로 돌아가기</a>
   </div>
 </div>
 
@@ -85,6 +92,11 @@ function showFail(t){ document.getElementById("loading").style.display="none"; d
     if (!r.ok || !d.ok) { showFail((d.error || "승인 실패") + (d.code ? ` (${d.code})` : "")); return; }
     document.getElementById("loading").style.display = "none";
     document.getElementById("done").style.display = "block";
+    if (d.isTest === true) {
+      document.getElementById("doneTitle").textContent = "PG 심사 테스트 결제 확인 완료";
+      document.getElementById("doneSub").textContent = "실제 청구가 발생하지 않은 테스트 건입니다";
+      document.getElementById("testNote").hidden = false;
+    }
     document.getElementById("dName").textContent = d.orderName || "-";
     document.getElementById("dAmount").textContent = Number(d.amount).toLocaleString() + "원";
     document.getElementById("dOrder").textContent = d.orderId || orderId;

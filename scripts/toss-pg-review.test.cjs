@@ -113,3 +113,155 @@ test("비밀키는 프론트에 없다 · 클라이언트 키는 심사 전 테�
   for (const f of htmls) assert.ok(!/(test|live)_g?sk_[A-Za-z0-9]/.test(read(f)), f + " 시크릿 키");
   assert.ok(/const TOSS_CLIENT_KEY = "test_gck_[A-Za-z0-9]+";/.test(APPLY), "테스트 위젯 클라이언트 키");
 });
+
+// ═══ 레드팀 FIX_BEFORE_MERGE 4건(#768 · 12/4) ═══
+const TC = require("../toss-confirm.cjs");
+
+function fakeRes() {
+  const r = { code: 200, body: null };
+  r.status = (c) => { r.code = c; return r; };
+  r.json = (b) => { r.body = b; return r; };
+  return r;
+}
+// 토스 API · 디스코드 웹훅 · Supabase 를 흉내 낸다(네트워크 없음 · express 없음)
+function harness({ secret = "live_gsk_x", toss = {}, patchRows = [{ id: 1 }], supabase = "https://sb" } = {}) {
+  const calls = { toss: [], hook: [], patch: [] };
+  const fetch = async (url, opt) => {
+    if (url.startsWith("https://hook")) { calls.hook.push(JSON.parse(opt.body)); return { ok: true, json: async () => ({}) }; }
+    calls.toss.push({ url, body: JSON.parse(opt.body) });
+    const data = url.endsWith("/cancel") ? { status: "CANCELED" }
+      : { orderId: toss.orderId, orderName: toss.orderName, totalAmount: toss.totalAmount, method: "카드", approvedAt: "2026-12-04T12:00:00+09:00" };
+    return { ok: true, status: 200, json: async () => data };
+  };
+  const sbPatch = async (table, filter, patch) => { calls.patch.push({ table, filter, patch }); return patchRows; };
+  const handler = TC.createTossConfirm({ fetch, sbPatch, env: () => ({ TOSS_SECRET_KEY: secret, DISCORD_APPLY_WEBHOOK: "https://hook", SUPABASE_URL: supabase }),
+    log: { warn() {}, error() {}, log() {} }, now: () => Date.parse("2026-12-04T03:00:00Z") });
+  return { calls, run: async (body) => { const res = fakeRes(); await handler({ body }, res); await new Promise((r) => setImmediate(r)); return res; } };
+}
+const L30 = "정규 레슨 30P 바로 시작 (첫날 진단 포함)";
+
+test("서버 정본 상품표 = apply.html consultFee 이름 · 금액(유튜브 회원 할인가 포함)", () => {
+  const fee = loadConsultFee();
+  for (const t of ["레벨 테스트", "레슨 바로 시작 (10P)", "레슨 바로 시작 (20P)", "레슨 바로 시작 (30P)", "레슨 바로 시작 (100P)"]) {
+    const f = fee(t);
+    const p = TC.PRODUCTS.find((x) => x.name === f.name);
+    assert.ok(p, "서버 상품표에 " + f.name);
+    assert.equal(p.amounts[0], f.amount, f.name + " 정가");
+    if (f.member) assert.deepEqual([...p.amounts], [f.amount, f.member], f.name + " 회원가");
+    else assert.equal(p.amounts.length, 1, f.name);
+  }
+  assert.deepEqual([...TC.ALLOWED_AMOUNTS].sort((a, b) => a - b), [20000, 55000, 105000, 135000, 150000, 432000, 480000]);
+  assert.ok(TC.matchProduct(L30, 135000) && !TC.matchProduct(L30, 20000) && !TC.matchProduct("아무 상품", 20000));
+});
+
+test("금액 위변조 — 정본에 없는 금액은 토스 승인 요청 없이 400", async () => {
+  for (const amount of [100, 19999, 1, "20000원", 999999]) {
+    const h = harness({ toss: { orderId: "MRI-A7-1-abcdef", orderName: L30, totalAmount: 100 } });
+    const res = await h.run({ paymentKey: "pk_1", orderId: "MRI-A7-1-abcdef", amount });
+    assert.equal(res.code, 400, "amount " + amount);
+    assert.equal(res.body.error, "invalid_amount");
+    assert.equal(h.calls.toss.length, 0, "토스에 보내지 않는다");
+    assert.equal(h.calls.patch.length, 0);
+  }
+});
+
+test("금액 위변조 — 상품명 · 금액 짝이 어긋나면 승인 직후 취소하고 400 · 신청은 그대로", async () => {
+  const h = harness({ toss: { orderId: "MRI-A7-1-abcdef", orderName: "정규 레슨 100P 바로 시작 (첫날 진단 포함)", totalAmount: 20000 } });
+  const res = await h.run({ paymentKey: "pk_1", orderId: "MRI-A7-1-abcdef", amount: 20000 });
+  assert.equal(res.code, 400);
+  assert.equal(res.body.error, "amount_mismatch");
+  assert.ok(h.calls.toss.some((c) => c.url.endsWith("/pk_1/cancel")), "자동 취소");
+  assert.equal(h.calls.patch.length, 0, "신청 상태 안 바꿈");
+  assert.equal(h.calls.hook.length, 0, "결제 완료 알림 없음");
+});
+
+test("테스트 키(test_) 결제 — isTest: true · 운영 알림 라벨 · 신청(슬롯) 상태 안 건드림", async () => {
+  const h = harness({ secret: "test_gsk_abc", toss: { orderId: "MRI-A42-1-abcdef", orderName: L30, totalAmount: 150000 } });
+  const res = await h.run({ paymentKey: "pk_1", orderId: "MRI-A42-1-abcdef", amount: 150000 });
+  assert.equal(res.code, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(res.body.isTest, true);
+  assert.equal(h.calls.patch.length, 0, "테스트 결제는 consults 를 바꾸지 않는다");
+  assert.equal(h.calls.hook.length, 1);
+  assert.ok(h.calls.hook[0].content.includes("[PG 심사 테스트 결제 — 실제 입금 아님]"), "디스코드 라벨");
+  assert.ok(!h.calls.hook[0].content.includes("결제 완료 (실제 결제)"), "실제 결제 알림과 분리");
+});
+
+test("라이브 결제 — orderId 신청 번호의 consult 를 paid 로(48시간 자동 취소 방지) · isTest: false", async () => {
+  const h = harness({ secret: "live_gsk_abc", toss: { orderId: "MRI-A42-1733-abcdef", orderName: L30, totalAmount: 135000 } });
+  const res = await h.run({ paymentKey: "pk_1", orderId: "MRI-A42-1733-abcdef", amount: 135000 });
+  assert.equal(res.code, 200);
+  assert.equal(res.body.isTest, false);
+  assert.equal(res.body.consultNo, 42);
+  assert.equal(res.body.consultPaid, true);
+  assert.equal(h.calls.patch.length, 1);
+  const p = h.calls.patch[0];
+  assert.equal(p.table, "consults");
+  assert.equal(p.filter, "id=eq.42&paid_status=eq.unpaid&status=neq.cancelled", "입금 전 · 취소 아닌 신청만");
+  assert.equal(p.patch.paid_status, "paid");
+  assert.ok(!("intake_state" in p.patch), "신청 완료 전환 · 원장 DM 은 level-test-intake 틱이 한다");
+  assert.ok(h.calls.hook[0].content.includes("신청 #42: 입금 완료로 바꿈"));
+  // level-test-intake 의 기한 만료 조건은 paid_status=neq.paid — paid 가 된 신청은 취소되지 않는다
+  assert.ok(read("level-test-intake.cjs").includes("paid_status=neq.paid"), "만료 쪽 조건");
+  // 신청 번호 없는 주문(결제 직행 ?pay=)은 아무 신청도 바꾸지 않는다
+  const h2 = harness({ toss: { orderId: "MRI-1733-abcdef", orderName: L30, totalAmount: 150000 } });
+  const r2 = await h2.run({ paymentKey: "pk_2", orderId: "MRI-1733-abcdef", amount: 150000 });
+  assert.equal(r2.code, 200);
+  assert.equal(h2.calls.patch.length, 0);
+  assert.equal(TC.consultNoFromOrderId("MRI-A9-1-x"), 9);
+  assert.equal(TC.consultNoFromOrderId("XMRI-A9-1-x"), null);
+});
+
+test("server.js 는 toss-confirm.cjs 하나로 승인한다 · npm run check 에 실린다", () => {
+  const srv = read("server.js");
+  assert.ok(srv.includes('app.post("/api/payments/confirm", require("./toss-confirm.cjs").createTossConfirm('), "라우트");
+  assert.equal((srv.match(/api\.tosspayments\.com\/v1\/payments\/confirm/g) || []).length, 0, "옛 인라인 승인 없음");
+  assert.ok(read("package.json").includes("node --check toss-confirm.cjs"), "check");
+});
+
+test("payStep 맨 위 — 실제 수강생용 계좌이체 바로 접수(테스트 키 동안) · 심사원 결제위젯은 그대로", () => {
+  assert.ok(APPLY.includes('const isTestMode = TOSS_CLIENT_KEY.startsWith("test_");'), "isTestMode");
+  const ps = APPLY.indexOf('id="payStep"');
+  const guard = APPLY.indexOf('id="testGuard"');
+  const h2 = APPLY.indexOf("<h2>결제하기</h2>");
+  assert.ok(ps > 0 && guard > ps && guard < h2, "결제창 제목보다 위");
+  assert.ok(APPLY.includes("실제 수강 접수는 아래 [계좌이체(무통장 입금)로 바로 접수]를 이용해 주세요</b> · 카드·간편결제는 PG 심사 연동 확인(테스트) 중입니다"), "안내 문구");
+  assert.ok(APPLY.includes('id="toDepositTop" type="button">계좌이체(무통장 입금)로 바로 접수</button>'), "버튼");
+  assert.ok(APPLY.includes('document.getElementById("testGuard").hidden = !isTestMode;'), "테스트 키일 때만");
+  // 버튼 → 신청 재제출 없이 depositStep
+  const i = APPLY.indexOf('getElementById("toDepositTop").addEventListener');
+  const blk = APPLY.slice(i, APPLY.indexOf("\n});", i));
+  assert.ok(blk.includes('showPayStep("depositStep")') && !blk.includes("/api/apply"), "재제출 없음");
+  // 심사원 요건 — 위젯 · 약관 · 결제하기 버튼은 그대로
+  assert.ok(APPLY.includes('<div id="payment-method"></div>') && APPLY.includes('<div id="agreement"'), "위젯 자리");
+  assert.ok(APPLY.includes('id="payBtn" type="button" disabled style="margin-top:14px">결제하기</button>'), "결제하기");
+  // successUrl · failUrl 에 신청 번호
+  assert.ok(APPLY.includes('const consultQ = currentFee.consultNo ? "?consultNo=" + currentFee.consultNo : "";'));
+  assert.ok(APPLY.includes('"/payment-success.html" + consultQ') && APPLY.includes('"/payment-fail.html" + consultQ'));
+});
+
+test("payment-success — isTest 면 테스트 결제라고 분명히 표시", () => {
+  const html = read("payment-success.html");
+  assert.ok(html.includes("if (d.isTest === true)"), "isTest 분기");
+  assert.ok(html.includes("PG 심사 테스트 결제 확인 완료 (실제 청구가 발생하지 않은 테스트 건입니다)"), "문구");
+  assert.ok(!html.includes('href="apply.html">신청 페이지로'), "실패 시 새 신청서로 보내지 않는다");
+});
+
+test("유튜브 MRI 회원 첫 결제 10% 할인 안내 — 30P · 100P 만", () => {
+  const fee = loadConsultFee();
+  assert.equal(fee("레슨 바로 시작 (30P)").member, 135000);
+  assert.equal(fee("레슨 바로 시작 (100P)").member, 432000);
+  for (const t of ["레벨 테스트", "레슨 바로 시작 (10P)", "레슨 바로 시작 (20P)"]) assert.equal(fee(t).member, undefined, t);
+  assert.ok(APPLY.includes("유튜브 MRI 회원 첫 결제 10% 할인(${f.member.toLocaleString()}원)은 신청·상담 시 회원 화면 확인 후 적용됩니다(계좌이체로 할인 금액 입금 가능)"), "문구");
+  for (const id of ["formMemberNote", "payMemberNote", "depMemberNote"]) {
+    assert.ok(APPLY.includes(`id="${id}" hidden`), id);
+    assert.ok(APPLY.includes(`setMemberNote("${id}"`), id + " 채움");
+  }
+});
+
+test("payment-fail — 새 빈 신청서로 보내지 않는다(중복 방지) · 뒤로 가기 우선 · 이어서 진행 안내", () => {
+  const html = read("payment-fail.html");
+  assert.ok(!/<a[^>]+href="apply\.html"/.test(html), "apply.html 링크 없음");
+  assert.ok(html.includes("history.back()"), "뒤로 가기");
+  assert.ok(html.includes("이미 접수된 신청서가 있으니") && html.includes("e_muri") && html.includes("1002-4781-4797"), "이어서 진행 안내");
+});
