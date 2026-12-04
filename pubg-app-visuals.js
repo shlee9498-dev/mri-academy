@@ -229,6 +229,32 @@ function drawShareCard(ctx, spec, fontFamily) {
       }
       return;
     }
+    // 성장 곡선 카드(pubg-app-growth.js)용 꺾은선 · 점
+    if (op.type === "poly") {
+      if (!Array.isArray(op.points) || op.points.length < 2) return;
+      ctx.strokeStyle = op.stroke;
+      ctx.lineWidth = op.lineWidth || 2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      if (ctx.setLineDash) ctx.setLineDash(op.dash || []);
+      ctx.beginPath();
+      op.points.forEach(function (p, i) { if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); });
+      ctx.stroke();
+      if (ctx.setLineDash) ctx.setLineDash([]);
+      return;
+    }
+    if (op.type === "dot") {
+      ctx.fillStyle = op.fill;
+      ctx.beginPath();
+      ctx.arc(op.x, op.y, op.r, 0, Math.PI * 2);
+      ctx.fill();
+      if (op.stroke) {
+        ctx.strokeStyle = op.stroke;
+        ctx.lineWidth = op.lineWidth || 1;
+        ctx.stroke();
+      }
+      return;
+    }
     if (op.type === "text") {
       ctx.fillStyle = op.color;
       ctx.font = op.weight + " " + op.size + "px " + family;

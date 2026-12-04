@@ -71,6 +71,10 @@ async function runViewport(browser, base, vp) {
     acceptDownloads: true, locale: "ko-KR",
   });
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: base });
+  // Item #61 Phase 6: 첫 방문 성장 진단 온보딩은 pubg-app-growth-e2e.mjs 가 따로 본다 — 기존 흐름은 건너뛴 상태로 시작
+  await context.addInitScript(() => {
+    try { if (!localStorage.getItem("mri_pubg_app_growth_v1")) localStorage.setItem("mri_pubg_app_growth_v1", JSON.stringify({ skipped: true })); } catch { /* 저장소 막힘 */ }
+  });
   await context.route(/^https:\/\/cdn\.jsdelivr\.net\//, (route) => route.fulfill({ status: 200, contentType: "text/css", body: "" }));
   // Phase 5: 폭파 랭크전 라이브는 고정 응답(XSS 닉네임 · 방 비밀번호 포함)으로 돌린다 — bombMode 로 실패 응답 전환
   const bombCalls = { n: 0, mode: "ok" };
@@ -378,7 +382,9 @@ async function runViewport(browser, base, vp) {
     assert.equal(await page.locator("#att-streak").textContent(), "0");
     await page.click('.nav-item[data-tab="review"]');
     assert.equal(await page.locator("#review-count-badge").textContent(), "0건");
-    const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mri_pubg_app_") && !k.startsWith("mri_pubg_app_viewer")));
+    // 성장 진단 키는 이 시험의 addInitScript 가 새로고침마다 「건너뜀」으로 다시 심는 값뿐이어야 한다(진단 응답은 지워짐)
+    const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("mri_pubg_app_") && !k.startsWith("mri_pubg_app_viewer")
+      && !(k === "mri_pubg_app_growth_v1" && localStorage.getItem(k) === JSON.stringify({ skipped: true }))));
     assert.deepEqual(left, [], "새 기기 열쇠 말고는 남은 기록이 없다");
     await page.click('.nav-item[data-tab="community"]');
     await page.waitForFunction(() => document.querySelectorAll("#cm-list .cm-card").length > 0);

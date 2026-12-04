@@ -260,7 +260,11 @@ test("안전선 감사 — pubg-app.html · SQL 마이그레이션에 유료 레
   const html = fs.readFileSync(path.join(ROOT, "pubg-app.html"), "utf8");
   const sql = fs.readFileSync(path.join(ROOT, "supabase", "migrations", "20261203_0116_mri_pubg_app_mvp.sql"), "utf8");
 
-  assert.ok(!/레벨\s*테스트/.test(html), "pubg-app.html 내 유료 레벨테스트 명칭 충돌 금지");
+  // 앱 안의 무료 진단을 「레벨테스트」라 부르지 않는다. 유일한 예외는 Pro 페이월의 유료 상품(/apply.html) 연결 문구 한 곳(Item #61 Phase 6)
+  const LEVELTEST_CTA = "직접 1:1 교정받고 싶다면? 이무리 원장 레벨테스트 보기";
+  assert.equal(html.split(LEVELTEST_CTA).length - 1, 1, "레벨테스트 언급은 페이월 연결 문구 한 곳");
+  assert.match(html, /<a class="pw-leveltest" id="pw-leveltest" href="\/apply\.html">/);
+  assert.ok(!/레벨\s*테스트/.test(html.split(LEVELTEST_CTA).join("")), "pubg-app.html 내 유료 레벨테스트 명칭 충돌 금지");
   assert.ok(!/레벨\s*테스트/.test(sql), "마이그레이션 SQL 내 레벨테스트 명칭 충돌 금지");
   assert.ok(!/SendInput|robotjs|keybd_event|nut-js|autoHotkey/i.test(html), "외부 키 주입·매크로 코드 금지");
   assert.ok(html.includes("자리비움") && html.includes("Steam Link"), "안전 상태 배지 + Steam Link 안내 포함");
@@ -296,7 +300,7 @@ test("무료 vs Pro 정책 정본(Phase 1 얼리액세스) & Play Store TWA asse
   assert.ok(html.includes('id="plan-modal"'), "무료 vs Pro 안내 시트 존재");
   assert.ok(html.includes("얼리액세스 무료 개방 중"), "얼리액세스 배지 존재");
   assert.ok(html.includes("아이디 기본 비공개"), "아이디 기본 비공개 무료 보호 문구");
-  assert.ok(html.includes("월 4,900~7,900원 예정"), "Pro 예정 요금대 명시");
+  assert.ok(html.includes("월 3,900원 · 연 29,900원 예정"), "Pro 예정 요금대 명시");
   assert.ok(html.includes("/privacy.html#account-delete"), "계정 삭제 안내 링크 포함");
 
   const privacyHtml = fs.readFileSync(path.join(ROOT, "privacy.html"), "utf8");

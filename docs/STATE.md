@@ -51,6 +51,10 @@
 
 ## MRIacademy(수강관리) — 2026-12-04
 
+- **진행(12/4 · /pubg-app Cal AI 성장 엔진)**: Item #61 Phase 6 — 브랜치 `feat/pubg-app-calai-onboarding`. `pubg-app-growth.js`(7단계 1탭 온보딩 · 1줄 약점 진단 · 4주 예상 성장 곡선 SVG · 1:1/9:16 성장 카드 · Pro 페이월 월 ₩3,900/연 ₩29,900 · 얼리버드 50%/MRI 포인트 사전예약 · 8개 이벤트 퍼널 요약) + `/api/pubg-app/funnel·funnel/summary·earlybird`(메모리 합계 · 기기 열쇠 미노출 · 데이터 삭제 연동). 첫 방문 자동 진입 · 3초 체험 1문제 뒤 페이월(무료로 계속 사용하기 2곳) · 페이월 하단 `/apply.html` 레벨테스트 연결(앱 안 「레벨테스트」 금지 린트는 이 한 곳만 예외로 좁힘). 무료 vs Pro 안내 가격도 월 3,900 · 연 29,900 으로 맞춤. SW v10.
+- **대기(12/4 · Item #61 Phase 6)**: 오너 — PR 머지 판단. 퍼널 · 사전예약 합계는 서버 메모리라 재배포 때 0으로 돌아간다(영속이 필요하면 `pubg_app_funnel` 류 테이블 DDL 별도 요청).
+- **다음(12/4 · Item #61 Phase 6)**: 머지 뒤 /pubg-app 첫 방문 온보딩 → 페이월 실측 · `/api/pubg-app/funnel/summary` 로 전환율 확인.
+
 - **진행(12/4 · /pubg-app 탈-AI 카피)**: Item #71 — 브랜치 `shlee9498-dev/mri-coach-copy-rewrite`. 오너 피드백(12/4 00:48) 반영해 BG-TI 16유형 · 개념티어 7단계 · 진단 12문항 · 3초 브리핑 해설 34개 · 복기 코칭을 배그 디코 말투로 리라이팅(점수 · 정답 인덱스 · 유형 코드 · id 그대로). 오탈자 `핀→핑` · 수류탄 `안전핀` 정리, `scripts/pubg-app-copy-lint.test.cjs`(핀 · 재 · 솔로 · AI 번역투 · 길이 · 서버↔화면 사본 대조 11건) 추가.
 - **대기(12/4 · Item #71)**: 없음(DDL · env 없음).
 - **다음(12/4 · Item #71)**: PR 체크 통과 → 코디네이터 머지 → /pubg-app 진단 탭 문구 실측.
