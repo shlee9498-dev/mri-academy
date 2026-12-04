@@ -1484,6 +1484,19 @@ GET /api/student-portal/reviews → { "reviews": [ { …요약 §8.3…, "thumbU
 - **판수 내역**: `GET /students/:id/games-ledger` → 수강생 앱 §7.4 와 같은 모양(트레이너 키는 `trainerKey`). 되돌린 조정도
   **보인다**(트레이너 화면은 검산용이라 두 줄 다 남긴다 · 수강생 화면만 뺀다).
 
+### 9.15.1 내역 자가 검증 · 이번 달 (2026-12-04 · Item #102 · 더하기만 · DDL 없음)
+12/4 현태 「유정현님 차감 잘 됐는지 확인 부탁」 문의 → 트레이너가 내역 화면에서 스스로 검산하게 키를 더한다. 옛 앱은 모르는 키를 무시한다.
+
+- `GET /students/:id/games-ledger` 추가 키
+  - `rows[].source` — 수업 · 조정 줄만: `app`(예약 「완료」 · 수업 기록하기) · `auto`(24시간 자동 완료) · `bot`(/수업등록) · `adjustment`.
+    판정은 `GET /students/:id/lessons` 의 `source`(§9.29.3)와 같다(`games-view.cjs` `entrySource`). 메모 본문은 싣지 않는다(가드가 `memo` 어간을 막는다).
+  - `rows[].sameDay` — 취소하지 않은 수업 줄이 **같은 날 2건 이상**이면 그 줄마다 건수(트레이너가 달라도 센다). 막지 않고 보여 주기만 한다(하루 두 타임은 정상).
+  - `sameDayDates` — 위 날짜 목록(중복 없음 · 오래된 순).
+  - `totals` — `{ registered, used, held, remaining }` = 등록(이월 + 등록) · 차감(수업 + 조정 순합) · 예약 대기 · 남은 것. `registered − used − held = remaining`(내역 마지막 누계).
+- 등록 줄 `label` — `「33P 등록」`(12/1 P 전환 전에 시작한 옛 판 수강권 · 1판 = 1P 그대로) · `「33P 충전」`(전환 뒤). 종전 `「33판 등록」` 은 쓰지 않는다. 수강생 앱 §7.4 도 같은 라벨을 받는다.
+- `GET /students` 추가 키 `month` — `{ month: "2026-12", lessons, games, students }` = 이번 달(KST) **내가 진행한** 수업 기록 건수 · 차감 P · 수강생 수(조정 · 취소 제외).
+  같은 벌크 조회에서 센다(추가 읽기 없음). 범위가 빈 계정은 키가 없다.
+
 ## 9.16 레벨 — `PUT /students/:id/level` · 레벨 테스트 「완료」 (2026-09-30 · 오너 확정 · 반장 요청 8)
 
 ```json
