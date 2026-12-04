@@ -235,7 +235,7 @@ test("검증기: 현재 저장소는 FAIL 0 (지문 자리표시자는 WARN)", (
 function copyFixture() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pubg-preflight-"));
   const files = ["pubg-app.html", "pubg-app.webmanifest", "sw-pubg-app.js", ".well-known/assetlinks.json", "privacy.html", "terms.html",
-    "pubg-app.cjs", "_headers", "site-files.txt", "favicon-32.png", "pubg-app-bank.js", "pubg-app-visuals.js", "pubg-app-retention.js",
+    "pubg-app.cjs", "_headers", "site-files.txt", "favicon-32.png", "pubg-app-bank.js", "pubg-app-visuals.js", "pubg-app-retention.js", "pubg-app-growth.js",
     "scripts/sync-pubg-app-bank.cjs", "scripts/pubg-app-e2e.mjs"];
   const dirs = ["img/pubg-app", "mobile/pubg-app-twa"];
   for (const f of files) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.copyFileSync(path.join(ROOT, f), path.join(dir, f)); }

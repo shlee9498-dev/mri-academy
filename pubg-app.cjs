@@ -33,6 +33,7 @@ const {
 } = require("./pubg-app-data.cjs");
 const { createPubgAppLiveStore } = require("./pubg-app-live.cjs");
 const RETENTION = require("./pubg-app-retention.js");
+const GROWTH = require("./pubg-app-growth.js");
 
 // PUBG 닉네임 · 플랫폼 입력 검증 — 고정 길이 문자 클래스만(ReDoS 없음)
 const PUBG_NICK_RE = /^[A-Za-z0-9_-]{2,24}$/;
@@ -302,6 +303,32 @@ function mountPubgApp(app, deps = {}) {
     return res.json(guarded({ ok: true, policy: PLAN_POLICY }));
   });
 
+  // 6-1) Item #61 Phase 6 성장 엔진 — 전환 퍼널 합계 · 얼리버드 사전예약 (pubg-app-growth.js 정본)
+  //   퍼널은 허용된 이벤트 이름과 고정 값만 센다. 기기 열쇠 · 응답 내용 · IP 는 저장하지 않는다
+  //   사전예약은 결제가 아니라 의향 기록이다. 기기 열쇠는 중복 확인에만 쓰고 응답 · 요약에 싣지 않는다
+  const growthStore = deps.growthStore || GROWTH.createGrowthStore();
+  app.post("/api/pubg-app/funnel", writeLimit, (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    // 사전예약 접수는 /earlybird 가 센다(중복 방지) — 여기로 들어오면 두 번 세지 않게 막는다
+    if (body.event === "earlybird_submit") return res.status(400).json(guarded({ ok: false, error: "use_earlybird_route" }));
+    const result = growthStore.record({ event: body.event, plan: body.plan, channel: body.channel, format: body.format });
+    return res.status(result.ok ? 200 : 400).json(guarded(result));
+  });
+  // 전환율 · 의향 RPM 은 운영 지표라 공개하지 않는다 — 운영 키(x-admin-key, server.js 가 isAdmin 으로 주입) 없으면 401/403.
+  //   isAdmin 이 주입되지 않은 환경은 항상 막는다(실패 시 닫힘)
+  const isAdmin = typeof deps.isAdmin === "function" ? deps.isAdmin : () => false;
+  app.get("/api/pubg-app/funnel/summary", readLimit, (req, res) => {
+    const key = req.headers ? req.headers["x-admin-key"] : undefined;
+    if (!key) return res.status(401).json(guarded({ ok: false, error: "admin_key_required" }));
+    if (!isAdmin(req)) return res.status(403).json(guarded({ ok: false, error: "forbidden" }));
+    return res.json(guarded({ ok: true, summary: growthStore.summary() }));
+  });
+  app.post("/api/pubg-app/earlybird", writeLimit, (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const result = growthStore.submitEarlybird({ plan: body.plan, channel: body.channel, viewerKey: body.viewerKey });
+    return res.status(result.ok ? 200 : 400).json(guarded(result));
+  });
+
   // 7) 커뮤니티 피드 — 공감 · 글쓰기 · 댓글 100% 무료 · 신고/차단
   const sendCommunity = (res, result, okStatus = 200) => {
     if (!result.ok) {
@@ -519,6 +546,7 @@ function mountPubgApp(app, deps = {}) {
   app.post("/api/pubg-app/data/delete", eraseLimit, asyncRoute(async (req, res) => {
     const body = bodyOf(req);
     if (body.confirm !== "DELETE") return res.status(400).json(guarded({ ok: false, error: "confirm_required" }));
+    growthStore.forget(viewerKeyFrom(req));
     const result = await live.eraseViewerData({ viewerKey: viewerKeyFrom(req) });
     if (!result.ok) {
       const status = result.error === "invalid_viewer" ? 400 : 503;

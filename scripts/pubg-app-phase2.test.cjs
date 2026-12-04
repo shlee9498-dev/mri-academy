@@ -290,7 +290,8 @@ test("pubg-app.html Phase 2 — 인라인 뱅크 정본 일치 · 5탭 · 오답
   assert.ok(HTML.includes("커뮤니티 글쓰기 · 공감 · 댓글 100% 무료"));
   assert.ok(HTML.includes("아이디 기본 비공개"));
   assert.ok(HTML.includes("자리비움"));
-  assert.ok(!/레벨\s*테스트/.test(HTML));
+  // 예외는 홈 1:1 코칭 카드의 유료 상품(/apply.html) 연결 문구 한 곳뿐(Item #61 Phase 6 · 페이월 밖)
+  assert.ok(!/레벨\s*테스트/.test(HTML.split("직접 1:1 교정받고 싶다면? 이무리 원장 레벨테스트 보기").join("")));
   assert.ok(!/SendInput|robotjs|keybd_event|nut-js|autoHotkey/i.test(HTML));
 
   const bankSrc = fs.readFileSync(path.join(ROOT, "pubg-app-bank.js"), "utf8");

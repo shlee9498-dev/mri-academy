@@ -360,7 +360,12 @@ test("오프라인 서비스워커 — /api 와 다른 출처는 절대 가로�
 });
 
 test("화면 XSS 점검 — innerHTML 에는 정적 문자열 · 숫자 · 이스케이프된 값 · 정본 SVG 생성기 결과만 들어간다", () => {
-  const main = HTML.slice(HTML.lastIndexOf("<script>"));
+  // Item #61 Phase 6 성장 엔진 블록은 pubg-app-growth.test.cjs 가 더 엄격한 규칙(모든 보간 escG · 허용 목록)으로 따로 본다
+  const mainAll = HTML.slice(HTML.lastIndexOf("<script>"));
+  const g6a = mainAll.indexOf("  // ── Item #61 Phase 6: Cal AI식");
+  const g6b = mainAll.indexOf("  // ── /Item #61 Phase 6 성장 엔진 끝 ──");
+  assert.ok(g6a > 0 && g6b > g6a, "Phase 6 성장 블록 경계");
+  const main = mainAll.slice(0, g6a) + mainAll.slice(g6b);
   const SAFE_INTERP = /^(displayIdx \+ 1|i \+ 1|streakState\.(current|best)|acc|row\.pct)$/;
   const lines = main.split(/\r?\n/).filter((l) => /\.innerHTML\s*=/.test(l));
   assert.ok(lines.length >= 10);

@@ -8948,6 +8948,8 @@ require("./clan-verify.cjs").mountClanVerify(app, {
     communityStore: pubgAppCommunity,
     liveStore: createPubgAppLiveStore({ rest: pubgAppRest, community: pubgAppCommunity }),
     recentMatch: pubgAppRecentMatch,
+    // 성장 퍼널 요약(/api/pubg-app/funnel/summary)은 운영 키 전용 — 기존 x-admin-key 판정을 그대로 쓴다(새 env 없음)
+    isAdmin: gdcupAdmin,
   });
 }
 {
