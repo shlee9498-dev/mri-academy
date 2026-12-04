@@ -674,7 +674,7 @@ const PLAN_POLICY = Object.freeze({
       code: "pro",
       title: "MRI Pro 구독",
       badge: "💎 얼리액세스 무료 개방",
-      monthlyBandLabel: "월 4,900~7,900원 예정",
+      monthlyBandLabel: "월 3,900원 · 연 29,900원 예정",
       statusLabel: "Phase 1 무료 체험 · 정식 도입 시 Google Play 인앱 구독",
       highlights: Object.freeze([
         Object.freeze({ tag: "무제한 훈련", text: "무제한 3초 브리핑 훈련 & 개인 오답노트 자동 복습", phaseLabel: "Phase 1 무료 개방" }),

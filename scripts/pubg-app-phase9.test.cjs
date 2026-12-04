@@ -184,8 +184,9 @@ test("Phase 9: /pubg-app-scenes/*.webp|*.mp4 HTTP 200 · MP4 Range 206 서빙 ·
   }
 });
 
-test("Phase 9: pubg-app.html 3D 스테이지·비디오 태그 · SW v9 · server.js 마운트 확인", () => {
-  assert.match(SW, /const SHELL_CACHE = "mri-pubg-app-shell-v9";/);
+test("Phase 9: pubg-app.html 3D 스테이지·비디오 태그 · SW v9 이상 · server.js 마운트 확인", () => {
+  // Item #61 Phase 6(성장 온보딩)에서 v10 으로 올렸다 — 옛 셸이 남지 않게 v9 이상만 확인
+  assert.ok(Number((SW.match(/const SHELL_CACHE = "mri-pubg-app-shell-v(\d+)";/) || [])[1]) >= 9);
   assert.match(SERVER_JS, /mountPubgAppScenes\(app,\s*\{\s*limit\s*\}\)/);
   assert.equal(HTML.includes('id="q-svg-box"'), false, "평면 2D 파란 도식 박스 퇴출 완료");
   for (const id of [
