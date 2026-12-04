@@ -1268,20 +1268,17 @@
   .pw-cta { margin-top: 16px; min-height: 52px; font-size: 15px; }
   .pw-free { display: block; width: 100%; margin-top: 4px; }
   .pw-free-note { font-size: 11.5px; color: var(--ink-muted); text-align: center; }
-  .pw-leveltest {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; padding: 11px 13px; border-radius: 14px;
-    background: var(--bg); border: 1px solid var(--line); color: var(--ink-strong); text-decoration: none; font-size: 12.5px; font-weight: 700; line-height: 1.4;
+  .pw-price-line { font-size: 13px; font-weight: 800; color: var(--indigo); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  /* 홈 1:1 코칭 카드 — Pro 디지털 구독 페이월과 분리(스토어 외부 결제 유도 방지) */
+  .coach-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 16px;
+    background: var(--card); border: 1px solid var(--line); color: var(--ink-strong); text-decoration: none;
   }
-  .pw-leveltest span:last-child { flex: none; color: var(--indigo); font-weight: 800; }
-  .eb-options { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-  .eb-opt { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); cursor: pointer; }
-  .eb-opt.on { border-color: var(--indigo); background: var(--indigo-soft); }
-  .eb-opt input { margin-top: 3px; accent-color: var(--indigo); width: 16px; height: 16px; flex: none; }
-  .eb-opt strong { display: block; font-size: 13.5px; font-weight: 800; color: var(--ink-strong); }
-  .eb-opt span { display: block; font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
+  .coach-card .cc-eyebrow { display: block; font-size: 11px; font-weight: 800; color: var(--ink-muted); }
+  .coach-card .cc-line { display: block; font-size: 13px; font-weight: 700; line-height: 1.4; margin-top: 2px; word-break: keep-all; }
+  .coach-card .cc-go { flex: none; font-size: 12px; font-weight: 800; color: var(--indigo); }
   .eb-price { margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--bg); display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--ink); }
-  .eb-price strong { font-family: var(--font-display); font-size: 20px; color: var(--indigo); font-variant-numeric: tabular-nums; }
-  .eb-price s { color: var(--ink-muted); font-weight: 600; margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .eb-price strong { font-family: var(--font-display); font-size: 18px; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
   .eb-done { text-align: center; padding: 8px 0 4px; }
   .eb-done strong { display: block; font-size: 18px; font-weight: 800; color: var(--ink-strong); }
   .eb-done p { font-size: 13px; color: var(--ink-muted); margin-top: 6px; line-height: 1.5; }
@@ -1374,6 +1371,14 @@
         </button>
       </div>
 
+      <!-- Item #61 Phase 6: 1:1 코칭(앱 밖 오프라인 상품) 안내 — Pro 디지털 구독 페이월과 분리 -->
+      <a class="coach-card" id="coach-leveltest" href="/apply.html">
+        <span style="min-width:0;">
+          <span class="cc-eyebrow">1:1 코칭</span>
+          <span class="cc-line">직접 1:1 교정받고 싶다면? 이무리 원장 레벨테스트 보기</span>
+        </span>
+        <span class="cc-go" aria-hidden="true">›</span>
+      </a>
       <button type="button" class="plan-strip" data-open-plan>
         <span>🎉 <strong>얼리액세스 무료 개방 중</strong> · 무료 일일 1세트(5문항) + Pro 무제한 훈련 무료 체험</span>
         <span style="flex:none; color:var(--ok);">안내 ›</span>
@@ -2290,38 +2295,35 @@
   </div>
 </div>
 
-<!-- Item #61 Phase 6: Pro 소프트 페이월 (닫기 · 무료 계속 사용 언제나 가능 · 결제 미연동 → 얼리버드 사전예약) -->
+<!-- Item #61 Phase 6: Pro 소프트 페이월 (닫기 · 무료 계속 사용 언제나 가능 · 결제 미연동 → 출시 알림 신청만 · 외부 결제 링크 · 대체 결제수단 없음) -->
 <div class="modal-backdrop" id="paywall-modal" role="dialog" aria-modal="true" aria-labelledby="pw-title">
   <div class="modal-sheet pw-sheet">
     <button type="button" class="pw-close" id="pw-close-top" data-pw-free>무료로 계속 사용하기</button>
     <span class="eyebrow" id="pw-eyebrow">방금 그 3초, 매일 4맵으로</span>
     <h3 class="pw-title" id="pw-title">내 약점만 골라 4주 동안 반복해 드릴게요</h3>
+    <p class="pw-price-line" id="pw-price-line">월 ₩3,900 · 연 ₩29,900 (예정 · 36% 절약)</p>
     <div class="pw-plans" role="radiogroup" aria-label="Pro 요금제" id="pw-plans"></div>
     <ul class="pw-benefits" id="pw-benefits"></ul>
-    <button type="button" class="btn-indigo pw-cta" id="pw-cta">연간 Pro 얼리버드로 시작하기</button>
+    <button type="button" class="btn-indigo pw-cta" id="pw-cta">Pro 출시 알림 받기</button>
     <button type="button" class="ob-link pw-free" id="pw-free-bottom" data-pw-free>무료로 계속 사용하기</button>
     <p class="pw-free-note">지금은 결제가 되지 않아요. 기본 기능은 계속 무료예요</p>
-    <a class="pw-leveltest" id="pw-leveltest" href="/apply.html">
-      <span>직접 1:1 교정받고 싶다면? 이무리 원장 레벨테스트 보기</span><span aria-hidden="true">›</span>
-    </a>
   </div>
 </div>
 
-<!-- Item #61 Phase 6: 얼리버드 50% 사전예약 · MRI 포인트(P) 우선 신청 (결제 없음 · 의향만 기록) -->
+<!-- Item #61 Phase 6: Pro 출시 알림 받기 (결제 없음 · 선할인 약속 없음 · 의향만 기록) -->
 <div class="modal-backdrop" id="earlybird-modal" role="dialog" aria-modal="true" aria-labelledby="eb-title">
   <div class="modal-sheet">
     <div id="eb-form">
-      <span class="badge badge-indigo">출시 전 사전예약</span>
-      <h3 id="eb-title" class="pw-title" style="margin-top:8px;">Pro 출시 얼리버드 사전예약</h3>
-      <p class="sub-text" style="margin-top:4px;">지금은 결제가 없어요. 신청 방법만 골라 주세요</p>
-      <div class="eb-options" id="eb-options"></div>
+      <span class="badge badge-indigo">출시 전</span>
+      <h3 id="eb-title" class="pw-title" style="margin-top:8px;">Pro 출시 알림 받기</h3>
+      <p class="sub-text" style="margin-top:4px;">지금은 결제가 없어요. 출시되면 고른 요금제를 먼저 안내해요</p>
       <div class="eb-price" id="eb-price"></div>
-      <button type="button" class="btn-indigo" id="eb-submit" style="margin-top:12px; min-height:50px;">사전예약 신청하기</button>
+      <button type="button" class="btn-indigo" id="eb-submit" style="margin-top:12px; min-height:50px;">알림 신청하기</button>
       <button type="button" class="ob-link pw-free" data-close-modal>다음에 할게요</button>
     </div>
     <div id="eb-done" class="eb-done" hidden>
-      <strong>사전예약 접수됐어요</strong>
-      <p id="eb-done-text">출시되면 앱 첫 화면에서 할인가로 바로 시작할 수 있어요</p>
+      <strong id="eb-done-title">출시 알림 신청됐어요</strong>
+      <p id="eb-done-text">출시 시 가장 먼저 안내해 드릴게요. 기본 기능은 지금 바로 무료로 쓸 수 있어요</p>
       <button type="button" class="btn-main" style="margin-top:14px;" data-close-modal>앱으로 돌아가기</button>
     </div>
   </div>
@@ -6276,8 +6278,8 @@ else root.MRI_PUBG_RETENTION = RETENTION;
 //   이 파일을 고치면 node scripts/sync-pubg-app-bank.cjs 로 HTML 사본을 갱신한다(테스트가 일치 여부를 검사).
 //   · 온보딩: 한 화면 1질문 · 7단계 · 응답은 고정 선택지 키만 저장(자유 입력 0개 · 개인정보 0개)
 //   · 진단: 응답 조합 → 1줄 진단 · 예상 손실 딜 · 4주 예상 성장 곡선(그냥 플레이 vs 매일 3분 루틴)
-//   · 페이월: 월간 ₩3,900 · 연간 ₩29,900 · 결제 연동 전에는 얼리버드 사전예약 · MRI 포인트 신청만 받는다
-//   · 퍼널: 허용된 8개 이벤트 이름과 고정 값(plan · channel · format)만 센다. 기기 열쇠 · 닉네임 · 시각은 집계에 남기지 않는다
+//   · 페이월: 월간 ₩3,900 · 연간 ₩29,900(출시 예정가) · 결제 연동 전에는 「Pro 출시 알림 받기」 의향만 받는다(할인 약속 · 대체 결제수단 없음)
+//   · 퍼널: 허용된 8개 이벤트 이름과 고정 값(plan · format)만 센다. 기기 열쇠 · 닉네임 · 시각은 집계에 남기지 않는다
 //   모든 추정치에는 '예상'을 붙인다. 숫자는 응답에서 나온 규칙 계산이고 실제 전적이 아니다.
 // ═══════════════════════════════════════════════════════════════════════════════
 (function (root) {
@@ -6454,7 +6456,7 @@ const DEATH_PROFILES = Object.freeze({
   }),
   aim: Object.freeze({
     baseLeak: 90,
-    line: function (aim, leak) { return "자리는 " + aim + "급인데 초탄이 흔들려 교전마다 예상 -" + leak + "딜 흘리는 타입"; },
+    line: function (aim, leak) { return "딜은 " + aim + "급 나오는데 초탄이 흔들려 교전마다 예상 -" + leak + "딜 흘리는 타입"; },
     focus: "엄폐 끼고 첫 탄 각만 보여 주는 피킹",
     weakLabel: "초탄 · 연사 에임",
     categories: Object.freeze(["bumper", "vehicle", "window"]),
@@ -6747,8 +6749,8 @@ function growthShareText(diag) {
 
 // ── 6) Pro 소프트 페이월 · 얼리버드 ───────────────────────────────────────────
 const PRO_PLANS = freezeList([
-  { key: "monthly", label: "월간 Pro", price: 3900, priceText: "₩3,900", period: "/월", note: "언제든 해지" },
-  { key: "yearly", label: "연간 Pro", price: 29900, priceText: "₩29,900", period: "/년", note: "월 2,492원꼴", recommended: true },
+  { key: "monthly", label: "월간 Pro", price: 3900, priceText: "₩3,900", period: "/월", note: "출시 예정가" },
+  { key: "yearly", label: "연간 Pro", price: 29900, priceText: "₩29,900", period: "/년", note: "출시 예정가 · 월 2,492원꼴", recommended: true },
 ]);
 const PRO_PLAN_KEYS = Object.freeze(PRO_PLANS.map(function (p) { return p.key; }));
 function planByKey(key) { return PRO_PLANS.find(function (p) { return p.key === key; }) || null; }
@@ -6766,20 +6768,20 @@ const PRO_BENEFITS = freezeList([
   { key: "kkanbu", title: "광고 없는 깐부매칭 우선 노출", sub: "내 카드가 목록 위쪽에 먼저 떠요" },
 ]);
 
-const LEVELTEST_URL = "/apply.html";
-const EARLYBIRD_DISCOUNT_PCT = 50;
-const EARLYBIRD_CHANNELS = freezeList([
-  { key: "earlybird", label: "출시 얼리버드 50% 특가 사전예약", sub: "출시하면 첫 결제 50% 할인 · 지금은 결제 없음" },
-  { key: "points", label: "MRI 포인트(P) 우선 신청", sub: "아카데미 포인트로 먼저 쓸 수 있게 줄 세워 둘게요" },
-]);
-const EARLYBIRD_CHANNEL_KEYS = Object.freeze(EARLYBIRD_CHANNELS.map(function (c) { return c.key; }));
-
-function earlybirdPrice(planKey) {
-  const p = planByKey(planKey);
-  if (!p) return null;
-  const v = Math.round(p.price * (100 - EARLYBIRD_DISCOUNT_PCT) / 100 / 10) * 10;
-  return { plan: p.key, price: v, priceText: "₩" + formatWon(v), period: p.period };
+// 페이월 안 문구 한 줄 — 출시 전 예정가와 연간 절약률만 적는다(취소선 할인가 · 해지 약속 없음)
+function planPriceLine() {
+  return "월 " + planByKey("monthly").priceText + " · 연 " + planByKey("yearly").priceText + " (예정 · " + yearlyDiscountPct() + "% 절약)";
 }
+
+// 1:1 교정 상품은 앱 밖 오프라인 코칭이라 Pro 디지털 구독 페이월에는 두지 않는다(스토어 외부 결제 유도 방지) — 홈 코칭 카드 전용
+const LEVELTEST_URL = "/apply.html";
+
+// 결제 연동 전 Pro 선택 = 출시 알림 의향 기록뿐(대체 결제수단 · 포인트 · 선할인 약속 없음)
+const PRO_NOTIFY = Object.freeze({
+  cta: "Pro 출시 알림 받기",
+  doneTitle: "출시 알림 신청됐어요",
+  doneText: "출시 시 가장 먼저 안내해 드릴게요. 기본 기능은 지금 바로 무료로 쓸 수 있어요",
+});
 
 // ── 7) 전환 퍼널 (RPM 계산용 · 개인정보 0) ──────────────────────────────────
 const FUNNEL_EVENTS = Object.freeze([
@@ -6809,10 +6811,6 @@ function normalizeFunnelEvent(raw) {
     if (PRO_PLAN_KEYS.indexOf(src.plan) < 0) return null;
     out.plan = src.plan;
   }
-  if (event === "earlybird_submit") {
-    if (EARLYBIRD_CHANNEL_KEYS.indexOf(src.channel) < 0) return null;
-    out.channel = src.channel;
-  }
   if (event === "share_card_click") out.format = SHARE_FORMAT_KEYS.indexOf(src.format) >= 0 ? src.format : "square";
   return out;
 }
@@ -6820,7 +6818,7 @@ function normalizeFunnelEvent(raw) {
 function emptyFunnel() {
   const counts = {};
   FUNNEL_EVENTS.forEach(function (e) { counts[e] = 0; });
-  return { v: 1, counts: counts, plans: { monthly: 0, yearly: 0 }, earlybird: { monthly: 0, yearly: 0 }, channels: { earlybird: 0, points: 0 }, shares: { square: 0, story: 0 } };
+  return { v: 1, counts: counts, plans: { monthly: 0, yearly: 0 }, earlybird: { monthly: 0, yearly: 0 }, shares: { square: 0, story: 0 } };
 }
 
 const FUNNEL_COUNT_MAX = 1e9;
@@ -6831,7 +6829,6 @@ function normalizeFunnel(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
   FUNNEL_EVENTS.forEach(function (e) { base.counts[e] = safeCount(src.counts && src.counts[e]); });
   ["plans", "earlybird"].forEach(function (g) { PRO_PLAN_KEYS.forEach(function (k) { base[g][k] = safeCount(src[g] && src[g][k]); }); });
-  EARLYBIRD_CHANNEL_KEYS.forEach(function (k) { base.channels[k] = safeCount(src.channels && src.channels[k]); });
   SHARE_FORMAT_KEYS.forEach(function (k) { base.shares[k] = safeCount(src.shares && src.shares[k]); });
   return base;
 }
@@ -6843,7 +6840,7 @@ function recordFunnel(state, rawEvent) {
   if (!ev) return s;
   s.counts[ev.event] = Math.min(FUNNEL_COUNT_MAX, s.counts[ev.event] + 1);
   if (ev.event === "plan_select") s.plans[ev.plan] += 1;
-  if (ev.event === "earlybird_submit") { s.earlybird[ev.plan] += 1; s.channels[ev.channel] += 1; }
+  if (ev.event === "earlybird_submit") s.earlybird[ev.plan] += 1;
   if (ev.event === "share_card_click") s.shares[ev.format] += 1;
   return s;
 }
@@ -6868,11 +6865,11 @@ function funnelSummary(state) {
       share_card_click: { label: FUNNEL_LABELS.share_card_click, count: c.share_card_click, perCompletePct: pct(c.share_card_click, c.onboarding_complete), square: s.shares.square, story: s.shares.story },
     },
     planMix: { monthly: s.plans.monthly, yearly: s.plans.yearly, yearlyPct: pct(s.plans.yearly, selects) },
-    earlybird: { monthly: s.earlybird.monthly, yearly: s.earlybird.yearly, channels: { earlybird: s.channels.earlybird, points: s.channels.points } },
+    earlybird: { monthly: s.earlybird.monthly, yearly: s.earlybird.yearly },
     paywallToSelectPct: pct(c.plan_select, c.paywall_view),
     intentKrw: intentKrw,
     intentRpm: start > 0 ? Math.round((intentKrw / start) * 1000) : 0,
-    note: "의향 RPM 은 사전예약을 정가로 환산한 예상치예요. 실제 결제 매출이 아니에요",
+    note: "의향 RPM 은 출시 알림 신청을 예정가로 환산한 예상치예요. 실제 결제 매출이 아니에요",
   };
 }
 
@@ -6895,16 +6892,16 @@ function createGrowthStore(opts) {
     },
     submitEarlybird: function (raw) {
       const src = raw && typeof raw === "object" ? raw : {};
-      const ev = normalizeFunnelEvent({ event: "earlybird_submit", plan: src.plan, channel: src.channel });
+      const ev = normalizeFunnelEvent({ event: "earlybird_submit", plan: src.plan });
       if (!ev) return { ok: false, error: "invalid_plan" };
       const key = VIEWER_KEY_RE.test(String(src.viewerKey || "")) ? String(src.viewerKey) : "";
       if (key && signed.has(key)) {
-        signed.set(key, { plan: ev.plan, channel: ev.channel });
-        return { ok: true, already: true, plan: ev.plan, channel: ev.channel };
+        signed.set(key, { plan: ev.plan });
+        return { ok: true, already: true, plan: ev.plan };
       }
-      if (key && signed.size < keyMax) signed.set(key, { plan: ev.plan, channel: ev.channel });
+      if (key && signed.size < keyMax) signed.set(key, { plan: ev.plan });
       funnel = recordFunnel(funnel, ev);
-      return { ok: true, already: false, plan: ev.plan, channel: ev.channel };
+      return { ok: true, already: false, plan: ev.plan };
     },
     // 계정·데이터 삭제 — 이 기기 열쇠로 남은 사전예약 표시를 지운다(합계 숫자는 개인을 가리키지 않아 그대로 둔다)
     forget: function (viewerKey) {
@@ -6948,11 +6945,9 @@ const GROWTH = {
   planByKey: planByKey,
   yearlyDiscountPct: yearlyDiscountPct,
   PRO_BENEFITS: PRO_BENEFITS,
+  planPriceLine: planPriceLine,
   LEVELTEST_URL: LEVELTEST_URL,
-  EARLYBIRD_DISCOUNT_PCT: EARLYBIRD_DISCOUNT_PCT,
-  EARLYBIRD_CHANNELS: EARLYBIRD_CHANNELS,
-  EARLYBIRD_CHANNEL_KEYS: EARLYBIRD_CHANNEL_KEYS,
-  earlybirdPrice: earlybirdPrice,
+  PRO_NOTIFY: PRO_NOTIFY,
   FUNNEL_EVENTS: FUNNEL_EVENTS,
   FUNNEL_LABELS: FUNNEL_LABELS,
   FUNNEL_MAIN: FUNNEL_MAIN,
@@ -10250,7 +10245,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   function saveGrowthState() { saveJson(GROWTH_KEYS.state, growthState); }
   function growthDiag() { return growthState.completedAt ? GROWTH.diagnose(growthState.answers) : null; }
 
-  // 퍼널 — 이벤트 이름과 고정 값(plan · channel · format)만 기기와 서버 합계에 남긴다. 기기 열쇠 · 응답 내용은 보내지 않는다
+  // 퍼널 — 이벤트 이름과 고정 값(plan · format)만 기기와 서버 합계에 남긴다. 기기 열쇠 · 응답 내용은 보내지 않는다
   let funnelLocal = GROWTH.normalizeFunnel(loadJson(GROWTH_KEYS.funnel, null));
   function trackFunnel(event, extra, opts) {
     const ev = GROWTH.normalizeFunnelEvent(Object.assign({ event }, extra || {}));
@@ -10264,10 +10259,10 @@ else root.MRI_PUBG_GROWTH = GROWTH;
       }).catch(() => {});
     } catch { /* 오프라인 */ }
   }
-  // 대시보드 요약 헬퍼 — 이 기기 퍼널(QA · 운영 확인용). 서버 합계는 GET /api/pubg-app/funnel/summary
+  // 대시보드 요약 헬퍼 — 이 기기 퍼널(QA · 운영 확인용). 서버 합계는 운영 키 전용 요약 API(화면에서는 부르지 않음)
   window.MRI_PUBG_FUNNEL_SUMMARY = () => GROWTH.funnelSummary(funnelLocal);
 
-  const ob = { view: "step", index: 0, slider: null, timers: [], raf: 0, magicQ: null, magicStart: 0, magicAnswered: false, plan: "yearly", channel: "earlybird" };
+  const ob = { view: "step", index: 0, slider: null, timers: [], raf: 0, magicQ: null, magicStart: 0, magicAnswered: false, plan: "yearly" };
   const obRoot = document.getElementById("ob-root");
   const obBody = document.getElementById("ob-body");
   const obFoot = document.getElementById("ob-foot");
@@ -10574,14 +10569,15 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     const off = GROWTH.yearlyDiscountPct();
     document.getElementById("pw-plans").innerHTML = GROWTH.PRO_PLANS.map((p) => `
       <button type="button" class="pw-plan${ob.plan === p.key ? " on" : ""}" role="radio" aria-checked="${ob.plan === p.key}" data-pw-plan="${escG(p.key)}">
-        ${p.recommended ? `<span class="pw-badge">${off}% 할인 · 추천</span>` : ""}
+        ${p.recommended ? `<span class="pw-badge">${off}% 절약 · 추천</span>` : ""}
         <span class="pw-name">${escG(p.label)}</span>
         <span class="pw-price">${escG(p.priceText)}<small>${escG(p.period)}</small></span>
         <span class="pw-sub">${escG(p.note)}</span>
       </button>`).join("");
     document.getElementById("pw-benefits").innerHTML = GROWTH.PRO_BENEFITS.map((b) => `
       <li><span class="pw-check" aria-hidden="true">✓</span><span><strong>${escG(b.title)}</strong><span class="pw-bsub">${escG(b.sub)}</span></span></li>`).join("");
-    document.getElementById("pw-cta").textContent = `${GROWTH.planByKey(ob.plan).label} 얼리버드로 시작하기`;
+    document.getElementById("pw-price-line").textContent = GROWTH.planPriceLine();
+    document.getElementById("pw-cta").textContent = GROWTH.PRO_NOTIFY.cta;
     document.querySelectorAll("[data-pw-plan]").forEach((btn) => btn.addEventListener("click", () => { ob.plan = btn.dataset.pwPlan; renderPaywall(); }));
   }
 
@@ -10599,31 +10595,22 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     closeModals();
     showToast("기본 기능은 계속 무료로 쓸 수 있어요");
   }));
-  document.getElementById("pw-leveltest").href = GROWTH.LEVELTEST_URL;
-  document.getElementById("pw-leveltest").addEventListener("click", () => trackFunnel("leveltest_cta_click"));
+  // 1:1 코칭은 홈 카드에서만 연결한다(페이월 안에는 두지 않는다)
+  document.getElementById("coach-leveltest").href = GROWTH.LEVELTEST_URL;
+  document.getElementById("coach-leveltest").addEventListener("click", () => trackFunnel("leveltest_cta_click"));
   document.getElementById("pw-cta").addEventListener("click", () => {
     trackFunnel("plan_select", { plan: ob.plan });
     closeModals();
     openEarlybird();
   });
 
-  // ── 얼리버드 50% 사전예약 · MRI 포인트(P) 우선 신청 ──
+  // ── Pro 출시 알림 받기 — 결제 · 선할인 · 대체 결제수단 없이 의향만 기록 ──
   function renderEarlybird() {
     const plan = GROWTH.planByKey(ob.plan);
-    const eb = GROWTH.earlybirdPrice(ob.plan);
-    document.getElementById("eb-options").innerHTML = GROWTH.EARLYBIRD_CHANNELS.map((c) => `
-      <label class="eb-opt${ob.channel === c.key ? " on" : ""}">
-        <input type="radio" name="eb-channel" value="${escG(c.key)}"${ob.channel === c.key ? " checked" : ""}>
-        <span><strong>${escG(c.label)}</strong><span>${escG(c.sub)}</span></span>
-      </label>`).join("");
-    document.getElementById("eb-price").innerHTML = ob.channel === "earlybird"
-      ? `<span>${escG(plan.label)} 출시 첫 결제</span><span><s>${escG(plan.priceText)}</s><strong>${escG(eb.priceText)}</strong>${escG(plan.period)}</span>`
-      : `<span>${escG(plan.label)} · 포인트 차감액은 출시 때 안내해요</span>`;
-    document.querySelectorAll("input[name='eb-channel']").forEach((r) => r.addEventListener("change", () => { ob.channel = r.value; renderEarlybird(); }));
+    document.getElementById("eb-price").innerHTML = `<span>${escG(plan.label)} 출시 예정가</span><span><strong>${escG(plan.priceText)}</strong>${escG(plan.period)}</span>`;
   }
 
   function openEarlybird() {
-    ob.channel = "earlybird";
     document.getElementById("eb-form").hidden = false;
     document.getElementById("eb-done").hidden = true;
     renderEarlybird();
@@ -10634,21 +10621,15 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     const btn = document.getElementById("eb-submit");
     btn.disabled = true;
     const plan = GROWTH.planByKey(ob.plan);
-    const channel = GROWTH.EARLYBIRD_CHANNELS.find((c) => c.key === ob.channel) || GROWTH.EARLYBIRD_CHANNELS[0];
-    // 서버 사전예약 API 가 퍼널 합계도 함께 센다 → 여기서는 기기 퍼널에만 남긴다
-    trackFunnel("earlybird_submit", { plan: plan.key, channel: channel.key }, { local: true });
-    saveJson(GROWTH_KEYS.earlybird, { plan: plan.key, channel: channel.key, at: new Date().toISOString() });
-    let saved = false;
-    try {
-      const { status, data } = await cmApi("/api/pubg-app/earlybird", { method: "POST", body: { plan: plan.key, channel: channel.key } });
-      saved = status === 200 && data && data.ok === true;
-    } catch { saved = false; }
+    // 서버 API 가 퍼널 합계도 함께 센다 → 여기서는 기기 퍼널에만 남긴다
+    trackFunnel("earlybird_submit", { plan: plan.key }, { local: true });
+    saveJson(GROWTH_KEYS.earlybird, { plan: plan.key, at: new Date().toISOString() });
+    try { await cmApi("/api/pubg-app/earlybird", { method: "POST", body: { plan: plan.key } }); } catch { /* 오프라인 — 기기 기록만 남는다 */ }
     btn.disabled = false;
     document.getElementById("eb-form").hidden = true;
     document.getElementById("eb-done").hidden = false;
-    document.getElementById("eb-done-text").textContent = saved
-      ? `${plan.label} · ${channel.key === "points" ? "MRI 포인트 우선 신청" : "얼리버드 50% 사전예약"}으로 접수했어요. 출시되면 이 앱에서 바로 시작할 수 있어요`
-      : "서버에 닿지 않아 이 기기에 먼저 저장했어요. 다시 연결되면 그대로 이어져요";
+    document.getElementById("eb-done-title").textContent = GROWTH.PRO_NOTIFY.doneTitle;
+    document.getElementById("eb-done-text").textContent = GROWTH.PRO_NOTIFY.doneText;
   });
 
   // ── 진입점: 브리핑 탭 상단 요약 · 설정 「내 성장 진단 다시 보기」 · 첫 방문 자동 진입 ──

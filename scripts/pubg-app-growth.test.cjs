@@ -82,7 +82,9 @@ test("진단: 대표 응답 → 무릎 탁 1줄 · 예상 손실 · 4주 곡선"
   assert.equal(d.projection.reachWeek, 3);
   assert.equal(d.goalLine, "매일 3분 루틴이면 3주차에 마스터 구간 딜 도달 예상");
   const aim = G.diagnose({ ...SAMPLE, death: "aim", damage: 180, tier: "bsg", hours: "lt1", goal: "diamond" });
-  assert.match(aim.line, /^자리는 골드급인데 초탄이 흔들려 교전마다 예상 -\d+딜 흘리는 타입$/);
+  // 초탄 유형은 딜 구간을 「딜은 X급」으로 부른다(「자리는 {에임 구간}급」 오기 수정)
+  assert.match(aim.line, /^딜은 골드급 나오는데 초탄이 흔들려 교전마다 예상 -\d+딜 흘리는 타입$/);
+  for (const death of ["angle", "position", "aim", "comms"]) assert.equal(/자리는 \S+급/.test(G.diagnose({ ...SAMPLE, death }).line), false, death);
   assert.match(G.diagnose({ ...SAMPLE, death: "comms" }).line, /브리핑이 꼬여 팀 교전마다 예상 -\d+딜 새는 타입$/);
   assert.match(G.diagnose({ ...SAMPLE, death: "position" }).line, /자리 서클 손해로 매 판 예상 -\d+딜 까먹는 타입$/);
 });
@@ -173,24 +175,40 @@ test("공유카드: 1:1 · 9:16 명세 · 캔버스 안쪽 · ‘예상’ 명�
 });
 
 // ── 3) Pro 소프트 페이월 ────────────────────────────────────────────────────
-test("페이월: 월간 ₩3,900 · 연간 ₩29,900(36% · 추천) · 혜택 4줄 · 얼리버드 50% · 레벨테스트 연결", () => {
+test("페이월: 월간 ₩3,900 · 연간 ₩29,900(예정 · 36% 절약 · 추천) · 혜택 4줄 · 출시 알림만 · 정직한 문구", () => {
   assert.deepEqual(G.PRO_PLANS.map((p) => [p.key, p.price, p.priceText, p.period]), [["monthly", 3900, "₩3,900", "/월"], ["yearly", 29900, "₩29,900", "/년"]]);
   assert.equal(G.planByKey("yearly").recommended, true);
   assert.equal(G.yearlyDiscountPct(), 36);
   assert.deepEqual(G.PRO_BENEFITS.map((b) => b.title), ["무제한 4맵 3초 브리핑", "약점 오답 자동 반복", "10판 복기 정밀 리포트", "광고 없는 깐부매칭 우선 노출"]);
   assert.equal(G.LEVELTEST_URL, "/apply.html");
-  assert.deepEqual(G.earlybirdPrice("monthly"), { plan: "monthly", price: 1950, priceText: "₩1,950", period: "/월" });
-  assert.deepEqual(G.earlybirdPrice("yearly"), { plan: "yearly", price: 14950, priceText: "₩14,950", period: "/년" });
-  assert.equal(G.earlybirdPrice("lifetime"), null);
-  assert.deepEqual(G.EARLYBIRD_CHANNEL_KEYS, ["earlybird", "points"]);
+  assert.equal(G.planPriceLine(), "월 ₩3,900 · 연 ₩29,900 (예정 · 36% 절약)");
+  assert.deepEqual({ ...G.PRO_NOTIFY }, {
+    cta: "Pro 출시 알림 받기",
+    doneTitle: "출시 알림 신청됐어요",
+    doneText: "출시 시 가장 먼저 안내해 드릴게요. 기본 기능은 지금 바로 무료로 쓸 수 있어요",
+  });
+  // 선할인 · 대체 결제수단 · 해지 약속은 정본에서 사라졌다
+  for (const gone of ["earlybirdPrice", "EARLYBIRD_CHANNELS", "EARLYBIRD_CHANNEL_KEYS", "EARLYBIRD_DISCOUNT_PCT"]) assert.equal(gone in G, false, gone);
+  const src = fs.readFileSync(path.join(ROOT, "pubg-app-growth.js"), "utf8");
+  assert.equal(/50% 특가|50% 할인|포인트\(P\)|언제든 해지|다시 연결되면/.test(src), false);
 });
 
-test("페이월 화면: 우상단 · 하단 「무료로 계속 사용하기」 · 결제 없음 안내 · 강제 잠금 없음 · /apply.html", () => {
-  const sheet = HTML.slice(HTML.indexOf('<div class="modal-backdrop" id="paywall-modal"'), HTML.indexOf('<!-- Item #61 Phase 6: 얼리버드'));
+test("페이월 화면: 우상단 · 하단 「무료로 계속 사용하기」 · 결제 없음 안내 · 강제 잠금 없음 · 외부 결제 링크 0 · 1:1 코칭은 홈 카드로 분리", () => {
+  const sheet = HTML.slice(HTML.indexOf('<div class="modal-backdrop" id="paywall-modal"'), HTML.indexOf('<!-- Item #61 Phase 6: Pro 출시 알림 받기'));
+  assert.ok(sheet.length > 500);
   assert.equal((sheet.match(/data-pw-free>무료로 계속 사용하기</g) || []).length, 2);
   assert.match(sheet, /class="pw-close" id="pw-close-top" data-pw-free/);
   assert.match(sheet, /지금은 결제가 되지 않아요. 기본 기능은 계속 무료예요/);
-  assert.match(sheet, /<a class="pw-leveltest" id="pw-leveltest" href="\/apply\.html">\s*<span>직접 1:1 교정받고 싶다면\? 이무리 원장 레벨테스트 보기<\/span>/);
+  assert.match(sheet, /<p class="pw-price-line" id="pw-price-line">월 ₩3,900 · 연 ₩29,900 \(예정 · 36% 절약\)<\/p>/);
+  assert.match(sheet, /id="pw-cta">Pro 출시 알림 받기</);
+  // 스토어 심사: Pro 디지털 구독 시트 안에는 외부 결제 · 레벨테스트 · 포인트 결제 유도가 없다
+  assert.equal(/apply\.html|레벨\s*테스트|<a\s|포인트|50%|<s>|line-through/.test(sheet), false);
+  const eb = HTML.slice(HTML.indexOf('<div class="modal-backdrop" id="earlybird-modal"'), HTML.indexOf("<!-- Phase 4: 설정 · 개인정보"));
+  assert.equal(/포인트|50%|<s>|line-through|사전예약|다시 연결/.test(eb), false);
+  assert.match(eb, /출시 시 가장 먼저 안내해 드릴게요. 기본 기능은 지금 바로 무료로 쓸 수 있어요/);
+  // 1:1 코칭(레벨테스트)은 페이월 밖 브리핑 탭 홈 카드에서만
+  const panel = HTML.slice(HTML.indexOf('id="panel-briefing"'), HTML.indexOf("<!-- ==================== 탭 2"));
+  assert.match(panel, /<a class="coach-card" id="coach-leveltest" href="\/apply\.html">[\s\S]*?직접 1:1 교정받고 싶다면\? 이무리 원장 레벨테스트 보기/);
   // 결제 SDK · 외부 결제 링크 없음 — 토스 · 인앱 결제 호출을 하지 않는다
   assert.equal(/TossPayments|requestPayment|loadPaymentWidget|PaymentRequest\(|getDigitalGoodsService/.test(HTML), false);
   // 기존 무료 vs Pro 안내 시트도 새 가격과 맞춘다
@@ -198,7 +216,7 @@ test("페이월 화면: 우상단 · 하단 「무료로 계속 사용하기」 
 });
 
 // ── 4) 퍼널 ────────────────────────────────────────────────────────────────
-test("퍼널: 8개 이벤트만 · plan/channel/format 은 고정 값만 · 나머지 필드는 버린다", () => {
+test("퍼널: 8개 이벤트만 · plan/format 은 고정 값만 · 나머지 필드는 버린다", () => {
   assert.deepEqual([...G.FUNNEL_EVENTS], ["onboarding_start", "onboarding_complete", "magic_trial_complete", "paywall_view",
     "plan_select", "earlybird_submit", "leveltest_cta_click", "share_card_click"]);
   assert.equal(G.normalizeFunnelEvent({ event: "page_view" }), null);
@@ -207,7 +225,8 @@ test("퍼널: 8개 이벤트만 · plan/channel/format 은 고정 값만 · 나�
   assert.deepEqual(G.normalizeFunnelEvent({ event: "plan_select", plan: "yearly", nickname: "Muri", viewerKey: "vabcdefabcdef12" }), { event: "plan_select", plan: "yearly" });
   assert.deepEqual(G.normalizeFunnelEvent({ event: "share_card_click", format: "x" }), { event: "share_card_click", format: "square" });
   assert.deepEqual(G.normalizeFunnelEvent("paywall_view"), { event: "paywall_view" });
-  assert.equal(G.normalizeFunnelEvent({ event: "earlybird_submit", plan: "monthly" }), null, "신청 방법 없으면 무효");
+  assert.deepEqual(G.normalizeFunnelEvent({ event: "earlybird_submit", plan: "monthly", channel: "points" }), { event: "earlybird_submit", plan: "monthly" }, "결제수단 값은 받지 않는다");
+  assert.equal(G.normalizeFunnelEvent({ event: "earlybird_submit" }), null, "플랜 없으면 무효");
 });
 
 test("퍼널 요약: 단계 전환율 · 연간 비중 · 의향 RPM(진입 1,000명당 예상)", () => {
@@ -219,7 +238,7 @@ test("퍼널 요약: 단계 전환율 · 연간 비중 · 의향 RPM(진입 1,00
   push(100, { event: "paywall_view" });
   push(10, { event: "plan_select", plan: "monthly" });
   push(30, { event: "plan_select", plan: "yearly" });
-  push(4, { event: "earlybird_submit", plan: "monthly", channel: "earlybird" });
+  push(4, { event: "earlybird_submit", plan: "monthly" });
   push(16, { event: "earlybird_submit", plan: "yearly", channel: "points" });
   push(5, { event: "leveltest_cta_click" });
   push(3, { event: "share_card_click", format: "story" });
@@ -246,18 +265,18 @@ test("퍼널 요약: 단계 전환율 · 연간 비중 · 의향 RPM(진입 1,00
 test("서버 저장소: 사전예약은 기기 열쇠로 한 번만 세고 · 요약에 열쇠가 실리지 않고 · 삭제하면 잊는다", () => {
   const st = G.createGrowthStore({ keyMax: 2 });
   const key = "vabcdef0123456789";
-  assert.deepEqual(st.submitEarlybird({ plan: "yearly", channel: "earlybird", viewerKey: key }), { ok: true, already: false, plan: "yearly", channel: "earlybird" });
-  assert.equal(st.submitEarlybird({ plan: "monthly", channel: "points", viewerKey: key }).already, true);
-  assert.equal(st.submitEarlybird({ plan: "nope", channel: "points", viewerKey: key }).ok, false);
+  assert.deepEqual(st.submitEarlybird({ plan: "yearly", channel: "points", viewerKey: key }), { ok: true, already: false, plan: "yearly" }, "channel 은 버린다");
+  assert.equal(st.submitEarlybird({ plan: "monthly", viewerKey: key }).already, true);
+  assert.equal(st.submitEarlybird({ plan: "nope", viewerKey: key }).ok, false);
   assert.equal(st.summary().steps[5].count, 1);
   assert.equal(JSON.stringify(st.summary()).includes(key), false);
   assert.equal(JSON.stringify(st.snapshot()).includes(key), false);
   assert.deepEqual(st.forget(key), { ok: true, removed: 1 });
-  assert.equal(st.submitEarlybird({ plan: "yearly", channel: "earlybird", viewerKey: key }).already, false);
+  assert.equal(st.submitEarlybird({ plan: "yearly", viewerKey: key }).already, false);
   // 상한을 넘으면 세기만 한다(메모리 고정)
-  st.submitEarlybird({ plan: "yearly", channel: "earlybird", viewerKey: "vkey00000000002" });
-  st.submitEarlybird({ plan: "yearly", channel: "earlybird", viewerKey: "vkey00000000003" });
-  assert.equal(st.submitEarlybird({ plan: "yearly", channel: "earlybird", viewerKey: "vkey00000000003" }).already, false);
+  st.submitEarlybird({ plan: "yearly", viewerKey: "vkey00000000002" });
+  st.submitEarlybird({ plan: "yearly", viewerKey: "vkey00000000003" });
+  assert.equal(st.submitEarlybird({ plan: "yearly", viewerKey: "vkey00000000003" }).already, false);
   assert.equal(st.record({ event: "nope" }).ok, false);
 });
 
@@ -284,7 +303,7 @@ function createMockApp() {
     routes.push({ method, re, keys, handlers });
   };
   const app = { get: add("GET"), post: add("POST"), use() {} };
-  app.inject = (method, url, body) => new Promise((resolve, reject) => {
+  app.inject = (method, url, body, reqHeaders) => new Promise((resolve, reject) => {
     const u = new URL(url, "http://mock.local");
     const route = routes.find((r) => r.method === method && r.re.test(u.pathname));
     if (!route) return resolve({ status: 404, data: { ok: false, error: "not_found" } });
@@ -295,7 +314,7 @@ function createMockApp() {
       query: Object.fromEntries(u.searchParams),
       params: Object.fromEntries(route.keys.map((k, i) => [k, decodeURIComponent(m[i + 1])])),
       body: body === undefined ? {} : JSON.parse(JSON.stringify(body)),
-      headers: {}, ip: "127.0.0.1",
+      headers: Object.fromEntries(Object.entries(reqHeaders || {}).map(([k, v]) => [k.toLowerCase(), v])), ip: "127.0.0.1",
       get(h) { return this.headers[String(h).toLowerCase()]; },
     };
     const res = {
@@ -321,11 +340,13 @@ function createMockApp() {
 
 function startServer() {
   const app = createMockApp();
-  mountPubgApp(app, {});
+  // 운영 키 판정은 server.js 의 gdcupAdmin 대신 고정 시험 키로 주입한다
+  mountPubgApp(app, { isAdmin: (req) => req.headers["x-admin-key"] === ADMIN_TEST_KEY });
   return Promise.resolve({ app });
 }
-async function call(app, p, body) {
-  return app.inject(body ? "POST" : "GET", p, body);
+const ADMIN_TEST_KEY = "test-admin-key-0123456789";
+async function call(app, p, body, headers) {
+  return app.inject(body ? "POST" : "GET", p, body, headers);
 }
 
 test("라우트: POST /funnel · POST /earlybird · GET /funnel/summary · 데이터 삭제 연동 · 금지필드 0", async () => {
@@ -339,18 +360,25 @@ test("라우트: POST /funnel · POST /earlybird · GET /funnel/summary · 데�
     assert.equal((await call(base, "/api/pubg-app/funnel", { event: "plan_select", plan: "yearly" })).status, 200);
     assert.equal((await call(base, "/api/pubg-app/funnel", { event: "drop_table" })).status, 400);
     assert.equal((await call(base, "/api/pubg-app/funnel", { event: "plan_select" })).status, 400);
-    const dup = await call(base, "/api/pubg-app/funnel", { event: "earlybird_submit", plan: "yearly", channel: "earlybird" });
+    const dup = await call(base, "/api/pubg-app/funnel", { event: "earlybird_submit", plan: "yearly" });
     assert.equal(dup.status, 400);
     assert.equal(dup.data.error, "use_earlybird_route");
 
     const viewerKey = "ve2e0123456789abcd";
-    const eb = await call(base, "/api/pubg-app/earlybird", { plan: "yearly", channel: "points", viewerKey });
+    const eb = await call(base, "/api/pubg-app/earlybird", { plan: "yearly", viewerKey });
     assert.equal(eb.status, 200);
-    assert.deepEqual(eb.data, { ok: true, already: false, plan: "yearly", channel: "points" });
-    assert.equal((await call(base, "/api/pubg-app/earlybird", { plan: "yearly", channel: "points", viewerKey })).data.already, true);
-    assert.equal((await call(base, "/api/pubg-app/earlybird", { plan: "free", channel: "points", viewerKey })).status, 400);
+    assert.deepEqual(eb.data, { ok: true, already: false, plan: "yearly" });
+    assert.equal((await call(base, "/api/pubg-app/earlybird", { plan: "yearly", viewerKey })).data.already, true);
+    assert.equal((await call(base, "/api/pubg-app/earlybird", { plan: "free", viewerKey })).status, 400);
 
-    const sum = await call(base, "/api/pubg-app/funnel/summary");
+    // 운영 지표는 운영 키 없이는 401 · 틀린 키는 403 · 응답에 지표가 실리지 않는다
+    const noKey = await call(base, "/api/pubg-app/funnel/summary");
+    assert.equal(noKey.status, 401);
+    assert.deepEqual(noKey.data, { ok: false, error: "admin_key_required" });
+    const badKey = await call(base, "/api/pubg-app/funnel/summary", undefined, { "x-admin-key": "wrong-key" });
+    assert.equal(badKey.status, 403);
+    assert.equal("summary" in badKey.data, false);
+    const sum = await call(base, "/api/pubg-app/funnel/summary", undefined, { "x-admin-key": ADMIN_TEST_KEY });
     assert.equal(sum.status, 200);
     assertNoForbiddenKeys(sum.data);
     const steps = Object.fromEntries(sum.data.summary.steps.map((s) => [s.event, s.count]));
@@ -360,10 +388,21 @@ test("라우트: POST /funnel · POST /earlybird · GET /funnel/summary · 데�
 
     const del = await call(base, "/api/pubg-app/data/delete", { confirm: "DELETE", viewerKey });
     assert.equal(del.status, 200);
-    assert.equal((await call(base, "/api/pubg-app/earlybird", { plan: "yearly", channel: "points", viewerKey })).data.already, false, "삭제 후 다시 신청 가능");
+    assert.equal((await call(base, "/api/pubg-app/earlybird", { plan: "yearly", viewerKey })).data.already, false, "삭제 후 다시 신청 가능");
   } finally {
     // 메모리 앱이라 닫을 서버가 없다
   }
+});
+
+test("라우트: isAdmin 이 주입되지 않으면 맞는 키를 보내도 퍼널 요약은 403(실패 시 닫힘) · server.js 는 x-admin-key 판정을 주입", async () => {
+  const app = createMockApp();
+  mountPubgApp(app, {});
+  assert.equal((await app.inject("GET", "/api/pubg-app/funnel/summary")).status, 401);
+  assert.equal((await app.inject("GET", "/api/pubg-app/funnel/summary", undefined, { "x-admin-key": ADMIN_TEST_KEY })).status, 403);
+  const server = fs.readFileSync(path.join(ROOT, "server.js"), "utf8").replace(/\r\n/g, "\n");
+  assert.match(server, /recentMatch: pubgAppRecentMatch,\n[^\n]*\n\s+isAdmin: gdcupAdmin,/);
+  // 화면은 요약 API 를 부르지 않는다(운영자 전용)
+  assert.equal(HTML.includes("/api/pubg-app/funnel/summary"), false);
 });
 
 // ── 6) 화면 감사 ───────────────────────────────────────────────────────────
@@ -389,7 +428,7 @@ test("화면: 인라인 정본 일치 · 첫 방문 자동 진입 · 다시 보�
   const t = sync.TARGETS.find((x) => x.file === "pubg-app-growth.js");
   assert.ok(t && sync.isInSync(HTML, fs.readFileSync(path.join(ROOT, t.file), "utf8"), t.open));
   for (const id of ["ob-root", "ob-back", "ob-prog", "ob-count", "ob-skip", "ob-body", "ob-foot", "paywall-modal", "pw-plans", "pw-benefits",
-    "pw-cta", "earlybird-modal", "eb-options", "eb-submit", "eb-done", "growth-strip", "set-growth-btn"]) {
+    "pw-cta", "pw-price-line", "coach-leveltest", "earlybird-modal", "eb-submit", "eb-done", "growth-strip", "set-growth-btn"]) {
     assert.ok(HTML.includes(`id="${id}"`), `요소 누락: #${id}`);
   }
   const code = growthClient();
@@ -414,8 +453,7 @@ test("XSS 감사: 성장 블록의 모든 템플릿 보간은 escG() 또는 검�
     "ob.index + 1", "total", "r.min", "r.max", "r.step", "ob.slider", "GROWTH.aimBandLabel(ob.slider)",
     'cur === o.key ? " on" : ""', "cur === o.key", "GROWTH.growthCurveSvg(p)", "p.finalDamage", "p.baseline[p.weeks]",
     "i", "left", "sec.toFixed(1)", "q.correctIndex + 1", 'ob.plan === p.key ? " on" : ""', "ob.plan === p.key", "off",
-    "GROWTH.planByKey(ob.plan).label", 'ob.channel === c.key ? " on" : ""', 'ob.channel === c.key ? " checked" : ""',
-    "plan.label", 'channel.key === "points" ? "MRI 포인트 우선 신청" : "얼리버드 50% 사전예약"', "d.gainText",
+    "d.gainText",
   ]);
   const list = interpolations(code);
   assert.ok(list.length >= 40);
@@ -452,7 +490,8 @@ test("문구: 배그 오탈자 · 금지어 · 느낌표 남발 없음 (생성 �
     texts.push(d.line, d.goalLine, d.focus, d.weakLabel, G.growthShareText(d));
   }
   G.PRO_BENEFITS.forEach((b) => texts.push(b.title, b.sub));
-  G.EARLYBIRD_CHANNELS.forEach((c) => texts.push(c.label, c.sub));
+  Object.values(G.PRO_NOTIFY).forEach((t) => texts.push(t));
+  texts.push(G.planPriceLine());
   Object.values(G.FUNNEL_LABELS).forEach((l) => texts.push(l));
   const code = growthClient();
   (code.match(/"[^"\n]*[가-힣][^"\n]*"|`[^`]*[가-힣][^`]*`/g) || []).forEach((s) => texts.push(s));

@@ -314,7 +314,13 @@ function mountPubgApp(app, deps = {}) {
     const result = growthStore.record({ event: body.event, plan: body.plan, channel: body.channel, format: body.format });
     return res.status(result.ok ? 200 : 400).json(guarded(result));
   });
+  // 전환율 · 의향 RPM 은 운영 지표라 공개하지 않는다 — 운영 키(x-admin-key, server.js 가 isAdmin 으로 주입) 없으면 401/403.
+  //   isAdmin 이 주입되지 않은 환경은 항상 막는다(실패 시 닫힘)
+  const isAdmin = typeof deps.isAdmin === "function" ? deps.isAdmin : () => false;
   app.get("/api/pubg-app/funnel/summary", readLimit, (req, res) => {
+    const key = req.headers ? req.headers["x-admin-key"] : undefined;
+    if (!key) return res.status(401).json(guarded({ ok: false, error: "admin_key_required" }));
+    if (!isAdmin(req)) return res.status(403).json(guarded({ ok: false, error: "forbidden" }));
     return res.json(guarded({ ok: true, summary: growthStore.summary() }));
   });
   app.post("/api/pubg-app/earlybird", writeLimit, (req, res) => {

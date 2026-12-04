@@ -26,7 +26,7 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 function startServer() {
   const app = express();
   app.use(express.json({ limit: "64kb" }));
-  mountPubgApp(app, {});
+  mountPubgApp(app, { isAdmin: (req) => req.headers["x-admin-key"] === "e2e-admin-key" });
   const html = fs.readFileSync(path.join(ROOT, "pubg-app.html"), "utf8");
   app.get("/pubg-app", (req, res) => res.type("html").send(html));
   app.get("/pubg-app.webmanifest", (req, res) => res.type("application/manifest+json").send(fs.readFileSync(path.join(ROOT, "pubg-app.webmanifest"), "utf8")));
@@ -185,17 +185,20 @@ async function main() {
       await shot(page, "10-magic-feedback.png");
     });
 
-    await step("Pro 소프트 페이월: 연간 추천 · 36% · 혜택 4줄 · 무료로 계속 사용하기 2곳 · 레벨테스트 링크", async () => {
+    await step("Pro 소프트 페이월: 예정가 한 줄 · 연간 추천 36% 절약 · 혜택 4줄 · 무료로 계속 사용하기 2곳 · 외부 결제 링크 0", async () => {
       await page.click("#ob-after-magic");
       await page.waitForSelector("#paywall-modal.open");
       assert.equal(await page.isVisible("#ob-root"), false);
       assert.equal(await page.getAttribute('[data-pw-plan="yearly"]', "aria-checked"), "true");
-      assert.equal((await page.textContent(".pw-badge")).trim(), "36% 할인 · 추천");
+      assert.equal((await page.textContent(".pw-badge")).trim(), "36% 절약 · 추천");
+      assert.equal(await page.textContent("#pw-price-line"), "월 ₩3,900 · 연 ₩29,900 (예정 · 36% 절약)");
+      assert.equal(await page.textContent("#pw-cta"), "Pro 출시 알림 받기");
       assert.ok((await page.textContent('[data-pw-plan="monthly"]')).includes("₩3,900"));
       assert.ok((await page.textContent('[data-pw-plan="yearly"]')).includes("₩29,900"));
       assert.equal(await page.locator("#pw-benefits li").count(), 4);
       assert.equal(await page.isVisible("#pw-close-top"), true);
-      assert.equal(await page.getAttribute("#pw-leveltest", "href"), "/apply.html");
+      assert.equal(await page.locator("#paywall-modal a").count(), 0, "페이월 안에 외부 링크 없음");
+      assert.equal(/레벨테스트|포인트|50%/.test(await page.textContent("#paywall-modal")), false);
       assert.deepEqual(await layoutIssues(page, "#paywall-modal"), []);
       await shot(page, "11-paywall.png");
       await page.$eval("#paywall-modal .modal-sheet", (el) => { el.scrollTop = el.scrollHeight; });
@@ -204,21 +207,21 @@ async function main() {
       await page.$eval("#paywall-modal .modal-sheet", (el) => { el.scrollTop = 0; });
     });
 
-    await step("플랜 선택 → 얼리버드 50% 사전예약 · MRI 포인트 신청 → 접수", async () => {
+    await step("플랜 선택 → Pro 출시 알림 받기(예정가 · 할인 약속 없음) → 정직한 안내", async () => {
       await page.click('[data-pw-plan="monthly"]');
-      assert.equal(await page.textContent("#pw-cta"), "월간 Pro 얼리버드로 시작하기");
+      assert.equal(await page.getAttribute('[data-pw-plan="monthly"]', "aria-checked"), "true");
       await page.click('[data-pw-plan="yearly"]');
       await page.click("#pw-cta");
       await page.waitForSelector("#earlybird-modal.open");
-      assert.ok((await page.textContent("#eb-price")).includes("₩14,950"));
+      const ebText = await page.textContent("#earlybird-modal");
+      assert.ok((await page.textContent("#eb-price")).includes("₩29,900"));
+      assert.equal(/50%|포인트|사전예약|다시 연결/.test(ebText), false);
+      assert.equal(await page.locator("#earlybird-modal s, #earlybird-modal input[type=radio]").count(), 0, "취소선 가격 · 결제수단 선택 없음");
       assert.deepEqual(await layoutIssues(page, "#earlybird-modal"), []);
       await shot(page, "13-earlybird.png");
-      await page.click('input[name="eb-channel"][value="points"]');
-      assert.ok((await page.textContent("#eb-price")).includes("포인트 차감액은 출시 때 안내해요"));
-      await page.click('input[name="eb-channel"][value="earlybird"]');
       await page.click("#eb-submit");
       await page.waitForSelector("#eb-done:not([hidden])");
-      assert.ok((await page.textContent("#eb-done-text")).includes("연간 Pro · 얼리버드 50% 사전예약으로 접수했어요"));
+      assert.equal(await page.textContent("#eb-done-text"), "출시 시 가장 먼저 안내해 드릴게요. 기본 기능은 지금 바로 무료로 쓸 수 있어요");
       await shot(page, "14-earlybird-done.png");
       await page.click("#eb-done [data-close-modal]");
     });
@@ -228,7 +231,8 @@ async function main() {
       const c = Object.fromEntries(local.steps.map((s) => [s.event, s.count]));
       assert.deepEqual(c, { onboarding_start: 1, onboarding_complete: 1, magic_trial_complete: 1, paywall_view: 1, plan_select: 1, earlybird_submit: 1 });
       assert.equal(local.side.share_card_click.count, 2);
-      const server = await page.evaluate(async () => (await fetch("/api/pubg-app/funnel/summary")).json());
+      assert.equal(await page.evaluate(async () => (await fetch("/api/pubg-app/funnel/summary")).status), 401, "운영 키 없이는 막힘");
+      const server = await page.evaluate(async () => (await fetch("/api/pubg-app/funnel/summary", { headers: { "x-admin-key": "e2e-admin-key" } })).json());
       const sc = Object.fromEntries(server.summary.steps.map((s) => [s.event, s.count]));
       assert.deepEqual(sc, { onboarding_start: 1, onboarding_complete: 1, magic_trial_complete: 1, paywall_view: 1, plan_select: 1, earlybird_submit: 1 });
       assert.equal(server.summary.side.share_card_click.count, 2);
@@ -260,7 +264,10 @@ async function main() {
       assert.equal(s.steps.find((x) => x.event === "onboarding_start").count, 1, "다시 보기는 시작으로 세지 않는다");
     });
 
-    assert.deepEqual(errors, [], `콘솔 에러: ${errors.join(" | ")}`);
+    // 운영 키 없이 요약 API 를 일부러 부른 401 한 건은 시험이 의도한 것이라 뺀다
+    const realErrors = errors.filter((e) => !e.includes("status of 401 (Unauthorized)"));
+    assert.equal(errors.length - realErrors.length <= 1, true);
+    assert.deepEqual(realErrors, [], `콘솔 에러: ${realErrors.join(" | ")}`);
     await context.close();
 
     // ── 나중에(건너뛰기) → 재방문 시 자동 진입 안 함 ──

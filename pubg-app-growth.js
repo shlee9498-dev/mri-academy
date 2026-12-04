@@ -4,8 +4,8 @@
 //   이 파일을 고치면 node scripts/sync-pubg-app-bank.cjs 로 HTML 사본을 갱신한다(테스트가 일치 여부를 검사).
 //   · 온보딩: 한 화면 1질문 · 7단계 · 응답은 고정 선택지 키만 저장(자유 입력 0개 · 개인정보 0개)
 //   · 진단: 응답 조합 → 1줄 진단 · 예상 손실 딜 · 4주 예상 성장 곡선(그냥 플레이 vs 매일 3분 루틴)
-//   · 페이월: 월간 ₩3,900 · 연간 ₩29,900 · 결제 연동 전에는 얼리버드 사전예약 · MRI 포인트 신청만 받는다
-//   · 퍼널: 허용된 8개 이벤트 이름과 고정 값(plan · channel · format)만 센다. 기기 열쇠 · 닉네임 · 시각은 집계에 남기지 않는다
+//   · 페이월: 월간 ₩3,900 · 연간 ₩29,900(출시 예정가) · 결제 연동 전에는 「Pro 출시 알림 받기」 의향만 받는다(할인 약속 · 대체 결제수단 없음)
+//   · 퍼널: 허용된 8개 이벤트 이름과 고정 값(plan · format)만 센다. 기기 열쇠 · 닉네임 · 시각은 집계에 남기지 않는다
 //   모든 추정치에는 '예상'을 붙인다. 숫자는 응답에서 나온 규칙 계산이고 실제 전적이 아니다.
 // ═══════════════════════════════════════════════════════════════════════════════
 (function (root) {
@@ -182,7 +182,7 @@ const DEATH_PROFILES = Object.freeze({
   }),
   aim: Object.freeze({
     baseLeak: 90,
-    line: function (aim, leak) { return "자리는 " + aim + "급인데 초탄이 흔들려 교전마다 예상 -" + leak + "딜 흘리는 타입"; },
+    line: function (aim, leak) { return "딜은 " + aim + "급 나오는데 초탄이 흔들려 교전마다 예상 -" + leak + "딜 흘리는 타입"; },
     focus: "엄폐 끼고 첫 탄 각만 보여 주는 피킹",
     weakLabel: "초탄 · 연사 에임",
     categories: Object.freeze(["bumper", "vehicle", "window"]),
@@ -475,8 +475,8 @@ function growthShareText(diag) {
 
 // ── 6) Pro 소프트 페이월 · 얼리버드 ───────────────────────────────────────────
 const PRO_PLANS = freezeList([
-  { key: "monthly", label: "월간 Pro", price: 3900, priceText: "₩3,900", period: "/월", note: "언제든 해지" },
-  { key: "yearly", label: "연간 Pro", price: 29900, priceText: "₩29,900", period: "/년", note: "월 2,492원꼴", recommended: true },
+  { key: "monthly", label: "월간 Pro", price: 3900, priceText: "₩3,900", period: "/월", note: "출시 예정가" },
+  { key: "yearly", label: "연간 Pro", price: 29900, priceText: "₩29,900", period: "/년", note: "출시 예정가 · 월 2,492원꼴", recommended: true },
 ]);
 const PRO_PLAN_KEYS = Object.freeze(PRO_PLANS.map(function (p) { return p.key; }));
 function planByKey(key) { return PRO_PLANS.find(function (p) { return p.key === key; }) || null; }
@@ -494,20 +494,20 @@ const PRO_BENEFITS = freezeList([
   { key: "kkanbu", title: "광고 없는 깐부매칭 우선 노출", sub: "내 카드가 목록 위쪽에 먼저 떠요" },
 ]);
 
-const LEVELTEST_URL = "/apply.html";
-const EARLYBIRD_DISCOUNT_PCT = 50;
-const EARLYBIRD_CHANNELS = freezeList([
-  { key: "earlybird", label: "출시 얼리버드 50% 특가 사전예약", sub: "출시하면 첫 결제 50% 할인 · 지금은 결제 없음" },
-  { key: "points", label: "MRI 포인트(P) 우선 신청", sub: "아카데미 포인트로 먼저 쓸 수 있게 줄 세워 둘게요" },
-]);
-const EARLYBIRD_CHANNEL_KEYS = Object.freeze(EARLYBIRD_CHANNELS.map(function (c) { return c.key; }));
-
-function earlybirdPrice(planKey) {
-  const p = planByKey(planKey);
-  if (!p) return null;
-  const v = Math.round(p.price * (100 - EARLYBIRD_DISCOUNT_PCT) / 100 / 10) * 10;
-  return { plan: p.key, price: v, priceText: "₩" + formatWon(v), period: p.period };
+// 페이월 안 문구 한 줄 — 출시 전 예정가와 연간 절약률만 적는다(취소선 할인가 · 해지 약속 없음)
+function planPriceLine() {
+  return "월 " + planByKey("monthly").priceText + " · 연 " + planByKey("yearly").priceText + " (예정 · " + yearlyDiscountPct() + "% 절약)";
 }
+
+// 1:1 교정 상품은 앱 밖 오프라인 코칭이라 Pro 디지털 구독 페이월에는 두지 않는다(스토어 외부 결제 유도 방지) — 홈 코칭 카드 전용
+const LEVELTEST_URL = "/apply.html";
+
+// 결제 연동 전 Pro 선택 = 출시 알림 의향 기록뿐(대체 결제수단 · 포인트 · 선할인 약속 없음)
+const PRO_NOTIFY = Object.freeze({
+  cta: "Pro 출시 알림 받기",
+  doneTitle: "출시 알림 신청됐어요",
+  doneText: "출시 시 가장 먼저 안내해 드릴게요. 기본 기능은 지금 바로 무료로 쓸 수 있어요",
+});
 
 // ── 7) 전환 퍼널 (RPM 계산용 · 개인정보 0) ──────────────────────────────────
 const FUNNEL_EVENTS = Object.freeze([
@@ -537,10 +537,6 @@ function normalizeFunnelEvent(raw) {
     if (PRO_PLAN_KEYS.indexOf(src.plan) < 0) return null;
     out.plan = src.plan;
   }
-  if (event === "earlybird_submit") {
-    if (EARLYBIRD_CHANNEL_KEYS.indexOf(src.channel) < 0) return null;
-    out.channel = src.channel;
-  }
   if (event === "share_card_click") out.format = SHARE_FORMAT_KEYS.indexOf(src.format) >= 0 ? src.format : "square";
   return out;
 }
@@ -548,7 +544,7 @@ function normalizeFunnelEvent(raw) {
 function emptyFunnel() {
   const counts = {};
   FUNNEL_EVENTS.forEach(function (e) { counts[e] = 0; });
-  return { v: 1, counts: counts, plans: { monthly: 0, yearly: 0 }, earlybird: { monthly: 0, yearly: 0 }, channels: { earlybird: 0, points: 0 }, shares: { square: 0, story: 0 } };
+  return { v: 1, counts: counts, plans: { monthly: 0, yearly: 0 }, earlybird: { monthly: 0, yearly: 0 }, shares: { square: 0, story: 0 } };
 }
 
 const FUNNEL_COUNT_MAX = 1e9;
@@ -559,7 +555,6 @@ function normalizeFunnel(raw) {
   const src = raw && typeof raw === "object" ? raw : {};
   FUNNEL_EVENTS.forEach(function (e) { base.counts[e] = safeCount(src.counts && src.counts[e]); });
   ["plans", "earlybird"].forEach(function (g) { PRO_PLAN_KEYS.forEach(function (k) { base[g][k] = safeCount(src[g] && src[g][k]); }); });
-  EARLYBIRD_CHANNEL_KEYS.forEach(function (k) { base.channels[k] = safeCount(src.channels && src.channels[k]); });
   SHARE_FORMAT_KEYS.forEach(function (k) { base.shares[k] = safeCount(src.shares && src.shares[k]); });
   return base;
 }
@@ -571,7 +566,7 @@ function recordFunnel(state, rawEvent) {
   if (!ev) return s;
   s.counts[ev.event] = Math.min(FUNNEL_COUNT_MAX, s.counts[ev.event] + 1);
   if (ev.event === "plan_select") s.plans[ev.plan] += 1;
-  if (ev.event === "earlybird_submit") { s.earlybird[ev.plan] += 1; s.channels[ev.channel] += 1; }
+  if (ev.event === "earlybird_submit") s.earlybird[ev.plan] += 1;
   if (ev.event === "share_card_click") s.shares[ev.format] += 1;
   return s;
 }
@@ -596,11 +591,11 @@ function funnelSummary(state) {
       share_card_click: { label: FUNNEL_LABELS.share_card_click, count: c.share_card_click, perCompletePct: pct(c.share_card_click, c.onboarding_complete), square: s.shares.square, story: s.shares.story },
     },
     planMix: { monthly: s.plans.monthly, yearly: s.plans.yearly, yearlyPct: pct(s.plans.yearly, selects) },
-    earlybird: { monthly: s.earlybird.monthly, yearly: s.earlybird.yearly, channels: { earlybird: s.channels.earlybird, points: s.channels.points } },
+    earlybird: { monthly: s.earlybird.monthly, yearly: s.earlybird.yearly },
     paywallToSelectPct: pct(c.plan_select, c.paywall_view),
     intentKrw: intentKrw,
     intentRpm: start > 0 ? Math.round((intentKrw / start) * 1000) : 0,
-    note: "의향 RPM 은 사전예약을 정가로 환산한 예상치예요. 실제 결제 매출이 아니에요",
+    note: "의향 RPM 은 출시 알림 신청을 예정가로 환산한 예상치예요. 실제 결제 매출이 아니에요",
   };
 }
 
@@ -623,16 +618,16 @@ function createGrowthStore(opts) {
     },
     submitEarlybird: function (raw) {
       const src = raw && typeof raw === "object" ? raw : {};
-      const ev = normalizeFunnelEvent({ event: "earlybird_submit", plan: src.plan, channel: src.channel });
+      const ev = normalizeFunnelEvent({ event: "earlybird_submit", plan: src.plan });
       if (!ev) return { ok: false, error: "invalid_plan" };
       const key = VIEWER_KEY_RE.test(String(src.viewerKey || "")) ? String(src.viewerKey) : "";
       if (key && signed.has(key)) {
-        signed.set(key, { plan: ev.plan, channel: ev.channel });
-        return { ok: true, already: true, plan: ev.plan, channel: ev.channel };
+        signed.set(key, { plan: ev.plan });
+        return { ok: true, already: true, plan: ev.plan };
       }
-      if (key && signed.size < keyMax) signed.set(key, { plan: ev.plan, channel: ev.channel });
+      if (key && signed.size < keyMax) signed.set(key, { plan: ev.plan });
       funnel = recordFunnel(funnel, ev);
-      return { ok: true, already: false, plan: ev.plan, channel: ev.channel };
+      return { ok: true, already: false, plan: ev.plan };
     },
     // 계정·데이터 삭제 — 이 기기 열쇠로 남은 사전예약 표시를 지운다(합계 숫자는 개인을 가리키지 않아 그대로 둔다)
     forget: function (viewerKey) {
@@ -676,11 +671,9 @@ const GROWTH = {
   planByKey: planByKey,
   yearlyDiscountPct: yearlyDiscountPct,
   PRO_BENEFITS: PRO_BENEFITS,
+  planPriceLine: planPriceLine,
   LEVELTEST_URL: LEVELTEST_URL,
-  EARLYBIRD_DISCOUNT_PCT: EARLYBIRD_DISCOUNT_PCT,
-  EARLYBIRD_CHANNELS: EARLYBIRD_CHANNELS,
-  EARLYBIRD_CHANNEL_KEYS: EARLYBIRD_CHANNEL_KEYS,
-  earlybirdPrice: earlybirdPrice,
+  PRO_NOTIFY: PRO_NOTIFY,
   FUNNEL_EVENTS: FUNNEL_EVENTS,
   FUNNEL_LABELS: FUNNEL_LABELS,
   FUNNEL_MAIN: FUNNEL_MAIN,
