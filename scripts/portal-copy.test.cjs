@@ -8,7 +8,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const ROOT = path.join(__dirname, "..");
-const MODULES = ["student-portal.cjs", "trainer-portal.cjs", "booking-api.cjs", "slot-sync.cjs"];
+// games-view.cjs — 판수 내역 줄 라벨(「33판 등록」)이 #749 에서 빠져 있었다(Item #102 에서 추가)
+const MODULES = ["student-portal.cjs", "trainer-portal.cjs", "booking-api.cjs", "slot-sync.cjs", "games-view.cjs"];
 
 // 수강권 단위로 쓰인 「판」만 잡는다. 「판정 · 판단 · 판별」 같은 낱말은 단위가 아니다.
 const LEGACY_UNIT = /판수|\d\s*판(?![가-힣])|\d\s*판[이가을은에]|판(?:이|을|은|에)\s|판\s복원/;

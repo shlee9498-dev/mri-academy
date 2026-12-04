@@ -486,7 +486,10 @@ module.exports = function mountTrainerPortal(app, deps) {
         currentPack: gv.currentPack({ carry: carryMine, packs: mine.packs, used: mine.used, held: mine.held }),
       };
     });
-    return { book, rows, today };
+    // 이번 달 내 수업(Item #102 · 홈 「이번 달」 카드) — 같은 벌크 조회에서 센다(추가 읽기 없음).
+    //   범위(담당 ∪ 90일)에 이번 달 내 수업 수강생이 전부 들어 있다 — 이번 달 수업은 90일 안이다.
+    const month = gv.monthOfTrainer(sessions, liveIds, me, today.slice(0, 7));
+    return { book, rows, today, month };
   }
 
   // 트레이너별 잔여 · 묶음(오너 · 상세) — §41b 와 같은 식: 등록 · 수업 · 선차감이 있는 트레이너 + (이월이 있으면) 담당.
@@ -574,7 +577,7 @@ module.exports = function mountTrainerPortal(app, deps) {
       return sendTrainer(res, { ...head, trainers: book.coaches.map((t) => trainerChip(book, t.id)), students: [],
         nextCursor: null, counts: { active: 0, hold: 0, done: 0, unlinked: 0 } });
     }
-    const { book, rows } = await buildRows(req.staff, owner, scope);
+    const { book, rows, month } = await buildRows(req.staff, owner, scope);
     // 탭 숫자 = 검색 · 담당 트레이너를 적용하고 탭(state) · 레벨만 뺀 수(검색 중이면 그 결과의 탭별 수)
     const found = rows.filter((r) => (!pq.query || normQ(r.s.name).includes(pq.query) || normQ(r.s.pubg_name).includes(pq.query))
       && (byTrainer == null || Number(r.assigned) === byTrainer));
@@ -600,7 +603,7 @@ module.exports = function mountTrainerPortal(app, deps) {
       list.sort(owner ? byName : (a, b) => (a.s.isPrimary === b.s.isPrimary ? byName(a, b) : a.s.isPrimary ? -1 : 1));
     }
     sendTrainer(res, { ...head, trainers: book.coaches.map((t) => trainerChip(book, t.id)), students: list.map((r) => rowOut(r, owner, book)),
-      nextCursor, counts });
+      nextCursor, counts, month });
   }));
 
   // 상세 · 레벨 · 종료 · 내역이 쓰는 한 명 범위 — 트레이너 = 담당 ∪ 90일(밖 403) · 오너 = 전체(합친 명부 제외 · 없으면 404)
@@ -732,10 +735,15 @@ module.exports = function mountTrainerPortal(app, deps) {
       holds: holds.map((h) => ({ id: h.id, games_held: h.games_held, status: h.status,
         slot_start: h.trainer_slots?.slot_start, trainer_id: h.trainer_slots?.trainer_id })),
       trainerRef: (tid) => (tid == null ? { trainerKey: null, trainerName: "미배정" } : trainerRef(book.names, tid)),
+      withSource: true,
     });
     const rem = remaining == null ? out.remaining : Number(remaining);
     if (rem !== out.remaining) console.error("ledger_mismatch", s?.id, rem, out.remaining);
-    sendTrainer(res, { remaining: rem, mismatch: rem !== out.remaining, rows: out.rows });
+    // Item #102 — 줄마다 source(앱 · 봇 · 자동 완료 · 조정) · 같은 날 두 건 이상이면 sameDay(건수) · 합계 totals.
+    //   더하기만 한 키다 — 옛 앱은 모르는 키를 무시한다. 판정 · 숫자는 그대로(rows 의 games · balance 는 종전 값).
+    const rows = gv.markSameDay(out.rows);
+    sendTrainer(res, { remaining: rem, mismatch: rem !== out.remaining, rows, totals: gv.ledgerTotals(out.rows),
+      sameDayDates: [...new Set(rows.filter((r) => r.sameDay).map((r) => r.at))] });
   }));
 
   // ════════════════ PUT /students/:id/level — 레벨(계약 §9.16) ════════════════
