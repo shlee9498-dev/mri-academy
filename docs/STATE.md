@@ -51,6 +51,10 @@
 
 ## MRIacademy(수강관리) — 2026-12-04
 
+- **진행(12/4 · Item #102 앱 정리 · 개선)**: 3 PR 연동 — mri-academy `shlee9498-dev/item102-apps-cleanup-upgrade`(포인트 내역 totals · sameDay · source · GET /students month · 「n판 등록」→「nP 등록/충전」 §9.15.1) + mri-trainer-app(차감 검산 합계 · 같은 날 경고 · 출처 · 이번 달 카드 · 미연결 필터 · 연결 안내 복사 · clean 스킨) + mri-student-app(홈 화면 추가 안내 · 최근 차감 · 옛 수강권 P 라벨 · 연결 대기 DM 안내). 앱은 서버 새 키 없이도 동작.
+- **대기(12/4 · Item #102)**: 오너 — 3 PR 결과물 피드백. DDL · env 없음. 재충전 임박 기준은 12/1 오너 결정값 3P 유지(지시서 5P와 다름 · 확인 필요).
+- **다음(12/4 · Item #102)**: 차감 메모 노출(scrub 가드 계약 변경 필요) · 봇 /수업등록 같은 날 중복 서버 차단 · 미연결 수강생 자동 DM 검토.
+
 - **진행(12/4 · /pubg-app Cal AI 성장 엔진)**: Item #61 Phase 6 — 브랜치 `feat/pubg-app-calai-onboarding`. `pubg-app-growth.js`(7단계 1탭 온보딩 · 1줄 약점 진단 · 4주 예상 성장 곡선 SVG · 1:1/9:16 성장 카드 · Pro 페이월 월 ₩3,900/연 ₩29,900(예정 · 36% 절약) · 「Pro 출시 알림 받기」 · 8개 이벤트 퍼널 요약) + `/api/pubg-app/funnel·funnel/summary(운영 키 x-admin-key 전용)·earlybird`(메모리 합계 · 기기 열쇠 미노출 · 데이터 삭제 연동). 첫 방문 자동 진입 · 3초 체험 1문제 뒤 페이월(무료로 계속 사용하기 2곳) · 레드팀 반영: 1:1 레벨테스트(`/apply.html`)는 페이월 밖 홈 코칭 카드로 분리 · 포인트 결제 · 선할인 표기 제거(앱 안 「레벨테스트」 금지 린트는 홈 카드 한 곳만 예외). 무료 vs Pro 안내 가격도 월 3,900 · 연 29,900 으로 맞춤. SW v10.
 - **대기(12/4 · Item #61 Phase 6)**: 오너 — PR 머지 판단. 퍼널 · 사전예약 합계는 서버 메모리라 재배포 때 0으로 돌아간다(영속이 필요하면 `pubg_app_funnel` 류 테이블 DDL 별도 요청).
 - **다음(12/4 · Item #61 Phase 6)**: 머지 뒤 /pubg-app 첫 방문 온보딩 → 페이월 실측 · `/api/pubg-app/funnel/summary` 로 전환율 확인.
