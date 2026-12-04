@@ -586,6 +586,108 @@ function bombLiveHeadline(state) {
   return "시즌 " + state.season + " · 지금 진행 중인 경기 없음 · 대기실 " + state.lobbyCount + "명";
 }
 
+// ── 5) Phase 9: 실사 장면 위 3D 전술 SVG 오버레이 (시야각 콘 · 3D 투시 화살표 · 연막 구름 · 접지 링) ──
+const T3D_W = 960;
+const T3D_H = 540;
+const T3D_TONES = Object.freeze({
+  danger: Object.freeze({ stroke: "#FB7185", glow: "#EF4444", fill: "#EF4444" }),
+  ally: Object.freeze({ stroke: "#38BDF8", glow: "#2563EB", fill: "#38BDF8" }),
+  warn: Object.freeze({ stroke: "#FBBF24", glow: "#D97706", fill: "#F59E0B" }),
+  smoke: Object.freeze({ stroke: "#E2E8F0", glow: "#94A3B8", fill: "#F8FAFC" }),
+});
+
+function pctX(v) { return round1(Math.max(2, Math.min(98, Number(v) || 50)) * T3D_W / 100); }
+function pctY(v) { return round1(Math.max(2, Math.min(98, Number(v) || 50)) * T3D_H / 100); }
+
+function renderTacticalSceneSvg(q) {
+  const item = q && typeof q === "object" ? q : {};
+  const t = item.tactical3d && typeof item.tactical3d === "object" ? item.tactical3d : null;
+  const rawId = String(item.id || "q").replace(/[^a-zA-Z0-9_-]/g, "");
+  const uid = "t3d-" + (rawId || "q");
+  if (!t) {
+    return "<svg class=\"t3d-svg\" viewBox=\"0 0 " + T3D_W + " " + T3D_H + "\" aria-hidden=\"true\"></svg>";
+  }
+  const parts = [];
+  parts.push("<svg class=\"t3d-svg\" viewBox=\"0 0 " + T3D_W + " " + T3D_H + "\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\">");
+  parts.push("<defs>");
+  for (const toneKey of ["danger", "ally", "warn", "smoke"]) {
+    const c = T3D_TONES[toneKey];
+    parts.push("<marker id=\"" + uid + "-arr-" + toneKey + "\" viewBox=\"0 0 12 12\" refX=\"9\" refY=\"6\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\">"
+      + "<path d=\"M1 1.5 L11 6 L1 10.5 L3.4 6 Z\" fill=\"" + c.stroke + "\"/></marker>");
+  }
+  parts.push("<radialGradient id=\"" + uid + "-cone-danger\" cx=\"0%\" cy=\"50%\" r=\"100%\"><stop offset=\"0%\" stop-color=\"#EF4444\" stop-opacity=\"0.42\"/><stop offset=\"100%\" stop-color=\"#EF4444\" stop-opacity=\"0\"/></radialGradient>");
+  parts.push("<radialGradient id=\"" + uid + "-cone-ally\" cx=\"0%\" cy=\"50%\" r=\"100%\"><stop offset=\"0%\" stop-color=\"#38BDF8\" stop-opacity=\"0.38\"/><stop offset=\"100%\" stop-color=\"#38BDF8\" stop-opacity=\"0\"/></radialGradient>");
+  parts.push("<filter id=\"" + uid + "-glow\" x=\"-20%\" y=\"-20%\" width=\"140%\" height=\"140%\"><feDropShadow dx=\"0\" dy=\"4\" stdDeviation=\"4\" flood-color=\"#020617\" flood-opacity=\"0.65\"/></filter>");
+  parts.push("</defs>");
+
+  // 1) 시야각 / 사선 콘
+  if (t.cone) {
+    const cx = pctX(t.cone.fromX);
+    const cy = pctY(t.cone.fromY);
+    const ang = Number(t.cone.angle) || 0;
+    const sp = Math.max(16, Math.min(90, Number(t.cone.spread) || 44));
+    const len = 250;
+    const a1 = (ang - sp / 2) * Math.PI / 180;
+    const a2 = (ang + sp / 2) * Math.PI / 180;
+    const x1 = round1(cx + Math.cos(a1) * len);
+    const y1 = round1(cy + Math.sin(a1) * len);
+    const x2 = round1(cx + Math.cos(a2) * len);
+    const y2 = round1(cy + Math.sin(a2) * len);
+    const coneTone = t.cone.tone === "ally" ? "ally" : "danger";
+    const strokeC = T3D_TONES[coneTone].stroke;
+    parts.push("<path class=\"t3d-cone\" d=\"M" + cx + " " + cy + " L" + x1 + " " + y1 + " A" + len + " " + len + " 0 0 1 " + x2 + " " + y2 + " Z\" fill=\"url(#" + uid + "-cone-" + coneTone + ")\" stroke=\"" + strokeC + "\" stroke-opacity=\"0.42\" stroke-width=\"1.6\" stroke-dasharray=\"6 5\"/>");
+  }
+
+  // 2) 투시 곡선 화살표 + 연막 볼륨
+  const arrows = Array.isArray(t.arrows) ? t.arrows : [];
+  arrows.forEach(function (ar) {
+    const x1 = pctX(ar.x1);
+    const y1 = pctY(ar.y1);
+    const cx = pctX(ar.cx);
+    const cy = pctY(ar.cy);
+    const x2 = pctX(ar.x2);
+    const y2 = pctY(ar.y2);
+    const tk = T3D_TONES[ar.tone] ? ar.tone : "ally";
+    const tc = T3D_TONES[tk];
+    if (tk === "smoke") {
+      // 베지어 경로를 따라 연막 구름 5개를 띄운다
+      for (let i = 0; i <= 4; i++) {
+        const u = i / 4;
+        const mu = 1 - u;
+        const sx = round1(mu * mu * x1 + 2 * mu * u * cx + u * u * x2);
+        const sy = round1(mu * mu * y1 + 2 * mu * u * cy + u * u * y2);
+        parts.push("<ellipse class=\"t3d-smoke-puff\" cx=\"" + sx + "\" cy=\"" + sy + "\" rx=\"" + (34 + (i % 2) * 8) + "\" ry=\"" + (22 + (i % 2) * 4) + "\" fill=\"#F8FAFC\" fill-opacity=\"0.46\" stroke=\"#CBD5E1\" stroke-opacity=\"0.55\" stroke-width=\"1.5\"/>");
+      }
+      parts.push("<path class=\"t3d-arrow\" d=\"M" + x1 + " " + y1 + " Q" + cx + " " + cy + " " + x2 + " " + y2 + "\" fill=\"none\" stroke=\"#F8FAFC\" stroke-width=\"3\" stroke-dasharray=\"8 6\" stroke-linecap=\"round\" filter=\"url(#" + uid + "-glow)\"/>");
+    } else {
+      const dash = tk === "warn" ? " stroke-dasharray=\"10 6\"" : "";
+      parts.push("<path class=\"t3d-arrow-shadow\" d=\"M" + x1 + " " + (y1 + 6) + " Q" + cx + " " + (cy + 8) + " " + x2 + " " + (y2 + 6) + "\" fill=\"none\" stroke=\"#020617\" stroke-opacity=\"0.45\" stroke-width=\"7\" stroke-linecap=\"round\"/>");
+      parts.push("<path class=\"t3d-arrow\" d=\"M" + x1 + " " + y1 + " Q" + cx + " " + cy + " " + x2 + " " + y2 + "\" fill=\"none\" stroke=\"" + tc.stroke + "\" stroke-width=\"4.5\" stroke-linecap=\"round\"" + dash + " marker-end=\"url(#" + uid + "-arr-" + tk + ")\" filter=\"url(#" + uid + "-glow)\"/>");
+    }
+  });
+
+  // 3) 적 · 아군 접지 3D 타원 링
+  if (t.target) {
+    const tx = pctX(t.target.x);
+    const ty = pctY(t.target.y);
+    parts.push("<g class=\"t3d-ring-enemy\">"
+      + "<ellipse cx=\"" + tx + "\" cy=\"" + ty + "\" rx=\"34\" ry=\"15\" fill=\"#EF4444\" fill-opacity=\"0.22\" stroke=\"#FB7185\" stroke-width=\"2.4\"/>"
+      + "<ellipse cx=\"" + tx + "\" cy=\"" + ty + "\" rx=\"16\" ry=\"7\" fill=\"#EF4444\" fill-opacity=\"0.45\" stroke=\"#FFFFFF\" stroke-width=\"1.6\"/>"
+      + "</g>");
+  }
+  if (t.ally) {
+    const ax = pctX(t.ally.x);
+    const ay = pctY(t.ally.y);
+    parts.push("<g class=\"t3d-ring-ally\">"
+      + "<ellipse cx=\"" + ax + "\" cy=\"" + ay + "\" rx=\"28\" ry=\"12\" fill=\"#2563EB\" fill-opacity=\"0.24\" stroke=\"#38BDF8\" stroke-width=\"2.2\"/>"
+      + "<ellipse cx=\"" + ax + "\" cy=\"" + ay + "\" rx=\"12\" ry=\"5.5\" fill=\"#38BDF8\" fill-opacity=\"0.55\" stroke=\"#FFFFFF\" stroke-width=\"1.5\"/>"
+      + "</g>");
+  }
+
+  parts.push("</svg>");
+  return parts.join("");
+}
+
 const VISUALS = {
   escapeXml: escapeXml,
   seededRandom: seededRandom,
@@ -603,6 +705,7 @@ const VISUALS = {
   SCENE_KIND: SCENE_KIND,
   SCENE_LABELS: SCENE_LABELS,
   renderMinimapSvg: renderMinimapSvg,
+  renderTacticalSceneSvg: renderTacticalSceneSvg,
   minimapMeta: minimapMeta,
   gridCellLabel: gridCellLabel,
   bearingFromQuestion: bearingFromQuestion,

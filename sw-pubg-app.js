@@ -10,9 +10,11 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 "use strict";
 
-const SHELL_CACHE = "mri-pubg-app-shell-v5";
+const SHELL_CACHE = "mri-pubg-app-shell-v9";
 const SHELL_PREFIX = "mri-pubg-app-shell-";
 const SHELL_PAGE = "/pubg-app";
+const SCENE_PREFIX = "/pubg-app-scenes/";
+const OFFLINE_SCENE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"><rect width="960" height="540" fill="#0f172a"/></svg>';
 const SHELL_ASSETS = [
   SHELL_PAGE,
   "/pubg-app.webmanifest",
@@ -71,6 +73,16 @@ self.addEventListener("fetch", (event) => {
   if (SHELL_SET.has(url.pathname)) {
     event.respondWith(
       caches.match(url.pathname).then((hit) => hit || fetch(req).then((res) => { putShell(new Request(url.pathname), res); return res; }))
+    );
+    return;
+  }
+
+  // 브리핑 실사 장면 WebP: 캐시 우선 → 네트워크(받은 김에 저장) → 오프라인 미캐시 시 무오류 다크 폴백
+  if (url.pathname.startsWith(SCENE_PREFIX) && url.pathname.endsWith(".webp")) {
+    event.respondWith(
+      caches.match(url.pathname).then((hit) => hit || fetch(req)
+        .then((res) => { putShell(new Request(url.pathname), res); return res; })
+        .catch(() => new Response(OFFLINE_SCENE_SVG, { status: 200, headers: { "Content-Type": "image/svg+xml" } })))
     );
   }
 });

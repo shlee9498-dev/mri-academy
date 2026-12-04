@@ -39,6 +39,7 @@ const killraceTiers = require("./killrace-tiers.cjs");       // 공개 티어 �
 // 역할군 이벤트(18회 · 43시즌부터) — 신청 · 검증 · drand 추첨 · 지급 기록. 설계 docs/role-event-bot-design.md · DDL §85 · 시험 scripts/role-event.test.cjs
 const roleEvent = require("./role-event.cjs");
 const slashCommands = require("./slash-commands.cjs");   // 봇 슬래시 명령 목록(A 노출 · B 숨김 · C 미등록 · 12/2)
+const clanRegistryMod = require("./clan-registry.cjs");  // GmI /등록계 1인 최대 2계정(MAX 2 · Item #86 · 2026-12-04)
 // 방송용 경쟁전 현황(오너 방송 OBS 띠) — 읽기 전용 · 시험 scripts/ranked-live.test.cjs
 const rankedLive = require("./ranked-live.cjs");
 // 킬내기 주간 개인 리더보드(§1.18) — 1 ~ 10위 · 역할 묶음(1 / 2-4 / 5-10) · 순위 계산은 이 모듈 한 곳. 시험 scripts/killrace-leaderboard.test.cjs
@@ -1951,134 +1952,29 @@ if (process.env.DISCORD_TOKEN) {
     } catch (e) { console.error("total_played", e?.status || "fail"); return 0; }
   }
 
-  // ── /등록계 명의 확인 (계정 정책 v2) ──
-  // 1군(GmI) 등록계 = 본인 명의 + 계정거래·양도 이력 없는 계정만. 거래 이력 계정은 2군 소속.
+  // ── /등록계 명의 확인 & 1인 최대 2계정(MAX 2 · Item #86 · 2026-12-04 오너 확정) ──
+  // 1군(GmI) 등록계 = 본인 명의 + 계정거래·양도 이력 없는 계정만(1인 최대 2개).
   // 확인 버튼을 통과해야 등록이 진행된다(PUBG 조회도 확인 후에 — 10 RPM 낭비 방지).
   // 대기 상태는 메모리 보관: 봇 재기동 시 사라지지만 /등록계 재실행이면 되므로 DB에 남기지 않는다.
-  const REG_PENDING = new Map();                 // discord_id → { platform, ign, realName, activeHours, at }
+  const REG_PENDING = new Map();                 // discord_id → { platform, ign, realName, activeHours, isReturning, at }
   const REG_PENDING_TTL_MS = 10 * 60 * 1000;
+  const clanRegistry = clanRegistryMod.createRegistryService({
+    sbSelect, sbInsert, sbPatch, sbDelete,
+    hasPwsEligibleCol: () => Boolean(schemaOptional["clan_registry.pws_eligible"]),
+  });
 
-  // 등록 반영 핵심(SCD-2 이력 + clan_registry upsert). 즉시 등록과 전환 승인이 공유한다 —
-  // 두 벌로 두면 한쪽만 고쳐져서 어긋난다. discordName이 null이면 키를 빼서 기존값을 보존한다.
-  async function applyRegistryChange({ discordId, discordName, realName, platform, pubgName, accountId, activeHours, pwsEligible, season, historyNote }) {
-    const enc = encodeURIComponent(discordId);
-    const prev = (await sbSelect("clan_registry", `select=id,platform,pubg_name,account_id&discord_id=eq.${enc}&season=eq.${season}&limit=1`))[0];
-    const changed = !prev || prev.account_id !== accountId || prev.platform !== platform;
-    const nowIso = new Date().toISOString();
-    if (changed) {
-      try {
-        if (prev) await sbPatch("registry_history", `discord_id=eq.${enc}&season=eq.${season}&valid_to=is.null`, { valid_to: nowIso });
-        await sbInsert("registry_history", { discord_id: discordId, season, platform, pubg_name: pubgName, account_id: accountId, real_name: realName, valid_from: nowIso, note: historyNote || (prev ? "등록계 변경" : "최초등록") });
-      } catch (e) { console.error("registry_history", e?.message); }
-    }
-    const upsertRow = {
-      discord_id: discordId, real_name: realName, platform, pubg_name: pubgName, account_id: accountId,
-      season, verified_at: nowIso, updated_at: nowIso,
-      ownership_confirmed: true, confirmed_at: nowIso,   // 명의 확인(버튼/승인) 통과분만 여기 도달
-    };
-    if (discordName) upsertRow.discord_name = discordName;
-    if (activeHours) upsertRow.active_hours = activeHours;
-    // PWS 자격은 자기신고 boolean만 남긴다(생년월일 미수집). 컬럼 DDL 전이면 payload에서 제외 —
-    // 없는 컬럼을 넣으면 PGRST204로 등록 전체가 실패한다.
-    if (schemaOptional["clan_registry.pws_eligible"] && typeof pwsEligible === "boolean")
-      upsertRow.pws_eligible = pwsEligible;
-    await sbUpsert("clan_registry", upsertRow, "discord_id,season");
-    return prev;
+  function buildRegistryUnregisterRows(accounts) {
+    if (!Array.isArray(accounts) || !accounts.length) return [];
+    const btns = accounts.slice(0, 5).map((r) =>
+      new ButtonBuilder()
+        .setCustomId(`regdel:${r.id}`)
+        .setLabel(`🗑️ ${String(r.pubg_name || "").slice(0, 40)} 등록 해제`)
+        .setStyle(ButtonStyle.Danger)
+    );
+    return [new ActionRowBuilder().addComponents(...btns)];
   }
 
-  // ── 전환 승인 게이트 접수 (관제탑 설계 승인 2026-08-21 · §20 DDL 실행 후 활성) ──
-  // true = 게이트가 처리함(즉시 교체 금지). false = §20 테이블 미실행 degrade(종전 즉시 교체).
-  async function queueRegistryTransfer(itx, p) {
-    // 전환 신청 마감(관제탑 8/25 A안 승인): 다음 시즌 시작 1주일 전까지 접수(마감일 당일 포함).
-    // GMI_NEXT_SEASON_START 미설정·형식 오류면 검사 생략(fail-open) — 마감은 승인 게이트의
-    // 보조 규칙이지 대체가 아니다. 테이블 유무와 무관하게 적용되므로 §20 조회보다 앞에 둔다.
-    const seasonStart = (process.env.GMI_NEXT_SEASON_START || "").trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(seasonStart)) {
-      const cutoff = new Date(Date.parse(seasonStart + "T00:00:00Z") - 7 * 86400000).toISOString().slice(0, 10);
-      if (kstToday() > cutoff) {
-        await itx.editReply(`⏳ 이번 시즌 전환 신청은 **마감**됐어(마감 ${cutoff} · 다음 시즌 시작 ${seasonStart}의 1주일 전).\n다음 시즌 등록 기간에 신규 등록으로 진행해줘.`);
-        return true;   // 접수하지 않되 게이트는 처리됨 — 즉시 교체로 떨어지면 마감이 무의미해진다
-      }
-    }
-    const enc = encodeURIComponent(itx.user.id);
-    let rows;
-    try {
-      // 쿨다운 판정(관제탑 8/22: 시즌당 1회 — 승인·반려·만료 무관 신청 행 수로 센다)을 위해
-      // pending만이 아니라 이 시즌 전체 이력을 읽는다.
-      // ⚠️ select 목록에 없는 컬럼이 섞이면 PostgREST 42703(400)으로 이 조회 전체가 죽고
-      // catch가 「테이블 미실행」으로 오판해 게이트가 영영 안 켜진다 — 8/25 실사고:
-      // 만료 제거(#263)에서 expires_at을 여기서만 빼먹어 §20 실행 후에도 즉시 교체로 degrade했다.
-      rows = await sbSelect("registry_transfer_requests",
-        `select=id,status,to_pubg_name&discord_id=eq.${enc}&season=eq.${p.season}`);
-    } catch (e) {
-      // §20 미실행 — 게이트 없이 종전 동작으로 떨어진다. 조용히 넘기면 게이트가 안 켜진 걸
-      // 영영 모르므로 하루 1회 오너에게 알린다(dualwrite_enr_column과 같은 처리).
-      await warnOnce("regxfer_table", "missing",
-        "⚠️ registry_transfer_requests 미실행 — 등록계 전환이 승인 게이트 없이 즉시 교체되고 있다(§20 DDL 실행 필요)");
-      return false;
-    }
-    // 자동 만료 없음(관제탑 8/25 — #260 설계 정본 채택): 오너 승인 지연이 신청자 불이익이
-    // 되면 안 된다. pending은 지워지지 않고 매일 오너 알림(runRegxferPendingAlert)에 노출된다.
-    const active = rows.filter((r) => r.status === "pending");
-    if (active.length) {
-      await itx.editReply({
-        content: `⏳ 이미 전환 승인 대기 중이야 — 신청 계정: **${active[0].to_pubg_name}**\n`
-          + `승인 전까지는 기존 등록계(**${p.prev.pubg_name}**)가 그대로 유효해. 결과는 DM으로 알려줄게.`,
-        components: [],
-      });
-      return true;
-    }
-    const tier = p.prev.platform === p.platform ? "T1" : "T2";   // 계정 교체 / 플랫폼 교차
-    // 쿨다운(관제탑 8/22): 시즌당 1회. 승인·반려·만료 무관하게 "신청했던 행 수"로 센다.
-    // 봇이 차단하지 않는다 — 접수는 하되 초과 사실을 신청자·오너 양쪽에 표시하고
-    // 오너 재량 판단(승인/반려 버튼)을 경유시킨다.
-    const priorCount = rows.length - active.length;   // 이번 시즌의 기결(승인·반려) 신청 수
-    const overCooldown = priorCount >= 1;
-    let req;
-    try {
-      req = await sbInsert("registry_transfer_requests", {
-        discord_id: itx.user.id, season: p.season, tier,
-        from_platform: p.prev.platform, from_pubg_name: p.prev.pubg_name, from_account_id: p.prev.account_id,
-        to_platform: p.platform, to_pubg_name: p.pubgName, to_account_id: p.accountId,
-        real_name: p.realName, active_hours: p.activeHours,
-        pws_eligible: typeof p.pwsEligible === "boolean" ? p.pwsEligible : null,
-      });
-    } catch (e) {
-      // INSERT 실패를 즉시 교체로 흘리면 게이트 우회가 된다 — 교체하지 않고 재시도 안내.
-      console.error("regxfer_insert", e?.message);
-      await itx.editReply({ content: "전환 신청 저장에 실패했어. 잠시 후 `/등록계`를 다시 실행해줘.", components: [] });
-      return true;
-    }
-    if (process.env.MRI_OWNER_ID) {
-      try {
-        const owner = await client.users.fetch(process.env.MRI_OWNER_ID);
-        const row = new ActionRowBuilder().addComponents(
-          new ButtonBuilder().setCustomId(`regxfer_ok:${req.id}`).setLabel("✅ 전환 승인").setStyle(ButtonStyle.Success),
-          new ButtonBuilder().setCustomId(`regxfer_no:${req.id}`).setLabel("❌ 반려").setStyle(ButtonStyle.Danger),
-        );
-        await owner.send({
-          content: `🔁 **등록계 전환 신청 #${req.id}** (${tier}${tier === "T2" ? " · 플랫폼 교차" : ""})\n`
-            + `· 신청자: <@${itx.user.id}>\n`
-            + `· 기존: ${p.prev.pubg_name} (${p.prev.platform})\n`
-            + `· 신규: **${p.pubgName}** (${p.platform}) · ${p.season}시즌 최고 ${p.tierText}`
-            + (overCooldown ? `\n⚠️ **시즌당 1회 제한 초과** — 이번 시즌 ${priorCount + 1}회째 신청. 재량 판단 대상.` : ""),
-          components: [row],
-        });
-      } catch (e) { console.error("regxfer_dm", e?.message); }   // DM 실패해도 접수 유지 — /등록계현황 대기 섹션이 백업
-    }
-    await itx.editReply({
-      content: `⏳ **전환 승인 대기 접수** (#${req.id}${tier === "T2" ? " · 플랫폼 교차" : ""})\n`
-        + (overCooldown ? `⚠️ 전환은 **시즌당 1회**가 원칙이야 — 이번 신청은 운영진 재량 심사로 넘어가.\n` : "")
-        + `· 기존: ${p.prev.pubg_name} → 신규: **${p.pubgName}**\n\n`
-        + `계정이 바뀌는 전환은 운영진 승인 후 반영돼.\n`
-        + `**승인 전까지는 기존 등록계(${p.prev.pubg_name})가 그대로 유효해.**\n`
-        + `처리 결과는 DM으로 알려줄게 — 처리 전까지 신청은 계속 유효해.`,
-      components: [],
-    });
-    return true;
-  }
-
-  // ── 전환 승인·반려 버튼 (오너 DM) — payreq 패턴: 처리 전 DB 재확인(중복 클릭 방어) ──
+  // ── 레거시 전환 승인·반려 버튼 (오너 DM) — 기존 pending 건 처리 하위호환 유지 ──
   client.on("interactionCreate", async (itx) => {
     if (!itx.isButton()) return;
     const m = itx.customId.match(/^regxfer_(ok|no):(\d+)$/);
@@ -2093,20 +1989,26 @@ if (process.env.DISCORD_TOKEN) {
     if (q.status !== "pending")
       return itx.update({ content: `#${reqId}은 이미 처리됐어(${q.status}).`, components: [] });
     const nowIso = new Date().toISOString();
-    // 자동 만료 없음(관제탑 8/25) — pending은 처리 전까지 유효하다. 버튼은 언제 눌러도 반영된다.
     const approve = m[1] === "ok";
     if (approve) {
-      // 승인 = 이 시점에 SCD-2 전이 + upsert(③). 신청 스냅샷 값으로 반영한다.
       let discordName = null;
       try { const u = await client.users.fetch(q.discord_id); discordName = u.globalName || u.username; } catch (_) {}
       try {
-        await applyRegistryChange({
+        const curRows = await clanRegistry.listUserAccounts(q.discord_id, q.season);
+        const fromRow = clanRegistryMod.findMatchingAccount(curRows, {
+          pubgName: q.from_pubg_name, accountId: q.from_account_id, platform: q.from_platform,
+        });
+        const applied = await clanRegistry.registerAccount({
           discordId: q.discord_id, discordName, realName: q.real_name,
           platform: q.to_platform, pubgName: q.to_pubg_name, accountId: q.to_account_id,
           activeHours: q.active_hours,
           pwsEligible: typeof q.pws_eligible === "boolean" ? q.pws_eligible : undefined,
           season: q.season, historyNote: "전환승인",
+          replaceRowId: fromRow ? fromRow.id : undefined,
         });
+        if (!applied.ok) {
+          return itx.reply({ content: `#${reqId} 반영 불가 — ${applied.message}`, ephemeral: true });
+        }
       } catch (e) {
         console.error("regxfer_apply", e?.message);
         return itx.reply({ content: `#${reqId} 반영 실패 — 버튼을 다시 눌러줘. (${e?.message || "오류"})`, ephemeral: true });
@@ -2130,7 +2032,7 @@ if (process.env.DISCORD_TOKEN) {
     } catch (e) { console.error("regxfer_notify", e?.message); }
   });
 
-  // 기존 등록 로직(PUBG 실존확인 → SCD-2 이력 → clan_registry upsert). 확인 버튼에서 호출.
+  // 등록 실행 로직(PUBG 실존확인 → 최대 2계정 판정 → SCD-2 이력 + clan_registry 반영). 확인 버튼에서 호출.
   async function runRegistryRegister(itx, p) {
     const { platform, ign, realName, activeHours, pwsEligible, isReturning } = p;
     const season = PUBG_CUR_SEASON_NUM;   // 스냅샷 파이프라인과 공유하는 단일 시즌 상수
@@ -2141,7 +2043,10 @@ if (process.env.DISCORD_TOKEN) {
       catch (e) {
         if (e?.status === 404) {
           const tried = nameVariants(ign).slice(0, 8).join(", ");
-          return itx.editReply(`❌ "${ign}" 닉을 찾을 수 없어요(${platform}). dak.gg에서 정확한 닉 확인 후 다시 입력해줘.\n시도한 변형: ${tried}`);
+          return itx.editReply({
+            content: `❌ "${ign}" 닉을 찾을 수 없어요(${platform}). dak.gg에서 정확한 닉 확인 후 다시 입력해 주세요.\n시도한 변형: ${tried}`,
+            components: [],
+          });
         }
         throw e;
       }
@@ -2151,93 +2056,168 @@ if (process.env.DISCORD_TOKEN) {
       let tierText = "랭크 기록 없음";
       try { const snap = await pubgRankedByAccount(platform, accountId); if (snap.hasRanked) tierText = `${snap.tierLabel}${snap.bestRP ? " · " + snap.bestRP + "RP" : ""}`; }
       catch (_) { /* 랭크 조회 실패는 무시 — 등록 자체는 진행 */ }
-      // 3) 기존 등록(디코ID×시즌) 조회 → 변경 감지
-      const prev = (await sbSelect("clan_registry", `select=id,platform,pubg_name,account_id&discord_id=eq.${encodeURIComponent(itx.user.id)}&season=eq.${season}&limit=1`))[0];
-      // ── 전환 승인 게이트 (관제탑 설계 승인 8/21 · ①효력 ②7일 마감 ③SCD-2는 승인 시점) ──
-      // T0(같은 계정 — 닉·실명·시간대만 변경)는 즉시 반영. 계정이 바뀌는 재등록(T1 동일
-      // 플랫폼 / T2 플랫폼 교차)은 즉시 교체하지 않고 오너 승인 대기로 돌린다. 승인 전까지
-      // 기존 등록계가 유효하며(①) clan_registry·registry_history는 여기서 건드리지 않는다(③).
-      // 쿨다운(시즌 N회·최소 경과 D일)은 판정 미도착 — 미구현(settlement-corrections 대기).
-      if (prev && prev.account_id !== accountId) {
-        const queued = await queueRegistryTransfer(itx, {
-          prev, season, platform, pubgName: resolvedName, accountId,
-          realName, activeHours, pwsEligible, tierText,
-        });
-        if (queued) return;   // 대기 접수(또는 기존 대기 안내) — 즉시 교체하지 않는다
-        // false = §20 테이블 미실행 degrade: 종전 즉시 교체로 진행(DDL 실행 전 회귀 방지)
-      }
-      // 4)~5) SCD-2 이력 + upsert — 승인 경로와 공유하는 applyRegistryChange로 반영
-      await applyRegistryChange({
+      // 3) 1인 최대 2계정 판정 + DB 반영 (동일 닉/계정이면 갱신 · 1계정 보유 시 2번째 추가 · 2계정 초과 시 차단)
+      const result = await clanRegistry.registerAccount({
         discordId: itx.user.id,
         discordName: itx.user.globalName || itx.user.username,
         realName, platform, pubgName: resolvedName, accountId, activeHours, pwsEligible, season,
       });
-      // 6) 응답 카드 + 명의 규칙 고정 안내
+      if (!result.ok && result.reason === "max_accounts_exceeded") {
+        return itx.editReply({
+          content: clanRegistryMod.buildMaxReachedMessage(result.existing, result.maxAccounts),
+          components: buildRegistryUnregisterRows(result.existing),
+        });
+      }
+      // 4) 응답 카드 + 등록 목록 + 정책 안내
       await itx.editReply({
-        content:
-          `✅ 등록계 등록 완료 (시즌 ${season})\n`
-          + `· 닉: **${resolvedName}**\n· 플랫폼: ${platform === "kakao" ? "카카오" : "스팀"}\n· ${PUBG_CUR_SEASON_NUM}시즌 최고: ${tierText}\n`
-          + (activeHours ? `· 주 접속: ${activeHours}\n` : "")
-          + `· 명의 확인: ✅ 본인 명의·가족 명의 아님·거래 이력 없음\n`
-          + (typeof pwsEligible === "boolean"
-              ? `· PWS 출전 자격: ${pwsEligible ? "✅ 만 15세 이상" : "❌ 만 15세 미만(클랜 활동은 그대로)"}\n`
-              : "")
-          + (prev ? "\n♻️ 기존 등록계에서 변경됨(이력 보존).\n" : "")
-          + `\n📌 등록계는 본계정 1개. 부계정은 인게임 클랜 **Gmriacademy** 가입으로 관리합니다.`
-          + `\n📌 본인 명의(본인 인증) 계정만 등록 가능. 가족 명의는 실사용자가 본인이어도 불가 — 등록계는 PWS 출전 자격 확인을 겸하며, 대회 규정상 타인 명의 계정은 인정되지 않습니다(계정 공유 실격 판례 있음).`
-          + (isReturning ? `\n📌 ${season + 1}시즌부터 본인 명의 필수입니다. 지금 가족 명의로 등록돼 있다면 ${season + 1}시즌 유지 심사 전에 본인 명의로 전환해 주세요.` : ""),
+        content: clanRegistryMod.buildRegisterSuccessMessage({
+          action: result.action,
+          isSecondAccount: result.isSecondAccount,
+          season,
+          resolvedName,
+          platform,
+          tierText,
+          activeHours,
+          pwsEligible,
+          isReturning,
+          accounts: result.accounts,
+          maxAccounts: result.maxAccounts,
+        }),
         components: [],
       });
     } catch (e) {
+      if (e?.code === "LEGACY_UNIQUE_CONSTRAINT") {
+        await warnOnce(
+          "clan_registry_max2_ddl",
+          "legacy_unique",
+          "⚠️ clan_registry에 구 unique(discord_id, season) 제약이 남아 2번째 등록계 추가가 실패했습니다. supabase_admin_panel.sql §118 DDL을 실행해 주세요."
+        );
+      }
       console.error("registry_register_failed", e?.message);   // 서버 로그는 상세 유지
       await itx.editReply({ content: registryUserError(e), components: [] });
     }
   }
 
-  // ── /등록계 : 입력 접수 → 명의 확인 버튼 제시 (등록은 확인 후) ──
+  // ── /등록계 : 조회 · 해제 · 입력 접수 → 명의 확인 버튼 제시 (1인 최대 2계정) ──
   client.on("interactionCreate", async (itx) => {
     if (!itx.isChatInputCommand() || itx.commandName !== "등록계") return;
+    if (!process.env.SUPABASE_URL) return itx.reply({ content: "DB 연동 준비 전이에요. 운영진에게 문의해 주세요.", ephemeral: true });
+
     const platform = itx.options.getString("플랫폼");
     const ign = (itx.options.getString("인게임닉") || "").trim();
     const realName = (itx.options.getString("실명") || "").trim()
       || itx.member?.nickname || itx.user.globalName || itx.user.username || null;
     const activeHours = itx.options.getString("시간대") || null;   // 주 접속 시간대(선택 · 팀 매칭용)
-    if (!ign) return itx.reply({ content: "인게임 닉을 입력해줘.", ephemeral: true });
-    if (!process.env.SUPABASE_URL) return itx.reply({ content: "DB 연동 준비 전이야. 운영진에게 문의해줘.", ephemeral: true });
+    const actionOption = itx.options.getString("작업");
+    const action = clanRegistryMod.resolveCommandAction({ actionOption, ign });
+    const season = PUBG_CUR_SEASON_NUM;
 
     await itx.deferReply({ ephemeral: true });
-    // 이전 시즌 등록 이력 = 유예 대상(기존 등록자). 재등록·갱신은 통과시키되
-    // "다음 시즌부터 본인 명의 필수"를 고지한다(번호는 아래 nextSeason 파생 — 주석에도
-    // 시즌 번호를 박지 않는다, 관제탑 8/25 시즌 정정). 재등록을 막으면 등급 유지 경로가 끊겨
-    // 유예가 공문이 된다. 조회 실패 시 신규로 취급(고지가 빠질 뿐 등록은 정상).
-    const nextSeason = PUBG_CUR_SEASON_NUM + 1;   // 고지 문구를 시즌 상수에서 파생 — 하드코딩하면 상수와 어긋난다
-    let isReturning = false;
-    try {
-      const prior = await sbSelect("clan_registry",
-        `select=season&discord_id=eq.${encodeURIComponent(itx.user.id)}&season=lt.${PUBG_CUR_SEASON_NUM}&limit=1`);
-      isReturning = prior.length > 0;
-    } catch (e) { console.error("registry_prior_lookup", e?.message); }
 
-    REG_PENDING.set(itx.user.id, { platform, ign, realName, activeHours, isReturning, at: Date.now() });
-    const row = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId("regown_ok").setLabel("확인 · 만 15세 이상").setStyle(ButtonStyle.Success),
-      new ButtonBuilder().setCustomId("regown_u15").setLabel("확인 · 만 15세 미만").setStyle(ButtonStyle.Primary),
-      new ButtonBuilder().setCustomId("regown_no").setLabel("해당 없음").setStyle(ButtonStyle.Secondary),
-    );
-    await itx.editReply({
-      content:
-        `📝 등록 전 확인 (${platform === "kakao" ? "카카오" : "스팀"} · **${ign}**)\n\n`
-        + `> **이 계정은 내가 직접 본인 인증한 본인 명의 계정이며, 가족 명의가 아니고, 계정거래·양도 이력이 없습니다.**\n\n`
-        + `등록계는 **본계정 1개**만 등록돼. 이미 등록한 계정이 있으면 이 계정으로 **교체**돼(이력은 보존).\n`
-        + `부계정은 인게임 클랜 **Gmriacademy** 가입으로 관리해줘.\n\n`
-        + `나이는 **저장하지 않아** — PWS 출전 자격 확인용으로 버튼만 나뉘어 있어.\n`
-        + `만 15세 미만이어도 **등록은 되고 클랜 활동도 그대로**야. 대회 자격만 분리돼.\n\n`
-        + (isReturning
-            ? `⚠️ **${PUBG_CUR_SEASON_NUM}시즌은 기존 등록자의 갱신을 허용해.** 다만 **${nextSeason}시즌부터는 본인 명의만** 가능해 — 지금 가족 명의라면 ${nextSeason}시즌 유지 심사 전에 전환해줘.\n\n`
-            : "")
-        + `위 문장이 사실이면 나이에 맞는 [확인]을, 아니면 [해당 없음]을 눌러줘.`,
-      components: [row],
-    });
+    try {
+      // 1) 내 등록계 조회 (/등록계 옵션 없이 실행 또는 작업:list)
+      if (action === "list") {
+        const existing = await clanRegistry.listUserAccounts(itx.user.id, season);
+        return itx.editReply({
+          content: clanRegistryMod.buildMyAccountsMessage(existing, season),
+          components: buildRegistryUnregisterRows(existing),
+        });
+      }
+
+      // 2) 등록 해제 (/등록계 작업:unregister [인게임닉])
+      if (action === "unregister") {
+        if (!ign) {
+          const existing = await clanRegistry.listUserAccounts(itx.user.id, season);
+          if (!existing.length) {
+            return itx.editReply({ content: `📋 현재 등록된 계정이 없어요. (시즌 ${season})`, components: [] });
+          }
+          return itx.editReply({
+            content: `🗑️ 해제할 등록계를 선택해 주세요. (시즌 ${season} · ${existing.length}/${clanRegistryMod.MAX_CLAN_REGISTRY_PER_USER}개)\n${clanRegistryMod.formatAccountList(existing)}`,
+            components: buildRegistryUnregisterRows(existing),
+          });
+        }
+        const res = await clanRegistry.unregisterAccount({ discordId: itx.user.id, season, pubgName: ign });
+        if (!res.ok) {
+          return itx.editReply({
+            content: `❌ 등록된 계정에서 **"${ign}"**을(를) 찾지 못했어요.\n\n📋 현재 등록된 계정 (${res.totalCount}/${res.maxAccounts}개)\n${clanRegistryMod.formatAccountList(res.existing)}`,
+            components: buildRegistryUnregisterRows(res.existing),
+          });
+        }
+        return itx.editReply({
+          content: `🗑️ 등록계 해제 완료 — **${res.removed.pubg_name}** (${clanRegistryMod.platformLabel(res.removed.platform)})\n\n📋 남은 등록계 (${res.totalCount}/${res.maxAccounts}개)\n${clanRegistryMod.formatAccountList(res.remaining)}\n\n새 계정을 등록하려면 \`/등록계\`를 다시 실행해 주세요.`,
+          components: buildRegistryUnregisterRows(res.remaining),
+        });
+      }
+
+      // 3) 등록 / 갱신
+      if (!ign) {
+        return itx.editReply({ content: "등록할 인게임 닉네임을 입력해 주세요. 내 등록계 확인은 옵션 없이 `/등록계`를 실행하면 됩니다.", components: [] });
+      }
+      if (!platform) {
+        return itx.editReply({ content: "등록할 플랫폼(스팀 또는 카카오)을 선택해 주세요.", components: [] });
+      }
+
+      const existing = await clanRegistry.listUserAccounts(itx.user.id, season);
+      const preDecision = clanRegistryMod.decideRegistryAction(existing, { platform, pubgName: ign, accountId: null });
+      if (preDecision.action === "block") {
+        return itx.editReply({
+          content: clanRegistryMod.buildMaxReachedMessage(existing, preDecision.maxAccounts),
+          components: buildRegistryUnregisterRows(existing),
+        });
+      }
+
+      // 이전 시즌 등록 이력 = 유예 대상(기존 등록자) 고지 여부
+      let isReturning = false;
+      try {
+        const prior = await sbSelect("clan_registry",
+          `select=season&discord_id=eq.${encodeURIComponent(itx.user.id)}&season=lt.${season}&limit=1`);
+        isReturning = prior.length > 0;
+      } catch (e) { console.error("registry_prior_lookup", e?.message); }
+
+      REG_PENDING.set(itx.user.id, { platform, ign, realName, activeHours, isReturning, at: Date.now() });
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("regown_ok").setLabel("확인 · 만 15세 이상").setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId("regown_u15").setLabel("확인 · 만 15세 미만").setStyle(ButtonStyle.Primary),
+        new ButtonBuilder().setCustomId("regown_no").setLabel("해당 없음").setStyle(ButtonStyle.Secondary),
+      );
+      await itx.editReply({
+        content: clanRegistryMod.buildConfirmPrompt({ platform, ign, existing, season, isReturning }),
+        components: [row],
+      });
+    } catch (e) {
+      console.error("registry_cmd_failed", e?.message);
+      await itx.editReply({ content: registryUserError(e), components: [] });
+    }
+  });
+
+  // ── /등록계 등록 해제 버튼 처리 (본인 소유 행만 해제) ──
+  client.on("interactionCreate", async (itx) => {
+    if (!itx.isButton()) return;
+    const m = itx.customId.match(/^regdel:(\d+)$/);
+    if (!m) return;
+    if (!process.env.SUPABASE_URL) return itx.reply({ content: "DB 연동 준비 전이에요. 운영진에게 문의해 주세요.", ephemeral: true });
+    await itx.deferUpdate();
+    const rowId = Number(m[1]);
+    try {
+      const res = await clanRegistry.unregisterAccount({
+        discordId: itx.user.id,
+        season: PUBG_CUR_SEASON_NUM,
+        rowId,
+      });
+      if (!res.ok) {
+        return itx.editReply({
+          content: `이미 해제된 계정이거나 찾을 수 없어요.\n\n📋 현재 등록된 계정 (${res.totalCount}/${res.maxAccounts}개)\n${clanRegistryMod.formatAccountList(res.existing)}`,
+          components: buildRegistryUnregisterRows(res.existing),
+        });
+      }
+      return itx.editReply({
+        content: `🗑️ 등록계 해제 완료 — **${res.removed.pubg_name}** (${clanRegistryMod.platformLabel(res.removed.platform)})\n\n📋 남은 등록계 (${res.totalCount}/${res.maxAccounts}개)\n${clanRegistryMod.formatAccountList(res.remaining)}\n\n새 계정을 등록하려면 \`/등록계\`를 다시 실행해 주세요.`,
+        components: buildRegistryUnregisterRows(res.remaining),
+      });
+    } catch (e) {
+      console.error("registry_unregister_btn_failed", e?.message);
+      await itx.editReply({ content: registryUserError(e), components: [] });
+    }
   });
 
   // ── /등록계 명의 확인 버튼 처리 ──
@@ -2246,7 +2226,7 @@ if (process.env.DISCORD_TOKEN) {
     const pending = REG_PENDING.get(itx.user.id);
     if (!pending || Date.now() - pending.at > REG_PENDING_TTL_MS) {
       REG_PENDING.delete(itx.user.id);
-      return itx.update({ content: "확인 시간이 지났어. `/등록계`를 다시 실행해줘.", components: [] });
+      return itx.update({ content: "확인 시간이 지났어요. `/등록계`를 다시 실행해 주세요.", components: [] });
     }
     REG_PENDING.delete(itx.user.id);
 
@@ -2255,13 +2235,13 @@ if (process.env.DISCORD_TOKEN) {
       // 신규에게만 2군 안내를 준다(1군 기준 미충족).
       return itx.update({
         content: pending.isReturning
-          ? `알겠어. **${PUBG_CUR_SEASON_NUM}시즌 기존 등록은 그대로 유지**돼 — 이번 갱신만 진행되지 않아.\n`
-            + `다만 **${PUBG_CUR_SEASON_NUM + 1}시즌부터는 본인 명의(본인 인증) 계정만** 등록할 수 있어.\n`
-            + `가족 명의로 등록돼 있다면 ${PUBG_CUR_SEASON_NUM + 1}시즌 유지 심사 전에 본인 명의로 전환해줘.\n\n`
-            + "전환·소명은 운영진에게 문의해줘."
-          : "1군 등록계는 **본인 명의(본인 인증)·가족 명의 아님·거래 이력 없음**을 모두 충족해야 해.\n"
-            + "거래 이력이 있는 계정은 GmI **2군** 소속으로 활동하실 수 있습니다.\n\n"
-            + "2군 등록은 운영진에게 문의해줘.",
+          ? `알겠어요. **${PUBG_CUR_SEASON_NUM}시즌 기존 등록은 그대로 유지**돼요 — 이번 갱신만 진행되지 않아요.\n`
+            + `다만 **${PUBG_CUR_SEASON_NUM + 1}시즌부터는 본인 명의(본인 인증) 계정만** 등록할 수 있어요.\n`
+            + `가족 명의로 등록돼 있다면 ${PUBG_CUR_SEASON_NUM + 1}시즌 유지 심사 전에 본인 명의로 전환해 주세요.\n\n`
+            + "전환·소명은 운영진에게 문의해 주세요."
+          : "1군 등록계는 **본인 명의(본인 인증)·가족 명의 아님·거래 이력 없음**을 모두 충족해야 해요.\n"
+            + "거래 이력이 있는 계정은 GmI **2군** 소속으로 활동하실 수 있어요.\n\n"
+            + "2군 등록은 운영진에게 문의해 주세요.",
         components: [],
       });
     }
@@ -4160,23 +4140,20 @@ if (process.env.DISCORD_TOKEN) {
     const season = itx.options.getInteger("시즌") || PUBG_CUR_SEASON_NUM;
     try {
       const rows = await sbSelect("clan_registry", `select=discord_id,pubg_name,account_id,active_hours,ownership_confirmed&season=eq.${season}`);
-      const regByDiscord = new Set(rows.map((r) => r.discord_id));
+      const summary = clanRegistryMod.summarizeSeasonStatus(rows);
+      const regByDiscord = summary.discordIds;
       // 명의 확인(계정 정책 v2) — 확인 단계 도입 전 등록분은 미확인으로 남는다
-      const unconfirmed = rows.filter((r) => !r.ownership_confirmed);
+      const unconfirmed = summary.unconfirmed;
       const confirmLine = unconfirmed.length
-        ? `🔒 명의 미확인 **${unconfirmed.length}건** / ${rows.length}건`
+        ? `🔒 명의 미확인 **${unconfirmed.length}건** / ${summary.totalAccounts}계정`
           + "\n" + unconfirmed.slice(0, 20).map((r) => `· ${r.pubg_name}`).join("\n")
           + (unconfirmed.length > 20 ? `\n· 외 ${unconfirmed.length - 20}건` : "")
-        : `🔒 명의 확인 완료 ${rows.length}건 (미확인 0)`;
-      // 시간대 분포 (팀 매칭 편성용)
+        : `🔒 명의 확인 완료 ${summary.totalAccounts}계정 (미확인 0)`;
+      // 시간대 분포 (팀 매칭 편성용 · 1인 중복 집계 방지)
       const hourOrder = ["밤", "저녁", "새벽", "낮", "유동적"];
-      const hourCnt = {}; let hourBlank = 0;
-      rows.forEach((r) => { if (r.active_hours) hourCnt[r.active_hours] = (hourCnt[r.active_hours] || 0) + 1; else hourBlank++; });
-      const hourLine = "🕒 시간대: " + (hourOrder.filter((h) => hourCnt[h]).map((h) => `${h} ${hourCnt[h]}`).join(" · ") || "입력 없음") + (hourBlank ? ` · 미입력 ${hourBlank}` : "");
-      // 중복 account_id (타인 명의·계정공유 의심)
-      const byAcc = {};
-      rows.forEach((r) => { if (r.account_id) (byAcc[r.account_id] = byAcc[r.account_id] || []).push(r.pubg_name); });
-      const dupAcc = Object.entries(byAcc).filter(([, v]) => v.length > 1);
+      const hourLine = "🕒 시간대: " + (hourOrder.filter((h) => summary.hourCnt[h]).map((h) => `${h} ${summary.hourCnt[h]}`).join(" · ") || "입력 없음") + (summary.hourBlank ? ` · 미입력 ${summary.hourBlank}` : "");
+      // 중복 account_id (서로 다른 discord_id 간 공유 의심)
+      const dupAcc = summary.dupAcc;
       // 역할 G/M/I 보유자 대비 미등록자 (best-effort — GUILD_MEMBERS intent 필요)
       let unregLine = "역할 대비 미등록자: 조회 생략(LESSON_GUILD_ID/DISCORD_ROLE_* env 미설정)";
       const gid = process.env.LESSON_GUILD_ID;
@@ -4203,7 +4180,7 @@ if (process.env.DISCORD_TOKEN) {
           pendLine = `\n\n⏳ 전환 승인 대기 **${pend.length}건** — 오너 DM 버튼으로 처리\n`
             + pend.map((r) => `· #${r.id} ${r.from_pubg_name} → ${r.to_pubg_name} (${r.tier}, ${String(r.requested_at).slice(0, 10)} 신청)`).join("\n");
       } catch (_) {}
-      await itx.editReply(`📋 등록계 현황 (시즌 ${season})\n등록 ${rows.length}건\n${hourLine}\n${confirmLine}\n\n${unregLine}\n\n${dupLine}${pendLine}`);
+      await itx.editReply(`📋 등록계 현황 (시즌 ${season})\n등록 ${summary.uniqueMembers}명 · ${summary.totalAccounts}계정 (2계정 보유 ${summary.multiAccountMembers}명)\n${hourLine}\n${confirmLine}\n\n${unregLine}\n\n${dupLine}${pendLine}`);
     } catch (e) {
       console.error("registry_status_failed", e?.message);
       await itx.editReply("현황 조회 중 오류가 났어.");
@@ -9003,6 +8980,8 @@ require("./clan-verify.cjs").mountClanVerify(app, {
     res.setHeader("Cache-Control", "no-cache");
     res.type("application/javascript").send(pubgAppSw);
   });
+  // Phase 9 실사 배그 장면 정적 서빙(/pubg-app-scenes/*.webp · Cache-Control 포함 · 메모리 화이트리스트)
+  require("./pubg-app.cjs").mountPubgAppScenes(app, { limit });
 }
 
 // ── 트레이너 앱 「수업 기록하기(예약 없이)」·「판수 조정 요청」(계약 §9.9 · §9.10 · 오너 최우선 2026-09-30) ──
@@ -9187,16 +9166,18 @@ async function ownerDM(msg) {
 // 단일 문구("오류가 났어")면 사용자가 재시도할지 운영진을 부를지 판단할 수 없다.
 // 카테고리만 알려주고 상세는 서버 로그에만 남긴다(민감정보 노출 방지).
 function registryUserError(e) {
+  if (e?.code === "LEGACY_UNIQUE_CONSTRAINT")
+    return "⏳ 2계정 지원 DB 마이그레이션 적용 대기 중이에요. 잠시 후 다시 시도하거나 운영진에게 알려 주세요 (코드: DDL-118)";
   const status = e?.status;
   const body = String(e?.body || "");
   const msg = String(e?.message || "");
   if (status === 429 || /rate ?limit|too many/i.test(body + msg))
-    return "⏳ 전적 서버가 혼잡해요. 1분 후 다시 시도해줘.";
+    return "⏳ 전적 서버가 혼잡해요. 1분 후 다시 시도해 주세요.";
   if (status === 408 || status === 504 || /timeout|ETIMEDOUT|ECONNRESET|ENOTFOUND|fetch failed/i.test(body + msg))
-    return "⏳ 전적 서버가 혼잡해요. 1분 후 다시 시도해줘.";
+    return "⏳ 전적 서버가 혼잡해요. 1분 후 다시 시도해 주세요.";
   if (/PGRST\d{3}/.test(body) || /^supabase_/.test(msg))
-    return "❌ 등록 저장에 실패했어. 운영진에 알려줘 (코드: DB)";
-  return "❌ 알 수 없는 오류 (코드: UNK). 운영진에 알려줘.";
+    return "❌ 등록 저장에 실패했어요. 운영진에게 알려 주세요 (코드: DB)";
+  return "❌ 알 수 없는 오류가 발생했어요 (코드: UNK). 운영진에게 알려 주세요.";
 }
 
 // ── 스키마 자기점검 (Phase B schema drift 선반영) ──

@@ -91,15 +91,15 @@ const SUNG_CMD = {
     { name: "메모", description: "메모(선택)", type: 3, required: false },
   ],
 };
-// /등록계 — GmI 클랜원 시즌 등록계(전적관리 ID) 등록. LESSON_GUILD(GmI)에 등록.
+// /등록계 — GmI 클랜원 시즌 등록계(전적관리 ID) 등록·조회·해제(1인 최대 2계정 · Item #86). LESSON_GUILD(GmI)에 등록.
 const REGISTRY_CMD = {
   name: "등록계",
-  description: "[클랜원] 시즌 등록계 등록 — 본계정 1개만. PUBG 실존 확인 후 저장",
+  description: "[클랜원] 시즌 등록계 등록·조회·해제 (1인 최대 2계정 · PUBG 실존 확인)",
   options: [
-    { name: "플랫폼", description: "PUBG 플랫폼", type: 3, required: true, choices: [
+    { name: "플랫폼", description: "PUBG 플랫폼 (등록 시 필수)", type: 3, required: false, choices: [
       { name: "카카오", value: "kakao" },
       { name: "스팀", value: "steam" } ] },
-    { name: "인게임닉", description: "PUBG 인게임 닉네임(등록계)", type: 3, required: true },
+    { name: "인게임닉", description: "PUBG 인게임 닉네임 (등록 또는 해제할 닉네임)", type: 3, required: false },
     { name: "실명", description: "실명(선택, 미입력 시 디스코드 서버닉 사용)", type: 3, required: false },
     { name: "시간대", description: "주 접속 시간대(선택 · 팀 매칭용)", type: 3, required: false, choices: [
       { name: "🌆 저녁(19~21시)", value: "저녁" },
@@ -107,6 +107,10 @@ const REGISTRY_CMD = {
       { name: "🌃 새벽(24~03시)", value: "새벽" },
       { name: "☀️ 낮/주간", value: "낮" },
       { name: "🔀 유동적", value: "유동적" } ] },
+    { name: "작업", description: "수행할 작업 (미지정: 닉 입력 시 등록 · 미입력 시 내 목록 조회)", type: 3, required: false, choices: [
+      { name: "등록 / 갱신 (최대 2계정)", value: "register" },
+      { name: "내 등록계 조회", value: "list" },
+      { name: "등록 해제", value: "unregister" } ] },
   ],
 };
 // /수강생등록 — [트레이너] 신규 수강생 명단 등록(students + 시트 레슨로그 행 생성).

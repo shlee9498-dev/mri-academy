@@ -220,6 +220,8 @@ test("pubg-app.html Phase 7 감사 — 미니툴 2종 DOM · Web Audio SFX · �
   assert.ok(!/<audio\b|\.mp3|\.wav|\.ogg/i.test(HTML), "외부 오디오 파일 0개");
   assert.ok(HTML.includes('cook: "mri_pubg_app_cook_v1"'), "쿠킹 기록 초기화 대상 키");
   assert.ok(HTML.includes('sens: "mri_pubg_app_sens_v1"'), "감도 설정 초기화 대상 키");
+  assert.ok(HTML.includes("applySensState(sensState, true, true);"), "초기 렌더 시 localStorage 미기록(데이터 삭제 후 잔여 키 0건)");
+  assert.ok(HTML.includes("#top-tier-badge { display: none; }"), "430px 모바일 셸 상단바 제목 잘림 방지");
   assert.ok(HTML.includes('initialHash === "tools" || initialHash === "cook" || initialHash === "sens"'), "해시 진입 지원");
 
   // 정본 3종 인라인 동기화 100% 일치
