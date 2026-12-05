@@ -8834,6 +8834,14 @@ require("./slot-sync.cjs")(app, {
   stateGet: (k) => opsStateGet(k), stateSet: (k, v) => opsStateSet(k, v),
 });
 
+// ── 자비스(유비서) 수업 자동 개폐 — 방송 · 녹화 · 채팅 근거로 원장 수업을 열고 닫고 복기까지(jarvis-lessons.cjs · Item #105 · 오너 12/5) ──
+//   앱 「완료 · 기록하기」와 같은 DB 함수만 부른다 · 다른 트레이너 칸은 allowTrainerDeduct 없이 쓰지 않는다 · DDL · 새 env 없음(OWNER_API_KEY 재사용).
+require("./jarvis-lessons.cjs").mountJarvisLessons(app, {
+  sbSelect, sbInsert, sbPatch, sbRpc, limit, getUser, reqOwner,
+  onGamesChanged: (studentIds) => gamesShort.check(studentIds),
+  onConsultDone: onLevelTestDone,
+});
+
 // ── GmI 정식 클랜원 비상연락망 비공개 등록 API + 정적 페이지(/clan-verify · Item #57 · DDL §115) ──
 //   실명·거주지·휴대폰번호 원문은 GET /me 와 서버 로그에 절대 노출하지 않는다.
 //   export-contacts · mark-synced 는 오너 전용(reqOwner JWT 또는 CLAN_VERIFY_OWNER_KEY / OWNER_API_KEY).
