@@ -8604,6 +8604,19 @@ end $$;
 -- ============================================================
 
 -- ============================================================
+-- §105  앱 길잡이 — 앱 열림 · 직접 예약 표시 student_app_seen (2026-11-14 · 총무 주문 · 계약 §9.75 · 소관 MRIacademy)
+--      A 구간(새 표 하나 · 더하기만). 판수 · 결제 · 정산 · 예약 무관 — 앱 요청 때 서버가 자기 표에만 적는다.
+--      없을 때: 앱 길잡이 단계 1 · 2 는 옛 흔적(승인된 연결 신청 · 본인 복기 · 일기)으로 · 3 은 예약 줄 유무로 근사한다.
+-- ============================================================
+create table if not exists public.student_app_seen (
+  student_id            bigint primary key references public.students(id),
+  first_seen_at         timestamptz not null default now(),   -- 앱(포털 API)을 처음 연 때
+  last_seen_at          timestamptz not null default now(),   -- 마지막으로 연 때(30분에 한 번만 적는다)
+  first_self_booking_at timestamptz                           -- 앱에서 직접 잡은 첫 예약(트레이너 대리 예약은 안 적힌다)
+);
+alter table public.student_app_seen enable row level security;   -- 정책 없음 = service_role 만
+-- 105a) 검증: select count(*) from public.student_app_seen;  -- 0 · 칸 4 · RLS true → notify pgrst, 'reload schema';
+-- 되돌림(줄이 있어도 다른 표가 읽지 않는다 · 앱 길잡이가 근사로 돌아갈 뿐): drop table if exists public.student_app_seen; notify pgrst, 'reload schema';
 -- §113  시간 오픈 요청 큐 — slot_open_requests (2026-12-02 · 오너 지시 「AI 가 예약 슬롯을 구글 캘린더와 대조해 직접 열고 닫는다 · 이무리한테 묻지 말고 유비서에게」 · 계약 §9.88 · 소관 MRIacademy)
 --      A 구간(새 표만 · 기존 표 · 칸 · 제약 · 함수 그대로). 판수 · 결제 · 정산 무관 — 승인은 §47 open_trainer_slots 로 **칸만** 열고 예약은 수강생이 앱에서 잡는다.
 --      서버: slot-sync.cjs(/api/owner/slot-requests/*). 미실행이면 그 라우트만 503 schema_missing — 칸 열기 · 닫기 · 동기화 · 명단 · 유비서 조회는 이 표 없이 돈다.
