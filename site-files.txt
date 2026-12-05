@@ -130,3 +130,4 @@ sw-pubg-app.js
 # ── 검색 ──
 sitemap.xml
 robots.txt
+go.html
