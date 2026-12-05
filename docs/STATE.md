@@ -49,7 +49,11 @@
 - *(오너 조치 반영 — 2026-08-14 오너 조치: 새 Supabase 프로젝트(학습 앱 전용) 생성 및 DRAFT 0001 전량 실행 완료. 근거: 지문 프리플라이트 통과(auth.users 존재·학습 테이블 3종 null) → DRAFT 전체 무오류 실행 → 확인쿼리 4종(learner_profiles·learning_tracks·assessment_attempts·assessment_keys) 전부 존재 → 심층검증(attempt_number CHECK 1~2 실재 · RLS 18테이블 활성 · 트랙 3종 command off · 스테이지 F1/F2/F3/O1 시드). 세션은 DB에 접근하지 않았고, 위 근거는 오너 선언과 `main@7c2090b` DRAFT 대조로만 확인했다.)*
 - *(P-08 날짜 층위 — 게이트(정본): 2026-09-03 이후 착수 허용 / 재점검(운영): 2026-09-05 10:00 KST 오너 트리거. 두 날짜는 층위가 다르며 게이트 날짜를 9/5로 바꾸지 않는다.)*
 
-## MRIacademy(수강관리) — 2026-12-04
+## MRIacademy(수강관리) — 2026-12-05
+
+- **진행(12/5 · Item #105 자비스 수업 개폐)**: 12/4 17:30 원장 직강 미종결 #169(권용민 · 녹화 전사로 참석 확인) → 앱 직강 「완료」와 같은 `record_course_attendance` 로 닫음(회차 #41 · 출석 #55 · 남은 7회 · 칸 closed · 복기 카드 #351 · 감사 #192) → 원장 몫 닫지 않은 수업 0건. `jarvis-lessons.cjs` PR — `/api/jarvis/lessons/{unclosed,auto-open,auto-close,reopen}` · 오너 JWT 또는 `x-admin-key`=OWNER_API_KEY · 다른 트레이너 칸 · 그룹은 suggested_review · DDL 없음(`docs/jarvis-lesson-sync.md`).
+- **대기(12/5 · Item #105)**: 오너 — ① 유정현(초급반 #21) 12/4 같은 방송 참석 · 예약 없음 → 출석 넣을지(회차 1 차감) ② 키 방식 쓰려면 Railway `OWNER_API_KEY` 존재 확인(없으면 JWT 만 동작).
+- **다음(12/5 · Item #105)**: Phase 2 — 방송 채팅 · 음성 「수업 시작 · 종료 · 숙제」 → auto-open · auto-close(dryRun → 오너 1줄 확인 → 본실행) · OBS 녹화 종료 훅.
 
 - **진행(12/4 · Item #102 앱 정리 · 개선)**: 3 PR 연동 — mri-academy `shlee9498-dev/item102-apps-cleanup-upgrade`(포인트 내역 totals · sameDay · source · GET /students month · 「n판 등록」→「nP 등록/충전」 §9.15.1) + mri-trainer-app(차감 검산 합계 · 같은 날 경고 · 출처 · 이번 달 카드 · 미연결 필터 · 연결 안내 복사 · clean 스킨) + mri-student-app(홈 화면 추가 안내 · 최근 차감 · 옛 수강권 P 라벨 · 연결 대기 DM 안내). 앱은 서버 새 키 없이도 동작.
 - **대기(12/4 · Item #102)**: 오너 — 3 PR 결과물 피드백. DDL · env 없음. 재충전 임박 기준은 12/1 오너 결정값 3P 유지(지시서 5P와 다름 · 확인 필요).
