@@ -319,6 +319,9 @@ test("트레이너 — 범위 그대로(담당 ∪ 90일) · scope mine · inMyS
   const r = await call(2, "/students");
   assert.equal(r.status, 200);
   assert.equal(r.json.scope, "mine");
+  // Item #102 — 이번 달 내 수업 요약(같은 벌크 조회 · 숫자 4개)
+  assert.match(r.json.month.month, /^\d{4}-\d{2}$/);
+  for (const k of ["lessons", "games", "students"]) assert.equal(Number.isInteger(r.json.month[k]), true, k);
   // §9.14(9/30) — 트레이너 머리 · 담당 · 앱 연결은 모든 계정에 온다(색 점 · 필터). 트레이너별 잔여 · 묶음은 오너만.
   assert.deepEqual(r.json.trainers.map((t) => t.trainerName), ["트레이너A", "트레이너B", "원장"]);
   assert.deepEqual(r.json.students.map((s) => s.displayName), ["가"]);
@@ -366,13 +369,20 @@ test("판수 내역 — 날짜순 · 부호 · 누계 = 잔여 · 예약 줄 · 
   assert.equal(r.status, 200);
   assert.deepEqual([r.json.remaining, r.json.mismatch], [18, false]);
   assert.deepEqual(r.json.rows.map((x) => [x.kind, x.games, x.balance, x.trainerName, x.label]).slice(0, 4), [
-    ["enroll", 21, 21, "트레이너B", "21판 등록"], ["lesson", -5, 16, "트레이너B", "수업"],
-    ["enroll", 10, 26, "원장", "10판 등록"], ["lesson", -3, 23, "원장", "수업"],
+    ["enroll", 21, 21, "트레이너B", "21P 등록"], ["lesson", -5, 16, "트레이너B", "수업"],
+    ["enroll", 10, 26, "원장", "10P 등록"], ["lesson", -3, 23, "원장", "수업"],
   ]);
   const hold = r.json.rows[4];
   assert.deepEqual([hold.kind, hold.games, hold.balance, hold.trainerKey], ["hold", -5, 18, T(5)]);
   assert.match(hold.label, /^예약 \d{1,2}\/\d{1,2} \d{2}:\d{2}$/);
   assert.equal(JSON.stringify(r.json).includes("portal"), false);             // created_by · memo 는 싣지 않는다
+  // Item #102 — 출처 · 합계(registered − used − held = remaining = 내역 마지막 누계) · 같은 날 표시
+  assert.ok(r.json.rows.filter((x) => x.kind === "lesson").every((x) => ["app", "auto", "bot", "adjustment"].includes(x.source)));
+  assert.equal(r.json.rows.filter((x) => x.kind === "enroll" || x.kind === "hold").some((x) => "source" in x), false);
+  const t = r.json.totals;
+  assert.equal(t.registered - t.used - t.held, t.remaining);
+  assert.equal(t.remaining, r.json.rows.at(-1).balance);
+  assert.ok(Array.isArray(r.json.sameDayDates));
 });
 
 test("레벨 — 내 수강생만 · 직강생은 409 · 값 집합 밖 400 · 명부 칸과 기록을 남긴다", async () => {
@@ -455,7 +465,7 @@ test("수강생 판수 내역 · 수업 목록 — 되돌린 조정은 두 줄 �
   const r = await callStudent(11, "/games-ledger");
   assert.equal(r.status, 200);
   assert.deepEqual(r.json.rows.map((x) => [x.kind, x.games, x.balance, x.label]), [
-    ["enroll", 21, 21, "21판 등록"], ["lesson", -5, 16, "수업"], ["adjust", 1, 17, "보상"], ["enroll", 10, 27, "10판 등록"],
+    ["enroll", 21, 21, "21P 등록"], ["lesson", -5, 16, "수업"], ["adjust", 1, 17, "보상"], ["enroll", 10, 27, "10P 등록"],
     ["lesson", -3, 24, "수업"], ["adjust", -5, 19, "노쇼"], ["hold", -5, 14, r.json.rows[6].label],
   ]);
   assert.equal(r.json.rows.at(-1).balance, r.json.remaining);

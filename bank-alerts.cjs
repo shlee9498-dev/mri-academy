@@ -93,7 +93,14 @@ const IN_WORD = /입금|님이\s*\S*\s*(?:보냈|보내)|받았/;
 const OUT_WORD = /출금|님(?:에게|께)\s*\S*\s*(?:보냈|보내)|결제/;
 // 입금자명 끝 신청 번호(§9.64.3 · 「홍길동48」)도 이름의 일부로 읽는다 — 숫자 1~3자리만(계좌 모양 긴 숫자는 이름이 아니다)
 const NAME_LINE = /^[가-힣A-Za-z][가-힣A-Za-z ()]{0,19}(?:\s?\d{1,3})?$/;
-const NOT_NAME = /입금|출금|잔액|이체|전자금융|체크카드|자동|타행|국민|스타뱅킹|KB|알림|거래|계좌|은행|고객|취소|송금|급여|ATM|FBS|CMS|토스|통장|보냈|받았/i;
+const NOT_NAME = /입금|출금|잔액|이체|전자금융|체크카드|자동|타행|국민|스타뱅킹|KB|알림|거래|계좌|은행|고객|취소|송금|급여|ATM|FBS|CMS|토스|통장|보냈|받았|사업자/i;
+// 토스뱅크 푸시 ②(2026-12-02 실측 · 「290,000원 입금 ⏎ ○○○ → 내 토스뱅크 개인사업자 통장」) — 화살표 앞이 입금자.
+//   종전에는 이 줄이 「이름만 있는 줄」도 「○○님」도 아니라 이름을 버렸고, 그래서 짝 없는 입금 DM 에 이름이 안 실렸다(§9.45.7).
+const NAME_TOKEN = "[가-힣A-Za-z][가-힣A-Za-z ()]{0,19}?(?:\\s?\\d{1,3})?";
+const ARROW_NAME = new RegExp(`(?:^|\\n)\\s*(${NAME_TOKEN})\\s*(?:→|->|=>|➔|➜|▶)`);
+// 한 줄 모양 — 「홍길동 290,000원 입금」(이름 뒤 금액) · 「[토스뱅크] 입금 290,000원 홍길동」(금액 뒤 이름)
+const BEFORE_AMOUNT = new RegExp(`(?:^|\\n)\\s*(${NAME_TOKEN})\\s+\\+?(?:\\d{1,3}(?:,\\d{3})+|\\d{4,7})\\s*원`, "g");
+const AFTER_AMOUNT = new RegExp(`원\\s+(${NAME_TOKEN})\\s*(?:\\n|$)`, "g");
 
 // 알림 한 통 → { direction: "in"|"out"|null, amount, balance, occurredAt, counterparty, status: "ok"|"partial"|"unparsed" }
 //   status ok = 입금 · 출금과 금액을 다 읽음 · partial = 하나만(또는 「취소」 알림 — 사람이 통장에서 본다) · unparsed = 둘 다 못 읽음
@@ -126,11 +133,14 @@ function parseAlert(rawText, receivedMs) {
   else if (hasIn && pick) out.direction = near(pick);
   else if (!hasIn && pick && pick.sign) out.direction = pick.sign === "-" ? "out" : "in";
   if (/취소/.test(all)) out.direction = null;                       // 입금 취소 · 출금 취소 — 방향을 단정하지 않는다
-  // 입금자 이름(입금만) — 이름만 있는 줄(「[KB] …」 다음 줄 모양) 또는 「○○님」
+  // 입금자 이름(입금만) — 이름만 있는 줄(「[KB] …」 다음 줄 모양) · 「○○님」 · 「○○○ → 내 통장」 · 한 줄 모양(이름 뒤/앞 금액) 순서
   if (out.direction === "in") {
+    const okName = (v) => { const t = String(v == null ? "" : v).trim(); return t.length >= 2 && !NOT_NAME.test(t) ? t : null; };
+    const firstOk = (re) => { for (const m of text.matchAll(re)) { const n = okName(m[1]); if (n) return n; } return null; };
     const plain = text.split("\n").find((l) => NAME_LINE.test(l) && !NOT_NAME.test(l));
     const nim = /([가-힣A-Za-z]{2,20}(?:\([가-힣A-Za-z ]{1,10}\))?(?:\s?\d{1,3})?)님/.exec(text);
-    const name = plain || (nim && !NOT_NAME.test(nim[1]) ? nim[1] : null);
+    const arrow = ARROW_NAME.exec(text);
+    const name = plain || (nim && okName(nim[1])) || (arrow && okName(arrow[1])) || firstOk(BEFORE_AMOUNT) || firstOk(AFTER_AMOUNT);
     if (name) out.counterparty = name.trim().slice(0, NAME_MAX);
   }
   out.status = out.direction && out.amount ? "ok" : out.direction || out.amount ? "partial" : "unparsed";

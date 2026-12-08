@@ -150,6 +150,15 @@ function spamVerdict({ text, isNew, recent = [], channelId, now }) {
 
 // ── 봇에 붙이기 ──────────────────────────────────────────────
 // deps: { getClient, opsGet, opsSet, env, staffIds:[], ownerIds:[], officialAccount(), allowUrls() , log }
+// 4) 신고 버튼 · 공식 계정 안내 — 슬래시 명령 2개. 처리기(onInteraction)는 그대로 두되 **더는 서버에 등록하지 않는다**(12/2 감사 C군).
+//   버튼 글 · 안내 글은 server-ops.cjs 자동화가 올리고, 기동 때 server.js 의 commands.set(목록)이 길드 명령을 통째로 갈아 끼우므로
+//   옛 등록은 다음 부팅에 사라진다. 다시 올리려면 REGISTER_COMMANDS 에 COMMANDS 를 넣으면 된다(처리기는 이름으로 이미 받는다).
+const COMMANDS = Object.freeze([
+  { name: "사칭신고판", description: "이 채널에 「사칭 신고」 버튼 글을 올려요 (오너 전용)" },
+  { name: "공식계정안내", description: "이 채널에 공식 계정 · 결제 안내 글을 올려요 (오너 전용)" },
+]);
+const REGISTER_COMMANDS = Object.freeze([]);
+
 function mountAntiScam(deps) {
   const log = deps.log || console;
   const env = deps.env || process.env;
@@ -245,11 +254,7 @@ function mountAntiScam(deps) {
     await alert(`🚫 링크 뿌리기 의심 — <@${msg.author.id}> · ${v.words ? "돈 말 + 링크" : ""}${v.burst ? ` · 10분에 ${v.channels}개 채널` : ""} · ${v.links.join(", ")}${isNew ? " · 새 계정" : ""}${acted || " · 알림만"}`);
   }
 
-  // 4) 신고 버튼 · 공식 계정 안내
-  const COMMANDS = [
-    { name: "사칭신고판", description: "이 채널에 「사칭 신고」 버튼 글을 올려요 (오너 전용)" },
-    { name: "공식계정안내", description: "이 채널에 공식 계정 · 결제 안내 글을 올려요 (오너 전용)" },
-  ];
+  // 4) 신고 버튼 · 공식 계정 안내 — 명령 정의 · 등록 여부는 모듈 상단(COMMANDS · REGISTER_COMMANDS)
   const reporters = new Map();                             // userId → 신고 시각(30분 안 DM 스크린샷을 알림 채널로 넘긴다)
   async function onInteraction(itx, discord) {
     const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle } = discord;
@@ -310,9 +315,9 @@ function mountAntiScam(deps) {
           // 레슨 음성 서버 초대용 최소 권한 링크(채널 보기 1024 만 · 주문함 [18]) — 봇 id 는 로그인 뒤에만 알 수 있어 로그로 남긴다
           log.log(`[invite] lesson-voice https://discord.com/oauth2/authorize?client_id=${client.application.id}&scope=bot&permissions=1024`);
           const have = await client.application.commands.fetch({ guildId });
-          for (const c of COMMANDS) if (![...have.values()].some((x) => x.name === c.name)) await client.application.commands.create(c, guildId);
+          for (const c of REGISTER_COMMANDS) if (![...have.values()].some((x) => x.name === c.name)) await client.application.commands.create(c, guildId);
           const v = await cfg();
-          log.log(`[anti-scam] /사칭신고판 · /공식계정안내 ready · DM 검사 ${(v["anti_scam:dm_guard"] || {}).mode || "off"} · 사칭 ${(v["anti_scam:impostor"] || {}).mode || "off"} · 링크 ${(v["anti_scam:spam"] || {}).mode || "off"} · 알림 채널 ${(v["anti_scam:alert_channel"] || {}).id ? "있음" : "없음(오너 DM)"}`);
+          log.log(`[anti-scam] 슬래시 ${REGISTER_COMMANDS.length ? REGISTER_COMMANDS.map((c) => "/" + c.name).join(" · ") + " ready" : "등록 안 함(C군 · 12/2)"} · DM 검사 ${(v["anti_scam:dm_guard"] || {}).mode || "off"} · 사칭 ${(v["anti_scam:impostor"] || {}).mode || "off"} · 링크 ${(v["anti_scam:spam"] || {}).mode || "off"} · 알림 채널 ${(v["anti_scam:alert_channel"] || {}).id ? "있음" : "없음(오너 DM)"}`);
           // 사칭 검사가 켜져 있으면 기동 때 한 번 전원 훑기(이미 있던 가짜도 찾는다)
           if (((v["anti_scam:impostor"] || {}).mode || "off") !== "off") {
             const g = client.guilds.cache.get(guildId);
@@ -328,4 +333,4 @@ function mountAntiScam(deps) {
   return { attach, checkMember, onMessage, alert, installDmGuard };
 }
 
-module.exports = { mountAntiScam, checkOutbound, withFooter, normName, impostorHit, spamVerdict, hostOf, FOOTER };
+module.exports = { mountAntiScam, checkOutbound, withFooter, normName, impostorHit, spamVerdict, hostOf, FOOTER, COMMANDS, REGISTER_COMMANDS };
