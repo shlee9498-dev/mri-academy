@@ -10,8 +10,9 @@
 //
 // 규칙(student-portal.cjs 에서 옮겨 왔다 · 식은 그대로다)
 //   · 진행 회차 = 출석 행 중 done 의 units 합.
-//   · 출석 행이 하나도 없는 강의는 attendanceKnown=false — 구 체계 강의는 진행 이력이 courses.memo 에만
-//     있고 course_attendance 가 비어 있다(2026-09-27 실측). 0 을 「0회 진행」으로 단정하지 않게 한다.
+//   · 구 체계(scheme !== 'new') 강의는 진행 이력이 courses.memo 에만 있고 course_attendance 가 비어 있을 수 있어
+//     출석 행과 confirmed_units 가 모두 없으면 attendanceKnown=false 로 둔다(0 을 「0회 진행」으로 단정하지 않게).
+//     신 체계(scheme === 'new') 강의는 처음부터 course_attendance 로 기록하므로 출석 조회가 성공(attOk)하면 0회여도 attendanceKnown=true 다.
 //   · 출석 조회가 실패해도 강의 목록은 내린다(attendanceKnown=false). 예정 회차 조회 실패는 nextSession=null.
 //   · 오너 확인 완료 회차(courses.confirmed_units · §58 · 2026-10-01) — 기록 없이 끝난 몫을 날짜 없이 더한다.
 //     진행 회차 = 출석 done + 이 값 · 이 값이 있으면 출석 행이 없어도 attendanceKnown=true(오너가 확인한 숫자다).
@@ -70,7 +71,7 @@ function summarizeCourses(courses, attendance, sessionsById, attOk, opts = {}) {
     const confirmed = Number(c.confirmed_units || 0);                    // §58 오너 확인 완료(날짜 없음)
     const completed = mine.filter((a) => a.status === "done")
                           .reduce((n, r) => n + Number(r.units || 0), 0) + confirmed;
-    const attendanceKnown = !!attOk && (mine.length > 0 || confirmed > 0);
+    const attendanceKnown = !!attOk && (c.scheme === "new" || mine.length > 0 || confirmed > 0);
     let nextSession = null;
     const next = mine.filter((a) => a.status === "scheduled")
                      .map((a) => sessionsById[a.session_id]).filter(Boolean)

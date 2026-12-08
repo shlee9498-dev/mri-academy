@@ -40,6 +40,8 @@ const killraceTiers = require("./killrace-tiers.cjs");       // 공개 티어 �
 const roleEvent = require("./role-event.cjs");
 const slashCommands = require("./slash-commands.cjs");   // 봇 슬래시 명령 목록(A 노출 · B 숨김 · C 미등록 · 12/2)
 const clanRegistryMod = require("./clan-registry.cjs");  // GmI /등록계 1인 최대 2계정(MAX 2 · Item #86 · 2026-12-04)
+// G드컵 API 순수 헬퍼 (#120 contact 갱신 · #123 confirmedOnly · #124 팀 브랜드 시즌 필터)
+const gdcupHelpers = require("./gdcup-helpers.cjs");
 // 방송용 경쟁전 현황(오너 방송 OBS 띠) — 읽기 전용 · 시험 scripts/ranked-live.test.cjs
 const rankedLive = require("./ranked-live.cjs");
 // 킬내기 주간 개인 리더보드(§1.18) — 1 ~ 10위 · 역할 묶음(1 / 2-4 / 5-10) · 순위 계산은 이 모듈 한 곳. 시험 scripts/killrace-leaderboard.test.cjs
@@ -6520,11 +6522,12 @@ app.post("/api/gdcup-add-member", async (req, res) => {
 });
 
 // G드컵 참가팀 공개 명단 (개인정보·계좌 제외: 팀명/슬로건/닉/티어/BPI/확정여부만)
+// #123: ?confirmedOnly=1|true 일 때 status=eq.confirmed 로 필터(기본 동작은 status=neq.cancelled 유지)
 app.get("/api/gdcup-list", async (req, res) => {
   try {
     if (!process.env.SUPABASE_URL) return res.json({ teams: [], target: 16 });
     const season = gdSeason(req.query.season);
-    const rows = await sbSelect("gdcup_apps", `select=team_name,slogan,members,bpi,weight,status,created_at&status=neq.cancelled&season=eq.${season}&order=created_at.asc`);
+    const rows = await sbSelect("gdcup_apps", gdcupHelpers.gdcupListQuery(season, req.query.confirmedOnly));
     const teams = rows.map(r => ({
       team_name: r.team_name,
       slogan: r.slogan || "",
@@ -6901,10 +6904,18 @@ app.post("/api/gdcup-team-brand", async (req,res)=>{
   }catch(e){ console.error("gdcup_team_brand", e); res.status(500).json({error:"server_error"}); }
 });
 // [공개] 팀 브랜드 전체 (오버레이가 팀명 기준으로 매칭)
+// #124: ?season=<n> 이 오면 해당 시즌 비취소 참가팀(gdcup_apps)과 교차 필터해 이전 시즌 브랜드 유입을 막는다(미지정 시 종전 그대로)
 app.get("/api/gdcup-team-brands", async (req,res)=>{
   try{
     if(!process.env.SUPABASE_URL) return res.json({brands:[]});
     let rows=[]; try{ rows = await sbSelect("gdcup_team_brand","select=team_name,color,emblem,captain,tag&order=updated_at.desc"); }catch(_){ rows=[]; }
+    const seasonRaw = req.query.season !== undefined ? String(req.query.season).trim() : "";
+    if (seasonRaw !== "") {
+      const season = gdSeason(seasonRaw);
+      let seasonApps = [];
+      try { seasonApps = await sbSelect("gdcup_apps", `select=team_name&status=neq.cancelled&season=eq.${season}`); } catch (_) { seasonApps = []; }
+      rows = gdcupHelpers.filterTeamBrandsBySeason(rows, seasonApps);
+    }
     res.json({ brands: rows||[] });
   }catch(e){ res.json({brands:[]}); }
 });
@@ -7557,11 +7568,13 @@ app.post("/api/gdcup-edit", limit("gdEdit", 10, 60_000), async (req, res) => {
     const capWarnings = validation.ok ? [] : validation.reasons;
     const bpi = validation.teamBpi;
     const weight = gdcupWeight(bpi, teamSeason, validation.sCount);
-    const patch = { members, bpi, weight };
-    if (capWarnings.length) {                             // 권장 초과 감사 append (gdcup_apps.audit jsonb)
-      const prevAudit = Array.isArray(cur.audit) ? cur.audit : [];
-      patch.audit = prevAudit.concat([{ capExceeded: true, approvedBy: clip(b.approvedBy, 40) || null, reason: clip(b.reason, 200) || null, at: new Date().toISOString(), bpiBefore: cur.bpi ?? null, bpiAfter: bpi, reasons: capWarnings }]);
-    }
+    // #120: 선택적 contact 문자열 갱신(trim · 최대 100자 · 감사 기록 포함 · 응답/웹훅/감사 원문 미노출)
+    const built = gdcupHelpers.buildGdcupEditPatch({
+      cur, members, bpi, weight, capWarnings,
+      contactRaw: b.contact, approvedBy: b.approvedBy, reason: b.reason,
+    });
+    if (built.error) return res.status(400).json({ error: built.error });
+    const patch = built.patch;
     let updated = await sbPatch("gdcup_apps", `id=eq.${encodeURIComponent(b.id)}`, patch);
     let team = Array.isArray(updated) ? updated[0] : updated;
 
