@@ -50,6 +50,54 @@
     try { window.gtag("event", name, params || {}); } catch (e) {}
   };
 
+  // ── 신청 · 결제 깔때기(총무 12/8 2차 · 오너 「결제 안 하고 나가는 것도 데이터로」) ──
+  //   form_start → apply_submit → begin_checkout → payment_complete / payment_cancel
+  //   GA 로 가는 값은 아래 칸뿐이다: pay_method · item · value · currency · reason · test.
+  //   이름 · 연락처 · 디코 · 신청 번호 · 주문번호 · 결제 키는 여기서 받지도 않는다(받는 인자가 없음)
+  function itemOf(applyType) {
+    var s = String(applyType || "");
+    if (/직강|강의/.test(s)) return "직강";
+    if (/레슨/.test(s)) return "레슨";
+    return "레벨 테스트";
+  }
+  function won(v) { v = Math.round(Number(v)); return isFinite(v) && v > 0 && v < 10000000 ? v : 0; }
+  var once = {};
+  window.mriFunnel = {
+    // 신청서 첫 입력 1회
+    formStart: function () {
+      if (once.form_start) return;
+      once.form_start = true;
+      window.mriTrack("form_start", { page: location.pathname });
+    },
+    // 카드 결제창을 열거나(card) 계좌이체 안내로 갈 때(transfer) — 같은 화면에서 수단마다 1회
+    beginCheckout: function (method, applyType, value) {
+      var m = method === "card" ? "card" : "transfer";
+      var p = { pay_method: m, item: itemOf(applyType), value: won(value), currency: "KRW" };
+      ss("mri_checkout", JSON.stringify(p));   // 결제 성공 · 실패 화면이 상품 · 금액을 이어 받는다(주문번호 없이)
+      if (once["bc_" + m]) return;
+      once["bc_" + m] = true;
+      window.mriTrack("begin_checkout", p);
+    },
+    // 카드 결제 승인 성공 화면 — key(이 브라우저 안에서만 쓰는 중복 막기 열쇠)는 GA 로 보내지 않는다
+    complete: function (key, isTest) {
+      var seen = "mri_paid_" + String(key || "").replace(/[^A-Za-z0-9_-]/g, "").slice(-40);
+      try { if (localStorage.getItem(seen)) return; localStorage.setItem(seen, "1"); } catch (e) {}
+      var c = {};
+      try { c = JSON.parse(ss("mri_checkout") || "{}") || {}; } catch (e) {}
+      var p = { pay_method: "card", item: c.item || "", value: won(c.value), currency: "KRW" };
+      if (isTest) p.test = true;
+      window.mriTrack("payment_complete", p);
+    },
+    // 결제창을 닫음 · 실패로 돌아옴 · 승인 실패 — reason 은 영문 코드만(문장 · 숫자 섞인 값은 「etc」)
+    cancel: function (reason) {
+      var r = String(reason || "");
+      if (!/^[A-Z][A-Z0-9_]{1,59}$/.test(r)) r = "etc";
+      var c = {};
+      try { c = JSON.parse(ss("mri_checkout") || "{}") || {}; } catch (e) {}
+      window.mriTrack("payment_cancel", { reason: r, pay_method: c.pay_method || "card", item: c.item || "", value: won(c.value), currency: "KRW" });
+    }
+  };
+
   // apply_click — 레벨 테스트 신청 페이지로 가는 링크. position = 링크의 utm_medium(hero · top · plans …) 또는 data-pos
   document.addEventListener("click", function (e) {
     var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;

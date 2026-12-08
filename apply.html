@@ -527,6 +527,8 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
 <script>
 const API_BASE = "https://mri-academy-production.up.railway.app";
 const form = document.getElementById("form");
+// form_start(GA4 깔때기) — 신청서 칸에 처음 손댈 때 1회
+form.addEventListener("input", () => { if (window.mriFunnel) mriFunnel.formStart(); }, { once: true });
 const submit = document.getElementById("submit");
 const msg = document.getElementById("msg");
 
@@ -829,7 +831,7 @@ async function startPayment(applyType, customerName, phone, consultNo){
   // 상담비는 할인 대상 아님(원가 유지). 할인은 '수강료 할인 자격'이며,
   // 추후 수강료 결제(PAYMENT_LIVE) 붙을 때 applyDiscount()로 수강료에 적용.
   const fee = consultFee(applyType);
-  currentFee = { name: fee.name, amount: fee.amount, consultNo: /^\d+$/.test(String(consultNo ?? "")) ? String(consultNo) : "" };
+  currentFee = { name: fee.name, amount: fee.amount, applyType, consultNo: /^\d+$/.test(String(consultNo ?? "")) ? String(consultNo) : "" };
   document.getElementById("payName").textContent = fee.name;
   document.getElementById("payAmount").textContent = fee.amount.toLocaleString() + "원";
   setMemberNote("payMemberNote", fee);
@@ -858,6 +860,7 @@ async function startPayment(applyType, customerName, phone, consultNo){
 payBtn.addEventListener("click", async () => {
   if (!payReady || !tossWidgets) return;
   payBtn.disabled = true; payBtn.textContent = "결제창 여는 중…";
+  if (window.mriFunnel) mriFunnel.beginCheckout("card", currentFee.applyType, currentFee.amount);
   // 주문번호에 신청 번호를 넣어 통장 · 신청 대조가 쉽게(토스 orderId 규칙: 영문 · 숫자 · - · _ 6~64자)
   const orderId = "MRI-" + (currentFee.consultNo ? "A" + currentFee.consultNo + "-" : "") + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
   const meta = window._payMeta || {};
@@ -874,6 +877,7 @@ payBtn.addEventListener("click", async () => {
     });
   } catch (e) {
     payBtn.disabled = false; payBtn.textContent = "결제하기";
+    if (window.mriFunnel) mriFunnel.cancel(e && e.code);
     if (e.code !== "USER_CANCEL") { payMsg.className = "msg err"; payMsg.textContent = "결제 요청 오류: " + (e.message || e.code || ""); }
   }
 });
@@ -932,6 +936,7 @@ function showContact(c){
   document.getElementById("copyOwner").dataset.copy = owner;
   box.hidden = false;
 }
+let depositType = "";   // 계좌이체 안내에 깔린 신청 종류(begin_checkout transfer 용)
 function startDeposit(applyType, depositor, consultNo, dueIso, depositorName, reveal = true){
   const fee = consultFee(applyType);
   document.getElementById("depName").textContent = fee.name;
@@ -949,21 +954,23 @@ function startDeposit(applyType, depositor, consultNo, dueIso, depositorName, re
   const due = dueIso && !isNaN(new Date(dueIso)) ? dueIso : new Date(Date.now() + 48 * 3600 * 1000).toISOString();
   const k = kstFmt(due);
   document.getElementById("depDue").textContent = k.md + " " + k.kor;
-  if (reveal) showPayStep("depositStep");
+  depositType = applyType;
+  if (reveal) { showPayStep("depositStep"); if (window.mriFunnel) mriFunnel.beginCheckout("transfer", applyType, fee.amount); }
 }
+function depositChosen(){ if (window.mriFunnel && depositType) mriFunnel.beginCheckout("transfer", depositType, consultFee(depositType).amount); }
 // 결제창 ↔ 계좌이체 안내 — 둘 중 하나만 보인다. 신청은 이미 접수돼 있어 어느 쪽으로 바꿔도 다시 보내지 않는다
 function showPayStep(id){
   for (const s of ["payStep", "depositStep"]) document.getElementById(s).style.display = s === id ? "block" : "none";
   document.getElementById(id).scrollIntoView({ behavior:"smooth", block:"start" });
 }
 document.getElementById("toDeposit").addEventListener("click", () => {
-  showPayStep("depositStep");
+  showPayStep("depositStep"); depositChosen();
   if (window.umami) umami.track("apply_pay_switch", { to: "deposit" });
 });
 // 결제창 맨 위 「계좌이체로 바로 접수」 — 신청은 이미 접수돼 있어 다시 보내지 않고 입금 안내로 바뀐다
 document.getElementById("toDepositTop").addEventListener("click", () => {
   if (!depositReady) { location.href = "apply.html"; return; }   // 결제 직행(?pay=) 화면 — 신청서부터
-  showPayStep("depositStep");
+  showPayStep("depositStep"); depositChosen();
   if (window.umami) umami.track("apply_pay_switch", { to: "deposit", from: "test_guard" });
 });
 document.getElementById("toCard").addEventListener("click", () => {
