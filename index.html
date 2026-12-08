@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GP1RBE148D"></script>
+<script src="/ga.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
@@ -650,6 +652,23 @@ html.vr-lock{overflow:hidden}
       t.tabIndex = on ? 0 : -1;
       document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
     });
+    cur = name;
+    if (seenPlans) view(name);
+  }
+  // price_view(GA4) — 가격 칸이 화면에 들어온 뒤 본 탭마다 한 번(tab=lesson · direct)
+  var cur = "lesson", seenPlans = false, viewed = {};
+  function view(name){
+    if (viewed[name]) return;
+    viewed[name] = true;
+    if (window.mriTrack) mriTrack("price_view", { tab: name });
+  }
+  var plans = document.getElementById("plans");
+  if (plans && "IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function(es){
+      if (!es.some(function(x){ return x.isIntersecting; })) return;
+      seenPlans = true; view(cur); io.disconnect();
+    }, { threshold: 0.05 });
+    io.observe(plans);
   }
   tabs.forEach(function(t, i){
     t.addEventListener("click", function(){ show(t.getAttribute("data-tab")); });

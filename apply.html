@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GP1RBE148D"></script>
+<script src="/ga.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>수강 신청 · MRI ACADEMY</title>
@@ -572,14 +574,21 @@ function applyDiscount(base){
 }
 
 // ===== UTM 캡처 (진입 시 URL→sessionStorage 백업, 페이지 내 이동에도 유지) =====
+// 순서(총무 12/8): 바깥 꼬리표(이 탭 첫 유입 · ga.js 가 적어 둠) → 없으면 바깥 referrer 도메인(utm_medium=referral)
+//   → 둘 다 없으면 사이트 안 버튼 꼬리표(utm_source=site · utm_medium=버튼 위치). 사이트 안 링크가 바깥 유입을 덮지 않는다
 (function captureUTM(){
   const qs = new URLSearchParams(location.search);
-  ["utm_source","utm_medium","utm_content"].forEach((k) => {
-    let v = qs.get(k);
-    if (v) { try { sessionStorage.setItem(k, v); } catch(e){} }
-    else { try { v = sessionStorage.getItem(k); } catch(e){ v = null; } }
+  const keys = ["utm_source","utm_medium","utm_content"];
+  const get = (k) => { try { return sessionStorage.getItem(k); } catch(e){ return null; } };
+  let vals;
+  if (qs.get("utm_source") && qs.get("utm_source") !== "site") vals = keys.map((k) => qs.get(k) || "");
+  else if (get("mri_utm_source")) vals = keys.map((k) => get("mri_" + k) || "");
+  else if (qs.get("utm_source")) vals = keys.map((k) => qs.get(k) || "");
+  else vals = keys.map((k) => get(k) || "");
+  keys.forEach((k, i) => {
+    if (vals[i]) { try { sessionStorage.setItem(k, vals[i]); } catch(e){} }
     const el = document.getElementById(k);
-    if (el) el.value = v || "";
+    if (el) el.value = vals[i] || "";
   });
 })();
 
@@ -746,6 +755,7 @@ form.addEventListener("submit", async (e) => {
     if (!r.ok) throw new Error(ERRORS[d.error] || (typeof d.message === "string" && d.message.trim() ? d.message.trim().slice(0, 160) : "") || "신청을 보내지 못했어요. 잠시 뒤 다시 눌러 주세요");
     form.querySelectorAll("input,select,textarea,button").forEach(el => el.disabled = true);
     if (window.umami) umami.track("apply_submit", { applyType: payload.applyType, source: payload.source });
+    if (window.mriTrack) mriTrack("apply_submit", { apply_type: payload.applyType, inflow: payload.source, utm_source: payload.utm_source || "(none)" });
     form.hidden = true;
     // 계좌이체 안내는 늘 같이 채워 둔다 — 결제창에서 「계좌이체로 신청하기」 한 번이면 그대로 열린다(접수는 이미 끝남)
     startDeposit(payload.applyType, depositor, d.consultNo, d.depositDueAt, d.depositorName, !PAYMENT_LIVE);

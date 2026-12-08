@@ -7,6 +7,7 @@
 
 # ── 공개 사이트 ──
 index.html
+ga.js
 404.html
 apply.html
 privacy.html
