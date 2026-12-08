@@ -5900,3 +5900,46 @@ alter table public.membership_months enable row level security;   -- service_rol
 ### 9.88.5 검증 · 시험
 - `scripts/slot-sync.test.cjs`(순수 함수 — 화이트리스트 파싱 · 버퍼 · 계획 멱등 · 마감 · 48칸 분할 · 판정 6갈래) · `scripts/slot-sync-routes.test.cjs`(가짜 PostgREST 위 라우트 — 401/403 · 예약 칸 보호 · 동기화 두 번째 빈 결과 · 요청 큐 · 명단 · 유비서 3종).
 - DDL §113 실행 전에도 서버는 뜬다 — 요청 큐 라우트만 503. 표는 `SCHEMA_OPTIONAL.slot_open_requests`(선택 등급 · 부팅 warn 한 줄)에 올려 두었고, 실행 · 실측 확인 뒤 `REQUIRED_SCHEMA` 로 승격한다(§99 student_time_prefs 와 같은 길).
+
+## 9.89 유입 리포트 — 디코 「📊│유입-리포트」 매일 09:05 KST 어제 신청 요약 (2026-12-08 · 총무 주문 · 오너 「디스코드 채널 하나 파서 가끔 확인할 수 있도록」) · 서버(경비 · `inflow-report.cjs`) · DDL 없음 · env 없음
+
+### 9.89.1 무엇을 · 어디에 · 언제
+- 채널: MRI 서버 주인장전용 「📊│유입-리포트」 `1579780233341702184`(비공개 · 총무 12/8 생성 · 봇 추가됨). 채널 번호는 `inflow-report.cjs` `CHANNEL_ID` 상수.
+- 시각: 매일 09:05 KST(주말 포함) — 기존 일일 크론(`cronTick` · 10분 틱 · `maybeRunDaily`)의 키 `inflowReport`. 그날 성공하면 다시 안 보낸다(ops_state `cron:inflowReport`). 실패 2회면 그날 포기 + 오너 DM(기존 크론 규칙 그대로). 봇이 로그인 전이면 그 틱은 건너뛴다.
+- 배포 당일 09:05 를 이미 지났으면 배포 직후 첫 틱이 그날 몫(어제 요약)을 한 번 올린다 — 그게 첫 실측 글이다.
+
+### 9.89.2 1차 내용 = DB 만 (consults · payments 읽기만)
+- 어제 = KST 어제 00:00~24:00 `consults.created_at`. 7일 = KST 7일 전 00:00 ~ 오늘 00:00(어제 포함 7일).
+- 분류(순서 = 글 순서): 디코 · 유튜브 · SOOP · 숨고 · 사이트 · 카카오 · 기타 · 없음.
+  - 정본은 `utm_source`(소문자 비교 · `yt`→유튜브 · `afreeca`→SOOP). 목록 밖 값(예: `test`)은 「기타」.
+  - `utm_source` 가 비면 접수 채널 `consults.source`(discord · soomgo · kakao)로 센다 — 운영진이 디코 · 숨고에서 받아 적은 신청.
+  - `source='site'` 인데 꼬리표가 없으면 「없음」(주소를 직접 친 방문).
+  - 유튜브는 `utm_medium` · `utm_content` 로 롱폼(long) · 쇼츠(short) · QR(qr) · 기타를 한 줄 더 쓴다.
+- 결제: 신청 행이 결제와 이어진 것만 — `paid_status='paid'` 또는 `payment_id` 있음 = 결제 1건. 금액은 `payment_id` → `payments.amount`(무효 `voided_at` 제외)가 이어진 행만 더하고, 몇 건이 이어졌는지 같이 쓴다.
+- 사람 정보 0: 이름 · 연락처 · 신청 번호(#) 없이 숫자만. 로그도 건수만.
+
+### 9.89.3 글 모양 (10줄 이내 · 운영진 글이라 반말체)
+```
+📊 유입 리포트 · 12/7(월)
+어제 신청 3건 (디코 1 · 유튜브 1 · 없음 1)
+· 유튜브 나눠 보기: 쇼츠 1
+· 어제 신청 중 결제 1건
+· 최근 7일(12/1~12/7) 신청 5건 (디코 1 · 유튜브 2 · 숨고 1 · 없음 1)
+· 7일 유튜브: 롱폼 1 · 쇼츠 1
+· 7일 결제 2건 · 금액 170,000원(결제 행이 이어진 2건)
+· 방문 · 단계별 이탈은 GA4 연결 뒤에 붙어
+```
+0 인 분류는 줄에서 뺀다. 신청 0건인 날도 글은 나간다(조용한 날과 고장 난 날을 가르게).
+
+### 9.89.4 검증
+- `scripts/inflow-report.test.cjs`(분류 · KST 경계 · 글 10줄 · # 없음 · 0건 날 · run 이 무효 결제 제외 조건으로 읽는지) — `npm run check` 에 포함.
+
+### 9.89.5 2차 — GA4 방문 · 단계별 이탈 (오너 손 필요 · 아직 코드 없음)
+GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · apply_submit · 결제창 열기 · payment_complete · payment_cancel) 수를 같은 글 아래 줄로 붙인다. 필요한 것:
+1. Google Cloud 프로젝트 하나에서 **Google Analytics Data API 사용 설정**.
+2. 그 프로젝트에 **서비스 계정** 만들고 JSON 키 1개 발급(오너 Google 계정).
+3. GA4 관리 → 속성 액세스 관리에 그 서비스 계정 이메일을 **뷰어**로 추가.
+4. Railway(mri-academy 서비스) env 2개 — 오너 손:
+   - `GA4_PROPERTY_ID` = GA4 속성 번호(숫자 · 측정 ID `G-GP1RBE148D` 아님)
+   - `GA4_SA_JSON` = 서비스 계정 JSON 키 전문(한 줄)
+5. 위가 끝나면 경비가 `inflow-report.cjs` 에 GA4 줄을 붙이는 PR(외부 패키지 없이 JWT 서명 → OAuth 토큰 → `runReport` fetch). env 가 없으면 지금처럼 「GA4 연결 뒤에」 한 줄만 나간다.

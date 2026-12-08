@@ -10064,6 +10064,8 @@ async function cronTick() {
   await gamesShort.run({ label: "tick" }).catch((e) => console.error("short_tick", e?.message));
   // 현금영수증 4일 미발급(계약 §9.5 · 오너 판정 9/30) — 낮에 한 번. 신청마다 한 통 · 한 번만.
   await maybeRunDaily("cashReceiptOverdue", "09:05", runCashReceiptOverdue, "현금영수증 4일 미발급");
+  // 유입 리포트(계약 §9.89 · 총무 12/8) — 디코 「📊│유입-리포트」에 어제 신청 요약 한 통 · 봇이 있을 때만(없으면 다음 틱이 채운다)
+  if (botClient) await maybeRunDaily("inflowReport", inflowReport.POST_AT, runInflowReport, "유입 리포트");
   // 공개 지표(최근 30일 실측) — 자정 직후 한 번. 기동이 늦어도 그날 첫 틱이 채운다(docs/public-metrics.md).
   await maybeRunDaily("publicMetrics", "00:05", () => publicMetrics.run(), "공개 지표 계산");
   // 신청 창구(PR-2) — 제출 열림 · 닫힘이 바뀌면 한 줄(시행일 0시 확인용) · 24시간째 아무도 안 맡은 신청은 오너에게 한 번 더(오너 결정 7).
@@ -10079,6 +10081,19 @@ async function cronTick() {
     await maybeRunDaily("holdDigest", "10:00", runHoldDigest, "주간 보류 DM");
 }
 
+// ── 유입 리포트(계약 §9.89) — 숫자만 · 사람 정보 없음. 실패는 throw → maybeRunDaily 가 한 번 더 · 두 번째면 오너 DM
+const inflowReport = require("./inflow-report.cjs");
+async function runInflowReport() {
+  const r = await inflowReport.run({
+    sbSelect,
+    post: async (channelId, text) => {
+      if (!botClient) throw new Error("bot_offline");
+      const ch = await botClient.channels.fetch(String(channelId));
+      await ch.send({ content: text, allowedMentions: { parse: [] } });
+    },
+  });
+  console.log(`[inflowReport] ${r.day} 어제 ${r.yesterday}건 · 7일 ${r.week}건 게시`);
+}
 // ── 주간 보류 DM — 트레이너(원장 포함)마다 지난 7일 안에 보류로 넘어간 내 수강생을 한 통에(없으면 안 보낸다) ──
 //   판정은 트레이너 앱 목록과 같은 함수(trainer-portal holdDigestFor · games-view listState)다. 테스트 계정은 뺀다.
 //   이름은 DM 본문에만 — 로그에는 건수만 남긴다.
