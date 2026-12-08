@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GP1RBE148D"></script>
+<script src="/ga.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>결제 실패 · MRI ACADEMY</title>
@@ -55,6 +57,8 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
 <script>
 const q = new URLSearchParams(location.search);
 const code = q.get("code") || "", message = q.get("message") || "";
+// GA4 payment_cancel — 토스 실패 코드만(메시지 · 신청 번호 · 주문번호는 안 보냄)
+if (window.mriFunnel) mriFunnel.cancel(code || "FAIL_PAGE");
 const consultNo = /^\d{1,12}$/.test(q.get("consultNo") || "") ? q.get("consultNo") : "";
 if (consultNo) document.getElementById("keepNote").insertAdjacentText("afterbegin", "신청 #" + consultNo + " · ");
 // 다시 시도 = 뒤로 가기 우선(접수된 신청 화면) · 돌아갈 곳이 없으면 홈

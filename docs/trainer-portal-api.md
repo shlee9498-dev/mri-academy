@@ -5215,6 +5215,7 @@ POST /api/trainer-portal/bookings/:id/move     { "startAt": "ISO", "durationMin"
 - 결제 수단 추가 · 토스 연동은 하지 않는다(제안 범위 밖 · 심사 뒤).
 
 ### 9.64.4 리플레이 안내 — 신청 완료 화면(사이트 세션)
+- **다시보기는 파일 제출 또는 게임 안 잠금 중 하나면 된다**(2026-11-12 · 사이트 #698 · 총무). 잠금만 한 경우 수업 때 화면 공유로 같이 본다. 봇 문구(신청 안내 DM `site-intake.cjs` · 입금 확인 DM `intake-cards.cjs` · 상담 챗봇 안내)도 같은 뜻으로 맞춘다. 「둘 다 어려우면 그냥 와도 된다」는 오너 미결정이라 쓰지 않는다.
 - 「최근 리플레이를 shlee9498@gmail.com 으로 보내 주세요. PC 리플레이 폴더에서 **수정한 날짜**로 정렬하면 최근 판을 찾기 쉬워요.」(문구 확정 = 사이트 세션 · ui-copy)
 
 ### 9.64.5 DDL §104 (더하기만 · 2026-11-09 세션 실행 끝 · 칸 5 · 제약 5 · 기존 40행 값 그대로)
@@ -5901,6 +5902,48 @@ alter table public.membership_months enable row level security;   -- service_rol
 - 단계(옛 흔적 기준): **0 = 58** · **1 = 0** · **2 = 12** · **3 = 20**. 미연결 58명 중 6명은 트레이너가 대신 잡은 예약이 있다(0 단계로 센다).
 - 뜻: DM 으로 데려갈 수 있는 사람은 지금 **12명(2 단계)** 이고, 큰 덩어리는 **0 단계 58명**이다. 이 58명은 봇이 디코를 몰라 DM 을 못 보내므로, `/앱길잡이` 명단으로 담당 트레이너가 연결(계정 연결 신청)부터 손으로 데려와야 한다.
 
+## 9.77 「원장 사정 취소」 상태 + 유비서함(원장 DM) 버튼 (2026-11-19 · 총무 주문 · 오너 09:5x 「내가 일정 못 지켜서 취소된 거 확인해 두고 … 버튼 ui 추가해 두고」 · 10:0x 「유비서함에 답장해 뒀는데 이렇게 소통하는 게 맞는지」) · **계약(이 절) → 서버(경비) → 화면(반장 · 트레이너 앱 원장 화면)** · env 없음 · 판수 · 지급 계산식은 바꾸지 않는다 · ✅ **오너 OK 11/19 「OK · 판수 안 깎임」** · DDL §107 실행 완료(11/19)
+
+### 9.77.1 「원장 사정 취소」 상태 (트레이너 쪽 사정으로 수업이 안 열린 것)
+- 뜻: 트레이너(원장 포함)가 일정을 못 지켜 수업이 안 열린 예약. 수강생 노쇼(`no_show`)와 반대다.
+- 저장: `slot_bookings.status = 'cancelled'` + `cancelled_at` + **새 칸 없이** 취소 사유를 `cancel_by = 'trainer'` · `cancel_reason`(필수 · 200자 이하)로 남긴다 → 이 두 칸은 더하기만 DDL(§107 · 아래)로 만든다.
+- 판수: **차감 없음** — `cancelled` 는 이미 선차감 합계(`HELD_STATUSES = booked · pending_review · no_show`)에 안 들어간다. 계산식 변경 없음.
+- 직강 회차: 출석 기록(`course_attendance`)을 만들지 않으니 회차도 그대로다.
+- 지급: 수업 기록이 없으니 0원. 지급 계산식 변경 없음.
+- 수강생 앱 문구: 「원장 사정으로 취소됐어요. 다시 잡아 드릴게요」(트레이너가 원장이 아니면 「트레이너 사정으로 …」). 수강생 탓 표시 없음.
+- 보상(회차 추가 등)은 이 상태가 자동으로 주지 않는다. 오너가 따로 정한다(11/18 #110 · #90 노쇼 보상 전례).
+
+### 9.77.2 트레이너 앱 버튼 (반장)
+- 원장 화면 「지난 2주」 예약 줄에 버튼 3개: 「출석 · 완료」 · 「노쇼」 · **「원장 사정 취소」**(신규).
+- 「원장 사정 취소」를 누르면 사유 입력 창(필수) → `POST /api/trainer/bookings/:id/trainer-cancel { reason }`.
+- 서버는 그 예약이 `booked` · `pending_review` 일 때만 받는다. 이미 닫힌(`done` · `no_show` · `cancelled`) 예약은 409 `already_closed`. 같은 슬롯의 다른 수강생 예약은 건드리지 않는다(한 줄씩).
+- 권한: 그 슬롯 트레이너 본인 또는 오너.
+
+### 9.77.3 유비서함 버튼 — 답장 글 대신 버튼으로만 상태가 바뀐다
+- 원장 DM 에 오는 알림 중 행동이 필요한 것에 버튼을 단다. 답장 글은 봇이 읽지 않는다(지금도 안 읽는다 · 11/18 #42 답장이 반영 안 된 이유).
+
+| 알림 | 버튼 | 누르면 |
+|---|---|---|
+| 현금영수증 발급 요청(입금 신청 승인 뒤) | 「발급함」 | `payment_requests.cash_receipt_issued_at = now()` · `cash_receipt_issued_by = 누른 사람` (이미 있으면 「이미 발급 처리돼 있어요」) |
+| 닫지 않은 수업 | 「트레이너 앱 열기」(링크 버튼) | 상태 변경 없음 — 앱에서 9.77.2 버튼으로 닫는다 |
+| 신청자(상담 · 레벨 테스트) | 「확인」 | 알림에 「확인함 · 시각」 표시만. 상담 행 상태는 바꾸지 않는다 |
+
+- 버튼은 오너만 누른다. 다른 사람이면 「오너만 누를 수 있어요」.
+- 누르면 원래 알림 메시지의 버튼을 「처리됨 · 시각」으로 바꾼다(새 메시지를 더 보내지 않는다).
+
+### 9.77.4 DDL §107 (더하기만)
+```sql
+alter table public.slot_bookings add column if not exists cancel_by text;
+alter table public.slot_bookings add column if not exists cancel_reason text;
+alter table public.slot_bookings add constraint chk_slot_bookings_cancel_by check (cancel_by is null or cancel_by in ('student','trainer','owner','system'));
+alter table public.slot_bookings add constraint chk_slot_bookings_cancel_reason check (cancel_reason is null or char_length(cancel_reason) <= 200);
+notify pgrst, 'reload schema';
+```
+- `REQUIRED_SCHEMA` 에 두 칸을 더한다(스키마 3곳 규칙).
+
+### 9.77.5 순서
+계약 → 오너 판단(9.77.1 판수 안 깎임) → DDL §107 → 서버 PR(Draft · DDL 확인 전까지) → 반장 화면 → 견본(원장 DM 버튼 1장) → 켜기. 대회 시간(목 18:30 ~ 금 18:30) 머지 금지.
+
 ## 9.88 강의 메인 체제 — AI(유비서)가 원장 칸을 구글 캘린더와 맞춰 여닫는 원장 API + 시간 오픈 요청 큐 + 유비서 조회 3종 (2026-12-02 · 오너 지시 「AI 가 예약 슬롯을 구글 캘린더와 대조해 직접 열고 닫는다 · 얼마 입금되고 몇 판 남았는지 · 이무리 일정 브리핑까지 유비서에게 묻는다」) · 서버(경비 · `slot-sync.cjs`) · DDL §113(더하기만) · env 없음
 > 정본 코드 `slot-sync.cjs`. 방식은 **지금 칸 체계(§23 `trainer_slots`) 그대로**다 — §9.65 「못 하는 시간만 막기」가 켜지기 전까지 AI 가 화이트리스트(열 수 있는 시간대)와 캘린더 busy 로 칸을 대신 여닫는다. 화이트리스트는 §9.65.4 「못 하는 시간」의 뒤집은 꼴이라 그쪽이 켜지면 같은 자료로 옮길 수 있다.
 > 지키는 것: 예약 마감 3시간(`BOOK_LEAD_MIN` 180 · booking-api 와 같은 값) · 캘린더 일정 앞뒤 버퍼 30분(기본 · `bufferMin` 0~180) · **예약(booked · pending_review)이 걸린 칸은 닫지도 덮어쓰지도 않는다** · 판수는 건드리지 않는다(승인도 칸만 연다 — 예약 · 선차감은 수강생이 앱에서 잡을 때 `book_slot` 그대로).
@@ -5943,3 +5986,46 @@ alter table public.membership_months enable row level security;   -- service_rol
 ### 9.88.5 검증 · 시험
 - `scripts/slot-sync.test.cjs`(순수 함수 — 화이트리스트 파싱 · 버퍼 · 계획 멱등 · 마감 · 48칸 분할 · 판정 6갈래) · `scripts/slot-sync-routes.test.cjs`(가짜 PostgREST 위 라우트 — 401/403 · 예약 칸 보호 · 동기화 두 번째 빈 결과 · 요청 큐 · 명단 · 유비서 3종).
 - DDL §113 실행 전에도 서버는 뜬다 — 요청 큐 라우트만 503. 표는 `SCHEMA_OPTIONAL.slot_open_requests`(선택 등급 · 부팅 warn 한 줄)에 올려 두었고, 실행 · 실측 확인 뒤 `REQUIRED_SCHEMA` 로 승격한다(§99 student_time_prefs 와 같은 길).
+
+## 9.89 유입 리포트 — 디코 「📊│유입-리포트」 매일 09:05 KST 어제 신청 요약 (2026-12-08 · 총무 주문 · 오너 「디스코드 채널 하나 파서 가끔 확인할 수 있도록」) · 서버(경비 · `inflow-report.cjs`) · DDL 없음 · env 없음
+
+### 9.89.1 무엇을 · 어디에 · 언제
+- 채널: MRI 서버 주인장전용 「📊│유입-리포트」 `1579780233341702184`(비공개 · 총무 12/8 생성 · 봇 추가됨). 채널 번호는 `inflow-report.cjs` `CHANNEL_ID` 상수.
+- 시각: 매일 09:05 KST(주말 포함) — 기존 일일 크론(`cronTick` · 10분 틱 · `maybeRunDaily`)의 키 `inflowReport`. 그날 성공하면 다시 안 보낸다(ops_state `cron:inflowReport`). 실패 2회면 그날 포기 + 오너 DM(기존 크론 규칙 그대로). 봇이 로그인 전이면 그 틱은 건너뛴다.
+- 배포 당일 09:05 를 이미 지났으면 배포 직후 첫 틱이 그날 몫(어제 요약)을 한 번 올린다 — 그게 첫 실측 글이다.
+
+### 9.89.2 1차 내용 = DB 만 (consults · payments 읽기만)
+- 어제 = KST 어제 00:00~24:00 `consults.created_at`. 7일 = KST 7일 전 00:00 ~ 오늘 00:00(어제 포함 7일).
+- 분류(순서 = 글 순서): 디코 · 유튜브 · SOOP · 숨고 · 사이트 · 카카오 · 기타 · 없음.
+  - 정본은 `utm_source`(소문자 비교 · `yt`→유튜브 · `afreeca`→SOOP). 목록 밖 값(예: `test`)은 「기타」.
+  - `utm_source` 가 비면 접수 채널 `consults.source`(discord · soomgo · kakao)로 센다 — 운영진이 디코 · 숨고에서 받아 적은 신청.
+  - `source='site'` 인데 꼬리표가 없으면 「없음」(주소를 직접 친 방문).
+  - 유튜브는 `utm_medium` · `utm_content` 로 롱폼(long) · 쇼츠(short) · QR(qr) · 기타를 한 줄 더 쓴다.
+- 결제: 신청 행이 결제와 이어진 것만 — `paid_status='paid'` 또는 `payment_id` 있음 = 결제 1건. 금액은 `payment_id` → `payments.amount`(무효 `voided_at` 제외)가 이어진 행만 더하고, 몇 건이 이어졌는지 같이 쓴다.
+- 사람 정보 0: 이름 · 연락처 · 신청 번호(#) 없이 숫자만. 로그도 건수만.
+
+### 9.89.3 글 모양 (10줄 이내 · 운영진 글이라 반말체)
+```
+📊 유입 리포트 · 12/7(월)
+어제 신청 3건 (디코 1 · 유튜브 1 · 없음 1)
+· 유튜브 나눠 보기: 쇼츠 1
+· 어제 신청 중 결제 1건
+· 최근 7일(12/1~12/7) 신청 5건 (디코 1 · 유튜브 2 · 숨고 1 · 없음 1)
+· 7일 유튜브: 롱폼 1 · 쇼츠 1
+· 7일 결제 2건 · 금액 170,000원(결제 행이 이어진 2건)
+· 방문 · 단계별 이탈은 GA4 연결 뒤에 붙어
+```
+0 인 분류는 줄에서 뺀다. 신청 0건인 날도 글은 나간다(조용한 날과 고장 난 날을 가르게).
+
+### 9.89.4 검증
+- `scripts/inflow-report.test.cjs`(분류 · KST 경계 · 글 10줄 · # 없음 · 0건 날 · run 이 무효 결제 제외 조건으로 읽는지) — `npm run check` 에 포함.
+
+### 9.89.5 2차 — GA4 방문 · 단계별 이탈 (오너 손 필요 · 아직 코드 없음)
+GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · apply_submit · 결제창 열기 · payment_complete · payment_cancel) 수를 같은 글 아래 줄로 붙인다. 필요한 것:
+1. Google Cloud 프로젝트 하나에서 **Google Analytics Data API 사용 설정**.
+2. 그 프로젝트에 **서비스 계정** 만들고 JSON 키 1개 발급(오너 Google 계정).
+3. GA4 관리 → 속성 액세스 관리에 그 서비스 계정 이메일을 **뷰어**로 추가.
+4. Railway(mri-academy 서비스) env 2개 — 오너 손:
+   - `GA4_PROPERTY_ID` = GA4 속성 번호(숫자 · 측정 ID `G-GP1RBE148D` 아님)
+   - `GA4_SA_JSON` = 서비스 계정 JSON 키 전문(한 줄)
+5. 위가 끝나면 경비가 `inflow-report.cjs` 에 GA4 줄을 붙이는 PR(외부 패키지 없이 JWT 서명 → OAuth 토큰 → `runReport` fetch). env 가 없으면 지금처럼 「GA4 연결 뒤에」 한 줄만 나간다.

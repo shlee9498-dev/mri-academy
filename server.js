@@ -678,7 +678,7 @@ const SYSTEM_TEMPLATE = `당신은 "MRI ACADEMY(GmI 배그강의)" 상담 도우
 - 레벨 테스트 절차(요약): 레벨 테스트 → 다시보기 분석 → 방향성 → 맞춤 진행. 상세는 아래 [레벨 테스트 진행 방식] 참고.
 
 [레벨 테스트 진행 방식]
-- 준비물: **다시보기 리플레이 파일 2~4개.** 2개씩 압축해 디스코드 지정 채널에 올려주시면 됩니다.
+- 준비물: **최근 경쟁전 다시보기 2판 이상.** 파일로 보내도 되고(2개씩 압축해 디스코드 지정 채널에 올림), 게임 안에서 잠금만 해 둬도 됩니다. 잠금만 했으면 수업 때 화면 공유로 같이 봅니다(2026-11-12 · 사이트 #698 과 같은 뜻).
 - 진행: 디스코드 화면공유 라이브로 트레이너(또는 원장)가 분석합니다. 트레이너가 다시보기를 미리 보고 준비합니다.
   · 플레이 분석 · 판단 근거 질문(사고 과정 파악) · 방향성 제시
   · 레벨테스트 항목: 초탄 잡기 · 서칭 · 조준 훈련
@@ -700,7 +700,7 @@ const SYSTEM_TEMPLATE = `당신은 "MRI ACADEMY(GmI 배그강의)" 상담 도우
   **이 기준만 안내하고 개인별 환불 금액은 계산하지 마세요.** 실제 금액 확인과 접수는 상담(디스코드/카카오)으로 연결하고 이용약관 링크를 함께 주세요.
 - 담당 트레이너의 부득이한 사정(군 입대 등) 시: 잔여 회차를 ①후임 인계 ②동급 전환 ③미사용분 환불 중 수강생이 선택.
 - 트레이너 모집: 검증을 거친 트레이너를 상시 모집(trainer-recruit 페이지).
-- 링크: 디스코드 https://discord.gg/9RjqdSKw · 카카오 https://open.kakao.com/o/sAUU6OGf · 홈페이지 https://mriacademy.gg · 이용약관 https://mriacademy.gg/terms.html
+- 링크: 디스코드 https://discord.gg/9RjqdSKw · 카카오 https://open.kakao.com/o/sAUU6OGf · 홈페이지 https://mriacademy.gg/apply.html?utm_source=discord&utm_medium=community · 이용약관 https://mriacademy.gg/terms.html
 - 참고 자료(대화 흐름에 맞을 때 자연스럽게 하나만 곁들이세요. 매 답변마다 붙이지 마세요):
   · 교정 사례 영상 https://youtube.com/shorts/29HMASCtxcQ — 실력이 어떻게 바뀌는지 궁금해할 때
   · 수강생 전적 https://mriacademy.gg/success.html — 결과·후기를 확인하고 싶어할 때
@@ -9289,7 +9289,8 @@ const REQUIRED_SCHEMA = {
                      "source","ip","user_agent","created_at"],
   slot_bookings: ["id","slot_id","student_id","games_held","duration_min","status",
                   "booked_at","cancelled_at","span_head_id",
-                  "course_id"],                              // §59 직강 반 수업 칸 예약의 강의(2026-10-01 · 세션 실행 확인)
+                  "course_id",                               // §59 직강 반 수업 칸 예약의 강의(2026-10-01 · 세션 실행 확인)
+                  "cancel_by","cancel_reason"],              // §107 원장 사정 취소(계약 §9.77 · 2026-11-19 세션 실행 · 검증 완료)
   // §29 수업 복기 11표(2026-09-25 오너 운영 실행 · 실DB 지문 9항 = 정본 해시 일치 확인). 읽고 쓰는 코드는 PR-1(review-api.cjs)부터지만
   // 3곳 동기(정본 SQL §29 · 이 목록 · 실DB) 규칙대로 먼저 올린다 — 부팅 [schema] OK 줄이 notify pgrst 뒤 PostgREST 가
   // 새 표·컬럼을 보는지까지 확인해 준다. 컬럼 목록은 docs/lesson-review-server-design.md §6 과 글자 단위로 같다.
@@ -10081,6 +10082,8 @@ async function cronTick() {
   await gamesShort.run({ label: "tick" }).catch((e) => console.error("short_tick", e?.message));
   // 현금영수증 4일 미발급(계약 §9.5 · 오너 판정 9/30) — 낮에 한 번. 신청마다 한 통 · 한 번만.
   await maybeRunDaily("cashReceiptOverdue", "09:05", runCashReceiptOverdue, "현금영수증 4일 미발급");
+  // 유입 리포트(계약 §9.89 · 총무 12/8) — 디코 「📊│유입-리포트」에 어제 신청 요약 한 통 · 봇이 있을 때만(없으면 다음 틱이 채운다)
+  if (botClient) await maybeRunDaily("inflowReport", inflowReport.POST_AT, runInflowReport, "유입 리포트");
   // 공개 지표(최근 30일 실측) — 자정 직후 한 번. 기동이 늦어도 그날 첫 틱이 채운다(docs/public-metrics.md).
   await maybeRunDaily("publicMetrics", "00:05", () => publicMetrics.run(), "공개 지표 계산");
   // 신청 창구(PR-2) — 제출 열림 · 닫힘이 바뀌면 한 줄(시행일 0시 확인용) · 24시간째 아무도 안 맡은 신청은 오너에게 한 번 더(오너 결정 7).
@@ -10096,6 +10099,19 @@ async function cronTick() {
     await maybeRunDaily("holdDigest", "10:00", runHoldDigest, "주간 보류 DM");
 }
 
+// ── 유입 리포트(계약 §9.89) — 숫자만 · 사람 정보 없음. 실패는 throw → maybeRunDaily 가 한 번 더 · 두 번째면 오너 DM
+const inflowReport = require("./inflow-report.cjs");
+async function runInflowReport() {
+  const r = await inflowReport.run({
+    sbSelect,
+    post: async (channelId, text) => {
+      if (!botClient) throw new Error("bot_offline");
+      const ch = await botClient.channels.fetch(String(channelId));
+      await ch.send({ content: text, allowedMentions: { parse: [] } });
+    },
+  });
+  console.log(`[inflowReport] ${r.day} 어제 ${r.yesterday}건 · 7일 ${r.week}건 게시`);
+}
 // ── 주간 보류 DM — 트레이너(원장 포함)마다 지난 7일 안에 보류로 넘어간 내 수강생을 한 통에(없으면 안 보낸다) ──
 //   판정은 트레이너 앱 목록과 같은 함수(trainer-portal holdDigestFor · games-view listState)다. 테스트 계정은 뺀다.
 //   이름은 DM 본문에만 — 로그에는 건수만 남긴다.

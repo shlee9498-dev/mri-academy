@@ -8617,6 +8617,31 @@ create table if not exists public.student_app_seen (
 alter table public.student_app_seen enable row level security;   -- 정책 없음 = service_role 만
 -- 105a) 검증: select count(*) from public.student_app_seen;  -- 0 · 칸 4 · RLS true → notify pgrst, 'reload schema';
 -- 되돌림(줄이 있어도 다른 표가 읽지 않는다 · 앱 길잡이가 근사로 돌아갈 뿐): drop table if exists public.student_app_seen; notify pgrst, 'reload schema';
+-- ============================================================
+
+-- ============================================================
+-- §107  원장 사정 취소 — slot_bookings 칸 2 + 체크 2 (2026-11-19 · 총무 주문 · 오너 OK 11/19 「OK · 판수 안 깎임」 · 계약 §9.77 · 소관 MRIacademy)
+--   더하기만. 2026-11-19 세션이 MCP 로 실행(스냅샷 122행 · 칸 없음 → 실행 → 검증 → notify).
+--   cancelled 는 선차감 합계(HELD_STATUSES) 밖이라 판수 · 지급 계산식은 그대로다.
+-- ============================================================
+alter table public.slot_bookings add column if not exists cancel_by text;
+alter table public.slot_bookings add column if not exists cancel_reason text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'chk_slot_bookings_cancel_by') then
+    alter table public.slot_bookings add constraint chk_slot_bookings_cancel_by
+      check (cancel_by is null or cancel_by in ('student','trainer','owner','system'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'chk_slot_bookings_cancel_reason') then
+    alter table public.slot_bookings add constraint chk_slot_bookings_cancel_reason
+      check (cancel_reason is null or char_length(cancel_reason) <= 200);
+  end if;
+end $$;
+notify pgrst, 'reload schema';
+-- 되돌리기(오너 OK 뒤에만):
+--   alter table public.slot_bookings drop constraint if exists chk_slot_bookings_cancel_reason,
+--   drop constraint if exists chk_slot_bookings_cancel_by, drop column if exists cancel_reason, drop column if exists cancel_by;
+--   notify pgrst, 'reload schema';
+-- ============================================================
 -- §113  시간 오픈 요청 큐 — slot_open_requests (2026-12-02 · 오너 지시 「AI 가 예약 슬롯을 구글 캘린더와 대조해 직접 열고 닫는다 · 이무리한테 묻지 말고 유비서에게」 · 계약 §9.88 · 소관 MRIacademy)
 --      A 구간(새 표만 · 기존 표 · 칸 · 제약 · 함수 그대로). 판수 · 결제 · 정산 무관 — 승인은 §47 open_trainer_slots 로 **칸만** 열고 예약은 수강생이 앱에서 잡는다.
 --      서버: slot-sync.cjs(/api/owner/slot-requests/*). 미실행이면 그 라우트만 503 schema_missing — 칸 열기 · 닫기 · 동기화 · 명단 · 유비서 조회는 이 표 없이 돈다.
