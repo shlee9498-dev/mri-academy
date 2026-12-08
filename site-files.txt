@@ -7,6 +7,7 @@
 
 # ── 공개 사이트 ──
 index.html
+ga.js
 404.html
 apply.html
 privacy.html
@@ -26,12 +27,15 @@ graphics-guide.html
 sound-guide.html
 trainer-apply.html
 trainer-recruit.html
+pubg-app.html
 
 # ── 운영 화면(로그인 · 키로 막힌 화면 · _headers 가 검색 제외) ──
 staff-panel.html
 student-progress.html
 lesson-feedback-admin.html
 yubi-test.html
+live-coach.html
+clan-verify.html
 
 # ── G드컵 · 킬내기(카지노 트랙 소관 · 파일 내용은 그 트랙이 고친다 · 여기서는 올리기만) ──
 briefing.html
@@ -71,6 +75,8 @@ img/trainers/mr-band.jpg
 img/trainers/ht-frame.jpg
 img/trainers/jg-frame.jpg
 img/trainers/mr-frame.jpg
+img/yubiseo/yubi-v2-coach-main.webp
+img/yubiseo/yubi-v2-coach-chic.webp
 img/a/range_target.jpg
 img/a/range_target.mp4
 img/a/range_target.webm
@@ -79,8 +85,48 @@ img/trainers/mr-lead.jpg
 img/hero/target-before.jpg
 img/hero/target-after.jpg
 img/hero/intro-poster.jpg
+img/pubg-app/icon-192.png
+img/pubg-app/icon-512.png
+img/pubg-app/icon-192-maskable.png
+img/pubg-app/icon-512-maskable.png
+img/pubg-app/screen-01-briefing.png
+img/pubg-app/screen-02-tier-mbti.png
+img/pubg-app/screen-03-kkanbu.png
+img/pubg-app/screen-04-rewind.png
+pubg-app-scenes/erangel_compound_wall.webp
+pubg-app-scenes/erangel_highground_circle.webp
+pubg-app-scenes/erangel_house_window.webp
+pubg-app-scenes/erangel_ridge_flank.webp
+pubg-app-scenes/erangel_vehicle_cover.webp
+pubg-app-scenes/miramar_endgame_nade.webp
+pubg-app-scenes/miramar_lowground_peek.webp
+pubg-app-scenes/miramar_ridge_horizon.webp
+pubg-app-scenes/miramar_ridge_rock.webp
+pubg-app-scenes/miramar_road_vehicle.webp
+pubg-app-scenes/miramar_town_building.webp
+pubg-app-scenes/rondo_aerial_3d.webp
+pubg-app-scenes/rondo_car_push.webp
+pubg-app-scenes/rondo_forest_karst.webp
+pubg-app-scenes/rondo_skyline_ridge.webp
+pubg-app-scenes/rondo_smoke_field.webp
+pubg-app-scenes/taego_house_breach.webp
+pubg-app-scenes/taego_rock_plain.webp
+pubg-app-scenes/taego_smoke_revive.webp
+pubg-app-scenes/taego_vehicle_park.webp
+pubg-app-scenes/erangel_highground_circle.mp4
+pubg-app-scenes/erangel_vehicle_cover.mp4
+pubg-app-scenes/miramar_lowground_peek.mp4
+pubg-app-scenes/miramar_ridge_rock.mp4
+pubg-app-scenes/rondo_aerial_3d.mp4
+pubg-app-scenes/rondo_car_push.mp4
+pubg-app-scenes/taego_house_breach.mp4
+pubg-app-scenes/taego_smoke_revive.mp4
 site.webmanifest
 panel.webmanifest
+pubg-app.webmanifest
+# /pubg-app 오프라인 서비스워커(Phase 4) — 브라우저에서 도는 앱 셸 캐시 스크립트(서버 코드 아님 · site-files.test 예외 목록에 이름으로만 허용)
+sw-pubg-app.js
+.well-known/assetlinks.json
 
 # ── 검색 ──
 sitemap.xml

@@ -127,8 +127,24 @@ function packBar({ carry = 0, packs = [], used = 0, held = 0 }) {
 //   반환 { rows, remaining } — rows 는 trainerRef 를 부른 결과를 싣는다(키 이름은 포털마다 다르다)
 const KIND_ORDER = { carry: 0, enroll: 1, lesson: 2, adjust: 3, hold: 4 };
 const ENROLL_LIVE = new Set(["active", "done", "paused"]);
+// P 전환일(계약 §9.82.1 · 12/1) — 이 날 전에 시작한 등록은 옛 판 수강권이다. 1판 = 1P 로 숫자는 그대로 옮겨졌다.
+//   내역 줄은 옛 수강권 「33P 등록」 · 전환 뒤 「33P 충전」(유정현님 같은 33판권이 숫자 그대로 보이게 · Item #102).
+const P_SWITCH_ON = "2026-12-01";
+function enrollLabel(size, startedOn) {
+  return String(startedOn || "") < P_SWITCH_ON ? `${size}P 등록` : `${size}P 충전`;
+}
+// 수업 기록의 출처(계약 §9.29.3 source) — 앱(예약 「완료」 · 수업 기록하기) · 자동 완료(24시간 · §9.39) · 봇(/수업등록) · 조정(요청 승인 · /판수정정)
+//   trainer-lessons.cjs GET /students/:id/lessons 와 트레이너 판수 내역(games-ledger)이 같은 함수를 쓴다.
+function entrySource(row) {
+  const by = String(row?.created_by || "");
+  if (by.startsWith("adjreq:") || String(row?.memo || "").startsWith("정정:")) return "adjustment";
+  if (by === "portal") return "app";
+  if (by === "auto:bell") return "auto";                  // 앱 문구 「자동 완료」 — 「봇 기록」으로 보이지 않게(#605 검수)
+  return "bot";
+}
+//   withSource = true 면 수업 · 조정 줄에 source(entrySource)를 싣는다 — 트레이너 내역만(수강생 응답 모양은 종전 그대로).
 function ledgerRows({ carry = null, enrolls = [], sessions = [], holds = [], adjKinds = new Map(), hideReverted = false,
-                      trainerRef = (tid) => ({ trainerId: tid }), kstClock = null }) {
+                      trainerRef = (tid) => ({ trainerId: tid }), kstClock = null, withSource = false }) {
   const rows = [];
   if (carry && Number(carry.games) !== 0) {
     rows.push({ at: carry.on || null, kind: "carry", games: Number(carry.games), tid: carry.trainerId, label: "이월", voided: false, ord: 0 });
@@ -136,7 +152,7 @@ function ledgerRows({ carry = null, enrolls = [], sessions = [], holds = [], adj
   for (const e of enrolls) {
     const live = ENROLL_LIVE.has(e.status);
     rows.push({ at: e.started_on, kind: "enroll", games: live ? Number(e.games_total || 0) : 0, tid: e.trainer_id,
-                label: `${Number(e.games_total || 0)}판 등록`, voided: !live, ord: e.id });
+                label: enrollLabel(Number(e.games_total || 0), e.started_on), voided: !live, ord: e.id });
   }
   const reverted = new Set();
   if (hideReverted) for (const s of sessions) { const ref = adjreqRef(s); if (ref?.revert) reverted.add(ref.id); }
@@ -154,7 +170,7 @@ function ledgerRows({ carry = null, enrolls = [], sessions = [], holds = [], adj
       label = ref?.revert ? "되돌림" : ref ? (ADJ_LABEL[adjKinds.get(ref.id)] || "조정") : "정정";
     }
     rows.push({ at: s.played_at, kind: adjust ? "adjust" : "lesson", games: off ? 0 : -Number(s.games || 0), tid: s.trainer_id,
-                label, voided: off, ord: s.id });
+                label, voided: off, ord: s.id, source: withSource ? entrySource(s) : undefined });
   }
   for (const h of holds) {
     if (!(Number(h.games_held) > 0)) continue;
@@ -168,9 +184,43 @@ function ledgerRows({ carry = null, enrolls = [], sessions = [], holds = [], adj
   let balance = 0;
   const out = rows.map((r) => {
     balance += r.games;
-    return { at: r.at, kind: r.kind, games: r.games, balance, ...trainerRef(r.tid), label: r.label, voided: r.voided };
+    return { at: r.at, kind: r.kind, games: r.games, balance, ...trainerRef(r.tid), label: r.label, voided: r.voided,
+             ...(r.source !== undefined ? { source: r.source } : {}) };
   });
   return { rows: out, remaining: balance };
+}
+
+// ── 같은 날 수업 차감 두 건 이상(Item #102 · 12/4 「차감 잘 됐는지 확인」 문의) — 트레이너 내역 검산 표시만 ──
+//   rows = ledgerRows().rows. 취소하지 않은 수업 줄(kind lesson · games < 0)을 날짜로 묶어 2건 이상이면 그 줄마다 sameDay = 건수.
+//   트레이너가 달라도 센다(두 사람이 같은 날 각각 차감한 경우도 짚는다). 하루 두 타임은 정상일 수 있어 막지 않고 보여 주기만 한다.
+function markSameDay(rows) {
+  const live = (r) => r.kind === "lesson" && !r.voided && r.games < 0 && r.at;
+  const count = new Map();
+  for (const r of rows) if (live(r)) count.set(r.at, (count.get(r.at) || 0) + 1);
+  return rows.map((r) => (live(r) && count.get(r.at) > 1 ? { ...r, sameDay: count.get(r.at) } : r));
+}
+// 내역 합계 한 줄(Item #102) — 등록(이월 + 등록) · 차감(수업 + 조정 순합) · 예약 대기 · 남은 것. registered − used − held = remaining.
+function ledgerTotals(rows) {
+  let registered = 0, used = 0, held = 0, remaining = 0;
+  for (const r of rows) {
+    remaining = r.balance;
+    if (r.kind === "carry" || r.kind === "enroll") registered += r.games;
+    else if (r.kind === "hold") held -= r.games;
+    else used -= r.games;
+  }
+  return { registered, used, held, remaining };
+}
+// 이번 달 내 수업(Item #102 · 트레이너 홈 「이번 달」 카드) — sessions 는 lesson_sessions 행, liveIds 는 수업 기록 행 id(조정 · 취소 제외).
+//   month = 'YYYY-MM'(KST · played_at 은 KST 날짜다). 반환 { month, lessons(건), games(차감 P), students(명) }.
+function monthOfTrainer(sessions, liveIds, trainerId, month) {
+  let lessons = 0, games = 0;
+  const who = new Set();
+  for (const r of sessions) {
+    if (Number(r.trainer_id) !== Number(trainerId) || !liveIds.has(Number(r.id))) continue;
+    if (String(r.played_at || "").slice(0, 7) !== month) continue;
+    lessons++; games += Number(r.games || 0); who.add(Number(r.student_id));
+  }
+  return { month, lessons, games, students: who.size };
 }
 
 // ── 주간 보류 DM(§9.17) — 지난 7일(오늘 포함) 안에 보류로 넘어간 행 ──
@@ -182,4 +232,5 @@ function newlyHeld(rows, today) {
 module.exports = {
   HOLD_DAYS, LEVELS, COURSE_LEVEL, ADJ_LABEL, CARRY_ON,
   addDays, maxDate, kstClock, isAdjustRow, adjreqRef, effectiveLevel, listState, currentPack, packBar, ledgerRows, newlyHeld,
+  P_SWITCH_ON, enrollLabel, entrySource, markSameDay, ledgerTotals, monthOfTrainer,
 };
