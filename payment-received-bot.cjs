@@ -8,8 +8,9 @@
 // ============================================================
 "use strict";
 
-const COMMAND = Object.freeze({ name: "입금받음", description: "통장에 들어온 입금을 원장 승인으로 올려요 · 본인에게만 보여요", options: [] });
+const COMMAND = Object.freeze({ name: "입금받음", default_member_permissions: "32", description: "통장에 들어온 입금을 원장 승인으로 올려요 · 본인에게만 보여요", options: [] });
 const PREFIX = "tpay_";
+// ↑ default_member_permissions "32"(MANAGE_GUILD) — 트레이너 명령이라 수강생 `/` 에서 숨긴다(12/2 · trainer-bot.cjs 와 같은 값)
 const CARD_TTL_MS = 30 * 60_000;
 const DAYS_BACK = 7;                       // 입금일 고르기 — 오늘부터 7일 전까지(그 전은 원장에게)
 

@@ -279,6 +279,7 @@ function renderPng(svg) {
 const CMD = "킬내기포스터";
 const COMMANDS = [{
   name: CMD,
+  default_member_permissions: "8",   // 오너 전용 — 일반 멤버 `/` 에서 숨김(ADMINISTRATOR · 12/2)
   description: "[오너] 킬내기 최종 순위 포스터 — 미리 보기 · 자동 게시 켜기 · 끄기 · 지금 한 번 게시",
   options: [
     { type: 1, name: "미리보기", description: "나만 보이게 받아 봐요(채널에는 안 올라가요)",

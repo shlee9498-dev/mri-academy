@@ -1,0 +1,27 @@
+{
+  "appId": "gg.mriacademy.pubgapp",
+  "appName": "MRI 배그코치",
+  "webDir": "native-shell",
+  "appendUserAgent": "MriPubgApp",
+  "server": {
+    "url": "https://mriacademy.gg/pubg-app",
+    "androidScheme": "https",
+    "errorPath": "offline.html"
+  },
+  "plugins": {
+    "Keyboard": {
+      "resize": "native",
+      "resizeOnFullScreen": true
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
+  },
+  "ios": {
+    "contentInset": "never"
+  }
+}

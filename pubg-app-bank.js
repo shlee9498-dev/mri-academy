@@ -1,0 +1,2527 @@
+// ═══════════════════════════════════════════════════════════════════════════════
+// MRI 배그코치 /pubg-app 공유 콘텐츠 뱅크 (Item #61 · Phase 2 · 2026-12-03)
+//   서버는 require 로, 브라우저는 pubg-app.html 인라인 사본(window.MRI_PUBG_BANK)으로 같은 내용을 쓴다.
+//   이 파일을 고치면 node scripts/sync-pubg-app-bank.cjs 로 HTML 사본을 갱신한다(테스트가 일치 여부를 검사).
+//   · 3초 브리핑 34문항(에란겔·미라마·태이고·론도 각 7 + 공통 전술 6) · 맵/카테고리 필터 · 오답노트
+//   · 깐부 매너/브리핑 스타일 태그 + 궁합 % · 서바이버 교과서 3개 챕터(체크리스트·중간 퀴즈 해금)
+//   · 커뮤니티 말머리/신고 사유/UGC 마스킹
+//   · Phase 5: 4맵 브리핑 콜아웃 사전 72개(초성·한글·영문 부분일치 검색 · 맵/상황 태그 필터 · 즐겨찾기 · 3초 퀴즈 연결)
+//   리서치 근거와 출처 URL: docs/pubg_app_market_research_phase2.md
+//   안전선: 개인 식별 키 0개(portal/guard 금지 필드) · 유료 상담 상품명 미사용 · 외부 키 입력/매크로 0%
+// ═══════════════════════════════════════════════════════════════════════════════
+(function (root) {
+"use strict";
+
+// ── 1) 3초 브리핑 문항 (bq-01~15 Phase 1 원본 · bq-16~34 Phase 2 리서치 · Phase 9 실사 장면+3D 전술 해설) ──
+const BRIEFING_QUESTIONS_RAW = Object.freeze([
+  {
+    id: "bq-01",
+    mapTag: "에란겔 · 차량 엄폐 근접전",
+    mapKey: "erangel",
+    sourceTag: "민기님 브리핑 원칙 · 차량 범퍼",
+    category: "bumper",
+    svgPreset: "car_bumper",
+    badLabel: "당황한 팀원의 9초 콜",
+    badQuote: "“야 저기 차 뒤에 한 명 있어! 아니 차 앞인가 뒤인가 아무튼 빨간 차 뒤에 반피야 빨리 쏴!”",
+    prompt: "빨간 다치아 뒤쪽(트렁크 방향)에 적이 웅크렸을 때 3초 브리핑은?",
+    choices: [
+      "“저기 빨간 차 뒤에 적 있어! 나 피 없으니까 누가 빨리 잡아줘”",
+      "“북쪽 빨간 다치아 뒷범퍼 1명 반피! 나 좌측 각 벌릴게 우측만 잠가줘”",
+      "“차량 엄폐 적 1명 확인, 앞쪽인지 뒤쪽인지는 모르겠는데 헤드 노려”",
+      "“빨간 차 쪽으로 수류탄 아무 데나 두 개만 던져줘 제발”",
+    ],
+    correctIndex: 1,
+    explain: "‘차 뒤’는 보는 사람마다 앞뒤가 바뀌어요. 앞범퍼(엔진)·뒷범퍼(트렁크)로 찍어 주면 팀원 에임이 바로 붙어요.",
+    formulaPills: ["① 어디: 북쪽 빨간 다치아 뒷범퍼", "② 상태: 1명 반피", "③ 행동: 좌측 각 벌림·우측 잠금 요청"],
+    principleRef: 1,
+  },
+  {
+    id: "bq-02",
+    mapTag: "미라마 · P5 능선 바위 교전",
+    mapKey: "miramar",
+    sourceTag: "민기님 3초 공식 · 능선 시계방향",
+    category: "ridge",
+    svgPreset: "ridge_clock",
+    badLabel: "오디오를 막는 11초 당황 콜",
+    badQuote: "“아 거기 오른쪽 언덕 바위 뒤에 아까 걔네 두 명인데 한 명 피 많이 깠어! 나 피 없는데 어떡해 살려줘!”",
+    prompt: "방위 210 능선 첫 바위에 2명(우측 반피 Kar98)이 있을 때 3초 콜은?",
+    choices: [
+      "“거기 바위 뒤 두 명! 한 명 개피니까 전부 지금 당장 뛰어!”",
+      "“210 능선 첫 바위 2명, 우측 반피 카구팔! 내 앞 연막 칠게 포탑만 봐줘”",
+      "“아까 우리 쏘던 애들 능선에 있어, 나 구상 감을 때까지 쏘지 마”",
+      "“오른쪽 위에 스나이퍼 있어 조심해, 나 뒤로 뺄게 알아서 해”",
+    ],
+    correctIndex: 1,
+    explain: "‘거기’, ‘내 오른쪽’, ‘살려줘’는 다 버려요. 방위랑 지형, 몇 명에 피 얼마, 내가 뭐 할지. 이 세 개만 3초 안에 말하면 끝이에요.",
+    formulaPills: ["① 어디: 210 능선 첫 바위", "② 상태: 2명(1반피·Kar98)", "③ 요구: 연막 칠게 포탑 유지"],
+    principleRef: 1,
+  },
+  {
+    id: "bq-03",
+    mapTag: "에란겔 · 2층 빨간집 시가전",
+    mapKey: "erangel",
+    sourceTag: "민기님 브리핑 원칙 · 2층 창문",
+    category: "window",
+    svgPreset: "two_story_window",
+    badLabel: "팀원을 헷갈리게 하는 창문 콜",
+    badQuote: "“앞에 집 위층 창문에서 나 쏘고 있어! 거기 창문 봐봐 거기!”",
+    prompt: "정면 파란 2층집 2층 왼쪽 창문에서 Mini14를 쏘는 적 1명을 알리는 3초 콜은?",
+    choices: [
+      "“앞집 위에 적 있어! 창문 몇 개 있으니까 하나씩 다 체크해”",
+      "“파란집 2층 정면 좌측 창문 1명 미니! 머리 한 발 맞췄어 연막 치고 붙을게”",
+      "“2층 건물 옥상인가 창문인가에서 DMR 쏘는데 엄청 아파”",
+      "“나 지금 창문에서 맞았어 일단 다들 집 안으로 숨어”",
+    ],
+    correctIndex: 1,
+    explain: "건물은 색 → 층 → 창문 순서로 불러요. 그래야 포탑이 첫 줌에 바로 머리를 잡아요.",
+    formulaPills: ["① 어디: 파란집 2층 좌측 창문", "② 상태: 1명 Mini14·헤드1", "③ 행동: 연막 후 근접 진입"],
+    principleRef: 4,
+  },
+  {
+    id: "bq-04",
+    mapTag: "태이고 · P6 개활지 횡단",
+    mapKey: "taego",
+    sourceTag: "민기님 브리핑 원칙 · 연막 타이밍",
+    category: "smoke",
+    svgPreset: "smoke_timing",
+    badLabel: "연막 안 피었는데 출발하는 실수 콜",
+    badQuote: "“야 연막 던졌어 빨리 건너와! 아 왜 아직 안 터졌지 나 맞았어!”",
+    prompt: "기절 팀원을 살리거나 개활지를 건널 때, 연막 타이밍을 맞추는 3초 콜은?",
+    choices: [
+      "“연막 던졌으니까 보이면 알아서 눈치껏 건너와”",
+      "“앞 개활지 연막 2개 투척, 3초 뒤 퍼지면 동시 횡단! 우측 능선 견제해줘”",
+      "“연막 하나뿐인데 그냥 뛰어가면서 던질게 기도하자”",
+      "“일단 다 뛰고 맞으면 그때 연막 깔아줘”",
+    ],
+    correctIndex: 1,
+    explain: "연막은 던지자마자가 아니라 2~3초 뒤 꽉 찼을 때 뛰는 거예요. 몇 개 깔지, 몇 초 기다릴지, 누가 어디 볼지 같이 불러요.",
+    formulaPills: ["① 어디: 앞 개활지", "② 상태: 연막 2개·3초 전개", "③ 요구: 동시 횡단·우측 견제"],
+    principleRef: 1,
+  },
+  {
+    id: "bq-05",
+    mapTag: "에란겔 · P7 점서클 (4:1:3)",
+    mapKey: "erangel",
+    sourceTag: "11/29 에란겔 1,048딜 복기 정본",
+    category: "circle",
+    svgPreset: "hard_shift_circle",
+    badLabel: "1등 눈앞에서 2등으로 미끄러지는 뇌절 콜",
+    badQuote: "“야 저 밑에 창고 한 명 기절시켰어! 차 타고 섬광 던져서 지금 다 밀어버리자!”",
+    prompt: "이미 점서클 고지대를 4명이 온전히 쥐고 있을 때, 서바이버 정석 3초 오더는?",
+    choices: [
+      "“차량 2대로 나눠서 창고 양문으로 지금 바로 박자”",
+      "“내려가지 마! 창고 입구 연막·물자만 빼고 서클로 태워 죽이자”",
+      "“혼자 내려가서 확킬만 찍고 연막 치고 다시 올라올게”",
+      "“총 쏘지 말고 창고 애들 나올 때까지 엎드려 숨어 있자”",
+    ],
+    correctIndex: 1,
+    explain: "고지대 다 먹었는데 킬 욕심에 내려가면 섬광 하나 빗나가서 전멸각이에요. 쟤네 연막이랑 힐템 빼먹게 하고 자기장이 태우게 두면 이겨요.",
+    formulaPills: ["① 상황: 점서클 고지대 4인 독점", "② 금지: 킬 욕심 차량 돌진", "③ 정석: 물자 소모·서클 압박"],
+    principleRef: 2,
+  },
+  {
+    id: "bq-06",
+    mapTag: "미라마 · P8 엔드게임 2:2",
+    mapKey: "miramar",
+    sourceTag: "11/27 미라마 10K 치킨 VOD",
+    category: "grenade",
+    svgPreset: "no_heal_nade",
+    badLabel: "1초 망설임으로 찬스를 놓치는 콜",
+    badQuote: "“나 반피 깎였으니까 바위 뒤에서 구상부터 감고 천천히 갈게, 기절한 애 기다려줘”",
+    prompt: "내가 뛰다 반피가 됐지만 포탑이 날 쏘던 적을 즉시 기절시킨 직후, 3초 콜은?",
+    choices: [
+      "“나 위험하니까 구상 감고 부스트 다 채우고 15초 뒤에 붙을게”",
+      "“노힐로 바로 폭 거리 붙는다! 살리는 바위 뒤에 수류탄 2개 넣을게 포탑만 봐줘”",
+      "“총으로 멋있게 헤드 따러 점프샷으로 들어가 볼게”",
+      "“기절한 애 확킬 날 때까지 제자리에서 DMR만 계속 쏘자”",
+    ],
+    correctIndex: 1,
+    explain: "하나 기절하면 쟤네는 ‘저쪽도 피 없으니까 힐하겠지’ 하고 바로 살리러 와요. 그때 노힐로 붙어서 수류탄 넣으면 둘 다 정리돼요.",
+    formulaPills: ["① 심리 역이용: 노힐 전진", "② 대상: 기절 소생 바위", "③ 행동: 수류탄 2방·포탑 엄호"],
+    principleRef: 5,
+  },
+  {
+    id: "bq-07",
+    mapTag: "론도 · P6 집 돌파 오더",
+    mapKey: "rondo",
+    sourceTag: "11/28 론도 987딜 치킨 복기",
+    category: "killfeed",
+    svgPreset: "killfeed_push",
+    badLabel: "몇 명인지 안 세고 감으로 외치는 콜",
+    badQuote: "“앞집에 몇 명인지 모르겠는데 그냥 가만히 있으면 죽을 것 같아 다 같이 들이박자!”",
+    prompt: "북쪽 교전 킬로그와 생존 인원을 역산해 앞집 수비가 최대 2명 이하일 때 3초 콜은?",
+    choices: [
+      "“몇 명인지 모르겠으니 일단 서클 닿을 때까지 풀숲에 엎드리자”",
+      "“생존수 역산 앞집 최대 2명! 북쪽 총소리 맞춰 차 2대 좌우 벽면 붙여 돌파한다”",
+      "“앞집에 4명 풀스쿼드 있을 수도 있으니 한 명씩 걸어가서 정찰하자”",
+      "“차 버리고 반대편 빈 들판으로 걸어 나가자”",
+    ],
+    correctIndex: 1,
+    explain: "킬로그랑 남은 인원으로 빼기만 해도 앞집에 몇 명 있는지 감이 와요. 옆에서 총소리 날 때 같이 밀면 쟤네는 어디 볼지 몰라요.",
+    formulaPills: ["① 근거: 킬로그+생존수 역산(≤2명)", "② 타이밍: 북쪽 교전 총소리", "③ 행동: 차 2대 벽면 돌파"],
+    principleRef: 6,
+  },
+  {
+    id: "bq-08",
+    mapTag: "미라마 · P4 저지대 3:4 교전",
+    mapKey: "miramar",
+    sourceTag: "서바이버 운영 원칙 #1",
+    category: "ridge",
+    svgPreset: "low_ground_peek",
+    badLabel: "조급한 재피킹으로 헤드 기절하는 콜",
+    badQuote: "“방금 쟤가 나 쳤어! 내가 다시 고개 내밀어서 무조건 한 명 눕히고 올게!”",
+    prompt: "저지대 인원 불리 상황에서 상대 화기(SR 여부) 확인 전 가장 안전한 3초 콜은?",
+    choices: [
+      "“같은 바위 우측으로 1초 뒤에 한 번 더 빼꼼 쏴 볼게”",
+      "“저지대 불리, 상대 SR 미확인! 재피킹 끊고 앞 연막 깐 뒤 좌측 사각으로 빠진다”",
+      "“모두 동시에 고개 들어서 맞딜 이겨 보자”",
+      "“아무것도 던지지 말고 탄창 다 비울 때까지 연사할게”",
+    ],
+    correctIndex: 1,
+    explain: "저지대에서 같은 각으로 또 고개 내미는 건 실수가 아니라 습관이에요. 상대가 볼트 들었는지 모를 땐 연막부터 깔고 각을 바꿔요.",
+    formulaPills: ["① 상태: 저지대·SR 미확인", "② 금지: 같은 각 재피킹", "③ 행동: 선연막·사각 이탈"],
+    principleRef: 1,
+  },
+  {
+    id: "bq-09",
+    mapTag: "태이고 · 평지 차량 엄폐 주차",
+    mapKey: "taego",
+    sourceTag: "민기님 브리핑 원칙 · 차량 각도",
+    category: "vehicle",
+    svgPreset: "car_bumper",
+    badLabel: "차량 바퀴를 다 내주는 주차 콜",
+    badQuote: "“야 차 그냥 여기 대충 세워! 아 바퀴 다 터졌네 어떡해!”",
+    prompt: "개활지 능선 뒤에 다치아를 엄폐용으로 붙일 때 팀원과 맞추는 3초 콜은?",
+    choices: [
+      "“차 아무렇게나 세우고 바로 내려서 총부터 쏘자”",
+      "“능선 사각에 차 옆면 수평 주차! 앞범퍼 서쪽, 뒷바퀴 가리게 바짝 붙여 세운다”",
+      "“차 타고 적 정면으로 직진하다가 중간에 내릴게”",
+      "“바퀴 하나 터졌으니 차 버리고 400m 뛰어가자”",
+    ],
+    correctIndex: 1,
+    explain: "후반 차는 움직이는 벽이자 탈출용이에요. 어느 쪽으로 세울지, 바퀴 가리게 붙일지 미리 맞춰야 차가 안 터져요.",
+    formulaPills: ["① 위치: 능선 사각 수평 주차", "② 기준: 앞범퍼 서쪽 고정", "③ 목표: 뒷바퀴·차체 보존"],
+    principleRef: 4,
+  },
+  {
+    id: "bq-10",
+    mapTag: "에란겔 · 창고 양문 교차각",
+    mapKey: "erangel",
+    sourceTag: "MRI #배그맵정보 · 창고 콜아웃",
+    category: "window",
+    svgPreset: "warehouse_cross",
+    badLabel: "어느 문인지 안 알려주는 창고 콜",
+    badQuote: "“창고 안에 상자 뒤에 한 명 있어! 문 쪽으로 들어가 봐!”",
+    prompt: "창고 북쪽 입구 왼쪽 파란 상자 뒤에 적 1명이 숨었을 때 3초 콜은?",
+    choices: [
+      "“창고 안에 적 하나 있으니까 알아서 양쪽에서 들어가”",
+      "“창고 북문 좌측 파란상자 1명! 나 화염병 깐다, 남문 탈출각만 잠가줘”",
+      "“창고 안쪽 어딘가에 샷건 들고 숨어 있는 것 같아”",
+      "“나 혼자 북문으로 뛰어들어갈게 죽으면 복수해 줘”",
+    ],
+    correctIndex: 1,
+    explain: "창고는 북문 남문에 좌우 상자까지 찍어 줘야 해요. 화염병에 튀어나오는 애를 반대 문 포탑이 그냥 주워 먹어요.",
+    formulaPills: ["① 어디: 창고 북문 좌측 파란상자", "② 상태: 1명 은신", "③ 요구: 화염병 투척·남문 봉쇄"],
+    principleRef: 4,
+  },
+  {
+    id: "bq-11",
+    mapTag: "미라마 · 날개 이동 전 포탑 콜",
+    mapKey: "miramar",
+    sourceTag: "11/27 미라마 10K · 포탑 낚시",
+    category: "ridge",
+    svgPreset: "ridge_clock",
+    badLabel: "이미 뛰어나간 뒤에 부르는 늦은 콜",
+    badQuote: "“아 나 건너가다 맞았어! 야 포탑 왜 안 봐줬어!”",
+    prompt: "3인칭 날개 적을 압박하러 건너가기 직전, 포탑 팀원에게 주는 3초 사전 콜은?",
+    choices: [
+      "“일단 내가 뛰어볼게 맞으면 그때 쏴 줘”",
+      "“2초 뒤 240 능선으로 건너간다! 출발 전에 앞 바위 포탑 먼저 쏴서 고개 눌러줘”",
+      "“포탑님 적 보이면 대충 알아서 견제해 주세요”",
+      "“연막도 없는데 그냥 전력질주로 넘어갈게”",
+    ],
+    correctIndex: 1,
+    explain: "포탑도 조준할 시간이 필요해요. 뛰기 2초 전에 어디로 언제 갈지 먼저 불러야 쟤네 고개를 눌러 줄 수 있어요.",
+    formulaPills: ["① 타이밍: 2초 뒤 이동", "② 어디: 240 능선·앞 바위", "③ 요구: 출발 전 선제 제압사격"],
+    principleRef: 3,
+  },
+  {
+    id: "bq-12",
+    mapTag: "에란겔 · 고지대 3인칭 각 손절",
+    mapKey: "erangel",
+    sourceTag: "서바이버 운영 원칙 · 정보 비대칭",
+    category: "ridge",
+    svgPreset: "low_ground_peek",
+    badLabel: "불리한 각에 계속 매달리는 콜",
+    badQuote: "“위에서 3인칭으로 계속 보고 있는데 한 번만 더 각 재서 따볼게!”",
+    prompt: "고지대 적이 3인칭으로 내 움직임을 다 보고 있을 때 팀을 살리는 3초 콜은?",
+    choices: [
+      "“내가 정면에서 계속 대치할 테니 다 같이 위만 쳐다보자”",
+      "“고지대 3인칭 잠김, 이 각 손절! 좌측 차 뒤 연막 깔고 150 우회 능선으로 돌린다”",
+      "“한 명씩 번갈아 고개 내밀어서 탄을 빼 보자”",
+      "“그냥 여기서 자기장 올 때까지 버텨 보자”",
+    ],
+    correctIndex: 1,
+    explain: "3인칭 고지대랑 정면으로 버티면 쟤네만 나를 보는 싸움이에요. 이 각은 바로 버리고 연막이랑 돌아갈 길을 같이 불러요.",
+    formulaPills: ["① 판단: 3인칭 불리 각 손절", "② 행동: 좌측 연막 전개", "③ 동선: 150 우회 능선 전환"],
+    principleRef: 1,
+  },
+  {
+    id: "bq-13",
+    mapTag: "태이고 · 2층 꺾인 계단 공성",
+    mapKey: "taego",
+    sourceTag: "민기님 브리핑 원칙 · 건물 공성",
+    category: "window",
+    svgPreset: "two_story_window",
+    badLabel: "계단 진입 타이밍이 어긋나는 콜",
+    badQuote: "“야 위에 계단에 있는 것 같아! 내가 섬광 던질 테니까 눈 감고 들어가!”",
+    prompt: "2층 꺾인 계단 벽면에 대기 중인 적 1명을 섬광으로 뚫을 때 3초 콜은?",
+    choices: [
+      "“섬광 던졌어 지금 바로 아무나 먼저 올라가”",
+      "“2층 꺾인 계단 1명 확인! 벽 튕겨 섬광 깐다, 터지는 소리 듣고 2명 동시 진입”",
+      "“계단에 수류탄 있는지 모르겠으니 한 명만 천천히 걸어 올라가 봐”",
+      "“1층 창문 밖에서 발소리만 계속 들어보자”",
+    ],
+    correctIndex: 1,
+    explain: "섬광은 ‘던졌어’가 아니라 ‘터지는 소리 듣고 같이 들어가’로 맞춰요. 그래야 팀섬광 없이 2대1을 만들어요.",
+    formulaPills: ["① 어디: 2층 꺾인 계단", "② 상태: 1명 대기", "③ 타이밍: 섬광 폭음 직후 2인 진입"],
+    principleRef: 4,
+  },
+  {
+    id: "bq-14",
+    mapTag: "공통 전술 · 평지 연막길 연결 (비켄디 예시)",
+    mapKey: "common",
+    sourceTag: "민기님 브리핑 원칙 · 연막 체인",
+    category: "smoke",
+    svgPreset: "smoke_timing",
+    badLabel: "연막이 한 곳에 겹쳐 낭비되는 콜",
+    badQuote: "“야 다들 연막 빨리 던져! 아 왜 다 똑같은 자리에 4개나 던졌어!”",
+    prompt: "4명이 60m 평지를 연막길로 뚫고 서클에 붙을 때 3초 콜은?",
+    choices: [
+      "“각자 갖고 있는 연막 지금 전부 정면에 다 던져!”",
+      "“연막길 3단 연결! 내가 20m, 2번이 40m, 3번이 서클 턱에 순차 투척한다”",
+      "“연막 아끼고 엎드려서 기어가 보자”",
+      "“한 명만 먼저 뛰어가서 맞으면 연막 던져 줄게”",
+    ],
+    correctIndex: 1,
+    explain: "연막을 다 한 자리에 던지면 네 개가 한 개 된 거예요. 20m, 40m, 서클 턱처럼 거리 나눠서 던지면 길이 쭉 열려요.",
+    formulaPills: ["① 목표: 60m 평지 연막길", "② 분담: 20m / 40m / 서클 턱", "③ 효과: 중복 낭비 0·안전 진입"],
+    principleRef: 4,
+  },
+  {
+    id: "bq-15",
+    mapTag: "미라마 · 도로 차량 추격전",
+    mapKey: "miramar",
+    sourceTag: "MRI #배그맵정보 · 차량 좌석 콜",
+    category: "bumper",
+    svgPreset: "car_bumper",
+    badLabel: "어느 좌석인지 안 보이는 추격 콜",
+    badQuote: "“저기 하얀 차 지나간다! 안에 사람 많아 빨리 쏴!”",
+    prompt: "서쪽 도로를 달리는 흰 픽업트럭(3명 탑승)을 끊을 때 3초 콜은?",
+    choices: [
+      "“하얀 차 지나가니까 아무나 총알 다 부어!”",
+      "“서쪽 도로 흰 픽업 3명! 조수석 반피, 우측 앞바퀴 먼저 터뜨리고 바로 추격하자”",
+      "“차 빠르니까 쏘지 말고 어디로 가는지 구경하자”",
+      "“운전자 헤드만 노려서 한 발씩 천천히 쏴 봐”",
+    ],
+    correctIndex: 1,
+    explain: "차 끊을 땐 방향, 차종, 몇 명 탔는지에 어디 쏠지까지 한 번에 불러요. 넷이 같은 바퀴를 쏴야 차가 바로 서요.",
+    formulaPills: ["① 어디: 서쪽 도로 흰 픽업", "② 상태: 3명·조수석 반피", "③ 목표: 우측 앞바퀴 집중 사격"],
+    principleRef: 3,
+  },
+
+  // ── Phase 2 (2026-12-03) 리서치 반영 신규 19문항 ──────────────────────────
+  // 출처 근거: docs/pubg_app_market_research_phase2.md (레딧·PC Gamer 방위각 우선 원칙, 인벤 초보 스쿼드 팁,
+  //            에픽 론도 가이드, pubg.com 태이고 맵 소개). 지명은 공식·가이드로 확인된 이름만 사용한다.
+  {
+    id: "bq-16",
+    mapTag: "에란겔 · 학교 옥상 포탑",
+    mapKey: "erangel",
+    sourceTag: "레딧·PC Gamer 콜아웃 원칙 · 방위각 우선",
+    category: "bearing",
+    svgPreset: "compass_bearing",
+    badLabel: "말하는 사람 기준 시계 방향 콜",
+    badQuote: "“내 2시 방향! 2시! 아니 너 기준 말고 내 기준 2시라고!”",
+    prompt: "학교 옥상에서 넷이 서로 다른 방향을 보고 있을 때, 로족 쪽 능선 적 2명을 알리는 3초 콜은?",
+    choices: [
+      "“내 2시 방향 능선 2명! 내 기준으로 봐!”",
+      "“능선에 두 명 있어, 거기 거기!”",
+      "“방위 045 능선 2명, 둘 다 풀피! 내가 포탑 잡을게 연막 보험 하나만”",
+      "“오른쪽 언덕 위에 적! 다들 오른쪽 봐!”",
+    ],
+    correctIndex: 2,
+    explain: "‘내 2시’는 말하는 나만 아는 방향이에요. 화면 위 나침반 방위(0 북, 90 동)는 넷 다 똑같이 보니까 고개가 한 번에 돌아가요.",
+    formulaPills: ["① 어디: 방위 045 능선", "② 상태: 2명 풀피", "③ 행동: 포탑 + 연막 보험"],
+    principleRef: 1,
+  },
+  {
+    id: "bq-17",
+    mapTag: "에란겔 · 포친키 → 다음 서클 이동",
+    mapKey: "erangel",
+    sourceTag: "인벤 초보 스쿼드 팁 · 이동 핑 1인 원칙",
+    category: "rotation",
+    svgPreset: "grid_ping",
+    badLabel: "핑이 세 개 찍힌 이동 콜",
+    badQuote: "“핑 찍었어! 어? 핑이 왜 세 개야? 누구 핑 따라가?”",
+    prompt: "포친키에서 다음 서클로 이동하려는데 네 명이 각자 핑을 찍어 동선이 꼬였다. 오더의 3초 콜은?",
+    choices: [
+      "“이동 핑은 내가 하나만 찍는다, 다들 핑 지워! 차량 2대로 남동쪽 능선 따라 이동”",
+      "“각자 좋아 보이는 곳에 핑 찍고 제일 가까운 데로 가자”",
+      "“아무 핑이나 따라와, 가다가 정하자”",
+      "“핑 말고 그냥 저기 저 집으로 가자 저기!”",
+    ],
+    correctIndex: 0,
+    explain: "제일 흔한 사고가 ‘핑 세 개’예요. 이동 핑은 오더 한 명만 찍고, 적 위치는 핑 말고 방위랑 지형으로 말해요.",
+    formulaPills: ["① 어디: 남동쪽 능선 경로", "② 상태: 차량 2대 탑승", "③ 행동: 오더 핑 1개만 유지"],
+    principleRef: 1,
+  },
+  {
+    id: "bq-18",
+    mapTag: "미라마 · 페카도 2층 건물",
+    mapKey: "miramar",
+    sourceTag: "MRI 브리핑 원칙 · 창문 좌/우는 건물 면 기준",
+    category: "window",
+    svgPreset: "window_lr",
+    badLabel: "반대편 팀원에게 뒤집혀 들리는 창문 콜",
+    badQuote: "“2층 왼쪽 창문! 아 너 반대편이구나, 그럼 오른쪽인가?”",
+    prompt: "페카도 건물을 아군 둘이 남쪽과 북쪽에서 각각 보고 있다. 2층 창문 적을 헷갈림 없이 찍는 3초 콜은?",
+    choices: [
+      "“2층 왼쪽 창문 1명! 왼쪽!”",
+      "“2층 창문에 누구 있어, 아무 창문이나 쏴”",
+      "“1층 문 쪽 같아, 일단 수류탄 던져봐”",
+      "“남쪽 면 2층, 동쪽 끝 창문 1명 SR! 나 남쪽에서 잠글게 북쪽은 계단 봐줘”",
+    ],
+    correctIndex: 3,
+    explain: "같은 창문도 반대편에서 보면 좌우가 뒤집혀요. ‘남쪽 면, 동쪽 끝 창문’처럼 건물 기준으로 찍어야 둘이 같은 데를 봐요.",
+    formulaPills: ["① 어디: 남쪽 면 2층 동쪽 끝 창문", "② 상태: 1명 SR", "③ 행동: 남쪽 잠금 · 북쪽 계단"],
+    principleRef: 1,
+  },
+  {
+    id: "bq-19",
+    mapTag: "미라마 · 로스 레오네스 외곽 능선",
+    mapKey: "miramar",
+    sourceTag: "MRI 브리핑 원칙 · 능선 꺾임은 방위로",
+    category: "ridge",
+    svgPreset: "ridge_turn",
+    badLabel: "어느 꺾임인지 모르는 능선 콜",
+    badQuote: "“능선 오른쪽으로 꺾인 데! 아니 그 꺾인 데 말고 더 꺾인 데!”",
+    prompt: "로스 레오네스 외곽 능선이 서쪽으로 꺾이는 지점, 큰 바위 뒤에 적 1명이 숨었다. 3초 콜은?",
+    choices: [
+      "“방위 300 능선, 서쪽으로 꺾이는 큰 바위 바로 뒤 1명! 내가 앞각 잡을 테니 꺾인 쪽 사각 막아줘”",
+      "“능선 꺾인 데 오른쪽에 있어!”",
+      "“바위 뒤! 바위! 그 큰 바위!”",
+      "“우리 오른쪽 능선에 하나, 아니 왼쪽인가”",
+    ],
+    correctIndex: 0,
+    explain: "능선 ‘왼쪽 꺾인 데’는 서 있는 데 따라 반대로 들려요. 방위, 꺾이는 방향, 큰 바위 하나를 묶으면 다 같은 바위를 봐요.",
+    formulaPills: ["① 어디: 방위 300 · 서쪽 꺾임 큰 바위", "② 상태: 1명 은신", "③ 행동: 앞각 · 꺾임 사각 분담"],
+    principleRef: 1,
+  },
+  {
+    id: "bq-20",
+    mapTag: "태이고 · 호산 교도소 담장",
+    mapKey: "taego",
+    sourceTag: "인벤 팁 · 기절/즉사로 잔여 인원 역산",
+    category: "killfeed",
+    svgPreset: "knock_count",
+    badLabel: "몇 명 남았는지 모르는 진입 콜",
+    badQuote: "“한 명 잡았어! 몇 명 남았지? 몰라 그냥 들어가!”",
+    prompt: "호산 교도소 담장 교전에서 적 1명이 기절 없이 바로 사망했다. 킬로그상 그 팀은 이미 2명이 죽어 있었다. 3초 콜은?",
+    choices: [
+      "“한 명 잡았으니 나머지 셋 조심하자, 천천히 가자”",
+      "“기절 없이 즉사 = 그 팀 전멸! 담장 안 잔여 0, 바로 다음 팀 방향 체크”",
+      "“기절했으니까 확킬하러 들어가자”",
+      "“킬로그 볼 시간 없어 일단 다 쏴”",
+    ],
+    correctIndex: 1,
+    explain: "스쿼드에서 기절 없이 바로 죽으면 그 팀에 서 있는 애가 없다는 뜻이에요. 킬로그에 먼저 죽은 수랑 합치면 남은 인원이 바로 나와요.",
+    formulaPills: ["① 어디: 호산 교도소 담장", "② 상태: 즉사 = 팀 전멸", "③ 행동: 다음 팀 방향 체크"],
+    principleRef: 6,
+  },
+  {
+    id: "bq-21",
+    mapTag: "태이고 · 갈대밭 기절",
+    mapKey: "taego",
+    sourceTag: "인벤 팁 · 적 위치 불명 시 연막 소생",
+    category: "knock",
+    svgPreset: "smoke_revive",
+    badLabel: "정보 없이 구조만 외치는 기절 콜",
+    badQuote: "“나 기절! 빨리 살려줘! 아무나 와! 어디서 맞았는지 몰라!”",
+    prompt: "갈대밭에서 기절했는데 팀원들은 쏜 적 위치를 모른다. 기절한 본인의 3초 콜은?",
+    choices: [
+      "“나 기절, 대충 북쪽에서 맞은 것 같아 빨리 와!”",
+      "“살려줘 살려줘 살려줘!”",
+      "“기절, 방위 170 총성 · 단발 SR 추정! 내 남쪽에 연막 2개 깔고 살려줘”",
+      "“나 버리고 가, 어차피 못 살아”",
+    ],
+    correctIndex: 2,
+    explain: "기절한 사람이 어디서 맞았는지 제일 잘 알아요. 총소리 방위랑 총 종류 먼저 넘기고 연막 깔고 살려 달라고 해야 살리러 온 애까지 안 누워요.",
+    formulaPills: ["① 어디: 방위 170 총성", "② 상태: 기절 · 단발 SR 추정", "③ 행동: 연막 2개 → 소생"],
+    principleRef: 5,
+  },
+  {
+    id: "bq-22",
+    mapTag: "태이고 · 도로 위 차량 엄폐",
+    mapKey: "taego",
+    sourceTag: "MRI 브리핑 원칙 · 범퍼 고정 좌표",
+    category: "bumper",
+    svgPreset: "car_bumper",
+    badLabel: "보는 사람마다 앞뒤가 바뀌는 차량 콜",
+    badQuote: "“차 앞에! 아니 내가 보는 쪽 말고 반대쪽 앞!”",
+    prompt: "아군 둘이 도로 위 파란 세단을 서로 반대편에서 보고 있고, 적은 엔진 쪽에 붙어 있다. 3초 콜은?",
+    choices: [
+      "“차 앞쪽 1명! 앞!”",
+      "“동쪽 도로 파란 세단 앞범퍼(엔진) 1명 반피! 내가 앞범퍼 각, 너는 차 밑 바퀴 사이 봐줘”",
+      "“차 근처에 있어, 아무 데나 쏴”",
+      "“차 터뜨리자, 다들 차에 쏴!”",
+    ],
+    correctIndex: 1,
+    explain: "‘차 앞’은 보는 사람 기준이고 ‘앞범퍼(엔진)’는 차 기준이에요. 차 밑 바퀴 사이까지 나눠 보면 숨은 애가 못 빠져요.",
+    formulaPills: ["① 어디: 동쪽 도로 파란 세단 앞범퍼", "② 상태: 1명 반피", "③ 행동: 범퍼 각 · 바퀴 사이 분담"],
+    principleRef: 1,
+  },
+  {
+    id: "bq-23",
+    mapTag: "태이고 · P6 평원 교전",
+    mapKey: "taego",
+    sourceTag: "MRI 원칙 #5 · 기절 직후 노힐 투척",
+    category: "grenade",
+    svgPreset: "no_heal_nade",
+    badLabel: "기회를 회복 시간으로 날리는 콜",
+    badQuote: "“잠깐만 나 구상 먼저 감을게, 부스트도 먹고 갈게”",
+    prompt: "포탑 팀원이 55m 앞 적을 기절시켰고 적 팀원이 소생을 시작했다. 나는 피 40%. 3초 콜은?",
+    choices: [
+      "“구상 감고 부스트 채운 다음 천천히 가자”",
+      "“기절 났네, 일단 거리 두고 지켜보자”",
+      "“소생 끝날 때까지 기다렸다가 다시 싸우자”",
+      "“노힐 전진! 기절 1 소생 중, 폭 거리 붙어 수류탄 던질게 포탑은 소생 각만 잠가줘”",
+    ],
+    correctIndex: 3,
+    explain: "살리는 동안엔 살리는 애도 기절한 애도 못 움직여요. 힐할 시간에 수류탄 거리까지 붙으면 둘 다 한 번에 정리돼요.",
+    formulaPills: ["① 어디: 55m 앞 소생 지점", "② 상태: 1기절 · 1소생 중", "③ 행동: 노힐 전진 · 수류탄"],
+    principleRef: 5,
+  },
+  {
+    id: "bq-24",
+    mapTag: "론도 · 자데나 시티 고층 빌딩",
+    mapKey: "rondo",
+    sourceTag: "에픽 론도 가이드 · 고층 저격 포인트",
+    category: "window",
+    svgPreset: "highrise_floor",
+    badLabel: "층수를 세다 늦는 고층 콜",
+    badQuote: "“저기 빌딩 위에! 위층! 엄청 위에!”",
+    prompt: "자데나 시티 유리 빌딩 위층에서 적 저격수가 쏘고 있다. 3초 콜은?",
+    choices: [
+      "“방위 020 유리 빌딩, 옥상 바로 아래층 1명 SR! 연막으로 시야 끊고 빌딩 정문 쪽으로 붙자”",
+      "“위에서 쏴! 위에!”",
+      "“빌딩 어딘가에 있어, 다들 숨어”",
+      "“제일 높은 데 있는 것 같은데 몇 층인지 몰라, 대충 쏴”",
+    ],
+    correctIndex: 0,
+    explain: "고층은 층수 세다가 늦어요. 옥상, 옥상 바로 아래, 중간, 1층으로 끊고 방위 붙이면 바로 조준돼요.",
+    formulaPills: ["① 어디: 방위 020 유리 빌딩 옥상 아래층", "② 상태: 1명 SR", "③ 행동: 연막 · 정문 접근"],
+    principleRef: 1,
+  },
+  {
+    id: "bq-25",
+    mapTag: "론도 · 자데나 시티 에스컬레이터",
+    mapKey: "rondo",
+    sourceTag: "에픽 론도 가이드 · 에스컬레이터 추격",
+    category: "rotation",
+    svgPreset: "escalator_chase",
+    badLabel: "그대로 따라 올라가 잡히는 추격 콜",
+    badQuote: "“따라가! 다 따라 올라가!”",
+    prompt: "적 1명(반피)이 에스컬레이터를 타고 위층으로 도망쳤다. 3초 콜은?",
+    choices: [
+      "“따라가! 다 같이 에스컬레이터로 올라가!”",
+      "“에스컬레이터로 1명 위층 이동, 반피! 나 에스컬레이터 입구 잠글게 너는 반대편 계단으로 협공”",
+      "“도망갔으니까 놔두자”",
+      "“어디로 갔지? 위로 간 것 같은데”",
+    ],
+    correctIndex: 1,
+    explain: "에스컬레이터는 출구가 하나라 그대로 따라가면 위에서 기다리던 애한테 잡혀요. 출구 잠그는 사람이랑 계단으로 도는 사람을 나눠요.",
+    formulaPills: ["① 어디: 에스컬레이터 위층", "② 상태: 1명 반피 도주", "③ 행동: 입구 잠금 · 계단 협공"],
+    principleRef: 3,
+  },
+  {
+    id: "bq-26",
+    mapTag: "론도 · NEOX 팩토리 (맵 중앙)",
+    mapKey: "rondo",
+    sourceTag: "에픽 론도 가이드 · 중앙 로테이션",
+    category: "circle",
+    svgPreset: "hard_shift_circle",
+    badLabel: "서클 정보 없이 미루는 이동 콜",
+    badQuote: "“서클 어디야? 아 몰라 그냥 가까운 데 가자”",
+    prompt: "NEOX 팩토리에서 파밍을 끝냈고 다음 서클이 북동쪽으로 치우쳤다. 오더의 3초 콜은?",
+    choices: [
+      "“서클 줄어들 때까지 공장에서 더 파밍하자”",
+      "“서클 반대쪽으로 크게 돌아서 안전하게 가자”",
+      "“각자 알아서 서클 들어와”",
+      "“북동 서클, 지금 차량 1대로 출발! 서클 가장자리 능선 먼저 잡고 안쪽은 다음 페이즈에 판단”",
+    ],
+    correctIndex: 3,
+    explain: "NEOX 팩토리는 맵 한가운데라 어디로든 빨리 가요. 근데 일찍 출발할 때 얘기예요. 어디로, 언제 출발할지 한 번에 불러요.",
+    formulaPills: ["① 어디: 북동 서클 가장자리 능선", "② 상태: 파밍 완료 · 차량 1대", "③ 행동: 지금 출발"],
+    principleRef: 2,
+  },
+  {
+    id: "bq-27",
+    mapTag: "론도 · Yu Lin 숲 지대",
+    mapKey: "rondo",
+    sourceTag: "에픽 론도 가이드 · 숲 시야 제한",
+    category: "bearing",
+    svgPreset: "compass_bearing",
+    badLabel: "어느 나무인지 모르는 숲 콜",
+    badQuote: "“나무 뒤! 저 나무! 나무 많잖아 그 나무!”",
+    prompt: "Yu Lin 숲 지대에서 나무 사이로 적이 보였다. 랜드마크가 없는 숲에서 3초 콜은?",
+    choices: [
+      "“저 나무 뒤!”",
+      "“숲에 누구 있어 조심해”",
+      "“방위 135, 30m, 쓰러진 나무 바로 뒤 1명! 내가 견제할게 좌우로 벌려서 들어가”",
+      "“나무 사이 어딘가 소리 났어”",
+    ],
+    correctIndex: 2,
+    explain: "숲에선 ‘저 나무’가 아무 의미 없어요. 방위랑 거리(m) 숫자 두 개가 제일 빠르고, 쓰러진 나무 같은 눈에 띄는 거 하나만 붙여요.",
+    formulaPills: ["① 어디: 방위 135 · 30m 쓰러진 나무", "② 상태: 1명", "③ 행동: 견제 · 좌우 벌려 진입"],
+    principleRef: 1,
+  },
+  {
+    id: "bq-28",
+    mapTag: "론도 · 최종 서클 3팀 대치",
+    mapKey: "rondo",
+    sourceTag: "MRI 원칙 #6 · 생존 인원 역산",
+    category: "killfeed",
+    svgPreset: "knock_count",
+    badLabel: "적 수를 세지 않고 숨는 콜",
+    badQuote: "“몇 명 남았는지 모르겠어, 그냥 끝까지 숨어 있자”",
+    prompt: "생존 8명 중 우리 팀 4명 전원 생존. 방금 킬로그에 서쪽 팀이 다른 팀 1명을 처치해 생존이 7명이 됐다. 3초 콜은?",
+    choices: [
+      "“적 4명 남았어, 조심하자”",
+      "“생존 7 중 우리 4, 적 3명! 서쪽 팀 방금 교전했으니 지금 측면 치자”",
+      "“킬로그 신경 쓰지 말고 숨어 있자”",
+      "“다른 팀끼리 싸우니까 끝날 때까지 무조건 기다리자”",
+    ],
+    correctIndex: 1,
+    explain: "화면 생존 수에서 우리 팀 빼면 남은 적이에요. 방금 싸운 팀은 힐하고 장전하는 중이라 지금 옆을 치기 딱 좋아요.",
+    formulaPills: ["① 어디: 서쪽 팀 측면", "② 상태: 적 3명 · 교전 직후", "③ 행동: 지금 측면 진입"],
+    principleRef: 6,
+  },
+  {
+    id: "bq-29",
+    mapTag: "론도 · 대나무 숲 밖 평지 횡단",
+    mapKey: "rondo",
+    sourceTag: "에픽 론도 가이드 · 대나무 숲 지형",
+    category: "smoke",
+    svgPreset: "smoke_timing",
+    badLabel: "적 쪽을 막지 못하는 연막 콜",
+    badQuote: "“연막 아무 데나 던져! 아 내 발밑에 떨어졌어!”",
+    prompt: "대나무 숲 밖 40m 평지를 건너야 하고 북쪽 언덕에 적이 있다. 3초 콜은?",
+    choices: [
+      "“연막 아끼고 그냥 빨리 뛰자”",
+      "“각자 자기 발밑에 연막 하나씩 던지고 뛰어”",
+      "“북쪽 언덕 적! 내가 북쪽 방향으로 연막 2개 벽 세우고, 다 퍼지면 동시에 건너”",
+      "“한 명씩 차례로 건너자”",
+    ],
+    correctIndex: 2,
+    explain: "연막은 적이랑 내가 갈 길 사이에 벽처럼 세워요. 다 퍼지고 나서 같이 건너야 한 명씩 안 잘려요.",
+    formulaPills: ["① 어디: 북쪽 언덕 방향 연막 벽", "② 상태: 40m 평지", "③ 행동: 다 퍼지면 동시 횡단"],
+    principleRef: 3,
+  },
+  {
+    id: "bq-30",
+    mapTag: "공통 전술 · 차량 이동 중 피격",
+    mapKey: "common",
+    sourceTag: "공통 전술 · 차량 엄폐 하차",
+    category: "vehicle",
+    svgPreset: "car_bumper",
+    badLabel: "총 맞는 쪽으로 내리게 하는 콜",
+    badQuote: "“총 맞아! 다 내려! 아무 데나 내려!”",
+    prompt: "차량 이동 중 방위 090(동쪽)에서 총을 맞았다. 운전자의 3초 콜은?",
+    choices: [
+      "“동쪽에서 쏴! 다 내려!”",
+      "“계속 달려, 무시해”",
+      "“090 피격! 차 옆면을 동쪽으로 세울게, 내리면 전원 차체 서쪽 뒤로 붙어”",
+      "“차에서 내려서 동쪽으로 바로 달려가”",
+    ],
+    correctIndex: 2,
+    explain: "차에서 내리는 순간이 제일 위험해요. 차 옆면을 총 쏘는 쪽으로 세우면 차가 벽이 되고, 내리면 다 반대편에 붙어요.",
+    formulaPills: ["① 어디: 방위 090 사격", "② 상태: 차량 피격", "③ 행동: 옆면 세우기 · 서쪽 하차"],
+    principleRef: 3,
+  },
+  {
+    id: "bq-31",
+    mapTag: "공통 전술 · 팀원 기절 대처",
+    mapKey: "common",
+    sourceTag: "인벤 팁 · 연막 후 소생",
+    category: "knock",
+    svgPreset: "smoke_revive",
+    badLabel: "같이 기절하러 뛰어가는 콜",
+    badQuote: "“어 너 기절했어? 내가 바로 갈게!” (그리고 같이 기절)",
+    prompt: "팀원이 개활지에서 기절했고 적 방향은 방위 250으로 확인됐다. 가장 가까운 팀원의 3초 콜은?",
+    choices: [
+      "“바로 갈게 기다려!”",
+      "“250 적! 내가 250 쪽에 연막 2개 깔게, 한 명은 250 견제. 연막 다 퍼지면 소생”",
+      "“기절했으면 어쩔 수 없지, 버리고 가자”",
+      "“다 같이 기절한 데로 뛰어가자”",
+    ],
+    correctIndex: 1,
+    explain: "기절한 팀원은 쟤네한테 미끼예요. 연막 → 견제 → 소생 순서 안 지키면 살리러 간 사람까지 같이 누워요.",
+    formulaPills: ["① 어디: 방위 250 적", "② 상태: 팀원 1기절 · 개활지", "③ 행동: 연막 → 견제 → 소생"],
+    principleRef: 5,
+  },
+  {
+    id: "bq-32",
+    mapTag: "공통 전술 · 교전 중 오디오 규율",
+    mapKey: "common",
+    sourceTag: "PC Gamer·가이드 공통 · 교전 중 정보 콜만",
+    category: "comms",
+    svgPreset: "grid_ping",
+    badLabel: "한숨이 콜을 덮어 버리는 마이크",
+    badQuote: "“아 아까 그 판도 그렇고 진짜 왜 이래… 어? 지금 누가 쏘는 거야?”",
+    prompt: "교전 중 한 팀원이 지난 판 얘기와 감정 섞인 말을 계속해 적 위치 콜이 묻힌다. 오더의 3초 콜은?",
+    choices: [
+      "“다들 조용히 좀 해!”",
+      "“그냥 다 마이크 끄자”",
+      "“교전 중엔 콜만! 방위·인원·행동만 말하고 나머진 판 끝나고 하자”",
+      "“아 진짜 짜증나 그만해”",
+    ],
+    correctIndex: 2,
+    explain: "교전 중 마이크는 넷이 같이 쓰는 거예요. 한숨이랑 잡담이 섞이면 적 위치 콜이 묻혀요. 싸울 땐 콜만, 얘기는 판 끝나고 해요.",
+    formulaPills: ["① 규칙: 교전 중 정보 콜만", "② 형식: 방위 · 인원 · 행동", "③ 복기: 판 끝난 뒤"],
+    principleRef: 1,
+  },
+  {
+    id: "bq-33",
+    mapTag: "공통 전술 · 기절과 확킬 구분",
+    mapKey: "common",
+    sourceTag: "MRI 원칙 #6 · 기절/확킬 구분 콜",
+    category: "killfeed",
+    svgPreset: "knock_count",
+    badLabel: "기절인지 킬인지 모르는 콜",
+    badQuote: "“한 명 잡았어! 들어가!”",
+    prompt: "팀원이 적을 기절시키고 “한 명 잡았어!”라고만 말했다. 팀이 오판하지 않게 하는 3초 콜은?",
+    choices: [
+      "“한 명 잡았어!”",
+      "“맞춘 것 같아”",
+      "“다 죽였어 들어가자”",
+      "“1명 기절(킬 아님)! 방위 200 바위 뒤, 소생 들어오는지 봐줘”",
+    ],
+    correctIndex: 3,
+    explain: "‘잡았다’만 하면 기절인지 확킬인지 몰라요. 기절이면 소생 막으러 가고 확킬이면 들어가면 되니까 꼭 나눠서 말해요.",
+    formulaPills: ["① 어디: 방위 200 바위 뒤", "② 상태: 1명 기절(킬 아님)", "③ 행동: 소생 저지"],
+    principleRef: 6,
+  },
+  {
+    id: "bq-34",
+    mapTag: "공통 전술 · 연막 후 출발 타이밍",
+    mapKey: "common",
+    sourceTag: "공통 전술 · 연막 완전 전개 후 동시 이동",
+    category: "smoke",
+    svgPreset: "smoke_timing",
+    badLabel: "연막 터지자마자 뛰어나가는 콜",
+    badQuote: "“연막 던졌어 가! 가! 가!” (연막이 아직 얇다)",
+    prompt: "지난번 횡단에서 연막이 터지자마자 한 명이 뛰어나가 기절했다. 이번 횡단 때 오더의 3초 콜은?",
+    choices: [
+      "“연막 투척, 완전히 퍼질 때까지 대기! 내가 ‘고’ 하면 동시에 횡단”",
+      "“연막 던지면 각자 알아서 뛰어”",
+      "“연막 없이 빨리 뛰는 게 낫겠다”",
+      "“한 명 먼저 뛰어서 안전한지 보고 와”",
+    ],
+    correctIndex: 0,
+    explain: "연막은 터진 직후엔 얇아서 실루엣이 다 보여요. 꽉 찰 때까지 기다렸다가 ‘고’ 소리에 같이 건너요.",
+    formulaPills: ["① 어디: 횡단 경로", "② 상태: 연막 전개 대기", "③ 행동: ‘고’ 신호에 동시 횡단"],
+    principleRef: 3,
+  },
+]);
+
+// Phase 9 (2026-12-04): 실제 배그 리플레이·인게임 실사 장면(20종 WebP · 960×540) + 34문항 인터랙티브 3D 전술 오버레이 정본
+const BRIEFING_SCENES_3D = Object.freeze({
+  "bq-01": Object.freeze({
+    sceneImg: "/pubg-app-scenes/erangel_vehicle_cover.webp",
+    sceneAlt: "에란겔 언덕길 차량 엄폐 실전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -7, elevDiff: "차량 근접전 · 앞/뒷범퍼 구분",
+      target: Object.freeze({ x: 52, y: 74, z: 36, tag: "적 · 뒷범퍼 반피" }),
+      ally: Object.freeze({ x: 24, y: 80, z: 24, tag: "나 · 좌측 각 벌림" }),
+      cone: Object.freeze({ fromX: 52, fromY: 74, angle: 215, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 24, y1: 80, cx: 20, cy: 52, x2: 40, y2: 44, tone: "ally" }),
+        Object.freeze({ x1: 78, y1: 76, cx: 70, cy: 64, x2: 60, y2: 66, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 54, y: 42, z: 54, text: "뒷범퍼(트렁크) 1명 반피", tone: "danger" }),
+        Object.freeze({ x: 22, y: 54, z: 40, text: "좌측 각 벌림", tone: "ally" }),
+        Object.freeze({ x: 78, y: 58, z: 38, text: "우측 사선 잠금", tone: "warn" }),
+      ]),
+    }),
+  }),
+  "bq-02": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_ridge_rock.webp",
+    sceneAlt: "미라마 사막 능선 바위·연기 교전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 21, tiltY: 6, elevDiff: "능선 고저차 +8m",
+      target: Object.freeze({ x: 26, y: 34, z: 42, tag: "적 2명 · 우측 반피" }),
+      ally: Object.freeze({ x: 46, y: 80, z: 24, tag: "나 · 앞 연막 전개" }),
+      cone: Object.freeze({ fromX: 26, fromY: 34, angle: 64, spread: 42, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 46, y1: 80, cx: 38, cy: 62, x2: 34, y2: 52, tone: "smoke" }),
+        Object.freeze({ x1: 74, y1: 72, cx: 56, cy: 48, x2: 32, y2: 36, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 28, y: 18, z: 56, text: "210 능선 첫 바위 2명", tone: "danger" }),
+        Object.freeze({ x: 52, y: 54, z: 42, text: "앞 연막 투척", tone: "smoke" }),
+        Object.freeze({ x: 76, y: 54, z: 40, text: "포탑 고개 견제", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-03": Object.freeze({
+    sceneImg: "/pubg-app-scenes/erangel_house_window.webp",
+    sceneAlt: "에란겔 2층 건물 창문 시가전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 18, tiltY: -6, elevDiff: "2층 창문 +5m",
+      target: Object.freeze({ x: 34, y: 52, z: 40, tag: "적 1명 · Mini14" }),
+      ally: Object.freeze({ x: 64, y: 80, z: 24, tag: "우리 진입각" }),
+      cone: Object.freeze({ fromX: 34, fromY: 52, angle: 34, spread: 46, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 64, y1: 80, cx: 52, cy: 70, x2: 42, y2: 60, tone: "smoke" }),
+        Object.freeze({ x1: 78, y1: 62, cx: 60, cy: 52, x2: 40, y2: 52, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 34, y: 28, z: 54, text: "2층 정면 좌측 창문", tone: "danger" }),
+        Object.freeze({ x: 68, y: 36, z: 40, text: "포탑 1차 헤드 잠금", tone: "ally" }),
+        Object.freeze({ x: 54, y: 74, z: 36, text: "연막 치고 근접 붙기", tone: "smoke" }),
+      ]),
+    }),
+  }),
+  "bq-04": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_smoke_revive.webp",
+    sceneAlt: "태이고 개활지 연막 횡단 실전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -6, elevDiff: "개활지 평지 횡단",
+      target: Object.freeze({ x: 80, y: 26, z: 38, tag: "우측 능선 적 시야" }),
+      ally: Object.freeze({ x: 24, y: 74, z: 24, tag: "연막 2개 대기" }),
+      cone: Object.freeze({ fromX: 80, fromY: 26, angle: 148, spread: 48, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 24, y1: 74, cx: 46, cy: 52, x2: 68, y2: 54, tone: "ally" }),
+        Object.freeze({ x1: 30, y1: 42, cx: 46, cy: 36, x2: 64, y2: 34, tone: "smoke" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 42, y: 22, z: 52, text: "연막 2개 · 3초 꽉 찬 뒤 출발", tone: "smoke" }),
+        Object.freeze({ x: 78, y: 42, z: 44, text: "우측 능선 견제", tone: "danger" }),
+        Object.freeze({ x: 30, y: 66, z: 38, text: "동시 횡단 라인", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-05": Object.freeze({
+    sceneImg: "/pubg-app-scenes/erangel_highground_circle.webp",
+    sceneAlt: "에란겔 3D 고지대 서클과 아래쪽 집 전경",
+    tactical3d: Object.freeze({
+      tiltX: 22, tiltY: -8, elevDiff: "우리 고지대 +14m 독점",
+      target: Object.freeze({ x: 74, y: 58, z: 34, tag: "아래 창고 적 3명" }),
+      ally: Object.freeze({ x: 32, y: 34, z: 48, tag: "고지대 4인 포탑" }),
+      cone: Object.freeze({ fromX: 32, fromY: 34, angle: 28, spread: 50, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 32, y1: 34, cx: 52, cy: 40, x2: 70, y2: 54, tone: "ally" }),
+        Object.freeze({ x1: 74, y1: 58, cx: 78, cy: 42, x2: 86, y2: 34, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 30, y: 18, z: 56, text: "내려가지 마 · 고지대 유지", tone: "ally" }),
+        Object.freeze({ x: 74, y: 40, z: 44, text: "창고 연막·힐템만 소모", tone: "danger" }),
+        Object.freeze({ x: 64, y: 76, z: 36, text: "자기장으로 태워 정리", tone: "warn" }),
+      ]),
+    }),
+  }),
+  "bq-06": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_endgame_nade.webp",
+    sceneAlt: "미라마 사막 능선 엔드게임 근접전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: 7, elevDiff: "능선 너머 35m 폭 거리",
+      target: Object.freeze({ x: 38, y: 34, z: 40, tag: "적 기절·소생 바위" }),
+      ally: Object.freeze({ x: 68, y: 78, z: 24, tag: "반피 노힐 전진" }),
+      cone: Object.freeze({ fromX: 38, fromY: 34, angle: 46, spread: 38, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 68, y1: 78, cx: 58, cy: 36, x2: 40, y2: 34, tone: "warn" }),
+        Object.freeze({ x1: 68, y1: 78, cx: 56, cy: 62, x2: 48, y2: 50, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 36, y: 18, z: 56, text: "소생 바위 뒤 수류탄 2방", tone: "warn" }),
+        Object.freeze({ x: 68, y: 56, z: 44, text: "구상 생략 · 노힐 전진", tone: "ally" }),
+        Object.freeze({ x: 22, y: 66, z: 36, text: "포탑 엄호 유지", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-07": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_car_push.webp",
+    sceneAlt: "론도 차량 2대 언덕·집 돌파 실전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -7, elevDiff: "차 2대 동시 벽면 돌파",
+      target: Object.freeze({ x: 74, y: 24, z: 40, tag: "앞집 잔여 ≤2명" }),
+      ally: Object.freeze({ x: 42, y: 66, z: 28, tag: "차 2대 돌파대" }),
+      cone: Object.freeze({ fromX: 74, fromY: 24, angle: 138, spread: 42, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 38, y1: 66, cx: 46, cy: 42, x2: 64, y2: 26, tone: "ally" }),
+        Object.freeze({ x1: 70, y1: 58, cx: 80, cy: 42, x2: 78, y2: 28, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 70, y: 14, z: 54, text: "킬로그 역산 앞집 최대 2명", tone: "danger" }),
+        Object.freeze({ x: 28, y: 36, z: 42, text: "북쪽 총소리 타이밍 진입", tone: "warn" }),
+        Object.freeze({ x: 48, y: 78, z: 38, text: "차 2대 좌우 벽면 붙이기", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-08": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_lowground_peek.webp",
+    sceneAlt: "미라마 저지대 엎드림 vs 고지대 적 차량 화면",
+    tactical3d: Object.freeze({
+      tiltX: 21, tiltY: 7, elevDiff: "저지대 불리 -10m",
+      target: Object.freeze({ x: 76, y: 22, z: 48, tag: "고지대 적 · SR 미확인" }),
+      ally: Object.freeze({ x: 52, y: 76, z: 22, tag: "저지대 · 재피킹 금지" }),
+      cone: Object.freeze({ fromX: 76, fromY: 22, angle: 124, spread: 50, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 52, y1: 76, cx: 34, cy: 64, x2: 20, y2: 52, tone: "ally" }),
+        Object.freeze({ x1: 44, y1: 56, cx: 36, cy: 46, x2: 26, y2: 38, tone: "smoke" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 72, y: 14, z: 56, text: "고지대 시야 잠김 · 맞딜 금지", tone: "danger" }),
+        Object.freeze({ x: 26, y: 36, z: 44, text: "선연막으로 시선 끊기", tone: "smoke" }),
+        Object.freeze({ x: 24, y: 68, z: 40, text: "좌측 사각으로 이탈", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-09": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_vehicle_park.webp",
+    sceneAlt: "태이고 평지 차량 엄폐 수평 주차 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -6, elevDiff: "능선 사각 차량 벽 생성",
+      target: Object.freeze({ x: 64, y: 24, z: 38, tag: "전방 능선 적 사선" }),
+      ally: Object.freeze({ x: 52, y: 72, z: 28, tag: "옆면 수평 주차" }),
+      cone: Object.freeze({ fromX: 64, fromY: 24, angle: 108, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 30, y1: 74, cx: 52, cy: 76, x2: 74, y2: 70, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 52, y: 46, z: 54, text: "앞범퍼 서쪽 · 옆면 수평 주차", tone: "ally" }),
+        Object.freeze({ x: 76, y: 66, z: 42, text: "뒷바퀴 사각으로 가리기", tone: "warn" }),
+        Object.freeze({ x: 64, y: 16, z: 40, text: "적 정면 사선 차단", tone: "danger" }),
+      ]),
+    }),
+  }),
+  "bq-10": Object.freeze({
+    sceneImg: "/pubg-app-scenes/erangel_compound_wall.webp",
+    sceneAlt: "에란겔 창고·담장 마당 근접 교차각 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -7, elevDiff: "창고 양문 교차각",
+      target: Object.freeze({ x: 26, y: 44, z: 38, tag: "북문 좌측 상자 1명" }),
+      ally: Object.freeze({ x: 54, y: 78, z: 24, tag: "화염병 투척각" }),
+      cone: Object.freeze({ fromX: 26, fromY: 44, angle: 44, spread: 40, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 54, y1: 78, cx: 40, cy: 40, x2: 28, y2: 46, tone: "warn" }),
+        Object.freeze({ x1: 78, y1: 60, cx: 66, cy: 52, x2: 52, y2: 46, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 28, y: 22, z: 54, text: "북문 좌측 파란상자 1명", tone: "danger" }),
+        Object.freeze({ x: 52, y: 46, z: 44, text: "화염병으로 몰아내기", tone: "warn" }),
+        Object.freeze({ x: 78, y: 44, z: 40, text: "남문 탈출각 포탑 봉쇄", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-11": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_ridge_horizon.webp",
+    sceneAlt: "미라마 능선 지평선 원거리 교전·포탑 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: 6, elevDiff: "240 능선 횡단 전 제압",
+      target: Object.freeze({ x: 60, y: 32, z: 42, tag: "앞 바위 적 포탑" }),
+      ally: Object.freeze({ x: 32, y: 72, z: 24, tag: "2초 뒤 날개 이동" }),
+      cone: Object.freeze({ fromX: 60, fromY: 32, angle: 142, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 32, y1: 72, cx: 24, cy: 50, x2: 36, y2: 36, tone: "ally" }),
+        Object.freeze({ x1: 72, y1: 74, cx: 66, cy: 54, x2: 60, y2: 36, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 60, y: 18, z: 54, text: "출발 전 앞 바위 고개 누르기", tone: "warn" }),
+        Object.freeze({ x: 26, y: 46, z: 42, text: "2초 뒤 240 능선 횡단", tone: "ally" }),
+        Object.freeze({ x: 78, y: 66, z: 38, text: "포탑 선제 제압사격", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-12": Object.freeze({
+    sceneImg: "/pubg-app-scenes/erangel_ridge_flank.webp",
+    sceneAlt: "에란겔 차량 엄폐에서 고지대 능선을 올려다보는 화면",
+    tactical3d: Object.freeze({
+      tiltX: 21, tiltY: -7, elevDiff: "고지대 3인칭 불리 -9m",
+      target: Object.freeze({ x: 76, y: 30, z: 48, tag: "고지대 3인칭 잠금" }),
+      ally: Object.freeze({ x: 34, y: 70, z: 24, tag: "정면 각 손절" }),
+      cone: Object.freeze({ fromX: 76, fromY: 30, angle: 144, spread: 48, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 34, y1: 70, cx: 24, cy: 58, x2: 16, y2: 46, tone: "smoke" }),
+        Object.freeze({ x1: 34, y1: 70, cx: 22, cy: 76, x2: 14, y2: 60, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 74, y: 16, z: 56, text: "3인칭 고지대 · 정면 대치 손절", tone: "danger" }),
+        Object.freeze({ x: 24, y: 40, z: 44, text: "좌측 차 뒤 연막 전개", tone: "smoke" }),
+        Object.freeze({ x: 28, y: 78, z: 40, text: "150 우회 능선 전환", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-13": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_house_breach.webp",
+    sceneAlt: "태이고 2층 집 외벽·창문·입구 공성 화면",
+    tactical3d: Object.freeze({
+      tiltX: 18, tiltY: -6, elevDiff: "2층 꺾인 계단 공성",
+      target: Object.freeze({ x: 72, y: 46, z: 40, tag: "계단 대기 적 1명" }),
+      ally: Object.freeze({ x: 46, y: 78, z: 24, tag: "2인 동시 진입조" }),
+      cone: Object.freeze({ fromX: 72, fromY: 46, angle: 144, spread: 36, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 46, y1: 78, cx: 60, cy: 52, x2: 70, y2: 46, tone: "warn" }),
+        Object.freeze({ x1: 38, y1: 80, cx: 56, cy: 70, x2: 68, y2: 56, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 72, y: 24, z: 54, text: "벽 튕겨 섬광 · 폭음 직후 진입", tone: "warn" }),
+        Object.freeze({ x: 34, y: 44, z: 40, text: "1층 창문 백업 사선", tone: "ally" }),
+        Object.freeze({ x: 52, y: 78, z: 38, text: "팀섬광 없이 2:1 진입", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-14": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_smoke_revive.webp",
+    sceneAlt: "평지 개활지 60m 연막길 3단 연결 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -7, elevDiff: "60m 평지 연막 체인",
+      target: Object.freeze({ x: 78, y: 24, z: 38, tag: "서클 안 수비 사선" }),
+      ally: Object.freeze({ x: 20, y: 76, z: 24, tag: "1번 20m → 2번 40m → 3번 턱" }),
+      cone: Object.freeze({ fromX: 78, fromY: 24, angle: 146, spread: 48, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 20, y1: 76, cx: 44, cy: 56, x2: 72, y2: 40, tone: "smoke" }),
+        Object.freeze({ x1: 22, y1: 80, cx: 48, cy: 62, x2: 74, y2: 48, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 28, y: 58, z: 48, text: "① 20m 첫 연막", tone: "smoke" }),
+        Object.freeze({ x: 50, y: 42, z: 52, text: "② 40m 중간 연결", tone: "smoke" }),
+        Object.freeze({ x: 74, y: 34, z: 54, text: "③ 서클 턱 마감", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-15": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_road_vehicle.webp",
+    sceneAlt: "미라마 도로 차량 추격 및 바퀴 사격 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: 7, elevDiff: "도로 이동 차량 제압",
+      target: Object.freeze({ x: 46, y: 66, z: 38, tag: "우측 앞바퀴 집중" }),
+      ally: Object.freeze({ x: 22, y: 34, z: 28, tag: "4인 동시 타이어 사격" }),
+      cone: Object.freeze({ fromX: 22, fromY: 34, angle: 44, spread: 34, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 22, y1: 34, cx: 34, cy: 48, x2: 45, y2: 64, tone: "warn" }),
+        Object.freeze({ x1: 58, y1: 58, cx: 70, cy: 52, x2: 82, y2: 46, tone: "danger" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 44, y: 42, z: 54, text: "조수석 반피 · 우측 앞바퀴 1순위", tone: "warn" }),
+        Object.freeze({ x: 78, y: 34, z: 42, text: "서쪽 도로 3명 이동 중", tone: "danger" }),
+        Object.freeze({ x: 24, y: 22, z: 40, text: "바퀴 터뜨리고 바로 추격", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-16": Object.freeze({
+    sceneImg: "/pubg-app-scenes/erangel_highground_circle.webp",
+    sceneAlt: "에란겔 고지대 포탑 시야 · 방위 045 능선 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -6, elevDiff: "나침반 방위 045° 기준",
+      target: Object.freeze({ x: 70, y: 28, z: 42, tag: "방위 045 능선 2명" }),
+      ally: Object.freeze({ x: 30, y: 70, z: 28, tag: "옥상 포탑 · 방위 기준" }),
+      cone: Object.freeze({ fromX: 30, fromY: 70, angle: 318, spread: 36, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 30, y1: 70, cx: 50, cy: 48, x2: 68, y2: 30, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 70, y: 16, z: 56, text: "방위 045 능선 2명 풀피", tone: "danger" }),
+        Object.freeze({ x: 30, y: 52, z: 44, text: "‘내 2시’ 금지 → 숫자 방위", tone: "warn" }),
+        Object.freeze({ x: 56, y: 72, z: 38, text: "포탑 유지 + 연막 보험", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-17": Object.freeze({
+    sceneImg: "/pubg-app-scenes/erangel_vehicle_cover.webp",
+    sceneAlt: "에란겔 차량 이동 로테이션 실전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -5, elevDiff: "오더 이동 핑 1개 원칙",
+      target: Object.freeze({ x: 56, y: 24, z: 42, tag: "오더 단일 이동 핑" }),
+      ally: Object.freeze({ x: 52, y: 72, z: 26, tag: "차량 2대 남동 이동" }),
+      cone: Object.freeze({ fromX: 52, fromY: 72, angle: 274, spread: 40, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 52, y1: 72, cx: 48, cy: 48, x2: 56, y2: 26, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 56, y: 14, z: 54, text: "오더 핑 1개만 유지 · 나머지 삭제", tone: "ally" }),
+        Object.freeze({ x: 24, y: 48, z: 42, text: "적 위치는 핑 말고 방위+지형", tone: "warn" }),
+        Object.freeze({ x: 78, y: 66, z: 38, text: "차 2대 남동 능선 따라 이동", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-18": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_town_building.webp",
+    sceneAlt: "미라마 도심 건물 외벽·입구 시가전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 18, tiltY: 6, elevDiff: "건물 면(남/동) 고정 좌표",
+      target: Object.freeze({ x: 70, y: 30, z: 44, tag: "남쪽 면 2층 동쪽 끝" }),
+      ally: Object.freeze({ x: 46, y: 78, z: 24, tag: "남쪽 잠금 · 북쪽 계단" }),
+      cone: Object.freeze({ fromX: 70, fromY: 30, angle: 122, spread: 40, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 46, y1: 78, cx: 56, cy: 56, x2: 68, y2: 34, tone: "ally" }),
+        Object.freeze({ x1: 26, y1: 56, cx: 42, cy: 48, x2: 62, y2: 52, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 68, y: 16, z: 56, text: "남쪽 면 2층 동쪽 끝 창문 SR", tone: "danger" }),
+        Object.freeze({ x: 28, y: 40, z: 42, text: "좌/우 뒤집힘 방지 → 방위 면", tone: "warn" }),
+        Object.freeze({ x: 50, y: 76, z: 38, text: "남쪽 잠금 · 북쪽 계단 체크", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-19": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_ridge_horizon.webp",
+    sceneAlt: "미라마 로스 레오네스 외곽 꺾이는 능선 화면",
+    tactical3d: Object.freeze({
+      tiltX: 21, tiltY: 7, elevDiff: "방위 300 서쪽 꺾임 바위",
+      target: Object.freeze({ x: 74, y: 36, z: 42, tag: "서쪽 꺾임 큰 바위 1명" }),
+      ally: Object.freeze({ x: 34, y: 74, z: 24, tag: "앞각 고정 · 꺾임 사각 분담" }),
+      cone: Object.freeze({ fromX: 74, fromY: 36, angle: 150, spread: 42, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 34, y1: 74, cx: 52, cy: 56, x2: 70, y2: 38, tone: "ally" }),
+        Object.freeze({ x1: 76, y1: 72, cx: 82, cy: 54, x2: 78, y2: 40, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 72, y: 20, z: 56, text: "방위 300 · 서쪽 꺾임 큰 바위", tone: "danger" }),
+        Object.freeze({ x: 32, y: 48, z: 42, text: "앞각 내가 잠금", tone: "ally" }),
+        Object.freeze({ x: 78, y: 68, z: 40, text: "꺾인 쪽 사각 막기", tone: "warn" }),
+      ]),
+    }),
+  }),
+  "bq-20": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_house_breach.webp",
+    sceneAlt: "태이고 호산 교도소 담장·건물 근접 교전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -6, elevDiff: "킬로그 즉사 = 전멸 판정",
+      target: Object.freeze({ x: 72, y: 46, z: 38, tag: "기절 없이 즉사 → 0명" }),
+      ally: Object.freeze({ x: 46, y: 78, z: 24, tag: "즉시 다음 팀 경계" }),
+      cone: Object.freeze({ fromX: 46, fromY: 78, angle: 310, spread: 54, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 46, y1: 78, cx: 34, cy: 52, x2: 24, y2: 34, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 72, y: 26, z: 54, text: "즉사 확인 = 그 팀 전멸(잔여 0)", tone: "ally" }),
+        Object.freeze({ x: 28, y: 34, z: 46, text: "바로 다음 팀 방향 전환", tone: "warn" }),
+        Object.freeze({ x: 48, y: 76, z: 38, text: "불필요한 대기 시간 제거", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-21": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_smoke_revive.webp",
+    sceneAlt: "태이고 개활지 기절 · 연막 소생 실전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -6, elevDiff: "기절 본인 → 총성 방위 전달",
+      target: Object.freeze({ x: 78, y: 22, z: 42, tag: "방위 170 단발 SR 추정" }),
+      ally: Object.freeze({ x: 48, y: 48, z: 28, tag: "나 기절 · 남쪽 연막 2개 요청" }),
+      cone: Object.freeze({ fromX: 78, fromY: 22, angle: 142, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 24, y1: 72, cx: 38, cy: 60, x2: 46, y2: 50, tone: "ally" }),
+        Object.freeze({ x1: 56, y1: 38, cx: 64, cy: 34, x2: 70, y2: 30, tone: "smoke" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 76, y: 14, z: 56, text: "방위 170 총성 · 단발 SR", tone: "danger" }),
+        Object.freeze({ x: 48, y: 32, z: 46, text: "내 남쪽 연막 2개 먼저", tone: "smoke" }),
+        Object.freeze({ x: 26, y: 72, z: 38, text: "연막 퍼진 뒤 안전 소생", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-22": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_vehicle_park.webp",
+    sceneAlt: "태이고 도로 위 차량 앞범퍼(엔진) 엄폐 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -6, elevDiff: "차량 고정 좌표 · 앞범퍼(엔진)",
+      target: Object.freeze({ x: 52, y: 58, z: 38, tag: "앞범퍼(엔진) 1명 반피" }),
+      ally: Object.freeze({ x: 26, y: 78, z: 24, tag: "앞범퍼 각 · 바퀴 밑 분담" }),
+      cone: Object.freeze({ fromX: 52, fromY: 58, angle: 152, spread: 40, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 26, y1: 78, cx: 36, cy: 68, x2: 48, y2: 60, tone: "ally" }),
+        Object.freeze({ x1: 76, y1: 78, cx: 66, cy: 76, x2: 54, y2: 74, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 52, y: 36, z: 54, text: "파란 세단 앞범퍼(엔진) 1명 반피", tone: "danger" }),
+        Object.freeze({ x: 24, y: 60, z: 42, text: "내가 앞범퍼 상단 각", tone: "ally" }),
+        Object.freeze({ x: 76, y: 72, z: 40, text: "너는 차 밑 바퀴 사이 감시", tone: "warn" }),
+      ]),
+    }),
+  }),
+  "bq-23": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_rock_plain.webp",
+    sceneAlt: "태이고 평원 통나무 엄폐와 앞집 55m 교전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -7, elevDiff: "55m 소생각 · 노힐 수류탄",
+      target: Object.freeze({ x: 72, y: 38, z: 40, tag: "1기절 · 1소생 고정" }),
+      ally: Object.freeze({ x: 50, y: 78, z: 24, tag: "피 40% 노힐 전진" }),
+      cone: Object.freeze({ fromX: 72, fromY: 38, angle: 132, spread: 36, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 50, y1: 78, cx: 64, cy: 40, x2: 72, y2: 38, tone: "warn" }),
+        Object.freeze({ x1: 24, y1: 60, cx: 48, cy: 46, x2: 68, y2: 40, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 72, y: 20, z: 56, text: "소생 중 이동 불가 → 수류탄", tone: "warn" }),
+        Object.freeze({ x: 50, y: 62, z: 44, text: "구상 생략 · 폭 거리 바로 붙기", tone: "ally" }),
+        Object.freeze({ x: 24, y: 44, z: 38, text: "포탑은 소생 각만 잠금", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-24": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_skyline_ridge.webp",
+    sceneAlt: "론도 자데나 시티 고층 빌딩 스카이라인 전경",
+    tactical3d: Object.freeze({
+      tiltX: 21, tiltY: -7, elevDiff: "고층 빌딩 +22m 저격각",
+      target: Object.freeze({ x: 36, y: 24, z: 50, tag: "방위 020 옥상 바로 아래층 SR" }),
+      ally: Object.freeze({ x: 54, y: 74, z: 24, tag: "연막 차단 → 정문 접근" }),
+      cone: Object.freeze({ fromX: 36, fromY: 24, angle: 72, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 54, y1: 74, cx: 46, cy: 54, x2: 38, y2: 38, tone: "smoke" }),
+        Object.freeze({ x1: 54, y1: 74, cx: 36, cy: 62, x2: 32, y2: 42, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 36, y: 12, z: 56, text: "층수 세지 말고 ‘옥상 바로 아래층’", tone: "danger" }),
+        Object.freeze({ x: 64, y: 48, z: 44, text: "연막으로 저격 시야 끊기", tone: "smoke" }),
+        Object.freeze({ x: 26, y: 64, z: 38, text: "빌딩 정문 사각으로 붙기", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-25": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_car_push.webp",
+    sceneAlt: "론도 도심 진입 및 양각 협공 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -6, elevDiff: "단일 출구 잠금 + 우회 협공",
+      target: Object.freeze({ x: 76, y: 28, z: 42, tag: "위층 도주 적 1명 반피" }),
+      ally: Object.freeze({ x: 42, y: 66, z: 26, tag: "입구 잠금 · 반대편 계단 우회" }),
+      cone: Object.freeze({ fromX: 76, fromY: 28, angle: 146, spread: 38, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 42, y1: 66, cx: 56, cy: 48, x2: 72, y2: 32, tone: "warn" }),
+        Object.freeze({ x1: 24, y1: 74, cx: 18, cy: 44, x2: 64, y2: 24, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 74, y: 16, z: 56, text: "그대로 따라가기 금지 · 대기각 위험", tone: "danger" }),
+        Object.freeze({ x: 54, y: 54, z: 44, text: "1명 에스컬레이터 입구 잠금", tone: "warn" }),
+        Object.freeze({ x: 24, y: 36, z: 42, text: "1명 반대편 계단으로 협공", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-26": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_skyline_ridge.webp",
+    sceneAlt: "론도 중앙 지역에서 북동 서클 능선으로 이동하는 3D 뷰",
+    tactical3d: Object.freeze({
+      tiltX: 22, tiltY: 7, elevDiff: "중앙 출발 → 북동 서클 턱",
+      target: Object.freeze({ x: 74, y: 30, z: 42, tag: "북동 서클 가장자리 능선" }),
+      ally: Object.freeze({ x: 38, y: 72, z: 26, tag: "NEOX 파밍 완료 · 지금 출발" }),
+      cone: Object.freeze({ fromX: 38, fromY: 72, angle: 312, spread: 40, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 38, y1: 72, cx: 58, cy: 54, x2: 72, y2: 34, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 72, y: 18, z: 56, text: "북동 서클 능선 선점", tone: "ally" }),
+        Object.freeze({ x: 34, y: 54, z: 44, text: "차 1대 · 지금 즉시 출발", tone: "warn" }),
+        Object.freeze({ x: 68, y: 66, z: 38, text: "안쪽 진입은 다음 페이즈 판단", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-27": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_forest_karst.webp",
+    sceneAlt: "론도 Yu Lin 숲 나무 지대와 기암 능선 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -6, elevDiff: "숲 시야 제한 · 방위+거리(m)",
+      target: Object.freeze({ x: 32, y: 46, z: 38, tag: "방위 135 · 30m 쓰러진 나무" }),
+      ally: Object.freeze({ x: 52, y: 80, z: 24, tag: "정면 견제 · 좌우 벌려 진입" }),
+      cone: Object.freeze({ fromX: 32, fromY: 46, angle: 64, spread: 42, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 52, y1: 80, cx: 30, cy: 70, x2: 26, y2: 52, tone: "ally" }),
+        Object.freeze({ x1: 52, y1: 80, cx: 66, cy: 62, x2: 42, y2: 48, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 34, y: 24, z: 54, text: "방위 135 · 30m 쓰러진 나무 1명", tone: "danger" }),
+        Object.freeze({ x: 72, y: 46, z: 42, text: "‘저 나무’ 금지 → 숫자 2개 필수", tone: "warn" }),
+        Object.freeze({ x: 52, y: 74, z: 38, text: "견제 + 좌우 벌려 협공", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-28": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_aerial_3d.webp",
+    sceneAlt: "론도 최종 서클 3D 항공 전경 · 도로와 능선 구도",
+    tactical3d: Object.freeze({
+      tiltX: 23, tiltY: -8, elevDiff: "3D 항공 전술 · 생존 7(적 3)",
+      target: Object.freeze({ x: 30, y: 44, z: 42, tag: "서쪽 팀 · 방금 교전 직후" }),
+      ally: Object.freeze({ x: 64, y: 68, z: 30, tag: "우리 4명 전원 생존" }),
+      cone: Object.freeze({ fromX: 30, fromY: 44, angle: 315, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 64, y1: 68, cx: 48, cy: 60, x2: 34, y2: 48, tone: "ally" }),
+        Object.freeze({ x1: 64, y1: 68, cx: 52, cy: 40, x2: 36, y2: 40, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 30, y: 24, z: 56, text: "생존 7 − 우리 4 = 적 3명", tone: "danger" }),
+        Object.freeze({ x: 70, y: 44, z: 46, text: "힐·장전 타이밍 측면 타격", tone: "warn" }),
+        Object.freeze({ x: 62, y: 78, z: 40, text: "4인 풀스쿼드 수적 우세", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-29": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_smoke_field.webp",
+    sceneAlt: "론도 평지 40m 횡단과 북쪽 언덕 연막 벽 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: 6, elevDiff: "북쪽 언덕 사선 차단 연막 벽",
+      target: Object.freeze({ x: 64, y: 22, z: 44, tag: "북쪽 언덕 적 시야" }),
+      ally: Object.freeze({ x: 36, y: 74, z: 24, tag: "40m 평지 동시 횡단" }),
+      cone: Object.freeze({ fromX: 64, fromY: 22, angle: 122, spread: 50, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 36, y1: 74, cx: 56, cy: 66, x2: 78, y2: 60, tone: "ally" }),
+        Object.freeze({ x1: 36, y1: 48, cx: 54, cy: 44, x2: 72, y2: 40, tone: "smoke" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 64, y: 12, z: 56, text: "북쪽 언덕 적 사선", tone: "danger" }),
+        Object.freeze({ x: 54, y: 38, z: 48, text: "적과 길 사이에 연막 2개 벽", tone: "smoke" }),
+        Object.freeze({ x: 68, y: 72, z: 38, text: "다 퍼진 뒤 동시 횡단", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-30": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_vehicle_park.webp",
+    sceneAlt: "차량 이동 중 동쪽 피격 시 차체 엄폐 하차 화면",
+    tactical3d: Object.freeze({
+      tiltX: 19, tiltY: -7, elevDiff: "090(동) 피격 → 서쪽 하차",
+      target: Object.freeze({ x: 84, y: 36, z: 40, tag: "방위 090(동) 사격" }),
+      ally: Object.freeze({ x: 46, y: 72, z: 28, tag: "차체 서쪽 엄폐 하차" }),
+      cone: Object.freeze({ fromX: 84, fromY: 36, angle: 150, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 52, y1: 68, cx: 38, cy: 70, x2: 26, y2: 72, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 80, y: 22, z: 54, text: "090(동) 피격 방향", tone: "danger" }),
+        Object.freeze({ x: 52, y: 48, z: 46, text: "차 옆면을 동쪽으로 세워 방패화", tone: "warn" }),
+        Object.freeze({ x: 24, y: 76, z: 40, text: "전원 반대편(서쪽) 하차", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-31": Object.freeze({
+    sceneImg: "/pubg-app-scenes/taego_smoke_revive.webp",
+    sceneAlt: "개활지 팀원 기절 · 연막→견제→소생 순서 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: 6, elevDiff: "연막 → 견제 → 소생 3단계",
+      target: Object.freeze({ x: 24, y: 22, z: 42, tag: "방위 250 적 · 미끼 감시" }),
+      ally: Object.freeze({ x: 48, y: 48, z: 28, tag: "기절 팀원 · 연막 2개 후 소생" }),
+      cone: Object.freeze({ fromX: 24, fromY: 22, angle: 44, spread: 44, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 74, y1: 72, cx: 56, cy: 52, x2: 34, y2: 34, tone: "smoke" }),
+        Object.freeze({ x1: 76, y1: 52, cx: 54, cy: 36, x2: 28, y2: 24, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 26, y: 12, z: 56, text: "250 적 · 기절한 팀원은 미끼", tone: "danger" }),
+        Object.freeze({ x: 48, y: 34, z: 48, text: "① 250 방향 연막 2개", tone: "smoke" }),
+        Object.freeze({ x: 74, y: 64, z: 40, text: "② 1명 견제 → ③ 퍼지면 소생", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-32": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_aerial_3d.webp",
+    sceneAlt: "스쿼드 교전 3D 구도 · 오디오 규율 실전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 22, tiltY: -6, elevDiff: "교전 중 마이크 3요소만",
+      target: Object.freeze({ x: 44, y: 36, z: 40, tag: "교전 대상 · 방위+인원" }),
+      ally: Object.freeze({ x: 54, y: 74, z: 28, tag: "스쿼드 공용 오디오 채널" }),
+      cone: Object.freeze({ fromX: 54, fromY: 74, angle: 256, spread: 44, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 54, y1: 74, cx: 48, cy: 56, x2: 44, y2: 40, tone: "ally" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 46, y: 20, z: 56, text: "① 방위 · ② 인원 · ③ 행동만", tone: "ally" }),
+        Object.freeze({ x: 76, y: 50, z: 44, text: "한숨·지난 판 얘기 금지", tone: "danger" }),
+        Object.freeze({ x: 26, y: 66, z: 38, text: "복기는 판 끝난 뒤", tone: "warn" }),
+      ]),
+    }),
+  }),
+  "bq-33": Object.freeze({
+    sceneImg: "/pubg-app-scenes/miramar_ridge_rock.webp",
+    sceneAlt: "미라마 바위 뒤 적 기절 · 소생 저지 구도 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: 6, elevDiff: "기절(킬 아님) · 소생 저지",
+      target: Object.freeze({ x: 28, y: 36, z: 42, tag: "200 바위 뒤 1명 기절" }),
+      ally: Object.freeze({ x: 54, y: 78, z: 24, tag: "소생 진입 여부 감시" }),
+      cone: Object.freeze({ fromX: 54, fromY: 78, angle: 238, spread: 36, tone: "ally" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 54, y1: 78, cx: 42, cy: 56, x2: 30, y2: 38, tone: "warn" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 30, y: 18, z: 56, text: "1명 기절(킬 아님) 명확히 구분", tone: "warn" }),
+        Object.freeze({ x: 72, y: 42, z: 44, text: "확킬 착각 → 무리한 돌진 방지", tone: "danger" }),
+        Object.freeze({ x: 56, y: 74, z: 38, text: "소생 붙는 적까지 각 잠금", tone: "ally" }),
+      ]),
+    }),
+  }),
+  "bq-34": Object.freeze({
+    sceneImg: "/pubg-app-scenes/rondo_smoke_field.webp",
+    sceneAlt: "개활지 연막 완전 전개 후 동시 횡단 실전 화면",
+    tactical3d: Object.freeze({
+      tiltX: 20, tiltY: -6, elevDiff: "연막 전개 3초 대기 → 동시 출발",
+      target: Object.freeze({ x: 70, y: 26, z: 40, tag: "적 시야 · 얇은 연막 투시 위험" }),
+      ally: Object.freeze({ x: 36, y: 74, z: 24, tag: "오더 ‘고’ 신호 대기" }),
+      cone: Object.freeze({ fromX: 70, fromY: 26, angle: 130, spread: 46, tone: "danger" }),
+      arrows: Object.freeze([
+        Object.freeze({ x1: 36, y1: 74, cx: 56, cy: 62, x2: 76, y2: 52, tone: "ally" }),
+        Object.freeze({ x1: 42, y1: 48, cx: 56, cy: 44, x2: 72, y2: 38, tone: "smoke" }),
+      ]),
+      callouts: Object.freeze([
+        Object.freeze({ x: 54, y: 36, z: 54, text: "연막 꽉 찰 때까지 대기", tone: "smoke" }),
+        Object.freeze({ x: 72, y: 16, z: 46, text: "터진 직후엔 실루엣 다 보임", tone: "danger" }),
+        Object.freeze({ x: 34, y: 70, z: 40, text: "‘고’ 신호에 전원 동시 횡단", tone: "ally" }),
+      ]),
+    }),
+  }),
+});
+
+const BRIEFING_SCENE_VIDEOS = Object.freeze({
+  "/pubg-app-scenes/erangel_vehicle_cover.webp": "/pubg-app-scenes/erangel_vehicle_cover.mp4",
+  "/pubg-app-scenes/erangel_highground_circle.webp": "/pubg-app-scenes/erangel_highground_circle.mp4",
+  "/pubg-app-scenes/miramar_ridge_rock.webp": "/pubg-app-scenes/miramar_ridge_rock.mp4",
+  "/pubg-app-scenes/miramar_lowground_peek.webp": "/pubg-app-scenes/miramar_lowground_peek.mp4",
+  "/pubg-app-scenes/taego_smoke_revive.webp": "/pubg-app-scenes/taego_smoke_revive.mp4",
+  "/pubg-app-scenes/taego_house_breach.webp": "/pubg-app-scenes/taego_house_breach.mp4",
+  "/pubg-app-scenes/rondo_aerial_3d.webp": "/pubg-app-scenes/rondo_aerial_3d.mp4",
+  "/pubg-app-scenes/rondo_car_push.webp": "/pubg-app-scenes/rondo_car_push.mp4",
+});
+
+const BRIEFING_QUESTIONS = Object.freeze(
+  BRIEFING_QUESTIONS_RAW.map(function (q) {
+    const s = BRIEFING_SCENES_3D[q.id];
+    const video = s ? (BRIEFING_SCENE_VIDEOS[s.sceneImg] || "") : "";
+    return Object.freeze(Object.assign({}, q, s ? {
+      sceneImg: s.sceneImg,
+      sceneVideo: video,
+      sceneAlt: s.sceneAlt,
+      tactical3d: s.tactical3d,
+    } : {}));
+  })
+);
+
+// ── 2) 4대 맵 + 공통 전술 필터 탭 & 카테고리 라벨 ─────────────────────────
+const MAP_FILTERS = Object.freeze([
+  Object.freeze({ key: "all", label: "전체" }),
+  Object.freeze({ key: "erangel", label: "에란겔" }),
+  Object.freeze({ key: "miramar", label: "미라마" }),
+  Object.freeze({ key: "taego", label: "태이고" }),
+  Object.freeze({ key: "rondo", label: "론도" }),
+  Object.freeze({ key: "common", label: "공통 전술" }),
+]);
+
+const CATEGORY_LABELS = Object.freeze({
+  bumper: "차량 범퍼",
+  ridge: "능선",
+  window: "건물·창문",
+  smoke: "연막",
+  circle: "서클 운영",
+  grenade: "노힐 투척",
+  killfeed: "킬로그 역산",
+  vehicle: "차량",
+  bearing: "방위각",
+  rotation: "이동·핑",
+  knock: "기절 대처",
+  comms: "콜 규율",
+});
+
+function filterQuestions(list, opts) {
+  const o = opts || {};
+  const map = String(o.map || "all").toLowerCase();
+  const category = String(o.category || "all").toLowerCase();
+  return list.filter(function (q) {
+    if (map !== "all" && q.mapKey !== map) return false;
+    if (category !== "all" && q.category !== category) return false;
+    return true;
+  });
+}
+
+// ── 3) 오답노트 (틀린 문항 다시 풀기) — 순수 상태 전이 ─────────────────────
+// state: { items: { [questionId]: { wrongCount, lastWrongAt } }, cleared: number }
+// 오답 → 노트에 추가(횟수 누적) · 노트 문항을 다시 맞히면 노트에서 제거(cleared +1)
+function applyWrongNote(prevState, questionId, isCorrect, nowMs) {
+  const prev = prevState && typeof prevState === "object" ? prevState : {};
+  const items = Object.assign({}, prev.items || {});
+  let cleared = Math.max(0, Number(prev.cleared) || 0);
+  const id = String(questionId || "");
+  if (!id) return { items: items, cleared: cleared };
+  if (isCorrect) {
+    if (items[id]) {
+      delete items[id];
+      cleared += 1;
+    }
+  } else {
+    const cur = items[id] || { wrongCount: 0 };
+    items[id] = { wrongCount: (Number(cur.wrongCount) || 0) + 1, lastWrongAt: Number(nowMs) || 0 };
+  }
+  return { items: items, cleared: cleared };
+}
+
+// 많이 틀린 문항 → 최근에 틀린 문항 순으로 다시 풀기 목록을 만든다(없는 id 는 건너뜀)
+function buildRetryList(state, questions) {
+  const items = (state && state.items) || {};
+  const byId = {};
+  questions.forEach(function (q) { byId[q.id] = q; });
+  return Object.keys(items)
+    .filter(function (id) { return Boolean(byId[id]); })
+    .sort(function (a, b) {
+      const d = (items[b].wrongCount || 0) - (items[a].wrongCount || 0);
+      return d !== 0 ? d : (items[b].lastWrongAt || 0) - (items[a].lastWrongAt || 0);
+    })
+    .map(function (id) { return byId[id]; });
+}
+
+// ── 4) 깐부 매너/브리핑 스타일 태그 & 궁합 % (BG-TI + 매너 태그 + 마이크) ────
+const MANNER_TAGS = Object.freeze([
+  Object.freeze({ key: "brief3s", label: "3초 브리핑 지향" }),
+  Object.freeze({ key: "mic_required", label: "마이크 필수" }),
+  Object.freeze({ key: "mental_clean", label: "멘탈 클린" }),
+  Object.freeze({ key: "order_pref", label: "오더 선호" }),
+  Object.freeze({ key: "backup_smoke", label: "백업/연막" }),
+]);
+const MANNER_TAG_KEYS = MANNER_TAGS.map(function (t) { return t.key; });
+
+function bgtiCompatibility(myCode, partnerCode, bestPairOf) {
+  if (!myCode || !partnerCode || myCode.length !== 4 || partnerCode.length !== 4) return 82;
+  if (bestPairOf && bestPairOf[myCode] === partnerCode) return 97;
+  let score = 74;
+  if (myCode[1] !== partnerCode[1]) score += 10;
+  if (myCode[2] !== partnerCode[2]) score += 10;
+  if (myCode[3] === partnerCode[3]) score += 8;
+  if (myCode[0] === partnerCode[0]) score += 3;
+  return Math.min(96, score);
+}
+
+// me: { bgti, tags[], micOn } · partner: { bgtiCode, mannerTags[], micOn }
+// 반환: { pct(40~99), reasons[] } — 내 태그가 비어 있으면 BG-TI 궁합과 동일(하위 호환)
+function computeKkanbuMatch(me, partner, bestPairOf) {
+  const m = me || {};
+  const p = partner || {};
+  const myTags = (m.tags || []).filter(function (t) { return MANNER_TAG_KEYS.indexOf(t) >= 0; });
+  const pTags = (p.mannerTags || []).filter(function (t) { return MANNER_TAG_KEYS.indexOf(t) >= 0; });
+  const base = bgtiCompatibility(m.bgti || "CABR", p.bgtiCode || "", bestPairOf);
+  const reasons = [];
+  if (base >= 97) reasons.push("BG-TI 찰떡 페어");
+  let adj = 0;
+  if (myTags.length) {
+    const shared = myTags.filter(function (t) { return pTags.indexOf(t) >= 0; });
+    if (shared.length) {
+      adj += Math.min(3, shared.length) * 2;
+      reasons.push("매너 태그 " + shared.length + "개 일치");
+    }
+    const iOrder = myTags.indexOf("order_pref") >= 0;
+    const iBackup = myTags.indexOf("backup_smoke") >= 0;
+    const pOrder = pTags.indexOf("order_pref") >= 0;
+    const pBackup = pTags.indexOf("backup_smoke") >= 0;
+    if ((iOrder && pBackup && !pOrder) || (iBackup && pOrder && !iOrder)) {
+      adj += 6;
+      reasons.push("오더 ↔ 백업 역할 보완");
+    } else if (iOrder && pOrder) {
+      adj -= 6;
+      reasons.push("오더 두 명 · 콜 충돌 주의");
+    }
+    if (myTags.indexOf("mic_required") >= 0 && p.micOn !== true) {
+      adj -= 15;
+      reasons.push("마이크 필수 조건 불일치");
+    }
+    if (myTags.indexOf("mental_clean") >= 0 && pTags.indexOf("mental_clean") >= 0) {
+      adj += 2;
+    }
+  }
+  const pct = Math.max(40, Math.min(99, Math.round(base + adj)));
+  return { pct: pct, reasons: reasons };
+}
+
+// ── 5) 인터랙티브 서바이버 교과서 3개 챕터 (읽기 → 체크리스트 → 중간 퀴즈 → 해금) ──
+const SURVIVOR_BOOK = Object.freeze([
+  {
+    id: "ch-1",
+    numberLabel: "Ch.1",
+    title: "불리한 각에서의 조급한 피킹 끊기",
+    principleRef: 1,
+    readMinutes: 4,
+    svgPreset: "low_ground_peek",
+    sections: [
+      {
+        heading: "왜 같은 각으로 다시 고개를 내미는가",
+        body: "인원이 불리하거나 저지대에 있을 때 가장 흔한 실수는 ‘빨리 한 명 눕혀야 한다’는 조급함으로 방금 쏜 자리에서 다시 피킹하는 것입니다. 상대는 이미 그 자리에 조준을 고정해 두었기 때문에, 같은 각 재피킹은 상대가 기다리는 곳에 머리를 내미는 행동이 됩니다.",
+      },
+      {
+        heading: "끊는 3단계: 멈춤 → 정보 → 각 변경",
+        body: "① 맞았거나 한 번 쏜 직후에는 같은 각을 금지합니다. ② 상대 총소리가 단발(볼트액션 SR)인지 연사인지, 몇 명이 쏘는지부터 확인하고 팀에 넘깁니다. ③ 연막을 깔거나 다른 엄폐물로 옮겨 ‘상대가 예상하지 못한 각’에서 다시 시작합니다.",
+      },
+      {
+        heading: "3인칭 시야가 만드는 불리한 각",
+        body: "3인칭(TPP)에서는 상대가 벽 뒤에 몸을 숨긴 채 화면으로 나를 볼 수 있습니다. 내가 상대를 못 보는데 상대는 나를 볼 수 있는 각이라면, 그 각에서 버티거나 피킹하는 것 자체가 손해입니다. 각을 버리는 것도 실력입니다.",
+      },
+    ],
+    checklist: [
+      { id: "c1-1", label: "같은 엄폐물·같은 각으로 두 번 연속 피킹하지 않는다" },
+      { id: "c1-2", label: "맞은 직후엔 상대 화기(단발/연사)와 인원부터 확인해 콜한다" },
+      { id: "c1-3", label: "각을 바꿀 땐 연막을 깔거나 다른 엄폐물로 옮긴다" },
+    ],
+    quiz: [
+      {
+        id: "q1-1",
+        prompt: "저지대 바위 뒤에서 한 번 피킹하다 단발 SR에 머리를 맞았다(생존). 다음 행동은?",
+        options: ["같은 자리에서 바로 다시 피킹한다", "회복하면서 연막을 깔고 옆 바위로 각을 바꾼다", "점프하면서 같은 자리로 피킹한다"],
+        correctIndex: 1,
+        explain: "상대는 이미 그 바위에 조준을 고정했습니다. 연막으로 시야를 끊고 각을 바꿔야 다시 싸울 수 있습니다.",
+      },
+      {
+        id: "q1-2",
+        prompt: "3인칭에서 상대는 벽 뒤에 숨어 있고 나는 상대가 전혀 안 보인다. 판단은?",
+        options: ["상대도 나를 못 본다고 보고 그대로 있는다", "상대는 3인칭 시야로 나를 보고 있을 수 있으니 그 각을 버린다", "먼저 뛰어 들어가 근접전을 건다"],
+        correctIndex: 1,
+        explain: "3인칭은 숨은 쪽이 정보를 가집니다. 내가 못 보는 각이면 상대가 보고 있다고 가정하고 자리를 옮깁니다.",
+      },
+    ],
+  },
+  {
+    id: "ch-2",
+    numberLabel: "Ch.2",
+    title: "3초 브리핑 공식 Where → State → Action",
+    principleRef: 1,
+    readMinutes: 5,
+    svgPreset: "compass_bearing",
+    sections: [
+      {
+        heading: "Where — 모두에게 같은 좌표",
+        body: "‘저기, 거기, 내 왼쪽, 내 2시’는 말하는 사람 기준이라 팀원마다 다르게 들립니다. 화면 상단 나침반 방위(0=북, 90=동, 180=남, 270=서)나 지도 격자, 움직이지 않는 지형지물(큰 바위·빨간 2층집·차량 범퍼)처럼 모두에게 같은 좌표로 말합니다.",
+      },
+      {
+        heading: "State — 인원 · 피 · 화기",
+        body: "‘몇 명, 얼마나 맞았는지, 무엇을 들었는지’를 한 문장에 넣습니다. 예: ‘2명, 1명 반피, 단발 SR’. 특히 ‘잡았다’ 대신 기절인지 확킬인지 나눠 말해야 팀이 소생 저지와 진입 중 무엇을 할지 정합니다.",
+      },
+      {
+        heading: "Action — 내가 할 일 + 팀에게 원하는 일",
+        body: "마지막에 ‘내가 연막 칠게, 너는 포탑 잠가줘’처럼 내 행동과 요청을 붙입니다. 행동이 빠진 콜은 정보만 주고 팀을 멈춰 세웁니다.",
+      },
+      {
+        heading: "3초를 넘기게 만드는 습관",
+        body: "감정어(‘아 진짜’), 지난 상황 설명, 이동 핑 여러 개가 대표적입니다. 이동 핑은 오더 한 명만 찍고, 교전 중엔 정보 콜만 하고 복기는 판이 끝난 뒤에 합니다.",
+      },
+    ],
+    checklist: [
+      { id: "c2-1", label: "적 위치는 방위 숫자 또는 고정 지형지물로 말한다" },
+      { id: "c2-2", label: "인원 · 피 상태 · 화기를 한 문장에 넣는다" },
+      { id: "c2-3", label: "내 행동과 팀원에게 원하는 행동을 마지막에 붙인다" },
+      { id: "c2-4", label: "이동 핑은 오더 한 명만 찍는다" },
+    ],
+    quiz: [
+      {
+        id: "q2-1",
+        prompt: "다음 중 Where → State → Action 순서가 맞는 콜은?",
+        options: ["“빨리 쏴! 거기 두 명 있어!”", "“방위 210 첫 바위 2명 1반피, 내가 연막 칠게 포탑 봐줘”", "“나 피 없어, 두 명인데 바위 쪽”"],
+        correctIndex: 1,
+        explain: "방위 210 첫 바위(Where) → 2명 1반피(State) → 연막·포탑 요청(Action) 순서입니다.",
+      },
+      {
+        id: "q2-2",
+        prompt: "팀원들이 각자 다른 방향을 보고 있을 때 가장 정확한 Where 표현은?",
+        options: ["내 2시 방향", "오른쪽 언덕", "방위 045 능선"],
+        correctIndex: 2,
+        explain: "방위 숫자는 누가 어디를 보든 같은 방향을 가리킵니다.",
+      },
+    ],
+  },
+  {
+    id: "ch-3",
+    numberLabel: "Ch.3",
+    title: "기절 직후 노힐 즉시 투척 & 킬로그 인원 역산",
+    principleRef: 5,
+    readMinutes: 5,
+    svgPreset: "no_heal_nade",
+    sections: [
+      {
+        heading: "기절 직후가 가장 큰 기회",
+        body: "포탑이 적을 기절시키면 상대 팀원은 소생을 시도합니다. 소생하는 동안 소생자와 기절자는 둘 다 움직이지 못합니다. 내 피가 조금 부족해도 회복을 미루고 수류탄 거리까지 즉시 붙으면 두 명을 한 번에 정리할 수 있습니다.",
+      },
+      {
+        heading: "투척은 쿠킹 후, 포탑은 소생 각 잠금",
+        body: "수류탄은 안전핀을 뽑고 잠깐 쥐었다 던지면(쿠킹) 상대가 피할 시간이 줄어듭니다. 투척하는 동안 포탑 팀원은 소생 각만 잠가 도망치는 적을 막습니다. 역할을 3초 콜로 나눠 둡니다.",
+      },
+      {
+        heading: "킬로그로 잔여 인원 역산하기",
+        body: "스쿼드에서 적이 기절 없이 바로 사망 처리되면 그 팀에 서 있는 팀원이 없다는 뜻입니다. 후반에는 ‘화면 생존 수 − 우리 팀 생존 수 = 적 잔여 인원’으로 계산하고, 다른 팀이 교전한 직후(회복·장전 중)를 진입 타이밍으로 잡습니다.",
+      },
+    ],
+    checklist: [
+      { id: "c3-1", label: "포탑이 기절을 내면 회복보다 거리 좁히기를 먼저 판단한다" },
+      { id: "c3-2", label: "수류탄은 쿠킹 후 던지고, 포탑은 소생 각을 잠근다" },
+      { id: "c3-3", label: "기절 없는 즉사 로그를 보면 그 팀 잔여 인원을 다시 계산한다" },
+      { id: "c3-4", label: "‘생존 수 − 우리 팀 = 적 잔여’를 콜한다" },
+    ],
+    quiz: [
+      {
+        id: "q3-1",
+        prompt: "내 피는 40%, 포탑이 적 1명을 기절시켰고 적 팀원이 소생을 시작했다. 가장 좋은 판단은?",
+        options: ["회복을 다 채우고 천천히 이동한다", "노힐로 즉시 수류탄 거리까지 붙어 투척한다", "소생이 끝날 때까지 기다린다"],
+        correctIndex: 1,
+        explain: "소생 중인 두 명은 무방비입니다. 회복 시간을 아껴 투척 거리로 붙는 것이 가장 높은 확률입니다.",
+      },
+      {
+        id: "q3-2",
+        prompt: "화면 생존 9명, 우리 팀은 3명 생존(1명 사망). 적 잔여 인원은?",
+        options: ["9명", "6명", "5명"],
+        correctIndex: 1,
+        explain: "생존 9 − 우리 3 = 적 6명입니다.",
+      },
+    ],
+  },
+]);
+
+// 챕터 진행 평가: 체크리스트 전부 체크 + 퀴즈 전부 정답이면 완료(다음 챕터 해금)
+function evaluateChapterProgress(chapter, progress) {
+  const pr = progress || {};
+  const checked = new Set((pr.checked || []).map(String));
+  const answers = pr.answers || {};
+  const checklistDone = chapter.checklist.every(function (c) { return checked.has(c.id); });
+  const quizResults = chapter.quiz.map(function (q) {
+    const pick = answers[q.id];
+    return { id: q.id, answered: pick !== undefined && pick !== null, correct: Number(pick) === q.correctIndex };
+  });
+  const quizPassed = quizResults.every(function (r) { return r.correct; });
+  return {
+    chapterId: chapter.id,
+    checklistDone: checklistDone,
+    checkedCount: chapter.checklist.filter(function (c) { return checked.has(c.id); }).length,
+    quizPassed: quizPassed,
+    quizResults: quizResults,
+    complete: checklistDone && quizPassed,
+  };
+}
+
+// 완료된 챕터 수 기준으로 해금된 챕터 수(최소 1 · 최대 전체)
+function unlockedChapterCount(book, progressById) {
+  let unlocked = 1;
+  for (let i = 0; i < book.length - 1; i++) {
+    const res = evaluateChapterProgress(book[i], (progressById || {})[book[i].id]);
+    if (res.complete) unlocked = i + 2; else break;
+  }
+  return Math.min(book.length, unlocked);
+}
+
+// ── 6) 커뮤니티 말머리 (공감 · 글쓰기 · 댓글 100% 무료) ──────────────────────
+const COMMUNITY_CATEGORIES = Object.freeze([
+  Object.freeze({ key: "brief_report", label: "브리핑 제보", hint: "실전에서 헷갈렸던 콜이나 좋은 3초 콜을 제보해 주세요" }),
+  Object.freeze({ key: "review_q", label: "복기 질문", hint: "어디서 왜 죽었는지 상황을 적고 의견을 물어보세요" }),
+  Object.freeze({ key: "kkanbu_review", label: "깐부 후기", hint: "함께한 깐부의 매너·브리핑 후기를 남겨 주세요 (상대 아이디 노출 금지)" }),
+]);
+const COMMUNITY_REPORT_REASONS = Object.freeze([
+  Object.freeze({ key: "abuse", label: "욕설 · 비매너" }),
+  Object.freeze({ key: "scam", label: "사칭 · 피싱 링크" }),
+  Object.freeze({ key: "privacy", label: "개인정보 · 아이디 노출" }),
+  Object.freeze({ key: "spam", label: "도배 · 광고" }),
+]);
+const COMMUNITY_LIMITS = Object.freeze({ titleMax: 60, bodyMax: 600, commentMax: 300, autoHideReports: 3 });
+
+// 개인정보·피싱 마스킹: 연락처 · 이메일 · 계좌형 숫자 · 외부 링크(스팀 피싱 방지) · 디스코드 멘션
+// Phase 3: 마스킹 정규식이 긴 입력에서 제곱 시간이 되지 않게(ReDoS) 반복 횟수에 상한을 두고, 입력 길이도 먼저 자른다.
+//   결과는 어차피 maxLen 으로 잘리므로, 가림 문구로 줄어드는 몫을 감안해 4배 + 여유분만 검사한다.
+function sanitizeUgcText(raw, maxLen) {
+  const limit = Math.max(1, Number(maxLen) || 600);
+  let text = String(raw == null ? "" : raw);
+  if (text.length > limit * 4 + 64) text = text.slice(0, limit * 4 + 64);
+  text = text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+  text = text.replace(/<@[!&]?\d+>/g, "[멘션]");
+  text = text.replace(/\b01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}\b/g, "[연락처 가림]");
+  text = text.replace(/[A-Z0-9._%+-]{1,64}@[A-Z0-9-]{1,63}(?:\.[A-Z0-9-]{1,63}){0,8}\.[A-Z]{2,24}/gi, "[이메일 가림]");
+  text = text.replace(/\b\d{2,6}-\d{2,6}-\d{2,7}\b/g, "[번호 가림]");
+  text = text.replace(/\b(?:https?:\/\/|www\.)\S+/gi, "[링크 차단]");
+  text = text.replace(/\b[a-z0-9-]{1,63}\.(?:com|net|gg|io|ru|xyz|top|me|co|kr)(?:\/\S*)?/gi, "[링크 차단]");
+  text = text.replace(/\r\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return text.length > limit ? text.slice(0, limit) : text;
+}
+
+// ── 7) Phase 5: 4맵 브리핑 콜아웃 실시간 사전 & 즐겨찾기 ───────────────────────
+//   72개 용어 = 에란겔 12 · 미라마 12 · 태이고 12 · 론도 12 · 공통 교전·운영 14 · GmI 5v5 폭파 10
+//   상황 태그: position(포지션) · fight(교전) · ops(운영) · bomb(폭파)
+//   category 는 CATEGORY_LABELS 키 → "바로 3초 퀴즈로 연습하기"가 같은 카테고리 문항으로 이어진다.
+//   검색은 정규식을 만들지 않는다(사용자 입력은 indexOf 로만 비교 · 길이 상한) → ReDoS 불가.
+//   지명은 공식 맵 지명 + 한국 스쿼드에서 실제로 부르는 줄임말 위주이며, 해설은 콜 습관에 대한 코칭 문구다.
+const CALLOUT_TAGS = Object.freeze([
+  Object.freeze({ key: "all", label: "전체 상황" }),
+  Object.freeze({ key: "position", label: "포지션" }),
+  Object.freeze({ key: "fight", label: "교전" }),
+  Object.freeze({ key: "ops", label: "운영" }),
+  Object.freeze({ key: "bomb", label: "폭파" }),
+]);
+const CALLOUT_MAP_FILTERS = Object.freeze([
+  Object.freeze({ key: "all", label: "전체" }),
+  Object.freeze({ key: "erangel", label: "에란겔" }),
+  Object.freeze({ key: "miramar", label: "미라마" }),
+  Object.freeze({ key: "taego", label: "태이고" }),
+  Object.freeze({ key: "rondo", label: "론도" }),
+  Object.freeze({ key: "common", label: "공통 용어" }),
+  Object.freeze({ key: "fav", label: "★ 내 단어장" }),
+]);
+
+function callout(id, term, aliases, mapKey, tags, category, meaning, call) {
+  return Object.freeze({
+    id: id, term: term, aliases: Object.freeze(aliases.slice()), mapKey: mapKey,
+    tags: Object.freeze(tags.slice()), category: category, meaning: meaning, call: call,
+  });
+}
+
+const CALLOUT_DICTIONARY = Object.freeze([
+  // ── 에란겔 12 ──
+  callout("cd-e01", "포친키", ["Pochinki", "포칭키"], "erangel", ["position", "fight"], "window", "섬 한가운데 2층 주택 밀집 시가전 지역. 집 색 + 층 + 창문 방향으로 콜해야 포탑이 바로 붙는다.", "포친키 성당 옆 노란집 2층 동쪽 창 1명!"),
+  callout("cd-e02", "학교", ["School", "스쿨", "학교 아파트"], "erangel", ["position", "fight"], "window", "학교 본관과 남쪽 아파트 단지. 옥상·복도·계단 위치를 층수로 끊어서 콜한다.", "학교 2층 북쪽 복도 2명, 계단 내가 잠근다!"),
+  callout("cd-e03", "야스나", ["Yasnaya Polyana", "야스나야"], "erangel", ["position", "ops"], "window", "북동쪽 대도시. 건물이 많아 위치 콜은 큰 건물 기준 동서남북 상대 위치로 한다.", "야스나 남쪽 큰 아파트 옥상 1명 DMR!"),
+  callout("cd-e04", "밀타 파워", ["Mylta Power", "밀파", "발전소"], "erangel", ["position", "ops"], "rotation", "동쪽 해안 발전소. 굴뚝·고압선 철탑이 랜드마크라 방위 콜 기준점으로 좋다.", "밀파 굴뚝 기준 서쪽 철탑 아래 차량 2대!"),
+  callout("cd-e05", "군사기지", ["Military Base", "밀베", "솔노"], "erangel", ["position", "ops"], "rotation", "남쪽 섬. 들어가고 나오는 길이 다리 두 개뿐이라 자기장 운영을 미리 정해야 한다.", "자기장 북쪽이면 밀베 3분 안에 다리 건넌다!"),
+  callout("cd-e06", "다리 막기", ["Bridge camp", "다리 캠핑", "브릿지"], "erangel", ["ops", "fight"], "vehicle", "섬 다리 양 끝에서 건너오는 차량을 막는 운영. 막는 쪽은 바리케이드 차량을, 건너는 쪽은 연막을 먼저 콜한다.", "동쪽 다리 끝 차 2대 바리케이드! 연막 3개 깔고 건넌다!"),
+  callout("cd-e07", "조지폴", ["Georgopol", "조지", "컨테이너"], "erangel", ["position", "fight"], "window", "북서쪽 항구 도시. 컨테이너 단지 위·사이 콜은 크레인을 기준으로 한다.", "조지 크레인 아래 파란 컨테이너 위 1명!"),
+  callout("cd-e08", "로족", ["Rozhok", "로족 언덕"], "erangel", ["position", "ops"], "ridge", "중앙 작은 마을과 학교 사이 언덕. 학교 쪽 능선을 먼저 잡으면 사방 견제가 된다.", "로족 북쪽 능선 먼저 잡는다! 학교 쪽 포탑!"),
+  callout("cd-e09", "감옥", ["Prison", "프리즌"], "erangel", ["position"], "window", "북동쪽 감옥 건물. 감방 복도가 길어 복도 방향(동·서)을 꼭 붙인다.", "감옥 서쪽 복도 끝 1명 샷건!"),
+  callout("cd-e10", "빨간집", ["Red house", "2층 빨간집", "빨집"], "erangel", ["position", "fight"], "window", "에란겔 시골에 흔한 빨간 지붕 2층 집. 창문 기준 좌/중/우로 콜한다.", "빨간집 2층 정면 좌측 창 1명 미니!"),
+  callout("cd-e11", "노보", ["Novorepnoye", "노보렙", "노보 항구"], "erangel", ["position", "fight"], "bumper", "남동쪽 컨테이너 항구. 컨테이너 사이로 차량 엄폐 교전이 잦다.", "노보 컨테이너 사이 하얀 차 뒷범퍼 1명!"),
+  callout("cd-e12", "페리 피어", ["Ferry Pier", "페리"], "erangel", ["position", "ops"], "rotation", "남쪽 해안 부두. 보트 이동 루트로 쓰여 바다 쪽 시야 콜이 필요하다.", "페리 부두 보트 1대 동쪽으로 빠진다!"),
+  // ── 미라마 12 ──
+  callout("cd-m01", "페카도", ["Pecado", "투기장", "카지노"], "miramar", ["position", "fight"], "window", "중앙 도시. 투기장(아레나)과 카지노 고층 건물이 랜드마크.", "페카도 투기장 2층 남쪽 출구 2명!"),
+  callout("cd-m02", "로스 레오네스", ["Los Leones", "로스", "레오네스"], "miramar", ["position", "fight"], "window", "남동쪽 큰 도시. 고층 빌딩 옥상 저격이 많아 몇 층인지 꼭 콜한다.", "로스 시청 옥상 1명 SR! 길 건너지 마!"),
+  callout("cd-m03", "하시엔다", ["Hacienda del Patron", "하시", "저택"], "miramar", ["position", "fight"], "window", "북쪽 담장 저택. 담장 문 방향(정문·뒷문)으로 진입 콜을 맞춘다.", "하시엔다 정문 담장 뒤 2명! 뒷문으로 돈다!"),
+  callout("cd-m04", "엘 포조", ["El Pozo", "포조", "엘포조"], "miramar", ["position", "fight"], "window", "서쪽 도시. 경기장(투기장) 건물이 있어 실내 교전이 많다.", "엘포조 경기장 북문 1명 근접!"),
+  callout("cd-m05", "산 마르틴", ["San Martin", "산마르틴"], "miramar", ["position", "ops"], "window", "중앙 북쪽 마을. 낮은 건물이 많아 옥상 콜보다 담장·건물 색 콜이 정확하다.", "산마르틴 흰 담장 남쪽 2명!"),
+  callout("cd-m06", "몬테 누에보", ["Monte Nuevo", "몬테"], "miramar", ["position"], "ridge", "서쪽 산악 마을. 마을을 둘러싼 능선이 높아 능선 바위 콜이 핵심.", "몬테 동쪽 능선 큰 바위 1명!"),
+  callout("cd-m07", "능선 바위", ["Ridge rock", "능선", "바위"], "miramar", ["position", "fight"], "ridge", "미라마 교전의 기본 엄폐. 방위 + 능선 몇 번째 바위로 콜한다.", "210 능선 첫 바위 2명, 우측 반피!"),
+  callout("cd-m08", "캄포 밀리타르", ["Campo Militar", "캄포", "미라마 군기지"], "miramar", ["position", "ops"], "rotation", "동쪽 끝 군사 시설. 활주로가 길게 뚫려 있어 개활지 이동 콜을 먼저 한다.", "캄포 활주로 건너기 전에 연막 2개!"),
+  callout("cd-m09", "임팔라", ["Impala"], "miramar", ["position"], "window", "서남쪽 해안 도시. 해안 도로와 언덕 위 건물 높이 차이를 콜에 넣는다.", "임팔라 언덕 위 파란 건물 옥상 1명!"),
+  callout("cd-m10", "크루즈 델 바예", ["Cruz del Valle", "크루즈"], "miramar", ["position", "ops"], "rotation", "북쪽 계곡 마을. 계곡 안은 저지대라 들어가기 전에 능선 위 확인 콜.", "크루즈 들어가기 전 양쪽 능선부터 본다!"),
+  callout("cd-m11", "급수탑", ["Water tower", "물탱크"], "miramar", ["position", "fight"], "bearing", "미라마 평지에 흔한 높은 탱크. 랜드마크 겸 저격 포인트라 방위각과 같이 부른다.", "방위 135 급수탑 위 1명 SR!"),
+  callout("cd-m12", "사막 개활지", ["Open desert", "개활지", "평지 횡단"], "miramar", ["ops", "fight"], "smoke", "엄폐가 없는 긴 평지. 차량이 없으면 연막 개수·횡단 타이밍을 먼저 맞춘다.", "개활지 연막 3개! 퍼지면 동시에 뛴다!"),
+  // ── 태이고 12 ──
+  callout("cd-t01", "호산", ["Ho San", "호산시"], "taego", ["position", "fight"], "window", "태이고 남쪽 큰 도시. 아파트·상가 층수와 간판 색으로 콜한다.", "호산 상가 3층 동쪽 창 1명!"),
+  callout("cd-t02", "터미널", ["Terminal", "버스터미널"], "taego", ["position", "fight"], "window", "넓은 정류장 건물. 승강장 번호·건물 출구 방향을 붙인다.", "터미널 남쪽 출구 버스 뒤 2명!"),
+  callout("cd-t03", "월송", ["Wol Song", "월송리"], "taego", ["position"], "window", "태이고 마을 지역. 기와집·한옥 담장이 많아 담 너머 위치를 콜한다.", "월송 한옥 담장 북쪽 1명!"),
+  callout("cd-t04", "북산사", ["Buk San Sa", "절", "산사"], "taego", ["position", "ops"], "ridge", "산 위 절. 높은 곳이라 아래 논·길을 내려다보는 견제 포인트.", "북산사 위에서 논두렁 견제! 아래 차량 1대!"),
+  callout("cd-t05", "조선소", ["Shipyard", "배 공장"], "taego", ["position", "fight"], "window", "해안 대형 공장. 크레인·배 선체 위 아래로 층이 나뉜다.", "조선소 배 위 갑판 2명! 아래 창고 비었어!"),
+  callout("cd-t06", "논두렁", ["Rice paddy", "논", "논길"], "taego", ["ops", "fight"], "smoke", "태이고 평지 논. 엄폐가 낮아 엎드려도 보인다 → 연막·차량 콜을 먼저.", "논두렁 횡단 연막 2개, 3초 뒤 같이 간다!"),
+  callout("cd-t07", "컴백 BR", ["Comeback BR", "컴백", "부활 전장"], "taego", ["ops"], "knock", "태이고 고유 규칙. 조건이 맞으면 죽은 팀원이 컴백 전장에서 싸워 돌아올 수 있다. 콜은 남은 시간·합류 위치.", "컴백 BR 이기면 북쪽 비행기 경로로 합류!"),
+  callout("cd-t08", "셀프 AED", ["Self AED", "셀프 부활"], "taego", ["fight", "ops"], "knock", "기절 상태에서 혼자 일어나는 태이고 아이템. 가진 사람을 미리 콜해 둔다.", "나 셀프 AED 있어, 나 기절하면 엄호만!"),
+  callout("cd-t09", "비밀의 방", ["Secret room", "비밀방", "열쇠방"], "taego", ["ops"], "rotation", "열쇠로 여는 숨은 방. 열쇠 루팅 여부와 방 위치를 팀에 공유한다.", "열쇠 먹었어, 호산 쪽 비밀방 들렀다 간다!"),
+  callout("cd-t10", "성곽", ["Palace", "궁", "고려 궁"], "taego", ["position", "fight"], "ridge", "궁궐 담장과 성벽 지역. 성벽 위 vs 아래를 반드시 구분한다.", "성곽 위 남쪽 망루 1명! 아래 문은 비었어!"),
+  callout("cd-t11", "태이고 공항", ["Airport", "공항"], "taego", ["position", "ops"], "rotation", "넓은 활주로와 격납고. 격납고 번호·활주로 방향으로 콜한다.", "공항 2번 격납고 안 2명! 활주로 건너지 마!"),
+  callout("cd-t12", "고덕", ["Go Dok", "고덕리"], "taego", ["position"], "bumper", "태이고 마을. 골목에 차량 엄폐가 많아 앞·뒷범퍼로 콜한다.", "고덕 골목 트럭 앞범퍼 1명!"),
+  // ── 론도 12 ──
+  callout("cd-r01", "자데나 시티", ["Jadena City", "자데나", "시티"], "rondo", ["position", "fight"], "window", "론도 대도시 고층 빌딩 지역. 층수 + 빌딩 색 + 방향이 필수.", "자데나 회색 빌딩 7층 동쪽 1명 DMR!"),
+  callout("cd-r02", "경기장", ["Stadium", "스타디움"], "rondo", ["position", "fight"], "window", "론도 대형 경기장. 관중석 구역·출입구 번호로 나눠 콜한다.", "경기장 남쪽 관중석 위 2명! 3번 출입구로 붙는다!"),
+  callout("cd-r03", "네오엑스 공장", ["NEOX Factory", "네오엑스", "공장"], "rondo", ["position", "fight"], "window", "대형 공장 단지. 실내 2층 철제 통로가 있어 층 구분 콜이 중요.", "공장 2층 철제 통로 1명! 1층 기계 뒤 1명!"),
+  callout("cd-r04", "린장", ["Rin Jiang", "린지앙"], "rondo", ["position"], "window", "강을 끼고 있는 마을. 강 건너편/이쪽편을 꼭 붙인다.", "린장 강 건너편 2층 1명!"),
+  callout("cd-r05", "틴롱 가든", ["Tin Long Garden", "틴롱", "정원"], "rondo", ["position"], "smoke", "정원·연못 지역. 낮은 엄폐가 많아 이동할 때 연막 콜이 잦다.", "틴롱 연못 건너면서 연막 1개만!"),
+  callout("cd-r06", "메이란", ["Mey Ran", "메이랑"], "rondo", ["position"], "window", "론도 마을. 좁은 골목이 많아 골목 입구 방향으로 콜한다.", "메이란 북쪽 골목 입구 1명 근접!"),
+  callout("cd-r07", "고층 옥상", ["Rooftop", "옥상", "루프"], "rondo", ["position", "fight"], "window", "론도는 높이 차가 큰 맵. 옥상 위 적은 몇 층 건물인지부터 콜.", "앞 12층 건물 옥상 2명! 길 건너지 마!"),
+  callout("cd-r08", "고가도로", ["Overpass", "고가", "육교"], "rondo", ["position", "ops"], "vehicle", "도로 위 다리. 위/아래 구분이 핵심이고 차량 이동 매복 포인트.", "고가 위 차 1대 서쪽으로! 아래 기둥 뒤 숨는다!"),
+  callout("cd-r09", "대나무 숲", ["Bamboo", "대숲"], "rondo", ["position", "fight"], "ridge", "시야가 짧은 숲 지대. 총구 섬광·발소리 방향으로 콜한다.", "대숲 남쪽 50m 발소리 2명!"),
+  callout("cd-r10", "강변 다리", ["River bridge", "강다리"], "rondo", ["ops", "fight"], "vehicle", "강을 건너는 다리. 자기장 반대편이면 다리 끝 매복을 먼저 확인.", "다리 끝 차 매복 있어, 수영으로 돈다!"),
+  callout("cd-r11", "돌파 집", ["Push house", "앞집", "돌파"], "rondo", ["fight", "ops"], "killfeed", "후반에 집 한 채를 뺏어야 할 때. 킬로그 역산으로 잔여 인원을 먼저 콜한다.", "생존수 역산 앞집 최대 2명! 총소리 맞춰 돌파!"),
+  callout("cd-r12", "론도 언덕길", ["Hill road", "언덕길"], "rondo", ["position", "ops"], "ridge", "도시 외곽 경사 도로. 위쪽을 먼저 잡는 팀이 유리하다.", "언덕길 위쪽 먼저 잡아! 아래는 차로 막는다!"),
+  // ── 공통 교전 · 운영 14 ──
+  callout("cd-c01", "포탑", ["Turret", "고정 사수", "견제 담당"], "common", ["fight", "position"], "comms", "한 자리에서 각을 잡고 견제·엄호만 맡는 역할. 움직이는 사람이 포탑에게 볼 곳을 콜해 준다.", "포탑은 북쪽 능선만 봐, 나 좌측으로 돈다!"),
+  callout("cd-c02", "2층 꺾각", ["Corner angle", "꺾각", "꺾인 각"], "common", ["fight", "position"], "window", "2층 계단·문틀처럼 꺾인 곳에서 한쪽만 보이게 잡는 각. 들어오는 쪽이 불리하다.", "2층 계단 꺾각 1명 대기! 섬광 먼저 넣는다!"),
+  callout("cd-c03", "빼꼼", ["Peek", "피킹", "빼꼼샷"], "common", ["fight"], "ridge", "엄폐물 옆으로 잠깐 나와 쏘고 들어가는 것. 같은 각 재피킹은 금지.", "같은 각 빼꼼 금지! 반대쪽으로 바꿔서 본다!"),
+  callout("cd-c04", "연막 브리지", ["Smoke bridge", "연막 다리", "연막 길"], "common", ["fight", "ops"], "smoke", "연막을 여러 개 이어 던져 개활지에 길을 만드는 것. 개수·방향·출발 신호를 같이 콜.", "연막 브리지 3개 남쪽으로! 다 퍼지면 ‘고’!"),
+  callout("cd-c05", "핑 콜", ["Ping", "방향 콜", "방위 콜"], "common", ["fight", "position"], "bearing", "‘저기’ 대신 나침반 숫자로 말하는 콜. 숫자 + 지형 + 인원 순서.", "방위 245 큰 나무 2명!"),
+  callout("cd-c06", "리로드 캔슬 콜", ["Reload cancel", "장전 캔슬", "리캔"], "common", ["fight"], "comms", "장전 중에 적이 나오면 장전을 끊고 보조무기로 바꿨다고 알리는 콜. 팀이 화력 공백을 메운다.", "리캔! 권총 들었어, 앞에 한 명 같이 쏴줘!"),
+  callout("cd-c07", "스플릿 콜", ["Split", "갈라 치기", "양각"], "common", ["fight", "ops"], "rotation", "팀을 둘로 나눠 두 방향에서 동시에 압박하는 오더. 누가 어느 쪽인지 이름으로 나눈다.", "스플릿! 나랑 민기 좌측, 둘은 우측 3초 뒤 동시에!"),
+  callout("cd-c08", "기절 · 확킬", ["Knock", "기절", "확킬", "컨펌"], "common", ["fight"], "knock", "적을 쓰러뜨림(기절)과 완전히 처치(확킬)를 구분해서 콜해야 소생 타이밍을 노릴 수 있다.", "1명 기절! 확킬 아직, 소생 각 잠가!"),
+  callout("cd-c09", "노힐 푸시", ["No-heal push", "노힐"], "common", ["fight"], "grenade", "회복을 미루고 바로 거리 좁히기. 기절 직후 소생하는 적에게 가장 강하다.", "노힐로 붙는다! 수류탄 2개 소생 바위에!"),
+  callout("cd-c10", "쿠킹", ["Cooking", "쿠킹 수류탄"], "common", ["fight"], "grenade", "수류탄 안전핀을 뽑고 잠깐 쥐었다 던져 피할 시간을 줄이는 것.", "쿠킹 2초 넣고 창문으로 던진다!"),
+  callout("cd-c11", "반피 · 딸피", ["Half HP", "반피", "딸피", "개피"], "common", ["fight"], "comms", "적 체력 상태 콜. ‘많이 깠어’ 대신 반피·딸피처럼 짧게.", "앞 바위 1명 딸피! 마무리 간다!"),
+  callout("cd-c12", "자기장 끝각", ["Edge play", "엣지", "끝각"], "common", ["ops"], "circle", "자기장 끝선을 따라 들어오는 운영. 뒤가 비어 있어 안쪽 팀만 보면 된다.", "자기장 끝각 타고 북쪽으로! 뒤 신경 쓰지 마!"),
+  callout("cd-c13", "점서클", ["Hard shift", "하드시프트", "점자기장"], "common", ["ops"], "circle", "다음 자기장이 크게 한쪽으로 쏠리는 상황. 고지대를 쥐었으면 킬 욕심보다 버티기.", "점서클 우리 쪽! 내려가지 말고 연막만 빼!"),
+  callout("cd-c14", "서드파티", ["Third party", "3자 개입", "어부지리"], "common", ["ops", "fight"], "killfeed", "두 팀이 싸울 때 제3의 팀이 끼어드는 것. 교전 직후(회복·장전 중)가 진입 타이밍.", "북쪽 두 팀 교전 중! 끝나면 바로 서드파티!"),
+  // ── GmI 5v5 폭파 랭크전 10 ──
+  callout("cd-b01", "A 사이트", ["A site", "에이", "A 설치"], "common", ["bomb", "position"], "comms", "폭탄을 설치할 수 있는 첫 번째 구역. 사이트 안 위치(박스·입구)까지 붙인다.", "A 사이트 박스 뒤 2명!"),
+  callout("cd-b02", "B 사이트", ["B site", "비", "B 설치"], "common", ["bomb", "position"], "comms", "두 번째 설치 구역. 공격팀 몰림을 보면 즉시 로테이션 콜.", "B 메인 3명 몰렸어! A 둘 남고 B로 로테!"),
+  callout("cd-b03", "설치 · 플랜트", ["Plant", "설치", "폭탄 설치"], "common", ["bomb", "fight"], "smoke", "공격팀이 폭탄을 놓는 순간. 연막으로 설치 각을 가리고 남은 시간을 콜한다.", "A 연막 2개 깔고 설치 간다! 커버해!"),
+  callout("cd-b04", "해체 · 디퓨즈", ["Defuse", "해체", "디퓨즈"], "common", ["bomb", "fight"], "smoke", "수비팀이 폭탄을 해체하는 것. 해체 중엔 움직일 수 없으니 연막·견제 담당을 나눈다.", "해체 들어간다! 연막 하나, 둘은 입구 봐!"),
+  callout("cd-b05", "리테이크", ["Retake", "재탈환"], "common", ["bomb", "ops"], "rotation", "설치된 사이트를 수비팀이 다시 뺏는 것. 인원을 모아 동시에 들어간다.", "3명 모이면 B 리테이크, 셋 셀게!"),
+  callout("cd-b06", "미드 장악", ["Mid control", "미드", "중앙"], "common", ["bomb", "position"], "rotation", "두 사이트 사이 중앙 통로를 쥐는 것. 미드를 잡으면 로테이션이 빨라진다.", "미드 먼저 먹는다! 연막 하나 미드 입구!"),
+  callout("cd-b07", "세이브 라운드", ["Save", "세이브", "에코"], "common", ["bomb", "ops"], "comms", "이길 확률이 낮은 라운드에서 총·장비를 아끼는 선택. 전원 동의를 짧게 받는다.", "이번 판 세이브! 무리하지 말고 장비 살려!"),
+  callout("cd-b08", "페이크", ["Fake", "페이크 설치", "속임수"], "common", ["bomb", "ops"], "smoke", "한 사이트에 소리·연막만 내고 실제로는 반대 사이트로 가는 작전.", "A 연막 페이크 2개 던지고 전원 B로!"),
+  callout("cd-b09", "클러치", ["Clutch", "1대다"], "common", ["bomb", "fight"], "comms", "혼자 남아 여러 명을 상대하는 상황. 나머지는 조용히 정보만 짧게 준다.", "클러치 상황! 다들 조용, 정보만 한 줄씩!"),
+  callout("cd-b10", "엔트리", ["Entry", "진입", "선진입"], "common", ["bomb", "fight"], "grenade", "사이트에 가장 먼저 들어가는 역할. 섬광·수류탄 신호와 진입 순서를 같이 콜.", "섬광 터지면 내가 엔트리, 2번 바로 따라와!"),
+]);
+
+const CALLOUT_QUERY_MAX = 40;
+const FAVORITES_MAX = 200;
+const CHOSEONG = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+
+// 한글 음절 → 초성 문자열(그 밖의 글자는 그대로 · 소문자)
+function choseongOf(raw) {
+  const s = String(raw == null ? "" : raw);
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    if (code >= 0xAC00 && code <= 0xD7A3) out += CHOSEONG.charAt(Math.floor((code - 0xAC00) / 588));
+    else out += s.charAt(i).toLowerCase();
+  }
+  return out;
+}
+
+function compactText(raw) {
+  return String(raw == null ? "" : raw).toLowerCase().replace(/\s+/g, "");
+}
+
+function isChoseongOnly(q) {
+  if (!q) return false;
+  for (let i = 0; i < q.length; i++) if (CHOSEONG.indexOf(q.charAt(i)) < 0) return false;
+  return true;
+}
+
+function normalizeCalloutQuery(raw) {
+  return compactText(String(raw == null ? "" : raw).slice(0, CALLOUT_QUERY_MAX));
+}
+
+// 한 용어가 검색어와 얼마나 맞는지(0 = 안 맞음 · 클수록 위) — 정규식 미사용
+function calloutMatchScore(entry, rawQuery) {
+  const q = normalizeCalloutQuery(rawQuery);
+  if (!q) return 1;
+  const term = compactText(entry.term);
+  const names = [term].concat(entry.aliases.map(compactText));
+  if (isChoseongOnly(q)) {
+    const cs = names.map(choseongOf);
+    if (cs[0].indexOf(q) === 0) return 90;
+    if (cs[0].indexOf(q) >= 0) return 80;
+    if (cs.some(function (c) { return c.indexOf(q) >= 0; })) return 60;
+    return 0;
+  }
+  if (term === q) return 100;
+  if (term.indexOf(q) === 0) return 95;
+  if (term.indexOf(q) >= 0) return 85;
+  if (names.some(function (n) { return n.indexOf(q) >= 0; })) return 70;
+  if (compactText(entry.meaning).indexOf(q) >= 0 || compactText(entry.call).indexOf(q) >= 0) return 40;
+  return 0;
+}
+
+// opts: { query, map: all|erangel|…|common|fav, tag: all|position|fight|ops|bomb, favorites: [id] }
+function searchCallouts(list, opts) {
+  const o = opts || {};
+  const map = String(o.map || "all").toLowerCase();
+  const tag = String(o.tag || "all").toLowerCase();
+  const fav = new Set((Array.isArray(o.favorites) ? o.favorites : []).map(String));
+  const scored = [];
+  list.forEach(function (entry, idx) {
+    if (map === "fav") { if (!fav.has(entry.id)) return; }
+    else if (map !== "all" && entry.mapKey !== map) return;
+    if (tag !== "all" && entry.tags.indexOf(tag) < 0) return;
+    const score = calloutMatchScore(entry, o.query);
+    if (score > 0) scored.push({ entry: entry, score: score, idx: idx });
+  });
+  scored.sort(function (a, b) { return b.score - a.score || a.idx - b.idx; });
+  return scored.map(function (s) { return s.entry; });
+}
+
+// 즐겨찾기(내 단어장): 아는 id 만 · 중복 없이 · 상한 200
+function normalizeFavorites(raw, list) {
+  const known = new Set((list || CALLOUT_DICTIONARY).map(function (c) { return c.id; }));
+  const out = [];
+  (Array.isArray(raw) ? raw : []).forEach(function (id) {
+    const k = String(id);
+    if (known.has(k) && out.indexOf(k) < 0 && out.length < FAVORITES_MAX) out.push(k);
+  });
+  return out;
+}
+
+function toggleFavorite(favorites, id, list) {
+  const cur = normalizeFavorites(favorites, list);
+  const k = String(id || "");
+  const at = cur.indexOf(k);
+  if (at >= 0) { cur.splice(at, 1); return cur; }
+  return normalizeFavorites(cur.concat([k]), list);
+}
+
+// "바로 3초 퀴즈로 연습하기": 같은 카테고리+같은 맵 → 같은 카테고리 → (모자라면) 같은 맵 → 전체 순으로 최대 n문항(결정적)
+function practiceQuizIds(entry, questions, n) {
+  const max = Math.max(1, Math.min(10, Number(n) || 5));
+  const out = [];
+  const add = function (pred) {
+    questions.forEach(function (q) { if (out.length < max && out.indexOf(q.id) < 0 && pred(q)) out.push(q.id); });
+  };
+  if (!entry) return out;
+  add(function (q) { return q.category === entry.category && q.mapKey === entry.mapKey; });
+  add(function (q) { return q.category === entry.category; });
+  if (out.length < 3) add(function (q) { return q.mapKey === entry.mapKey; });
+  if (out.length < 3) add(function () { return true; });
+  return out;
+}
+
+// ── 8) Phase 6: 스쿼드(4인) 중심 깐부 매칭 · BG-TI 케미 · 오늘의 3문제(KST) · 3초 카운트다운/콤보 ──
+const DEFAULT_KKANBU_PARTY_MODE = "squad";
+const SQUAD_MODES = Object.freeze([
+  Object.freeze({ key: "squad", label: "스쿼드 (4인)", size: 4 }),
+  Object.freeze({ key: "duo", label: "듀오 (2인)", size: 2 }),
+  Object.freeze({ key: "all", label: "전체", size: 0 }),
+]);
+const SQUAD_MODE_KEYS = Object.freeze(SQUAD_MODES.map(function (m) { return m.key; }));
+
+const SQUAD_ROLES = Object.freeze([
+  Object.freeze({ key: "igl", label: "메인오더" }),
+  Object.freeze({ key: "entry", label: "돌격" }),
+  Object.freeze({ key: "turret", label: "포탑" }),
+  Object.freeze({ key: "support", label: "서폿" }),
+]);
+const SQUAD_ROLE_KEYS = Object.freeze(SQUAD_ROLES.map(function (r) { return r.key; }));
+const SQUAD_ROLE_LABELS = Object.freeze({
+  igl: "메인오더",
+  entry: "돌격",
+  turret: "포탑",
+  support: "서폿",
+});
+
+function normalizePartyMode(raw, fallback) {
+  const k = String(raw == null ? "" : raw).trim().toLowerCase();
+  if (k === "squad" || k === "duo" || k === "all") return k;
+  return fallback || DEFAULT_KKANBU_PARTY_MODE;
+}
+
+function normalizeSquadRoles(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw == null ? "" : raw).split(",");
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const k = String(list[i] == null ? "" : list[i]).trim().toLowerCase();
+    if (SQUAD_ROLE_KEYS.indexOf(k) >= 0 && out.indexOf(k) < 0) out.push(k);
+  }
+  return out;
+}
+
+// 찰떡 조합별 실전 배그 케미 한 줄 (순서 무관 키: 정렬된 두 코드 연결)
+const BGTI_PAIR_LINES = Object.freeze({
+  "CABR_FSIR": "앞에서 판 짜고 들어가면 뒤에서 포탑이랑 연막이 딱 받쳐줌",
+  "CABK_CSIK": "앞에서 트럭 몰아붙이면 뒤에서 헤드 한 방으로 정리해 줌",
+  "CAIR_FSBR": "서클 명당 먼저 찍어두면 말없이 1선 정리해 주는 치킨 조합",
+  "CAIK_CSBR": "오더 콜 따라 움직이면서 근접 교전 킬로그 쓸어 담는 조합",
+  "CSBR_FAIR": "뒤에서 오더 불러주면 앞에서 바로 뚫어줌",
+  "CAIK_CSBK": "포탑으로 고개 눌러놓으면 1선이 바로 들어가 마무리함",
+  "CABR_CSIR": "먼저 싸움 걸어도 연막이랑 백업이 바로 붙는 안정 조합",
+  "CSIR_FABR": "명당 집 먼저 박고 누가 눕기 전에 연막부터 깔리는 수비 조합",
+  "FABK_FSIK": "고지대 명당 잡고 지나가는 차마다 같이 낚아먹는 매복 조합",
+  "FAIK_FSBK": "위에서 딜 깎아두면 집 안 근접전으로 깔끔하게 끝내는 조합",
+});
+
+function isBgtiCode(raw) {
+  return /^[CF][AS][BI][RK]$/.test(String(raw || ""));
+}
+
+// 내 BG-TI × 상대 BG-TI 궁합도(%) + 한 줄 케미 설명
+function describeBgtiChemistry(myCode, partnerCode, bestPairOf) {
+  const a = String(myCode || "CABR").toUpperCase();
+  const b = String(partnerCode || "FSIR").toUpperCase();
+  const validA = isBgtiCode(a) ? a : "CABR";
+  const validB = isBgtiCode(b) ? b : "FSIR";
+  const pct = bgtiCompatibility(validA, validB, bestPairOf);
+  const tier = pct >= 95 ? "찰떡" : pct >= 88 ? "호흡 좋음" : pct >= 80 ? "무난함" : "역할 조율 필요";
+  const pairKey = validA < validB ? validA + "_" + validB : validB + "_" + validA;
+  let line = BGTI_PAIR_LINES[pairKey] || "";
+  if (!line) {
+    const asComp = validA[1] !== validB[1];
+    const biComp = validA[2] !== validB[2];
+    const rkSame = validA[3] === validB[3];
+    if (asComp && biComp) {
+      line = rkSame
+        ? "앞뒤 포지션이랑 오더·정보 역할이 딱 갈려서 콜이 안 겹침"
+        : "앞뒤 역할은 딱 맞으니 싸울 타이밍만 한 번 맞춰두면 편함";
+    } else if (asComp) {
+      line = validA[2] === "B" && validB[2] === "B"
+        ? "돌격·포탑 호흡은 좋은데 메인오더 한 명만 정하면 깔끔함"
+        : "1선 돌파랑 뒤선 포탑이 자연스럽게 나뉘는 편한 조합";
+    } else if (biComp) {
+      line = rkSame
+        ? "오더 주고 정보 채워주는 호흡이 좋아서 운영 템포가 빠름"
+        : "콜 주고받기는 편해서 교전각만 맞추면 바로 손발 맞음";
+    } else if (rkSame) {
+      line = validA[3] === "R"
+        ? "둘 다 치킨 운영파라 무리한 교전 없이 후반까지 잘 버팀"
+        : "둘 다 화끈한 교전파라 총소리 나면 같이 붙기 좋음";
+    } else {
+      line = "스타일이 달라서 첫 판에 오더랑 포지션부터 나누면 좋음";
+    }
+  }
+  const pairLabel = validA + " × " + validB;
+  return {
+    myCode: validA,
+    partnerCode: validB,
+    pct: pct,
+    tier: tier,
+    pairLabel: pairLabel,
+    line: line,
+    summary: pairLabel + " · " + pct + "% " + tier + "! " + line,
+  };
+}
+
+// 디코방 초대 / 스쿼드 구인 한 줄 복사 문구 (수락 전 인게임 ID · PII 미포함)
+function buildSquadRecruitCopy(item, opts) {
+  const it = item && typeof item === "object" ? item : {};
+  const o = opts && typeof opts === "object" ? opts : {};
+  const mode = normalizePartyMode(it.partyMode, "squad");
+  const modeLabel = mode === "duo" ? "듀오(2인)" : "스쿼드(4인)";
+  const fill = String(it.squadFill || (mode === "duo" ? "1/2" : "2/4")).trim();
+  const roles = normalizeSquadRoles(it.needRoles || []).map(function (k) { return SQUAD_ROLE_LABELS[k]; });
+  const rolePart = roles.length ? "빈 자리: " + roles.join("·") : "전 포지션 환영";
+  const myBgti = isBgtiCode(o.myBgti) ? String(o.myBgti) : "CABR";
+  const partnerBgti = isBgtiCode(it.bgtiCode || it.bgti) ? String(it.bgtiCode || it.bgti) : "FSIR";
+  const pct = Number.isFinite(Number(o.compatPct)) ? Math.round(Number(o.compatPct)) : bgtiCompatibility(myBgti, partnerBgti);
+  const timeText = String(it.playTime || it.time || "시간 협의").replace(/\s+/g, " ").trim().slice(0, 24);
+  return "[MRI 배그 " + modeLabel + " 구인 " + fill + "] " + rolePart + " · " + myBgti + "×" + partnerBgti + " 궁합 " + pct + "% · " + timeText + " 👉 https://mriacademy.gg/pubg-app#kkanbu";
+}
+
+// KST(UTC+9) 기준 YYYY-MM-DD 날짜 키
+function kstDateKey(tsOrKey) {
+  if (typeof tsOrKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(tsOrKey.trim())) {
+    return tsOrKey.trim();
+  }
+  const ms = Number.isFinite(Number(tsOrKey)) ? Number(tsOrKey) : Date.now();
+  return new Date(ms + 540 * 60000).toISOString().slice(0, 10);
+}
+
+// FNV-1a 32-bit 결정론적 해시 + mulberry32 PRNG (같은 KST 날짜면 항상 같은 3문제)
+function dailyThreeSeed(dateKey) {
+  const s = "mri-pubg-daily3:" + kstDateKey(dateKey);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+
+function pickDailyThreeQuestions(questions, dateKeyOrTs) {
+  const list = Array.isArray(questions) ? questions.slice() : [];
+  if (list.length <= 3) return list;
+  let state = dailyThreeSeed(dateKeyOrTs) || 1;
+  const nextRand = function () {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const indices = list.map(function (_, i) { return i; });
+  for (let i = indices.length - 1; i > 0; i--) {
+    const j = Math.floor(nextRand() * (i + 1));
+    const tmp = indices[i];
+    indices[i] = indices[j];
+    indices[j] = tmp;
+  }
+  return [list[indices[0]], list[indices[1]], list[indices[2]]];
+}
+
+function normalizeDailyThreeState(raw, todayKey) {
+  const key = kstDateKey(todayKey);
+  const r = raw && typeof raw === "object" ? raw : {};
+  const hist = {};
+  if (r.history && typeof r.history === "object") {
+    Object.keys(r.history)
+      .filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); })
+      .sort()
+      .slice(-30)
+      .forEach(function (k) {
+        const n = Math.trunc(Number(r.history[k]));
+        if (Number.isFinite(n) && n >= 0 && n <= 3) hist[k] = n;
+      });
+  }
+  const sameDay = r.dateKey === key;
+  const results = sameDay && Array.isArray(r.results)
+    ? r.results.slice(0, 3).map(function (v) { return v === true; })
+    : [];
+  const todayDone = sameDay && r.todayDone === true && results.length === 3;
+  const score = results.filter(Boolean).length;
+  return {
+    dateKey: key,
+    todayDone: todayDone,
+    results: results,
+    score: score,
+    completedAt: todayDone && Number.isFinite(Number(r.completedAt)) ? Number(r.completedAt) : null,
+    history: hist,
+  };
+}
+
+// Wordle 스타일 원클릭 공유 포맷
+// 예: MRI 배그코치 12/04 오늘의 3문제 🟩🟩🟥 (2/3) · 내 유형 CSBR 👉 https://mriacademy.gg/pubg-app
+function formatDailyThreeShare(opts) {
+  const o = opts && typeof opts === "object" ? opts : {};
+  const key = kstDateKey(o.dateKey);
+  const mmdd = key.slice(5, 7) + "/" + key.slice(8, 10);
+  const res = Array.isArray(o.results) ? o.results.slice(0, 3).map(function (v) { return v === true; }) : [];
+  while (res.length < 3) res.push(false);
+  const squares = res.map(function (ok) { return ok ? "🟩" : "🟥"; }).join("");
+  const score = res.filter(Boolean).length;
+  const bgti = isBgtiCode(String(o.bgtiCode || "").toUpperCase()) ? String(o.bgtiCode).toUpperCase() : "";
+  const bgtiPart = bgti ? " · 내 유형 " + bgti : "";
+  return "MRI 배그코치 " + mmdd + " 오늘의 3문제 " + squares + " (" + score + "/3)" + bgtiPart + " 👉 https://mriacademy.gg/pubg-app";
+}
+
+// 3초 카운트다운 실시간 게이지 상태 계산
+function computeCountdownState(remainingMs, limitMs) {
+  const limit = Math.max(1000, Math.min(10000, Number(limitMs) || 3000));
+  const rem = Math.max(0, Math.min(limit, Number.isFinite(Number(remainingMs)) ? Number(remainingMs) : limit));
+  const ratio = rem / limit;
+  const phase = rem <= 0 ? "expired" : ratio <= 0.34 ? "danger" : ratio <= 0.55 ? "warn" : "safe";
+  return {
+    remainingMs: Math.round(rem),
+    limitMs: limit,
+    ratio: Math.round(ratio * 1000) / 1000,
+    secondsText: (rem / 1000).toFixed(1) + "s",
+    phase: phase,
+    urgent: phase === "danger" || phase === "expired",
+  };
+}
+
+// 연속 정답 콤보 배지 상태 계산
+function comboBadgeMeta(streakCount) {
+  const count = Math.max(0, Math.trunc(Number(streakCount) || 0));
+  if (count < 2) return { active: false, count: count, label: "", tier: "none" };
+  if (count >= 5) return { active: true, count: count, label: "🔥 " + count + "연속 콤보!", tier: "blaze" };
+  if (count >= 3) return { active: true, count: count, label: "🔥 " + count + "연속!", tier: "hot" };
+  return { active: true, count: count, label: "🔥 2연속!", tier: "warm" };
+}
+
+// ── 9) Phase 7: 실전 배그 미니툴 2종 (수류탄 4초 쿠킹 타이머 · eDPI/스코프 감도 계산기) ──
+const COOK_CONFIG = Object.freeze({
+  fuseSec: 4.0,
+  fuseMs: 4000,
+  targetSec: 3.3,
+  targetMs: 3300,
+  blindHideSec: 1.0,
+  blindHideMs: 1000,
+  visualGoldenMinSec: 2.8,
+  visualGoldenMaxSec: 3.6,
+  historyMax: 10,
+});
+
+const COOK_MODES = Object.freeze([
+  Object.freeze({ key: "blind", label: "눈감고 실전", desc: "1.0초 뒤 숫자 숨김 · 머릿속 카운트" }),
+  Object.freeze({ key: "visual", label: "시각 연습", desc: "0.00~4.00s 실시간 게이지 · 골든존 체감" }),
+]);
+
+const COOK_GRADES = Object.freeze([
+  Object.freeze({ key: "early", badge: "조기 투척", tone: "bad", maxSec: 1.99, comment: "너무 일찍 던짐! 적이 피하고 역투척 각" }),
+  Object.freeze({ key: "short", badge: "조금 빠름", tone: "indigo", minSec: 2.0, maxSec: 2.99, comment: "바닥에 한 번 튀고 터짐! 0.4초만 더 품고 던져요" }),
+  Object.freeze({ key: "golden", badge: "공중폭발 골든존", tone: "ok", minSec: 3.0, maxSec: 3.65, comment: "공중폭발 각! 엄폐물 뒤 적 반응도 못 함" }),
+  Object.freeze({ key: "extreme", badge: "극한 쿠킹", tone: "warn", minSec: 3.66, maxSec: 3.99, comment: "간발의 차 극한 쿠킹! 손에 땀남" }),
+  Object.freeze({ key: "boom", badge: "손에서 폭발", tone: "bad", minSec: 4.0, comment: "내 손에서 터짐… 팀원 살려줘" }),
+]);
+
+function evaluateGrenadeCook(elapsedMs) {
+  const raw = Number(elapsedMs);
+  const ms = Number.isFinite(raw) ? Math.max(0, raw) : 0;
+  const boom = ms >= COOK_CONFIG.fuseMs;
+  const elapsedSec = boom ? COOK_CONFIG.fuseSec : Math.min(3.99, Math.round(ms / 10) / 100);
+  let g = COOK_GRADES[0];
+  if (boom) g = COOK_GRADES[4];
+  else if (elapsedSec >= 3.66) g = COOK_GRADES[3];
+  else if (elapsedSec >= 3.0) g = COOK_GRADES[2];
+  else if (elapsedSec >= 2.0) g = COOK_GRADES[1];
+  const deltaSec = Math.round((elapsedSec - COOK_CONFIG.targetSec) * 100) / 100;
+  const errorSec = Math.round(Math.abs(deltaSec) * 100) / 100;
+  const inVisualGolden = !boom && elapsedSec >= COOK_CONFIG.visualGoldenMinSec && elapsedSec <= COOK_CONFIG.visualGoldenMaxSec;
+  return {
+    elapsedMs: Math.round(ms),
+    elapsedSec: elapsedSec,
+    elapsedText: elapsedSec.toFixed(2) + "s",
+    targetSec: COOK_CONFIG.targetSec,
+    deltaSec: deltaSec,
+    deltaText: (deltaSec >= 0 ? "+" : "") + deltaSec.toFixed(2) + "s",
+    errorSec: errorSec,
+    errorText: "±" + errorSec.toFixed(2) + "s",
+    grade: g.key,
+    badge: g.badge,
+    tone: g.tone,
+    comment: g.comment,
+    boom: boom,
+    isGolden: g.key === "golden",
+    inVisualGolden: inVisualGolden,
+  };
+}
+
+function normalizeCookStats(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const validGrades = COOK_GRADES.map(function (g) { return g.key; });
+  const hist = (Array.isArray(r.history) ? r.history : [])
+    .filter(function (it) { return it && typeof it === "object" && Number.isFinite(Number(it.elapsedSec)); })
+    .slice(-COOK_CONFIG.historyMax)
+    .map(function (it) {
+      const sec = Math.max(0, Math.min(COOK_CONFIG.fuseSec, Math.round(Number(it.elapsedSec) * 100) / 100));
+      const boom = it.boom === true || sec >= COOK_CONFIG.fuseSec;
+      const err = Number.isFinite(Number(it.errorSec))
+        ? Math.max(0, Math.min(COOK_CONFIG.fuseSec, Math.round(Number(it.errorSec) * 100) / 100))
+        : Math.round(Math.abs(sec - COOK_CONFIG.targetSec) * 100) / 100;
+      const grade = validGrades.indexOf(it.grade) >= 0 ? it.grade : evaluateGrenadeCook(sec * 1000).grade;
+      return {
+        elapsedSec: sec,
+        errorSec: err,
+        grade: grade,
+        boom: boom,
+        mode: it.mode === "visual" ? "visual" : "blind",
+      };
+    });
+  const rawBest = r.bestErrorSec == null ? null : Number(r.bestErrorSec);
+  const bestErrorSec = rawBest != null && Number.isFinite(rawBest) && rawBest >= 0 && rawBest <= COOK_CONFIG.fuseSec
+    ? Math.round(rawBest * 100) / 100
+    : null;
+  const avgErrorSec = hist.length
+    ? Math.round((hist.reduce(function (acc, it) { return acc + it.errorSec; }, 0) / hist.length) * 100) / 100
+    : null;
+  const totalThrows = Math.max(hist.length, Math.trunc(Number(r.totalThrows) || 0));
+  const goldenCount = Math.max(0, Math.min(totalThrows, Math.trunc(Number(r.goldenCount) || 0)));
+  return {
+    bestErrorSec: bestErrorSec,
+    avgErrorSec: avgErrorSec,
+    history: hist,
+    totalThrows: totalThrows,
+    goldenCount: goldenCount,
+  };
+}
+
+function recordCookAttempt(prevStats, result, mode) {
+  const prev = normalizeCookStats(prevStats);
+  const res = result && typeof result === "object" && Number.isFinite(Number(result.elapsedSec))
+    ? result
+    : evaluateGrenadeCook(0);
+  const entry = {
+    elapsedSec: res.elapsedSec,
+    errorSec: res.errorSec,
+    grade: res.grade,
+    boom: res.boom === true,
+    mode: mode === "visual" ? "visual" : "blind",
+  };
+  const nextHist = prev.history.concat([entry]).slice(-COOK_CONFIG.historyMax);
+  const nextBest = res.boom
+    ? prev.bestErrorSec
+    : (prev.bestErrorSec == null || res.errorSec < prev.bestErrorSec ? res.errorSec : prev.bestErrorSec);
+  return normalizeCookStats({
+    bestErrorSec: nextBest,
+    history: nextHist,
+    totalThrows: prev.totalThrows + 1,
+    goldenCount: prev.goldenCount + (res.isGolden ? 1 : 0),
+  });
+}
+
+function formatCookShare(stats, lastResult) {
+  const st = normalizeCookStats(stats);
+  const bestPart = st.bestErrorSec != null ? " · 최고 ±" + st.bestErrorSec.toFixed(2) + "s" : "";
+  const avgPart = st.avgErrorSec != null ? " · " + st.history.length + "판 평균 ±" + st.avgErrorSec.toFixed(2) + "s" : "";
+  if (lastResult && Number.isFinite(Number(lastResult.elapsedSec))) {
+    const errPart = lastResult.boom ? "" : " · 오차 ±" + Number(lastResult.errorSec).toFixed(2) + "s";
+    return "MRI 배그 수류탄 4초 쿠킹 · " + Number(lastResult.elapsedSec).toFixed(2) + "s (" + lastResult.badge + errPart + ")" + bestPart + avgPart + " 👉 https://mriacademy.gg/pubg-app#cook";
+  }
+  return "MRI 배그 수류탄 4초 쿠킹 트레이너 · 목표 3.30s 공중폭발 감각 도전" + bestPart + avgPart + " 👉 https://mriacademy.gg/pubg-app#cook";
+}
+
+// eDPI · 스코프 배율 감도 계산기 (PUBG 공식 지수 곡선: converted = 0.002 × 10^(S/50), 50 = 0.02)
+const SENS_DPI_PRESETS = Object.freeze([400, 800, 1600]);
+const SENS_SCOPES = Object.freeze([
+  Object.freeze({ key: "ads", label: "ADS (조준)", shortLabel: "ADS", zoomFactor: 1.0 }),
+  Object.freeze({ key: "x2", label: "2배율", shortLabel: "2x", zoomFactor: 1.8 }),
+  Object.freeze({ key: "x3", label: "3배율", shortLabel: "3x", zoomFactor: 2.67 }),
+  Object.freeze({ key: "x4", label: "4배율", shortLabel: "4x", zoomFactor: 3.6 }),
+  Object.freeze({ key: "x6", label: "6배율", shortLabel: "6x", zoomFactor: 5.5 }),
+  Object.freeze({ key: "x8", label: "8배율", shortLabel: "8x", zoomFactor: 7.25 }),
+]);
+
+const SENS_BANDS = Object.freeze([
+  Object.freeze({
+    key: "ultra_low",
+    label: "초저감도",
+    tone: "indigo",
+    maxEdpi: 279,
+    rangeText: "eDPI 279 이하 · 360° 52cm+",
+    tip: "팔 전체로 크게 긋는 저격 특화 구간! 넓은 패드가 필수고 근접 180도 전환 연습이 중요해요",
+  }),
+  Object.freeze({
+    key: "pro_low",
+    label: "프로 표준 저감도",
+    tone: "ok",
+    minEdpi: 280,
+    maxEdpi: 480,
+    rangeText: "eDPI 280~480 · 360° 30~52cm",
+    tip: "장거리 DMR·연사 반동 잡기 딱 좋은 프로 표준 구간! 팔로 큰 각, 손목으로 미세 보정해요",
+  }),
+  Object.freeze({
+    key: "balanced",
+    label: "밸런스 중감도",
+    tone: "warn",
+    minEdpi: 481,
+    maxEdpi: 760,
+    rangeText: "eDPI 481~760 · 360° 19~30cm",
+    tip: "시가전·근접전 전환이 빠른 올라운더 구간! 장거리 배율만 살짝 낮추면 반동이 편해져요",
+  }),
+  Object.freeze({
+    key: "high",
+    label: "고감도",
+    tone: "bad",
+    minEdpi: 761,
+    rangeText: "eDPI 761 이상 · 360° 19cm 미만",
+    tip: "손목 위주 빠른 에임 전환 구간! 중장거리 연사 때 에임이 흔들리면 일반·ADS를 5씩 낮춰 보세요",
+  }),
+]);
+
+const SENS_PRESETS = Object.freeze([
+  Object.freeze({ id: "muri_starter", label: "이무리 스타터", desc: "DPI 800 · 일반 35 · 수직 1.2", dpi: 800, general: 35, vertical: 1.2, ads: 35, x2: 35, x3: 35, x4: 35, x6: 35, x8: 35 }),
+  Object.freeze({ id: "pro_400", label: "프로 정석 400", desc: "DPI 400 · 일반 50 · 수직 1.15", dpi: 400, general: 50, vertical: 1.15, ads: 45, x2: 45, x3: 45, x4: 42, x6: 40, x8: 38 }),
+  Object.freeze({ id: "entry_balance", label: "돌격 밸런스", desc: "DPI 800 · 일반 42 · 수직 1.25", dpi: 800, general: 42, vertical: 1.25, ads: 40, x2: 38, x3: 38, x4: 36, x6: 35, x8: 34 }),
+  Object.freeze({ id: "high_dpi_low", label: "1600 저감도", desc: "DPI 1600 · 일반 20 · 수직 1.2", dpi: 1600, general: 20, vertical: 1.2, ads: 20, x2: 20, x3: 20, x4: 18, x6: 18, x8: 18 }),
+]);
+
+const SENS_DEFAULT = SENS_PRESETS[0];
+
+function clampNum(v, min, max, fallback) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function pubgConvertedSensitivity(slider) {
+  const s = clampNum(slider, 1, 100, SENS_DEFAULT.general);
+  return 0.002 * Math.pow(10, s / 50);
+}
+
+function normalizeSensInput(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const general = Math.round(clampNum(r.general, 1, 100, SENS_DEFAULT.general));
+  return {
+    dpi: Math.round(clampNum(r.dpi, 100, 6400, SENS_DEFAULT.dpi)),
+    general: general,
+    vertical: Math.round(clampNum(r.vertical, 0.5, 2.0, SENS_DEFAULT.vertical) * 100) / 100,
+    ads: Math.round(clampNum(r.ads, 1, 100, general)),
+    x2: Math.round(clampNum(r.x2, 1, 100, general)),
+    x3: Math.round(clampNum(r.x3, 1, 100, general)),
+    x4: Math.round(clampNum(r.x4, 1, 100, general)),
+    x6: Math.round(clampNum(r.x6, 1, 100, general)),
+    x8: Math.round(clampNum(r.x8, 1, 100, general)),
+  };
+}
+
+function classifySensitivityBand(edpi) {
+  const v = Number(edpi) || 0;
+  if (v <= 279) return SENS_BANDS[0];
+  if (v <= 480) return SENS_BANDS[1];
+  if (v <= 760) return SENS_BANDS[2];
+  return SENS_BANDS[3];
+}
+
+function computePubgSensitivity(rawInput) {
+  const inp = normalizeSensInput(rawInput);
+  const conv = pubgConvertedSensitivity(inp.general);
+  const edpiExact = inp.dpi * (conv / 0.02);
+  const edpi = Math.round(edpiExact);
+  const verticalEdpi = Math.round(edpiExact * inp.vertical);
+  const cm360 = Math.round(((360 / (inp.dpi * conv * Math.PI)) * 2.54) * 10) / 10;
+  const band = classifySensitivityBand(edpi);
+  const scopes = SENS_SCOPES.map(function (s) {
+    const sensVal = inp[s.key];
+    const sConv = pubgConvertedSensitivity(sensVal);
+    const sEdpi = Math.round(inp.dpi * (sConv / 0.02));
+    const sCm360 = Math.round(((360 / (inp.dpi * sConv * Math.PI)) * 2.54 * s.zoomFactor) * 10) / 10;
+    return {
+      key: s.key,
+      label: s.label,
+      shortLabel: s.shortLabel,
+      zoomFactor: s.zoomFactor,
+      sens: sensVal,
+      edpi: sEdpi,
+      cm360: sCm360,
+    };
+  });
+  const starterConv = pubgConvertedSensitivity(SENS_DEFAULT.general);
+  const starterEdpiExact = SENS_DEFAULT.dpi * (starterConv / 0.02);
+  const starterDiffPct = Math.round(((edpiExact - starterEdpiExact) / starterEdpiExact) * 100);
+  const starterCompareText = Math.abs(starterDiffPct) <= 3
+    ? "이무리 스타터(eDPI " + Math.round(starterEdpiExact) + ")와 거의 같은 속도"
+    : starterDiffPct > 0
+      ? "이무리 스타터 대비 +" + starterDiffPct + "% 빠름"
+      : "이무리 스타터 대비 " + Math.abs(starterDiffPct) + "% 느림";
+  return {
+    input: inp,
+    converted: Math.round(conv * 1000000) / 1000000,
+    edpi: edpi,
+    verticalEdpi: verticalEdpi,
+    cm360: cm360,
+    band: band,
+    scopes: scopes,
+    starterDiffPct: starterDiffPct,
+    starterCompareText: starterCompareText,
+  };
+}
+
+function formatSensitivityShare(calcOrInput) {
+  const res = calcOrInput && calcOrInput.band && calcOrInput.input
+    ? calcOrInput
+    : computePubgSensitivity(calcOrInput);
+  const i = res.input;
+  return "[배그 감도] DPI " + i.dpi + " · 일반 " + i.general + " · 수직 " + i.vertical.toFixed(2) + " · ADS " + i.ads
+    + " (2x " + i.x2 + " · 3x " + i.x3 + " · 4x " + i.x4 + " · 6x " + i.x6 + " · 8x " + i.x8 + ")"
+    + " → eDPI " + res.edpi + " · 360° " + res.cm360.toFixed(1) + "cm (" + res.band.label + ") 👉 https://mriacademy.gg/pubg-app#sens";
+}
+
+const BANK = {
+  BRIEFING_SCENES_3D: BRIEFING_SCENES_3D,
+  BRIEFING_SCENE_VIDEOS: BRIEFING_SCENE_VIDEOS,
+  BRIEFING_QUESTIONS: BRIEFING_QUESTIONS,
+  MAP_FILTERS: MAP_FILTERS,
+  CATEGORY_LABELS: CATEGORY_LABELS,
+  filterQuestions: filterQuestions,
+  applyWrongNote: applyWrongNote,
+  buildRetryList: buildRetryList,
+  MANNER_TAGS: MANNER_TAGS,
+  MANNER_TAG_KEYS: MANNER_TAG_KEYS,
+  bgtiCompatibility: bgtiCompatibility,
+  computeKkanbuMatch: computeKkanbuMatch,
+  SURVIVOR_BOOK: SURVIVOR_BOOK,
+  evaluateChapterProgress: evaluateChapterProgress,
+  unlockedChapterCount: unlockedChapterCount,
+  COMMUNITY_CATEGORIES: COMMUNITY_CATEGORIES,
+  COMMUNITY_REPORT_REASONS: COMMUNITY_REPORT_REASONS,
+  COMMUNITY_LIMITS: COMMUNITY_LIMITS,
+  sanitizeUgcText: sanitizeUgcText,
+  CALLOUT_TAGS: CALLOUT_TAGS,
+  CALLOUT_MAP_FILTERS: CALLOUT_MAP_FILTERS,
+  CALLOUT_DICTIONARY: CALLOUT_DICTIONARY,
+  CALLOUT_QUERY_MAX: CALLOUT_QUERY_MAX,
+  choseongOf: choseongOf,
+  calloutMatchScore: calloutMatchScore,
+  searchCallouts: searchCallouts,
+  normalizeFavorites: normalizeFavorites,
+  toggleFavorite: toggleFavorite,
+  practiceQuizIds: practiceQuizIds,
+  DEFAULT_KKANBU_PARTY_MODE: DEFAULT_KKANBU_PARTY_MODE,
+  SQUAD_MODES: SQUAD_MODES,
+  SQUAD_MODE_KEYS: SQUAD_MODE_KEYS,
+  SQUAD_ROLES: SQUAD_ROLES,
+  SQUAD_ROLE_KEYS: SQUAD_ROLE_KEYS,
+  SQUAD_ROLE_LABELS: SQUAD_ROLE_LABELS,
+  normalizePartyMode: normalizePartyMode,
+  normalizeSquadRoles: normalizeSquadRoles,
+  BGTI_PAIR_LINES: BGTI_PAIR_LINES,
+  describeBgtiChemistry: describeBgtiChemistry,
+  buildSquadRecruitCopy: buildSquadRecruitCopy,
+  kstDateKey: kstDateKey,
+  dailyThreeSeed: dailyThreeSeed,
+  pickDailyThreeQuestions: pickDailyThreeQuestions,
+  normalizeDailyThreeState: normalizeDailyThreeState,
+  formatDailyThreeShare: formatDailyThreeShare,
+  computeCountdownState: computeCountdownState,
+  comboBadgeMeta: comboBadgeMeta,
+  COOK_CONFIG: COOK_CONFIG,
+  COOK_MODES: COOK_MODES,
+  COOK_GRADES: COOK_GRADES,
+  evaluateGrenadeCook: evaluateGrenadeCook,
+  normalizeCookStats: normalizeCookStats,
+  recordCookAttempt: recordCookAttempt,
+  formatCookShare: formatCookShare,
+  SENS_DPI_PRESETS: SENS_DPI_PRESETS,
+  SENS_SCOPES: SENS_SCOPES,
+  SENS_BANDS: SENS_BANDS,
+  SENS_PRESETS: SENS_PRESETS,
+  SENS_DEFAULT: SENS_DEFAULT,
+  pubgConvertedSensitivity: pubgConvertedSensitivity,
+  normalizeSensInput: normalizeSensInput,
+  classifySensitivityBand: classifySensitivityBand,
+  computePubgSensitivity: computePubgSensitivity,
+  formatSensitivityShare: formatSensitivityShare,
+};
+
+if (typeof module === "object" && module.exports) module.exports = BANK;
+else root.MRI_PUBG_BANK = BANK;
+})(typeof self !== "undefined" ? self : this);

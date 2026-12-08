@@ -1,0 +1,108 @@
+{
+  "id": "/pubg-app",
+  "name": "MRI 배그코치 — 3초 브리핑 · 개념티어 · 깐부매칭",
+  "short_name": "MRI 배그코치",
+  "description": "3초 브리핑 퀴즈, 경쟁전 독립 배그 개념티어, 배그 MBTI(BG-TI), 비공개 깐부 매칭, 실전 30초 복기와 약점 진단, 데일리 3분 루틴 스트릭 · 배지",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/pubg-app",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait",
+  "background_color": "#F7F8FA",
+  "theme_color": "#F7F8FA",
+  "categories": [
+    "games",
+    "education",
+    "social"
+  ],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "/img/pubg-app/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/img/pubg-app/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/img/pubg-app/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/img/pubg-app/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/img/pubg-app/screen-01-briefing.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "3초 브리핑 번역기 & 타임어택 퀴즈"
+    },
+    {
+      "src": "/img/pubg-app/screen-02-tier-mbti.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "경쟁전 독립 배그 개념티어 7단계 & 16유형 배그 MBTI"
+    },
+    {
+      "src": "/img/pubg-app/screen-03-kkanbu.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "아이디 기본 비공개 깐부 매칭 & 전용 디코 음성방"
+    },
+    {
+      "src": "/img/pubg-app/screen-04-rewind.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "30초 퀵 복기 노트 & 서바이버 인터랙티브 전자책"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "실전 30초 복기",
+      "short_name": "30초 복기",
+      "description": "방금 판 맵 · 패인 · 킬/딜/등수를 30초 안에 기록",
+      "url": "/pubg-app#review",
+      "icons": [
+        {
+          "src": "/img/pubg-app/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "데일리 3분 루틴",
+      "short_name": "3분 루틴",
+      "description": "오늘의 3초 브리핑 5문항 · 스트릭 · 배지",
+      "url": "/pubg-app#briefing",
+      "icons": [
+        {
+          "src": "/img/pubg-app/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
