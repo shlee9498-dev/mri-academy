@@ -174,7 +174,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **코드·문서·설정 PR** — CI·시험 통과 후 **직접 머지 · 배포 · 부팅 확인**까지.
 - **더하기만 하는 DDL** — 새 테이블·새 칸·새 인덱스·새 함수·**제약 추가**. MCP 로 직접 실행하되
   **실행 전 스냅샷 조회 → 실행 → 검증 쿼리 → `notify pgrst, 'reload schema';` → 결과 보고** 순서를 지킨다.
-- **대회·행사 시간 머지 금지는 그대로다.**
 
 ### B. 오너 「OK」 후 세션이 실행 (요청은 **요약 3줄 이내**)
 1. **판수·결제·정산 계산이 바뀌는 코드**
