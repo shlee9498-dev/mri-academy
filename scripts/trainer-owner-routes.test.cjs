@@ -746,3 +746,24 @@ test("대시보드 — linkChanges: 트레이너 승인 · 원장 거절 · /연
   assert.equal(JSON.stringify(r.json.linkChanges).includes("x1"), false);                                 // 디스코드 id 는 안 나간다
   assert.equal((await call(2, "/owner/dashboard")).status, 403);
 });
+
+test("오너 목록 — active 직강이라도 예정 회차·최근 출석 없이 14일 초과 비활동이면 hold · 신 체계 0회는 attendanceKnown=true", async () => {
+  db = rosterDb();
+  // 장기 비활동 직강생(42일 전 마지막 수업 · 잔여 0 · 예정 회차 없음) → hold 진입
+  db.students.push(stu(19, "차", "active", 4, { created_at: new Date(Date.now() - 100 * DAY).toISOString() }));
+  db.courses.push({ id: 4, student_id: 19, level: "심화반", scheme: "new", started_on: daysAgo(90), status: "active", units_total: 8, confirmed_units: 0, session_minutes: 180, trainer_id: 4, memo: "" });
+  db.lesson_sessions.push({ id: 7, student_id: 19, trainer_id: 4, games: 5, played_at: daysAgo(42), created_by: "portal", memo: null, created_at: "2026-08-01T00:00:00Z" });
+  // 신규 직강생(3일 전 시작 · 신 체계 0회 출석) → attendanceKnown=true · active 유지
+  db.students.push(stu(20, "카", "active", 4, { created_at: new Date(Date.now() - 3 * DAY).toISOString() }));
+  db.courses.push({ id: 5, student_id: 20, level: "초급반", scheme: "new", started_on: daysAgo(3), status: "active", units_total: 8, confirmed_units: 0, session_minutes: 180, trainer_id: 4, memo: "" });
+
+  const r = await call(4, "/students");
+  assert.equal(r.status, 200);
+  const by = Object.fromEntries(r.json.students.map((s) => [s.displayName, s]));
+  assert.equal(by["차"].listState, "hold");
+  assert.equal(by["차"].holdSince, daysAgo(42 - 15));
+  assert.equal(by["카"].listState, "active");
+  assert.equal(by["카"].courses[0].attendanceKnown, true);
+  assert.equal(by["카"].courses[0].completedUnits, 0);
+  assert.equal(by["카"].courses[0].remainingUnits, 8);
+});

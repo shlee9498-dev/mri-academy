@@ -5,12 +5,17 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const gv = require("../games-view.cjs");
 
-test("목록 탭 — 보류는 기준일 + 15일째부터 · 예약 · 직강이 있으면 진행 중", () => {
+test("목록 탭 — 보류는 기준일 + 15일째부터 · 잡힌 예약이 있으면 진행 중 · 직강만 켜져 있고 14일 넘게 비활동이면 보류", () => {
   const today = "2026-10-15";
   assert.deepEqual(gv.listState({ today, lastLessonOn: "2026-09-30" }), { listState: "hold", holdSince: "2026-10-15", endedOn: null });
   assert.equal(gv.listState({ today, lastLessonOn: "2026-10-01" }).listState, "active");           // 14일째 — 아직
   assert.equal(gv.listState({ today, lastLessonOn: "2026-09-01", hasUpcoming: true }).listState, "active");
-  assert.equal(gv.listState({ today, lastLessonOn: "2026-09-01", inCourse: true }).listState, "active");
+  // inCourse 만 true 이고 직강 출석·예정 회차 없이 장기 비활동(42일/97일)이면 보류로 진입한다
+  assert.deepEqual(gv.listState({ today, lastLessonOn: "2026-09-03", inCourse: true }), { listState: "hold", holdSince: "2026-09-18", endedOn: null });
+  assert.deepEqual(gv.listState({ today, lastLessonOn: "2026-07-10", inCourse: true }), { listState: "hold", holdSince: "2026-07-25", endedOn: null });
+  // 진행 중 직강에 최근 출석(14일 안) 또는 예정 회차(hasUpcoming)가 있으면 진행 중 유지
+  assert.equal(gv.listState({ today, lastLessonOn: "2026-10-05", inCourse: true }).listState, "active");
+  assert.equal(gv.listState({ today, lastLessonOn: "2026-09-01", inCourse: true, hasUpcoming: true }).listState, "active");
   // 기준일 = 마지막 수업 → 없으면 등록 시작 → 없으면 명부 등록일(셋 중 늦은 것)
   assert.equal(gv.listState({ today, lastEnrollOn: "2026-10-10", lastLessonOn: "2026-08-01" }).listState, "active");
   assert.equal(gv.listState({ today, createdOn: "2026-09-01" }).listState, "hold");

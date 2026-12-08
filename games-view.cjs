@@ -55,19 +55,20 @@ function effectiveLevel(studentLevel, courses) {
 //   today           오늘(KST 'YYYY-MM-DD')
 //   lastLessonOn    마지막 수업일(조정 행 제외)          lastEnrollOn  가장 최근 등록 시작일
 //   createdOn       명부 등록일                        hasUpcoming   잡힌 예약(지금 이후)이 있는가
-//   inCourse        진행 중 직강이 있는가(오너 화면만 true 로 넘긴다)
+//   inCourse        진행 중 직강 여부(호환 인자 — 직강 출석·예정 회차 없이 14일 넘게 활동이 없으면 보류로 넘어간다)
 //   endedOn         종료를 누른 날(없으면 null)         lastActivityOn 종료 뒤 활동 판정용 — 마지막 수업일 · 등록 시작일 중 늦은 것
 function listState({ today, lastLessonOn = null, lastEnrollOn = null, createdOn = null, hasUpcoming = false,
                      inCourse = false, endedOn = null }) {
   if (endedOn && !hasUpcoming && !(maxDate(lastLessonOn, lastEnrollOn) > endedOn)) {
     return { listState: "done", holdSince: null, endedOn };
   }
-  if (hasUpcoming || inCourse) return { listState: "active", holdSince: null, endedOn: null };
+  if (hasUpcoming) return { listState: "active", holdSince: null, endedOn: null };
   const ref = maxDate(lastLessonOn, lastEnrollOn, createdOn);
   if (ref) {
     const holdSince = addDays(ref, HOLD_DAYS + 1);
     if (today >= holdSince) return { listState: "hold", holdSince, endedOn: null };
   }
+  void inCourse;
   return { listState: "active", holdSince: null, endedOn: null };
 }
 

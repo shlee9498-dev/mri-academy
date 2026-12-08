@@ -474,8 +474,11 @@ module.exports = function mountTrainerPortal(app, deps) {
         const rel = new Set([...a.lastEnrollByT.keys(), ...a.lastLessonByT.keys(), ...(assigned != null ? [assigned] : [])]);
         const ends = endedBy.get(s.id);
         const allEnded = rel.size > 0 && ends && [...rel].every((tid) => ends.has(tid));
-        st = gv.listState({ today, lastLessonOn: lastClassAny, lastEnrollOn: a.lastEnrollAny, createdOn,
-          hasUpcoming: !!a.upAny, inCourse: courses.some((c) => c.status === "active"),   // 멈춘 직강(paused)은 진행 중으로 세지 않는다(§9.14 · 10/14 지휘 판단)
+        const activeCourses = courses.filter((c) => c.status === "active");
+        const lastEnrollAnyWithCourse = activeCourses.reduce((m, c) => later(m, c.startedOn), a.lastEnrollAny);
+        const hasCourseUpcoming = activeCourses.some((c) => c.nextSession != null);
+        st = gv.listState({ today, lastLessonOn: lastClassAny, lastEnrollOn: lastEnrollAnyWithCourse, createdOn,
+          hasUpcoming: !!a.upAny || hasCourseUpcoming, inCourse: activeCourses.length > 0,   // 직강 출석 · 예정 회차 없이 14일 넘게 비활동이면 보류
           endedOn: allEnded ? [...rel].map((tid) => ends.get(tid)).sort().at(-1) : null });
       }
       const lv = gv.effectiveLevel(x.level ?? null, courses);

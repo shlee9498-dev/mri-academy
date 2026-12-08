@@ -175,6 +175,19 @@ test("직강 회차 요약 — 출석 행 없으면 미상 · done 합 · 가장
   assert.equal(summarizeCourses(courses, att, sess, false).get(16)[0].attendanceKnown, false);   // 출석 조회 실패 = 미상
 });
 
+test("직강 회차 요약 — 신 체계(scheme='new')는 출석 0회여도 attendanceKnown=true · 구 체계(old/null)는 미상 유지", () => {
+  const courses = [
+    { id: 20, student_id: 201, level: "초급반", scheme: "new", started_on: "2026-12-01", status: "active", units_total: 8, confirmed_units: 0, session_minutes: 180 },
+    { id: 21, student_id: 202, level: "중급반", scheme: "old", started_on: "2025-06-01", status: "active", units_total: 12, confirmed_units: 0 },
+    { id: 22, student_id: 203, level: "심화반", scheme: null, started_on: "2025-05-01", status: "active", units_total: 12, confirmed_units: 0 },
+  ];
+  const m = summarizeCourses(courses, [], {}, true);
+  assert.deepEqual([m.get(201)[0].completedUnits, m.get(201)[0].remainingUnits, m.get(201)[0].attendanceKnown], [0, 8, true]);
+  assert.equal(m.get(202)[0].attendanceKnown, false);
+  assert.equal(m.get(203)[0].attendanceKnown, false);
+  assert.equal(summarizeCourses(courses, [], {}, false).get(201)[0].attendanceKnown, false);     // 출석 조회 실패면 신 체계도 미상
+});
+
 test("직강 회차 요약 — 오너 확인 완료 회차(§58 · 날짜 없음)는 진행분에 더하고 출석 행이 없어도 확인된 숫자다", () => {
   const courses = [
     // 옛 기록 17회(한 줄 이월) + 기록 없이 끝난 7회 → 24/24 종료
