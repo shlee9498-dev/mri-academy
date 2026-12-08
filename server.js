@@ -1186,7 +1186,8 @@ if (process.env.DISCORD_TOKEN) {
       //   12/2 감사 1단계 — /판수정정 · /결제신청 · /참석취합 · /참석현황 · /피드백채널현황 은 더 올리지 않는다(처리기는 아래 그대로).
       const lessonGuild = process.env.LESSON_GUILD_ID;
       const splitLesson = lessonGuild && lessonGuild !== process.env.GUILD_ID;
-      const mainCmds = slashCommands.mainGuildCommands(process.env);
+      // /앱길잡이 = 오너 조회(§9.75) — 12/2 정리(#750)의 B군 규칙대로 오너 전용 숨김
+      const mainCmds = [...slashCommands.mainGuildCommands(process.env), slashCommands.ownerOnly(appGuideMod.COMMAND)];
       if (process.env.GUILD_ID) await client.application.commands.set(mainCmds, process.env.GUILD_ID);
       else await client.application.commands.set(mainCmds);
       console.log(`slash commands registered (main guild ${process.env.GUILD_ID || "global"}):`, mainCmds.map((c) => c.name).join(", "));
@@ -8590,6 +8591,15 @@ const siteIntakeMod = require("./site-intake.cjs");
       if (botClient) botClient.on("interactionCreate", (itx) => reviewDm.handle(itx).catch((e) => console.error("[review-dm] button", e?.status || e?.message)));
       const runReviewDm = () => reviewDm.tick().catch((e) => console.error("[review-dm] tick", e?.status || e?.message));
       setInterval(runReviewDm, 5 * 60_000).unref?.();
+      // 유비서 앱 길잡이(§9.75) — 스위치 ops_state 'app_guide:on'(행 없음 = 꺼짐) · 10분마다 · /앱길잡이 = 오너 조회
+      const appGuide = appGuideMod.createAppGuide({ sbSelect, opsGet: opsStateGet, opsSet: opsStateSet, getClient: () => botClient,
+        guildId: process.env.GUILD_ID, ownerDiscordId: process.env.MRI_OWNER_ID });
+      if (botClient) botClient.on("interactionCreate", (itx) => {
+        appGuide.handle(itx).catch((e) => console.error("[app-guide] button", e?.status || e?.message));
+        appGuide.onCommand(itx).catch((e) => console.error("[app-guide] command", e?.status || e?.message));
+      });
+      const runAppGuide = () => appGuide.tick().catch((e) => console.error("[app-guide] tick", e?.status || e?.message));
+      setInterval(runAppGuide, 10 * 60_000).unref?.();
       if (botClient && process.env.GUILD_ID) {
         botClient.on("guildMemberAdd", (m) => {
           if (String(m.guild?.id) !== String(process.env.GUILD_ID)) return;
@@ -8613,7 +8623,11 @@ require("./admin-panel")(app, { getUser, sbSelect, sbInsert, sbPatch, sbDelete, 
 // 앱(mri-student-app)이 x-portal-secret 공유비밀로만 호출한다. 라우트를 server.js에 직접
 // 넣지 않고 별도 파일에 둔 이유: 이 파일은 여러 트랙 코드가 공존해서(CLAUDE.md 경계 규칙)
 // 새 라우트군을 인라인하면 동시 작업 충돌면이 그만큼 넓어진다.
+// 유비서 앱 길잡이(§9.75) — 앱 열림 · 직접 예약 표시(§105 student_app_seen · 표가 없으면 조용히 건너뜀)
+const appGuideMod = require("./app-guide.cjs");
+const appSeen = appGuideMod.createSeenStamp({ sbUpsert, sbPatch });
 const studentPortal = require("./student-portal.cjs")(app, {
+  onSeen: (sid) => { appSeen.seen(sid).catch(() => {}); },
   // sbRpc 는 §41 portal_remaining_by_trainer(트레이너별 잔여) 하나에 쓴다 — 잔여 공식을
   // JS 에 또 베끼지 않으려고 함수를 그대로 부른다.
   sbSelect, sbInsert, sbPatch, sbRpc, limit,
@@ -8814,6 +8828,7 @@ const autoComplete = autoCompleteMod.createAutoComplete({
 });
 require("./booking-api.cjs")(app, {
   sbSelect, sbInsert, sbPatch, sbRpc, limit, discordDM, portal: studentPortal, trainer: trainerPortal,
+  onSelfBooked: (sid) => { appSeen.selfBooked(sid).catch(() => {}); },   // §9.75 — 앱에서 직접 잡은 예약(졸업 판정)
   autoComplete,                                                     // §9.39 [수업 안 함] → hold
   recorder: lessonRecorder,                                         // §9.29 — 취소한 기록만 있는 날의 「완료」를 대신 기록
   onGamesChanged: (studentIds) => gamesShort.check(studentIds),   // §45 — 「완료」 · 예약(선차감) 직후
@@ -9349,6 +9364,8 @@ const REQUIRED_SCHEMA = {
 // 122행을 실DB에서 확인했고 코드가 참조를 시작했다(잔여·환불 파생). settlements는
 // 아직 코드가 안 쓰므로 선택 유지다. 승격 경로는 §18 payment_requests와 같다.
 const SCHEMA_OPTIONAL = {
+  // §105 앱 길잡이(계약 §9.75) — 없으면 앱 열림 · 직접 예약 표시만 건너뛰고 단계는 옛 흔적으로 근사한다
+  student_app_seen: ["student_id", "first_seen_at", "last_seen_at", "first_self_booking_at"],
   // §114 유비서 실시간 화면코칭(live-coach.cjs · 2026-12-02) — 없으면 세션 시작만 503 schema_missing 이고 다른 기능은 그대로 돈다.
   //   LIVE_COACH_ENABLED 를 켜기 전에 실행돼 있어야 한다. 무료 체험 1회 · 열린 세션 1개는 부분 유니크 인덱스가 지킨다(칸 프로브로는 못 본다 — PR 체크리스트).
   training_drills: ["drill_id", "title_ko", "benchmark_json", "enabled"],
