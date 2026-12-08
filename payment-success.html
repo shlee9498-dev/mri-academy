@@ -91,7 +91,12 @@ function showFail(t){ document.getElementById("loading").style.display="none"; d
       body: JSON.stringify({ paymentKey, orderId, amount: Number(amount) }),
     });
     const d = await r.json();
-    if (!r.ok || !d.ok) { showFail((d.error || "승인 실패") + (d.code ? ` (${d.code})` : "")); return; }
+    if (!r.ok || !d.ok) {
+      if (window.mriFunnel) mriFunnel.cancel(d.code || "CONFIRM_FAILED", orderId);   // GA4 깔때기 — 코드만 · 이미 완료로 센 주문(새로 고침)은 건너뜀
+      showFail((d.error || "승인 실패") + (d.code ? ` (${d.code})` : "")); return;
+    }
+    // GA4 payment_complete — 새로 고침 · 뒤로 가기로 다시 열려도 1회(열쇠는 이 브라우저 안에만 · GA 로 안 보냄)
+    if (window.mriFunnel) mriFunnel.complete(orderId, d.isTest === true);
     document.getElementById("loading").style.display = "none";
     document.getElementById("done").style.display = "block";
     if (d.isTest === true) {
