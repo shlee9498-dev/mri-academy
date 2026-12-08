@@ -19,3 +19,24 @@
   X-Robots-Tag: noindex, nofollow
 /yubi-test*
   X-Robots-Tag: noindex, nofollow
+/live-coach*
+  X-Robots-Tag: noindex, nofollow
+/clan-verify*
+  X-Robots-Tag: noindex, nofollow
+
+# Google Play TWA Digital Asset Links & Web App Manifest
+/.well-known/assetlinks.json
+  Content-Type: application/json
+  Cache-Control: public, max-age=3600
+/pubg-app.webmanifest
+  Content-Type: application/manifest+json
+  Cache-Control: public, max-age=3600
+
+# /pubg-app 오프라인 서비스워커(Phase 4) — 새 버전이 바로 퍼지도록 캐시하지 않는다
+/sw-pubg-app.js
+  Content-Type: application/javascript
+  Cache-Control: no-cache
+
+# /pubg-app Phase 9 실사 배그 리플레이 장면 WebP
+/pubg-app-scenes/*
+  Cache-Control: public, max-age=604800

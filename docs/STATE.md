@@ -17,7 +17,11 @@
 
 ---
 
-## 결제 — 2026-08-14
+## 결제 — 2026-12-02
+
+- **진행(12/2)**: 토스뱅크 입금 「짝 없는 입금」 오진 수정(PR #748) — 11/30 이후 토스 푸시 ②(「n원 입금 ⏎ 이름 → 내 토스뱅크 개인사업자 통장」) 전부에서 `parseAlert` 가 입금자 이름을 못 읽은 것이 원인(bank_alerts #12 · #13 · #15 · #27 · #28 `counterparty` null · 실DB 읽기 확인). 읽기 보강(화살표 · 한 줄 모양 · `gmi`/`mri` 꼬리표) + 짝 없는 입금 추론(14일 신청 → 명부 이름 · 디코 닉 한 명 + `DEPOSIT_PRODUCTS` 정가 → 이름 없으면 잔여 ≤5P 후보) + DM 원클릭 버튼 + **레슨 P 금액 자동 치환(기본 켬 · 오너 확정 「29만원 외 레슨 금액은 다 트레이너 P로 · 폭시만 예외」)** — 계약 §9.45.7 · DDL 없음 · 단위 P/회.
+- **대기(12/2)**: 오너 — ① 소급 없는 건 직접 처리: 12/2 290,000(이무리 직강 · 상담 #60 신청자) · 12/2 140,000 박지운 #99(트레이너 33P) · **11/30 13:40 140,000 「gmi폭시」(#13 · payments 미기입 · 폭시 예외 · 명부 오성민 #118 / 폭시 #165 두 행)** · 11/30 20,000(#12 · 상담 #60 레벨 테스트비 · unpaid) ② env(선택) `BANK_AUTO_EXCLUDE_STUDENTS`=폭시 명부 번호 · 끄려면 `AUTO_MATCH_KNOWN_STUDENT=0`. **§9.82.4 의 `config/payments.js` P 상품 키 추가(payreq-intake · payment-received 가 새 금액을 알아보는 것)는 아직 미착수** — 이번엔 `DEPOSIT_PRODUCTS`(추론 전용)만 더했다.
+- **다음(12/2)**: 첫 실입금 실측(DM 「후보」 줄 · 버튼 · `[bank-match] … apply payreq# … by=auto` 로그) → §9.82.4 P 상품표 본 반영 PR → 오성민/폭시 명부 중복 판정(오너).
 
 - **동결 설계 DDL 전량 실행 완료**(오너, 8/14). 실측 확인분 — `payments.settled_period`(nullable) · `period_locks` · `payments_history` · `payments` 트리거 2종(`trg_payments_history`·`trg_payments_lock_guard`) · **2026-07 잠금 활성**(`released_at` null) · `payouts` 10행(소급 8건 gross합 **3,876,900** · 중복 2행 정리 완료) · `staff` id=3 `comp_note` 6% 정정 · `payments` id=126 `settled_period='2026-08'` · `payment_requests.pay_channel`(nullable). 근거: `information_schema`·`pg_trigger`·`period_locks`·`payouts` 직접 조회(8/14). 이로써 **7월 정산월은 잠겼고 7월 행 INSERT/UPDATE/DELETE는 55006으로 거부**된다 — 정정은 `settled_period`를 열린 달로 지정해야 통과한다.
 
@@ -45,11 +49,42 @@
 - *(오너 조치 반영 — 2026-08-14 오너 조치: 새 Supabase 프로젝트(학습 앱 전용) 생성 및 DRAFT 0001 전량 실행 완료. 근거: 지문 프리플라이트 통과(auth.users 존재·학습 테이블 3종 null) → DRAFT 전체 무오류 실행 → 확인쿼리 4종(learner_profiles·learning_tracks·assessment_attempts·assessment_keys) 전부 존재 → 심층검증(attempt_number CHECK 1~2 실재 · RLS 18테이블 활성 · 트랙 3종 command off · 스테이지 F1/F2/F3/O1 시드). 세션은 DB에 접근하지 않았고, 위 근거는 오너 선언과 `main@7c2090b` DRAFT 대조로만 확인했다.)*
 - *(P-08 날짜 층위 — 게이트(정본): 2026-09-03 이후 착수 허용 / 재점검(운영): 2026-09-05 10:00 KST 오너 트리거. 두 날짜는 층위가 다르며 게이트 날짜를 9/5로 바꾸지 않는다.)*
 
-## MRIacademy(수강관리) — 2026-12-02
+## MRIacademy(수강관리) — 2026-12-05
 
-- **진행(12/2)**: 강의 메인 체제 PR(`slot-sync.cjs` · 계약 §9.88) — 원장 칸 열기 · 닫기 · 캘린더 busy 멱등 동기화 + 시간 오픈 요청 큐 + 활성 명단 + 유비서 조회 3종(student-status · available-slots · owner-briefing). 오너 토큰(reqOwner) 재사용 · env 없음 · 시험 20건 통과.
-- **대기(12/2)**: 총무 2차 감사 → 머지. DDL §113 `slot_open_requests`(더하기만 · 미실행이면 요청 큐만 503) 실행은 머지 뒤 스냅샷 → 실행 → 검증 → `notify pgrst`. 화이트리스트(`PUT /api/owner/slots/rules`)는 오너가 첫 값을 정해야 자동 열기가 돈다.
-- **다음(12/2)**: 유비서 봇 Tool-Calling 연결(오너 토큰 발급 경로 · 캘린더 MCP busy 전달) · §9.65 「못 하는 시간만 막기」가 켜지면 화이트리스트를 그쪽 자료로 옮긴다.
+- **진행(12/5 · Item #105 자비스 수업 개폐)**: 12/4 17:30 원장 직강 미종결 #169(권용민 · 녹화 전사로 참석 확인) → 앱 직강 「완료」와 같은 `record_course_attendance` 로 닫음(회차 #41 · 출석 #55 · 남은 7회 · 칸 closed · 복기 카드 #351 · 감사 #192) → 원장 몫 닫지 않은 수업 0건. `jarvis-lessons.cjs` PR — `/api/jarvis/lessons/{unclosed,auto-open,auto-close,reopen}` · 오너 JWT 또는 `x-admin-key`=OWNER_API_KEY · 다른 트레이너 칸 · 그룹은 suggested_review · DDL 없음(`docs/jarvis-lesson-sync.md`).
+- **대기(12/5 · Item #105)**: 오너 — ① 유정현(초급반 #21) 12/4 같은 방송 참석 · 예약 없음 → 출석 넣을지(회차 1 차감) ② 키 방식 쓰려면 Railway `OWNER_API_KEY` 존재 확인(없으면 JWT 만 동작).
+- **다음(12/5 · Item #105)**: Phase 2 — 방송 채팅 · 음성 「수업 시작 · 종료 · 숙제」 → auto-open · auto-close(dryRun → 오너 1줄 확인 → 본실행) · OBS 녹화 종료 훅.
+
+- **진행(12/4 · Item #102 앱 정리 · 개선)**: 3 PR 연동 — mri-academy `shlee9498-dev/item102-apps-cleanup-upgrade`(포인트 내역 totals · sameDay · source · GET /students month · 「n판 등록」→「nP 등록/충전」 §9.15.1) + mri-trainer-app(차감 검산 합계 · 같은 날 경고 · 출처 · 이번 달 카드 · 미연결 필터 · 연결 안내 복사 · clean 스킨) + mri-student-app(홈 화면 추가 안내 · 최근 차감 · 옛 수강권 P 라벨 · 연결 대기 DM 안내). 앱은 서버 새 키 없이도 동작.
+- **대기(12/4 · Item #102)**: 오너 — 3 PR 결과물 피드백. DDL · env 없음. 재충전 임박 기준은 12/1 오너 결정값 3P 유지(지시서 5P와 다름 · 확인 필요).
+- **다음(12/4 · Item #102)**: 차감 메모 노출(scrub 가드 계약 변경 필요) · 봇 /수업등록 같은 날 중복 서버 차단 · 미연결 수강생 자동 DM 검토.
+
+- **진행(12/4 · /pubg-app Cal AI 성장 엔진)**: Item #61 Phase 6 — 브랜치 `feat/pubg-app-calai-onboarding`. `pubg-app-growth.js`(7단계 1탭 온보딩 · 1줄 약점 진단 · 4주 예상 성장 곡선 SVG · 1:1/9:16 성장 카드 · Pro 페이월 월 ₩3,900/연 ₩29,900(예정 · 36% 절약) · 「Pro 출시 알림 받기」 · 8개 이벤트 퍼널 요약) + `/api/pubg-app/funnel·funnel/summary(운영 키 x-admin-key 전용)·earlybird`(메모리 합계 · 기기 열쇠 미노출 · 데이터 삭제 연동). 첫 방문 자동 진입 · 3초 체험 1문제 뒤 페이월(무료로 계속 사용하기 2곳) · 레드팀 반영: 1:1 레벨테스트(`/apply.html`)는 페이월 밖 홈 코칭 카드로 분리 · 포인트 결제 · 선할인 표기 제거(앱 안 「레벨테스트」 금지 린트는 홈 카드 한 곳만 예외). 무료 vs Pro 안내 가격도 월 3,900 · 연 29,900 으로 맞춤. SW v10.
+- **대기(12/4 · Item #61 Phase 6)**: 오너 — PR 머지 판단. 퍼널 · 사전예약 합계는 서버 메모리라 재배포 때 0으로 돌아간다(영속이 필요하면 `pubg_app_funnel` 류 테이블 DDL 별도 요청).
+- **다음(12/4 · Item #61 Phase 6)**: 머지 뒤 /pubg-app 첫 방문 온보딩 → 페이월 실측 · `/api/pubg-app/funnel/summary` 로 전환율 확인.
+
+- **진행(12/4 · /pubg-app 탈-AI 카피)**: Item #71 — 브랜치 `shlee9498-dev/mri-coach-copy-rewrite`. 오너 피드백(12/4 00:48) 반영해 BG-TI 16유형 · 개념티어 7단계 · 진단 12문항 · 3초 브리핑 해설 34개 · 복기 코칭을 배그 디코 말투로 리라이팅(점수 · 정답 인덱스 · 유형 코드 · id 그대로). 오탈자 `핀→핑` · 수류탄 `안전핀` 정리, `scripts/pubg-app-copy-lint.test.cjs`(핀 · 재 · 솔로 · AI 번역투 · 길이 · 서버↔화면 사본 대조 11건) 추가.
+- **대기(12/4 · Item #71)**: 없음(DDL · env 없음).
+- **다음(12/4 · Item #71)**: PR 체크 통과 → 코디네이터 머지 → /pubg-app 진단 탭 문구 실측.
+
+- **진행(12/3 · /pubg-app Phase 5)**: Item #61 — 브랜치 `feat/pubg-app-phase5-dictionary-bomb-live`. 4맵 브리핑 콜아웃 사전 72개(초성 · 한글 · 영문 검색 · 맵/상황 태그 · 즐겨찾기 · 바로 3초 퀴즈) + GmI 5v5 폭파 라이브 카드(공개 `/bomb/live` 30초 폴링 · 커뮤니티 탭에서만 · 텍스트만 표시 · 방 비밀번호 미노출) + `scripts/verify-pubg-app-store-ready.cjs`(스토어 프리플라이트 8개 그룹). DDL · env 없음.
+- **대기(12/3 · Phase 5)**: 오너 — Play Console 앱 서명 지문을 `.well-known/assetlinks.json` 에 넣기(검증기 WARN 1). 워커 `/bomb/live` 응답에 `room_pw` 가 공개로 실려 있음(앱은 표시 안 함 · 워커 쪽 제거 권장). 번들은 G드라이브 `_subpc_app_patches/phase5_pubg_app.bundle`.
+- **다음(12/3 · Phase 5)**: PR 생성 → 배포 뒤 /pubg-app 커뮤니티 탭에서 라이브 카드 실측.
+- **진행(12/3 · /pubg-app Phase 4)**: Item #61 — 브랜치 `feat/pubg-app-phase4-retention-store-ready`. `pubg-app-retention.js`(30초 복기 요약 · 추천 3초 브리핑 · 순수 SVG 스파크라인 · 스트릭 · 6종 배지 · 주간 목표) + `/api/pubg-app/features·review-summary·recent-match·data/delete` + `sw-pubg-app.js`(정적 셸만 캐시 · /api 미개입) + 설정 모달(개인정보 · 약관 · UGC 정책 · 계정·데이터 삭제) + iOS safe-area 4방향. DDL 없음.
+- **대기(12/3 · Phase 4)**: 없음(env 추가 없음 · 최근 전적은 기존 PUBG_API_KEY 있으면 자동으로 켜짐). 번들은 G드라이브 `_subpc_app_patches/phase4_pubg_app.bundle`.
+- **다음(12/3 · Phase 4)**: PR 생성 → 배포 뒤 /pubg-app 에서 서비스워커 등록 · 최근 전적 1클릭 실측.
+- **진행(12/3 · /pubg-app Phase 3)**: Item #61 — 브랜치 `feat/pubg-app-phase3-live-persistence`. `pubg-app-live.cjs`(Supabase 영속 · 실패 시 메모리 폴백) + `/api/pubg-app/posts·like·comments·report·kkanbu·stats` + DDL §117(`pubg_app_*` 6테이블 · RLS · 3명 신고 자동 숨김 · 깐부 기본 비공개) + `pubg-app-visuals.js`(1:1 · 9:16 공유 카드 PNG · 4대 맵 전술 미니맵 SVG) + `sanitizeUgcText` ReDoS 수정.
+- **대기(12/3 · Phase 3)**: 오너 — §117 실행(더하기만 · 미실행이어도 메모리로 동작) 후 `NOTIFY pgrst`. 번들은 G드라이브 `_subpc_app_patches/phase3_pubg_app.bundle`.
+- **다음(12/3 · Phase 3)**: PR 생성 → CodeQL 결과 확인 → §117 실행 뒤 storage=supabase 응답 실측.
+- **진행(12/2 · 실시간 화면코칭 MVP)**: Item #48 Draft PR — `live-coach.html`(인라인 워커 60fps CV) + `/api/live-coach/*`(`live-coach.cjs` · `-voice` · `-billing`) + `data/drills/` 4종 + DDL §114(파일만). 기본 닫힘(`LIVE_COACH_ENABLED=1` 이어야 열림) · `payments` · `lesson_sessions` 무접촉.
+- **대기(12/2 · 실시간 화면코칭)**: 오너 — §114 실행 · env `LIVE_COACH_ENABLED` · `ELEVENLABS_API_KEY` · 화면의 5,000원 · 10,000원 표기 확인. 포인트 차감(1P · 2P)은 지갑 잔여식 변경이 B 구간이라 닫아 둠. 머지는 총무 감사 뒤.
+- **다음(12/2 · 실시간 화면코칭)**: 실제 배그 영상으로 탄창 숫자 ROI · 탄흔 문턱 보정 → 훈련 02 · 04 클라이언트 파이프라인 · 사전 녹음 멘트 파일.
+- **진행(12/2 · P 전환 리뉴얼)**: 오너 지시 「수강생 · 트레이너 어플 디자인부터 포인트 제도로」 — PR 3개 오픈. 서버 #749(포털 API DM · 응답 문구 판 → P + `scripts/portal-copy.test.cjs`) · 수강생 앱 mri-student-app #125(다크 크롬 스킨 · 홈 포인트 지갑 · 예약 차감표 · 포인트 내역) · 트레이너 앱 mri-trainer-app #70(다크 크롬 · 오늘/이번 주 대시보드 · 남은 P ≤3 재충전 임박). 1판 = 1P(§9.82.1) · 저장 칸 · 정산식 · 공개 페이지 무접촉.
+- **대기(12/2)**: 총무 감사 → 3개 머지(순서 무관). 서버 `PRODUCT_LABELS`(「33판 패키지」)는 결제 트랙 소관이라 그대로 — §9.82.4 상품표 PR 에서 함께. 그룹 차감표는 사이트 정본(1시간 3P)으로 적었고 총무 주문의 「1게임 1P」는 11/13 이전 옛 판 규칙이라 채택하지 않음(확인 요청).
+- **다음(12/2)**: 머지 뒤 Vercel 배포 확인(두 앱) · 앱 `.design-sync` 프리뷰 토큰 동기화 · 강의 메인 체제 PR(아래) 이어서.
+- **진행(12/2)**: 디코 봇 슬래시 1단계 정리 Draft PR #750(12/2 감사 Item #38 · 오너 확정) — `slash-commands.cjs` 로 명령 목록 한 벌(정의 · 길드별 목록 · RETIRED), B군 31개 `default_member_permissions`("32" 운영진 · 트레이너 17 / "8" 킬내기 · 코인 10 + /연결해제 / 봇 DM 3 그대로), C군 7개 등록만 해제(처리기 · 데이터 보존), /연결신청 은 MRI 길드 + 글로벌 DM 전용으로 나눠 GmI 노출 제거. 일반 노출 MRI 28→3 · GmI 12→1 · 등록 42→35. 시험 `scripts/slash-commands.test.cjs`(env 4조합) · test:deps 283/283 · 부팅 200. DDL · env 없음. 직전 #746 강의 메인 체제(slot-sync · §9.88)는 머지됨.
+- **대기(12/2)**: ① #750 — 총무 2차 감사 → 머지(세션이 머지하지 않음 · 오너 지시). ② #746 후속 — DDL §113 `slot_open_requests`(더하기만 · 미실행이면 요청 큐만 503) 스냅샷 → 실행 → 검증 → `notify pgrst`, 화이트리스트(`PUT /api/owner/slots/rules`) 첫 값은 오너가 정해야 자동 열기가 돈다. 머지 뒤 **오너 클릭 1건**: 트레이너 역할에 MANAGE_GUILD 가 없으면 MRI 서버 설정 → 연동 → 유비서 → 트레이너 명령 6종(/수업잡기 /수업변경 /수업취소 /입금받음 /수업등록 /수강생등록) + 연결 4종에 트레이너 역할 허용. 글로벌 /연결신청 DM 전용 전파 최대 1시간.
+- **다음(12/2)**: 감사 2단계(외부 봇 6기 추방 · BOT 역할 Admin 해제 · MEE6 — 오너 직접 클릭) · gmi-casino-bot 1단계(B 45 숨김 · C 32 해제)는 카지노 트랙 소관 · 3단계 그룹 통합(/운영 · /연결 · /킬내기)은 2차 감사 뒤 · 강의 메인 체제 후속: 유비서 봇 Tool-Calling 연결(오너 토큰 발급 경로 · 캘린더 MCP busy 전달) · §9.65 「못 하는 시간만 막기」가 켜지면 화이트리스트를 그쪽 자료로 옮긴다.
 
 - **상시 규칙 — 커넥터 「항상 허용」 전환 뒤 스스로 지키는 안전장치(2026-11-27 · 무리가 Supabase · Google Docs/Drive · Railway · Vercel 쓰기 도구를 승인 창 없이 실행되게 바꿈)**
   - DELETE · 돈 · 판수/P 가 바뀌는 UPDATE/INSERT 는 주문함에 「오너 OK(날짜)」 원문이 있을 때만. 실행 전 대상 행 스냅샷(조회 결과를 남김) → 실행 → 재조회로 실측.

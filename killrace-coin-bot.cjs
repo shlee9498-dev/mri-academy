@@ -36,6 +36,7 @@ const APP_PRIZE_URL = "https://shlee9498-dev.github.io/gmi-clancup/killrace/priz
 const COMMANDS = [
   {
     name: "킬내기스위치",
+    default_member_permissions: "8",   // 오너 전용 — 일반 멤버 `/` 에서 숨김(ADMINISTRATOR · 12/2)
     description: "[오너] 킬내기 스위치 보기 · 바꾸기(답은 나만 보여)",
     options: [
       { name: "키", description: "바꿀 스위치(비우면 지금 값만 봐)", type: 3, required: false,
@@ -45,6 +46,7 @@ const COMMANDS = [
   },
   {
     name: "킬내기코인",
+    default_member_permissions: "8",   // 오너 전용 — 일반 멤버 `/` 에서 숨김(ADMINISTRATOR · 12/2)
     description: "[오너] 연습판 코인 미리보기 · 지급 · 현황(답은 나만 보여)",
     options: [
       { type: 1, name: "미리보기", description: "계산만 해(쓰지 않음) · 사람 수 · 합 · 한도 · 상위 10줄",
@@ -57,6 +59,7 @@ const COMMANDS = [
   },
   {
     name: "기프티콘넣기",
+    default_member_permissions: "8",   // 오너 전용 — 일반 멤버 `/` 에서 숨김(ADMINISTRATOR · 12/2)
     description: "[오너] 받는 사람 기프티콘함에 넣기 — 만료일 필수 · 사진이나 코드 중 하나(답은 나만 보여)",
     options: [
       { name: "닉", description: "받는 사람 스팀 닉", type: 3, required: true, max_length: 40 },
