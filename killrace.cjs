@@ -93,10 +93,12 @@ const PLATFORM_KO = { steam: "스팀", kakao: "카카오" };
 const WHY_KO = { killed: "사망", after_logout: "로그아웃 뒤 사망", bluechip: "치킨+생존(블루칩)", no_kill_event: "킬로그 없음", deathType: "deathType" };
 
 // ── 슬래시 명령 정의(GmI 길드 · registerLessonCmd 가 한 배열로 set) ──
+// default_member_permissions "8"(ADMINISTRATOR) — 오너 전용이라 일반 클랜원 `/` 자동완성에서 숨긴다(12/2 감사 B군). 처리기의 오너 검사는 그대로.
 const PLATFORM_CHOICES = [{ name: "스팀", value: "steam" }, { name: "카카오", value: "kakao" }];
 const COMMANDS = [
   {
     name: "킬내기팀등록",
+    default_member_permissions: "8",   // 오너 전용 — 일반 멤버 `/` 에서 숨김(ADMINISTRATOR · 12/2)
     description: "[오너] 킬내기 팀 등록 — 2~4명 PUBG 계정 확인 뒤 저장(같은 팀명이면 덮어씀)",
     options: [
       { name: "팀명", description: "팀 이름", type: 3, required: true, max_length: 30 },
@@ -109,6 +111,7 @@ const COMMANDS = [
   },
   {
     name: "킬내기집계",
+    default_member_permissions: "8",   // 오너 전용 — 일반 멤버 `/` 에서 숨김(ADMINISTRATOR · 12/2)
     description: "[오너] 킬내기 집계 → 오너 DM(판 카드 · 총점·순위 · 제외 판 · 공개 발표 요약)",
     options: [
       { name: "사망판정", description: "기본 deathType(참가 기록) · 텔레메트리는 선택", type: 3, required: false,
@@ -121,6 +124,7 @@ const COMMANDS = [
   },
   {
     name: "킬내기이탈",
+    default_member_permissions: "8",   // 오너 전용 — 일반 멤버 `/` 에서 숨김(ADMINISTRATOR · 12/2)
     description: "[오너] 이탈 판 −10 고정(킬·딜·감점 무시) · 해제 가능",
     options: [
       { name: "팀명", description: "등록한 팀 이름 그대로", type: 3, required: true },
@@ -130,6 +134,7 @@ const COMMANDS = [
   },
   {
     name: "킬내기기록",
+    default_member_permissions: "8",   // 오너 전용 — 일반 멤버 `/` 에서 숨김(ADMINISTRATOR · 12/2)
     description: "[오너] 지난 회차 개인 기록 다시 세기 → 오너 DM(읽기만 · 저장 안 함)",
     options: [
       { name: "회차", description: "대회 번호(event_defs id · 1 = 9/26 1회)", type: 4, required: true, min_value: 1, max_value: 9999 },
@@ -139,6 +144,7 @@ const COMMANDS = [
   },
   {
     name: "킬내기팀교환",
+    default_member_permissions: "8",   // 오너 전용 — 일반 멤버 `/` 에서 숨김(ADMINISTRATOR · 12/2)
     description: "[오너] 두 팀이 선수를 맞바꿔요 — 각자 상대 팀 그 슬롯으로(감점 슬롯은 자리 그대로)",
     options: [
       { name: "팀1", description: "첫째 팀 이름 그대로", type: 3, required: true },
@@ -149,6 +155,7 @@ const COMMANDS = [
   },
   {
     name: "킬내기교체",
+    default_member_permissions: "8",   // 오너 전용 — 일반 멤버 `/` 에서 숨김(ADMINISTRATOR · 12/2)
     description: "[오너] 대회 중 선수 교체 — 그 슬롯 주전 대신 뛴 판을 교체 선수 몫으로 인정(지난 판은 그대로)",
     options: [
       { name: "팀명", description: "등록한 팀 이름 그대로", type: 3, required: true },

@@ -41,8 +41,8 @@ test("제외 목록을 읽는다", () => {
   assert.ok(EXCLUDE.includes("docs") && EXCLUDE.includes("*.md") && EXCLUDE.includes("*.sql") && EXCLUDE.includes("server.js"));
 });
 
-test("운영 문서 · 서버 코드 · SQL · 픽스처는 공개 주소에 안 올라간다", () => {
-  const mustHide = tracked.filter((f) => /^(docs|scripts|config)\//.test(f) || /\.(md|sql|cjs)$/.test(f)
+test("운영 문서 · 서버 코드 · SQL · 픽스처 · 모바일 패키징은 공개 주소에 안 올라간다", () => {
+  const mustHide = tracked.filter((f) => /^(docs|scripts|config|mobile)\//.test(f) || /\.(md|sql|cjs)$/.test(f)
     || ["server.js", "admin-panel.js", "package.json", "package-lock.json", "skills-lock.json"].includes(f));
   assert.ok(mustHide.length > 60, `대상 ${mustHide.length}개`);
   const leaked = mustHide.filter((f) => !excluded(f));
@@ -50,13 +50,14 @@ test("운영 문서 · 서버 코드 · SQL · 픽스처는 공개 주소에 안
 });
 
 test("사이트 페이지 · 이미지 · manifest 는 하나도 안 빠진다", () => {
-  const site = tracked.filter((f) => /\.(html|png|jpe?g|webp|svg|ico|webmanifest)$/.test(f) || ["sitemap.xml", "robots.txt"].includes(f));
+  const site = tracked.filter((f) => !/^mobile\//.test(f)
+    && (/\.(html|png|jpe?g|webp|svg|ico|webmanifest)$/.test(f) || ["sitemap.xml", "robots.txt"].includes(f)));
   assert.ok(site.length > 40, `사이트 파일 ${site.length}개`);
   assert.deepEqual(site.filter(excluded), []);
 });
 
 test("페이지가 부르는 로컬 파일(src · href · manifest 아이콘)은 전부 남는다", () => {
-  const pages = tracked.filter((f) => /\.(html|webmanifest)$/.test(f));
+  const pages = tracked.filter((f) => !/^mobile\//.test(f) && /\.(html|webmanifest)$/.test(f));
   const re = /(?:src|href)\s*=\s*["']([^"'#?]+)|"src"\s*:\s*"([^"#?]+)"/g;
   const refs = new Set();
   for (const p of pages) {

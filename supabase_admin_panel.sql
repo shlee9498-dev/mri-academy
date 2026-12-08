@@ -276,7 +276,7 @@ create table if not exists public.clan_registry (
   verified_at   timestamptz,                           -- PUBG API 실존 확인 시각
   updated_at    timestamptz not null default now(),
   created_at    timestamptz not null default now(),
-  unique (discord_id, season)                          -- 디코ID×시즌 1건(재실행=등록계 변경 upsert)
+  unique (discord_id, season)                          -- 초기 1계정 제약 → §118에서 1인 최대 2계정 정책으로 이관(무손실 해제)
 );
 -- 주 접속 시간대(선택 · 시간대 기반 팀 매칭 풀). 저녁/밤/새벽/낮/유동적.
 alter table public.clan_registry add column if not exists active_hours text;
@@ -8604,6 +8604,27 @@ end $$;
 -- ============================================================
 
 -- ============================================================
+-- §107  원장 사정 취소 — slot_bookings 칸 2 + 체크 2 (2026-11-19 · 총무 주문 · 오너 OK 11/19 「OK · 판수 안 깎임」 · 계약 §9.77 · 소관 MRIacademy)
+--   더하기만. 2026-11-19 세션이 MCP 로 실행(스냅샷 122행 · 칸 없음 → 실행 → 검증 → notify).
+--   cancelled 는 선차감 합계(HELD_STATUSES) 밖이라 판수 · 지급 계산식은 그대로다.
+-- ============================================================
+alter table public.slot_bookings add column if not exists cancel_by text;
+alter table public.slot_bookings add column if not exists cancel_reason text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'chk_slot_bookings_cancel_by') then
+    alter table public.slot_bookings add constraint chk_slot_bookings_cancel_by
+      check (cancel_by is null or cancel_by in ('student','trainer','owner','system'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'chk_slot_bookings_cancel_reason') then
+    alter table public.slot_bookings add constraint chk_slot_bookings_cancel_reason
+      check (cancel_reason is null or char_length(cancel_reason) <= 200);
+  end if;
+end $$;
+notify pgrst, 'reload schema';
+-- 되돌리기(오너 OK 뒤에만):
+--   alter table public.slot_bookings drop constraint if exists chk_slot_bookings_cancel_reason,
+--   drop constraint if exists chk_slot_bookings_cancel_by, drop column if exists cancel_reason, drop column if exists cancel_by;
+--   notify pgrst, 'reload schema';
 -- §113  시간 오픈 요청 큐 — slot_open_requests (2026-12-02 · 오너 지시 「AI 가 예약 슬롯을 구글 캘린더와 대조해 직접 열고 닫는다 · 이무리한테 묻지 말고 유비서에게」 · 계약 §9.88 · 소관 MRIacademy)
 --      A 구간(새 표만 · 기존 표 · 칸 · 제약 · 함수 그대로). 판수 · 결제 · 정산 무관 — 승인은 §47 open_trainer_slots 로 **칸만** 열고 예약은 수강생이 앱에서 잡는다.
 --      서버: slot-sync.cjs(/api/owner/slot-requests/*). 미실행이면 그 라우트만 503 schema_missing — 칸 열기 · 닫기 · 동기화 · 명단 · 유비서 조회는 이 표 없이 돈다.
@@ -8638,3 +8659,694 @@ comment on table public.slot_open_requests is '수강생 「이 시간 열어 �
 --   notify pgrst, 'reload schema';
 -- 되돌림(행이 있으면 먼저 지휘 확인): drop table if exists public.slot_open_requests; notify pgrst, 'reload schema';
 -- ============================================================
+
+-- ============================================================================
+-- §114  유비서 실시간 화면코칭 AI 트레이너 v2.0 (티켓 · 포인트차감 · 세션 · 60fps CV 지표)
+--       기존 payments / lesson_sessions 무접촉 → 트레이너 급여·잠금월 정산 오염 0%!
+--       (2026-12-02 · Item #48 Phase 1 MVP · 설계서 v2.0 §5.1 원문 그대로 · 소관 MRIacademy)
+--       A 구간(새 표 5개 · 새 인덱스만 · 기존 표 · 칸 · 제약 · 함수 그대로). 서버: live-coach.cjs · live-coach-billing.cjs(/api/live-coach/*).
+--       미실행이면 세션 시작만 503 schema_missing — 다른 기능은 이 표 없이 돈다. LIVE_COACH_ENABLED=1 은 이 절 실행 뒤에 켠다.
+--       ⚠️ 이 절은 지갑 잔여식을 바꾸지 않는다. 포인트(1P · 2P) 결제를 열 때 §23 portal_remaining_games() 와
+--          student-portal.cjs lessonAggregate() 가 ai_point_usages 를 함께 빼도록 따로 고친다(기존 계산 변경 = 오너 OK 대상 · 별도 절).
+-- ============================================================================
+-- 114-0) 실행 전 스냅샷(전부 null 기대):
+--   select to_regclass('public.training_drills'), to_regclass('public.training_tickets'), to_regclass('public.ai_point_usages'),
+--          to_regclass('public.training_sessions'), to_regclass('public.training_metrics');
+
+CREATE TABLE IF NOT EXISTS public.training_drills (
+  drill_id          text PRIMARY KEY,
+  version           text NOT NULL DEFAULT '2.0.0',
+  title_ko          text NOT NULL,
+  recommended_sec   integer NOT NULL CHECK (recommended_sec BETWEEN 60 AND 3600),
+  benchmark_json    jsonb NOT NULL DEFAULT '{}'::jsonb,
+  enabled           boolean NOT NULL DEFAULT true,
+  updated_at        timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.training_drills ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.training_tickets (
+  id                bigserial PRIMARY KEY,
+  ticket_code       text NOT NULL UNIQUE,
+  discord_id        text NOT NULL,
+  student_id        bigint REFERENCES public.students(id) ON DELETE SET NULL,
+  tier              text NOT NULL CHECK (tier IN ('TRIAL_3M', 'STD_15M', 'DEEP_30M')),
+  duration_sec      integer NOT NULL CHECK (duration_sec IN (180, 900, 1800)),
+  pay_method        text NOT NULL CHECK (pay_method IN ('free_trial', 'mri_points', 'toss_bank_auto', 'toss_pg', 'owner_grant')),
+  points_spent      integer NOT NULL DEFAULT 0 CHECK (points_spent IN (0, 1, 2)),
+  price_krw         integer NOT NULL DEFAULT 0 CHECK (price_krw >= 0),
+  depositor_tag     text,
+  bank_alert_id     bigint,
+  pg_order_id       text UNIQUE,
+  status            text NOT NULL DEFAULT 'available'
+                    CHECK (status IN ('pending_payment', 'available', 'in_use', 'consumed', 'refunded', 'void')),
+  issued_at         timestamptz DEFAULT now(),
+  consumed_at       timestamptz,
+  created_at        timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.training_tickets ENABLE ROW LEVEL SECURITY;
+
+-- 계정당 첫 무료 체험(TRIAL_3M) 평생 1회 유니크 강제
+CREATE UNIQUE INDEX IF NOT EXISTS uq_training_tickets_free_once
+  ON public.training_tickets (discord_id)
+  WHERE tier = 'TRIAL_3M' AND status <> 'void';
+
+-- 1단계 핵심: 인간 트레이너 정산(lesson_sessions)과 100% 분리된 AI 전용 포인트(1~2P) 차감 원장!
+CREATE TABLE IF NOT EXISTS public.ai_point_usages (
+  id                bigserial PRIMARY KEY,
+  student_id        bigint NOT NULL REFERENCES public.students(id),
+  discord_id        text NOT NULL,
+  ticket_id         bigint NOT NULL UNIQUE REFERENCES public.training_tickets(id),
+  points_used       integer NOT NULL CHECK (points_used IN (1, 2)),
+  status            text NOT NULL DEFAULT 'committed' CHECK (status IN ('committed', 'refunded')),
+  created_at        timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.ai_point_usages ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS idx_ai_point_usages_student ON public.ai_point_usages (student_id) WHERE status = 'committed';
+
+CREATE TABLE IF NOT EXISTS public.training_sessions (
+  id                  bigserial PRIMARY KEY,
+  session_token       text NOT NULL UNIQUE,
+  ticket_id           bigint NOT NULL REFERENCES public.training_tickets(id),
+  discord_id          text NOT NULL,
+  discord_name_masked text NOT NULL,
+  pubg_ign            text,
+  student_id          bigint REFERENCES public.students(id) ON DELETE SET NULL,
+  primary_drill_id    text NOT NULL REFERENCES public.training_drills(drill_id),
+  status              text NOT NULL DEFAULT 'ready'
+                      CHECK (status IN ('ready', 'active', 'paused', 'completed', 'aborted')),
+  pause_reason        text,
+  total_ms            integer NOT NULL CHECK (total_ms BETWEEN 60000 AND 3600000),
+  remaining_ms        integer NOT NULL CHECK (remaining_ms >= 0),
+  session_epoch       integer NOT NULL DEFAULT 1,
+  started_at          timestamptz,
+  last_heartbeat_at   timestamptz,
+  hard_expires_at     timestamptz,
+  completed_at        timestamptz,
+  vision_calls        integer NOT NULL DEFAULT 0,
+  tts_chars_dynamic   integer NOT NULL DEFAULT 0,
+  tts_cues_prebaked   integer NOT NULL DEFAULT 0,
+  est_cost_krw        integer NOT NULL DEFAULT 0,
+  overall_grade       text,
+  radar_scores        jsonb,
+  summary_json        jsonb,
+  director_briefing   text,
+  dm_sent_status      text DEFAULT 'pending',
+  created_at          timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.training_sessions ENABLE ROW LEVEL SECURITY;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_training_sessions_one_open
+  ON public.training_sessions (discord_id)
+  WHERE status IN ('active', 'paused');
+
+CREATE TABLE IF NOT EXISTS public.training_metrics (
+  id                  bigserial PRIMARY KEY,
+  session_id          bigint NOT NULL REFERENCES public.training_sessions(id) ON DELETE CASCADE,
+  drill_id            text NOT NULL REFERENCES public.training_drills(drill_id),
+  set_no              integer NOT NULL DEFAULT 1,
+  elapsed_ms          integer NOT NULL CHECK (elapsed_ms >= 0),
+  event_kind          text NOT NULL CHECK (event_kind IN ('recoil_set_60fps', 'aimlab_pace', 'aimlab_result', 'spray_set', 'tracking_set')),
+  hits_count          integer,
+  accuracy_pct        numeric(5,2),
+  recoil_jump_ratio   numeric(4,2),
+  pull_reaction_ms    integer,                                 -- 60fps 옵티컬 플로우 손목 반응 ms 실측치
+  horiz_spread_px     integer,
+  trajectory_json     jsonb,                                   -- { shot1:[x,y], shot2:[x,y], jumpPx } 리플레이 좌표
+  fault_code          text,
+  confidence          numeric(3,2),
+  coach_line          text,
+  created_at          timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.training_metrics ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS idx_training_metrics_session ON public.training_metrics (session_id, elapsed_ms ASC);
+
+NOTIFY pgrst, 'reload schema';
+-- 114a) 검증(표 5 · RLS 전부 true · 정책 0 · 부분 유니크 2 · 행 0):
+--   select c.relname, c.relrowsecurity, (select count(*) from pg_policies p where p.schemaname='public' and p.tablename=c.relname) as policies
+--     from pg_class c where c.oid in ('public.training_drills'::regclass,'public.training_tickets'::regclass,'public.ai_point_usages'::regclass,
+--                                     'public.training_sessions'::regclass,'public.training_metrics'::regclass);            -- 기대 5행 · true · 0
+--   select indexname from pg_indexes where schemaname='public' and indexname in ('uq_training_tickets_free_once','uq_training_sessions_one_open');  -- 기대 2행
+--   select (select count(*) from information_schema.columns where table_schema='public' and table_name='training_drills')   as drills,    -- 기대 7
+--          (select count(*) from information_schema.columns where table_schema='public' and table_name='training_tickets')  as tickets,   -- 기대 16
+--          (select count(*) from information_schema.columns where table_schema='public' and table_name='ai_point_usages')   as usages,    -- 기대 7
+--          (select count(*) from information_schema.columns where table_schema='public' and table_name='training_sessions') as sessions,  -- 기대 27
+--          (select count(*) from information_schema.columns where table_schema='public' and table_name='training_metrics')  as metrics;   -- 기대 16
+-- 되돌림(행이 있으면 먼저 지휘 확인 · 참조 순서대로):
+--   drop table if exists public.training_metrics; drop table if exists public.training_sessions; drop table if exists public.ai_point_usages;
+--   drop table if exists public.training_tickets; drop table if exists public.training_drills; notify pgrst, 'reload schema';
+-- ============================================================================
+
+-- ============================================================================
+-- §115. GmI 정식 클랜원 비상연락망 비공개 등록 (Item #57 · 2026-12-03 · 오너 확정)
+--   · 수집 화면: /clan-verify (clan-verify.html · 디스코드 OAuth 필수 · noindex)
+--   · 백엔드: clan-verify.cjs (/api/clan-verify/{me,submit,export-contacts,mark-synced})
+--   · RLS 강제 ON + anon/authenticated 정책 0개 → 오직 service_role 백엔드만 접근 가능
+--   · 방송/디코/로그 PII 원문 노출 0%
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.clan_member_contacts (
+  discord_id          text PRIMARY KEY,
+  discord_nick        text NOT NULL,
+  real_name           text NOT NULL,
+  region              text NOT NULL,
+  phone               text NOT NULL,
+  consent_at          timestamptz NOT NULL DEFAULT now(),
+  updated_at          timestamptz NOT NULL DEFAULT now(),
+  synced_to_google_at timestamptz
+);
+ALTER TABLE public.clan_member_contacts ENABLE ROW LEVEL SECURITY;
+
+CREATE INDEX IF NOT EXISTS idx_clan_member_contacts_updated
+  ON public.clan_member_contacts (updated_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_clan_member_contacts_unsynced
+  ON public.clan_member_contacts (updated_at DESC)
+  WHERE synced_to_google_at IS NULL;
+
+NOTIFY pgrst, 'reload schema';
+-- 115a) 검증(표 1 · RLS true · 정책 0 · 칸 8 · 인덱스 2):
+--   select c.relname, c.relrowsecurity,
+--          (select count(*) from pg_policies p where p.schemaname='public' and p.tablename=c.relname) as policies
+--     from pg_class c where c.oid = 'public.clan_member_contacts'::regclass;                    -- 기대 1행 · true · 0
+--   select count(*) from information_schema.columns
+--     where table_schema='public' and table_name='clan_member_contacts';                        -- 기대 8
+-- 되돌림(행이 있으면 먼저 오너 확인):
+--   drop table if exists public.clan_member_contacts; notify pgrst, 'reload schema';
+-- ============================================================================
+
+-- ============================================================================
+-- §116. MRI 배그 성장·3초 브리핑퀴즈·개념티어·BG-TI·깐부매칭·복기·전자책 확장 스키마
+--       (Item #61 · Phase 1-1 · 2026-12-03 · 정본 미러: supabase/migrations/20261203_0116_mri_pubg_app_mvp.sql)
+--       기존 정산/수강/클랜 테이블 무접촉 · RLS 전원 ON · service_role 전용
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.app_profiles (
+  discord_id          text PRIMARY KEY,
+  student_id          bigint REFERENCES public.students(id) ON DELETE SET NULL,
+  public_handle       text NOT NULL UNIQUE,
+  nickname_display    text NOT NULL,
+  concept_tier        smallint NOT NULL DEFAULT 0 CHECK (concept_tier BETWEEN 0 AND 8),
+  concept_tier_label  text NOT NULL DEFAULT '개념 언랭',
+  bgti_code           char(4) CHECK (bgti_code ~ '^[CF][AS][BI][RK]$'),
+  ranked_tier_band    text,
+  away_status         text NOT NULL DEFAULT 'online' CHECK (away_status IN ('online', 'in_game', 'afk_smoke')),
+  ign_visibility      text NOT NULL DEFAULT 'private' CHECK (ign_visibility IN ('private', 'public')),
+  streak_days         integer NOT NULL DEFAULT 0 CHECK (streak_days >= 0),
+  last_quiz_kst_date  date,
+  play_time_slots     text[] NOT NULL DEFAULT '{}',
+  mic_available       boolean NOT NULL DEFAULT true,
+  bio_short           text CHECK (bio_short IS NULL OR char_length(bio_short) <= 80),
+  terms_agreed_at     timestamptz,
+  deleted_at          timestamptz,
+  created_at          timestamptz NOT NULL DEFAULT now(),
+  updated_at          timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.app_profiles ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.app_private_identities (
+  discord_id          text PRIMARY KEY REFERENCES public.app_profiles(discord_id) ON DELETE CASCADE,
+  discord_username    text,
+  apple_sub_id        text UNIQUE,
+  pubg_platform       text CHECK (pubg_platform IN ('steam', 'kakao')),
+  pubg_ign            text,
+  pubg_account_id     text,
+  verified_at         timestamptz,
+  updated_at          timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.app_private_identities ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.briefing_questions (
+  id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  source_kind         text NOT NULL CHECK (source_kind IN ('mri_map_channel', 'muri_vod_whisper', 'manual_ops')),
+  source_ref          text UNIQUE,
+  map_name            text NOT NULL CHECK (map_name IN ('erangel', 'miramar', 'taego', 'rondo', 'vikendi', 'sanhok', 'common')),
+  question_kind       text NOT NULL CHECK (question_kind IN ('callout_spot', 'translate_3sec', 'ops_judgment')),
+  difficulty_tier     smallint NOT NULL DEFAULT 1 CHECK (difficulty_tier BETWEEN 1 AND 8),
+  prompt_text         text NOT NULL,
+  bad_briefing_quote  text,
+  media_image_path    text,
+  media_audio_path    text,
+  choices_json        jsonb NOT NULL CHECK (jsonb_typeof(choices_json) = 'array' AND jsonb_array_length(choices_json) = 4),
+  coach_tag           text NOT NULL DEFAULT 'call',
+  review_status       text NOT NULL DEFAULT 'pending' CHECK (review_status IN ('pending', 'approved', 'rejected')),
+  reviewed_by_owner_at timestamptz,
+  created_at          timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_bq_approved_tier ON public.briefing_questions (difficulty_tier, map_name) WHERE review_status = 'approved';
+ALTER TABLE public.briefing_questions ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.briefing_answer_keys (
+  question_id         bigint PRIMARY KEY REFERENCES public.briefing_questions(id) ON DELETE CASCADE,
+  correct_choice_idx  smallint NOT NULL CHECK (correct_choice_idx BETWEEN 0 AND 3),
+  canonical_3sec_call text NOT NULL,
+  principle_ref       smallint CHECK (principle_ref BETWEEN 1 AND 6),
+  explanation_short   text NOT NULL
+);
+ALTER TABLE public.briefing_answer_keys ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.briefing_quiz_attempts (
+  id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  discord_id          text NOT NULL REFERENCES public.app_profiles(discord_id) ON DELETE CASCADE,
+  question_id         bigint REFERENCES public.briefing_questions(id) ON DELETE SET NULL,
+  seed_question_code  text,
+  chosen_idx          smallint CHECK (chosen_idx BETWEEN -1 AND 3),
+  is_correct          boolean NOT NULL,
+  response_ms         integer NOT NULL DEFAULT 0 CHECK (response_ms >= 0),
+  streak_after        integer NOT NULL DEFAULT 0 CHECK (streak_after >= 0),
+  created_at          timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_bqa_user_recent ON public.briefing_quiz_attempts (discord_id, created_at DESC);
+ALTER TABLE public.briefing_quiz_attempts ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.concept_tier_attempts (
+  id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  discord_id          text NOT NULL REFERENCES public.app_profiles(discord_id) ON DELETE CASCADE,
+  target_tier         smallint NOT NULL CHECK (target_tier BETWEEN 1 AND 8),
+  total_questions     smallint NOT NULL,
+  time_limit_ms       integer NOT NULL DEFAULT 5000,
+  current_q_id        bigint REFERENCES public.briefing_questions(id),
+  current_q_issued_at timestamptz,
+  correct_count       smallint NOT NULL DEFAULT 0,
+  answered_count      smallint NOT NULL DEFAULT 0,
+  score_pct           numeric(5,2),
+  status              text NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress', 'passed', 'failed', 'aborted_cheat')),
+  started_at          timestamptz NOT NULL DEFAULT now(),
+  completed_at        timestamptz,
+  cooldown_until      timestamptz,
+  cert_code           text UNIQUE
+);
+CREATE INDEX IF NOT EXISTS idx_cta_user_cooldown ON public.concept_tier_attempts (discord_id, target_tier, cooldown_until DESC);
+ALTER TABLE public.concept_tier_attempts ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.bgti_assessments (
+  id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  discord_id          text NOT NULL REFERENCES public.app_profiles(discord_id) ON DELETE CASCADE,
+  bgti_code           char(4) NOT NULL CHECK (bgti_code ~ '^[CF][AS][BI][RK]$'),
+  axis_c_pct          smallint NOT NULL CHECK (axis_c_pct BETWEEN 0 AND 100),
+  axis_a_pct          smallint NOT NULL CHECK (axis_a_pct BETWEEN 0 AND 100),
+  axis_b_pct          smallint NOT NULL CHECK (axis_b_pct BETWEEN 0 AND 100),
+  axis_r_pct          smallint NOT NULL CHECK (axis_r_pct BETWEEN 0 AND 100),
+  share_slug          text NOT NULL UNIQUE,
+  created_at          timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_bgti_user_recent ON public.bgti_assessments (discord_id, created_at DESC);
+ALTER TABLE public.bgti_assessments ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.kkanbu_posts (
+  id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  host_discord_id     text NOT NULL REFERENCES public.app_profiles(discord_id) ON DELETE CASCADE,
+  mode                text NOT NULL CHECK (mode IN ('ranked_squad', 'normal_squad', 'duo', 'custom_practice')),
+  party_size          smallint NOT NULL DEFAULT 4 CHECK (party_size BETWEEN 2 AND 4),
+  min_concept_tier    smallint NOT NULL DEFAULT 0 CHECK (min_concept_tier BETWEEN 0 AND 8),
+  preferred_bgti      text[] NOT NULL DEFAULT '{}',
+  title_line          text NOT NULL CHECK (char_length(title_line) <= 60),
+  away_status         text NOT NULL DEFAULT 'online' CHECK (away_status IN ('online', 'in_game', 'afk_smoke')),
+  status              text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'matched', 'closed', 'hidden_by_report')),
+  expires_at          timestamptz NOT NULL,
+  created_at          timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_kkanbu_posts_open ON public.kkanbu_posts (status, min_concept_tier, created_at DESC) WHERE status = 'open';
+ALTER TABLE public.kkanbu_posts ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.kkanbu_matches (
+  id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  post_id             bigint NOT NULL REFERENCES public.kkanbu_posts(id) ON DELETE CASCADE,
+  host_discord_id     text NOT NULL REFERENCES public.app_profiles(discord_id) ON DELETE CASCADE,
+  guest_discord_id    text NOT NULL REFERENCES public.app_profiles(discord_id) ON DELETE CASCADE,
+  status              text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined', 'ended', 'blocked')),
+  accepted_at         timestamptz,
+  voice_guild_id      text,
+  voice_channel_id    text,
+  voice_join_url      text,
+  voice_deleted_at    timestamptz,
+  created_at          timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT uq_kkanbu_pair UNIQUE (post_id, guest_discord_id),
+  CONSTRAINT chk_no_self_match CHECK (host_discord_id <> guest_discord_id)
+);
+ALTER TABLE public.kkanbu_matches ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.user_blocks (
+  blocker_discord_id  text NOT NULL REFERENCES public.app_profiles(discord_id) ON DELETE CASCADE,
+  blocked_discord_id  text NOT NULL REFERENCES public.app_profiles(discord_id) ON DELETE CASCADE,
+  created_at          timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (blocker_discord_id, blocked_discord_id),
+  CONSTRAINT chk_no_self_block CHECK (blocker_discord_id <> blocked_discord_id)
+);
+ALTER TABLE public.user_blocks ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.ugc_reports (
+  id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  reporter_discord_id text NOT NULL REFERENCES public.app_profiles(discord_id) ON DELETE CASCADE,
+  target_discord_id   text REFERENCES public.app_profiles(discord_id) ON DELETE SET NULL,
+  target_kind         text NOT NULL CHECK (target_kind IN ('review_post', 'review_comment', 'kkanbu_post', 'profile')),
+  target_id           text NOT NULL,
+  reason_code         text NOT NULL CHECK (reason_code IN ('abusive_language', 'trolling_cheat', 'scam_phishing', 'inappropriate', 'other')),
+  detail_note         text CHECK (detail_note IS NULL OR char_length(detail_note) <= 500),
+  status              text NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'auto_hidden', 'resolved_removed', 'resolved_kept')),
+  resolved_at         timestamptz,
+  created_at          timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_ugc_reports_open ON public.ugc_reports (status, created_at ASC) WHERE status = 'open';
+ALTER TABLE public.ugc_reports ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.quick_review_logs (
+  id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  discord_id          text NOT NULL REFERENCES public.app_profiles(discord_id) ON DELETE CASCADE,
+  map_name            text NOT NULL CHECK (map_name IN ('erangel', 'miramar', 'taego', 'rondo', 'vikendi', 'sanhok')),
+  placement           smallint CHECK (placement BETWEEN 1 AND 100),
+  kills               smallint NOT NULL DEFAULT 0 CHECK (kills >= 0),
+  damage              integer NOT NULL DEFAULT 0 CHECK (damage >= 0),
+  phase_tag           text NOT NULL DEFAULT 'P5',
+  tags                text[] NOT NULL DEFAULT '{}',
+  one_line_note       text NOT NULL CHECK (char_length(one_line_note) BETWEEN 1 AND 300),
+  visibility          text NOT NULL DEFAULT 'private' CHECK (visibility IN ('private', 'academy', 'public')),
+  coach_line          text,
+  created_at          timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_qrl_user_recent ON public.quick_review_logs (discord_id, created_at DESC);
+ALTER TABLE public.quick_review_logs ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.ebook_progress (
+  discord_id          text NOT NULL REFERENCES public.app_profiles(discord_id) ON DELETE CASCADE,
+  chapter_slug        text NOT NULL,
+  quiz_passed         boolean NOT NULL DEFAULT false,
+  unlocked_at         timestamptz NOT NULL DEFAULT now(),
+  completed_at        timestamptz,
+  PRIMARY KEY (discord_id, chapter_slug)
+);
+ALTER TABLE public.ebook_progress ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS public.account_deletion_logs (
+  id                  bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  anonymized_hash     text NOT NULL,
+  requested_via       text NOT NULL CHECK (requested_via IN ('in_app_ios', 'in_app_android', 'web_portal')),
+  processed_at        timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.account_deletion_logs ENABLE ROW LEVEL SECURITY;
+
+NOTIFY pgrst, 'reload schema';
+-- ============================================================================
+
+-- ============================================================================
+-- §117. MRI 배그코치 /pubg-app Phase 3 — 커뮤니티 · 깐부 프로필 · 퀴즈 통계 실서버 영속 스키마
+--       (Item #61 · Phase 3 · 2026-12-03 · 정본 미러: supabase/migrations/20261203_0117_pubg_app_phase3_live.sql)
+--
+--   원칙:
+--     · 더하기만 한다 — 새 테이블 · 새 함수 · 새 트리거만. 기존 테이블 0컬럼 수정 (100% 멱등)
+--     · 기기 열쇠 원문은 저장하지 않는다 — sha256 해시(viewer_hash · 64자 hex)만 보관
+--     · 인게임 아이디 · 디스코드 아이디 칸 없음 (깐부 프로필은 기본 비공개 is_public=false)
+--     · RLS ON + anon/authenticated 권한 회수 → 서버(service_role)만 접근
+--     · 3명 이상(서로 다른 신고자) 신고 시 글/댓글 자동 숨김 — 트리거가 처리
+--   미실행이어도 /pubg-app 은 메모리 저장소로 정상 동작한다(서버가 자동 폴백).
+-- ============================================================================
+
+-- 1) 커뮤니티 글
+CREATE TABLE IF NOT EXISTS public.pubg_app_posts (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  category       text NOT NULL CHECK (category IN ('brief_report', 'review_q', 'kkanbu_review')),
+  title          text NOT NULL CHECK (char_length(title) BETWEEN 2 AND 60),
+  body           text NOT NULL CHECK (char_length(body) BETWEEN 5 AND 600),
+  author_hash    text NOT NULL CHECK (author_hash ~ '^[0-9a-f]{64}$'),
+  author_handle  text NOT NULL CHECK (author_handle ~ '^익명 #[0-9A-F]{4}$'),
+  like_count     integer NOT NULL DEFAULT 0 CHECK (like_count >= 0),
+  hidden         boolean NOT NULL DEFAULT false,
+  deleted        boolean NOT NULL DEFAULT false,
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_pubg_app_posts_feed
+  ON public.pubg_app_posts (created_at DESC) WHERE hidden = false AND deleted = false;
+CREATE INDEX IF NOT EXISTS idx_pubg_app_posts_author_recent
+  ON public.pubg_app_posts (author_hash, created_at DESC);
+ALTER TABLE public.pubg_app_posts ENABLE ROW LEVEL SECURITY;
+
+-- 2) 댓글
+CREATE TABLE IF NOT EXISTS public.pubg_app_comments (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  post_id        uuid NOT NULL REFERENCES public.pubg_app_posts(id) ON DELETE CASCADE,
+  body           text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 300),
+  author_hash    text NOT NULL CHECK (author_hash ~ '^[0-9a-f]{64}$'),
+  author_handle  text NOT NULL CHECK (author_handle ~ '^익명 #[0-9A-F]{4}$'),
+  hidden         boolean NOT NULL DEFAULT false,
+  created_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_pubg_app_comments_post
+  ON public.pubg_app_comments (post_id, created_at) WHERE hidden = false;
+ALTER TABLE public.pubg_app_comments ENABLE ROW LEVEL SECURITY;
+
+-- 3) 공감(1인 1공감 · 토글)
+CREATE TABLE IF NOT EXISTS public.pubg_app_post_likes (
+  post_id        uuid NOT NULL REFERENCES public.pubg_app_posts(id) ON DELETE CASCADE,
+  viewer_hash    text NOT NULL CHECK (viewer_hash ~ '^[0-9a-f]{64}$'),
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (post_id, viewer_hash)
+);
+CREATE INDEX IF NOT EXISTS idx_pubg_app_post_likes_viewer
+  ON public.pubg_app_post_likes (viewer_hash);
+ALTER TABLE public.pubg_app_post_likes ENABLE ROW LEVEL SECURITY;
+
+-- 4) 신고(1인 1회 · 3명 이상 자동 숨김)
+CREATE TABLE IF NOT EXISTS public.pubg_app_reports (
+  id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  target_type    text NOT NULL CHECK (target_type IN ('post', 'comment')),
+  target_id      uuid NOT NULL,
+  reason         text NOT NULL CHECK (reason IN ('abuse', 'scam', 'privacy', 'spam')),
+  reporter_hash  text NOT NULL CHECK (reporter_hash ~ '^[0-9a-f]{64}$'),
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (target_type, target_id, reporter_hash)
+);
+CREATE INDEX IF NOT EXISTS idx_pubg_app_reports_target
+  ON public.pubg_app_reports (target_type, target_id);
+ALTER TABLE public.pubg_app_reports ENABLE ROW LEVEL SECURITY;
+
+-- 5) 깐부 프로필 (기본 비공개 · 인게임 아이디 칸 없음)
+CREATE TABLE IF NOT EXISTS public.pubg_app_kkanbu_profiles (
+  viewer_hash        text PRIMARY KEY CHECK (viewer_hash ~ '^[0-9a-f]{64}$'),
+  public_id          text NOT NULL UNIQUE CHECK (public_id ~ '^kp-[0-9a-f]{12}$'),
+  handle             text NOT NULL CHECK (handle ~ '^익명 #[0-9A-F]{4}$'),
+  is_public          boolean NOT NULL DEFAULT false,
+  bgti_code          char(4) CHECK (bgti_code IS NULL OR bgti_code ~ '^[CF][AS][BI][RK]$'),
+  concept_tier_level smallint NOT NULL DEFAULT 0 CHECK (concept_tier_level BETWEEN 0 AND 7),
+  manner_tags        text[] NOT NULL DEFAULT '{}' CHECK (cardinality(manner_tags) <= 5),
+  mic_on             boolean NOT NULL DEFAULT true,
+  away_status        text NOT NULL DEFAULT 'online' CHECK (away_status IN ('online', 'in_game', 'afk_smoke')),
+  style_tag          text NOT NULL DEFAULT '' CHECK (char_length(style_tag) <= 20),
+  play_time          text NOT NULL DEFAULT '' CHECK (char_length(play_time) <= 30),
+  intro              text NOT NULL DEFAULT '' CHECK (char_length(intro) <= 80),
+  created_at         timestamptz NOT NULL DEFAULT now(),
+  updated_at         timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_pubg_app_kkanbu_public
+  ON public.pubg_app_kkanbu_profiles (updated_at DESC) WHERE is_public = true;
+ALTER TABLE public.pubg_app_kkanbu_profiles ENABLE ROW LEVEL SECURITY;
+
+-- 6) 3초 브리핑 퀴즈 통계 (기기 해시 × 문항 · 정답 여부는 서버 채점값만)
+CREATE TABLE IF NOT EXISTS public.pubg_app_quiz_stats (
+  viewer_hash    text NOT NULL CHECK (viewer_hash ~ '^[0-9a-f]{64}$'),
+  question_id    text NOT NULL CHECK (question_id ~ '^bq-[0-9]{2,3}$'),
+  map_key        text NOT NULL CHECK (map_key IN ('erangel', 'miramar', 'taego', 'rondo', 'common')),
+  attempts       integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  correct_count  integer NOT NULL DEFAULT 0 CHECK (correct_count >= 0 AND correct_count <= attempts),
+  best_ms        integer CHECK (best_ms IS NULL OR best_ms >= 0),
+  last_correct   boolean,
+  updated_at     timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (viewer_hash, question_id)
+);
+CREATE INDEX IF NOT EXISTS idx_pubg_app_quiz_stats_question
+  ON public.pubg_app_quiz_stats (question_id);
+ALTER TABLE public.pubg_app_quiz_stats ENABLE ROW LEVEL SECURITY;
+
+-- 7) 권한: 클라이언트 키(anon/authenticated)는 전부 회수 — 정책 0개 = 전면 거부
+REVOKE ALL ON public.pubg_app_posts, public.pubg_app_comments, public.pubg_app_post_likes,
+  public.pubg_app_reports, public.pubg_app_kkanbu_profiles, public.pubg_app_quiz_stats
+  FROM anon, authenticated;
+
+-- 8) 3명 이상 신고 시 자동 숨김 트리거
+CREATE OR REPLACE FUNCTION public.pubg_app_reports_autohide()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  v_reporters integer;
+BEGIN
+  SELECT count(DISTINCT r.reporter_hash) INTO v_reporters
+    FROM public.pubg_app_reports r
+   WHERE r.target_type = NEW.target_type AND r.target_id = NEW.target_id;
+  IF v_reporters >= 3 THEN
+    IF NEW.target_type = 'post' THEN
+      UPDATE public.pubg_app_posts SET hidden = true WHERE id = NEW.target_id AND hidden = false;
+    ELSE
+      UPDATE public.pubg_app_comments SET hidden = true WHERE id = NEW.target_id AND hidden = false;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_pubg_app_reports_autohide ON public.pubg_app_reports;
+CREATE TRIGGER trg_pubg_app_reports_autohide
+  AFTER INSERT ON public.pubg_app_reports
+  FOR EACH ROW EXECUTE FUNCTION public.pubg_app_reports_autohide();
+
+-- 9) 공감 토글 (원자적 · 숨김/삭제 글 거부)
+CREATE OR REPLACE FUNCTION public.pubg_app_toggle_like(p_post_id uuid, p_viewer_hash text)
+RETURNS TABLE (post_found boolean, liked boolean, total_likes integer)
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+#variable_conflict use_column
+DECLARE
+  v_removed integer;
+  v_total integer;
+BEGIN
+  IF p_viewer_hash IS NULL OR p_viewer_hash !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'invalid_viewer_hash';
+  END IF;
+  PERFORM 1 FROM public.pubg_app_posts p
+   WHERE p.id = p_post_id AND p.hidden = false AND p.deleted = false
+   FOR UPDATE;
+  IF NOT FOUND THEN
+    RETURN QUERY SELECT false, false, 0;
+    RETURN;
+  END IF;
+  DELETE FROM public.pubg_app_post_likes l WHERE l.post_id = p_post_id AND l.viewer_hash = p_viewer_hash;
+  GET DIAGNOSTICS v_removed = ROW_COUNT;
+  IF v_removed = 0 THEN
+    INSERT INTO public.pubg_app_post_likes (post_id, viewer_hash) VALUES (p_post_id, p_viewer_hash);
+  END IF;
+  SELECT count(*)::integer INTO v_total FROM public.pubg_app_post_likes l WHERE l.post_id = p_post_id;
+  UPDATE public.pubg_app_posts p SET like_count = v_total WHERE p.id = p_post_id;
+  RETURN QUERY SELECT true, (v_removed = 0), v_total;
+END;
+$$;
+
+-- 10) 퀴즈 기록 누적 (upsert)
+CREATE OR REPLACE FUNCTION public.pubg_app_record_quiz(
+  p_viewer_hash text, p_question_id text, p_map_key text, p_correct boolean, p_elapsed_ms integer
+)
+RETURNS void
+LANGUAGE sql
+SET search_path = public
+AS $$
+  INSERT INTO public.pubg_app_quiz_stats AS s
+    (viewer_hash, question_id, map_key, attempts, correct_count, best_ms, last_correct, updated_at)
+  VALUES (
+    p_viewer_hash, p_question_id, p_map_key, 1,
+    CASE WHEN p_correct THEN 1 ELSE 0 END,
+    CASE WHEN p_correct THEN greatest(coalesce(p_elapsed_ms, 0), 0) END,
+    p_correct, now()
+  )
+  ON CONFLICT (viewer_hash, question_id) DO UPDATE SET
+    attempts = s.attempts + 1,
+    correct_count = s.correct_count + EXCLUDED.correct_count,
+    best_ms = CASE
+      WHEN EXCLUDED.best_ms IS NULL THEN s.best_ms
+      WHEN s.best_ms IS NULL THEN EXCLUDED.best_ms
+      ELSE least(s.best_ms, EXCLUDED.best_ms)
+    END,
+    last_correct = EXCLUDED.last_correct,
+    updated_at = now();
+$$;
+
+-- 11) 문항별 전체 정답률 집계
+CREATE OR REPLACE FUNCTION public.pubg_app_quiz_global()
+RETURNS TABLE (question_id text, attempts bigint, correct_count bigint)
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+  SELECT s.question_id, sum(s.attempts)::bigint, sum(s.correct_count)::bigint
+    FROM public.pubg_app_quiz_stats s
+   GROUP BY s.question_id;
+$$;
+
+REVOKE ALL ON FUNCTION public.pubg_app_reports_autohide() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.pubg_app_toggle_like(uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.pubg_app_record_quiz(text, text, text, boolean, integer) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.pubg_app_quiz_global() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.pubg_app_toggle_like(uuid, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.pubg_app_record_quiz(text, text, text, boolean, integer) TO service_role;
+GRANT EXECUTE ON FUNCTION public.pubg_app_quiz_global() TO service_role;
+
+NOTIFY pgrst, 'reload schema';
+-- ============================================================================
+
+-- ============================================================================
+-- §118. GmI /등록계 1인 최대 2계정(MAX 2) 무손실 마이그레이션 (Item #86 · 2026-12-04 오너 확정)
+--       - 기존 1계정 데이터 100% 무손실 유지 (행 삭제·변경 없음)
+--       - 구 UNIQUE(discord_id, season) 제약 해제 → 동일 유저×시즌 최대 2행 허용
+--       - 동일 (discord_id, season, lower(pubg_name)) 및 (discord_id, season, platform, account_id) 중복 방지
+--       - BEFORE INSERT 트리거로 동시 요청 시에도 1인당 최대 2계정 상한을 DB 레벨에서 보장
+--       - 완전 멱등(idempotent): 반복 실행 가능 · 오너 실행 후 NOTIFY pgrst 포함
+-- ============================================================================
+
+-- 1) 기존 1인 1계정 UNIQUE(discord_id, season) 제약 무손실 해제 (제약명 고정 + 동적 안전 해제)
+ALTER TABLE public.clan_registry
+  DROP CONSTRAINT IF EXISTS clan_registry_discord_id_season_key;
+
+DO $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN
+    SELECT c.conname
+      FROM pg_constraint c
+      JOIN pg_class t ON t.oid = c.conrelid
+      JOIN pg_namespace n ON n.oid = t.relnamespace
+     WHERE n.nspname = 'public'
+       AND t.relname = 'clan_registry'
+       AND c.contype = 'u'
+       AND (
+         SELECT array_agg(a.attname::text ORDER BY a.attname)
+           FROM unnest(c.conkey) AS k(attnum)
+           JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum
+       ) = ARRAY['discord_id', 'season']::text[]
+  LOOP
+    EXECUTE format('ALTER TABLE public.clan_registry DROP CONSTRAINT %I', r.conname);
+  END LOOP;
+END
+$$;
+
+-- 2) 동일 닉네임(대소문자 무시) · 동일 PUBG account_id 중복 등록 방지 + 조회 인덱스
+CREATE UNIQUE INDEX IF NOT EXISTS uq_clan_registry_user_season_nick
+  ON public.clan_registry (discord_id, season, lower(pubg_name));
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_clan_registry_user_season_account
+  ON public.clan_registry (discord_id, season, platform, account_id)
+  WHERE account_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_clan_registry_discord_season
+  ON public.clan_registry (discord_id, season);
+
+-- 3) DB 레벨 1인당 최대 2계정(MAX 2) 상한 보장 트리거 (동시 INSERT 레이스 차단 · UPDATE는 허용)
+CREATE OR REPLACE FUNCTION public.clan_registry_enforce_max_two()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  v_cnt integer;
+BEGIN
+  PERFORM pg_advisory_xact_lock(
+    hashtext('clan_registry:' || NEW.discord_id || ':' || NEW.season::text)
+  );
+  SELECT count(*)::integer INTO v_cnt
+    FROM public.clan_registry
+   WHERE discord_id = NEW.discord_id
+     AND season = NEW.season;
+  IF v_cnt >= 2 THEN
+    RAISE EXCEPTION 'clan_registry_max_accounts_exceeded'
+      USING ERRCODE = 'check_violation',
+            DETAIL = 'max 2 accounts per (discord_id, season)';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_clan_registry_max_two ON public.clan_registry;
+CREATE TRIGGER trg_clan_registry_max_two
+  BEFORE INSERT ON public.clan_registry
+  FOR EACH ROW EXECUTE FUNCTION public.clan_registry_enforce_max_two();
+
+REVOKE ALL ON FUNCTION public.clan_registry_enforce_max_two() FROM PUBLIC, anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';
+-- ============================================================================

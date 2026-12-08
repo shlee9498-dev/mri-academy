@@ -1,0 +1,101 @@
+{
+  "drillId": "01_first_shot_recoil",
+  "version": "2.0.0",
+  "order": 1,
+  "enabled": true,
+  "clientReady": true,
+  "titleKo": "초탄 1→2발 수직 튐 교정",
+  "badge": "60FPS 실측",
+  "summaryKo": "훈련장 25m 벽에 10발씩 3세트. 첫 발과 두 번째 발 사이가 얼마나 벌어지는지 잰다",
+  "recommendedSec": 300,
+  "eventKind": "recoil_set_60fps",
+  "cvPipeline": {
+    "mode": "RECOIL_60FPS_ALIGNED_DIFF",
+    "targetFps": 60,
+    "ringBufferSec": 2.0,
+    "centerRoiNorm": [0.40, 0.30, 0.20, 0.36],
+    "ammoRoiNorm": [0.475, 0.908, 0.05, 0.045],
+    "wallAnchorOffsetsPx": [-120, 120],
+    "burstShotsCount": 10
+  },
+  "muriBenchmark": {
+    "survivorJumpRatio": 1.25,
+    "passJumpRatio": 1.45,
+    "goalJumpRatio": 1.35,
+    "targetPullReactionMs": 95,
+    "maxHorizSpreadPx": 28
+  },
+  "ranges": {
+    "shotsDetected": [2, 12],
+    "jumpRatio1to2": [-6, 12],
+    "pullReactionMs": [0, 1500],
+    "horizSpreadPx": [0, 384],
+    "verticalJump1to2Px": [-384, 384]
+  },
+  "faultCatalog": [
+    {
+      "code": "FAULT_1_2_JUMP_HIGH",
+      "condition": "jumpRatio1to2 >= 1.65 && pullReactionMs > 115",
+      "prebakedCueFile": "/audio/yubi-coach/recoil_jump_late_pull_01.mp3",
+      "prebakedSubtitle": "초탄이랑 두 번째 탄 사이가 확 벌어졌어! 쏘고 나서 내리지 말고 첫 발 누르는 동시에 손목을 당겨 봐.",
+      "dynamicTtsWhen": "setNo >= 2 || jumpRatio1to2 >= 2.1",
+      "dynamicTemplate": "방금 두 번째 탄이 {jumpRatio1to2}배나 위로 튀었어! 손목 반응이 {pullReactionMs}밀리초로 반 박자 늦거든, 첫 발 누르는 동시에 당겨 봐.",
+      "ttsStyle": "playful"
+    },
+    {
+      "code": "FAULT_1_2_JUMP_MID",
+      "condition": "jumpRatio1to2 >= 1.65",
+      "prebakedCueFile": "/audio/yubi-coach/recoil_jump_mid_01.mp3",
+      "prebakedSubtitle": "손은 제때 내려갔는데 내리는 폭이 모자라. 두 번째 탄 나갈 때 지금보다 살짝 더 당겨 봐.",
+      "dynamicTtsWhen": "false",
+      "ttsStyle": "calm"
+    },
+    {
+      "code": "FAULT_OVER_PULL_DOWN",
+      "condition": "shot2HigherThanShot1 === false && verticalJump1to2Px < -8",
+      "prebakedCueFile": "/audio/yubi-coach/recoil_overpull_01.mp3",
+      "prebakedSubtitle": "초탄 당기는 힘이 너무 과해서 두 번째 탄이 아래로 박혔어. 손목 힘만 이십 퍼센트 빼고 부드럽게 내려.",
+      "dynamicTtsWhen": "false",
+      "ttsStyle": "calm"
+    },
+    {
+      "code": "FAULT_LATE_PULL",
+      "condition": "pullReactionMs > 130",
+      "prebakedCueFile": "/audio/yubi-coach/recoil_late_pull_01.mp3",
+      "prebakedSubtitle": "탄은 얼추 모였는데 손이 늦게 따라와. 쏘는 순간이랑 당기는 순간을 하나로 붙여 봐.",
+      "dynamicTtsWhen": "setNo >= 2",
+      "dynamicTemplate": "손목 반응이 {pullReactionMs}밀리초야. 구십오 안쪽이 목표니까 쏘는 순간이랑 당기는 순간을 하나로 붙여 봐.",
+      "ttsStyle": "playful"
+    },
+    {
+      "code": "FAULT_HORIZ_DRIFT",
+      "condition": "horizSpreadPx > 28",
+      "prebakedCueFile": "/audio/yubi-coach/recoil_horiz_01.mp3",
+      "prebakedSubtitle": "위아래는 잡았는데 좌우로 샜어. 손목만 쓰지 말고 팔꿈치를 책상에 붙이고 쏴 봐.",
+      "dynamicTtsWhen": "false",
+      "ttsStyle": "calm"
+    },
+    {
+      "code": "GOOD_SURVIVOR_FIRST_SHOT",
+      "condition": "jumpRatio1to2 <= 1.30 && pullReactionMs <= 95",
+      "prebakedCueFile": "/audio/yubi-coach/recoil_perfect_01.mp3",
+      "prebakedSubtitle": "나이스! 방금 1번 탄이랑 2번 탄 거의 한 구멍에 겹쳤어. 지금 손목 타이밍 그대로 기억해!",
+      "dynamicTtsWhen": "setNo === 3",
+      "dynamicTemplate": "세 세트째인데 점프가 {jumpRatio1to2}배, 손목 반응 {pullReactionMs}밀리초야. 이 타이밍이면 실전에서도 초탄이 붙어.",
+      "ttsStyle": "excited"
+    },
+    {
+      "code": "OK_PASS_FIRST_SHOT",
+      "condition": "jumpRatio1to2 <= 1.45",
+      "prebakedCueFile": "/audio/yubi-coach/recoil_pass_01.mp3",
+      "prebakedSubtitle": "합격선 안쪽이야. 다음 세트는 두 번째 탄을 첫 탄 구멍에 넣는다는 느낌으로 가 보자.",
+      "dynamicTtsWhen": "false",
+      "ttsStyle": "calm"
+    }
+  ],
+  "fallbackSubtitle": "방금 세트 기록했어. 같은 자리에서 한 세트 더 쏴 봐.",
+  "deepTips": [
+    "같은 실수가 세 번째야. 잔소리 대신 팁 하나. 수직 감도를 1.0에서 1.1로 올리면 덜 당겨도 같은 폭이 내려가.",
+    "이번엔 자세부터 보자. 마우스를 쥔 손목이 떠 있으면 첫 발 타이밍이 늦어. 손목 뿌리를 패드에 붙이고 쏴 봐."
+  ]
+}
