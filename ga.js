@@ -62,6 +62,7 @@
   }
   function won(v) { v = Math.round(Number(v)); return isFinite(v) && v > 0 && v < 10000000 ? v : 0; }
   var once = {};
+  function paidKey(key) { return "mri_paid_" + String(key || "").replace(/[^A-Za-z0-9_-]/g, "").slice(-40); }
   window.mriFunnel = {
     // 신청서 첫 입력 1회
     formStart: function () {
@@ -80,7 +81,7 @@
     },
     // 카드 결제 승인 성공 화면 — key(이 브라우저 안에서만 쓰는 중복 막기 열쇠)는 GA 로 보내지 않는다
     complete: function (key, isTest) {
-      var seen = "mri_paid_" + String(key || "").replace(/[^A-Za-z0-9_-]/g, "").slice(-40);
+      var seen = paidKey(key);
       try { if (localStorage.getItem(seen)) return; localStorage.setItem(seen, "1"); } catch (e) {}
       var c = {};
       try { c = JSON.parse(ss("mri_checkout") || "{}") || {}; } catch (e) {}
@@ -89,7 +90,9 @@
       window.mriTrack("payment_complete", p);
     },
     // 결제창을 닫음 · 실패로 돌아옴 · 승인 실패 — reason 은 영문 코드만(문장 · 숫자 섞인 값은 「etc」)
-    cancel: function (reason) {
+    //   key 를 주면(결제 성공 화면) 이미 완료로 센 주문은 건너뛴다 — 새로 고침 때 승인 재호출이 「이미 처리됨」 오류를 내도 취소로 세지 않게(검수 12/8)
+    cancel: function (reason, key) {
+      if (key) { try { if (localStorage.getItem(paidKey(key))) return; } catch (e) {} }
       var r = String(reason || "");
       if (!/^[A-Z][A-Z0-9_]{1,59}$/.test(r)) r = "etc";
       var c = {};
