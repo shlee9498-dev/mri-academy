@@ -41,20 +41,23 @@ const EVENT_LABELS = Object.freeze({
 // ═══════════════ 순수 유틸 · 마스킹 · 정규화 ═══════════════
 const str = (v) => (v == null ? "" : String(v));
 
-// 전화번호 · 이메일 · 계좌 모양 마스킹 (주문번호·타임스탬프 오탐 방지 위해 숫자 경계 적용)
+const EMAIL_TOKEN_RE = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){1,8}$/;
+
+// 전화번호 · 이메일 · 계좌 모양 마스킹 (주문번호·타임스탬프 오탐 및 ReDoS 방지)
 function maskPII(input) {
-  const s = str(input);
+  const s = str(input).slice(0, 4000);
   if (!s) return "";
   return s
-    // 이메일
-    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[메일]")
+    // 이메일 (선형 토큰 스캔 + 앵커 검증으로 ReDoS 원천 차단)
+    .replace(/[^\s/(),;:"'<>]+/g, (tok) => (EMAIL_TOKEN_RE.test(tok) ? "[메일]" : tok))
     // 한국 휴대폰 번호 (010-1234-5678, 01012345678, +82-10-1234-5678, +82 010 1234 5678 등)
     .replace(/(?<!\d)(?:\+?82[- .]?0?1[016789]|01[016789])[- .]?\d{3,4}[- .]?\d{4}(?!\d)/g, "[연락처]")
     // 한국 유선/인터넷 전화 (02-1234-5678, 031-123-4567, 070-1234-5678 등 — 구분자 있는 형태)
     .replace(/(?<!\d)(?:02|0[3-7]\d)[- .]\d{3,4}[- .]\d{4}(?!\d)/g, "[연락처]")
-    // 마스킹된/하이픈 3덩어리 계좌번호 형태 (110-123-456789, 778899**012 — 마크다운 **볼드** · 날짜형 주문번호 제외)
+    // 하이픈 3덩어리 계좌번호 형태 (110-123-456789 — 날짜형 주문번호 GRB-2026-12-0001 제외)
     .replace(/(?<![A-Za-z\d-])(?!20\d\d-)\d{3,6}-\d{2,6}-\d{4,8}(?!\d)/g, "[계좌]")
-    .replace(/(?<!\d)(?:\d[\d-]*\*+[\d*-]*|\*+[\d-]*\d[\d*-]*)(?!\d)/g, "[계좌]");
+    // 별표 포함 계좌번호 형태 (778899**012, 123-***-456 — 마크다운 **볼드** 제외)
+    .replace(/[0-9*-]{3,32}/g, (tok) => (tok.includes("*") && /\d/.test(tok) ? "[계좌]" : tok));
 }
 
 function cleanText(value, maxLen = 120) {
@@ -62,12 +65,11 @@ function cleanText(value, maxLen = 120) {
   return s ? s.slice(0, maxLen) : null;
 }
 
+// jarvis-lessons.cjs / calendar-course-sync.cjs 와 동일한 상수시간 토큰 비교
 function timingSafeTokenMatch(given, expected) {
-  const aStr = str(given).trim();
-  const bStr = str(expected).trim();
-  if (!aStr || !bStr) return false;
-  const a = crypto.createHash("sha256").update(aStr).digest();
-  const b = crypto.createHash("sha256").update(bStr).digest();
+  const a = Buffer.from(str(given).trim(), "utf8");
+  const b = Buffer.from(str(expected).trim(), "utf8");
+  if (!a.length || !b.length || a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
 }
 
@@ -77,8 +79,10 @@ function extractToken(req) {
   const xTok = typeof headers["x-groble-token"] === "string" ? headers["x-groble-token"].trim() : "";
   if (xTok) return xTok;
   const auth = typeof headers.authorization === "string" ? headers.authorization.trim() : "";
-  const m = /^Bearer\s+(.+)$/i.exec(auth);
-  if (m && m[1].trim()) return m[1].trim();
+  if (auth.length > 7 && auth.slice(0, 7).toLowerCase() === "bearer ") {
+    const bearer = auth.slice(7).trim();
+    if (bearer) return bearer;
+  }
   const qTok = req && req.query && typeof req.query.token === "string" ? req.query.token.trim() : "";
   if (qTok) return qTok;
   return "";
