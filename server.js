@@ -8872,6 +8872,22 @@ require("./jarvis-lessons.cjs").mountJarvisLessons(app, {
   onConsultDone: onLevelTestDone,
 });
 
+// ── 구글 캘린더 ↔ 원장 직강 10분 실시간 자동 동기화(calendar-course-sync.cjs · Item #139) ──
+//   POST /api/jarvis/calendar-sync (오너 JWT 또는 x-admin-key · ?dryRun=1 지원) + 10분 자동 틱.
+//   GOOGLE_CALENDAR_ID · GOOGLE_CALENDAR_SA · SUPABASE 키가 없으면 안전한 no-op. kill-switch: CALENDAR_COURSE_SYNC_DISABLED=1 / ops_state.
+const calendarCourseSyncMod = require("./calendar-course-sync.cjs");
+const calendarCourseSync = calendarCourseSyncMod.mountCalendarCourseSync(app, {
+  sbSelect, sbInsert, sbPatch, sbRpc, limit, getUser, reqOwner,
+  stateGet: (k) => opsStateGet(k), stateSet: (k, v) => opsStateSet(k, v),
+  calendar: googleCalendar,
+});
+if (googleCalendar && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY && !calendarCourseSyncMod.isDisabledByEnv()) {
+  setInterval(() => {
+    calendarCourseSync.tick().catch((e) => console.error("[calendar-course-sync] interval", e?.status || e?.message));
+  }, calendarCourseSyncMod.INTERVAL_MS).unref?.();
+  console.log("[calendar-course-sync] 10분 자동 동기화 활성");
+}
+
 // ── GmI 정식 클랜원 비상연락망 비공개 등록 API + 정적 페이지(/clan-verify · Item #57 · DDL §115) ──
 //   실명·거주지·휴대폰번호 원문은 GET /me 와 서버 로그에 절대 노출하지 않는다.
 //   export-contacts · mark-synced 는 오너 전용(reqOwner JWT 또는 CLAN_VERIFY_OWNER_KEY / OWNER_API_KEY).
