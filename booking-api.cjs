@@ -19,6 +19,7 @@
 // 여기서는 길이 유효성 검사와 앱에 내려주는 길이표에만 쓰고, 판수 산출은 DB 가 한다
 // (게이트와 표시가 갈리면 "화면엔 5판인데 예약은 거부"가 난다). 2026-09-30 오너: 150 · 180분(13 · 15판) 추가.
 const { PERSONAL_LENGTHS, PERSONAL_DURATIONS, GROUP_LENGTHS, LEVEL_TEST_LENGTHS, GROUP_HOURLY_FROM, groupGamesForMinutes, isHourlyGroupSlot, usesNewGroupRule } = require("./lesson-lengths.cjs");
+const { computeAutoConfirmAt } = require("./trainer-automation.cjs");
 const DURATION_MIN = PERSONAL_DURATIONS;
 const SLOT_MIN = 30;                 // 슬롯 단위. §23 trainer_slots 의 전개 간격과 같다.
 // 슬롯 한 덩어리의 길이(§40 · 계약 §9.3). 그룹·레벨 테스트는 **1행이 이 길이를 통째로** 차지한다 —
@@ -327,38 +328,87 @@ module.exports = function mountBookingApi(app, deps) {
       mine.has(s.id) || (s.status === "open" && Date.parse(s.slot_start) >= bookCutoff
         && (s.lesson_type !== "course" || courseOf(s))));
 
+    // §9.84.1 가예약 확정 상태(confirmState · autoConfirmAt) · 그룹 정기 칸(scheduleId · recurring) 선택 보강
+    //   DDL §105/§111 미실행 DB 에서도 기존 예약 조회가 절대 깨지지 않게 try/catch 로 우아하게 폴백한다.
+    const confirmByHead = new Map();
+    const mineHeadIds = [...new Set([...mine.values()].filter(Boolean))];
+    if (mineHeadIds.length) {
+      try {
+        const cRows = await sbSelect("slot_bookings",
+          `select=id,confirm_state,created_at&id=in.(${mineHeadIds.join(",")})`);
+        for (const c of cRows) confirmByHead.set(c.id, c);
+      } catch {}
+    }
+    const schedBySlot = new Map();
+    const visIds = visible.map((s) => s.id);
+    if (visIds.length) {
+      try {
+        const sRows = await sbSelect("trainer_slots",
+          `select=id,schedule_id&id=in.(${visIds.join(",")})&schedule_id=not.is.null`);
+        const schedIds = [...new Set(sRows.map((r) => r.schedule_id).filter((v) => v != null))];
+        if (schedIds.length) {
+          const gRows = await sbSelect("group_schedules",
+            `select=id,weekday,start_min,duration_min&id=in.(${schedIds.join(",")})`);
+          const gById = new Map(gRows.map((g) => [g.id, g]));
+          for (const r of sRows) {
+            const g = gById.get(r.schedule_id);
+            if (g) schedBySlot.set(r.id, g);
+          }
+        }
+      } catch {}
+    }
+
     send(res, {
-      slots: visible.map((s) => ({
-        id: opaqueId("slot", s.id),
-        startAt: s.slot_start,
-        slotMinutes: SLOT_MIN,
-        lessonType: s.lesson_type,
-        trainerDisplayName: nameOf[s.trainer_id] || "미배정",
-        // /summary 의 remainingByTrainer[].trainerId 와 **같은 값**이다(같은 불투명 id).
-        // 앱은 이 값으로 「이 칸을 예약할 판수가 있나」를 찾는다 — 이름으로 맞추면 동명이인에서 섞인다.
-        trainerId: opaqueId("trainer", s.trainer_id),
-        // 담당이거나 최근 90일에 수업한 트레이너면 true. 예약 자체는 false 여도 허용된다(안내용).
-        isMyTrainer: myTrainers.has(s.trainer_id),
-        // 이 칸이 실제로 차지하는 길이. 개인은 항상 30(긴 수업은 칸 여러 개), 그룹·레벨
-        // 테스트는 60·90·120 이 온다. slotMinutes 는 격자 단위라 뜻이 다르다 — 화면 높이는
-        // durationMin 으로 그려야 90분 그룹이 30분처럼 보이지 않는다.
-        durationMin: s.duration_min ?? SLOT_MIN,
-        capacity: s.capacity,
-        status: s.status,                     // "open" | "closed" — closed 는 내 개인 예약 칸뿐
-        // takenCount·seatsLeft 가 정본이다(계약 §9.3). bookedCount 는 같은 값의 옛 이름 —
-        // 이미 배포된 앱이 쓰고 있어 남겨 둔다.
-        takenCount: cnt[s.id] || 0,
-        seatsLeft: Math.max(0, s.capacity - (cnt[s.id] || 0)),
-        bookedCount: cnt[s.id] || 0,
-        bookedByMe: mine.has(s.id),
-        // 내 예약일 때만. DELETE /bookings/:id 에 그대로 넘기면 된다.
-        ...(mine.has(s.id) ? { bookingId: opaqueId("booking", mine.get(s.id)) } : {}),
-        // 직강 반 수업 칸만(§59 · 계약 §9.21) — 반 · 그 반 강의의 남은 회차(선차감 없음 · 출석하면 1회 빠진다)
-        ...(s.lesson_type === "course" ? {
-          courseLevel: COURSE_KEY_BY_LEVEL[s.course_level] || null,
-          unitsLeft: courseOf(s)?.remainingUnits ?? null,
-        } : {}),
-      })),
+      slots: visible.map((s) => {
+        const isMine = mine.has(s.id);
+        const headId = isMine ? mine.get(s.id) : null;
+        const cRow = headId != null ? confirmByHead.get(headId) : null;
+        const confirmState = isMine && ["pending", "confirmed", "auto"].includes(cRow?.confirm_state)
+          ? cRow.confirm_state : null;
+        const autoConfirmAt = confirmState === "pending"
+          ? computeAutoConfirmAt(cRow?.created_at, s.slot_start) : null;
+        const gRow = schedBySlot.get(s.id) || null;
+        return {
+          id: opaqueId("slot", s.id),
+          startAt: s.slot_start,
+          slotMinutes: SLOT_MIN,
+          lessonType: s.lesson_type,
+          trainerDisplayName: nameOf[s.trainer_id] || "미배정",
+          // /summary 의 remainingByTrainer[].trainerId 와 **같은 값**이다(같은 불투명 id).
+          // 앱은 이 값으로 「이 칸을 예약할 판수가 있나」를 찾는다 — 이름으로 맞추면 동명이인에서 섞인다.
+          trainerId: opaqueId("trainer", s.trainer_id),
+          // 담당이거나 최근 90일에 수업한 트레이너면 true. 예약 자체는 false 여도 허용된다(안내용).
+          isMyTrainer: myTrainers.has(s.trainer_id),
+          // 이 칸이 실제로 차지하는 길이. 개인은 항상 30(긴 수업은 칸 여러 개), 그룹·레벨
+          // 테스트는 60·90·120 이 온다. slotMinutes 는 격자 단위라 뜻이 다르다 — 화면 높이는
+          // durationMin 으로 그려야 90분 그룹이 30분처럼 보이지 않는다.
+          durationMin: s.duration_min ?? SLOT_MIN,
+          capacity: s.capacity,
+          status: s.status,                     // "open" | "closed" — closed 는 내 개인 예약 칸뿐
+          // takenCount·seatsLeft 가 정본이다(계약 §9.3). bookedCount 는 같은 값의 옛 이름 —
+          // 이미 배포된 앱이 쓰고 있어 남겨 둔다.
+          takenCount: cnt[s.id] || 0,
+          seatsLeft: Math.max(0, s.capacity - (cnt[s.id] || 0)),
+          bookedCount: cnt[s.id] || 0,
+          bookedByMe: isMine,
+          // 내 예약일 때만. DELETE /bookings/:id 에 그대로 넘기면 된다.
+          ...(isMine ? { bookingId: opaqueId("booking", headId) } : {}),
+          // §9.84.1 가예약 확정 상태 · 매주 정기 칸 정보
+          confirmState,
+          autoConfirmAt,
+          scheduleId: gRow ? Number(gRow.id) : null,
+          recurring: gRow ? {
+            weekday: Number(gRow.weekday),
+            startMin: Number(gRow.start_min),
+            durationMin: Number(gRow.duration_min),
+          } : null,
+          // 직강 반 수업 칸만(§59 · 계약 §9.21) — 반 · 그 반 강의의 남은 회차(선차감 없음 · 출석하면 1회 빠진다)
+          ...(s.lesson_type === "course" ? {
+            courseLevel: COURSE_KEY_BY_LEVEL[s.course_level] || null,
+            unitsLeft: courseOf(s)?.remainingUnits ?? null,
+          } : {}),
+        };
+      }),
       // 개인은 이 중에서 고른다. 그룹은 길이 선택이 없다.
       personalDurations: DURATION_MIN,
       // 길이별 판수(계약 §9.11) — 앱은 5 · 8 · 10 표를 들고 있지 말고 이 값을 그대로 쓴다.

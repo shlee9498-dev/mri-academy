@@ -8853,6 +8853,14 @@ require("./booking-api.cjs")(app, {
   levelTest: { intakeOpensOn: INTAKE_ACCEPT_FROM, botRecordOpen: () => consultBotOpen() },
 });
 
+// ── 트레이너·수강생 앱 자동화 3종(trainer-automation.cjs · 계약 §9.80.8 · §9.83 · §9.84 · mri-trainer-app #69 연동) ──
+//   /api/trainer-portal/trainer/{voice-drafts,pending-bookings,bookings/:id/confirm|decline,unavailability,group-schedules}
+//   DDL §105/§110/§111 미실행 배포에서는 503 schema_missing 으로 폴백해 부팅 · 기존 포털에 영향이 없다.
+require("./trainer-automation.cjs").mountTrainerAutomation(app, {
+  sbSelect, sbInsert, sbPatch, sbRpc, limit, portal: studentPortal, trainer: trainerPortal,
+  onGamesChanged: (studentIds) => gamesShort.check(studentIds),
+});
+
 // ── 강의 메인 체제 — AI(유비서)가 원장 칸을 구글 캘린더와 맞춰 여닫는 원장 API + 시간 오픈 요청 큐 + 유비서 조회 3종(slot-sync.cjs · 계약 §9.88 · 오너 12/2) ──
 //   /api/owner/slots/* · /api/owner/slot-requests/* · /api/owner/students/active · /api/yubi-academy/{student-status,available-slots,owner-briefing}
 //   인증 = 기존 오너 토큰(reqOwner · 사이트 JWT · 새 env 없음). 칸은 §47 open_trainer_slots · §23 cancel_slot 로만 여닫고 예약 칸은 절대 안 닫는다.
@@ -9397,6 +9405,13 @@ const REQUIRED_SCHEMA = {
 const SCHEMA_OPTIONAL = {
   // §105 앱 길잡이(계약 §9.75) — 없으면 앱 열림 · 직접 예약 표시만 건너뛰고 단계는 옛 흔적으로 근사한다
   student_app_seen: ["student_id", "first_seen_at", "last_seen_at", "first_self_booking_at"],
+  // §105 · §110 · §111 트레이너·수강생 앱 자동화 3종(trainer-automation.cjs · 계약 §9.80.8 · §9.83 · §9.84 · §9.84.1)
+  //   미실행 시 자동화 라우트만 503 schema_missing · /availability 는 새 키 null 폴백으로 기존 동작을 100% 유지한다.
+  lesson_voice_spans: ["id", "channel_id", "discord_id", "joined_at", "left_at", "created_at"],
+  staff_unavailability: ["id", "staff_id", "kind", "on_date", "weekday", "start_min", "end_min", "valid_from", "valid_to", "memo", "created_by", "created_at", "cancelled_at"],
+  group_schedules: ["id", "staff_id", "weekday", "start_min", "duration_min", "kind", "capacity", "valid_from", "valid_to", "memo", "created_by", "created_at", "cancelled_at"],
+  slot_bookings: ["confirm_state", "confirmed_at", "confirmed_by", "voice_minutes", "voice_draft_games", "voice_rule", "trainer_late_min", "late_waive_games", "late_choice", "waived_by", "dispute_at"],
+  trainer_slots: ["origin", "requested_by_booking", "schedule_id"],
   // §114 유비서 실시간 화면코칭(live-coach.cjs · 2026-12-02) — 없으면 세션 시작만 503 schema_missing 이고 다른 기능은 그대로 돈다.
   //   LIVE_COACH_ENABLED 를 켜기 전에 실행돼 있어야 한다. 무료 체험 1회 · 열린 세션 1개는 부분 유니크 인덱스가 지킨다(칸 프로브로는 못 본다 — PR 체크리스트).
   training_drills: ["drill_id", "title_ko", "benchmark_json", "enabled"],
