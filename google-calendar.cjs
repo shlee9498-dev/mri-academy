@@ -4,7 +4,7 @@
 //   GOOGLE_CALENDAR_ID  — 쓸 캘린더 id(오너 캘린더 설정 「캘린더 통합」의 캘린더 ID)
 //   GOOGLE_CALENDAR_SA  — 서비스 계정 키 JSON 파일 내용 통째(또는 그 base64 한 줄 · client_email · private_key). 그 client_email 을 캘린더 「특정 사용자와 공유」에
 //                         「일정 변경」 권한으로 넣어야 쓸 수 있다.
-// 읽지 않는다 · 지우지 않는다 — 만들기(insert) · 고치기(patch)만. 취소는 제목 앞 「[취소]」로 남긴다.
+// 쓰기(insert · patch) + 오너 브리핑용 읽기(list · Item #141). 삭제(delete)는 하지 않는다 — 취소는 제목 앞 「[취소]」로 남긴다.
 const crypto = require("crypto");
 const SCOPE = "https://www.googleapis.com/auth/calendar.events";
 const b64u = (b) => Buffer.from(b).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
@@ -54,7 +54,44 @@ function createCalendar({ env = process.env, fetchImpl = globalThis.fetch, now =
     if (!r.ok) throw Object.assign(new Error("calendar_write"), { status: r.status });
     return (await r.json()).id;
   }
-  return { upsert, clientEmail: sa.client_email };
+  async function list(timeMin, timeMax) {
+    const t = await token();
+    const qs = new URLSearchParams({
+      timeMin: String(timeMin),
+      timeMax: String(timeMax),
+      singleEvents: "true",
+      orderBy: "startTime",
+      maxResults: "100",
+    });
+    const r = await fetchImpl(`${base}?${qs.toString()}`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${t}` },
+    });
+    if (!r.ok) throw Object.assign(new Error("calendar_read"), { status: r.status });
+    const data = await r.json();
+    const items = Array.isArray(data?.items) ? data.items : [];
+    const out = [];
+    for (const item of items) {
+      if (!item || item.status === "cancelled" || item.transparency === "transparent") continue;
+      const summary = String(item.summary || "(제목 없음)").trim();
+      if (/^\[취소\]/.test(summary)) continue;
+      const allDay = Boolean(!item.start?.dateTime && item.start?.date);
+      const startAt = item.start?.dateTime || (item.start?.date ? `${item.start.date}T00:00:00+09:00` : null);
+      const endAt = item.end?.dateTime || (item.end?.date ? `${item.end.date}T00:00:00+09:00` : null);
+      if (!startAt) continue;
+      out.push({
+        id: item.id || null,
+        summary,
+        startAt,
+        endAt,
+        allDay,
+        description: String(item.description || "").slice(0, 200),
+        status: item.status || "confirmed",
+      });
+    }
+    return out;
+  }
+  return { upsert, list, clientEmail: sa.client_email };
 }
 
 module.exports = { createCalendar, signedAssertion, readSa, SCOPE };

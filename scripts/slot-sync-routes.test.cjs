@@ -131,6 +131,7 @@ const rpc = {
     return { cancelled: true, studentIds: [] };
   },
 };
+let fakeCalendar = null;
 const deps = {
   sbSelect,
   sbInsert: async (table, row) => { calls.write.push(["insert", table, row]); const out = { id: nextId++, created_at: new Date(NOW).toISOString(), ...row }; (db[table] = db[table] || []).push(out); return out; },
@@ -150,6 +151,7 @@ const deps = {
   stateGet: async (k) => state[k] ?? null,
   stateSet: async (k, v) => { state[k] = v; },
   now: () => NOW,
+  calendar: () => fakeCalendar,
 };
 
 const app = express();
@@ -167,6 +169,7 @@ async function call(method, path, { body, headers = OWNER } = {}) {
 
 // ── 픽스처 — 오너(staff 1) · 트레이너(staff 2) · 수강생 3명(+ 테스트 계정 106) ──
 function seed() {
+  fakeCalendar = null;
   nextId = 5000;
   calls.select.length = calls.rpc.length = calls.write.length = calls.dm.length = 0;
   for (const k of Object.keys(state)) delete state[k];
@@ -457,4 +460,83 @@ test("GET /yubi-academy/owner-briefing — 오늘 · 내일 수업 + 상담(취�
   delete db.slot_open_requests;
   const r2 = await call("GET", "/api/yubi-academy/owner-briefing");
   assert.equal(r2.status, 200); assert.equal(r2.body.pendingRequests, null);
+  assert.deepEqual(r2.body.calendar, { today: [], tomorrow: [], available: false });
+});
+
+test("GET /yubi-academy/owner-briefing — 구글 캘린더 일정 포함 · consult 중복 제거 · suggestedOpenWindows 계산 · 실패 폴백 (Item #141)", async () => {
+  seed();
+  // 1) 캘린더 켜짐: 오늘 개인 일정 + 내일 임원진 회의(21:00~22:00) + 최지석 상담(23:30~24:00) + DB consult #1 중복 일정
+  fakeCalendar = {
+    list: async (timeMin, timeMax) => {
+      assert.equal(timeMin, ISO("2026-12-04T00:00"));
+      assert.equal(timeMax, ISO("2026-12-06T00:00"));
+      return [
+        { id: "ev-today", summary: "오너 치과", startAt: ISO("2026-12-04T15:00"), endAt: ISO("2026-12-04T16:00"), allDay: false, description: "" },
+        { id: "ev-dup-consult", summary: "레벨테스트 · 상담생", startAt: ISO("2026-12-05T11:00"), endAt: ISO("2026-12-05T12:30"), allDay: false, description: "consult #1\n자동 생성" },
+        { id: "ev-meeting", summary: "GmI 임원진 회의", startAt: ISO("2026-12-05T21:00"), endAt: ISO("2026-12-05T22:00"), allDay: false, description: "" },
+        { id: "ev-choi", summary: "1:1 레슨/상담 · 최지석", startAt: ISO("2026-12-05T23:30"), endAt: ISO("2026-12-06T00:00"), allDay: false, description: "" },
+        { id: "ev-cancelled", summary: "[취소] 취소된 회의", startAt: ISO("2026-12-05T18:00"), endAt: ISO("2026-12-05T19:00"), allDay: false, description: "" },
+      ];
+    },
+  };
+  const r = await call("GET", "/api/yubi-academy/owner-briefing");
+  assert.equal(r.status, 200);
+  assert.equal(r.body.calendar.available, true);
+  assert.deepEqual(r.body.calendar.today.map((e) => e.summary), ["오너 치과"]);
+  assert.deepEqual(r.body.calendar.tomorrow.map((e) => e.summary), ["레벨테스트 · 상담생", "GmI 임원진 회의", "1:1 레슨/상담 · 최지석"]);
+  // schedule.tomorrow: consult #1 중복은 빼고, 회의 · 최지석 상담은 kind:"calendar" 로 포함!
+  assert.deepEqual(
+    r.body.schedule.tomorrow.map((x) => [x.kind, x.studentName]),
+    [["consult", "상담생"], ["lesson", "나수강"], ["calendar", "GmI 임원진 회의"], ["calendar", "1:1 레슨/상담 · 최지석"]],
+  );
+  // 내일 15:00~16:00(나수강 수업) · 21:00~22:00(임원진 회의) 제외 → [14:00~15:00, 16:00~21:00]
+  assert.deepEqual(r.body.suggestedOpenWindows.tomorrow.map((w) => w.label), ["14:00~15:00", "16:00~21:00"]);
+
+  // 2) DB 수업/상담 0건이어도 캘린더 일정이 있으면 schedule.tomorrow 에 잡히고, 21:00~22:00 제외 → [14:00~21:00]
+  db.slot_bookings = [];
+  db.consults = [];
+  const rOnlyCal = await call("GET", "/api/yubi-academy/owner-briefing");
+  assert.equal(rOnlyCal.status, 200);
+  assert.equal(rOnlyCal.body.schedule.tomorrow.length, 3);
+  assert.deepEqual(rOnlyCal.body.suggestedOpenWindows.tomorrow.map((w) => w.label), ["14:00~21:00"]);
+
+  // 3) 캘린더 API 실패 → 안전 폴백(200 · calendar.available=false · 빈 배열)
+  fakeCalendar = { list: async () => { throw new Error("google_down"); } };
+  const rFail = await call("GET", "/api/yubi-academy/owner-briefing");
+  assert.equal(rFail.status, 200);
+  assert.deepEqual(rFail.body.calendar, { today: [], tomorrow: [], available: false });
+  assert.deepEqual(rFail.body.suggestedOpenWindows.tomorrow.map((w) => w.label), ["14:00~22:00"]);
+});
+
+test("google-calendar.cjs list() — RS256 토큰 발급 · 취소/투명/[취소] 필터링 · 종일 일정 처리", async () => {
+  const crypto = require("crypto");
+  const { createCalendar } = require("../google-calendar.cjs");
+  const { privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const sa = { client_email: "cal@example.iam.gserviceaccount.com", private_key: privateKey.export({ type: "pkcs8", format: "pem" }) };
+  const seen = [];
+  const cal = createCalendar({
+    env: { GOOGLE_CALENDAR_ID: "owner@example.com", GOOGLE_CALENDAR_SA: JSON.stringify(sa) },
+    fetchImpl: async (url, opts) => {
+      seen.push({ url, method: opts.method });
+      if (new URL(url).hostname === "oauth2.googleapis.com") {
+        return { ok: true, json: async () => ({ access_token: "tok-1", expires_in: 3600 }) };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          items: [
+            { id: "1", status: "confirmed", summary: "GmI 임원진 회의", start: { dateTime: ISO("2026-12-05T21:00") }, end: { dateTime: ISO("2026-12-05T22:00") } },
+            { id: "2", status: "cancelled", summary: "취소됨", start: { dateTime: ISO("2026-12-05T19:00") }, end: { dateTime: ISO("2026-12-05T20:00") } },
+            { id: "3", status: "confirmed", transparency: "transparent", summary: "여유표시", start: { dateTime: ISO("2026-12-05T18:00") }, end: { dateTime: ISO("2026-12-05T19:00") } },
+            { id: "4", status: "confirmed", summary: "[취소] 상담", start: { dateTime: ISO("2026-12-05T17:00") }, end: { dateTime: ISO("2026-12-05T18:00") } },
+            { id: "5", status: "confirmed", summary: "휴가", start: { date: "2026-12-05" }, end: { date: "2026-12-06" } },
+          ],
+        }),
+      };
+    },
+  });
+  const list = await cal.list(ISO("2026-12-04T00:00"), ISO("2026-12-06T00:00"));
+  assert.equal(seen.length, 2);
+  assert.match(seen[1].url, /singleEvents=true/);
+  assert.deepEqual(list.map((x) => [x.id, x.summary, x.allDay]), [["1", "GmI 임원진 회의", false], ["5", "휴가", true]]);
 });

@@ -8564,11 +8564,12 @@ require("./owner-staff-dm.cjs").mountOwnerStaffDm(app, {
 // ── 상담 일정 카드(계약 §9.53 · 오너 11/3) — consults 한 곳 → #상담일정-공유 글 1개(같은 글 수정) · 구글 캘린더(env 있을 때) · 30분 전 · 09시 요약 DM ──
 //   상담 기록(write_up)은 사람이 쓴다: PUT /api/owner/consults/:id/write-up(오너 토큰) — 봇은 읽어서 글 아래에 붙이기만.
 //   §93 미실행이면 카드는 꺼진 채(로그 한 줄) · 기록 길은 503 schema_missing.
+const googleCalendar = require("./google-calendar.cjs").createCalendar();
 {
   const consultCards = require("./consult-cards.cjs");
   consultCards.mountWriteUp(app, { reqOwner, sbSelect, sbPatch, sbInsert, limit });
   if (process.env.DISCORD_TOKEN) {
-    const calendar = require("./google-calendar.cjs").createCalendar();
+    const calendar = googleCalendar;
     console.log(`[consult-card] 캘린더 ${calendar ? `켜짐(${calendar.clientEmail.replace(/^(.{3}).*(@.*)$/, "$1…$2")})` : "꺼짐(GOOGLE_CALENDAR_ID · GOOGLE_CALENDAR_SA 없음)"}`);
     const cards = consultCards.createConsultCards({
       sbSelect, sbPatch, sbInsert, getClient: () => botClient, dm: discordDM, ownerDiscordId: process.env.MRI_OWNER_ID, calendar,
@@ -8860,6 +8861,7 @@ require("./booking-api.cjs")(app, {
 require("./slot-sync.cjs")(app, {
   sbSelect, sbInsert, sbPatch, sbRpc, limit, getUser, reqOwner, discordDM,
   stateGet: (k) => opsStateGet(k), stateSet: (k, v) => opsStateSet(k, v),
+  calendar: googleCalendar,
 });
 
 // ── 자비스(유비서) 수업 자동 개폐 — 방송 · 녹화 · 채팅 근거로 원장 수업을 열고 닫고 복기까지(jarvis-lessons.cjs · Item #105 · 오너 12/5) ──
