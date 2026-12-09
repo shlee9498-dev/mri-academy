@@ -287,12 +287,12 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
         <span class="lbl">신청 방식<span class="req">*</span></span>
         <div class="radios" role="radiogroup" aria-label="신청 방식">
           <label><input type="radio" name="applyType" value="레벨 테스트" checked>1:1 정밀 레벨 테스트 (20,000원 · 단품)</label>
-          <label><input type="radio" name="applyType" value="레슨 바로 시작 (10P)">레슨 바로 시작 · 10P (55,000원)</label>
-          <label><input type="radio" name="applyType" value="레슨 바로 시작 (20P)">레슨 바로 시작 · 20P (105,000원)</label>
-          <label><input type="radio" name="applyType" value="레슨 바로 시작 (30P)">레슨 바로 시작 · 30P (150,000원)</label>
-          <label><input type="radio" name="applyType" value="레슨 바로 시작 (100P)">레슨 바로 시작 · 100P (480,000원)</label>
+          <label><input type="radio" name="applyType" value="레슨 바로 시작 (10P)">레슨 수강권(10P) 바로 시작 (55,000원)</label>
+          <label><input type="radio" name="applyType" value="레슨 바로 시작 (20P)">레슨 수강권(20P) 바로 시작 (105,000원)</label>
+          <label><input type="radio" name="applyType" value="레슨 바로 시작 (30P)">레슨 수강권(30P) 바로 시작 (150,000원)</label>
+          <label><input type="radio" name="applyType" value="레슨 바로 시작 (100P)">레슨 수강권(100P) 바로 시작 (480,000원)</label>
         </div>
-        <div class="hint">레벨 테스트 없이 「레슨 바로 시작」을 고르면 처음부터 정규 레슨비를 입금하고, 1회차 첫날 수업에서 진단과 코칭을 함께 진행해요</div>
+        <div class="hint">트레이너 레슨 수강권(P)은 양도·현금화가 불가한 온라인 1:1·그룹 교육 수강권이며, 정해진 고정 옵션으로만 구매할 수 있어요(임의 금액 입력 불가). 레벨 테스트 없이 바로 시작을 고르면 1회차 첫날 수업에서 진단과 코칭을 함께 진행해요</div>
       </div>
     </div>
 
@@ -394,12 +394,12 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <p class="member-note" id="formMemberNote" hidden></p>
       <!-- 결제 수단 · 서비스 제공 기간(이용약관 제6조의2) · 환불(제7조) — 토스 PG 심사 요건(오너 12/4 통화) -->
       <p class="pay-sub">신청하면 카드·간편결제(토스페이먼츠) 결제창이 바로 열려요. 계좌이체(무통장 입금)도 고를 수 있어요</p>
-      <p class="pay-sub">서비스 제공 기간: 레슨 P는 결제일로부터 6개월, 레벨 테스트(단품)는 예약한 날 진행해요</p>
+      <p class="pay-sub">서비스 제공 기간 및 유의사항: 레슨 수강권(P)은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권으로, 사용 및 취소/환불 기한은 결제일로부터 6개월(1년 이내)이에요. 레벨 테스트(단품)는 예약한 날 진행해요</p>
       <p class="pay-sub">레벨 테스트는 60~90분 단품 유료 진단이에요(수강료 차감·진행 후 환불 없음). 예약 3시간 전까지 취소하면 전액 환불이고, 그 뒤 취소와 불참은 환불되지 않아요</p>
       <!-- 7일 환불 — 오너 OK 11/9(「넣기」) · 문장은 계약 §9.61.5 확정본 그대로(#673 · 새로 짓지 않음 · 토스 심사 대상) -->
       <p class="pay-sub">신청 뒤 7일 안에 일정을 맞추지 못하면 20,000원을 전액 환불해요</p>
       <p class="pay-sub">레벨 테스트 없이 「레슨 바로 시작」을 고르면 별도 테스트비 없이 1회차 첫날 수업에서 진단과 1:1 코칭을 바로 시작해요</p>
-      <p class="pay-sub">레슨 환불은 남은 P × 1P당 단가이고 위약금은 없어요. 자세한 기준은 <a href="terms.html" style="color:var(--gold)">이용약관 제7조(환불 규정)</a>에 있어요</p>
+      <p class="pay-sub">레슨 수강권(P) 환불은 남은 P × 1P당 단가로 위약금 없이 원래 결제수단으로만 환불해요(부분 취소 포함). 자세한 기준은 <a href="terms.html" style="color:var(--gold)">이용약관 제6조의2 · 제7조(환불 규정)</a>에 있어요</p>
       <div class="fld" style="margin-top:14px">
         <label for="fDepositor">입금하실 분 이름<span class="opt">(신청자와 다르면 고쳐 주세요)</span></label>
         <input id="fDepositor" name="depositor" type="text" maxlength="40" placeholder="입금하실 분 성함">
@@ -467,7 +467,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <div id="agreement" style="margin-top:10px"></div>
     <button class="submit" id="payBtn" type="button" disabled style="margin-top:14px">결제하기</button>
     <div class="msg" id="payMsg"></div>
-    <p class="pay-terms">서비스 제공 기간: 레슨 P는 결제일로부터 6개월, 레벨 테스트(단품)는 예약한 날 진행해요. 환불은 <a href="terms.html">이용약관 제7조(환불 규정)</a>를 따라요</p>
+    <p class="pay-terms">레슨 수강권(P)은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이며, 사용 및 취소/환불 기한은 결제일로부터 6개월(1년 이내)이에요. 레벨 테스트(단품)는 예약한 날 진행해요. 미사용 분은 위약금 없이 원결제수단으로 환불하며, 자세한 기준은 <a href="terms.html">이용약관 제6조의2 · 제7조(환불 규정)</a>를 따라요</p>
     <button class="pay-switch" id="toDeposit" type="button" hidden>계좌이체(무통장 입금)로 신청하기</button>
   </div>
 

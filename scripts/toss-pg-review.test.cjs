@@ -98,13 +98,18 @@ test("신청 직후 토스 결제위젯이 기본 · 계좌이체 전환이 살�
 
 test("서비스 제공 기간 · 환불 규정이 보인다", () => {
   const terms = read("terms.html");
-  assert.ok(terms.includes("레슨 포인트(P)는 결제일부터 6개월"), "약관 제6조의2");
+  assert.ok(terms.includes("결제일로부터 6개월(1년 이내)"), "약관 제6조의2 6개월(1년 이내)");
+  assert.ok(terms.includes("회원 간 양도 및 현금화가 불가"), "약관 제6조의2 양도·현금화 불가");
+  assert.ok(terms.includes("결제가 되었던 원래의 결제수단으로만"), "약관 제6조의2·제7조 원결제수단 환불");
+  assert.ok(terms.includes("온라인 1:1·그룹 교육 수강권"), "약관 제6조의2 온라인 교육 수강권 명시");
   assert.ok(terms.includes("<h2>제7조 (환불 규정)</h2>"), "약관 제7조");
   for (const p of ["index.html", "apply.html"]) {
     const html = read(p);
     assert.ok(html.includes("결제일로부터 6개월"), p + " 6개월");
     assert.ok(html.includes("예약한 날 진행"), p + " 레벨 테스트 진행일");
-    assert.ok(html.includes("이용약관 제7조"), p + " 제7조");
+    assert.ok(html.includes("이용약관 제7조") || html.includes("제6조의2 · 제7조"), p + " 제7조");
+    assert.ok(html.includes("양도·현금화 불가"), p + " 양도·현금화 불가");
+    assert.ok(!html.includes("바로 충전해요") && !html.includes("포인트 충전"), p + " 충전 문구 제거");
   }
 });
 
