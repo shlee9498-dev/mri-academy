@@ -8896,6 +8896,21 @@ if (googleCalendar && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_R
   console.log("[calendar-course-sync] 10분 자동 동기화 활성");
 }
 
+// ── 그로블(Groble) 실시간 결제 웹훅 수신(groble-webhook.cjs · Item #144) ──
+//   POST /api/webhooks/groble (선택 토큰 GROBLE_WEBHOOK_TOKEN · 미설정 시 경고 로그 후 수신 허용)
+//   GET  /api/webhooks/groble/recent (최근 20건 메모리 링버퍼 · 오너 JWT 또는 x-admin-key=OWNER_API_KEY)
+//   무사고 원칙: students 매칭 여부만 읽기전용 조회(sbSelect) · payments/students 자동 쓰기 절대 금지 · 연락처 마스킹.
+require("./groble-webhook.cjs").mountGrobleWebhook(app, {
+  sbSelect,
+  isDbReady: () => !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY),
+  stateGet: (k) => opsStateGet(k),
+  stateSet: (k, v) => opsStateSet(k, v),
+  fetch: (...a) => fetch(...a),
+  limit,
+  getUser,
+  reqOwner,
+});
+
 // ── GmI 정식 클랜원 비상연락망 비공개 등록 API + 정적 페이지(/clan-verify · Item #57 · DDL §115) ──
 //   실명·거주지·휴대폰번호 원문은 GET /me 와 서버 로그에 절대 노출하지 않는다.
 //   export-contacts · mark-synced 는 오너 전용(reqOwner JWT 또는 CLAN_VERIFY_OWNER_KEY / OWNER_API_KEY).
