@@ -213,6 +213,108 @@ function verdictFor({ startMs, durationMin, nowMs, whitelist, busy, slots, leadM
            auto_open_eligible: auto, needs_owner_approval: !auto, reasons };
 }
 
+function kstHHMM(ms) {
+  const d = new Date(ms + KST_MS);
+  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+}
+
+function normalizeCalendarEventsForDays(rawEvents, targetDays) {
+  const byDay = Object.fromEntries(targetDays.map((d) => [d, []]));
+  if (!Array.isArray(rawEvents)) return byDay;
+  for (const ev of rawEvents) {
+    if (!ev || typeof ev !== "object") continue;
+    const summary = String(ev.summary || "(제목 없음)").trim();
+    if (/^\[취소\]/.test(summary)) continue;
+    const allDay = Boolean(ev.allDay);
+    const startMs = Date.parse(ev.startAt);
+    if (!Number.isFinite(startMs)) continue;
+    let endMs = ev.endAt ? Date.parse(ev.endAt) : NaN;
+    if (!Number.isFinite(endMs) || endMs <= startMs) {
+      endMs = allDay ? startMs + 86400_000 : startMs + 60 * 60_000;
+    }
+    for (const d of targetDays) {
+      const dS = dayStartMs(d), dE = dayStartMs(addDays(d, 1));
+      const inDay = allDay ? (startMs < dE && endMs > dS) : (kstDate(startMs) === d);
+      if (!inDay) continue;
+      const clampedS = Math.max(startMs, dS), clampedE = Math.min(endMs, dE);
+      const durationMin = allDay ? 1440 : Math.max(0, Math.round((clampedE - clampedS) / 60_000));
+      byDay[d].push({
+        kind: "calendar",
+        eventId: ev.id || null,
+        startAt: allDay ? iso(dS) : iso(startMs),
+        endAt: allDay ? iso(dE) : iso(endMs),
+        label: allDay ? `${kstLabel(dS).replace(/ \d+시.*$/, "")} 종일` : kstLabel(startMs),
+        date: d,
+        durationMin,
+        summary,
+        studentName: summary,
+        allDay,
+        description: String(ev.description || "").slice(0, 200),
+      });
+    }
+  }
+  for (const d of targetDays) {
+    byDay[d].sort((a, b) => (b.allDay ? 1 : 0) - (a.allDay ? 1 : 0) || Date.parse(a.startAt) - Date.parse(b.startAt));
+  }
+  return byDay;
+}
+
+function isDuplicateCalendarEvent(calEv, existingItems) {
+  const descMatch = /^consult #(\d+)/i.exec(String(calEv.description || "").trim());
+  if (descMatch) {
+    const cid = Number(descMatch[1]);
+    if (existingItems.some((x) => x.kind === "consult" && Number(x.consultId) === cid)) return true;
+  }
+  if (calEv.allDay) return false;
+  const calMs = Date.parse(calEv.startAt);
+  if (!Number.isFinite(calMs)) return false;
+  const summaryLower = String(calEv.summary || "").toLowerCase();
+  return existingItems.some((x) => {
+    const xMs = Date.parse(x.startAt);
+    if (!Number.isFinite(xMs) || Math.abs(xMs - calMs) > 5 * 60_000) return false;
+    const nm = String(x.studentName || "").trim().toLowerCase();
+    return Boolean(nm && summaryLower.includes(nm));
+  });
+}
+
+function computeSuggestedOpenWindows(ymd, events, { start = "14:00", end = "22:00", minSpanMin = SLOT_MIN } = {}) {
+  const sMin = hhmmToMin(start), eMin = hhmmToMin(end);
+  if (sMin === null || eMin === null || eMin <= sMin) return [];
+  const d0 = dayStartMs(ymd), d1 = dayStartMs(addDays(ymd, 1));
+  const winS = d0 + sMin * 60_000, winE = d0 + eMin * 60_000;
+  const busy = [];
+  for (const ev of events || []) {
+    if (!ev || typeof ev !== "object") continue;
+    if (ev.allDay) {
+      busy.push({ s: d0, e: d1 });
+      continue;
+    }
+    const s = Date.parse(ev.startAt);
+    if (!Number.isFinite(s)) continue;
+    let e = ev.endAt ? Date.parse(ev.endAt) : NaN;
+    if (!Number.isFinite(e) || e <= s) {
+      const dm = Number(ev.durationMin);
+      e = s + (Number.isFinite(dm) && dm > 0 ? dm : 60) * 60_000;
+    }
+    const cs = Math.max(s, winS), ce = Math.min(e, winE);
+    if (ce > cs) busy.push({ s: cs, e: ce });
+  }
+  const merged = mergeIntervals(busy);
+  const free = [];
+  let cur = winS;
+  for (const b of merged) {
+    if (b.s > cur) free.push({ s: cur, e: b.s });
+    if (b.e > cur) cur = b.e;
+  }
+  if (cur < winE) free.push({ s: cur, e: winE });
+  return free
+    .filter((f) => (f.e - f.s) >= minSpanMin * 60_000)
+    .map((f) => {
+      const st = kstHHMM(f.s), en = f.e === d1 ? "24:00" : kstHHMM(f.e);
+      return { start: st, end: en, label: `${st}~${en}` };
+    });
+}
+
 // ═══════════════ 라우트 ═══════════════
 module.exports = function mountSlotSync(app, deps) {
   const { sbSelect, sbInsert, sbPatch, sbRpc, limit, getUser, reqOwner } = deps;
@@ -220,6 +322,7 @@ module.exports = function mountSlotSync(app, deps) {
   const stateGet = typeof deps.stateGet === "function" ? deps.stateGet : async () => null;
   const stateSet = typeof deps.stateSet === "function" ? deps.stateSet : async () => {};
   const now = typeof deps.now === "function" ? deps.now : () => Date.now();
+  const getCalendar = () => (typeof deps.calendar === "function" ? deps.calendar() : deps.calendar) || null;
   const enc = encodeURIComponent;
 
   const fail = (res, status, code, extra) => res.status(status).json({ error: { code, ...(extra || {}) } });
@@ -701,12 +804,13 @@ module.exports = function mountSlotSync(app, deps) {
     res.json({ asOf: iso(nowMs), trainerId: tr.id, trainerName: tr.name, days, leadMin: BOOK_LEAD_MIN, personalDurations: [60, 90, 120, 150, 180], dates });
   }));
 
-  // 오너 브리핑 — 오늘 · 내일 수업(예약) · 상담 / 최근 7일 입금 / 잔여 ≤ 3판 / 미처리 요청 수. 읽기만.
+  // 오너 브리핑 — 오늘 · 내일 수업(예약) · 상담 · 구글 캘린더 일정 / 최근 7일 입금 / 잔여 ≤ 3판 / 미처리 요청 수. 읽기만.
   app.get("/api/yubi-academy/owner-briefing", rateLimit("yubiAcademy", 60, 60_000), requireOwner, wrap(async (_req, res) => {
     const nowMs = now(), today = kstDate(nowMs), tomorrow = addDays(today, 1);
     const dayS = dayStartMs(today), dayE = dayStartMs(addDays(today, 2));
     const since7 = addDays(today, -6);
-    const [bookings, consults, pays, roster, pending] = await Promise.all([
+    const cal = getCalendar();
+    const [bookings, consults, pays, roster, pending, calRaw] = await Promise.all([
       selectAll("slot_bookings", `select=id,student_id,status,duration_min,trainer_slots!inner(trainer_id,slot_start,lesson_type,duration_min)`
         + `&status=in.(${LIVE_BOOKING.join(",")})&span_head_id=is.null&trainer_slots.slot_start=gte.${enc(iso(dayS))}&trainer_slots.slot_start=lt.${enc(iso(dayE))}`).catch(() => []),
       sbSelect("consults", `select=id,student_name,student_id,kind,consult_type,status,scheduled_at,duration_min,handler_id,trainer_id`
@@ -714,24 +818,37 @@ module.exports = function mountSlotSync(app, deps) {
       sbSelect("payments", `select=id,student_id,paid_at,amount,games,kind&paid_at=gte.${since7}&order=paid_at.desc&limit=500`).catch(() => []),
       rosterRows(),
       sbSelect("slot_open_requests", "select=id,student_id,requested_start,created_at&status=eq.pending&order=created_at.asc&limit=100").catch(() => null),
+      cal && typeof cal.list === "function" ? cal.list(iso(dayS), iso(dayE)).catch(() => null) : Promise.resolve(null),
     ]);
     const nameOf = Object.fromEntries(roster.staff.map((r) => [r.id, r.name]));
     const sids = [...new Set([...bookings.map((b) => b.student_id), ...pays.map((p) => p.student_id), ...(pending || []).map((p) => p.student_id)])].filter(Boolean);
     const stuName = sids.length ? Object.fromEntries((await sbSelect("students", `select=id,name&id=in.(${sids.join(",")})`)).map((s) => [s.id, s.name])) : {};
-    const lessons = bookings.map((b) => { const s = b.trainer_slots || {}; const t = Date.parse(s.slot_start); return {
-      kind: "lesson", bookingId: b.id, startAt: s.slot_start, label: kstLabel(t), date: kstDate(t), lessonType: s.lesson_type,
-      durationMin: b.duration_min ?? s.duration_min ?? SLOT_MIN, studentId: b.student_id, studentName: stuName[b.student_id] || null,
+    const lessons = bookings.map((b) => { const s = b.trainer_slots || {}; const t = Date.parse(s.slot_start); const dur = b.duration_min ?? s.duration_min ?? SLOT_MIN; return {
+      kind: "lesson", bookingId: b.id, startAt: s.slot_start, endAt: iso(t + dur * 60_000), label: kstLabel(t), date: kstDate(t), lessonType: s.lesson_type,
+      durationMin: dur, studentId: b.student_id, studentName: stuName[b.student_id] || null,
       trainerId: s.trainer_id, trainerName: nameOf[s.trainer_id] || null, status: b.status }; });
-    const talks = (consults || []).map((c) => { const t = Date.parse(c.scheduled_at); const tid = c.handler_id ?? c.trainer_id; return {
-      kind: "consult", consultId: c.id, startAt: c.scheduled_at, label: kstLabel(t), date: kstDate(t), consultType: c.consult_type || c.kind,
-      durationMin: c.duration_min ?? 90, studentName: c.student_name || null, trainerId: tid ?? null, trainerName: nameOf[tid] || null, status: c.status }; });
-    const all = [...lessons, ...talks].sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+    const talks = (consults || []).map((c) => { const t = Date.parse(c.scheduled_at); const tid = c.handler_id ?? c.trainer_id; const dur = c.duration_min ?? 90; return {
+      kind: "consult", consultId: c.id, startAt: c.scheduled_at, endAt: iso(t + dur * 60_000), label: kstLabel(t), date: kstDate(t), consultType: c.consult_type || c.kind,
+      durationMin: dur, studentName: c.student_name || null, trainerId: tid ?? null, trainerName: nameOf[tid] || null, status: c.status }; });
+    const dbEvents = [...lessons, ...talks];
+    const calAvailable = Array.isArray(calRaw);
+    const calByDay = normalizeCalendarEventsForDays(calAvailable ? calRaw : [], [today, tomorrow]);
+    const calUniqueToday = calByDay[today].filter((ev) => !isDuplicateCalendarEvent(ev, dbEvents.filter((x) => x.date === today)));
+    const calUniqueTomorrow = calByDay[tomorrow].filter((ev) => !isDuplicateCalendarEvent(ev, dbEvents.filter((x) => x.date === tomorrow)));
+    const sortEvents = (arr) => [...arr].sort((a, b) => (b.allDay ? 1 : 0) - (a.allDay ? 1 : 0) || Date.parse(a.startAt) - Date.parse(b.startAt));
+    const schedToday = sortEvents([...dbEvents.filter((x) => x.date === today), ...calUniqueToday]);
+    const schedTomorrow = sortEvents([...dbEvents.filter((x) => x.date === tomorrow), ...calUniqueTomorrow]);
     const lowGames = roster.students.filter((s) => !s.isTest && s.remaining <= LOW_GAMES)
       .sort((a, b) => a.remaining - b.remaining)
       .map((s) => ({ studentId: s.studentId, name: s.name, discordId: s.discordId, trainerName: s.trainerName, remaining: s.remaining, lastLessonOn: s.lastLessonOn, hasUpcoming: s.hasUpcoming }));
     res.json({
       asOf: iso(nowMs), today, tomorrow,
-      schedule: { today: all.filter((x) => x.date === today), tomorrow: all.filter((x) => x.date === tomorrow), consultsAvailable: consults !== null },
+      schedule: { today: schedToday, tomorrow: schedTomorrow, consultsAvailable: consults !== null },
+      calendar: { today: calByDay[today], tomorrow: calByDay[tomorrow], available: calAvailable },
+      suggestedOpenWindows: {
+        today: computeSuggestedOpenWindows(today, schedToday),
+        tomorrow: computeSuggestedOpenWindows(tomorrow, schedTomorrow),
+      },
       payments7d: { from: since7, to: today, count: pays.length, totalAmount: pays.reduce((a, p) => a + Number(p.amount || 0), 0),
                     rows: pays.map((p) => ({ paidOn: p.paid_at, amount: Number(p.amount || 0), games: Number(p.games || 0), kind: p.kind, studentId: p.student_id, studentName: stuName[p.student_id] || null })) },
       lowGames: { threshold: LOW_GAMES, count: lowGames.length, students: lowGames },
@@ -748,4 +865,5 @@ Object.assign(module.exports, {
   SLOT_MIN, BOOK_LEAD_MIN, DEFAULT_BUFFER_MIN, MAX_CELLS_PER_OPEN, CLOSE_TYPES_DEFAULT, RULES_KEY,
   kstDate, kstLabel, dayStartMs, weekdayOf, addDays, hhmmToMin, isRealDate,
   mergeIntervals, padIntervals, parseWhitelist, expandWindows, parseBusy, cellsOf, runsOf, planSync, verdictFor,
+  normalizeCalendarEventsForDays, isDuplicateCalendarEvent, computeSuggestedOpenWindows,
 });
