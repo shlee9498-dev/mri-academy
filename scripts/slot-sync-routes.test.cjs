@@ -518,7 +518,7 @@ test("google-calendar.cjs list() — RS256 토큰 발급 · 취소/투명/[취�
     env: { GOOGLE_CALENDAR_ID: "owner@example.com", GOOGLE_CALENDAR_SA: JSON.stringify(sa) },
     fetchImpl: async (url, opts) => {
       seen.push({ url, method: opts.method });
-      if (String(url).includes("oauth2.googleapis.com")) {
+      if (new URL(url).hostname === "oauth2.googleapis.com") {
         return { ok: true, json: async () => ({ access_token: "tok-1", expires_in: 3600 }) };
       }
       return {
