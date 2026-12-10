@@ -479,6 +479,13 @@ function normEventConfig(value, evId) {
   const race = scoring === "race"
     ? { goal: goalOf(v.raceGoal) || RACE_GOAL_DEFAULT, penalty: v.racePenalty === "stored" ? "stored" : "none", teamGoals, goalBy }
     : null;
+  const teamLabels = {};
+  if (v.teamLabels && typeof v.teamLabels === "object") {
+    for (const [k2, l2] of Object.entries(v.teamLabels)) {
+      const lbl = typeof l2 === "string" ? l2.trim() : "";
+      if (k2 && lbl && lbl.length <= 30) teamLabels[k2] = lbl;
+    }
+  }
   return {
     // 판 순번 버닝이면 boostAt 은 읽지 않는다(null) — 옛 화면이 「1.5배 판까지 N분」을 잘못 띄우지 않게
     boostAt: boostMode === "time" ? ms(v.boostAt) : null, boostMul: Number.isFinite(mul) && mul >= 1 && mul <= 3 ? mul : 1.5,
@@ -487,6 +494,7 @@ function normEventConfig(value, evId) {
     auto: v.auto !== false, voidDeaths, voidGames, liveTokens, lateRevive, revivePhase, penaltyBy, mode,
     excludeBots: v.excludeBots === true,   // §1.25 팀 점수에서도 봇(ai.*) 킬 · 딜 빼기(기본 꺼짐 · 치킨 · 감점은 그대로)
     scoring, race,
+    ...(Object.keys(teamLabels).length ? { teamLabels } : {}),
   };
 }
 const voidKey = (teamName, matchId) => `${teamName}|${matchId}`;
@@ -890,13 +898,14 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
       provisional: presses.filter((ts) => ts > b.lastEnd).length, boostUsed: b.boostUsed, lastEnd: b.lastEnd, ...seqBoosts(games, cfg) };
   });
   if (raceOn) rankRace(list, cfg.race); else rankTeams(list);
+  const labelOf = (n) => (cfg.teamLabels && cfg.teamLabels[n]) || n;
   // 역전까지 — 1등 총점을 넘기려면 몇 점이 더 필요한가(서버가 계산해 내려준다). 치킨 한 번(+8)을 넣으면 남는 점수 = 킬(또는 딜 100)로 채울 몫
   const top = list[0];
   list.forEach((t, i) => {
     if (list.length < 2) { t.chase = null; return; }
     if (t.rank === 1) { const rival = list.find((x) => x.rank > 1); t.chase = { lead: rival ? t.total - rival.total : 0 }; return; }
     const toFirst = top.total - t.total; const need = toFirst + 1; const above = list[i - 1];
-    t.chase = { toFirst, need, afterChicken: Math.max(0, need - CHICKEN_BONUS), toNext: above.total - t.total, nextName: above.team.name };
+    t.chase = { toFirst, need, afterChicken: Math.max(0, need - CHICKEN_BONUS), toNext: above.total - t.total, nextName: labelOf(above.team.name) };
   });
   const prev = (lv.ranks && lv.ranks.prev) || {};
   return {
@@ -905,16 +914,19 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
     lateRevive: cfg.lateRevive, revivePhase: cfg.revivePhase, penaltyBy: cfg.penaltyBy, mode: cfg.mode, excludeBots: !!cfg.excludeBots,
     scoring: raceOn ? "race" : "classic", ...(raceOn ? { race: { goal: cfg.race.goal, penalty: cfg.race.penalty, goalBy: cfg.race.goalBy } } : {}),
     run: lv.run || null, rankChangedAt: (lv.ranks && lv.ranks.at) || null,
-    gains: (lv.gains || []).filter((g) => at - g.at < GAIN_SHOW_MS),
-    teams: list.map((t) => ({
-      name: t.team.name, rank: t.rank, prevRank: Number.isInteger(prev[t.team.name]) ? prev[t.team.name] : null,
-      total: t.total, gameScore: t.gameScore, bonus: t.bonus, games: t.games.length,
-      ...(raceOn ? { goal: t.goal, reachedAt: t.reachedAt, reachedSeq: t.reachedSeq, reachedEstimated: t.reachedEstimated, progress: t.progress } : {}),
-      chickens: t.chickens, kills: t.kills, damage: t.damage, provisional: t.provisional, boostUsed: t.boostUsed, lastEnd: t.lastEnd,
-      boosts: t.boosts, nextBoost: t.nextBoost,
-      chase: t.chase, members: t.members, rows: t.rows,
-      ...(admin ? { excluded: t.other, liveToken: cfg.liveTokens[t.team.name] || null } : {}),
-    })),
+    gains: (lv.gains || []).filter((g) => at - g.at < GAIN_SHOW_MS).map((g) => ({ ...g, team: labelOf(g.team) })),
+    teams: list.map((t) => {
+      const disp = labelOf(t.team.name);
+      return {
+        name: disp, rank: t.rank, prevRank: Number.isInteger(prev[disp]) ? prev[disp] : (Number.isInteger(prev[t.team.name]) ? prev[t.team.name] : null),
+        total: t.total, gameScore: t.gameScore, bonus: t.bonus, games: t.games.length,
+        ...(raceOn ? { goal: t.goal, reachedAt: t.reachedAt, reachedSeq: t.reachedSeq, reachedEstimated: t.reachedEstimated, progress: t.progress } : {}),
+        chickens: t.chickens, kills: t.kills, damage: t.damage, provisional: t.provisional, boostUsed: t.boostUsed, lastEnd: t.lastEnd,
+        boosts: t.boosts, nextBoost: t.nextBoost,
+        chase: t.chase, members: t.members, rows: t.rows,
+        ...(admin ? { excluded: t.other, liveToken: cfg.liveTokens[t.team.name] || null } : {}),
+      };
+    }),
   };
 }
 
