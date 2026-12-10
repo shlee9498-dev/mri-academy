@@ -7245,8 +7245,18 @@ async function gmiGuildMember(discordId) {
     opsGet: krOpsGet,
     opsSet: krOpsSet,
     sbSelect,
+    sbUpsert,
     userOf: (req) => getUser(req) || killMembers.userOf(req),
     memberOf: killMembers.memberOf,
+    clanMemberCheck: gmiGuildMember,
+    checkRecentActivity: async (platform, pubgName) => {
+      if (!process.env.PUBG_API_KEY || !pubgName) return null;
+      try {
+        const p = await findPlayer(platform, pubgName, 600_000);
+        const matches = p && p.relationships && p.relationships.matches && p.relationships.matches.data;
+        return { inactive: Array.isArray(matches) && matches.length === 0 };
+      } catch (_) { return null; }
+    },
     isHost: gdcupAdmin,
     isOwner: krOwner,
     isOpener: async (req) => {
@@ -7254,13 +7264,29 @@ async function gmiGuildMember(discordId) {
       const u = getUser(req) || killMembers.userOf(req);
       if (!u) return false;
       const m = await killMembers.memberOf(u.id).catch(() => null);
-      if (m && m.account_id) {
-        const t = await killTiers.lookupAccount(m.account_id, m.ign).catch(() => null);
-        if (t && t.found && Number(t.tier) > 0 && Number(t.tier) <= killraceCasual.CASUAL_TIER_MAX) return true;
+      let accId = m && m.account_id ? m.account_id : null;
+      let ign = m && m.ign ? m.ign : null;
+      if (!accId) {
+        const reg = await sbSelect("clan_registry", `select=account_id,pubg_name&discord_id=eq.${encodeURIComponent(String(u.id))}&limit=1`).catch(() => []);
+        if (reg && reg[0]) {
+          accId = reg[0].account_id || null;
+          ign = ign || reg[0].pubg_name || null;
+        }
+      }
+      if (accId || ign) {
+        const t = await killTiers.lookupAccount(accId, ign).catch(() => null);
+        if (t && t.found && Number(t.tier) > 0 && Number(t.tier) <= 2) return true;
       }
       const g = await gmiGuildMember(u.id).catch(() => null);
       const roleIds = (g && g.roleIds) || [];
-      return killraceCasual.CASUAL_OPENER_ROLE_IDS.some((id) => roleIds.includes(id));
+      if (roleIds.includes("1558719441057874021") || killraceCasual.CASUAL_OPENER_ROLE_IDS.some((id) => roleIds.includes(id))) {
+        return true;
+      }
+      const roleNames = (g && g.roleNames) || [];
+      if (roleNames.some((name) => /팀장|임원|부클마/.test(String(name || "")))) {
+        return true;
+      }
+      return false;
     },
   });
   killAuto.mount(app, { limiter: limit("krAuto", 60, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
