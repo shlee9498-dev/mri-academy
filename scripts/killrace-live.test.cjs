@@ -468,10 +468,12 @@ test("진행자 채점 방식(§1.38.1): race 무감점 + 팀 목표 저장 · �
   assert.equal((await host({ action: "scoring", by: "오너", scoring: "race", teamGoals: { "1팀": 5 } })).body.error.code, "bad_team_goals");
   const r = await host({
     action: "scoring", by: "총무", scoring: "race", racePenalty: "none",
-    raceGoal: 150, raceGoalBy: "fixed", teamGoals: { "1팀": 150, "2팀": 141 }
+    raceGoal: 150, raceGoalBy: "fixed", teamGoals: { "1팀": 150, "2팀": 141 },
+    teamLabels: { "1팀": "민준팀", "2팀": "현성팀" }
   });
   assert.deepEqual([r.code, r.body.changed, r.body.scoring, r.body.rerun], [200, true, "race", "ok"]);
   assert.deepEqual(w.cfg[3].teamGoals, { "1팀": 150, "2팀": 141 });
+  assert.deepEqual(w.cfg[3].teamLabels, { "1팀": "민준팀", "2팀": "현성팀" });
   assert.equal(w.cfg[3].racePenalty, "none");
   assert.deepEqual(w.aggs, [3]);
   assert.equal(w.logs[3].at(-1).action, "scoring");

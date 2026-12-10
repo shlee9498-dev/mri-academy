@@ -514,6 +514,17 @@ function createLive(deps) {
           patch.teamGoals = tg;
         }
       }
+      if (b.teamLabels != null) {
+        if (typeof b.teamLabels !== "object" || Array.isArray(b.teamLabels)) return res.status(400).json({ error: { code: "bad_team_labels" } });
+        const tl = {};
+        for (const [k, v] of Object.entries(b.teamLabels)) {
+          const from = String(k || "").trim();
+          const to = String(v == null ? "" : v).trim();
+          if (!from || from.length > 30 || !to || to.length > 30) return res.status(400).json({ error: { code: "bad_team_labels" } });
+          tl[from] = to;
+        }
+        patch.teamLabels = tl;
+      }
       await killrace.saveConfig(ev.id, patch);
       await hostLog(ev.id, { by, action, before: { scoring: cfg.scoring, race: cfg.race }, after: patch });
       pastCache.clear();
@@ -522,7 +533,9 @@ function createLive(deps) {
       return done({ changed: true, scoring, rerun });
     }
     // 팀별 보너스 — 정수 −100 ~ 100 · 비우면 지운다 · 등록 전 팀 이름도 받는다(등록되는 순간 붙는다 · 10/6 4회)
-    const team = String(b.team == null ? "" : b.team).trim();
+    const teamRaw = String(b.team == null ? "" : b.team).trim();
+    const revLabels = Object.fromEntries(Object.entries(cfg.teamLabels || {}).map(([k, v]) => [v, k]));
+    const team = revLabels[teamRaw] || teamRaw;
     if (!team || team.length > 30) return res.status(400).json({ error: { code: "bad_team" } });
     const pts = b.points == null || b.points === "" ? null : Number(b.points);
     if (pts !== null && !(Number.isInteger(pts) && pts >= -100 && pts <= 100)) return res.status(400).json({ error: { code: "bad_points" } });
@@ -568,16 +581,21 @@ function createLive(deps) {
       await hostLog(ev.id, { by: hostBy(b.by) || "?", action, before: { boostAt: was }, after: { boostAt: t } });
       return done();
     }
+    const resolveTeam = async (tName) => {
+      const cfgT = await killrace.loadConfig(ev.id).catch(() => ({}));
+      const rev = Object.fromEntries(Object.entries((cfgT && cfgT.teamLabels) || {}).map(([k, v]) => [v, k]));
+      return rev[tName] || tName;
+    };
     if (action === "leave") {                                  // 이탈 −10 표시 · 해제
-      const r = await killrace.setLeave({ teamName: b.team, seq: Number(b.seq), clear: !!b.clear });
+      const r = await killrace.setLeave({ teamName: await resolveTeam(b.team), seq: Number(b.seq), clear: !!b.clear });
       return done({ score: r.score });
     }
     if (action === "voidDeath") {                              // 핵 사망 무효 표시 · 해제
-      const r = await killrace.setVoidDeath({ teamName: b.team, seq: Number(b.seq), slot: Number(b.slot), clear: !!b.clear });
+      const r = await killrace.setVoidDeath({ teamName: await resolveTeam(b.team), seq: Number(b.seq), slot: Number(b.slot), clear: !!b.clear });
       return done({ score: r.score, penalty: r.penalty });
     }
     if (action === "voidGame") {                               // 낙하 전 튕김 — 이 판 무효 · 해제(해제하면 바로 한 번 집계해 그 판을 되살린다)
-      await killrace.setVoidGame({ teamName: b.team, matchId: b.matchId, clear: !!b.clear });
+      await killrace.setVoidGame({ teamName: await resolveTeam(b.team), matchId: b.matchId, clear: !!b.clear });
       // 무효로 돌려도 바로 한 번 센다 — 뒤 판들의 순번이 당겨져 판 순번 버닝(5 · 7번째)이 옮겨 가기 때문이다(§1.13 · 대회가 끝난 뒤에는 1분 집계가 안 돈다)
       if (ready()) await run("manual");
       return done();
