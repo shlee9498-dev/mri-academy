@@ -1023,7 +1023,8 @@ function buildPlayers({ ev, teams, cfg, rows, roster, at, bots = null, teamEnds 
     }
   }
   const out = b.teams.map((t) => {
-    const players = [...byTeam.get(t.name).values()].sort((x, y) => x.slot - y.slot).map((x) => {
+    const teamMap = byTeam.get(t.rawName || t.name) || byTeam.get(t.name) || new Map();
+    const players = [...teamMap.values()].sort((x, y) => x.slot - y.slot).map((x) => {
       const mt = meta.get(String(x.ign || "").toLowerCase()) || {};
       return { slot: x.slot, ign: x.ign, ...(x.sub ? { sub: true } : {}), kills: x.kills, damage: Math.floor(x.damage), deaths: x.deaths, games: x.games, chickens: x.chickens,
         ...(x.pending ? { pendingGames: x.pending } : {}), tier: mt.tier || null, price: Number.isFinite(mt.price) ? mt.price : null, captain: !!mt.captain };
