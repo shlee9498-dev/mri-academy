@@ -453,8 +453,8 @@ test("2회 · 점수판: 끝까지 공개 · 판별 내역 · 인원 미달 판�
   assert.deepEqual(pub.teams.map((t) => t.prevRank), [2, 1]);
   assert.deepEqual(pub.gains, [{ team: "불사조", delta: 11, at: EV2.end - 60000 }]);       // 5분 지난 것은 뺀다
   assert.equal(pub.updatedAt, "2026-10-08T13:58:00Z");
-  // 공개 응답에는 팀 주소 토큰 · 제외 판 목록이 없다. 진행자만 본다
-  assert.doesNotMatch(JSON.stringify(pub), /tok-b|liveToken|excluded/);
+  // 공개 응답에는 팀 주소 토큰 · 진행자 전용 제외 상세(matchId · mismatchIgns · excluded)가 없다. 진행자만 본다
+  assert.doesNotMatch(JSON.stringify(pub), /tok-b|liveToken|"excluded":|matchId|mismatchIgns/);
   const host = T.buildBoard({ ev: EV2, teams: boardTeams, cfg, rows: boardRows, at: EV2.end - 1, admin: true, live });
   assert.deepEqual([host.teams[1].liveToken, host.teams[0].liveToken, host.teams[1].excluded], ["tok-b", null, []]);
   // live 가 없어도(자동 집계 전) 그대로 그려진다

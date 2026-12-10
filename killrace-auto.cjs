@@ -1,0 +1,1241 @@
+"use strict";
+// ═══════════════ GmI 킬내기 — 무인(오너리스) 자동화 엔진 · 앱↔디스코드 양방향 동기화 ═══════════════
+// 소관: GmI(카지노 트랙) · 코드 소재만 mri-academy.
+// DDL 추가 0건: 기존 ops_state('killrace:auto:current' · 'killrace:auto:schedule' · 'killrace:auto:history') +
+//               event_defs · event_teams · clan_registry 만 사용.
+// 팀 밸런싱: killrace-balancer.cjs(balanceTeams · computeCPS · SIXTH_MAN_HONOR_BONUS) 직접 연동.
+
+const crypto = require("crypto");
+const { balanceTeams, computeCPS, SIXTH_MAN_HONOR_BONUS } = require("./killrace-balancer.cjs");
+
+const AUTO_CURRENT_KEY = "killrace:auto:current";
+const AUTO_SCHEDULE_KEY = "killrace:auto:schedule";
+const AUTO_HISTORY_KEY = "killrace:auto:history";
+const TIERS_KEY = "killrace:tiers";
+const KST_MS = 9 * 3600 * 1000;
+const CLANCUP_BASE_DEFAULT = "https://shlee9498-dev.github.io/gmi-clancup";
+const HISTORY_KEEP = 20;
+
+const DEFAULT_SCHEDULE = Object.freeze({
+  enabled: false,
+  days: Object.freeze([1, 2, 3, 4, 6, 0]),   // 월~목 · 토 · 일 (금요일 기본 제외)
+  startHHMM: "20:30",
+  durationMin: 120,
+  openBeforeMin: 180,
+  scoring: "race",
+  racePenalty: "none",
+  lateRevive: "penalty",
+  boostSeqs: Object.freeze([5, 7]),
+  boostMul: 1.5,
+  discordChannelId: null,
+});
+
+// killrace:tiers (1 ~ 9) → balancer BPI/CPS prior (1.0 ~ 13.0)
+const TIER_TO_CPS_TABLE = Object.freeze([
+  [1, 13.0],
+  [1.5, 11.5],
+  [2, 10.0],
+  [3, 8.5],
+  [4, 7.0],
+  [5, 5.5],
+  [6, 4.2],
+  [7, 3.2],
+  [8, 2.4],
+  [9, 1.8],
+]);
+
+// 수능형 1~9 상대 티어 (누적 백분위 컷: 4% · 11% · 23% · 40% · 60% · 77% · 89% · 96% · 100%)
+const RELATIVE_TIER_LABELS = Object.freeze({
+  1: "챌린저",
+  2: "그랜드마스터",
+  3: "마스터",
+  4: "다이아",
+  5: "에메랄드",
+  6: "플래티넘",
+  7: "골드",
+  8: "실버",
+  9: "브론즈",
+});
+const SUNEUNG_CUTOFFS = Object.freeze([0.04, 0.11, 0.23, 0.40, 0.60, 0.77, 0.89, 0.96, 1.0]);
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const round2 = (v) => Math.round(v * 100) / 100;
+const pad2 = (n) => String(n).padStart(2, "0");
+
+function kstDateStr(ms) {
+  const d = new Date(ms + KST_MS);
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}
+function kstDow(ms) {
+  return new Date(ms + KST_MS).getUTCDay();
+}
+function kstMd(ms) {
+  const d = new Date(ms + KST_MS);
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+}
+function atKstMs(dayStr, hhmm) {
+  return Date.parse(`${dayStr}T${hhmm}:00+09:00`);
+}
+function parseMs(v) {
+  if (typeof v === "number") return Number.isFinite(v) ? v : NaN;
+  if (typeof v === "string" && v.trim()) return Date.parse(v.trim());
+  return NaN;
+}
+
+// 숫자 티어(1~9, 1.5 포함) → CPS/BPI 사전값 선형 보간
+function tierToCpsPrior(tier) {
+  const t = Number(tier);
+  if (!Number.isFinite(t) || t <= 0) return null;
+  if (t <= TIER_TO_CPS_TABLE[0][0]) return TIER_TO_CPS_TABLE[0][1];
+  const last = TIER_TO_CPS_TABLE[TIER_TO_CPS_TABLE.length - 1];
+  if (t >= last[0]) return last[1];
+  for (let i = 0; i < TIER_TO_CPS_TABLE.length - 1; i++) {
+    const [t0, c0] = TIER_TO_CPS_TABLE[i];
+    const [t1, c1] = TIER_TO_CPS_TABLE[i + 1];
+    if (t >= t0 && t <= t1) {
+      const ratio = (t - t0) / (t1 - t0);
+      return round2(c0 + (c1 - c0) * ratio);
+    }
+  }
+  return 4.0;
+}
+
+// ═══════════════ 순수 헬퍼 (단위 테스트 대상) ═══════════════
+
+// 팀 목표 점수 + 팀원별 할당 점수(quotaPts) · 목표 킬(quotaKills)
+// 9회 실측(114 ~ 156점) 기준: 4인 120분 기준 100 ~ 180점 범위로 클램프, 팀원 할당 합 === goal 보장
+function computeTeamGoalAndQuotas(team, { durationMin = 120, basePtsPerCps = 4.65 } = {}) {
+  const rawMembers = Array.isArray(team && team.members) ? team.members : Array.isArray(team) ? team : [];
+  const dur = clamp(Number(durationMin) || 120, 30, 360);
+  const timeFactor = dur / 120;
+  const ptsPerCps = Number.isFinite(Number(basePtsPerCps)) && Number(basePtsPerCps) > 0 ? Number(basePtsPerCps) : 4.65;
+
+  const enriched = rawMembers.map((m) => {
+    let cps = Number(m && m.cps);
+    if (!Number.isFinite(cps) || cps <= 0) {
+      const prior = m && m.tier != null ? tierToCpsPrior(m.tier) : null;
+      cps = computeCPS(prior != null ? { ...m, bpiScore: prior } : m).cps;
+    }
+    return { ...m, cps: round2(cps) };
+  });
+
+  const totalCps = enriched.reduce((s, m) => s + m.cps, 0);
+  const isDuo = enriched.length > 0 && enriched.length <= 2;
+  const minGoal = Math.round((isDuo ? 55 : 100) * timeFactor);
+  const maxGoal = Math.round((isDuo ? 110 : 180) * timeFactor);
+  const rawGoal = Math.round(totalCps * ptsPerCps * timeFactor);
+  const goal = enriched.length ? clamp(rawGoal, minGoal, maxGoal) : 0;
+
+  if (!enriched.length) return { goal: 0, totalCps: 0, members: [] };
+
+  // Largest-remainder 분배로 팀원별 quotaPts 합이 정확히 goal 이 되게 맞춤
+  const weights = enriched.map((m) => Math.max(1, m.cps));
+  const wSum = weights.reduce((s, w) => s + w, 0);
+  const exact = weights.map((w) => (goal * w) / wSum);
+  const floors = exact.map((x) => Math.floor(x));
+  let rem = goal - floors.reduce((s, x) => s + x, 0);
+  const order = exact
+    .map((x, idx) => ({ idx, frac: x - floors[idx], w: weights[idx] }))
+    .sort((a, b) => b.frac - a.frac || b.w - a.w || a.idx - b.idx);
+  for (let i = 0; i < rem && i < order.length; i++) {
+    floors[order[i].idx] += 1;
+  }
+
+  const members = enriched.map((m, i) => {
+    const quotaPts = floors[i];
+    const quotaKills = Math.max(1, Math.round(quotaPts * 0.45));
+    return { ...m, quotaPts, quotaKills };
+  });
+
+  return { goal, totalCps: round2(totalCps), members };
+}
+
+// 수능형 1~9 상대 티어 산출 (ptsPerGame → avgDmg → killsPerGame 순)
+function computeRelativeTiers(players) {
+  const list = Array.isArray(players) ? players : [];
+  if (!list.length) return [];
+
+  const prepared = list.map((p, idx) => {
+    const games = Math.max(0, Number(p && p.games) || 0);
+    const kills = Number(p && p.kills) || 0;
+    const damage = Number(p && p.damage) || 0;
+    const chickens = Number(p && p.chickens) || 0;
+    const killsPerGame = Number.isFinite(Number(p && p.killsPerGame))
+      ? Number(p.killsPerGame)
+      : games > 0 ? kills / games : 0;
+    const avgDmg = Number.isFinite(Number(p && p.avgDmg))
+      ? Number(p.avgDmg)
+      : games > 0 ? damage / games : 0;
+    const ptsPerGame = Number.isFinite(Number(p && p.ptsPerGame))
+      ? Number(p.ptsPerGame)
+      : games > 0 ? (kills + damage / 100 + chickens * 2) / games : 0;
+    return {
+      src: p,
+      idx,
+      ign: String((p && (p.ign || p.pubgName || p.name)) || ""),
+      games,
+      kills,
+      damage,
+      chickens,
+      ptsPerGame: round2(ptsPerGame),
+      avgDmg: Math.round(avgDmg),
+      killsPerGame: round2(killsPerGame),
+    };
+  });
+
+  prepared.sort(
+    (a, b) =>
+      b.ptsPerGame - a.ptsPerGame ||
+      b.avgDmg - a.avgDmg ||
+      b.killsPerGame - a.killsPerGame ||
+      a.ign.localeCompare(b.ign) ||
+      a.idx - b.idx
+  );
+
+  const N = prepared.length;
+  return prepared.map((item, i) => {
+    const prev = i > 0 ? prepared[i - 1] : null;
+    const sameAsPrev = !!(
+      prev &&
+      prev.ptsPerGame === item.ptsPerGame &&
+      prev.avgDmg === item.avgDmg &&
+      prev.killsPerGame === item.killsPerGame
+    );
+    let rankIdx = i;
+    if (sameAsPrev) {
+      let j = i - 1;
+      while (
+        j > 0 &&
+        prepared[j - 1].ptsPerGame === item.ptsPerGame &&
+        prepared[j - 1].avgDmg === item.avgDmg &&
+        prepared[j - 1].killsPerGame === item.killsPerGame
+      ) j--;
+      rankIdx = j;
+    }
+    const pct = N <= 1 ? 0 : rankIdx / (N - 1);
+    let tier = 9;
+    for (let t = 0; t < SUNEUNG_CUTOFFS.length; t++) {
+      if (pct <= SUNEUNG_CUTOFFS[t] + 1e-9) {
+        tier = t + 1;
+        break;
+      }
+    }
+    return {
+      ...item.src,
+      ign: item.ign,
+      games: item.games,
+      kills: item.kills,
+      damage: item.damage,
+      chickens: item.chickens,
+      ptsPerGame: item.ptsPerGame,
+      avgDmg: item.avgDmg,
+      killsPerGame: item.killsPerGame,
+      rank: rankIdx + 1,
+      relativeTier: tier,
+      tierLabel: RELATIVE_TIER_LABELS[tier],
+      percentile: Math.round(pct * 1000) / 10,
+    };
+  });
+}
+
+// KST 기준 자동 세션 오픈 판단 (순수 함수)
+function shouldAutoOpenNow(schedule, currentSession, nowMs) {
+  const sch = normSchedule(schedule);
+  if (!sch.enabled) return { open: false, reason: "disabled" };
+  if (!Number.isFinite(nowMs)) return { open: false, reason: "bad_time" };
+
+  const todayKst = kstDateStr(nowMs);
+  const dow = kstDow(nowMs);
+  if (!sch.days.includes(dow)) return { open: false, reason: "day_off", kstDate: todayKst, dow };
+
+  const startAt = atKstMs(todayKst, sch.startHHMM);
+  const openAt = startAt - sch.openBeforeMin * 60000;
+  const endAt = startAt + sch.durationMin * 60000;
+  if (nowMs < openAt) return { open: false, reason: "too_early", kstDate: todayKst, openAt, startAt };
+  if (nowMs >= startAt) return { open: false, reason: "past_start", kstDate: todayKst, startAt };
+
+  if (currentSession && typeof currentSession === "object") {
+    if (currentSession.kstDate === todayKst) {
+      return { open: false, reason: "already_opened_today", kstDate: todayKst };
+    }
+    if (currentSession.status === "open" || currentSession.status === "live") {
+      return { open: false, reason: "active_session_exists", kstDate: todayKst };
+    }
+  }
+  return { open: true, kstDate: todayKst, openAt, startAt, endAt };
+}
+
+// 스케줄 정규화
+function normSchedule(raw) {
+  const v = raw && typeof raw === "object" ? raw : {};
+  const days = Array.isArray(v.days)
+    ? [...new Set(v.days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))]
+    : [...DEFAULT_SCHEDULE.days];
+  const startHHMM = typeof v.startHHMM === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v.startHHMM.trim())
+    ? v.startHHMM.trim() : DEFAULT_SCHEDULE.startHHMM;
+  const durationMin = Number.isInteger(Number(v.durationMin)) && Number(v.durationMin) >= 30 && Number(v.durationMin) <= 360
+    ? Number(v.durationMin) : DEFAULT_SCHEDULE.durationMin;
+  const openBeforeMin = Number.isInteger(Number(v.openBeforeMin)) && Number(v.openBeforeMin) >= 15 && Number(v.openBeforeMin) <= 720
+    ? Number(v.openBeforeMin) : DEFAULT_SCHEDULE.openBeforeMin;
+  const scoring = v.scoring === "classic" ? "classic" : "race";
+  const racePenalty = v.racePenalty === "stored" ? "stored" : "none";
+  const lateRevive = ["penalty", "flag", "off"].includes(v.lateRevive) ? v.lateRevive : DEFAULT_SCHEDULE.lateRevive;
+  const boostSeqs = Array.isArray(v.boostSeqs) && v.boostSeqs.length && v.boostSeqs.every((x) => Number.isInteger(Number(x)) && Number(x) >= 1 && Number(x) <= 50)
+    ? [...new Set(v.boostSeqs.map(Number))].sort((a, b) => a - b)
+    : [...DEFAULT_SCHEDULE.boostSeqs];
+  const boostMul = Number.isFinite(Number(v.boostMul)) && Number(v.boostMul) >= 1 && Number(v.boostMul) <= 3
+    ? Number(v.boostMul) : DEFAULT_SCHEDULE.boostMul;
+  const discordChannelId = typeof v.discordChannelId === "string" && /^\d{5,25}$/.test(v.discordChannelId.trim())
+    ? v.discordChannelId.trim() : null;
+  return {
+    enabled: v.enabled === true,
+    days,
+    startHHMM,
+    durationMin,
+    openBeforeMin,
+    scoring,
+    racePenalty,
+    lateRevive,
+    boostSeqs,
+    boostMul,
+    discordChannelId,
+  };
+}
+
+function captainShortOf(ign) {
+  const s = String(ign || "").trim().replace(/^gmi[_\-\s]+/i, "").trim();
+  return (s || String(ign || "팀").trim()).slice(0, 12);
+}
+
+function computeCounts(entries) {
+  const list = Array.isArray(entries) ? entries : [];
+  let confirmed = 0;
+  let sixmanWait = 0;
+  let checkedIn = 0;
+  for (const e of list) {
+    if (e.role === "sixman_wait") sixmanWait += 1;
+    else confirmed += 1;
+    if (e.checkedIn) checkedIn += 1;
+  }
+  return { total: list.length, confirmed, sixmanWait, waitlist: sixmanWait, waiting: sixmanWait, checkedIn };
+}
+
+// 공개 응답 정제 — 실명 · 계좌 · 은행 · 전화번호 · 비인가 discordId 절대 제외
+function sanitizeEntry(e, includeDiscordId = false) {
+  if (!e || typeof e !== "object") return null;
+  return {
+    ...(includeDiscordId ? { discordId: e.discordId ? String(e.discordId) : null } : {}),
+    discordName: e.discordName ? String(e.discordName).slice(0, 40) : null,
+    pubgName: String(e.pubgName || "").slice(0, 40),
+    role: e.role === "sixman_wait" ? "sixman_wait" : "confirmed",
+    checkedIn: !!e.checkedIn,
+    checkedInAt: Number.isFinite(e.checkedInAt) ? e.checkedInAt : null,
+    registeredAt: Number.isFinite(e.registeredAt) ? e.registeredAt : null,
+    source: e.source === "app" ? "app" : "discord",
+    grade: e.grade ? String(e.grade).slice(0, 12) : null,
+    tier: Number.isFinite(Number(e.tier)) && e.tier !== null && e.tier !== "" ? Number(e.tier) : null,
+    platform: e.platform === "kakao" ? "kakao" : "steam",
+    clanVerified: e.clanVerified === true,
+  };
+}
+
+function sanitizeTeam(t) {
+  if (!t || typeof t !== "object") return null;
+  return {
+    teamIndex: t.teamIndex || null,
+    name: String(t.name || ""),
+    displayName: String(t.displayName || t.name || ""),
+    platform: t.platform === "kakao" ? "kakao" : "steam",
+    goal: Number.isFinite(Number(t.goal)) ? Number(t.goal) : null,
+    totalCps: Number.isFinite(Number(t.totalCps)) ? Number(t.totalCps) : null,
+    voiceRoom: t.voiceRoom ? String(t.voiceRoom) : null,
+    members: (Array.isArray(t.members) ? t.members : []).map((m) => ({
+      slot: Number(m.slot) || 0,
+      ign: String(m.ign || m.pubgName || ""),
+      discordName: m.discordName ? String(m.discordName) : null,
+      cps: Number.isFinite(Number(m.cps)) ? Number(m.cps) : null,
+      tier: Number.isFinite(Number(m.tier)) && m.tier !== null && m.tier !== "" ? Number(m.tier) : null,
+      deathPenalty: Number.isFinite(Number(m.deathPenalty)) ? Number(m.deathPenalty) : null,
+      quotaPts: Number.isFinite(Number(m.quotaPts)) ? Number(m.quotaPts) : null,
+      quotaKills: Number.isFinite(Number(m.quotaKills)) ? Number(m.quotaKills) : null,
+    })),
+  };
+}
+
+function sanitizeSixman(m) {
+  if (!m || typeof m !== "object") return null;
+  return {
+    ign: String(m.ign || m.pubgName || ""),
+    discordName: m.discordName ? String(m.discordName) : null,
+    subPriority: Number(m.subPriority) || 1,
+    nextRoundPriority: true,
+    honorBonusPoints: Number.isFinite(Number(m.honorBonusPoints)) ? Number(m.honorBonusPoints) : SIXTH_MAN_HONOR_BONUS,
+  };
+}
+
+function sanitizeSession(s, opts = {}) {
+  if (!s || typeof s !== "object") return null;
+  const includeDiscordId = !!(opts && opts.includeDiscordId);
+  const viewerDiscordId = opts && opts.viewerDiscordId ? String(opts.viewerDiscordId) : null;
+  const rawEntries = Array.isArray(s.entries) ? s.entries : [];
+  const entries = rawEntries.map((e) => sanitizeEntry(e, includeDiscordId)).filter(Boolean);
+  let me = null;
+  if (viewerDiscordId) {
+    const mine = rawEntries.find((e) => e && e.discordId && String(e.discordId) === viewerDiscordId);
+    me = mine
+      ? { signedUp: true, role: mine.role === "sixman_wait" ? "sixman_wait" : "confirmed", checkedIn: !!mine.checkedIn, pubgName: String(mine.pubgName || "") }
+      : { signedUp: false };
+  }
+  return {
+    sessionId: s.sessionId || null,
+    title: s.title || "",
+    kstDate: s.kstDate || null,
+    status: s.status || "open",
+    startAt: Number.isFinite(s.startAt) ? s.startAt : null,
+    endAt: Number.isFinite(s.endAt) ? s.endAt : null,
+    checkinAt: Number.isFinite(s.checkinAt) ? s.checkinAt : null,
+    durationMin: Number(s.durationMin) || 120,
+    scoring: s.scoring === "classic" ? "classic" : "race",
+    racePenalty: s.racePenalty === "stored" ? "stored" : "none",
+    boostSeqs: Array.isArray(s.boostSeqs) ? s.boostSeqs : [5, 7],
+    boostMul: Number.isFinite(Number(s.boostMul)) ? Number(s.boostMul) : 1.5,
+    lateRevive: s.lateRevive || "penalty",
+    autoOpened: !!s.autoOpened,
+    openedAt: Number.isFinite(s.openedAt) ? s.openedAt : null,
+    launchedAt: Number.isFinite(s.launchedAt) ? s.launchedAt : null,
+    eventId: s.eventId != null ? Number(s.eventId) : null,
+    boardUrl: s.boardUrl || null,
+    obsUrl: s.obsUrl || null,
+    entries,
+    counts: computeCounts(entries),
+    teams: (Array.isArray(s.teams) ? s.teams : []).map(sanitizeTeam).filter(Boolean),
+    sixmen: (Array.isArray(s.sixmen) ? s.sixmen : []).map(sanitizeSixman).filter(Boolean),
+    ...(me ? { me } : {}),
+    ...(Array.isArray(s.warnings) && s.warnings.length ? { warnings: s.warnings } : {}),
+  };
+}
+
+function sanitizeSchedulePublic(sch) {
+  const s = normSchedule(sch);
+  return {
+    enabled: s.enabled,
+    days: s.days,
+    startHHMM: s.startHHMM,
+    durationMin: s.durationMin,
+    openBeforeMin: s.openBeforeMin,
+    scoring: s.scoring,
+    racePenalty: s.racePenalty,
+  };
+}
+
+// ═══════════════ HTTP · 자동화 엔진 ═══════════════
+// deps: killrace · opsGet(key) · opsSet(key, val) · sbSelect?(table, q) ·
+//       userOf?(req) · memberOf?(discordId) · isHost(req) · isOwner?(req) · isOpener?(req) ·
+//       clancupBase? · now?() · log?
+function createAuto(deps) {
+  const { killrace } = deps;
+  const sbSelect = deps.sbSelect || null;
+  const opsGet = deps.opsGet || (async (key) => {
+    if (!sbSelect) return null;
+    const rows = await sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(key)}&limit=1`);
+    return rows.length ? rows[0].value : null;
+  });
+  const opsSet = deps.opsSet || (async (key, value) => {
+    if (typeof deps.sbUpsert !== "function") throw new Error("no_opsSet");
+    return deps.sbUpsert("ops_state", { key, value, updated_at: new Date(now()).toISOString() }, "key");
+  });
+  const userOf = deps.userOf || (() => null);
+  const memberOf = deps.memberOf || (async () => null);
+  const isHost = deps.isHost || (() => false);
+  const isOwner = deps.isOwner || (() => false);
+  const isOpener = deps.isOpener || (async () => false);
+  const clancupBase = String(deps.clancupBase || CLANCUP_BASE_DEFAULT).replace(/\/+$/, "");
+  const now = deps.now || (() => Date.now());
+  const log = deps.log || console;
+
+  let chain = Promise.resolve();
+  const serial = (fn) => {
+    const run = chain.then(fn, fn);
+    chain = run.catch(() => {});
+    return run;
+  };
+
+  async function loadCurrent() {
+    const v = await opsGet(AUTO_CURRENT_KEY).catch(() => null);
+    return v && typeof v === "object" && v.sessionId ? v : null;
+  }
+  async function saveCurrent(session) {
+    await opsSet(AUTO_CURRENT_KEY, session);
+    return session;
+  }
+  async function loadSchedule() {
+    const v = await opsGet(AUTO_SCHEDULE_KEY).catch(() => null);
+    return normSchedule(v);
+  }
+  async function saveSchedule(sch) {
+    const normed = normSchedule(sch);
+    await opsSet(AUTO_SCHEDULE_KEY, normed);
+    return normed;
+  }
+  async function loadHistory() {
+    const v = await opsGet(AUTO_HISTORY_KEY).catch(() => null);
+    return v && Array.isArray(v.rounds) ? v.rounds : [];
+  }
+  async function appendHistory(entry) {
+    const rounds = [...(await loadHistory()), entry].slice(-HISTORY_KEEP);
+    await opsSet(AUTO_HISTORY_KEY, { v: 1, rounds });
+    return rounds;
+  }
+  async function loadTierMap() {
+    const v = await opsGet(TIERS_KEY).catch(() => null);
+    return v && v.list && typeof v.list === "object" ? v.list : {};
+  }
+
+  async function lookupClanRegistry({ discordId, pubgName }) {
+    if (!sbSelect) return null;
+    try {
+      if (discordId) {
+        const rows = await sbSelect("clan_registry", `select=discord_id,pubg_name,account_id&discord_id=eq.${encodeURIComponent(String(discordId))}&limit=1`);
+        if (rows && rows.length) return rows[0];
+      }
+      if (pubgName) {
+        const pat = encodeURIComponent(String(pubgName).replace(/[\\%_*]/g, (c) => "\\" + c));
+        const rows = await sbSelect("clan_registry", `select=discord_id,pubg_name,account_id&pubg_name=ilike.${pat}&limit=5`);
+        const hit = (rows || []).find((r) => String(r.pubg_name || "").toLowerCase() === String(pubgName).toLowerCase());
+        if (hit) return hit;
+      }
+    } catch (_) { /* clan_registry 미존재/오류 시 비차단 */ }
+    return null;
+  }
+
+  async function checkHostOrOwner(req) {
+    return !!(isHost(req) || isOwner(req));
+  }
+  async function checkCanOpen(req) {
+    if (isHost(req) || isOwner(req)) return true;
+    return !!(await Promise.resolve(isOpener(req)).catch(() => false));
+  }
+
+  const guard = (fn) => async (req, res) => {
+    try {
+      if (res.setHeader) res.setHeader("Cache-Control", "no-store");
+      await fn(req, res);
+    } catch (e) {
+      if (e && e.userMsg) return res.status(409).json({ error: { code: "rejected", message: e.userMsg } });
+      log.warn("[killrace-auto] failed", String((e && e.message) || e).slice(0, 100));
+      res.status(500).json({ error: { code: "auto_error" } });
+    }
+  };
+
+  // 내부 세션 열기 로직 (POST /open · tick 공용)
+  async function openSessionInternal(opts = {}) {
+    const b = opts && typeof opts === "object" ? opts : {};
+    const at = now();
+    const sch = await loadSchedule();
+    const cur = await loadCurrent();
+
+    const reqId = typeof b.sessionId === "string" && b.sessionId.trim() ? b.sessionId.trim().slice(0, 64) : null;
+    if (cur && cur.status === "open" && reqId && cur.sessionId === reqId) {
+      return { ok: true, idempotent: true, session: cur };
+    }
+    if (cur && (cur.status === "open" || cur.status === "live") && b.force !== true) {
+      return { ok: false, status: 409, code: "session_already_open", session: cur };
+    }
+
+    const durationMin = b.durationMin != null ? Number(b.durationMin) : sch.durationMin;
+    if (!(Number.isInteger(durationMin) && durationMin >= 30 && durationMin <= 360)) {
+      return { ok: false, status: 400, code: "bad_duration" };
+    }
+
+    let startAt;
+    if (b.startAt != null && b.startAt !== "") {
+      startAt = parseMs(b.startAt);
+      if (!Number.isFinite(startAt)) return { ok: false, status: 400, code: "bad_time" };
+    } else {
+      const todayStart = atKstMs(kstDateStr(at), sch.startHHMM);
+      startAt = todayStart > at ? todayStart : at + 60 * 60000;
+    }
+    const endAt = startAt + durationMin * 60000;
+    const checkinAt = startAt - 20 * 60000;
+
+    const scoring = b.scoring != null ? String(b.scoring) : sch.scoring;
+    if (scoring !== "race" && scoring !== "classic") return { ok: false, status: 400, code: "bad_scoring" };
+    const racePenalty = b.racePenalty != null ? String(b.racePenalty) : sch.racePenalty;
+    if (racePenalty !== "none" && racePenalty !== "stored") return { ok: false, status: 400, code: "bad_penalty" };
+    const lateRevive = b.lateRevive != null ? String(b.lateRevive) : sch.lateRevive;
+    if (!["penalty", "flag", "off"].includes(lateRevive)) return { ok: false, status: 400, code: "bad_late_revive" };
+
+    let boostSeqs = sch.boostSeqs;
+    if (b.boostSeqs != null) {
+      if (!Array.isArray(b.boostSeqs) || b.boostSeqs.some((x) => !(Number.isInteger(Number(x)) && Number(x) >= 1 && Number(x) <= 50))) {
+        return { ok: false, status: 400, code: "bad_boost_seqs" };
+      }
+      boostSeqs = [...new Set(b.boostSeqs.map(Number))].sort((a, z) => a - z);
+    }
+    const boostMul = b.boostMul != null ? Number(b.boostMul) : sch.boostMul;
+    if (!(Number.isFinite(boostMul) && boostMul >= 1 && boostMul <= 3)) {
+      return { ok: false, status: 400, code: "bad_boost_mul" };
+    }
+    let discordChannelId = sch.discordChannelId;
+    if (b.discordChannelId != null && b.discordChannelId !== "") {
+      const ch = String(b.discordChannelId).trim();
+      if (!/^\d{5,25}$/.test(ch)) return { ok: false, status: 400, code: "bad_discord_channel" };
+      discordChannelId = ch;
+    }
+
+    const titleRaw = b.title != null && String(b.title).trim()
+      ? String(b.title).replace(/\s+/g, " ").trim()
+      : `${kstMd(startAt)} GmI 자동 킬내기`;
+    if (titleRaw.length > 40) return { ok: false, status: 400, code: "bad_title" };
+
+    if (cur) {
+      await appendHistory({
+        sessionId: cur.sessionId,
+        title: cur.title,
+        kstDate: cur.kstDate,
+        status: cur.status,
+        eventId: cur.eventId || null,
+        archivedAt: at,
+        teams: (cur.teams || []).map((t) => (t.members || []).map((m) => m.ign)),
+      });
+    }
+
+    const kstDate = kstDateStr(startAt);
+    const sessionId = reqId || `auto-${kstDate}-${crypto.randomBytes(4).toString("hex")}`;
+    const session = {
+      v: 1,
+      sessionId,
+      title: titleRaw,
+      kstDate,
+      status: "open",
+      startAt,
+      endAt,
+      checkinAt,
+      durationMin,
+      scoring,
+      racePenalty,
+      boostSeqs,
+      boostMul,
+      lateRevive,
+      discordChannelId,
+      autoOpened: !!b.autoOpened,
+      openedAt: at,
+      launchedAt: null,
+      eventId: null,
+      boardUrl: null,
+      obsUrl: null,
+      entries: [],
+      counts: computeCounts([]),
+      teams: [],
+      sixmen: [],
+    };
+    await saveCurrent(session);
+    log.log(`[killrace-auto] session_opened id=${sessionId} kst=${kstDate} auto=${!!b.autoOpened}`);
+    return { ok: true, session };
+  }
+
+  // GET /api/killrace/auto/session (공개 — 비인가 브라우저는 discordId 제외, JWT 로그인 시 me 포함, 봇/진행자 x-admin-key 는 동기화용 discordId 포함)
+  const getSession = guard(async (req, res) => {
+    const [session, schedule] = await Promise.all([loadCurrent(), loadSchedule()]);
+    const host = !!isHost(req);
+    const viewer = userOf(req);
+    return res.json({
+      ok: true,
+      session: sanitizeSession(session, { includeDiscordId: host, viewerDiscordId: viewer && viewer.id ? viewer.id : null }),
+      schedule: sanitizeSchedulePublic(schedule),
+    });
+  });
+
+  // POST /api/killrace/auto/open (isHost || isOwner || isOpener)
+  const postOpen = guard(async (req, res) => {
+    const allowed = await checkCanOpen(req);
+    if (!allowed) {
+      const hasUser = !!userOf(req);
+      return res.status(hasUser ? 403 : 401).json({ error: { code: hasUser ? "forbidden" : "unauthorized" } });
+    }
+    const r = await serial(() => openSessionInternal(req.body || {}));
+    if (!r.ok) {
+      return res.status(r.status || 400).json({
+        error: { code: r.code },
+        ...(r.session ? { session: sanitizeSession(r.session) } : {}),
+      });
+    }
+    return res.json({
+      ok: true,
+      ...(r.idempotent ? { idempotent: true } : {}),
+      session: sanitizeSession(r.session),
+    });
+  });
+
+  // POST /api/killrace/auto/signup (App JWT 또는 Bot/Host x-admin-key)
+  const postSignup = guard(async (req, res) => {
+    const host = isHost(req);
+    const user = host ? null : userOf(req);
+    if (!host && !user) return res.status(401).json({ error: { code: "unauthorized" } });
+
+    const b = req.body && typeof req.body === "object" ? req.body : {};
+    let discordId = host ? (b.discordId != null ? String(b.discordId).trim() : null) : String(user.id);
+    let discordName = host ? (b.discordName != null ? String(b.discordName).trim() : null) : String(user.name || b.discordName || "").trim();
+    let pubgName = b.pubgName != null ? String(b.pubgName).trim() : (b.ign != null ? String(b.ign).trim() : "");
+    const source = host ? (b.source === "app" ? "app" : "discord") : "app";
+    const role = b.role === "sixman_wait" ? "sixman_wait" : "confirmed";
+    const platform = b.platform === "kakao" ? "kakao" : "steam";
+    const grade = b.grade != null ? String(b.grade).trim().slice(0, 12) : null;
+    const tier = b.tier != null && b.tier !== "" && Number.isFinite(Number(b.tier)) ? Number(b.tier) : null;
+
+    if (!host && !pubgName) {
+      const m = await Promise.resolve(memberOf(discordId)).catch(() => null);
+      if (m && m.ign) pubgName = String(m.ign).trim();
+    }
+    const clanRec = await lookupClanRegistry({ discordId, pubgName });
+    if (!pubgName && clanRec && clanRec.pubg_name) pubgName = String(clanRec.pubg_name).trim();
+    if (!pubgName || pubgName.length > 40) return res.status(400).json({ error: { code: "bad_pubg_name" } });
+
+    return serial(async () => {
+      const session = await loadCurrent();
+      if (!session || session.status !== "open") return res.status(409).json({ error: { code: "no_open_session" } });
+
+      const entries = Array.isArray(session.entries) ? session.entries.slice() : [];
+      const lowIgn = pubgName.toLowerCase();
+      const byDcIdx = discordId ? entries.findIndex((e) => e.discordId && String(e.discordId) === String(discordId)) : -1;
+      const byIgnIdx = entries.findIndex((e) => String(e.pubgName || "").toLowerCase() === lowIgn);
+
+      // 다른 디스코드 계정이 이미 같은 인게임 닉으로 신청한 경우 거절
+      if (byIgnIdx !== -1 && byIgnIdx !== byDcIdx && discordId && entries[byIgnIdx].discordId && entries[byIgnIdx].discordId !== discordId) {
+        return res.status(409).json({ error: { code: "duplicate_pubg_name" } });
+      }
+
+      const at = now();
+      const existingIdx = byDcIdx !== -1 ? byDcIdx : byIgnIdx;
+      let entry;
+      let updated = false;
+
+      if (existingIdx !== -1) {
+        const prev = entries[existingIdx];
+        const checkedIn = b.checkedIn === true ? true : !!prev.checkedIn;
+        entry = {
+          ...prev,
+          discordId: discordId || prev.discordId || null,
+          discordName: discordName || prev.discordName || null,
+          pubgName,
+          role,
+          checkedIn,
+          checkedInAt: checkedIn ? (prev.checkedInAt || at) : null,
+          source,
+          platform,
+          grade: grade || prev.grade || null,
+          tier: tier != null ? tier : (prev.tier != null ? prev.tier : null),
+          position: b.position || prev.position || null,
+          canOrder: b.canOrder != null ? !!b.canOrder : !!prev.canOrder,
+          clanVerified: !!(clanRec || prev.clanVerified),
+        };
+        entries[existingIdx] = entry;
+        updated = true;
+      } else {
+        const checkedIn = b.checkedIn === true;
+        entry = {
+          discordId: discordId || null,
+          discordName: discordName || null,
+          pubgName,
+          role,
+          checkedIn,
+          checkedInAt: checkedIn ? at : null,
+          registeredAt: at,
+          source,
+          platform,
+          grade,
+          tier,
+          position: b.position ? String(b.position).slice(0, 12) : null,
+          canOrder: b.canOrder === true,
+          clanVerified: !!clanRec,
+        };
+        entries.push(entry);
+      }
+
+      session.entries = entries;
+      session.counts = computeCounts(entries);
+      await saveCurrent(session);
+      return res.json({
+        ok: true,
+        ...(updated ? { updated: true } : {}),
+        entry: sanitizeEntry(entry),
+        session: sanitizeSession(session),
+      });
+    });
+  });
+
+  // POST /api/killrace/auto/checkin (App JWT 또는 Bot/Host x-admin-key)
+  const postCheckin = guard(async (req, res) => {
+    const host = isHost(req);
+    const user = host ? null : userOf(req);
+    if (!host && !user) return res.status(401).json({ error: { code: "unauthorized" } });
+    const b = req.body && typeof req.body === "object" ? req.body : {};
+    const discordId = host ? (b.discordId != null ? String(b.discordId).trim() : null) : String(user.id);
+    const pubgName = b.pubgName != null ? String(b.pubgName).trim() : null;
+    if (!discordId && !pubgName) return res.status(400).json({ error: { code: "need_identity" } });
+
+    return serial(async () => {
+      const session = await loadCurrent();
+      if (!session || session.status !== "open") return res.status(409).json({ error: { code: "no_open_session" } });
+      const entries = Array.isArray(session.entries) ? session.entries : [];
+      const idx = entries.findIndex((e) =>
+        (discordId && e.discordId && String(e.discordId) === discordId) ||
+        (pubgName && String(e.pubgName || "").toLowerCase() === pubgName.toLowerCase())
+      );
+      if (idx === -1) return res.status(404).json({ error: { code: "not_signed_up" } });
+      const at = now();
+      entries[idx] = { ...entries[idx], checkedIn: true, checkedInAt: entries[idx].checkedInAt || at };
+      session.entries = entries;
+      session.counts = computeCounts(entries);
+      await saveCurrent(session);
+      return res.json({ ok: true, entry: sanitizeEntry(entries[idx]), session: sanitizeSession(session) });
+    });
+  });
+
+  // POST /api/killrace/auto/cancel (App JWT 또는 Bot/Host x-admin-key) — 확정자 취소 시 sixman_wait 1순위 자동 승격
+  const postCancel = guard(async (req, res) => {
+    const host = isHost(req);
+    const user = host ? null : userOf(req);
+    if (!host && !user) return res.status(401).json({ error: { code: "unauthorized" } });
+    const b = req.body && typeof req.body === "object" ? req.body : {};
+    const discordId = host ? (b.discordId != null ? String(b.discordId).trim() : null) : String(user.id);
+    const pubgName = b.pubgName != null ? String(b.pubgName).trim() : null;
+    if (!discordId && !pubgName) return res.status(400).json({ error: { code: "need_identity" } });
+
+    return serial(async () => {
+      const session = await loadCurrent();
+      if (!session || session.status !== "open") return res.status(409).json({ error: { code: "no_open_session" } });
+      const entries = Array.isArray(session.entries) ? session.entries.slice() : [];
+      const idx = entries.findIndex((e) =>
+        (discordId && e.discordId && String(e.discordId) === discordId) ||
+        (pubgName && String(e.pubgName || "").toLowerCase() === pubgName.toLowerCase())
+      );
+      if (idx === -1) return res.status(404).json({ error: { code: "not_signed_up" } });
+
+      const [removed] = entries.splice(idx, 1);
+      let promoted = null;
+      if (removed.role === "confirmed") {
+        // 가장 먼저 대기 신청한 sixman_wait 를 확정으로 자동 승격
+        let bestWaitIdx = -1;
+        for (let i = 0; i < entries.length; i++) {
+          if (entries[i].role !== "sixman_wait") continue;
+          if (bestWaitIdx === -1 || (entries[i].registeredAt || 0) < (entries[bestWaitIdx].registeredAt || 0)) {
+            bestWaitIdx = i;
+          }
+        }
+        if (bestWaitIdx !== -1) {
+          entries[bestWaitIdx] = { ...entries[bestWaitIdx], role: "confirmed", promotedAt: now() };
+          promoted = sanitizeEntry(entries[bestWaitIdx]);
+        }
+      }
+      session.entries = entries;
+      session.counts = computeCounts(entries);
+      await saveCurrent(session);
+      return res.json({
+        ok: true,
+        removed: sanitizeEntry(removed),
+        ...(promoted ? { promoted } : {}),
+        session: sanitizeSession(session),
+      });
+    });
+  });
+
+  // POST /api/killrace/auto/launch (isHost || isOwner) — 원클릭 무인 런치 (밸런싱 → 목표/할당 → 회차생성 → 팀등록 → 설정저장)
+  const postLaunch = guard(async (req, res) => {
+    if (!(await checkHostOrOwner(req))) {
+      const hasUser = !!userOf(req);
+      return res.status(hasUser ? 403 : 401).json({ error: { code: hasUser ? "forbidden" : "unauthorized" } });
+    }
+    const b = req.body && typeof req.body === "object" ? req.body : {};
+
+    return serial(async () => {
+      const at = now();
+      const [session, sch, tierMap, history] = await Promise.all([
+        loadCurrent(),
+        loadSchedule(),
+        loadTierMap(),
+        loadHistory(),
+      ]);
+
+      // 1) 참가자 취합 — 세션 확정/체크인 참가자 + 요청에 직접 전달된 players 병합(중복 제거)
+      const merged = [];
+      const seenDc = new Set();
+      const seenIgn = new Set();
+      const pushPlayer = (raw, orderOffset = 0) => {
+        if (!raw || typeof raw !== "object") return;
+        const pubgName = String(raw.pubgName || raw.ign || raw.name || "").trim();
+        if (!pubgName) return;
+        const low = pubgName.toLowerCase();
+        const dcId = raw.discordId ? String(raw.discordId).trim() : null;
+        if ((dcId && seenDc.has(dcId)) || seenIgn.has(low)) return;
+        if (dcId) seenDc.add(dcId);
+        seenIgn.add(low);
+        merged.push({
+          ...raw,
+          discordId: dcId,
+          discordName: raw.discordName || null,
+          pubgName,
+          ign: pubgName,
+          platform: raw.platform === "kakao" ? "kakao" : (b.platform === "kakao" ? "kakao" : "steam"),
+          // 체크인 완료자는 밸런서 선발 시 최우선되도록 checkedInAt 유지
+          checkedInAt: raw.checkedIn
+            ? (Number.isFinite(raw.checkedInAt) ? raw.checkedInAt : at - 1e6 + orderOffset)
+            : (Number.isFinite(raw.registeredAt) ? raw.registeredAt + 1e9 : at + 1e9 + orderOffset),
+        });
+      };
+
+      if (session && Array.isArray(session.entries)) {
+        const confirmed = session.entries.filter((e) => e.role !== "sixman_wait");
+        const pool = b.onlyCheckedIn === true ? confirmed.filter((e) => e.checkedIn) : confirmed;
+        pool.forEach((e, i) => pushPlayer(e, i));
+      }
+      if (Array.isArray(b.players)) {
+        b.players.forEach((p, i) => pushPlayer(p, 1000 + i));
+      }
+
+      if (merged.length < 8) {
+        return res.status(400).json({ error: { code: "insufficient_players", count: merged.length, minRequired: 8 } });
+      }
+
+      // 2) ops_state['killrace:tiers'] 로 티어 → CPS prior 보강 후 밸런서 호출
+      const enriched = merged.map((p) => {
+        const hit = tierMap[p.ign.toLowerCase()] || null;
+        const tier = p.tier != null && Number.isFinite(Number(p.tier))
+          ? Number(p.tier)
+          : hit && Number.isFinite(Number(hit.tier)) ? Number(hit.tier) : null;
+        const prior = tier != null ? tierToCpsPrior(tier) : null;
+        const hasExplicitBpi = p.cps != null || p.bpiScore != null || p.bpi != null || p.bpiTier != null || p.gdcupTier != null;
+        return {
+          ...p,
+          ...(tier != null ? { tier } : {}),
+          ...(!hasExplicitBpi && prior != null ? { bpiScore: prior } : {}),
+        };
+      });
+
+      const forceTeamSize = b.mode === "duo" && enriched.length < 12 ? 2 : 4;
+      const recentHistory = history.slice(-2).map((h) => ({ teams: Array.isArray(h.teams) ? h.teams : [] }));
+      const balanced = balanceTeams(enriched, { forceTeamSize, recentHistory });
+
+      // 3) 팀별 목표 점수 · 개인 할당량(quotaPts/quotaKills) · 팀 라벨(<captainShort>팀) · 보이스룸 배정
+      const durationMin = clamp(Number(b.durationMin || (session && session.durationMin) || sch.durationMin || 120), 30, 360);
+      const teamGoals = {};
+      const teamLabels = {};
+      const usedLabels = new Set();
+      const voiceRooms = Array.isArray(b.voiceRooms) ? b.voiceRooms : [];
+
+      const launchedTeams = balanced.teams.map((t, idx) => {
+        const gq = computeTeamGoalAndQuotas(t, { durationMin });
+        const captainIgn = (gq.members[0] && gq.members[0].ign) || `${idx + 1}`;
+        let label = `${captainShortOf(captainIgn)}팀`;
+        if (usedLabels.has(label)) label = `${captainShortOf(captainIgn)}${idx + 1}팀`;
+        usedLabels.add(label);
+        const dbTeamName = t.name || `${idx + 1}팀`;
+        teamGoals[dbTeamName] = gq.goal;
+        teamLabels[dbTeamName] = label;
+        const platform = (gq.members[0] && gq.members[0].platform === "kakao") ? "kakao" : (b.platform === "kakao" ? "kakao" : "steam");
+        const voiceRoom = voiceRooms[idx] ? String(voiceRooms[idx]).trim() : `SQUAD ${idx + 1}`;
+        return {
+          teamIndex: idx + 1,
+          name: dbTeamName,
+          displayName: label,
+          platform,
+          teamSize: t.teamSize,
+          goal: gq.goal,
+          totalCps: gq.totalCps,
+          voiceRoom,
+          members: gq.members.map((m) => ({
+            slot: m.slot,
+            ign: m.ign,
+            discordId: m.discordId || null,
+            discordName: m.discordName || null,
+            cps: m.cps,
+            tier: m.tier != null ? m.tier : null,
+            deathPenalty: m.deathPenalty,
+            quotaPts: m.quotaPts,
+            quotaKills: m.quotaKills,
+          })),
+        };
+      });
+
+      // 4) event_defs 생성 → event_teams 등록(allowExpired: false) → ops_state['killrace:event:<id>'] 설정 저장
+      const parsedStart = b.startAt != null && b.startAt !== "" ? parseMs(b.startAt) : NaN;
+      const startMs = Number.isFinite(parsedStart)
+        ? parsedStart
+        : (session && Number.isFinite(session.startAt) && session.startAt >= at - 15 * 60000 ? session.startAt : at);
+      const endMs = startMs + durationMin * 60000;
+      const title = String(b.title || (session && session.title) || `${kstMd(startMs)} GmI 자동 킬내기`).replace(/\s+/g, " ").trim().slice(0, 40);
+
+      const scoring = b.scoring != null ? String(b.scoring) : (session && session.scoring) || sch.scoring || "race";
+      const racePenalty = b.racePenalty != null ? String(b.racePenalty) : (session && session.racePenalty) || sch.racePenalty || "none";
+      const boostSeqs = Array.isArray(b.boostSeqs)
+        ? b.boostSeqs.map(Number)
+        : (session && Array.isArray(session.boostSeqs) ? session.boostSeqs : [...sch.boostSeqs]);
+      const boostMul = Number.isFinite(Number(b.boostMul))
+        ? Number(b.boostMul)
+        : (session && Number.isFinite(Number(session.boostMul)) ? Number(session.boostMul) : sch.boostMul);
+      const lateRevive = b.lateRevive != null ? String(b.lateRevive) : (session && session.lateRevive) || sch.lateRevive || "penalty";
+      const discordChannelId = b.discordChannelId != null && String(b.discordChannelId).trim()
+        ? String(b.discordChannelId).trim()
+        : (session && session.discordChannelId) || sch.discordChannelId || null;
+
+      const ev = await killrace.createEvent({ name: title, start: startMs, end: endMs });
+      const warnings = [];
+      for (const team of launchedTeams) {
+        const reg = await killrace.registerTeam({
+          eventId: ev.id,
+          teamName: team.name,
+          platform: team.platform,
+          igns: team.members.map((m) => m.ign),
+          allowExpired: false,
+        });
+        if (reg && Array.isArray(reg.inactiveWarnings) && reg.inactiveWarnings.length) {
+          for (const w of reg.inactiveWarnings) warnings.push({ team: team.displayName, slot: w.slot, ign: w.ign });
+        }
+      }
+      await killrace.saveConfig(ev.id, {
+        scoring,
+        racePenalty,
+        teamGoals,
+        teamLabels,
+        boostMode: "seq",
+        boostSeqs,
+        boostMul,
+        lateRevive,
+        revivePhase: 4,
+        auto: true,
+        teamSize: balanced.teamSize,
+        ...(discordChannelId ? { discordChannelId } : {}),
+      });
+
+      const boardUrl = `${clancupBase}/killnaegi-board.html?event=${ev.id}`;
+      const obsUrl = `${clancupBase}/killnaegi-board.html?event=${ev.id}&obs=1`;
+      const sixmen = balanced.sixthMen.map(sanitizeSixman);
+      const nextSession = {
+        ...(session || {
+          v: 1,
+          sessionId: `auto-${kstDateStr(startMs)}-${crypto.randomBytes(4).toString("hex")}`,
+          entries: [],
+          autoOpened: false,
+          openedAt: at,
+        }),
+        title,
+        kstDate: kstDateStr(startMs),
+        status: "live",
+        startAt: ev.start,
+        endAt: ev.end,
+        checkinAt: ev.start - 20 * 60000,
+        durationMin,
+        scoring,
+        racePenalty,
+        boostSeqs,
+        boostMul,
+        lateRevive,
+        discordChannelId,
+        launchedAt: at,
+        eventId: ev.id,
+        boardUrl,
+        obsUrl,
+        teams: launchedTeams,
+        sixmen,
+        warnings,
+      };
+      nextSession.counts = computeCounts(nextSession.entries);
+      await saveCurrent(nextSession);
+      await appendHistory({
+        eventId: ev.id,
+        title,
+        kstDate: nextSession.kstDate,
+        launchedAt: at,
+        teams: launchedTeams.map((t) => t.members.map((m) => m.ign)),
+      });
+
+      log.log(`[killrace-auto] launched event#${ev.id} teams=${launchedTeams.length} sixmen=${sixmen.length}`);
+      return res.json({
+        ok: true,
+        eventId: ev.id,
+        boardUrl,
+        obsUrl,
+        teams: launchedTeams.map(sanitizeTeam),
+        sixmen,
+        warnings,
+        diagnostics: balanced.diagnostics,
+        session: sanitizeSession(nextSession),
+      });
+    });
+  });
+
+  // GET /api/killrace/auto/schedule (isHost || isOwner)
+  const getSchedule = guard(async (req, res) => {
+    if (!(await checkHostOrOwner(req))) {
+      const hasUser = !!userOf(req);
+      return res.status(hasUser ? 403 : 401).json({ error: { code: hasUser ? "forbidden" : "unauthorized" } });
+    }
+    const schedule = await loadSchedule();
+    return res.json({ ok: true, schedule });
+  });
+
+  // POST /api/killrace/auto/schedule (isHost || isOwner)
+  const postSchedule = guard(async (req, res) => {
+    if (!(await checkHostOrOwner(req))) {
+      const hasUser = !!userOf(req);
+      return res.status(hasUser ? 403 : 401).json({ error: { code: hasUser ? "forbidden" : "unauthorized" } });
+    }
+    const b = req.body && typeof req.body === "object" ? req.body : {};
+    if (b.startHHMM != null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(b.startHHMM).trim())) {
+      return res.status(400).json({ error: { code: "bad_start_hhmm" } });
+    }
+    if (b.days != null && (!Array.isArray(b.days) || b.days.some((d) => !(Number.isInteger(Number(d)) && Number(d) >= 0 && Number(d) <= 6)))) {
+      return res.status(400).json({ error: { code: "bad_days" } });
+    }
+    if (b.durationMin != null && !(Number.isInteger(Number(b.durationMin)) && Number(b.durationMin) >= 30 && Number(b.durationMin) <= 360)) {
+      return res.status(400).json({ error: { code: "bad_duration" } });
+    }
+    if (b.openBeforeMin != null && !(Number.isInteger(Number(b.openBeforeMin)) && Number(b.openBeforeMin) >= 15 && Number(b.openBeforeMin) <= 720)) {
+      return res.status(400).json({ error: { code: "bad_open_before" } });
+    }
+    if (b.scoring != null && b.scoring !== "race" && b.scoring !== "classic") {
+      return res.status(400).json({ error: { code: "bad_scoring" } });
+    }
+    if (b.racePenalty != null && b.racePenalty !== "none" && b.racePenalty !== "stored") {
+      return res.status(400).json({ error: { code: "bad_penalty" } });
+    }
+    if (b.discordChannelId != null && b.discordChannelId !== "" && !/^\d{5,25}$/.test(String(b.discordChannelId).trim())) {
+      return res.status(400).json({ error: { code: "bad_discord_channel" } });
+    }
+
+    return serial(async () => {
+      const prev = await loadSchedule();
+      const next = await saveSchedule({ ...prev, ...b });
+      return res.json({ ok: true, schedule: next });
+    });
+  });
+
+  // GET /api/killrace/auto/players/:eventId/summary (공개 · 수능형 1~9 상대 티어)
+  const getPlayersSummary = guard(async (req, res) => {
+    const rawId = req.params && req.params.eventId;
+    if (!/^\d{1,6}$/.test(String(rawId || ""))) return res.status(400).json({ error: { code: "bad_event" } });
+    const eventId = Number(rawId);
+    let board;
+    let pl;
+    try {
+      [board, pl] = await Promise.all([
+        killrace.board({ admin: false, eventId }),
+        killrace.players({ eventId }),
+      ]);
+    } catch (e) {
+      if (e && e.userMsg) return res.status(404).json({ error: { code: "no_event" } });
+      throw e;
+    }
+
+    const flat = [];
+    for (const t of (pl && Array.isArray(pl.teams) ? pl.teams : [])) {
+      for (const p of (Array.isArray(t.players) ? t.players : [])) {
+        flat.push({
+          team: t.name,
+          slot: p.slot,
+          ign: p.ign,
+          kills: Number(p.kills) || 0,
+          damage: Number(p.damage) || 0,
+          deaths: Number(p.deaths) || 0,
+          games: Number(p.games) || 0,
+          chickens: Number(p.chickens) || 0,
+          ...(p.sub ? { sub: true } : {}),
+        });
+      }
+    }
+    const tieredPlayers = computeRelativeTiers(flat);
+    const ev = board && board.event ? board.event : null;
+    const finished = !!(ev && Number.isFinite(ev.end) && now() >= ev.end);
+
+    return res.json({
+      ok: true,
+      eventId,
+      eventName: ev ? ev.name : null,
+      finished,
+      scoring: (board && board.scoring) || "classic",
+      rankings: (board && Array.isArray(board.teams) ? board.teams : []).map((t) => ({
+        rank: t.rank,
+        name: t.name,
+        total: t.total,
+        goal: t.goal != null ? t.goal : null,
+        reachedAt: t.reachedAt != null ? t.reachedAt : null,
+        progress: t.progress != null ? t.progress : null,
+        games: t.games,
+        kills: t.kills,
+        damage: t.damage,
+        chickens: t.chickens,
+      })),
+      players: tieredPlayers,
+    });
+  });
+
+  // 1분 주기 스케줄 점검 (opt-in: schedule.enabled === true 일 때만 자동 오픈)
+  async function tick() {
+    try {
+      const [sch, cur] = await Promise.all([loadSchedule(), loadCurrent()]);
+      const chk = shouldAutoOpenNow(sch, cur, now());
+      if (!chk.open) return chk.reason;
+      const r = await serial(() => openSessionInternal({
+        startAt: chk.startAt,
+        durationMin: sch.durationMin,
+        scoring: sch.scoring,
+        racePenalty: sch.racePenalty,
+        boostSeqs: sch.boostSeqs,
+        boostMul: sch.boostMul,
+        lateRevive: sch.lateRevive,
+        discordChannelId: sch.discordChannelId,
+        autoOpened: true,
+      }));
+      return r.ok ? "opened" : r.code;
+    } catch (e) {
+      log.warn("[killrace-auto] tick_failed", String((e && e.message) || e).slice(0, 80));
+      return "error";
+    }
+  }
+
+  function mount(app, { limiter } = {}) {
+    const mw = limiter ? [limiter] : [];
+    app.get("/api/killrace/auto/session", ...mw, getSession);
+    app.post("/api/killrace/auto/open", ...mw, postOpen);
+    app.post("/api/killrace/auto/signup", ...mw, postSignup);
+    app.post("/api/killrace/auto/checkin", ...mw, postCheckin);
+    app.post("/api/killrace/auto/cancel", ...mw, postCancel);
+    app.post("/api/killrace/auto/launch", ...mw, postLaunch);
+    app.get("/api/killrace/auto/schedule", ...mw, getSchedule);
+    app.post("/api/killrace/auto/schedule", ...mw, postSchedule);
+    app.get("/api/killrace/auto/players/:eventId/summary", ...mw, getPlayersSummary);
+  }
+
+  return {
+    mount,
+    tick,
+    getSession,
+    postOpen,
+    postSignup,
+    postCheckin,
+    postCancel,
+    postLaunch,
+    getSchedule,
+    postSchedule,
+    getPlayersSummary,
+  };
+}
+
+module.exports = {
+  createAuto,
+  AUTO_CURRENT_KEY,
+  AUTO_SCHEDULE_KEY,
+  AUTO_HISTORY_KEY,
+  DEFAULT_SCHEDULE,
+  RELATIVE_TIER_LABELS,
+  SUNEUNG_CUTOFFS,
+  SIXTH_MAN_HONOR_BONUS,
+  tierToCpsPrior,
+  computeTeamGoalAndQuotas,
+  computeRelativeTiers,
+  shouldAutoOpenNow,
+  normSchedule,
+  captainShortOf,
+  sanitizeSession,
+  _test: { computeCounts, sanitizeEntry, sanitizeTeam, sanitizeSixman, sanitizeSchedulePublic, kstDateStr, kstDow, atKstMs },
+};
