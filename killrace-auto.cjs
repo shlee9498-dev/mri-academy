@@ -317,14 +317,14 @@ function computeCounts(entries) {
     else confirmed += 1;
     if (e.checkedIn) checkedIn += 1;
   }
-  return { total: list.length, confirmed, sixmanWait, checkedIn };
+  return { total: list.length, confirmed, sixmanWait, waitlist: sixmanWait, waiting: sixmanWait, checkedIn };
 }
 
-// 공개 응답 정제 — 실명 · 계좌 · 은행 · 전화번호 등 민감 정보 절대 제외
-function sanitizeEntry(e) {
+// 공개 응답 정제 — 실명 · 계좌 · 은행 · 전화번호 · 비인가 discordId 절대 제외
+function sanitizeEntry(e, includeDiscordId = false) {
   if (!e || typeof e !== "object") return null;
   return {
-    discordId: e.discordId ? String(e.discordId) : null,
+    ...(includeDiscordId ? { discordId: e.discordId ? String(e.discordId) : null } : {}),
     discordName: e.discordName ? String(e.discordName).slice(0, 40) : null,
     pubgName: String(e.pubgName || "").slice(0, 40),
     role: e.role === "sixman_wait" ? "sixman_wait" : "confirmed",
@@ -373,9 +373,19 @@ function sanitizeSixman(m) {
   };
 }
 
-function sanitizeSession(s) {
+function sanitizeSession(s, opts = {}) {
   if (!s || typeof s !== "object") return null;
-  const entries = (Array.isArray(s.entries) ? s.entries : []).map(sanitizeEntry).filter(Boolean);
+  const includeDiscordId = !!(opts && opts.includeDiscordId);
+  const viewerDiscordId = opts && opts.viewerDiscordId ? String(opts.viewerDiscordId) : null;
+  const rawEntries = Array.isArray(s.entries) ? s.entries : [];
+  const entries = rawEntries.map((e) => sanitizeEntry(e, includeDiscordId)).filter(Boolean);
+  let me = null;
+  if (viewerDiscordId) {
+    const mine = rawEntries.find((e) => e && e.discordId && String(e.discordId) === viewerDiscordId);
+    me = mine
+      ? { signedUp: true, role: mine.role === "sixman_wait" ? "sixman_wait" : "confirmed", checkedIn: !!mine.checkedIn, pubgName: String(mine.pubgName || "") }
+      : { signedUp: false };
+  }
   return {
     sessionId: s.sessionId || null,
     title: s.title || "",
@@ -400,6 +410,7 @@ function sanitizeSession(s) {
     counts: computeCounts(entries),
     teams: (Array.isArray(s.teams) ? s.teams : []).map(sanitizeTeam).filter(Boolean),
     sixmen: (Array.isArray(s.sixmen) ? s.sixmen : []).map(sanitizeSixman).filter(Boolean),
+    ...(me ? { me } : {}),
     ...(Array.isArray(s.warnings) && s.warnings.length ? { warnings: s.warnings } : {}),
   };
 }
@@ -623,12 +634,14 @@ function createAuto(deps) {
     return { ok: true, session };
   }
 
-  // GET /api/killrace/auto/session (공개)
+  // GET /api/killrace/auto/session (공개 — 비인가 브라우저는 discordId 제외, JWT 로그인 시 me 포함, 봇/진행자 x-admin-key 는 동기화용 discordId 포함)
   const getSession = guard(async (req, res) => {
     const [session, schedule] = await Promise.all([loadCurrent(), loadSchedule()]);
+    const host = !!isHost(req);
+    const viewer = userOf(req);
     return res.json({
       ok: true,
-      session: sanitizeSession(session),
+      session: sanitizeSession(session, { includeDiscordId: host, viewerDiscordId: viewer && viewer.id ? viewer.id : null }),
       schedule: sanitizeSchedulePublic(schedule),
     });
   });
