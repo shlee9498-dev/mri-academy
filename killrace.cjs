@@ -1022,8 +1022,10 @@ function buildPlayers({ ev, teams, cfg, rows, roster, at, bots = null, teamEnds 
       if (Number(r.win_place) === 1) cur.chickens += 1;
     }
   }
+  const labelOf = (n) => (cfg && cfg.teamLabels && cfg.teamLabels[n]) || n;
+  const byLabel = new Map(teams.map((t) => [labelOf(t.name), byTeam.get(t.name)]));
   const out = b.teams.map((t) => {
-    const teamMap = byTeam.get(t.rawName || t.name) || byTeam.get(t.name) || new Map();
+    const teamMap = byTeam.get(t.name) || byLabel.get(t.name) || new Map();
     const players = [...teamMap.values()].sort((x, y) => x.slot - y.slot).map((x) => {
       const mt = meta.get(String(x.ign || "").toLowerCase()) || {};
       return { slot: x.slot, ign: x.ign, ...(x.sub ? { sub: true } : {}), kills: x.kills, damage: Math.floor(x.damage), deaths: x.deaths, games: x.games, chickens: x.chickens,
