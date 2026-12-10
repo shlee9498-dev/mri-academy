@@ -461,6 +461,22 @@ test("진행자 늦은 부활 판정 방식(§1.14): 고르기 셋만 · 누가 
   assert.equal(w.cfg[3].lateRevive, "flag");
 });
 
+test("진행자 채점 방식(§1.38.1): race 무감점 + 팀 목표 저장 · 잘못된 값 거절 · 기록 남기고 바로 집계", async () => {
+  const { w, host } = hostWorld();
+  assert.equal((await host({ action: "scoring", by: "오너", scoring: "turbo" })).body.error.code, "bad_scoring");
+  assert.equal((await host({ action: "scoring", by: "오너", scoring: "race", racePenalty: "half" })).body.error.code, "bad_penalty");
+  assert.equal((await host({ action: "scoring", by: "오너", scoring: "race", teamGoals: { "1팀": 5 } })).body.error.code, "bad_team_goals");
+  const r = await host({
+    action: "scoring", by: "총무", scoring: "race", racePenalty: "none",
+    raceGoal: 150, raceGoalBy: "fixed", teamGoals: { "1팀": 150, "2팀": 141 }
+  });
+  assert.deepEqual([r.code, r.body.changed, r.body.scoring, r.body.rerun], [200, true, "race", "ok"]);
+  assert.deepEqual(w.cfg[3].teamGoals, { "1팀": 150, "2팀": 141 });
+  assert.equal(w.cfg[3].racePenalty, "none");
+  assert.deepEqual(w.aggs, [3]);
+  assert.equal(w.logs[3].at(-1).action, "scoring");
+});
+
 // ── Phase 1A: Half-Open 자동 복구 서킷 브레이커 (2분 → 4분 → 8분 지수 백오프 · 안내 문구 · 소급 복구 · ops_state 호환) ──
 test("Half-Open 서킷 브레이커: 3연속 실패 → 2분 → 4분 → 8분 지수 백오프 자동 재시도 · 전광판 안내 · 복구 시 소급 집계", async () => {
   const aggCalls = [];

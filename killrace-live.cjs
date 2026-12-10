@@ -483,6 +483,44 @@ function createLive(deps) {
       if (ready()) { const r = await run("manual", { ev }); rerun = r.ok ? "ok" : r.code; }
       return done({ changed: true, lateRevive: mode, rerun });
     }
+    // 채점 방식(§1.38.1) — classic(총점·감점) | race(목표 선착 · racePenalty "none"이면 사망감점 0 · 팀별 목표 teamGoals)
+    if (action === "scoring") {
+      const scoring = String(b.scoring == null ? "" : b.scoring);
+      if (scoring !== "classic" && scoring !== "race") return res.status(400).json({ error: { code: "bad_scoring" } });
+      const patch = { scoring };
+      if (scoring === "race") {
+        const pen = b.racePenalty == null ? "none" : String(b.racePenalty);
+        if (pen !== "none" && pen !== "stored") return res.status(400).json({ error: { code: "bad_penalty" } });
+        patch.racePenalty = pen;
+        if (b.raceGoal != null) {
+          const g = Number(b.raceGoal);
+          if (!(Number.isInteger(g) && g >= 10 && g <= 10000)) return res.status(400).json({ error: { code: "bad_goal" } });
+          patch.raceGoal = g;
+        }
+        if (b.raceGoalBy != null) {
+          const gb = String(b.raceGoalBy);
+          if (gb !== "fixed" && gb !== "tier") return res.status(400).json({ error: { code: "bad_goal_by" } });
+          patch.raceGoalBy = gb;
+        }
+        if (b.teamGoals != null) {
+          if (typeof b.teamGoals !== "object" || Array.isArray(b.teamGoals)) return res.status(400).json({ error: { code: "bad_team_goals" } });
+          const tg = {};
+          for (const [k, v] of Object.entries(b.teamGoals)) {
+            const name = String(k || "").trim();
+            const n = Number(v);
+            if (!name || name.length > 30 || !(Number.isInteger(n) && n >= 10 && n <= 10000)) return res.status(400).json({ error: { code: "bad_team_goals" } });
+            tg[name] = n;
+          }
+          patch.teamGoals = tg;
+        }
+      }
+      await killrace.saveConfig(ev.id, patch);
+      await hostLog(ev.id, { by, action, before: { scoring: cfg.scoring, race: cfg.race }, after: patch });
+      pastCache.clear();
+      let rerun = null;
+      if (ready()) { const r = await run("manual", { ev }); rerun = r.ok ? "ok" : r.code; }
+      return done({ changed: true, scoring, rerun });
+    }
     // 팀별 보너스 — 정수 −100 ~ 100 · 비우면 지운다 · 등록 전 팀 이름도 받는다(등록되는 순간 붙는다 · 10/6 4회)
     const team = String(b.team == null ? "" : b.team).trim();
     if (!team || team.length > 30) return res.status(400).json({ error: { code: "bad_team" } });
@@ -516,7 +554,7 @@ function createLive(deps) {
       return done({ ms: r.ms });
     }
     // ── 진행자 화면 대회 설정(§1.7) — 새 대회 만들기 · 시각 고치기 · 팀별 보너스 · 늦은 부활 판정 방식(§1.14). 누가(by) · 언제 · 전 → 후 를 회차마다 남긴다 ──
-    if (action === "eventCreate" || action === "eventTimes" || action === "bonus" || action === "lateRevive") return hostAction(action, b, res, done);
+    if (action === "eventCreate" || action === "eventTimes" || action === "bonus" || action === "lateRevive" || action === "scoring") return hostAction(action, b, res, done);
     const ev = await killrace.currentEvent();
     if (action === "auto") { await killrace.saveConfig(ev.id, { auto: b.on !== false }); return done({ auto: b.on !== false }); }
     if (action === "boostAt") {
