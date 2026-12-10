@@ -52,6 +52,8 @@ const killraceStanding = require("./killrace-standing.cjs");
 const killraceCasual = require("./killrace-casual.cjs");
 // 킬내기 무료 일겜 1클릭 프리셋(Phase 0A · 오너 확정 A안 · DDL/env 없음) — 진행자·오너 1클릭 회차 생성 + applycfg 자동 주입. 시험 scripts/killrace-preset.test.cjs
 const killracePreset = require("./killrace-preset.cjs");
+// 킬내기 무인 자동화 엔진 · 앱↔디스코드 양방향 동기화(DDL 0건 · ops_state 저장) — 시험 scripts/killrace-auto.test.cjs
+const killraceAuto = require("./killrace-auto.cjs");
 // 킬내기 판별 상세 기록 채우기(§1.12 · DDL §67) — 대회 시간 밖에 1분에 매치 하나. 시험 scripts/killrace-detail.test.cjs
 const killraceDetail = require("./killrace-detail.cjs");
 // 킬내기 앱 회원(앱 계약 docs/killrace-app-api.md §2 ~ §5) — 로그인 표지 · 내 계정 · 동의 · 스팀 연결 · 탈퇴 · 구분 판정. 시험 scripts/killrace-members.test.cjs
@@ -7110,9 +7112,26 @@ async function gmiGuildMember(discordId) {
       save: (id, state) => sbUpsert("ops_state", { key: shotKey(id), value: state, updated_at: new Date().toISOString() }, "key"),
     },
   });
+  const krOpsGet = async (key) => {
+    const rows = await sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(key)}&limit=1`);
+    return rows.length ? rows[0].value : null;
+  };
+  const krOpsSet = (key, value) => sbUpsert("ops_state", { key, value, updated_at: new Date().toISOString() }, "key");
+  const krNotifyDiscord = async (channelId, text) => {
+    if (!botClient || !channelId || !text) return false;
+    try {
+      const ch = botClient.channels.cache.get(String(channelId)) || await botClient.channels.fetch(String(channelId)).catch(() => null);
+      if (!ch || typeof ch.send !== "function") return false;
+      await ch.send({ content: String(text).slice(0, 1900) });
+      return true;
+    } catch (_) { return false; }
+  };
   const live = killraceLive.createLive({
     killrace: kr, isAdmin: gdcupAdmin,
     decorate: (body, ev) => killShot.decorate(body, ev),
+    notifyDiscord: krNotifyDiscord,
+    opsGet: krOpsGet,
+    opsSet: krOpsSet,
     ready: () => !!(process.env.SUPABASE_URL && process.env.PUBG_API_KEY),
     store: {
       load: async (id) => {
@@ -7220,6 +7239,32 @@ async function gmiGuildMember(discordId) {
       return r.length ? r[0].value : null;
     },
   }).mount(app, { limiter: limit("krPreset", 20, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
+  // 무인(오너리스) 킬내기 자동화 엔진 · 앱↔디스코드 양방향 동기화 (/api/killrace/auto/* · DDL 0건)
+  const killAuto = killraceAuto.createAuto({
+    killrace: kr,
+    opsGet: krOpsGet,
+    opsSet: krOpsSet,
+    sbSelect,
+    userOf: (req) => getUser(req) || killMembers.userOf(req),
+    memberOf: killMembers.memberOf,
+    isHost: gdcupAdmin,
+    isOwner: krOwner,
+    isOpener: async (req) => {
+      if (gdcupAdmin(req) || krOwner(req)) return true;
+      const u = getUser(req) || killMembers.userOf(req);
+      if (!u) return false;
+      const m = await killMembers.memberOf(u.id).catch(() => null);
+      if (m && m.account_id) {
+        const t = await killTiers.lookupAccount(m.account_id, m.ign).catch(() => null);
+        if (t && t.found && Number(t.tier) > 0 && Number(t.tier) <= killraceCasual.CASUAL_TIER_MAX) return true;
+      }
+      const g = await gmiGuildMember(u.id).catch(() => null);
+      const roleIds = (g && g.roleIds) || [];
+      return killraceCasual.CASUAL_OPENER_ROLE_IDS.some((id) => roleIds.includes(id));
+    },
+  });
+  killAuto.mount(app, { limiter: limit("krAuto", 60, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
+  if (process.env.SUPABASE_URL) setInterval(() => { killAuto.tick(); }, 60000).unref();
   // 코인 · 매점 · 배송 · 스위치(§1.28 · 앱 계약 §18) — 오너 = krOwner · 알림 = krDm(기존 봇 DM · 새 env 없음). 클랜 방 길은 수강생 앱 세션 + GmI 길드(클랜 역할)
   const krNotifyOwner = (text) => krDm(process.env.MRI_OWNER_ID, text);
   const krLimiter = limit("krCoin", 60, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } }));

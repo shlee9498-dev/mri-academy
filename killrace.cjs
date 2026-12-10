@@ -303,8 +303,30 @@ function classify(m, team, modes = OK_MODES) {
   if (why) return { kind: "excluded", code: "mode", reason: why };
   if (present.length < size) {
     const miss = team.members.filter((x) => !pidByAcc.has(x.accountId));
-    return { kind: "excluded", code: "인원",
-      reason: `${present.length}인(${miss.map((x) => `${x.slot}번`).join("·")} 빠짐)` };
+    const rosterOf = (pid) => (m.rosters || []).findIndex((r) => (r.pids || []).includes(pid));
+    const knownAccs = new Set(team.members.map((x) => x.accountId));
+    for (const s of team.subs || []) if (s && s.accountId) knownAccs.add(s.accountId);
+    const rosterIdxs = new Set(present.map((x) => rosterOf(pidByAcc.get(x.accountId))).filter((i) => i >= 0));
+    const mismatchIgns = [];
+    const seenMismatch = new Set();
+    for (const rIdx of rosterIdxs) {
+      const r = m.rosters && m.rosters[rIdx];
+      for (const pid of (r && r.pids) || []) {
+        const p = m.parts && m.parts[pid];
+        if (!p || !p.accountId || knownAccs.has(p.accountId)) continue;
+        const ign = String(p.name || "").trim();
+        if (ign && !seenMismatch.has(ign.toLowerCase())) {
+          seenMismatch.add(ign.toLowerCase());
+          mismatchIgns.push(ign);
+        }
+      }
+    }
+    return {
+      kind: "excluded",
+      code: "인원",
+      reason: `${present.length}인(${miss.map((x) => `${x.slot}번`).join("·")} 빠짐)`,
+      ...(mismatchIgns.length ? { mismatchIgns } : {}),
+    };
   }
   const rosterOf = (pid) => (m.rosters || []).findIndex((r) => (r.pids || []).includes(pid));
   const idx = new Set(present.map((x) => rosterOf(pidByAcc.get(x.accountId))));
@@ -486,6 +508,8 @@ function normEventConfig(value, evId) {
       if (k2 && lbl && lbl.length <= 30) teamLabels[k2] = lbl;
     }
   }
+  const discordChannelId = typeof v.discordChannelId === "string" && /^\d{5,25}$/.test(v.discordChannelId.trim())
+    ? v.discordChannelId.trim() : null;
   return {
     // 판 순번 버닝이면 boostAt 은 읽지 않는다(null) — 옛 화면이 「1.5배 판까지 N분」을 잘못 띄우지 않게
     boostAt: boostMode === "time" ? ms(v.boostAt) : null, boostMul: Number.isFinite(mul) && mul >= 1 && mul <= 3 ? mul : 1.5,
@@ -495,6 +519,7 @@ function normEventConfig(value, evId) {
     excludeBots: v.excludeBots === true,   // §1.25 팀 점수에서도 봇(ai.*) 킬 · 딜 빼기(기본 꺼짐 · 치킨 · 감점은 그대로)
     scoring, race,
     ...(Object.keys(teamLabels).length ? { teamLabels } : {}),
+    ...(discordChannelId ? { discordChannelId } : {}),
   };
 }
 const voidKey = (teamName, matchId) => `${teamName}|${matchId}`;
@@ -847,7 +872,7 @@ function seqBoosts(games, cfg) {
 function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) {
   const lv = live || {};
   const raceOn = cfg.scoring === "race" && !!cfg.race;
-  const byTeam = new Map(teams.map((t) => [t.name, { games: [], voids: [], other: [], lastEnd: 0, boostUsed: false }]));
+  const byTeam = new Map(teams.map((t) => [t.name, { games: [], voids: [], other: [], excludedGames: [], lastEnd: 0, boostUsed: false }]));
   let updatedAt = null;
   for (const r of rows || []) {
     const b = byTeam.get(r.team_name);
@@ -858,11 +883,18 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
     if (r.updated_at && (!updatedAt || r.updated_at > updatedAt)) updatedAt = r.updated_at;
     if (r.seq == null) {
       const ex = f.excluded;
+      const mismatchIgns = Array.isArray(f.mismatchIgns) ? f.mismatchIgns.filter((x) => typeof x === "string" && x) : [];
+      if (ex) {
+        const whyText = ex.reason || ex.code || "";
+        b.excludedGames.push(admin
+          ? { matchId: r.match_id, at: startedAt, map: mapKo(r.map), why: whyText, mismatchIgns }
+          : { at: startedAt, map: mapKo(r.map), why: whyText });
+      }
       if (ex && VOID_CODES.has(ex.code)) {
         b.voids.push({ seq: null, void: true, why: ex.code === "무효" ? "drop" : "short", map: mapKo(r.map), startedAt, score: 0, reason: ex.reason || "",
-          ...(admin ? { matchId: r.match_id } : {}) });
+          ...(admin ? { matchId: r.match_id, ...(mismatchIgns.length ? { mismatchIgns } : {}) } : {}) });
         if (endMs > b.lastEnd) b.lastEnd = endMs;
-      } else if (ex) b.other.push({ map: mapKo(r.map), startedAt, reason: ex.reason || "" });
+      } else if (ex) b.other.push({ map: mapKo(r.map), startedAt, reason: ex.reason || "", ...(admin && mismatchIgns.length ? { mismatchIgns } : {}) });
       continue;
     }
     const kills = Number(r.kills) || 0; const damage = Number(r.damage_sum) || 0; const penalty = Number(r.penalty) || 0;
@@ -891,8 +923,9 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
     const bonus = cfg.bonus[t.name] || 0;
     const gameScore = sum(games, (g) => g.score);
     const presses = (lv.presses && lv.presses[t.name]) || [];
+    const excludedGames = b.excludedGames.slice().sort((x, y) => (x.at || 0) - (y.at || 0));
     return { team: { name: t.name }, members: t.members.map((x) => ({ slot: x.slot, ign: x.ign })), games,
-      rows: [...games, ...b.voids].sort((x, y) => (x.startedAt || 0) - (y.startedAt || 0)), other: b.other,
+      rows: [...games, ...b.voids].sort((x, y) => (x.startedAt || 0) - (y.startedAt || 0)), other: b.other, excludedGames,
       bonus, gameScore, total: gameScore + bonus,
       chickens: counted.filter((g) => g.place === 1).length, kills: sum(counted, (g) => g.kills), damage: sum(counted, (g) => g.damage),
       provisional: presses.filter((ts) => ts > b.lastEnd).length, boostUsed: b.boostUsed, lastEnd: b.lastEnd, ...seqBoosts(games, cfg) };
@@ -924,6 +957,7 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
         chickens: t.chickens, kills: t.kills, damage: t.damage, provisional: t.provisional, boostUsed: t.boostUsed, lastEnd: t.lastEnd,
         boosts: t.boosts, nextBoost: t.nextBoost,
         chase: t.chase, members: t.members, rows: t.rows,
+        excludedGames: t.excludedGames, excludedCount: t.excludedGames.length,
         ...(admin ? { excluded: t.other, liveToken: cfg.liveTokens[t.team.name] || null } : {}),
       };
     }),
@@ -1204,7 +1238,8 @@ function createKillrace(deps) {
   }
 
   // ── /킬내기팀등록 ──
-  async function registerTeam({ teamName, platform, igns }) {
+  const REGISTER_EXPIRED_GRACE_MS = 45 * 60 * 1000;
+  async function registerTeam({ teamName, platform, igns, eventId = null, allowExpired = false }) {
     const name = String(teamName || "").trim();
     if (!name || name.length > 30) throw userErr("팀명은 1~30자로 적어 주세요. ✏️");
     if (!PLATFORM_KO[platform]) throw userErr("플랫폼은 스팀·카카오 중에서 골라 주세요.");
@@ -1216,7 +1251,10 @@ function createKillrace(deps) {
     if (names.some((s) => !s)) throw userErr("슬롯을 건너뛸 수 없어요 — 슬롯1 부터 순서대로 채워 주세요. ✏️");
     const size = names.length;
     if (new Set(names.map((s) => s.toLowerCase())).size !== size) throw userErr(`닉네임이 겹쳐요. ${size}명 모두 다른지 다시 한 번 볼까요? ✏️`);
-    const ev = await currentEvent();
+    const ev = eventId ? await eventById(eventId) : await currentEvent();
+    if (!eventId && !allowExpired && Number.isFinite(ev.end) && now() > ev.end + REGISTER_EXPIRED_GRACE_MS) {
+      throw userErr("열린 대회가 없어요(마지막 회차는 이미 마감). 먼저 새 회차를 만든 뒤 팀을 등록해 주세요!");
+    }
     const found = await lookupEach(platform, "playerNames", names);
     const byName = new Map(names.map((n) => [n, pickPlayer(found, n)]));
     const missing = names.filter((n) => !byName.get(n));
@@ -1228,7 +1266,15 @@ function createKillrace(deps) {
         : `· ${n} — ${PLATFORM_KO[platform]}에서 못 찾았어요`));
       throw userErr(`등록하지 않았어요 — 확인이 필요한 닉이 있어요.\n${lines.join("\n")}\n한 팀은 한 플랫폼만 돼요. 대소문자·특수문자까지 똑같은지 다시 한 번 볼까요? ✏️`);
     }
-    const members = names.map((n, i) => ({ slot: i + 1, ign: byName.get(n).attributes.name, accountId: byName.get(n).id }));
+    const inactiveWarnings = [];
+    const members = names.map((n, i) => {
+      const p = byName.get(n);
+      const matchesData = p && p.relationships && p.relationships.matches && p.relationships.matches.data;
+      if (Array.isArray(matchesData) && matchesData.length === 0) {
+        inactiveWarnings.push({ slot: i + 1, ign: p.attributes.name });
+      }
+      return { slot: i + 1, ign: p.attributes.name, accountId: p.id };
+    });
     if (new Set(members.map((m) => m.accountId)).size !== size) throw userErr(`같은 계정이 두 번 들어갔어요. ${size}명 모두 다른지 다시 한 번 볼까요? ✏️`);
     const teams = await loadTeams(ev.id);
     for (const t of teams) {
@@ -1238,7 +1284,7 @@ function createKillrace(deps) {
     }
     await sbUpsert("event_teams", { event_id: ev.id, team_name: name, platform, members }, "event_id,team_name");
     const count = new Set([...teams.map((t) => t.name), name]).size;
-    return { ev, name, platform, members, count, replaced: teams.some((t) => t.name === name) };
+    return { ev, name, platform, members, count, replaced: teams.some((t) => t.name === name), inactiveWarnings };
   }
 
   // ── /킬내기집계 ──
@@ -1343,6 +1389,7 @@ function createKillrace(deps) {
         teamEndMs: r.cls.kind === "ok" ? teamEndOf(r.m.createdAtMs, r.cls.members.map((x) => x.survived)) || (prev && prev.flags && Number(prev.flags.teamEndMs)) || null : null,
         mode: r.m.mode, matchType: r.m.matchType, telemetryUrl: r.m.telemetryUrl,
         excluded: r.cls.kind === "excluded" ? { code: r.cls.code, reason: r.cls.reason } : null,
+        mismatchIgns: r.cls.kind === "excluded" && Array.isArray(r.cls.mismatchIgns) && r.cls.mismatchIgns.length ? r.cls.mismatchIgns : [],
         members: r.cls.kind === "ok" ? r.cls.members : [], place: r.cls.kind === "ok" ? r.cls.place : null,
         encounter: r.encounter || [], telemetry: prevOk && prev.deaths.telemetry ? prev.deaths.telemetry : null,
         leave: !!(prev && prev.leave_flag), source: "api",
@@ -1470,6 +1517,7 @@ function createKillrace(deps) {
       flags: {
         sig: rec.sig, mode: rec.mode || null, matchType: rec.matchType || null, tel: rec.telemetryUrl || null,
         encounter: rec.encounter || [], excluded: rec.excluded, deadSlots: rec.excluded ? [] : rec.deadSlots,
+        ...(rec.excluded && rec.mismatchIgns && rec.mismatchIgns.length ? { mismatchIgns: rec.mismatchIgns } : {}),
         ...(rec.excluded || !rec.penBySlot ? {} : { penBySlot: rec.penBySlot }),
         source: rec.source, endMs: rec.endMs || null, ...(rec.teamEndMs ? { teamEndMs: rec.teamEndMs } : {}),
         ...(rec.excluded || !rec.voidSlots.length ? {} : { voidSlots: rec.voidSlots }),
@@ -1910,6 +1958,9 @@ function createKillrace(deps) {
           `🎉 팀 ${r.replaced ? "다시 등록(덮어씀)" : "등록 완료"}! ${r.ev.name}`,
           `**${r.name}** (${PLATFORM_KO[r.platform]}) — ${r.members.map((m) => `${m.slot}번 ${m.ign}`).join(" · ")}`,
           `지금 ${r.count}팀이에요. 같은 팀명으로 다시 등록하면 덮어써요.`,
+          ...(r.inactiveWarnings && r.inactiveWarnings.length
+            ? [`⚠️ 최근 전적 없는 계정 감지: ${r.inactiveWarnings.map((w) => `${w.slot}번 ${w.ign}`).join(", ")} (부계/닉변 여부를 확인해 주세요)`]
+            : []),
         ].join("\n") });
       }
       if (itx.commandName === "킬내기집계") {

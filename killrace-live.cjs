@@ -208,6 +208,36 @@ function hostTimes({ start, end, boostAt } = {}, cur = {}) {
 
 const shortErr = (e) => (e && e.userMsg ? e.userMsg : String(e && e.status ? `${e.status}` : (e && e.name === "AbortError") ? "timeout" : (e && e.message) || "error").replace(/\?\S*/g, "?…").slice(0, 60));
 
+// CSV 시트지 셀 이스케이프 — 문자열 셀의 수식 주입(=, +, -, @, 탭, CR)을 따옴표+작은따옴표로 방어
+function csvText(v) {
+  const raw = String(v == null ? "" : v);
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return /[",\r\n]/.test(safe) || safe !== raw ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+function boardToCsv(board) {
+  const header = "순위,팀명,목표,총점,달성여부,판수,총킬,총딜,치킨";
+  const lines = [header];
+  for (const t of (board && Array.isArray(board.teams) ? board.teams : [])) {
+    const hasGoal = t.goal != null && Number.isFinite(Number(t.goal));
+    const goalCell = hasGoal ? Number(t.goal) : "";
+    const statusCell = hasGoal
+      ? (t.reachedAt != null ? "달성" : `${Math.round((Number(t.progress) || 0) * 100)}%`)
+      : "-";
+    lines.push([
+      t.rank == null ? "" : Number(t.rank),
+      csvText(t.name),
+      goalCell,
+      Number(t.total) || 0,
+      csvText(statusCell),
+      Number(t.games) || 0,
+      Number(t.kills) || 0,
+      Number(t.damage) || 0,
+      Number(t.chickens) || 0,
+    ].join(","));
+  }
+  return "\uFEFF" + lines.join("\r\n") + "\r\n";
+}
+
 // ═══════════════ HTTP · 자동 집계 ═══════════════
 // deps: killrace(createKillrace 결과) · store{ load(evId), save(evId, state) } · isAdmin(req) · ready()(PUBG 키 · DB 가 있나) · makeToken() · now() · log
 //       · decorate(body, ev)(선택 · 스샷 잠정 칸 — killrace-shot.cjs)
@@ -218,6 +248,7 @@ function createLive(deps) {
   const log = deps.log || console;
   const makeToken = deps.makeToken || (() => require("crypto").randomBytes(9).toString("hex"));
   const states = new Map();            // event id → 잠정 상태 — 대회마다 한 벌(열린 대회 여럿 · §1.6)
+  const memNotified = new Map();       // opsGet/opsSet 미주입 테스트용 멱등 알림 캐시
   const STATES_MAX = 8;
   let running = false;
   let ticking = false;                 // 1분 차례가 1분을 넘겨도 겹쳐 돌지 않게
@@ -266,6 +297,48 @@ function createLive(deps) {
         await persist(ev.id, state);
       });
       boardCache = null; playersCache = null;
+      // 회차 설정에 discordChannelId 가 명시된 경우에만 opt-in 자동 알림(목표 달성 · 미등록 닉 불인정 판)
+      if (typeof deps.notifyDiscord === "function") {
+        try {
+          const cfgNow = await killrace.loadConfig(ev.id).catch(() => null);
+          const chId = cfgNow && typeof cfgNow.discordChannelId === "string" && cfgNow.discordChannelId.trim() ? cfgNow.discordChannelId.trim() : null;
+          if (chId) {
+            const hookBoard = await killrace.board({ admin: true, live: state, eventId: ev.id }).catch(() => b);
+            const notifyKey = `killrace:notified:${ev.id}`;
+            const prevRaw = typeof deps.opsGet === "function" ? await deps.opsGet(notifyKey).catch(() => null) : memNotified.get(ev.id);
+            const notified = {
+              reached: { ...((prevRaw && prevRaw.reached && typeof prevRaw.reached === "object") ? prevRaw.reached : {}) },
+              mismatch: { ...((prevRaw && prevRaw.mismatch && typeof prevRaw.mismatch === "object") ? prevRaw.mismatch : {}) },
+            };
+            const messages = [];
+            for (const t of (hookBoard && Array.isArray(hookBoard.teams) ? hookBoard.teams : [])) {
+              const displayName = String(t.name || "");
+              if (t.reachedAt != null && !notified.reached[displayName]) {
+                notified.reached[displayName] = doneAt;
+                messages.push(`🏁 [${ev.name}] ${displayName} 목표 점수 달성! (${t.total}/${t.goal}점 · ${t.games}판 확정) — 수고하셨습니다!`);
+              }
+              for (const ex of (Array.isArray(t.excludedGames) ? t.excludedGames : [])) {
+                const mis = Array.isArray(ex && ex.mismatchIgns) ? ex.mismatchIgns.filter(Boolean) : [];
+                if (!mis.length) continue;
+                const mKey = `${displayName}|${ex.matchId || ex.at || ex.why || mis.join(",")}`;
+                if (!notified.mismatch[mKey]) {
+                  notified.mismatch[mKey] = doneAt;
+                  messages.push(`⚠️ [${ev.name}] ${displayName} 불인정 판 감지 (${ex.why || "인원 불일치"} · 미등록 닉: ${mis.join(", ")})`);
+                }
+              }
+            }
+            if (messages.length) {
+              // 발송 전 멱등 마킹 저장 — 재시도·동시실행 시 중복 발송 방지
+              if (typeof deps.opsSet === "function") await deps.opsSet(notifyKey, notified);
+              else memNotified.set(ev.id, notified);
+              for (const text of messages) {
+                try { await deps.notifyDiscord(chId, text); }
+                catch (ne) { log.warn("[killrace-live] discord_notify_failed", shortErr(ne)); }
+              }
+            }
+          }
+        } catch (ne) { log.warn("[killrace-live] notify_hook_failed", shortErr(ne)); }
+      }
       if (deps.onAfterRun) {
         try { await deps.onAfterRun({ ev, board: b, state, recovered: recovery.recovered, backfillWindow: recovery.backfillWindow, at: doneAt }); }
         catch (e) { log.warn("[killrace-live] onAfterRun_failed", shortErr(e)); }
@@ -414,6 +487,21 @@ function createLive(deps) {
     res.json(body);
   });
 
+  // 시트지 CSV 내보내기 — GET /api/killrace/board.csv(?event=<id>) · UTF-8 BOM
+  const getBoardCsv = guard(async (req, res) => {
+    const p = eventParam(req.query && req.query.event);
+    if (!p.ok) return res.status(400).json({ error: { code: "bad_event" } });
+    let ev;
+    try { ev = p.id ? await killrace.eventById(p.id) : await killrace.currentEvent(); }
+    catch (e) { if (e && e.userMsg) return res.status(404).json({ error: { code: "no_event" } }); throw e; }
+    const board = await killrace.board({ admin: false, eventId: ev.id });
+    const csv = boardToCsv(board);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="killnaegi-event-${ev.id}.csv"`);
+    if (typeof res.send === "function") return res.send(csv);
+    res.end(csv);
+  });
+
   // 기록이 실패해도 바꾼 값은 그대로 두고 로그만(기록 칸이 바뀐 값을 막지 않는다)
   async function hostLog(evId, entry) {
     try { await killrace.appendHostLog(evId, entry); } catch (e) { log.warn("[killrace-live] hostlog_write_failed", shortErr(e)); }
@@ -429,16 +517,87 @@ function createLive(deps) {
       if (b.boostAt != null && b.boostAt !== "") return res.status(409).json({ error: { code: "boost_by_seq" } });
       const t = hostTimes({ start: b.start, end: b.end, boostAt: null });
       if (!t.ok) return res.status(400).json({ error: { code: t.code } });
+      // 선택 설정 옵션 검증(전달된 항목만 ops_state 'killrace:event:<id>' 에 저장)
+      const cfgPatch = {};
+      if (b.scoring != null) {
+        const sc = String(b.scoring);
+        if (sc !== "classic" && sc !== "race") return res.status(400).json({ error: { code: "bad_scoring" } });
+        cfgPatch.scoring = sc;
+      }
+      if (b.racePenalty != null) {
+        const rp = String(b.racePenalty);
+        if (rp !== "none" && rp !== "stored") return res.status(400).json({ error: { code: "bad_penalty" } });
+        cfgPatch.racePenalty = rp;
+      }
+      if (b.raceGoal != null) {
+        const g = Number(b.raceGoal);
+        if (!(Number.isInteger(g) && g >= 10 && g <= 10000)) return res.status(400).json({ error: { code: "bad_goal" } });
+        cfgPatch.raceGoal = g;
+      }
+      if (b.raceGoalBy != null) {
+        const gb = String(b.raceGoalBy);
+        if (gb !== "fixed" && gb !== "tier") return res.status(400).json({ error: { code: "bad_goal_by" } });
+        cfgPatch.raceGoalBy = gb;
+      }
+      if (b.teamGoals != null) {
+        if (typeof b.teamGoals !== "object" || Array.isArray(b.teamGoals)) return res.status(400).json({ error: { code: "bad_team_goals" } });
+        const tg = {};
+        for (const [k, v] of Object.entries(b.teamGoals)) {
+          const tn = String(k || "").trim();
+          const n = Number(v);
+          if (!tn || tn.length > 30 || !(Number.isInteger(n) && n >= 10 && n <= 10000)) return res.status(400).json({ error: { code: "bad_team_goals" } });
+          tg[tn] = n;
+        }
+        cfgPatch.teamGoals = tg;
+      }
+      if (b.teamLabels != null) {
+        if (typeof b.teamLabels !== "object" || Array.isArray(b.teamLabels)) return res.status(400).json({ error: { code: "bad_team_labels" } });
+        const tl = {};
+        for (const [k, v] of Object.entries(b.teamLabels)) {
+          const from = String(k || "").trim();
+          const to = String(v == null ? "" : v).trim();
+          if (!from || from.length > 30 || !to || to.length > 30) return res.status(400).json({ error: { code: "bad_team_labels" } });
+          tl[from] = to;
+        }
+        cfgPatch.teamLabels = tl;
+      }
+      if (b.lateRevive != null) {
+        const lr = String(b.lateRevive);
+        if (!["penalty", "flag", "off"].includes(lr)) return res.status(400).json({ error: { code: "bad_mode" } });
+        cfgPatch.lateRevive = lr;
+      }
+      if (b.boostMode != null) {
+        const bm = String(b.boostMode);
+        if (bm !== "seq" && bm !== "time") return res.status(400).json({ error: { code: "bad_boost_mode" } });
+        cfgPatch.boostMode = bm;
+      }
+      if (b.boostSeqs != null) {
+        if (!Array.isArray(b.boostSeqs) || b.boostSeqs.some((x) => !(Number.isInteger(Number(x)) && Number(x) >= 1 && Number(x) <= 50))) {
+          return res.status(400).json({ error: { code: "bad_boost_seqs" } });
+        }
+        cfgPatch.boostSeqs = [...new Set(b.boostSeqs.map(Number))].sort((a, z) => a - z);
+      }
+      if (b.boostMul != null) {
+        const mul = Number(b.boostMul);
+        if (!(Number.isFinite(mul) && mul >= 1 && mul <= 3)) return res.status(400).json({ error: { code: "bad_boost_mul" } });
+        cfgPatch.boostMul = mul;
+      }
+      if (b.discordChannelId != null && b.discordChannelId !== "") {
+        const ch = String(b.discordChannelId).trim();
+        if (!/^\d{5,25}$/.test(ch)) return res.status(400).json({ error: { code: "bad_discord_channel" } });
+        cfgPatch.discordChannelId = ch;
+      }
       // 지금 대회가 아직 열려 있으면(끝 + 45분 전) 한 번 더 묻는다 — 새 줄을 만드는 순간 점수판 기본 화면 · 팀 등록이 새 회차로 넘어간다
       const cur = await killrace.currentEvent().catch(() => null);
       if (cur && at <= cur.end + GRACE_MS && b.confirm !== true) {
         return res.status(409).json({ error: { code: "event_open" }, current: { id: cur.id, name: cur.name, end: cur.end } });
       }
       const ev = await killrace.createEvent({ name, start: t.start, end: t.end });
-      if (t.boostAt !== null) await killrace.saveConfig(ev.id, { boostAt: new Date(t.boostAt).toISOString() });
-      await hostLog(ev.id, { by, action, before: null, after: { name, start: t.start, end: t.end, boostAt: t.boostAt } });
+      if (t.boostAt !== null) cfgPatch.boostAt = new Date(t.boostAt).toISOString();
+      if (Object.keys(cfgPatch).length) await killrace.saveConfig(ev.id, cfgPatch);
+      await hostLog(ev.id, { by, action, before: null, after: { name, start: t.start, end: t.end, boostAt: t.boostAt, ...(Object.keys(cfgPatch).length ? { config: cfgPatch } : {}) } });
       eventsCache = null;
-      return done({ event: { id: ev.id, name: ev.name, start: ev.start, end: ev.end, boostAt: t.boostAt } });
+      return done({ event: { id: ev.id, name: ev.name, start: ev.start, end: ev.end, boostAt: t.boostAt, ...(Object.keys(cfgPatch).length ? { config: cfgPatch } : {}) } });
     }
     const p = eventParam(b.event == null ? "" : String(b.event));
     if (!p.ok) return res.status(400).json({ error: { code: "bad_event" } });
@@ -624,16 +783,17 @@ function createLive(deps) {
 
   function mount(app) {
     app.get("/api/killrace/board", getBoard);
+    app.get("/api/killrace/board.csv", getBoardCsv);
     app.get("/api/killrace/players", getPlayers);
     app.get("/api/killrace/events", getEvents);
     app.post("/api/killrace/board/admin", postAdmin);
     app.post("/api/killrace/live", postLive);
   }
-  return { mount, tick, run, getBoard, getPlayers, getEvents, postAdmin, postLive };
+  return { mount, tick, run, getBoard, getBoardCsv, getPlayers, getEvents, postAdmin, postLive };
 }
 
 module.exports = {
-  createLive, GRACE_MS, MAX_FAILS, RETRY_BACKOFF_MS, HALF_OPEN_NOTICE, circuitStatus,
+  createLive, GRACE_MS, MAX_FAILS, RETRY_BACKOFF_MS, HALF_OPEN_NOTICE, circuitStatus, boardToCsv,
   tier: killraceTier,
-  _test: { emptyLive, emptyRun, normRun, normLive, press, afterRun, skipReason, noteSuccess, noteFailure, circuitStatus, eventParam, hostBy, hostTimes, MAX_WINDOW_MS, PRESS_GAP_MS, PRESS_MAX },
+  _test: { emptyLive, emptyRun, normRun, normLive, press, afterRun, skipReason, noteSuccess, noteFailure, circuitStatus, eventParam, hostBy, hostTimes, boardToCsv, csvText, MAX_WINDOW_MS, PRESS_GAP_MS, PRESS_MAX },
 };
