@@ -298,10 +298,12 @@ function createLive(deps) {
       });
       boardCache = null; playersCache = null;
       // 회차 설정에 discordChannelId 가 명시된 경우에만 opt-in 자동 알림(목표 달성 · 미등록 닉 불인정 판)
+      // 단 autoManaged(notifyInServer === false) 회차는 gmi-casino-bot(유비서) 단일 소유권 — 중복 발송 금지
       if (typeof deps.notifyDiscord === "function") {
         try {
           const cfgNow = await killrace.loadConfig(ev.id).catch(() => null);
-          const chId = cfgNow && typeof cfgNow.discordChannelId === "string" && cfgNow.discordChannelId.trim() ? cfgNow.discordChannelId.trim() : null;
+          const notifyAllowed = !(cfgNow && cfgNow.notifyInServer === false);
+          const chId = notifyAllowed && cfgNow && typeof cfgNow.discordChannelId === "string" && cfgNow.discordChannelId.trim() ? cfgNow.discordChannelId.trim() : null;
           if (chId) {
             const hookBoard = await killrace.board({ admin: true, live: state, eventId: ev.id }).catch(() => b);
             const notifyKey = `killrace:notified:${ev.id}`;
@@ -526,7 +528,7 @@ function createLive(deps) {
       }
       if (b.racePenalty != null) {
         const rp = String(b.racePenalty);
-        if (rp !== "none" && rp !== "stored") return res.status(400).json({ error: { code: "bad_penalty" } });
+        if (rp !== "none" && rp !== "stored" && rp !== "tier_scaled") return res.status(400).json({ error: { code: "bad_penalty" } });
         cfgPatch.racePenalty = rp;
       }
       if (b.raceGoal != null) {
@@ -649,7 +651,7 @@ function createLive(deps) {
       const patch = { scoring };
       if (scoring === "race") {
         const pen = b.racePenalty == null ? "none" : String(b.racePenalty);
-        if (pen !== "none" && pen !== "stored") return res.status(400).json({ error: { code: "bad_penalty" } });
+        if (pen !== "none" && pen !== "stored" && pen !== "tier_scaled") return res.status(400).json({ error: { code: "bad_penalty" } });
         patch.racePenalty = pen;
         if (b.raceGoal != null) {
           const g = Number(b.raceGoal);

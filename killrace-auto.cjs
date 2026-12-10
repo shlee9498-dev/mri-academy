@@ -13,8 +13,19 @@ const AUTO_SCHEDULE_KEY = "killrace:auto:schedule";
 const AUTO_HISTORY_KEY = "killrace:auto:history";
 const TIERS_KEY = "killrace:tiers";
 const KST_MS = 9 * 3600 * 1000;
-const CLANCUP_BASE_DEFAULT = "https://shlee9498-dev.github.io/gmi-clancup";
+const CLANCUP_BASE_DEFAULT = "https://kill.mriacademy.gg";
 const HISTORY_KEEP = 20;
+const MAX_DAILY_OPENS = 3;
+const HOLD_ROLE_ID = "1572267642973069375";
+const INACTIVE_WARNING_MSG = "최근 7일 전적이 없는 닉이에요. 실제 플레이하는 스팀 닉인지 확인해 주세요!";
+const VALID_RACE_PENALTIES = new Set(["none", "tier_scaled", "stored"]);
+const normRacePenalty = (v) => (VALID_RACE_PENALTIES.has(v) ? v : "none");
+const isHighTierPenaltyMember = (m) => {
+  const g = String((m && m.grade) || "").trim().toUpperCase();
+  if (g === "G") return true;
+  const t = m && m.tier != null && m.tier !== "" ? Number(m.tier) : NaN;
+  return Number.isFinite(t) && t > 0 && t <= 2;
+};
 
 const DEFAULT_SCHEDULE = Object.freeze({
   enabled: false,
@@ -265,6 +276,31 @@ function shouldAutoOpenNow(schedule, currentSession, nowMs) {
   return { open: true, kstDate: todayKst, openAt, startAt, endAt };
 }
 
+function countTodayOpens(history, cur, todayKst) {
+  const items = [];
+  if (cur && typeof cur === "object") items.push(cur);
+  if (Array.isArray(history)) items.push(...history);
+  const seenSid = new Set();
+  const seenEv = new Set();
+  let count = 0;
+  for (const item of items) {
+    if (!item || typeof item !== "object") continue;
+    const itemDay = Number.isFinite(item.openedAt) ? kstDateStr(item.openedAt) : item.kstDate;
+    if (itemDay !== todayKst) continue;
+    const sid = item.sessionId ? String(item.sessionId) : null;
+    const evId = item.eventId != null ? String(item.eventId) : null;
+    if ((sid && seenSid.has(sid)) || (evId && seenEv.has(evId))) {
+      if (sid) seenSid.add(sid);
+      if (evId) seenEv.add(evId);
+      continue;
+    }
+    if (sid) seenSid.add(sid);
+    if (evId) seenEv.add(evId);
+    count += 1;
+  }
+  return count;
+}
+
 // 스케줄 정규화
 function normSchedule(raw) {
   const v = raw && typeof raw === "object" ? raw : {};
@@ -278,7 +314,7 @@ function normSchedule(raw) {
   const openBeforeMin = Number.isInteger(Number(v.openBeforeMin)) && Number(v.openBeforeMin) >= 15 && Number(v.openBeforeMin) <= 720
     ? Number(v.openBeforeMin) : DEFAULT_SCHEDULE.openBeforeMin;
   const scoring = v.scoring === "classic" ? "classic" : "race";
-  const racePenalty = v.racePenalty === "stored" ? "stored" : "none";
+  const racePenalty = normRacePenalty(v.racePenalty);
   const lateRevive = ["penalty", "flag", "off"].includes(v.lateRevive) ? v.lateRevive : DEFAULT_SCHEDULE.lateRevive;
   const boostSeqs = Array.isArray(v.boostSeqs) && v.boostSeqs.length && v.boostSeqs.every((x) => Number.isInteger(Number(x)) && Number(x) >= 1 && Number(x) <= 50)
     ? [...new Set(v.boostSeqs.map(Number))].sort((a, b) => a - b)
@@ -336,6 +372,7 @@ function sanitizeEntry(e, includeDiscordId = false) {
     tier: Number.isFinite(Number(e.tier)) && e.tier !== null && e.tier !== "" ? Number(e.tier) : null,
     platform: e.platform === "kakao" ? "kakao" : "steam",
     clanVerified: e.clanVerified === true,
+    ...(e.inactiveWarning ? { inactiveWarning: String(e.inactiveWarning) } : {}),
   };
 }
 
@@ -349,6 +386,7 @@ function sanitizeTeam(t) {
     goal: Number.isFinite(Number(t.goal)) ? Number(t.goal) : null,
     totalCps: Number.isFinite(Number(t.totalCps)) ? Number(t.totalCps) : null,
     voiceRoom: t.voiceRoom ? String(t.voiceRoom) : null,
+    ...(t.fallback3Man ? { fallback3Man: true } : {}),
     members: (Array.isArray(t.members) ? t.members : []).map((m) => ({
       slot: Number(m.slot) || 0,
       ign: String(m.ign || m.pubgName || ""),
@@ -396,7 +434,7 @@ function sanitizeSession(s, opts = {}) {
     checkinAt: Number.isFinite(s.checkinAt) ? s.checkinAt : null,
     durationMin: Number(s.durationMin) || 120,
     scoring: s.scoring === "classic" ? "classic" : "race",
-    racePenalty: s.racePenalty === "stored" ? "stored" : "none",
+    racePenalty: normRacePenalty(s.racePenalty),
     boostSeqs: Array.isArray(s.boostSeqs) ? s.boostSeqs : [5, 7],
     boostMul: Number.isFinite(Number(s.boostMul)) ? Number(s.boostMul) : 1.5,
     lateRevive: s.lateRevive || "penalty",
@@ -449,6 +487,9 @@ function createAuto(deps) {
   const isHost = deps.isHost || (() => false);
   const isOwner = deps.isOwner || (() => false);
   const isOpener = deps.isOpener || (async () => false);
+  const clanMemberCheck = typeof deps.clanMemberCheck === "function" ? deps.clanMemberCheck : null;
+  const checkRecentActivity = typeof deps.checkRecentActivity === "function" ? deps.checkRecentActivity : null;
+  const sbUpsert = typeof deps.sbUpsert === "function" ? deps.sbUpsert : null;
   const clancupBase = String(deps.clancupBase || CLANCUP_BASE_DEFAULT).replace(/\/+$/, "");
   const now = deps.now || (() => Date.now());
   const log = deps.log || console;
@@ -542,6 +583,14 @@ function createAuto(deps) {
       return { ok: false, status: 409, code: "session_already_open", session: cur };
     }
 
+    if (b._bypassDailyLimit !== true) {
+      const history = await loadHistory();
+      const todayKst = kstDateStr(at);
+      if (countTodayOpens(history, cur, todayKst) >= MAX_DAILY_OPENS) {
+        return { ok: false, status: 409, code: "daily_limit_reached", limit: MAX_DAILY_OPENS };
+      }
+    }
+
     const durationMin = b.durationMin != null ? Number(b.durationMin) : sch.durationMin;
     if (!(Number.isInteger(durationMin) && durationMin >= 30 && durationMin <= 360)) {
       return { ok: false, status: 400, code: "bad_duration" };
@@ -561,7 +610,7 @@ function createAuto(deps) {
     const scoring = b.scoring != null ? String(b.scoring) : sch.scoring;
     if (scoring !== "race" && scoring !== "classic") return { ok: false, status: 400, code: "bad_scoring" };
     const racePenalty = b.racePenalty != null ? String(b.racePenalty) : sch.racePenalty;
-    if (racePenalty !== "none" && racePenalty !== "stored") return { ok: false, status: 400, code: "bad_penalty" };
+    if (!VALID_RACE_PENALTIES.has(racePenalty)) return { ok: false, status: 400, code: "bad_penalty" };
     const lateRevive = b.lateRevive != null ? String(b.lateRevive) : sch.lateRevive;
     if (!["penalty", "flag", "off"].includes(lateRevive)) return { ok: false, status: 400, code: "bad_late_revive" };
 
@@ -595,6 +644,7 @@ function createAuto(deps) {
         kstDate: cur.kstDate,
         status: cur.status,
         eventId: cur.eventId || null,
+        openedAt: Number.isFinite(cur.openedAt) ? cur.openedAt : null,
         archivedAt: at,
         teams: (cur.teams || []).map((t) => (t.members || []).map((m) => m.ign)),
       });
@@ -634,13 +684,15 @@ function createAuto(deps) {
     return { ok: true, session };
   }
 
-  // GET /api/killrace/auto/session (공개 — 비인가 브라우저는 discordId 제외, JWT 로그인 시 me 포함, 봇/진행자 x-admin-key 는 동기화용 discordId 포함)
+  // GET /api/killrace/auto/session (공개 — 비인가 브라우저는 discordId 제외, JWT 로그인 시 me + canOpen 포함, 봇/진행자 x-admin-key 는 동기화용 discordId 포함)
   const getSession = guard(async (req, res) => {
     const [session, schedule] = await Promise.all([loadCurrent(), loadSchedule()]);
     const host = !!isHost(req);
     const viewer = userOf(req);
+    const canOpen = (viewer || host) ? await checkCanOpen(req) : false;
     return res.json({
       ok: true,
+      canOpen,
       session: sanitizeSession(session, { includeDiscordId: host, viewerDiscordId: viewer && viewer.id ? viewer.id : null }),
       schedule: sanitizeSchedulePublic(schedule),
     });
@@ -653,10 +705,12 @@ function createAuto(deps) {
       const hasUser = !!userOf(req);
       return res.status(hasUser ? 403 : 401).json({ error: { code: hasUser ? "forbidden" : "unauthorized" } });
     }
-    const r = await serial(() => openSessionInternal(req.body || {}));
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    const bypassDailyLimit = !!(isOwner(req) || (isHost(req) && body.force === true));
+    const r = await serial(() => openSessionInternal({ ...body, _bypassDailyLimit: bypassDailyLimit }));
     if (!r.ok) {
       return res.status(r.status || 400).json({
-        error: { code: r.code },
+        error: { code: r.code, ...(r.limit != null ? { limit: r.limit } : {}) },
         ...(r.session ? { session: sanitizeSession(r.session) } : {}),
       });
     }
@@ -683,12 +737,40 @@ function createAuto(deps) {
     const grade = b.grade != null ? String(b.grade).trim().slice(0, 12) : null;
     const tier = b.tier != null && b.tier !== "" && Number.isFinite(Number(b.tier)) ? Number(b.tier) : null;
 
-    if (!host && !pubgName) {
-      const m = await Promise.resolve(memberOf(discordId)).catch(() => null);
-      if (m && m.ign) pubgName = String(m.ign).trim();
+    let clanRec = null;
+    let inactiveWarning = null;
+    if (!host) {
+      if (clanMemberCheck) {
+        const guildInfo = await Promise.resolve(clanMemberCheck(discordId)).catch(() => null);
+        if (guildInfo && guildInfo.member === false) {
+          return res.status(403).json({ error: { code: "not_clan_member" } });
+        }
+        const roleIds = guildInfo && Array.isArray(guildInfo.roleIds) ? guildInfo.roleIds.map(String) : [];
+        if (roleIds.includes(HOLD_ROLE_ID)) {
+          return res.status(403).json({ error: { code: "hold_member_blocked" } });
+        }
+      }
+      const [m, regByDc] = await Promise.all([
+        Promise.resolve(memberOf(discordId)).catch(() => null),
+        lookupClanRegistry({ discordId }),
+      ]);
+      clanRec = regByDc;
+      const verifiedIgn = (clanRec && clanRec.pubg_name ? String(clanRec.pubg_name).trim() : "")
+        || (m && m.ign ? String(m.ign).trim() : "");
+      if (!verifiedIgn) {
+        return res.status(403).json({ error: { code: "no_registered_steam" } });
+      }
+      pubgName = verifiedIgn;
+      if (checkRecentActivity) {
+        const act = await Promise.resolve(checkRecentActivity(platform, pubgName)).catch(() => null);
+        if (act && act.inactive === true) {
+          inactiveWarning = INACTIVE_WARNING_MSG;
+        }
+      }
+    } else {
+      clanRec = await lookupClanRegistry({ discordId, pubgName });
+      if (!pubgName && clanRec && clanRec.pubg_name) pubgName = String(clanRec.pubg_name).trim();
     }
-    const clanRec = await lookupClanRegistry({ discordId, pubgName });
-    if (!pubgName && clanRec && clanRec.pubg_name) pubgName = String(clanRec.pubg_name).trim();
     if (!pubgName || pubgName.length > 40) return res.status(400).json({ error: { code: "bad_pubg_name" } });
 
     return serial(async () => {
@@ -728,7 +810,9 @@ function createAuto(deps) {
           position: b.position || prev.position || null,
           canOrder: b.canOrder != null ? !!b.canOrder : !!prev.canOrder,
           clanVerified: !!(clanRec || prev.clanVerified),
+          ...(inactiveWarning ? { inactiveWarning } : (!host && checkRecentActivity ? { inactiveWarning: null } : {})),
         };
+        if (!entry.inactiveWarning) delete entry.inactiveWarning;
         entries[existingIdx] = entry;
         updated = true;
       } else {
@@ -748,6 +832,7 @@ function createAuto(deps) {
           position: b.position ? String(b.position).slice(0, 12) : null,
           canOrder: b.canOrder === true,
           clanVerified: !!clanRec,
+          ...(inactiveWarning ? { inactiveWarning } : {}),
         };
         entries.push(entry);
       }
@@ -758,6 +843,7 @@ function createAuto(deps) {
       return res.json({
         ok: true,
         ...(updated ? { updated: true } : {}),
+        ...(inactiveWarning ? { inactiveWarning } : {}),
         entry: sanitizeEntry(entry),
         session: sanitizeSession(session),
       });
@@ -918,8 +1004,14 @@ function createAuto(deps) {
 
       // 3) 팀별 목표 점수 · 개인 할당량(quotaPts/quotaKills) · 팀 라벨(<captainShort>팀) · 보이스룸 배정
       const durationMin = clamp(Number(b.durationMin || (session && session.durationMin) || sch.durationMin || 120), 30, 360);
+      const scoring = b.scoring != null ? String(b.scoring) : (session && session.scoring) || sch.scoring || "race";
+      if (scoring !== "race" && scoring !== "classic") return res.status(400).json({ error: { code: "bad_scoring" } });
+      const racePenalty = b.racePenalty != null ? String(b.racePenalty) : (session && session.racePenalty) || sch.racePenalty || "none";
+      if (!VALID_RACE_PENALTIES.has(racePenalty)) return res.status(400).json({ error: { code: "bad_penalty" } });
+
       const teamGoals = {};
       const teamLabels = {};
+      const teamSlotPenalties = {};
       const usedLabels = new Set();
       const voiceRooms = Array.isArray(b.voiceRooms) ? b.voiceRooms : [];
 
@@ -932,6 +1024,9 @@ function createAuto(deps) {
         const dbTeamName = t.name || `${idx + 1}팀`;
         teamGoals[dbTeamName] = gq.goal;
         teamLabels[dbTeamName] = label;
+        if (racePenalty === "tier_scaled") {
+          teamSlotPenalties[dbTeamName] = gq.members.map((m) => (isHighTierPenaltyMember(m) ? 4 : 2));
+        }
         const platform = (gq.members[0] && gq.members[0].platform === "kakao") ? "kakao" : (b.platform === "kakao" ? "kakao" : "steam");
         const voiceRoom = voiceRooms[idx] ? String(voiceRooms[idx]).trim() : `SQUAD ${idx + 1}`;
         return {
@@ -943,14 +1038,15 @@ function createAuto(deps) {
           goal: gq.goal,
           totalCps: gq.totalCps,
           voiceRoom,
-          members: gq.members.map((m) => ({
+          members: gq.members.map((m, mi) => ({
             slot: m.slot,
             ign: m.ign,
             discordId: m.discordId || null,
             discordName: m.discordName || null,
+            grade: m.grade || null,
             cps: m.cps,
             tier: m.tier != null ? m.tier : null,
-            deathPenalty: m.deathPenalty,
+            deathPenalty: racePenalty === "tier_scaled" ? teamSlotPenalties[dbTeamName][mi] : m.deathPenalty,
             quotaPts: m.quotaPts,
             quotaKills: m.quotaKills,
           })),
@@ -965,8 +1061,6 @@ function createAuto(deps) {
       const endMs = startMs + durationMin * 60000;
       const title = String(b.title || (session && session.title) || `${kstMd(startMs)} GmI 자동 킬내기`).replace(/\s+/g, " ").trim().slice(0, 40);
 
-      const scoring = b.scoring != null ? String(b.scoring) : (session && session.scoring) || sch.scoring || "race";
-      const racePenalty = b.racePenalty != null ? String(b.racePenalty) : (session && session.racePenalty) || sch.racePenalty || "none";
       const boostSeqs = Array.isArray(b.boostSeqs)
         ? b.boostSeqs.map(Number)
         : (session && Array.isArray(session.boostSeqs) ? session.boostSeqs : [...sch.boostSeqs]);
@@ -997,6 +1091,7 @@ function createAuto(deps) {
         racePenalty,
         teamGoals,
         teamLabels,
+        ...(Object.keys(teamSlotPenalties).length ? { teamSlotPenalties } : {}),
         boostMode: "seq",
         boostSeqs,
         boostMul,
@@ -1004,6 +1099,8 @@ function createAuto(deps) {
         revivePhase: 4,
         auto: true,
         teamSize: balanced.teamSize,
+        autoManaged: true,
+        notifyInServer: b.notifyInServer === true,
         ...(discordChannelId ? { discordChannelId } : {}),
       });
 
@@ -1042,9 +1139,11 @@ function createAuto(deps) {
       nextSession.counts = computeCounts(nextSession.entries);
       await saveCurrent(nextSession);
       await appendHistory({
+        sessionId: nextSession.sessionId,
         eventId: ev.id,
         title,
         kstDate: nextSession.kstDate,
+        openedAt: Number.isFinite(nextSession.openedAt) ? nextSession.openedAt : at,
         launchedAt: at,
         teams: launchedTeams.map((t) => t.members.map((m) => m.ign)),
       });
@@ -1096,7 +1195,7 @@ function createAuto(deps) {
     if (b.scoring != null && b.scoring !== "race" && b.scoring !== "classic") {
       return res.status(400).json({ error: { code: "bad_scoring" } });
     }
-    if (b.racePenalty != null && b.racePenalty !== "none" && b.racePenalty !== "stored") {
+    if (b.racePenalty != null && !VALID_RACE_PENALTIES.has(b.racePenalty)) {
       return res.status(400).json({ error: { code: "bad_penalty" } });
     }
     if (b.discordChannelId != null && b.discordChannelId !== "" && !/^\d{5,25}$/.test(String(b.discordChannelId).trim())) {
@@ -1169,6 +1268,146 @@ function createAuto(deps) {
     });
   });
 
+  // POST /api/killrace/auto/dropout (isHost || isOwner) — T+0m 결원 식스맨 투입 또는 3인 보정(×1.18 · [4,3,2]) 발동
+  const postDropout = guard(async (req, res) => {
+    if (!(await checkHostOrOwner(req))) {
+      const hasUser = !!userOf(req);
+      return res.status(hasUser ? 403 : 401).json({ error: { code: hasUser ? "forbidden" : "unauthorized" } });
+    }
+    const b = req.body && typeof req.body === "object" ? req.body : {};
+    const droppedIgn = String(b.droppedIgn || "").trim();
+    if (!droppedIgn || droppedIgn.length > 40) return res.status(400).json({ error: { code: "bad_dropped_ign" } });
+    const replacementIgn = b.replacementIgn != null && String(b.replacementIgn).trim()
+      ? String(b.replacementIgn).trim().slice(0, 40)
+      : null;
+    const reqTeamName = b.teamName != null && String(b.teamName).trim() ? String(b.teamName).trim() : null;
+    const reqEventId = b.eventId != null && b.eventId !== "" ? Number(b.eventId) : null;
+    if (reqEventId != null && !(Number.isInteger(reqEventId) && reqEventId > 0)) {
+      return res.status(400).json({ error: { code: "bad_event" } });
+    }
+
+    return serial(async () => {
+      const session = await loadCurrent();
+      const eventId = reqEventId || (session && session.eventId != null ? Number(session.eventId) : null);
+      if (!eventId) return res.status(409).json({ error: { code: "no_live_event" } });
+
+      const [cfg, dbTeams] = await Promise.all([
+        typeof killrace.loadConfig === "function" ? killrace.loadConfig(eventId).catch(() => ({})) : Promise.resolve({}),
+        typeof killrace.loadTeams === "function" ? killrace.loadTeams(eventId).catch(() => []) : Promise.resolve([]),
+      ]);
+      const sessionTeams = session && Number(session.eventId) === eventId && Array.isArray(session.teams) ? session.teams : [];
+
+      const revLabels = {};
+      if (cfg && cfg.teamLabels && typeof cfg.teamLabels === "object") {
+        for (const [k, v] of Object.entries(cfg.teamLabels)) revLabels[String(v)] = k;
+      }
+      for (const st of sessionTeams) {
+        if (st && st.displayName && st.name) revLabels[String(st.displayName)] = st.name;
+      }
+
+      const lowDrop = droppedIgn.toLowerCase();
+      let rawTeamName = reqTeamName ? (revLabels[reqTeamName] || reqTeamName) : null;
+      if (!rawTeamName) {
+        const fromDb = dbTeams.find((t) => (t.members || []).some((m) => String(m.ign || "").toLowerCase() === lowDrop));
+        const fromSess = sessionTeams.find((t) => (t.members || []).some((m) => String(m.ign || "").toLowerCase() === lowDrop));
+        rawTeamName = (fromDb && fromDb.name) || (fromSess && fromSess.name) || null;
+      }
+      if (!rawTeamName) return res.status(404).json({ error: { code: "team_not_found" } });
+
+      const dbTeam = dbTeams.find((t) => t.name === rawTeamName) || null;
+      const sessTeam = sessionTeams.find((t) => t.name === rawTeamName) || null;
+      if (!dbTeam && !sessTeam && !reqTeamName) return res.status(404).json({ error: { code: "team_not_found" } });
+
+      const dbDropMem = dbTeam ? (dbTeam.members || []).find((m) => String(m.ign || "").toLowerCase() === lowDrop) : null;
+      const sessDropMem = sessTeam ? (sessTeam.members || []).find((m) => String(m.ign || "").toLowerCase() === lowDrop) : null;
+      if ((dbTeam || sessTeam) && !dbDropMem && !sessDropMem) {
+        return res.status(404).json({ error: { code: "member_not_found" } });
+      }
+      const droppedSlot = (dbDropMem && dbDropMem.slot) || (sessDropMem && sessDropMem.slot) || null;
+
+      if (replacementIgn) {
+        let resolvedIgn = replacementIgn;
+        let updatedInDb = false;
+
+        if (typeof killrace.setSub === "function" && droppedSlot != null) {
+          try {
+            const subRes = await killrace.setSub({ eventId, teamName: rawTeamName, slot: droppedSlot, ign: replacementIgn });
+            if (subRes && subRes.sub && subRes.sub.ign) resolvedIgn = subRes.sub.ign;
+            updatedInDb = true;
+          } catch (_) { /* 아래 clan_registry / registerTeam 경로로 폴백 */ }
+        }
+
+        if (!updatedInDb) {
+          const clanRec = await lookupClanRegistry({ pubgName: replacementIgn });
+          if (clanRec && clanRec.pubg_name) resolvedIgn = String(clanRec.pubg_name).trim();
+          const platform = (dbTeam && dbTeam.platform) || (sessTeam && sessTeam.platform) || "steam";
+          if (sbUpsert && dbTeam) {
+            const nextMembers = (dbTeam.members || []).map((m) =>
+              String(m.ign || "").toLowerCase() === lowDrop
+                ? { ...m, ign: resolvedIgn, ...(clanRec && clanRec.account_id ? { accountId: clanRec.account_id } : {}) }
+                : m
+            );
+            const existingSubs = (dbTeam.subs || []).map((s) => ({ ...s, sub: true }));
+            await sbUpsert("event_teams", { event_id: eventId, team_name: rawTeamName, platform, members: [...nextMembers, ...existingSubs] }, "event_id,team_name");
+            updatedInDb = true;
+          } else if (typeof killrace.registerTeam === "function" && (dbTeam || sessTeam)) {
+            const srcMembers = (dbTeam && dbTeam.members) || (sessTeam && sessTeam.members) || [];
+            const nextIgns = srcMembers.map((m) => (String(m.ign || "").toLowerCase() === lowDrop ? resolvedIgn : m.ign));
+            if (nextIgns.length >= 2) {
+              await killrace.registerTeam({ eventId, teamName: rawTeamName, platform, igns: nextIgns, allowExpired: true });
+              updatedInDb = true;
+            }
+          }
+        }
+
+        if (session && sessTeam) {
+          sessTeam.members = (sessTeam.members || []).map((m) =>
+            String(m.ign || "").toLowerCase() === lowDrop
+              ? { ...m, ign: resolvedIgn, replacedIgn: m.ign }
+              : m
+          );
+          if (Array.isArray(session.sixmen)) {
+            session.sixmen = session.sixmen.filter((s) => String(s.ign || "").toLowerCase() !== resolvedIgn.toLowerCase());
+          }
+          await saveCurrent(session);
+        }
+
+        log.log(`[killrace-auto] dropout_sub event#${eventId} team=${rawTeamName} db=${updatedInDb}`);
+        return res.json({
+          ok: true,
+          action: "sub_deployed",
+          eventId,
+          teamName: rawTeamName,
+          droppedIgn,
+          replacementIgn: resolvedIgn,
+        });
+      }
+
+      const override = { teamSize: 3, scoreMultiplier: 1.18, slotPenalty: [4, 3, 2] };
+      const existingOverrides = (cfg && cfg.teamOverrides && typeof cfg.teamOverrides === "object")
+        ? { ...cfg.teamOverrides }
+        : {};
+      existingOverrides[rawTeamName] = override;
+      await killrace.saveConfig(eventId, { teamOverrides: existingOverrides });
+
+      if (session && sessTeam) {
+        sessTeam.fallback3Man = true;
+        sessTeam.override = override;
+        await saveCurrent(session);
+      }
+
+      log.log(`[killrace-auto] dropout_3man event#${eventId} team=${rawTeamName}`);
+      return res.json({
+        ok: true,
+        action: "fallback_3man",
+        eventId,
+        teamName: rawTeamName,
+        droppedIgn,
+        override,
+      });
+    });
+  });
+
   // 1분 주기 스케줄 점검 (opt-in: schedule.enabled === true 일 때만 자동 오픈)
   async function tick() {
     try {
@@ -1201,6 +1440,7 @@ function createAuto(deps) {
     app.post("/api/killrace/auto/checkin", ...mw, postCheckin);
     app.post("/api/killrace/auto/cancel", ...mw, postCancel);
     app.post("/api/killrace/auto/launch", ...mw, postLaunch);
+    app.post("/api/killrace/auto/dropout", ...mw, postDropout);
     app.get("/api/killrace/auto/schedule", ...mw, getSchedule);
     app.post("/api/killrace/auto/schedule", ...mw, postSchedule);
     app.get("/api/killrace/auto/players/:eventId/summary", ...mw, getPlayersSummary);
@@ -1215,6 +1455,7 @@ function createAuto(deps) {
     postCheckin,
     postCancel,
     postLaunch,
+    postDropout,
     getSchedule,
     postSchedule,
     getPlayersSummary,
@@ -1226,6 +1467,10 @@ module.exports = {
   AUTO_CURRENT_KEY,
   AUTO_SCHEDULE_KEY,
   AUTO_HISTORY_KEY,
+  CLANCUP_BASE_DEFAULT,
+  MAX_DAILY_OPENS,
+  HOLD_ROLE_ID,
+  INACTIVE_WARNING_MSG,
   DEFAULT_SCHEDULE,
   RELATIVE_TIER_LABELS,
   SUNEUNG_CUTOFFS,
@@ -1234,8 +1479,9 @@ module.exports = {
   computeTeamGoalAndQuotas,
   computeRelativeTiers,
   shouldAutoOpenNow,
+  countTodayOpens,
   normSchedule,
   captainShortOf,
   sanitizeSession,
-  _test: { computeCounts, sanitizeEntry, sanitizeTeam, sanitizeSixman, sanitizeSchedulePublic, kstDateStr, kstDow, atKstMs },
+  _test: { computeCounts, sanitizeEntry, sanitizeTeam, sanitizeSixman, sanitizeSchedulePublic, kstDateStr, kstDow, atKstMs, isHighTierPenaltyMember, normRacePenalty },
 };

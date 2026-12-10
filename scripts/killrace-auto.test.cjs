@@ -700,3 +700,518 @@ test("auto: 8~11명 기본 4인 2팀+식스맨 · mode:'duo' 지정 시 듀오 �
   assert.equal(cur.body.session.kstDate, "2026-12-12");
   setClock(Date.parse("2026-12-12T18:05:00+09:00"));
 });
+
+// ═══════════════ 5. v2 하드닝 · 1-A / 2-A / 3-A / 단일봇 / 드롭아웃 3인 보정 ═══════════════
+
+test("v2-2A: 공식 도메인 기본값 https://kill.mriacademy.gg 및 postLaunch URL 검증", async () => {
+  assert.equal(autoMod.CLANCUP_BASE_DEFAULT, "https://kill.mriacademy.gg");
+  const { api, call } = autoWorld();
+  const hostHdr = { "x-admin-key": "host" };
+  const players8 = Array.from({ length: 8 }, (_, i) => ({ pubgName: `GmI_Dom${i + 1}`, grade: i < 2 ? "G" : "m" }));
+  const ln = await call(api.postLaunch, { headers: hostHdr, body: { players: players8 } });
+  assert.equal(ln.code, 200);
+  assert.equal(ln.body.boardUrl, "https://kill.mriacademy.gg/killnaegi-board.html?event=20");
+  assert.equal(ln.body.obsUrl, "https://kill.mriacademy.gg/killnaegi-board.html?event=20&obs=1");
+});
+
+test("v2-보안: postSignup 웹앱 JWT — 비클랜원(not_clan_member) · 보류(hold_member_blocked) · 미등록스팀(no_registered_steam) · 휴면닉 경고(inactiveWarning)", async () => {
+  const ops = new Map();
+  const clanRegistry = [
+    { discord_id: "u_ok", pubg_name: "GmI_RealUser", account_id: "account.real" },
+    { discord_id: "u_dormant", pubg_name: "GmI_Dormant7d", account_id: "account.dorm" },
+  ];
+  const guildMap = {
+    u_outsider: { member: false, roleIds: [] },
+    u_hold: { member: true, roleIds: ["111", autoMod.HOLD_ROLE_ID] },
+    u_noreg: { member: true, roleIds: ["111"] },
+    u_ok: { member: true, roleIds: ["111"] },
+    u_dormant: { member: true, roleIds: ["111"] },
+    u_botdown: null, // 봇 일시 불가 → 비차단
+  };
+  const api = autoMod.createAuto({
+    killrace: {},
+    opsGet: async (k) => ops.get(k) || null,
+    opsSet: async (k, v) => { ops.set(k, JSON.parse(JSON.stringify(v))); },
+    sbSelect: async (table, q) => {
+      if (table === "clan_registry") {
+        const m = /discord_id=eq\.([^&]+)/.exec(q || "");
+        if (m) return clanRegistry.filter((r) => r.discord_id === decodeURIComponent(m[1]));
+      }
+      return [];
+    },
+    userOf: (req) => req.user || null,
+    memberOf: async (dcId) => (dcId === "u_botdown" ? { id: 9, ign: "GmI_MemberOnly" } : null),
+    clanMemberCheck: async (dcId) => (Object.prototype.hasOwnProperty.call(guildMap, dcId) ? guildMap[dcId] : null),
+    checkRecentActivity: async (plat, ign) => {
+      if (ign === "GmI_Dormant7d") return { inactive: true };
+      if (ign === "GmI_MemberOnly") throw new Error("pubg_503");
+      return { inactive: false };
+    },
+    isHost: (req) => req.headers && req.headers["x-admin-key"] === "host",
+    now: () => Date.parse("2026-12-10T18:00:00+09:00"),
+    log: { log() {}, warn() {}, error() {} },
+  });
+
+  const call = async (fn, req = {}) => {
+    const res = fakeRes();
+    await fn({ headers: {}, body: {}, params: {}, query: {}, ...req }, res);
+    return res;
+  };
+  await call(api.postOpen, { headers: { "x-admin-key": "host" }, body: { title: "보안 테스트" } });
+
+  // 1) 비클랜원 → 403 not_clan_member
+  const rOut = await call(api.postSignup, { user: { id: "u_outsider", name: "외부인" }, body: { pubgName: "GmI_RealUser" } });
+  assert.equal(rOut.code, 403);
+  assert.equal(rOut.body.error.code, "not_clan_member");
+
+  // 2) 보류 역할(HOLD_ROLE) → 403 hold_member_blocked
+  const rHold = await call(api.postSignup, { user: { id: "u_hold", name: "보류유저" }, body: { pubgName: "GmI_RealUser" } });
+  assert.equal(rHold.code, 403);
+  assert.equal(rHold.body.error.code, "hold_member_blocked");
+
+  // 3) clan_registry · memberOf 둘 다 없는 유저가 body.pubgName 생전송 → 403 no_registered_steam
+  const rNoReg = await call(api.postSignup, { user: { id: "u_noreg", name: "미등록" }, body: { pubgName: "SpoofedNick" } });
+  assert.equal(rNoReg.code, 403);
+  assert.equal(rNoReg.body.error.code, "no_registered_steam");
+
+  // 4) 인증 클랜원이 다른 닉을 body로 보내도 등록된 스팀 닉(GmI_RealUser)만 사용
+  const rOk = await call(api.postSignup, { user: { id: "u_ok", name: "정상유저" }, body: { pubgName: "AttemptedSpoof" } });
+  assert.equal(rOk.code, 200);
+  assert.equal(rOk.body.entry.pubgName, "GmI_RealUser");
+  assert.equal(rOk.body.inactiveWarning, undefined);
+
+  // 5) 7일 휴면 닉 → 신청은 비차단 통과 + entry 및 응답 양쪽에 inactiveWarning 부착
+  const rDorm = await call(api.postSignup, { user: { id: "u_dormant", name: "휴면유저" }, body: {} });
+  assert.equal(rDorm.code, 200);
+  assert.equal(rDorm.body.inactiveWarning, "최근 7일 전적이 없는 닉이에요. 실제 플레이하는 스팀 닉인지 확인해 주세요!");
+  assert.equal(rDorm.body.entry.inactiveWarning, "최근 7일 전적이 없는 닉이에요. 실제 플레이하는 스팀 닉인지 확인해 주세요!");
+
+  // 6) 봇 조회 불가(null) + checkRecentActivity throw → memberOf 검증 닉으로 정상 신청(비차단)
+  const rFallback = await call(api.postSignup, { user: { id: "u_botdown", name: "멤버유저" }, body: {} });
+  assert.equal(rFallback.code, 200);
+  assert.equal(rFallback.body.entry.pubgName, "GmI_MemberOnly");
+  assert.equal(rFallback.body.inactiveWarning, undefined);
+});
+
+test("v2-단일봇알림: autoManaged→notifyInServer:false 기본 저장 · killrace-live 중복 알림 차단 · opt-in 시 허용", async () => {
+  // 1) normEventConfig 보존 검증
+  const cAuto = KT.normEventConfig({ autoManaged: true, discordChannelId: "123456789012345678" }, 20);
+  assert.equal(cAuto.autoManaged, true);
+  assert.equal(cAuto.notifyInServer, false);
+  const cAutoOptIn = KT.normEventConfig({ autoManaged: true, notifyInServer: true }, 20);
+  assert.equal(cAutoOptIn.autoManaged, true);
+  assert.equal(cAutoOptIn.notifyInServer, true);
+  const cManualOff = KT.normEventConfig({ notifyInServer: false }, 20);
+  assert.equal(cManualOff.autoManaged, false);
+  assert.equal(cManualOff.notifyInServer, false);
+
+  // 2) postLaunch 가 autoManaged:true, notifyInServer:false 기본 저장 (b.notifyInServer:true 시 true)
+  const w = autoWorld();
+  const hostHdr = { "x-admin-key": "host" };
+  const players8 = Array.from({ length: 8 }, (_, i) => ({ pubgName: `GmI_N${i + 1}`, grade: "m" }));
+  await w.call(w.api.postLaunch, { headers: hostHdr, body: { players: players8, discordChannelId: "123456789012345678" } });
+  assert.equal(w.cfgSaves[0].patch.autoManaged, true);
+  assert.equal(w.cfgSaves[0].patch.notifyInServer, false);
+
+  await w.call(w.api.postLaunch, { headers: hostHdr, body: { players: players8, discordChannelId: "123456789012345678", notifyInServer: true } });
+  assert.equal(w.cfgSaves[1].patch.autoManaged, true);
+  assert.equal(w.cfgSaves[1].patch.notifyInServer, true);
+
+  // 3) killrace-live.cjs: notifyInServer === false 면 discordChannelId 가 있어도 notifyDiscord 0회 호출
+  const ev = { id: 21, name: "자동 21회", start: Date.parse("2026-12-10T11:30:00Z"), end: Date.parse("2026-12-10T13:30:00Z") };
+  let liveCfg = KT.normEventConfig({ autoManaged: true, notifyInServer: false, discordChannelId: "123456789012345678" }, 21);
+  const sent = [];
+  const liveApi = liveMod.createLive({
+    killrace: {
+      currentEvent: async () => ev,
+      loadConfig: async () => liveCfg,
+      aggregate: async () => ({ warn: [] }),
+      board: async () => ({
+        event: ev,
+        teams: [{ name: "만두팀", rank: 1, total: 150, goal: 130, reachedAt: ev.start + 60 * MIN, games: 5, lastEnd: ev.start + 60 * MIN, excludedGames: [] }],
+      }),
+    },
+    isAdmin: () => true,
+    now: () => ev.start + 65 * MIN,
+    store: { load: async () => null, save: async () => {} },
+    notifyDiscord: async (ch, txt) => { sent.push([ch, txt]); },
+    log: { log() {}, warn() {}, error() {} },
+  });
+
+  await liveApi.run("auto", { ev });
+  assert.equal(sent.length, 0);
+
+  // notifyInServer: true 로 전환하면 1회 정상 발송
+  liveCfg = KT.normEventConfig({ autoManaged: true, notifyInServer: true, discordChannelId: "123456789012345678" }, 21);
+  await liveApi.run("auto", { ev });
+  assert.equal(sent.length, 1);
+});
+
+test("v2-1A: canOpen 플래그 · KST 일 3회 상한(daily_limit_reached) · 오너/강제호스트 예외 · 다음 날 리셋", async () => {
+  const ops = new Map();
+  let clock = Date.parse("2026-12-10T14:00:00+09:00");
+  const api = autoMod.createAuto({
+    killrace: {},
+    opsGet: async (k) => ops.get(k) || null,
+    opsSet: async (k, v) => { ops.set(k, JSON.parse(JSON.stringify(v))); },
+    userOf: (req) => req.user || null,
+    isHost: (req) => req.headers && req.headers["x-admin-key"] === "host",
+    isOwner: (req) => !!(req.user && req.user.id === "owner_1"),
+    isOpener: async (req) => !!(req.user && req.user.id === "opener_1"),
+    now: () => clock,
+    log: { log() {}, warn() {}, error() {} },
+  });
+  const call = async (fn, req = {}) => {
+    const res = fakeRes();
+    await fn({ headers: {}, body: {}, params: {}, query: {}, ...req }, res);
+    return res;
+  };
+
+  // 1) GET /session canOpen 플래그
+  assert.equal((await call(api.getSession)).body.canOpen, false);
+  assert.equal((await call(api.getSession, { user: { id: "regular_1", name: "일반" } })).body.canOpen, false);
+  assert.equal((await call(api.getSession, { user: { id: "opener_1", name: "진행가능" } })).body.canOpen, true);
+  assert.equal((await call(api.getSession, { user: { id: "owner_1", name: "오너" } })).body.canOpen, true);
+  assert.equal((await call(api.getSession, { headers: { "x-admin-key": "host" } })).body.canOpen, true);
+
+  // 2) opener_1 이 같은 KST 날에 3회까지 오픈 가능 (직전 세션 종료 후 다음 세션 오픈)
+  for (let i = 1; i <= 3; i++) {
+    const r = await call(api.postOpen, { user: { id: "opener_1", name: "진행가능" }, body: { title: `번개 ${i}회` } });
+    assert.equal(r.code, 200, `open #${i}`);
+    // 세션 종료 처리
+    const cur = ops.get(autoMod.AUTO_CURRENT_KEY);
+    cur.status = "finished";
+    ops.set(autoMod.AUTO_CURRENT_KEY, cur);
+  }
+
+  // 3) 4번째 오픈 시도 → 409 daily_limit_reached (limit: 3) — opener 는 force:true 여도 차단
+  const r4 = await call(api.postOpen, { user: { id: "opener_1", name: "진행가능" }, body: { title: "번개 4회", force: true } });
+  assert.equal(r4.code, 409);
+  assert.equal(r4.body.error.code, "daily_limit_reached");
+  assert.equal(r4.body.error.limit, 3);
+
+  // 4) Host 도 force 없으면 3회 상한 적용 · Host + force:true 는 우회 허용 · Owner 도 우회 허용
+  const rHostNoForce = await call(api.postOpen, { headers: { "x-admin-key": "host" }, body: { title: "호스트4회" } });
+  assert.equal(rHostNoForce.code, 409);
+  assert.equal(rHostNoForce.body.error.code, "daily_limit_reached");
+
+  const rHostForce = await call(api.postOpen, { headers: { "x-admin-key": "host" }, body: { title: "호스트강제", force: true } });
+  assert.equal(rHostForce.code, 200);
+  const curF = ops.get(autoMod.AUTO_CURRENT_KEY);
+  curF.status = "finished";
+  ops.set(autoMod.AUTO_CURRENT_KEY, curF);
+
+  const rOwner = await call(api.postOpen, { user: { id: "owner_1", name: "오너" }, body: { title: "오너추가" } });
+  assert.equal(rOwner.code, 200);
+  const curO = ops.get(autoMod.AUTO_CURRENT_KEY);
+  curO.status = "finished";
+  ops.set(autoMod.AUTO_CURRENT_KEY, curO);
+
+  // 5) 다음 KST 날(2026-12-11) 00:05 KST → 카운트 리셋되어 opener_1 재오픈 성공
+  clock = Date.parse("2026-12-11T00:05:00+09:00");
+  const rNextDay = await call(api.postOpen, { user: { id: "opener_1", name: "진행가능" }, body: { title: "다음날 1회" } });
+  assert.equal(rNextDay.code, 200);
+});
+
+test("v2-3A: racePenalty:'tier_scaled' — G/tier<=2(-4) vs m/I(-2) 차등 감점 저장 및 실집계·점수판 반영", async () => {
+  // 1) open · schedule · launch 모두 tier_scaled 허용 + teamSlotPenalties 저장 검증
+  const tiers = {
+    gmi_t1: { ign: "GmI_T1", tier: 1, rank: 1 },
+    gmi_t2: { ign: "GmI_T2", tier: 2, rank: 2 },
+    gmi_t5: { ign: "GmI_T5", tier: 5, rank: 5 },
+    gmi_t7: { ign: "GmI_T7", tier: 7, rank: 7 },
+  };
+  const w = autoWorld({ tiers });
+  const hostHdr = { "x-admin-key": "host" };
+
+  const schRes = await w.call(w.api.postSchedule, { headers: hostHdr, body: { racePenalty: "tier_scaled" } });
+  assert.equal(schRes.code, 200);
+  assert.equal(schRes.body.schedule.racePenalty, "tier_scaled");
+
+  const openRes = await w.call(w.api.postOpen, { headers: hostHdr, body: { title: "차등감점 판", racePenalty: "tier_scaled" } });
+  assert.equal(openRes.code, 200);
+  assert.equal(openRes.body.session.racePenalty, "tier_scaled");
+
+  const players8 = [
+    { pubgName: "GmI_T1", grade: "G", tier: 1 },
+    { pubgName: "GmI_T2", grade: "m", tier: 2 },
+    { pubgName: "GmI_GOnly", grade: "G" },
+    { pubgName: "GmI_T5", grade: "m", tier: 5 },
+    { pubgName: "GmI_T7", grade: "I", tier: 7 },
+    { pubgName: "GmI_Low1", grade: "I" },
+    { pubgName: "GmI_Low2", grade: "m" },
+    { pubgName: "GmI_Low3", grade: "I" },
+  ];
+  const ln = await w.call(w.api.postLaunch, { headers: hostHdr, body: { players: players8, racePenalty: "tier_scaled" } });
+  assert.equal(ln.code, 200);
+  assert.equal(w.cfgSaves[0].patch.racePenalty, "tier_scaled");
+  const savedPens = w.cfgSaves[0].patch.teamSlotPenalties;
+  assert.ok(savedPens && Object.keys(savedPens).length === 2);
+  const highSet = new Set(["GmI_T1", "GmI_T2", "GmI_GOnly"]);
+  for (const team of ln.body.teams) {
+    const arr = savedPens[team.name];
+    assert.equal(arr.length, 4);
+    team.members.forEach((m, idx) => {
+      const expected = highSet.has(m.ign) ? 4 : 2;
+      assert.equal(arr[idx], expected, `${m.ign} penalty`);
+      assert.equal(m.deathPenalty, expected);
+    });
+  }
+
+  // 2) killrace.cjs aggregate() + buildBoard() 실집계 검증: G(-4) 1명 + I(-2) 1명 사망 = 총 -6점
+  const ev = { id: 30, name: "30회 차등감점", start: Date.parse("2026-12-10T11:30:00Z"), end: Date.parse("2026-12-10T13:30:00Z") };
+  const teamMembers = [
+    { slot: 1, ign: "GmI_G", accountId: "account.g1" },
+    { slot: 2, ign: "GmI_M1", accountId: "account.m1" },
+    { slot: 3, ign: "GmI_M2", accountId: "account.m2" },
+    { slot: 4, ign: "GmI_I", accountId: "account.i1" },
+  ];
+  const savedMatches = [];
+  const rawCfg = {
+    scoring: "race",
+    racePenalty: "tier_scaled",
+    teamGoals: { "1팀": 120 },
+    teamSlotPenalties: { "1팀": [4, 2, 2, 2] },
+    lateRevive: "off",
+  };
+  const kr = killraceMod.createKillrace({
+    sbSelect: async (table, q) => {
+      if (table === "event_defs") return [{ id: ev.id, name: ev.name, window_start: new Date(ev.start).toISOString(), window_end: new Date(ev.end).toISOString() }];
+      if (table === "event_teams") return [{ team_name: "1팀", platform: "steam", members: teamMembers }];
+      if (table === "ops_state" && String(q).includes("killrace%3Aevent%3A30")) return [{ value: rawCfg }];
+      if (table === "event_matches") return savedMatches;
+      return [];
+    },
+    sbUpsert: async (table, rows) => {
+      if (table === "event_matches") {
+        savedMatches.length = 0;
+        savedMatches.push(...(Array.isArray(rows) ? rows : [rows]));
+      }
+      return rows;
+    },
+    sbPatch: async () => {},
+    pubgGet: async (path) => {
+      const ids = decodeURIComponent(path.split("=")[1]).split(",");
+      return { data: ids.map((id) => makePlayer(id, id, ["m_ts_1"])) };
+    },
+    pubgMatch: async () => ({
+      createdAt: new Date(ev.start + 10 * MIN).toISOString(),
+      duration: 1200,
+      mapName: "Baltic_Main",
+      mode: "squad",
+      matchType: "official",
+      rosters: [{ rank: 2, pids: ["p1", "p2", "p3", "p4"] }],
+      parts: {
+        // 총 10킬 + 딜 1000(+10) = 20점 · 슬롯1(G,-4) 사망 + 슬롯4(I,-2) 사망 = -6점 → 14점!
+        p1: { accountId: "account.g1", name: "GmI_G", kills: 5, damageDealt: 500, winPlace: 2, deathType: "byplayer", timeSurvived: 1000 },
+        p2: { accountId: "account.m1", name: "GmI_M1", kills: 3, damageDealt: 300, winPlace: 2, deathType: "alive", timeSurvived: 1200 },
+        p3: { accountId: "account.m2", name: "GmI_M2", kills: 2, damageDealt: 200, winPlace: 2, deathType: "alive", timeSurvived: 1200 },
+        p4: { accountId: "account.i1", name: "GmI_I", kills: 0, damageDealt: 0, winPlace: 2, deathType: "byplayer", timeSurvived: 800 },
+      },
+    }),
+    now: () => ev.start + 40 * MIN,
+    sleep: async () => {},
+    playersGapMs: 0,
+    log: { log() {}, warn() {}, error() {} },
+  });
+
+  const agg = await kr.aggregate({ deathMode: "deathType" });
+  assert.equal(agg.teams[0].games[0].penalty, 6);
+  assert.equal(agg.teams[0].games[0].score, 14);
+  assert.equal(agg.teams[0].total, 14);
+
+  const board = await kr.board({ eventId: 30 });
+  assert.equal(board.race.penalty, "tier_scaled");
+  assert.equal(board.teams[0].total, 14);
+  assert.equal(board.teams[0].rows[0].penalty, 6);
+  assert.equal(board.teams[0].rows[0].score, 14);
+
+  // 비교: racePenalty === "none" 은 여전히 감점 0 (20점 그대로)
+  assert.equal(KT.raceScore(10, 1000, 2, 6, false, { penalty: "none" }), 20);
+  assert.equal(KT.raceScore(10, 1000, 2, 6, false, { penalty: "tier_scaled" }), 14);
+});
+
+test("v2-드롭아웃: POST /dropout 식스맨 투입(sub_deployed) · 3인 보정(fallback_3man ×1.18 [4,3,2]) 실집계·보드 반영", async () => {
+  // 1) POST /dropout — 식스맨 투입(sub_deployed) 및 3인 폴백(fallback_3man)
+  const ops = new Map();
+  const teamStore = new Map();
+  const cfgStore = new Map();
+  const subCalls = [];
+  let nextEvId = 40;
+  const events = new Map();
+  const hostHdr = { "x-admin-key": "host" };
+
+  const krMock = {
+    createEvent: async ({ name, start, end }) => {
+      const ev = { id: nextEvId++, name, start, end };
+      events.set(ev.id, ev);
+      return ev;
+    },
+    registerTeam: async ({ eventId, teamName, platform, igns }) => {
+      const members = igns.map((ign, i) => ({ slot: i + 1, ign, accountId: `account.${ign}` }));
+      const list = teamStore.get(eventId) || [];
+      const filtered = list.filter((t) => t.name !== teamName);
+      filtered.push({ name: teamName, platform, members, subs: [] });
+      teamStore.set(eventId, filtered);
+      return { ev: events.get(eventId), name: teamName, platform, members, count: filtered.length, replaced: false, inactiveWarnings: [] };
+    },
+    loadTeams: async (eventId) => teamStore.get(eventId) || [],
+    loadConfig: async (eventId) => KT.normEventConfig(cfgStore.get(eventId) || {}, eventId),
+    saveConfig: async (eventId, patch) => {
+      const merged = { ...(cfgStore.get(eventId) || {}), ...patch };
+      cfgStore.set(eventId, merged);
+      return KT.normEventConfig(merged, eventId);
+    },
+    setSub: async ({ eventId, teamName, slot, ign }) => {
+      subCalls.push({ eventId, teamName, slot, ign });
+      return { ev: events.get(eventId), name: teamName, slot, sub: { ign, accountId: `account.${ign}` } };
+    },
+  };
+
+  const api = autoMod.createAuto({
+    killrace: krMock,
+    opsGet: async (k) => ops.get(k) || null,
+    opsSet: async (k, v) => { ops.set(k, JSON.parse(JSON.stringify(v))); },
+    userOf: (req) => req.user || null,
+    isHost: (req) => req.headers && req.headers["x-admin-key"] === "host",
+    isOwner: (req) => !!(req.user && req.user.id === "owner_1"),
+    now: () => Date.parse("2026-12-10T20:30:00+09:00"),
+    log: { log() {}, warn() {}, error() {} },
+  });
+  const call = async (fn, req = {}) => {
+    const res = fakeRes();
+    await fn({ headers: {}, body: {}, params: {}, query: {}, ...req }, res);
+    return res;
+  };
+
+  // 비권한 호출 401
+  assert.equal((await call(api.postDropout, { body: { droppedIgn: "GmI_A" } })).code, 401);
+
+  // 9명 런치 → 2팀(1팀, 2팀) + 식스맨 1명
+  const players9 = Array.from({ length: 9 }, (_, i) => ({ pubgName: `GmI_D${i + 1}`, grade: i < 2 ? "G" : "m" }));
+  const ln = await call(api.postLaunch, { headers: hostHdr, body: { players: players9 } });
+  assert.equal(ln.code, 200);
+  const team1 = ln.body.teams[0];
+  const team2 = ln.body.teams[1];
+  const sixman = ln.body.sixmen[0];
+
+  // A) replacementIgn 제공 → sub_deployed (setSub 호출 + session.teams 갱신)
+  const dropSub = await call(api.postDropout, {
+    headers: hostHdr,
+    body: { teamName: team1.displayName, droppedIgn: team1.members[3].ign, replacementIgn: sixman.ign },
+  });
+  assert.equal(dropSub.code, 200);
+  assert.equal(dropSub.body.action, "sub_deployed");
+  assert.equal(dropSub.body.eventId, 40);
+  assert.equal(dropSub.body.teamName, team1.name);
+  assert.equal(dropSub.body.replacementIgn, sixman.ign);
+  assert.equal(subCalls.length, 1);
+  assert.equal(subCalls[0].teamName, team1.name);
+  assert.equal(subCalls[0].slot, 4);
+  assert.equal(subCalls[0].ign, sixman.ign);
+
+  const sessAfterSub = (await call(api.getSession)).body.session;
+  assert.ok(sessAfterSub.teams[0].members.some((m) => m.ign === sixman.ign));
+
+  // B) replacementIgn 생략 + teamName 생략 → droppedIgn 으로 팀 자동 탐색 → fallback_3man 저장
+  const drop3 = await call(api.postDropout, {
+    headers: hostHdr,
+    body: { droppedIgn: team2.members[1].ign },
+  });
+  assert.equal(drop3.code, 200);
+  assert.equal(drop3.body.action, "fallback_3man");
+  assert.equal(drop3.body.eventId, 40);
+  assert.equal(drop3.body.teamName, team2.name);
+  assert.deepEqual(drop3.body.override, { teamSize: 3, scoreMultiplier: 1.18, slotPenalty: [4, 3, 2] });
+  assert.deepEqual(cfgStore.get(40).teamOverrides[team2.name], { teamSize: 3, scoreMultiplier: 1.18, slotPenalty: [4, 3, 2] });
+
+  const sessAfter3 = (await call(api.getSession)).body.session;
+  assert.equal(sessAfter3.teams[1].fallback3Man, true);
+
+  // 2) killrace.cjs 실집계 + buildBoard 3인 보정(teamSize:3 · slotPenalty:[4,3,2] · scoreMultiplier:1.18 · 이탈 -10 유지)
+  const ev = { id: 41, name: "41회 3인보정", start: Date.parse("2026-12-10T11:30:00Z"), end: Date.parse("2026-12-10T13:30:00Z") };
+  const team4Members = [
+    { slot: 1, ign: "GmI_S1", accountId: "account.s1" },
+    { slot: 2, ign: "GmI_S2_Drop", accountId: "account.s2" },
+    { slot: 3, ign: "GmI_S3", accountId: "account.s3" },
+    { slot: 4, ign: "GmI_S4", accountId: "account.s4" },
+  ];
+  const savedRows = [];
+  const rawCfg3 = {
+    scoring: "race",
+    racePenalty: "stored",
+    teamGoals: { "2팀": 110 },
+    teamOverrides: { "2팀": { teamSize: 3, scoreMultiplier: 1.18, slotPenalty: [4, 3, 2] } },
+    lateRevive: "off",
+  };
+  const kr3 = killraceMod.createKillrace({
+    sbSelect: async (table, q) => {
+      if (table === "event_defs") return [{ id: ev.id, name: ev.name, window_start: new Date(ev.start).toISOString(), window_end: new Date(ev.end).toISOString() }];
+      if (table === "event_teams") return [{ team_name: "2팀", platform: "steam", members: team4Members }];
+      if (table === "ops_state" && String(q).includes("killrace%3Aevent%3A41")) return [{ value: rawCfg3 }];
+      if (table === "event_matches") return savedRows;
+      return [];
+    },
+    sbUpsert: async (table, rows) => {
+      if (table === "event_matches") {
+        savedRows.length = 0;
+        savedRows.push(...(Array.isArray(rows) ? rows : [rows]));
+      }
+      return rows;
+    },
+    sbPatch: async () => {},
+    pubgGet: async (path) => {
+      const ids = decodeURIComponent(path.split("=")[1]).split(",");
+      // 슬롯2(s2)는 결원 — 슬롯 1, 3, 4 세 명만 m_3man 플레이
+      return { data: ids.map((id) => makePlayer(id, id, id === "account.s2" ? [] : ["m_3man"])) };
+    },
+    pubgMatch: async () => ({
+      createdAt: new Date(ev.start + 15 * MIN).toISOString(),
+      duration: 1200,
+      mapName: "Baltic_Main",
+      mode: "squad",
+      matchType: "official",
+      rosters: [{ rank: 1, pids: ["p1", "p3", "p4"] }],
+      parts: {
+        // 10킬 + 딜 800(+8) + 치킨(+8) = 26점 · 슬롯4(3인 중 3번째 = -2) 사망 → 기본 24점 × 1.18 = 28.32 → 반올림 28점!
+        p1: { accountId: "account.s1", name: "GmI_S1", kills: 5, damageDealt: 400, winPlace: 1, deathType: "alive", timeSurvived: 1200 },
+        p3: { accountId: "account.s3", name: "GmI_S3", kills: 3, damageDealt: 250, winPlace: 1, deathType: "alive", timeSurvived: 1200 },
+        p4: { accountId: "account.s4", name: "GmI_S4", kills: 2, damageDealt: 150, winPlace: 1, deathType: "byplayer", timeSurvived: 900 },
+      },
+    }),
+    now: () => ev.start + 45 * MIN,
+    sleep: async () => {},
+    playersGapMs: 0,
+    log: { log() {}, warn() {}, error() {} },
+  });
+
+  const agg3 = await kr3.aggregate({ deathMode: "deathType" });
+  assert.equal(agg3.teams[0].games.length, 1);
+  assert.equal(agg3.teams[0].games[0].penalty, 2); // 3인 슬롯 [1,3,4] → [4,3,2] 중 4번 = 2
+  assert.equal(agg3.teams[0].games[0].score, Math.round(24 * 1.18)); // 28
+  assert.equal(agg3.teams[0].total, 28);
+
+  const board3 = await kr3.board({ eventId: 41 });
+  assert.equal(board3.teams[0].fallback3Man, true);
+  assert.equal(board3.teams[0].total, 28);
+
+  // 이탈(-10) 및 음수/0 점수는 ×1.18 배수 미적용 확인
+  const leaveScore = KT.scoreGame({
+    members: [{ slot: 1, kills: 5, damage: 500 }, { slot: 2, kills: 3, damage: 300 }, { slot: 3, kills: 2, damage: 200 }],
+    deadSlots: [],
+    place: 2,
+    leave: true,
+    slotPenalty: [4, 3, 2],
+    scoreMultiplier: 1.18,
+  });
+  assert.equal(leaveScore.score, -10);
+  const negScore = KT.scoreGame({
+    members: [{ slot: 1, kills: 0, damage: 0 }, { slot: 2, kills: 0, damage: 0 }, { slot: 3, kills: 0, damage: 0 }],
+    deadSlots: [1, 2],
+    place: 10,
+    slotPenalty: [4, 3, 2],
+    scoreMultiplier: 1.18,
+  });
+  assert.equal(negScore.penalty, 7);
+  assert.equal(negScore.score, -7); // 음수는 ×1.18 안 곱함
+});

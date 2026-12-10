@@ -246,6 +246,17 @@ function teamGoalOf(members, tiers) {
   return { goal: Math.round(goal * RACE_TIER_GOAL_RATIO), sum: goal, missing };
 }
 const penaltyOf = (slot, penBySlot) => (penBySlot && Number.isInteger(penBySlot[slot]) ? penBySlot[slot] : SLOT_PENALTY[slot - 1] || 0);
+function arrayToPenBySlot(arr, members = null) {
+  if (!Array.isArray(arr) || !arr.length) return null;
+  const out = {};
+  if (Array.isArray(members) && members.length === arr.length) {
+    const ordered = members.slice().sort((a, b) => (Number(a.slot) || 0) - (Number(b.slot) || 0));
+    ordered.forEach((m, i) => { out[m.slot] = Number(arr[i]); });
+    return out;
+  }
+  arr.forEach((p, i) => { out[i + 1] = Number(p); });
+  return out;
+}
 
 // 그 판의 출전 명단 — 슬롯마다 주전이 그 판에 있으면 주전, 없고 그 슬롯 교체 선수가 있으면 교체 선수(사망 감점 슬롯을 물려받는다)
 function lineupFor(m, team) {
@@ -265,8 +276,12 @@ const teamSig = (team) => `${team.platform}:${team.members.map((x) => `${x.slot}
 // 한 명 빠진 판도 후보로 잡아야 「인원」 제외 사유를 오너에게 보여 줄 수 있다(4인 팀이면 종전 3 과 같다).
 // 슬롯마다 그 슬롯을 뛸 수 있는 계정(주전 + 그 슬롯 교체 선수)의 목록을 합쳐 슬롯 하나로 센다 — 교체가 둘이어도
 // 그 판의 실제 출전 명단(주전 둘 + 교체 둘)으로 세어진다(검수 37차 보완 · 종전엔 주전만 세어 교체 2명 판이 조용히 빠졌다).
-function teamCandidates(team, matchesByAcc) {
-  const minCount = Math.max(2, team.members.length - 1);
+function teamCandidates(team, matchesByAcc, opts = null) {
+  const ovSize = (opts && Number.isInteger(opts.teamSize) && opts.teamSize >= 2)
+    ? opts.teamSize
+    : (Number.isInteger(team.teamSize) && team.teamSize >= 2 ? team.teamSize : null);
+  const effectiveSize = ovSize ? Math.min(ovSize, team.members.length) : team.members.length;
+  const minCount = Math.max(2, effectiveSize - 1);
   const bySlot = new Map(team.members.map((x) => [x.slot, [x.accountId]]));
   for (const s of team.subs || []) if (bySlot.has(s.slot)) bySlot.get(s.slot).push(s.accountId);
   const count = new Map(); const order = new Map();
@@ -292,8 +307,11 @@ function modeReason(m, modes = OK_MODES) {
 // 한 판을 한 팀 기준으로 판정 → none(후보 아님) · excluded(제외 + 이유) · ok(등록 인원 전원 기록)
 // 팀 크기는 3 또는 4 다(2026-09-26 3인 대회). 「전원이 같은 matchId·roster」가 인정 조건이고,
 // 한 명이라도 빠지면 code:"인원" 으로 제외한다 — 종전 4인 전용 하드코딩을 인원 기준으로 일반화했다.
-function classify(m, team, modes = OK_MODES) {
-  const size = team.members.length;
+function classify(m, team, modes = OK_MODES, opts = null) {
+  const ovSize = (opts && Number.isInteger(opts.teamSize) && opts.teamSize >= 2)
+    ? opts.teamSize
+    : (Number.isInteger(team.teamSize) && team.teamSize >= 2 ? team.teamSize : null);
+  const size = ovSize ? Math.min(ovSize, team.members.length) : team.members.length;
   const minPresent = Math.max(2, size - 1);
   const pidByAcc = new Map();
   for (const [pid, p] of Object.entries(m.parts || {})) if (p && p.accountId) pidByAcc.set(p.accountId, pid);
@@ -333,7 +351,7 @@ function classify(m, team, modes = OK_MODES) {
   if (idx.size !== 1 || idx.has(-1)) return { kind: "excluded", code: "split", reason: `${size}명이 한 스쿼드가 아님` };
   // 매칭은 accountId 로만 한다 — 닉 변경 사례가 있다(등록 GmI_ESTP ↔ 인게임 GmI_heoppy).
   // ign 은 그 판의 실제 인게임닉이고, 등록명이 다르면 regIgn 으로 함께 남겨 카드에 표시한다.
-  const members = team.members.map((x) => {
+  const members = present.map((x) => {
     const p = m.parts[pidByAcc.get(x.accountId)];
     const cur = p.name || x.ign;
     const mem = { slot: x.slot, accountId: x.accountId, ign: cur, kills: Number(p.kills) || 0,
@@ -342,7 +360,7 @@ function classify(m, team, modes = OK_MODES) {
     if (x.ign && cur && cur !== x.ign) mem.regIgn = x.ign;
     return mem;
   });
-  const place = Math.max(0, ...team.members.map((x) => Number(m.parts[pidByAcc.get(x.accountId)].winPlace) || 0));
+  const place = Math.max(0, ...present.map((x) => Number(m.parts[pidByAcc.get(x.accountId)].winPlace) || 0));
   return { kind: "ok", members, place };
 }
 
@@ -431,10 +449,18 @@ function scoreGame(g) {
   const adj = g.botAdj || null;                          // §1.25 — 회차 설정 excludeBots 일 때만 있다(공식 킬 · 딜에서 봇 몫을 뺀다 · 치킨 · 감점 그대로)
   const kills = Math.max(0, sum(g.members, (x) => x.kills) - (adj ? adj.kills : 0));
   const damage = Math.max(0, Math.round((sum(g.members, (x) => x.damage) - (adj ? adj.damage : 0)) * 100) / 100);
-  const penalty = sum(g.deadSlots || [], (slot) => penaltyOf(slot, g.penBySlot));
+  const penBySlot = g.penBySlot || (Array.isArray(g.slotPenalty) ? arrayToPenBySlot(g.slotPenalty, g.members) : null);
+  const penalty = sum(g.deadSlots || [], (slot) => penaltyOf(slot, penBySlot));
   const base = baseScore(kills, damage, g.place, penalty);
-  const out = { kills, damage, dmgPts: dmgPoints(damage), chicken: chickenPoints(g.place), penalty, base, score: finalScore(base, g.leave || g.reviveOut, g.boost) };
+  const outFlag = !!(g.leave || g.reviveOut);
+  let score = finalScore(base, outFlag, g.boost);
+  const mul = Number(g.scoreMultiplier);
+  if (!outFlag && Number.isFinite(mul) && mul > 0 && mul !== 1 && score > 0) {
+    score = Math.round(score * mul);
+  }
+  const out = { kills, damage, dmgPts: dmgPoints(damage), chicken: chickenPoints(g.place), penalty, base, score };
   if (g.boost && g.boost !== 1) out.boost = g.boost;      // 배수 판에만 싣는다(1회 저장분 · 시험과 모양이 같게)
+  if (Number.isFinite(mul) && mul > 0 && mul !== 1) out.scoreMultiplier = mul;
   if (adj) out.botAdj = adj;
   return out;
 }
@@ -498,8 +524,9 @@ function normEventConfig(value, evId) {
   // 목표 정하는 법(§1.39.1) — "tier" = 팀원 할당 합 · "fixed" = 회차 목표 하나. 설정에 없으면 9회부터 "tier"
   const goalBy = v.raceGoalBy === "tier" || v.raceGoalBy === "fixed" ? v.raceGoalBy
     : Number.isInteger(Number(evId)) && Number(evId) >= RACE_TIER_GOAL_FROM_EVENT ? "tier" : "fixed";
+  const racePenalty = v.racePenalty === "stored" || v.racePenalty === "tier_scaled" ? v.racePenalty : "none";
   const race = scoring === "race"
-    ? { goal: goalOf(v.raceGoal) || RACE_GOAL_DEFAULT, penalty: v.racePenalty === "stored" ? "stored" : "none", teamGoals, goalBy }
+    ? { goal: goalOf(v.raceGoal) || RACE_GOAL_DEFAULT, penalty: racePenalty, teamGoals, goalBy }
     : null;
   const teamLabels = {};
   if (v.teamLabels && typeof v.teamLabels === "object") {
@@ -508,8 +535,38 @@ function normEventConfig(value, evId) {
       if (k2 && lbl && lbl.length <= 30) teamLabels[k2] = lbl;
     }
   }
+  const teamSlotPenalties = {};
+  if (v.teamSlotPenalties && typeof v.teamSlotPenalties === "object" && !Array.isArray(v.teamSlotPenalties)) {
+    for (const [k2, arr] of Object.entries(v.teamSlotPenalties)) {
+      if (!k2 || !Array.isArray(arr) || !arr.length || arr.length > SLOT_PENALTY.length) continue;
+      if (arr.every((n) => Number.isInteger(Number(n)) && Number(n) >= 0 && Number(n) <= 10)) {
+        teamSlotPenalties[k2] = arr.map(Number);
+      }
+    }
+  }
+  const teamOverrides = {};
+  if (v.teamOverrides && typeof v.teamOverrides === "object" && !Array.isArray(v.teamOverrides)) {
+    for (const [k2, ov] of Object.entries(v.teamOverrides)) {
+      if (!k2 || !ov || typeof ov !== "object") continue;
+      const entry = {};
+      if (Number.isInteger(Number(ov.teamSize)) && Number(ov.teamSize) >= 2 && Number(ov.teamSize) <= SLOT_PENALTY.length) {
+        entry.teamSize = Number(ov.teamSize);
+      }
+      if (Number.isFinite(Number(ov.scoreMultiplier)) && Number(ov.scoreMultiplier) > 0 && Number(ov.scoreMultiplier) <= 3) {
+        entry.scoreMultiplier = Number(ov.scoreMultiplier);
+      }
+      if (Array.isArray(ov.slotPenalty) && ov.slotPenalty.length >= 1 && ov.slotPenalty.length <= SLOT_PENALTY.length
+        && ov.slotPenalty.every((n) => Number.isInteger(Number(n)) && Number(n) >= 0 && Number(n) <= 10)) {
+        entry.slotPenalty = ov.slotPenalty.map(Number);
+      }
+      if (Object.keys(entry).length) teamOverrides[k2] = entry;
+    }
+  }
   const discordChannelId = typeof v.discordChannelId === "string" && /^\d{5,25}$/.test(v.discordChannelId.trim())
     ? v.discordChannelId.trim() : null;
+  const hasAutoFlag = v.autoManaged === true || typeof v.notifyInServer === "boolean";
+  const autoManaged = !!v.autoManaged;
+  const notifyInServer = typeof v.notifyInServer === "boolean" ? v.notifyInServer : !autoManaged;
   return {
     // 판 순번 버닝이면 boostAt 은 읽지 않는다(null) — 옛 화면이 「1.5배 판까지 N분」을 잘못 띄우지 않게
     boostAt: boostMode === "time" ? ms(v.boostAt) : null, boostMul: Number.isFinite(mul) && mul >= 1 && mul <= 3 ? mul : 1.5,
@@ -518,7 +575,10 @@ function normEventConfig(value, evId) {
     auto: v.auto !== false, voidDeaths, voidGames, liveTokens, lateRevive, revivePhase, penaltyBy, mode,
     excludeBots: v.excludeBots === true,   // §1.25 팀 점수에서도 봇(ai.*) 킬 · 딜 빼기(기본 꺼짐 · 치킨 · 감점은 그대로)
     scoring, race,
+    ...(hasAutoFlag ? { autoManaged, notifyInServer } : {}),
     ...(Object.keys(teamLabels).length ? { teamLabels } : {}),
+    ...(Object.keys(teamSlotPenalties).length ? { teamSlotPenalties } : {}),
+    ...(Object.keys(teamOverrides).length ? { teamOverrides } : {}),
     ...(discordChannelId ? { discordChannelId } : {}),
   };
 }
@@ -538,10 +598,16 @@ function rankTeams(list) {
   return list;
 }
 
-// 레이스 판 점수(§1.38.1) — 킬 + 딜/100(내림) + 치킨 8 − 감점(racePenalty "none" 이면 0 · "stored" 면 저장된 감점) · 이탈 · 늦은 부활은 −10 그대로 · 버닝 없음
-function raceScore(kills, damage, place, penalty, out, race) {
+// 레이스 판 점수(§1.38.1) — 킬 + 딜/100(내림) + 치킨 8 − 감점(racePenalty "none" 이면 0 · "stored"/"tier_scaled" 면 저장된 감점) · 이탈 · 늦은 부활은 −10 그대로 · 버닝 없음
+function raceScore(kills, damage, place, penalty, out, race, scoreMultiplier = 1) {
   if (out) return LEAVE_SCORE;
-  return baseScore(kills, damage, place, race && race.penalty === "stored" ? penalty : 0);
+  const usePen = !!(race && (race.penalty === "stored" || race.penalty === "tier_scaled"));
+  let s = baseScore(kills, damage, place, usePen ? penalty : 0);
+  const mul = Number(scoreMultiplier);
+  if (Number.isFinite(mul) && mul > 0 && mul !== 1 && s > 0) {
+    s = Math.round(s * mul);
+  }
+  return s;
 }
 // 판 확정 시각 — 팀 판 종료가 있으면 그것 · 없으면 판 시작으로 대신하고 표시(doneEstimated)
 const doneOf = (teamEndMs, startedAt) => (teamEndMs ? { doneAt: teamEndMs } : { doneAt: startedAt, doneEstimated: true });
@@ -901,6 +967,8 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
     const leave = !!r.leave_flag; const boost = Number(f.boost) > 1 ? Number(f.boost) : null;
     const rv = f.revive && typeof f.revive === "object" ? f.revive : null;      // 늦은 부활(§1.14) — 계정 번호는 안 싣는다
     if (boost) b.boostUsed = true;
+    const teamOv = cfg.teamOverrides && cfg.teamOverrides[r.team_name];
+    const teamMul = teamOv && Number.isFinite(teamOv.scoreMultiplier) ? teamOv.scoreMultiplier : 1;
     b.games.push({
       seq: r.seq, map: mapKo(r.map), startedAt,
       kills, damage: Math.floor(damage), dmgPts: dmgPoints(damage), chicken: chickenPoints(r.win_place), place: r.win_place,
@@ -910,7 +978,7 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
       reviveOut: reviveOutOf(f),
       ...(f.botAdj ? { bots: { kills: Number(f.botAdj.kills) || 0, damage: Math.floor(Number(f.botAdj.damage) || 0) } } : {}),   // §1.25 뺀 봇 몫
       ...(f.botPending ? { botPending: true } : {}),                                                                              // 봇 몫 집계 중(공식 값)
-      base: baseScore(kills, damage, r.win_place, penalty), score: raceOn ? raceScore(kills, damage, r.win_place, penalty, leave || reviveOutOf(f), cfg.race) : Number(r.score) || 0,
+      base: baseScore(kills, damage, r.win_place, penalty), score: raceOn ? raceScore(kills, damage, r.win_place, penalty, leave || reviveOutOf(f), cfg.race, teamMul) : Number(r.score) || 0,
       ...(raceOn ? doneOf(Number(f.teamEndMs) || (teamEnds && teamEnds.get(`${r.team_name}|${r.match_id}`)) || null, startedAt) : {}),
       ...(admin ? { matchId: r.match_id, logout: Array.isArray(f.logout) ? f.logout : [] } : {}),
     });
@@ -950,10 +1018,13 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
     gains: (lv.gains || []).filter((g) => at - g.at < GAIN_SHOW_MS).map((g) => ({ ...g, team: labelOf(g.team) })),
     teams: list.map((t) => {
       const disp = labelOf(t.team.name);
+      const teamOv = cfg.teamOverrides && cfg.teamOverrides[t.team.name];
+      const fallback3Man = !!(teamOv && teamOv.teamSize === 3);
       return {
         name: disp, rank: t.rank, prevRank: Number.isInteger(prev[disp]) ? prev[disp] : (Number.isInteger(prev[t.team.name]) ? prev[t.team.name] : null),
         total: t.total, gameScore: t.gameScore, bonus: t.bonus, games: t.games.length,
         ...(raceOn ? { goal: t.goal, reachedAt: t.reachedAt, reachedSeq: t.reachedSeq, reachedEstimated: t.reachedEstimated, progress: t.progress } : {}),
+        ...(fallback3Man ? { fallback3Man: true } : {}),
         chickens: t.chickens, kills: t.kills, damage: t.damage, provisional: t.provisional, boostUsed: t.boostUsed, lastEnd: t.lastEnd,
         boosts: t.boosts, nextBoost: t.nextBoost,
         chase: t.chase, members: t.members, rows: t.rows,
@@ -1348,7 +1419,8 @@ function createKillrace(deps) {
     const apiRecords = [];
     let fetchedTotal = 0;
     for (const team of teams) {
-      const cands = teamCandidates(team, matchesByAcc);
+      const teamOv = (cfg.teamOverrides && cfg.teamOverrides[team.name]) || null;
+      const cands = teamCandidates(team, matchesByAcc, teamOv);
       let older = 0; let fetched = 0;
       for (const id of cands) {
         if (fetched >= MAX_FETCH_PER_TEAM) { warn.push(`${team.name}: 후보가 많아 최근 ${MAX_FETCH_PER_TEAM}판까지만 봤어요`); break; }
@@ -1360,7 +1432,7 @@ function createKillrace(deps) {
         if (t < ev.start - NEAR_MS) { if (++older >= OLDER_STOP) break; continue; }
         older = 0;
         if (t >= ev.end + NEAR_MS) continue;
-        const cls = classify(m, lineupFor(m, team), modes);
+        const cls = classify(m, lineupFor(m, team), modes, teamOv);
         if (cls.kind === "none") continue;
         if (startsInWindow(t, ev)) apiRecords.push({ team, m, cls });
         else if (cls.kind === "ok") {               // 4인 정상 판인데 시간만 밖 → 시비 대비로 보여 준다
@@ -1479,7 +1551,17 @@ function createKillrace(deps) {
     }
     for (const rec of records) {
       if (rec.excluded) continue;
-      rec.penBySlot = penByTeam.get(rec.teamName) || null;
+      const teamOv = (cfg.teamOverrides && cfg.teamOverrides[rec.teamName]) || null;
+      const useSlotPen = cfg.teamSlotPenalties && cfg.teamSlotPenalties[rec.teamName]
+        && (cfg.scoring === "classic" || (cfg.race && cfg.race.penalty === "tier_scaled"));
+      if (teamOv && Array.isArray(teamOv.slotPenalty)) {
+        rec.penBySlot = arrayToPenBySlot(teamOv.slotPenalty, rec.members);
+      } else if (useSlotPen) {
+        rec.penBySlot = arrayToPenBySlot(cfg.teamSlotPenalties[rec.teamName], rec.members);
+      } else {
+        rec.penBySlot = penByTeam.get(rec.teamName) || null;
+      }
+      rec.scoreMultiplier = teamOv && Number.isFinite(teamOv.scoreMultiplier) ? teamOv.scoreMultiplier : 1;
       rec.used = deathMode === "deathType" ? "deathType" : rec.telemetry ? "telemetry" : "deathType_fallback";
       rec.verdict = rec.members.map((mm) => (rec.used === "telemetry"
         ? telemetryVerdict(rec.telemetry.players[mm.accountId], mm, rec.place)
@@ -1526,6 +1608,7 @@ function createKillrace(deps) {
         ...(rec.excluded || !rec.voidSlots.length ? {} : { voidSlots: rec.voidSlots }),
         ...(rec.excluded ? {} : { logout: rec.members.filter((x) => x.deathType === "logout").map((x) => x.slot) }),
         ...(rec.excluded || !rec.boost ? {} : { boost: rec.boost, base: rec.base }),
+        ...(rec.excluded || !(rec.scoreMultiplier && rec.scoreMultiplier !== 1) ? {} : { scoreMultiplier: rec.scoreMultiplier }),
         ...(rec.excluded || !rec.revive ? {} : { revive: rec.revive }),
         ...(rec.excluded || !rec.botAdj ? {} : { botAdj: rec.botAdj }),          // §1.25 팀 점수에서 뺀 봇 몫(kills · damage 칸은 뺀 값)
         ...(rec.excluded || !rec.botPending ? {} : { botPending: true }),
@@ -1558,8 +1641,10 @@ function createKillrace(deps) {
       // 레이스 회차(§1.38) — 저장은 위에서 끝났다(판 줄 score 는 옛 방식 그대로). 보고 · 발표만 레이스 점수 · 도착 순으로
       const ends = await teamEndsOf(ev.id);
       for (const t of summary) {
+        const teamOv = cfg.teamOverrides && cfg.teamOverrides[t.team.name];
+        const teamMul = teamOv && Number.isFinite(teamOv.scoreMultiplier) ? teamOv.scoreMultiplier : 1;
         for (const g of t.games) {
-          g.score = raceScore(g.kills, g.damage, g.place, g.penalty, g.leave || g.reviveOut, cfg.race);
+          g.score = raceScore(g.kills, g.damage, g.place, g.penalty, g.leave || g.reviveOut, cfg.race, teamMul);
           Object.assign(g, doneOf(g.teamEndMs || ends.get(`${g.teamName}|${g.matchId}`) || null, g.createdAtMs));
         }
         t.total = sum(t.games, (g) => g.score) + t.bonus;
@@ -1652,7 +1737,10 @@ function createKillrace(deps) {
     const penalty = sum(deadSlots, (x) => penaltyOf(x, f.penBySlot));
     const base = baseScore(Number(row.kills) || 0, Number(row.damage_sum) || 0, row.win_place, penalty);
     const boost = Number(f.boost) > 1 ? Number(f.boost) : null;
-    const score = finalScore(base, !!row.leave_flag || reviveOutOf(f), boost);
+    const outFlag = !!row.leave_flag || reviveOutOf(f);
+    let score = finalScore(base, outFlag, boost);
+    const smul = Number(f.scoreMultiplier);
+    if (!outFlag && Number.isFinite(smul) && smul > 0 && smul !== 1 && score > 0) score = Math.round(score * smul);
     const flags = { ...f, deadSlots, ...(boost ? { base } : {}) };
     if (voidSlots.length) flags.voidSlots = voidSlots; else delete flags.voidSlots;
     await sbPatch("event_matches", `${q}&match_id=eq.${encodeURIComponent(row.match_id)}`, { penalty, score, flags, updated_at: new Date(now()).toISOString() });
@@ -1717,7 +1805,10 @@ function createKillrace(deps) {
     const leave = !clear;
     const boost = row.flags && Number(row.flags.boost) > 1 ? Number(row.flags.boost) : null;      // 배수 판이면 해제할 때 배수까지 다시 붙인다
     const reviveOut = reviveOutOf(row.flags);                // 늦은 부활(§1.14) 판은 이탈을 풀어도 −10 그대로
-    const score = finalScore(base, leave || reviveOut, boost);
+    const outFlag = leave || reviveOut;
+    let score = finalScore(base, outFlag, boost);
+    const smul = row.flags && Number(row.flags.scoreMultiplier);
+    if (!outFlag && Number.isFinite(smul) && smul > 0 && smul !== 1 && score > 0) score = Math.round(score * smul);
     await sbPatch("event_matches", `${q}&match_id=eq.${encodeURIComponent(row.match_id)}`,
       { leave_flag: leave, score, updated_at: new Date(now()).toISOString() });
     const all = await sbSelect("event_matches", `select=score&${q}&seq=not.is.null`);
@@ -1808,8 +1899,8 @@ function createKillrace(deps) {
     return { ev, t1: { name: t1.name, members: m1 }, t2: { name: t2.name, members: m2 }, a, b };
   }
 
-  async function setSub({ teamName, slot, ign, clear }) {
-    const ev = await currentEvent();
+  async function setSub({ teamName, slot, ign, clear, eventId = null }) {
+    const ev = eventId ? await eventById(eventId) : await currentEvent();
     const teams = await loadTeams(ev.id);
     const name = String(teamName || "").trim();
     const team = teams.find((t) => t.name === name);
