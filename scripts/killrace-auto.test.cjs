@@ -1357,3 +1357,407 @@ test("B6 · postSignup host=true(디코 1-Tap x-admin-key): checkRecentActivity 
   assert.equal(r3.body.inactiveWarning, undefined);
   assert.equal(r3.body.entry.inactiveWarning, undefined);
 });
+
+// ═══════════════ 5. v4.1 — 45기 텟생 안전 기본 티어 · 음성방 딥링크 · DM 요약 연동 ═══════════════
+
+test("v4.1 순수 헬퍼: isRookiePlayer · normDiscordVoiceUrl 엄격 검증 · balancer 기존 텟생 prior 불변", () => {
+  const balancerMod = require("../killrace-balancer.cjs");
+  assert.equal(balancerMod.CLAN_GRADE_PRIOR["텟생"], 4.0);
+  assert.equal(autoMod.ROOKIE_SAFE_TIER, 7);
+  assert.equal(autoMod.tierToCpsPrior(7), 3.2);
+
+  // isRookiePlayer: 확실한 텟생/45기/rookie 및 명시 플래그
+  assert.equal(autoMod.isRookiePlayer({ isRookie: true }), true);
+  assert.equal(autoMod.isRookiePlayer({ grade: "텟생" }), true);
+  assert.equal(autoMod.isRookiePlayer({ grade: "45기 텟생" }), true);
+  assert.equal(autoMod.isRookiePlayer({ grade: "45기" }), true);
+  assert.equal(autoMod.isRookiePlayer({ grade: "45" }), true);
+  assert.equal(autoMod.isRookiePlayer({ clanGrade: "ROOKIE" }), true);
+  assert.equal(autoMod.isRookiePlayer({ grade: "m" }), false);
+  assert.equal(autoMod.isRookiePlayer({ grade: "G" }), false);
+  assert.equal(autoMod.isRookiePlayer({ grade: "I" }), false);
+  assert.equal(autoMod.isRookiePlayer({ grade: "44기" }), false);
+  assert.equal(autoMod.isRookiePlayer({ grade: "145" }), false);
+  assert.equal(autoMod.isRookiePlayer(null), false);
+
+  // 첫 참가자(전적 0판) + tier>=7 + isFirstTime:true
+  assert.equal(autoMod.isRookiePlayer({ tier: 7, isFirstTime: true }, null), true);
+  assert.equal(autoMod.isRookiePlayer({ tier: 8, isFirstTime: true }, { games: 0 }), true);
+  assert.equal(autoMod.isRookiePlayer({ tier: 7, isFirstTime: true }, { games: 2 }), false);
+  assert.equal(autoMod.isRookiePlayer({ tier: 6, isFirstTime: true }, null), false);
+  assert.equal(autoMod.isRookiePlayer({ tier: 7, isFirstTime: false }, null), false);
+
+  // normDiscordVoiceUrl: 오직 https://discord.com/channels/<5..25d>/<5..25d> 만 허용
+  assert.equal(
+    autoMod.normDiscordVoiceUrl("https://discord.com/channels/1234567890/9876543210"),
+    "https://discord.com/channels/1234567890/9876543210"
+  );
+  assert.equal(
+    autoMod.normDiscordVoiceUrl("  https://discord.com/channels/123456789012345678/987654321098765432  "),
+    "https://discord.com/channels/123456789012345678/987654321098765432"
+  );
+  assert.equal(autoMod.normDiscordVoiceUrl("javascript:alert(1)"), null);
+  assert.equal(autoMod.normDiscordVoiceUrl("https://evil.com/channels/1234567890/9876543210"), null);
+  assert.equal(autoMod.normDiscordVoiceUrl("http://discord.com/channels/1234567890/9876543210"), null);
+  assert.equal(autoMod.normDiscordVoiceUrl("https://discord.com/channels/1234567890/9876543210?x=1"), null);
+  assert.equal(autoMod.normDiscordVoiceUrl("https://discord.com/channels/1234567890/9876543210/555555"), null);
+  assert.equal(autoMod.normDiscordVoiceUrl("https://discord.com/channels/1234/9876543210"), null);
+  assert.equal(autoMod.normDiscordVoiceUrl(""), null);
+  assert.equal(autoMod.normDiscordVoiceUrl(null), null);
+});
+
+test("v4.1 HTTP 통합: 45기 텟생 안전 기본 티어(7 / CPS 3.2) · 음성방 딥링크 XSS 차단 · getPlayersSummary 공개 PII 차단 vs 호스트 discordId", async () => {
+  const ops = new Map();
+  const cfgStore = new Map();
+  const registeredTeams = [];
+  const hostHdr = { "x-admin-key": "host" };
+
+  const krMock = {
+    createEvent: async ({ name, start, end }) => ({ id: 60, name, start, end, season: "official" }),
+    registerTeam: async ({ eventId, teamName, platform, igns }) => {
+      const t = { eventId, teamName, platform, igns };
+      registeredTeams.push(t);
+      return { ev: { id: eventId }, name: teamName, platform, members: igns.map((ign, i) => ({ slot: i + 1, ign })) };
+    },
+    saveConfig: async (id, patch) => {
+      cfgStore.set(id, { ...(cfgStore.get(id) || {}), ...patch });
+      return cfgStore.get(id);
+    },
+    loadConfig: async (id) => cfgStore.get(id) || {},
+    board: async ({ eventId }) => {
+      const cfg = cfgStore.get(eventId) || {};
+      const evTeams = registeredTeams.filter((t) => t.eventId === eventId);
+      return {
+        event: { id: eventId, name: "60회 45기 텟생 킬내기", start: Date.parse("2026-12-11T11:30:00Z"), end: Date.parse("2026-12-11T13:30:00Z"), season: "official" },
+        scoring: "race",
+        race: { penalty: "none" },
+        prizePoolKrw: 40000,
+        prizeSplitMode: "attainment",
+        teams: evTeams.map((t, i) => ({
+          rank: i + 1,
+          name: (cfg.teamLabels && cfg.teamLabels[t.teamName]) || t.teamName,
+          rawName: t.teamName,
+          total: 120 - i * 10,
+          goal: (cfg.teamGoals && cfg.teamGoals[t.teamName]) || 120,
+          reachedAt: null,
+          progress: 100 - i * 10,
+          games: 5,
+          kills: 30 - i * 4,
+          damage: 3200,
+          chickens: 1,
+          members: t.igns.map((ign, mi) => ({ slot: mi + 1, ign })),
+          rows: [],
+        })),
+      };
+    },
+    players: async ({ eventId }) => {
+      const cfg = cfgStore.get(eventId) || {};
+      const evTeams = registeredTeams.filter((t) => t.eventId === eventId);
+      return {
+        teams: evTeams.map((t) => ({
+          name: (cfg.teamLabels && cfg.teamLabels[t.teamName]) || t.teamName,
+          players: t.igns.map((ign, mi) => ({
+            slot: mi + 1,
+            ign,
+            kills: 10 - mi * 2,
+            damage: 1000 - mi * 150,
+            deaths: 2,
+            games: 5,
+            chickens: 1,
+          })),
+        })),
+      };
+    },
+  };
+
+  const api = autoMod.createAuto({
+    killrace: krMock,
+    opsGet: async (k) => ops.get(k) || null,
+    opsSet: async (k, v) => { ops.set(k, JSON.parse(JSON.stringify(v))); },
+    isHost: (req) => !!(req.headers && req.headers["x-admin-key"] === "host"),
+    now: () => Date.parse("2026-12-11T20:00:00+09:00"),
+    log: { log() {}, warn() {}, error() {} },
+  });
+
+  const call = async (fn, req = {}) => {
+    const res = fakeRes();
+    await fn({ headers: {}, body: {}, params: {}, query: {}, ...req }, res);
+    return res;
+  };
+
+  // 1) 세션 오픈 + 8명 신청 (45기 텟생 2명 · 명시 isRookie 1명 · 티어 명시 텟생 1명 · 일반 클랜원 3명 · 무등급 첫참가자 1명)
+  await call(api.postOpen, { headers: hostHdr, body: { title: "v4.1 45기 텟생 킬내기", prizePoolKrw: 40000 } });
+
+  const signups = [
+    { discordId: "100001", discordName: "텟생A", pubgName: "GmI_Rookie45A", grade: "45기 텟생" },
+    { discordId: "100002", discordName: "텟생B", pubgName: "GmI_RookieB", grade: "텟생" },
+    { discordId: "100003", discordName: "루키C", pubgName: "GmI_RookieFlag", isRookie: true },
+    { discordId: "100004", discordName: "고수텟생", pubgName: "GmI_RookieTier4", grade: "45기 텟생", tier: 4 },
+    { discordId: "100005", discordName: "정회원1", pubgName: "GmI_Vet1", grade: "G", tier: 2 },
+    { discordId: "100006", discordName: "정회원2", pubgName: "GmI_Vet2", grade: "m", tier: 4 },
+    { discordId: "100007", discordName: "정회원3", pubgName: "GmI_Vet3", grade: "m" },
+    { discordId: "100008", discordName: "첫참가", pubgName: "GmI_FirstTimer" },
+  ];
+  for (const s of signups) {
+    const r = await call(api.postSignup, { headers: hostHdr, body: s });
+    assert.equal(r.code, 200);
+    if (["GmI_Rookie45A", "GmI_RookieB", "GmI_RookieFlag", "GmI_RookieTier4"].includes(s.pubgName)) {
+      assert.equal(r.body.entry.isRookie, true, `${s.pubgName} should have isRookie:true`);
+    } else {
+      assert.equal(r.body.entry.isRookie, undefined, `${s.pubgName} should not be rookie`);
+    }
+  }
+
+  // 2) Launch: voiceLinks(유효 URL + guildId 조합 + XSS/외부 도메인 차단) 동시 검증
+  const ln = await call(api.postLaunch, {
+    headers: hostHdr,
+    body: {
+      guildId: "1234567890",
+      voiceLinks: [
+        { teamIndex: 1, voiceRoom: "1팀 음성방", voiceUrl: "https://discord.com/channels/1234567890/9876543210" },
+        { teamIndex: 2, voiceChannelId: "9876543211" },
+      ],
+    },
+  });
+  assert.equal(ln.code, 200);
+  assert.equal(ln.body.teams.length, 2);
+
+  // 음성방 딥링크 확인
+  assert.equal(ln.body.teams[0].voiceRoom, "1팀 음성방");
+  assert.equal(ln.body.teams[0].voiceChannelId, "9876543210");
+  assert.equal(ln.body.teams[0].voiceUrl, "https://discord.com/channels/1234567890/9876543210");
+  assert.equal(ln.body.teams[1].voiceRoom, "SQUAD 2");
+  assert.equal(ln.body.teams[1].voiceChannelId, "9876543211");
+  assert.equal(ln.body.teams[1].voiceUrl, "https://discord.com/channels/1234567890/9876543211");
+
+  // 45기 텟생 안전 기본 티어(7) + bpiScore(3.2 → CPS 3.32) + 기존 비루키 불변 확인
+  const allMembers = ln.body.teams.flatMap((t) => t.members);
+  const byIgn = new Map(allMembers.map((m) => [m.ign, m]));
+
+  for (const ign of ["GmI_Rookie45A", "GmI_RookieB", "GmI_RookieFlag"]) {
+    const m = byIgn.get(ign);
+    assert.ok(m, `missing ${ign}`);
+    assert.equal(m.isRookie, true);
+    assert.equal(m.isRookieStarter, true);
+    assert.equal(m.tier, 7);
+    // 0.85 * 3.2 + 0.15 * 4.0 = 3.32
+    assert.equal(m.cps, 3.32);
+  }
+  // 명시 티어(4)를 가진 텟생은 덮어쓰지 않고 tier:4 유지 + isRookie:true 유지 · isRookieStarter 미부착!
+  assert.equal(byIgn.get("GmI_RookieTier4").isRookie, true);
+  assert.equal(byIgn.get("GmI_RookieTier4").isRookieStarter, undefined);
+  assert.equal(byIgn.get("GmI_RookieTier4").tier, 4);
+  assert.ok(byIgn.get("GmI_RookieTier4").cps > 5);
+
+  // 일반 클랜원(grade:"m", 티어 미지정)은 변동 없음 · isRookieStarter 미부착
+  assert.equal(byIgn.get("GmI_Vet1").isRookieStarter, undefined);
+  assert.equal(byIgn.get("GmI_Vet2").isRookieStarter, undefined);
+  assert.equal(byIgn.get("GmI_Vet3").isRookie, undefined);
+  assert.equal(byIgn.get("GmI_Vet3").isRookieStarter, undefined);
+  assert.equal(byIgn.get("GmI_Vet3").tier, null);
+  assert.equal(byIgn.get("GmI_Vet3").cps, 6.5);
+
+  // 무등급 첫참가자는 isFirstTime:true 마킹 · isRookie 미지정 · isRookieStarter 미부착 · 강제 티어7 미적용
+  assert.equal(byIgn.get("GmI_FirstTimer").isFirstTime, true);
+  assert.equal(byIgn.get("GmI_FirstTimer").isRookie, undefined);
+  assert.equal(byIgn.get("GmI_FirstTimer").isRookieStarter, undefined);
+  assert.equal(byIgn.get("GmI_FirstTimer").tier, null);
+
+  // saveConfig teamQuotas 에도 정확히 자동 7T 텟생만 isRookieStarter:true 저장 확인
+  const savedCfg60 = cfgStore.get(60);
+  const allSavedQuotas = Object.values(savedCfg60.teamQuotas || {}).flat();
+  const quotaByIgn = new Map(allSavedQuotas.map((q) => [q.ign, q]));
+  for (const ign of ["GmI_Rookie45A", "GmI_RookieB", "GmI_RookieFlag"]) {
+    assert.equal(quotaByIgn.get(ign).isRookieStarter, true, `teamQuotas.${ign} should have isRookieStarter:true`);
+  }
+  for (const ign of ["GmI_RookieTier4", "GmI_Vet1", "GmI_Vet2", "GmI_Vet3", "GmI_FirstTimer"]) {
+    assert.equal(quotaByIgn.get(ign).isRookieStarter, undefined, `teamQuotas.${ign} should not have isRookieStarter`);
+  }
+
+  // 공개 getSession에도 음성 링크 및 isRookie · isRookieStarter 노출, discordId 완전 배제
+  const pubSess = await call(api.getSession);
+  assert.equal(pubSess.code, 200);
+  assert.equal(pubSess.body.session.teams[0].voiceUrl, "https://discord.com/channels/1234567890/9876543210");
+  assert.doesNotMatch(JSON.stringify(pubSess.body), /100001|discordId/);
+  const pubSessMembers = pubSess.body.session.teams.flatMap((t) => t.members);
+  assert.equal(pubSessMembers.find((m) => m.ign === "GmI_Rookie45A").isRookieStarter, true);
+  assert.equal(pubSessMembers.find((m) => m.ign === "GmI_RookieTier4").isRookieStarter, undefined);
+  assert.equal(pubSessMembers.find((m) => m.ign === "GmI_Vet1").isRookieStarter, undefined);
+
+  // 3) getPlayersSummary: 공개 요청(PII 무노출 + isRookie 유지) vs 호스트 요청(discordId 포함 + private, no-store)
+  const pubSum = await call(api.getPlayersSummary, { params: { eventId: "60" } });
+  assert.equal(pubSum.code, 200);
+  assert.equal(pubSum.headers["cache-control"], "no-store");
+  assert.doesNotMatch(JSON.stringify(pubSum.body), /discordId|100001|100005/);
+  const pubRookie = pubSum.body.players.find((p) => p.ign === "GmI_Rookie45A");
+  const pubVet = pubSum.body.players.find((p) => p.ign === "GmI_Vet1");
+  assert.equal(pubRookie.isRookie, true);
+  assert.equal(pubVet.isRookie, undefined);
+  const pubSplitRookie = pubSum.body.rankings.flatMap((r) => r.prizeSplit.members).find((m) => m.ign === "GmI_Rookie45A");
+  assert.equal(pubSplitRookie.isRookie, true);
+  assert.equal(pubSplitRookie.isRookieStarter, true);
+  assert.equal(pubSplitRookie.discordId, undefined);
+  const pubSplitTier4 = pubSum.body.rankings.flatMap((r) => r.prizeSplit.members).find((m) => m.ign === "GmI_RookieTier4");
+  assert.equal(pubSplitTier4.isRookieStarter, undefined);
+
+  const hostSum = await call(api.getPlayersSummary, { headers: hostHdr, params: { eventId: "60" } });
+  assert.equal(hostSum.code, 200);
+  assert.equal(hostSum.headers["cache-control"], "private, no-store");
+  const hostRookie = hostSum.body.players.find((p) => p.ign === "GmI_Rookie45A");
+  const hostVet = hostSum.body.players.find((p) => p.ign === "GmI_Vet1");
+  assert.equal(hostRookie.isRookie, true);
+  assert.equal(hostRookie.discordId, "100001");
+  assert.equal(hostVet.discordId, "100005");
+  const hostSplitRookie = hostSum.body.rankings.flatMap((r) => r.prizeSplit.members).find((m) => m.ign === "GmI_Rookie45A");
+  assert.equal(hostSplitRookie.discordId, "100001");
+  assert.equal(hostSplitRookie.isRookie, true);
+
+  // 다른 eventId(61) 요청 시 현재 세션(eventId=60)의 discordId/isRookie 가 섞이지 않음
+  registeredTeams.push({ eventId: 61, teamName: "1팀", platform: "steam", igns: ["GmI_Rookie45A", "GmI_Vet1"] });
+  const otherSum = await call(api.getPlayersSummary, { headers: hostHdr, params: { eventId: "61" } });
+  assert.equal(otherSum.code, 200);
+  assert.equal(otherSum.body.players[0].discordId, undefined);
+  assert.equal(otherSum.body.players[0].isRookie, undefined);
+
+  // 4) 악성 voiceUrl(javascript: / evil.com) 및 map 형태 voiceLinks 검증
+  const lnXss = await call(api.postLaunch, {
+    headers: hostHdr,
+    body: {
+      players: signups,
+      voiceLinks: {
+        "1": { voiceUrl: "javascript:alert(1)" },
+        "2": { voiceUrl: "https://evil.com/channels/1234567890/9876543210" },
+      },
+    },
+  });
+  assert.equal(lnXss.code, 200);
+  assert.equal(lnXss.body.teams[0].voiceUrl, null);
+  assert.equal(lnXss.body.teams[0].voiceChannelId, null);
+  assert.equal(lnXss.body.teams[1].voiceUrl, null);
+  assert.equal(lnXss.body.teams[1].voiceChannelId, null);
+});
+
+test("v4.1 레드팀 하드닝: postLaunch isRookieStarter 정밀 판별(미배정 7T 텟생 한정 · 명시 티어/BPI/전적 보유자 제외) + getPlayersSummary 150% 상금 캡", async () => {
+  const ops = new Map();
+  const cfgStore = new Map();
+  const registeredTeams = [];
+  const hostHdr = { "x-admin-key": "host" };
+
+  const krMock = {
+    createEvent: async ({ name, start, end }) => ({ id: 70, name, start, end, season: "official" }),
+    registerTeam: async ({ eventId, teamName, platform, igns }) => {
+      registeredTeams.push({ eventId, teamName, platform, igns });
+      return { ev: { id: eventId }, name: teamName, platform, members: igns.map((ign, i) => ({ slot: i + 1, ign })) };
+    },
+    saveConfig: async (id, patch) => {
+      const normed = KT.normEventConfig({ ...(cfgStore.get(id) || {}), ...patch }, id);
+      cfgStore.set(id, normed);
+      return normed;
+    },
+    loadConfig: async (id) => cfgStore.get(id) || {},
+    board: async ({ eventId }) => {
+      const cfg = cfgStore.get(eventId) || {};
+      const evTeams = registeredTeams.filter((t) => t.eventId === eventId);
+      return {
+        event: { id: eventId, name: "70회 스머핑 캡", start: Date.parse("2026-12-11T11:30:00Z"), end: Date.parse("2026-12-11T13:30:00Z"), season: "official" },
+        scoring: "race",
+        race: { penalty: "none" },
+        prizePoolKrw: 100_000,
+        prizeSplitMode: "attainment",
+        teams: evTeams.map((t, i) => ({
+          rank: i + 1,
+          name: (cfg.teamLabels && cfg.teamLabels[t.teamName]) || t.teamName,
+          rawName: t.teamName,
+          total: 150,
+          goal: (cfg.teamGoals && cfg.teamGoals[t.teamName]) || 120,
+          games: 5,
+          kills: 60,
+          damage: 6000,
+          chickens: 0,
+          members: t.igns.map((ign, mi) => ({ slot: mi + 1, ign })),
+          rows: [],
+        })),
+      };
+    },
+    players: async ({ eventId }) => {
+      const cfg = cfgStore.get(eventId) || {};
+      const evTeams = registeredTeams.filter((t) => t.eventId === eventId);
+      return {
+        teams: evTeams.map((t) => {
+          const quotas = (cfg.teamQuotas && cfg.teamQuotas[t.teamName]) || [];
+          return {
+            name: (cfg.teamLabels && cfg.teamLabels[t.teamName]) || t.teamName,
+            players: t.igns.map((ign, mi) => {
+              const q = quotas.find((x) => x.ign === ign);
+              const qPts = q ? q.quotaPts : 20;
+              // GmI_StarterSmurf 와 GmI_RookieTier4 모두 정확히 250% 달성(contrib = 2.5 * qPts)
+              const targetContrib = (ign === "GmI_StarterSmurf" || ign === "GmI_RookieTier4") ? qPts * 2.5 : qPts * 1.0;
+              return {
+                slot: mi + 1,
+                ign,
+                kills: Math.round(targetContrib),
+                damage: 0,
+                deaths: 0,
+                games: 5,
+                chickens: 0,
+              };
+            }),
+          };
+        }),
+      };
+    },
+  };
+
+  const api = autoMod.createAuto({
+    killrace: krMock,
+    opsGet: async (k) => ops.get(k) || null,
+    opsSet: async (k, v) => { ops.set(k, JSON.parse(JSON.stringify(v))); },
+    isHost: (req) => !!(req.headers && req.headers["x-admin-key"] === "host"),
+    now: () => Date.parse("2026-12-11T20:00:00+09:00"),
+    log: { log() {}, warn() {}, error() {} },
+  });
+
+  const players8 = [
+    { pubgName: "GmI_StarterSmurf", grade: "45기 텟생" },                                  // 미배정 7T 텟생 → isRookieStarter:true
+    { pubgName: "GmI_RookieTier4", grade: "45기 텟생", tier: 4 },                           // 명시 티어 → isRookieStarter 없음
+    { pubgName: "GmI_RookieWithBpi", grade: "텟생", bpiScore: 6.5 },                        // 명시 BPI → isRookieStarter 없음
+    { pubgName: "GmI_RookieWithCareer", grade: "텟생", career: { games: 5, kills: 15, damage: 1800 } }, // 전적 보유 → isRookieStarter 없음
+    { pubgName: "GmI_ClanA", grade: "G", tier: 2 },                                        // 일반 클랜원 → isRookieStarter 없음
+    { pubgName: "GmI_ClanB", grade: "m", tier: 4 },                                        // 일반 클랜원 → isRookieStarter 없음
+    { pubgName: "GmI_ClanC", grade: "m", tier: 5 },                                        // 일반 클랜원 → isRookieStarter 없음
+    { pubgName: "GmI_ClanD", grade: "I", isRookieStarter: true },                          // 일반 클랜원 스푸핑 시도 → 무시(미부착)
+  ];
+
+  const lnRes = fakeRes();
+  await api.postLaunch({ headers: hostHdr, body: { players: players8, prizePoolKrw: 100_000, prizeSplitMode: "attainment" } }, lnRes);
+  assert.equal(lnRes.code, 200);
+
+  const launchedMembers = lnRes.body.teams.flatMap((t) => t.members);
+  const byIgn = new Map(launchedMembers.map((m) => [m.ign, m]));
+  assert.equal(byIgn.get("GmI_StarterSmurf").isRookieStarter, true);
+  assert.equal(byIgn.get("GmI_StarterSmurf").tier, 7);
+  for (const ign of ["GmI_RookieTier4", "GmI_RookieWithBpi", "GmI_RookieWithCareer", "GmI_ClanA", "GmI_ClanB", "GmI_ClanC", "GmI_ClanD"]) {
+    assert.equal(byIgn.get(ign).isRookieStarter, undefined, `${ign} must not be marked isRookieStarter`);
+  }
+
+  // normEventConfig 를 거친 teamQuotas 에도 정확히 GmI_StarterSmurf 만 isRookieStarter:true 보존
+  const savedQuotas = Object.values(cfgStore.get(70).teamQuotas || {}).flat();
+  assert.equal(savedQuotas.find((q) => q.ign === "GmI_StarterSmurf").isRookieStarter, true);
+  assert.equal(savedQuotas.filter((q) => q.isRookieStarter === true).length, 1);
+
+  // getPlayersSummary 에서 GmI_StarterSmurf 는 250% 달성 시 attainmentCapped:true(150% 가중치 캡) · GmI_RookieTier4 는 비캡!
+  const sumRes = fakeRes();
+  await api.getPlayersSummary({ headers: {}, params: { eventId: "70" } }, sumRes);
+  assert.equal(sumRes.code, 200);
+  const splitMembers = sumRes.body.rankings.flatMap((r) => r.prizeSplit.members);
+  const smurf = splitMembers.find((m) => m.ign === "GmI_StarterSmurf");
+  const tier4Rookie = splitMembers.find((m) => m.ign === "GmI_RookieTier4");
+  assert.equal(smurf.isRookieStarter, true);
+  assert.equal(smurf.attainmentCapped, true);
+  assert.ok(smurf.attainmentPct >= 249, `honest attainment preserved: ${smurf.attainmentPct}`);
+  assert.equal(tier4Rookie.isRookieStarter, undefined);
+  assert.equal(tier4Rookie.attainmentCapped, undefined);
+  for (const r of sumRes.body.rankings) {
+    assert.equal(r.prizeSplit.members.reduce((s, m) => s + m.prizeKrw, 0), 100_000);
+  }
+});

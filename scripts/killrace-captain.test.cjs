@@ -191,6 +191,115 @@ test("computePrizeSplit: 음수 기여 클램프 · 0판 균등분배 · 3인팀
   assert.equal(free.hasOverLegalCap, false);
 });
 
+test("computePrizeSplit: 자동 7티어 텟생(isRookieStarter) 150% 달성률 캡(부계/스머핑 방지) · 비스타터 250% 비캡 · decorate 연동", async () => {
+  assert.equal(capMod.ROOKIE_STARTER_ATTAINMENT_CAP, 1.5);
+
+  // 동일하게 250% 달성(contrib=50, quotaPts=20)한 자동 7T 텟생 vs 일반 클랜원 비교
+  const players = [
+    { slot: 1, ign: "Vet250", tier: 4, quotaPts: 20, kills: 30, damage: 2000 },                        // 50/20 = 2.5 (비캡)
+    { slot: 2, ign: "RookieStarter250", tier: 7, quotaPts: 20, kills: 30, damage: 2000, isRookieStarter: true }, // 50/20 = 2.5 -> 가중치 1.5 캡
+    { slot: 3, ign: "RookieStarter150", tier: 7, quotaPts: 20, kills: 15, damage: 1500, isRookieStarter: true }, // 30/20 = 1.5 (경계값, 미캡)
+    { slot: 4, ign: "Normal100", tier: 5, quotaPts: 20, kills: 10, damage: 1000 },                     // 20/20 = 1.0
+  ];
+
+  // 1) attainment 모드: 가중치 2.5 : 1.5 : 1.5 : 1.0 (합 6.5)
+  const att = capMod.computePrizeSplit({
+    players,
+    prizePoolKrw: 65_000,
+    prizeSplitMode: "attainment",
+  });
+  assert.equal(att.members.reduce((s, m) => s + m.prizeKrw, 0), 65_000);
+  const vet = att.members.find((m) => m.ign === "Vet250");
+  const rk250 = att.members.find((m) => m.ign === "RookieStarter250");
+  const rk150 = att.members.find((m) => m.ign === "RookieStarter150");
+  const norm = att.members.find((m) => m.ign === "Normal100");
+
+  // 실제 달성률 표시(attainment / attainmentPct)는 정직하게 250% 유지!
+  assert.equal(rk250.attainment, 2.5);
+  assert.equal(rk250.attainmentPct, 250);
+  assert.equal(rk250.isRookieStarter, true);
+  assert.equal(rk250.attainmentCapped, true);
+
+  // 비스타터 250%는 캡 미적용 → 25,000원, 스타터 250%는 150% 캡 → 15,000원(150% 경계 스타터와 동일 가중치)
+  assert.equal(vet.isRookieStarter, undefined);
+  assert.equal(vet.attainmentCapped, undefined);
+  assert.equal(vet.prizeKrw, 25_000);
+  assert.equal(rk250.prizeKrw, 15_000);
+  assert.equal(rk150.isRookieStarter, true);
+  assert.equal(rk150.attainmentCapped, undefined);
+  assert.equal(rk150.prizeKrw, 15_000);
+  assert.equal(norm.prizeKrw, 10_000);
+
+  // 2) hybrid 모드에서도 effectiveAttainment(1.5 캡) 반영 · 총합 100% 일치
+  const hyb = capMod.computePrizeSplit({
+    players,
+    prizePoolKrw: 100_000,
+    prizeSplitMode: "hybrid",
+  });
+  assert.equal(hyb.members.reduce((s, m) => s + m.prizeKrw, 0), 100_000);
+  const hybVet = hyb.members.find((m) => m.ign === "Vet250");
+  const hybRk250 = hyb.members.find((m) => m.ign === "RookieStarter250");
+  assert.equal(hybRk250.attainmentCapped, true);
+  assert.equal(hybRk250.isRookieStarter, true);
+  assert.ok(hybVet.prizeKrw > hybRk250.prizeKrw, `hybrid vet(${hybVet.prizeKrw}) should exceed capped rookie(${hybRk250.prizeKrw})`);
+
+  // 3) normEventConfig + computeEventDecorations 라운드트립: teamQuotas.isRookieStarter 보존 및 자동 캡 적용
+  const normCfg = KT.normEventConfig({
+    scoring: "race",
+    prizePoolKrw: 40_000,
+    prizeSplitMode: "attainment",
+    teamQuotas: {
+      "1팀": [
+        { slot: 1, ign: "Vet250", tier: 4, quotaPts: 20, quotaKills: 9 },
+        { slot: 2, ign: "RookieStarter250", tier: 7, quotaPts: 20, quotaKills: 9, isRookieStarter: true },
+      ],
+    },
+  }, 99);
+  assert.equal(normCfg.teamQuotas["1팀"][0].isRookieStarter, undefined);
+  assert.equal(normCfg.teamQuotas["1팀"][1].isRookieStarter, true);
+
+  const ev = { id: 99, name: "99회 캡 검증", start: Date.parse("2026-12-11T11:30:00Z"), end: Date.parse("2026-12-11T13:30:00Z") };
+  const cap = capMod.createCaptain({
+    killrace: {
+      loadConfig: async () => normCfg,
+      players: async () => ({
+        teams: [{
+          name: "1팀",
+          players: [
+            { slot: 1, ign: "Vet250", kills: 30, damage: 2000, deaths: 0, games: 2, chickens: 0 },
+            { slot: 2, ign: "RookieStarter250", kills: 30, damage: 2000, deaths: 0, games: 2, chickens: 0 },
+          ],
+        }],
+      }),
+    },
+    opsGet: async () => null,
+    opsSet: async () => {},
+    log: { log() {}, warn() {}, error() {} },
+  });
+  const board = {
+    event: ev,
+    scoring: "race",
+    race: { penalty: "none" },
+    teams: [{
+      name: "1팀",
+      rank: 1,
+      total: 100,
+      goal: 40,
+      members: [{ slot: 1, ign: "Vet250" }, { slot: 2, ign: "RookieStarter250" }],
+      rows: [],
+    }],
+  };
+  await cap.decorate(board, ev);
+  const split = board.teams[0].prizeSplit;
+  assert.equal(split.members.reduce((s, m) => s + m.prizeKrw, 0), 40_000);
+  // 가중치 2.5 : 1.5 = 25,000 : 15,000
+  assert.equal(split.members[0].prizeKrw, 25_000);
+  assert.equal(split.members[0].attainmentCapped, undefined);
+  assert.equal(split.members[1].prizeKrw, 15_000);
+  assert.equal(split.members[1].isRookieStarter, true);
+  assert.equal(split.members[1].attainmentCapped, true);
+});
+
 // ═══════════════ 2. reconcileTeamReports — 팀장 보고 ↔ API 자동 대조 ═══════════════
 
 test("reconcileTeamReports: VERIFIED · DIFF(킬/딜/치킨/이탈/늦은부활) · PENDING_API → VERIFIED 이중합산 0건 · API_ONLY", () => {
