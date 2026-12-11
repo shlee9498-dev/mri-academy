@@ -475,7 +475,7 @@ function sanitizeSession(s, opts = {}) {
       ? opts.liveTokens
       : (s.liveTokens && typeof s.liveTokens === "object" ? s.liveTokens : null);
     if (s.status === "live" && tokens && Array.isArray(s.teams)) {
-      const myIgnLow = mine && mine.pubgName ? String(mine.pubgName).trim().toLowerCase() : null;
+      const myIgnLow = mine && mine.clanVerified === true && mine.pubgName ? String(mine.pubgName).trim().toLowerCase() : null;
       const myTeam = s.teams.find((t) =>
         t && Array.isArray(t.members) && t.members.some((m) =>
           (m && m.discordId && String(m.discordId) === viewerDiscordId) ||

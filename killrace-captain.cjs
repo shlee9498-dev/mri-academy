@@ -1344,7 +1344,7 @@ function createCaptain(deps) {
           csvQ(t.name),
           m.slot,
           csvQ(m.ign),
-          m.tier == null ? "" : m.tier,
+          m.tier == null ? "" : csvQ(m.tier),
           m.quotaPts,
           m.kills,
           m.damage,
