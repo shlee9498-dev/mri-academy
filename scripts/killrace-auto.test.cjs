@@ -276,7 +276,7 @@ test("eventCreate: scoring · racePenalty · teamGoals · teamLabels · lateRevi
   });
 });
 
-test("killrace-live: 목표 달성 + 미등록 닉 불인정 Discord 알림 멱등 발송(발송 전 마킹 · discordChannelId 미설정 시 미발송)", async () => {
+test("killrace-live: 목표 달성 + 미등록 닉 불인정 Discord 알림 멱등 발송(발송 성공 후 마킹 · discordChannelId 미설정 시 미발송)", async () => {
   const ev = { id: 10, name: "10회 킬내기", start: Date.parse("2026-12-10T11:30:00Z"), end: Date.parse("2026-12-10T13:30:00Z") };
   const ops = new Map();
   const eventsLog = [];
@@ -284,16 +284,19 @@ test("killrace-live: 목표 달성 + 미등록 닉 불인정 Discord 알림 멱�
   const boardTeams = [
     {
       name: "만두팀",
+      rawName: "1팀",
       rank: 1,
       total: 142,
       goal: 135,
       reachedAt: ev.start + 95 * MIN,
+      reachedSeq: 6,
       games: 6,
       lastEnd: ev.start + 95 * MIN,
       excludedGames: [],
     },
     {
       name: "민천팀",
+      rawName: "2팀",
       rank: 2,
       total: 88,
       goal: 130,
@@ -318,7 +321,7 @@ test("killrace-live: 목표 달성 + 미등록 닉 불인정 Discord 알림 멱�
     store: { load: async () => null, save: async () => {} },
     opsGet: async (k) => ops.get(k) || null,
     opsSet: async (k, v) => { eventsLog.push(["opsSet", k, JSON.parse(JSON.stringify(v))]); ops.set(k, v); },
-    notifyDiscord: async (chId, text) => { eventsLog.push(["send", chId, text]); },
+    notifyDiscord: async (chId, text) => { eventsLog.push(["send", chId, text]); return true; },
     log: { log() {}, warn() {}, error() {} },
   });
 
@@ -326,15 +329,17 @@ test("killrace-live: 목표 달성 + 미등록 닉 불인정 Discord 알림 멱�
   await api.run("auto", { ev });
   assert.equal(eventsLog.length, 0);
 
-  // 2) discordChannelId 설정 → opsSet 마킹이 notifyDiscord 보다 먼저 실행되고, 두 건 모두 1회만 발송
+  // 2) discordChannelId 설정 → 실제 발송(send) 성공 후 opsSet 마킹이 실행되고, 두 건 모두 1회만 발송
   cfg = { ...cfg, discordChannelId: "998877665544332211" };
   await api.run("auto", { ev });
-  assert.equal(eventsLog[0][0], "opsSet");
-  assert.equal(eventsLog[0][1], "killrace:notified:10");
+  assert.equal(eventsLog[0][0], "send");
+  assert.equal(eventsLog[1][0], "send");
+  assert.equal(eventsLog[2][0], "opsSet");
+  assert.equal(eventsLog[2][1], "killrace:notified:10");
   const sent = eventsLog.filter((x) => x[0] === "send");
   assert.equal(sent.length, 2);
   assert.equal(sent[0][1], "998877665544332211");
-  assert.equal(sent[0][2], "🏁 [10회 킬내기] 만두팀 목표 점수 달성! (142/135점 · 6판 확정) — 수고하셨습니다!");
+  assert.equal(sent[0][2], "🏁 [10회 킬내기] 만두팀 목표 점수 달성! (142/135점 · 6판 22:05:00 확정) — 이제 쉬셔도 됩니다!");
   assert.equal(sent[1][2], "⚠️ [10회 킬내기] 민천팀 불인정 판 감지 (3인(4번 빠짐) · 미등록 닉: PineapplePxssy)");
 
   // 3) 재집계 실행 → 이미 마킹되어 중복 발송 0건!
@@ -1303,4 +1308,52 @@ test("공식/베타 시즌 전적 우선순위: 공식(event_id>=10) 보유자�
   // 공식 전적(7킬 850딜)이 반영된 GmI_Both 가 베타(6킬 700딜) GmI_BetaOnly 보다 CPS가 높고, 둘 다 전적 없는 동등급 신규(Fresh1)보다 높음
   assert.ok(bothMem.cps > betaMem.cps, `expected official Both(${bothMem.cps}) > beta BetaOnly(${betaMem.cps})`);
   assert.ok(betaMem.cps > freshMem.cps, `expected beta BetaOnly(${betaMem.cps}) > fresh(${freshMem.cps})`);
+});
+
+test("B6 · postSignup host=true(디코 1-Tap x-admin-key): checkRecentActivity 휴면 경고 반환 및 활성 전환 시 경고 해제", async () => {
+  const ops = new Map();
+  let dormantState = true;
+  const checked = [];
+  const api = autoMod.createAuto({
+    killrace: {},
+    opsGet: async (k) => ops.get(k) || null,
+    opsSet: async (k, v) => { ops.set(k, JSON.parse(JSON.stringify(v))); },
+    sbSelect: async (table) => (table === "clan_registry" ? [{ discord_id: "dc_dorm", pubg_name: "GmI_DormantBot", account_id: "account.d1" }] : []),
+    checkRecentActivity: async (plat, ign) => {
+      checked.push([plat, ign]);
+      return { inactive: ign === "GmI_DormantBot" ? dormantState : false };
+    },
+    isHost: (req) => req.headers && req.headers["x-admin-key"] === "host",
+    now: () => Date.parse("2026-12-11T19:00:00+09:00"),
+    log: { log() {}, warn() {}, error() {} },
+  });
+
+  const call = async (fn, req = {}) => {
+    const res = fakeRes();
+    await fn({ headers: { "x-admin-key": "host" }, body: {}, params: {}, query: {}, ...req }, res);
+    return res;
+  };
+
+  await call(api.postOpen, { body: { title: "B6 디코 휴면 테스트" } });
+
+  // 1) host=true(디코 봇 x-admin-key)로 휴면 유저 신청 → inactiveWarning 부착
+  const r1 = await call(api.postSignup, { body: { discordId: "dc_dorm", discordName: "휴면클랜원", pubgName: "GmI_DormantBot", source: "discord" } });
+  assert.equal(r1.code, 200);
+  assert.deepEqual(checked, [["steam", "GmI_DormantBot"]]);
+  assert.equal(r1.body.inactiveWarning, autoMod.INACTIVE_WARNING_MSG);
+  assert.equal(r1.body.entry.inactiveWarning, autoMod.INACTIVE_WARNING_MSG);
+
+  // 2) 활성 유저(host=true) 신청 → inactiveWarning 없음
+  const r2 = await call(api.postSignup, { body: { discordId: "dc_active", discordName: "활성클랜원", pubgName: "GmI_ActiveBot", source: "discord" } });
+  assert.equal(r2.code, 200);
+  assert.equal(r2.body.inactiveWarning, undefined);
+  assert.equal(r2.body.entry.inactiveWarning, undefined);
+
+  // 3) 휴면 유저가 판을 뛴 뒤 재신청(host=true) → 기존 entry의 inactiveWarning 정상 해제
+  dormantState = false;
+  const r3 = await call(api.postSignup, { body: { discordId: "dc_dorm", discordName: "휴면클랜원", pubgName: "GmI_DormantBot", source: "discord" } });
+  assert.equal(r3.code, 200);
+  assert.equal(r3.body.updated, true);
+  assert.equal(r3.body.inactiveWarning, undefined);
+  assert.equal(r3.body.entry.inactiveWarning, undefined);
 });

@@ -832,17 +832,18 @@ function createAuto(deps) {
         return res.status(403).json({ error: { code: "no_registered_steam" } });
       }
       pubgName = verifiedIgn;
-      if (checkRecentActivity) {
-        const act = await Promise.resolve(checkRecentActivity(platform, pubgName)).catch(() => null);
-        if (act && act.inactive === true) {
-          inactiveWarning = INACTIVE_WARNING_MSG;
-        }
-      }
     } else {
       clanRec = await lookupClanRegistry({ discordId, pubgName });
       if (!pubgName && clanRec && clanRec.pubg_name) pubgName = String(clanRec.pubg_name).trim();
     }
     if (!pubgName || pubgName.length > 40) return res.status(400).json({ error: { code: "bad_pubg_name" } });
+    // 웹앱 JWT · 디코 1-Tap(host=true) 공통 경로에서 최근 전적 활성 검사 (휴면/부계 경고)
+    if (checkRecentActivity) {
+      const act = await Promise.resolve(checkRecentActivity(platform, pubgName)).catch(() => null);
+      if (act && act.inactive === true) {
+        inactiveWarning = INACTIVE_WARNING_MSG;
+      }
+    }
 
     return serial(async () => {
       const session = await loadCurrent();
@@ -881,7 +882,7 @@ function createAuto(deps) {
           position: b.position || prev.position || null,
           canOrder: b.canOrder != null ? !!b.canOrder : !!prev.canOrder,
           clanVerified: !!(clanRec || prev.clanVerified),
-          ...(inactiveWarning ? { inactiveWarning } : (!host && checkRecentActivity ? { inactiveWarning: null } : {})),
+          ...(inactiveWarning ? { inactiveWarning } : (checkRecentActivity ? { inactiveWarning: null } : {})),
         };
         if (!entry.inactiveWarning) delete entry.inactiveWarning;
         entries[existingIdx] = entry;
@@ -1144,11 +1145,14 @@ function createAuto(deps) {
         ? Number(b.boostMul)
         : (session && Number.isFinite(Number(session.boostMul)) ? Number(session.boostMul) : sch.boostMul);
       const lateRevive = b.lateRevive != null ? String(b.lateRevive) : (session && session.lateRevive) || sch.lateRevive || "penalty";
+      const rawCutSec = b.lateReviveCutSec !== undefined ? b.lateReviveCutSec : (session && session.lateReviveCutSec);
+      const lateReviveCutSec = rawCutSec != null && rawCutSec !== "" && Number.isInteger(Number(rawCutSec)) && Number(rawCutSec) >= 0 && Number(rawCutSec) <= 3600
+        ? Number(rawCutSec) : null;
       const discordChannelId = b.discordChannelId != null && String(b.discordChannelId).trim()
         ? String(b.discordChannelId).trim()
         : (session && session.discordChannelId) || sch.discordChannelId || null;
 
-      const ev = await killrace.createEvent({ name: title, start: startMs, end: endMs });
+      const ev = await killrace.createEvent({ name: title, start: startMs, end: endMs, ...(lateReviveCutSec != null ? { lateReviveCutSec } : {}) });
       const warnings = [];
       for (const team of launchedTeams) {
         const reg = await killrace.registerTeam({
@@ -1173,6 +1177,7 @@ function createAuto(deps) {
         boostMul,
         lateRevive,
         revivePhase: 4,
+        ...(lateReviveCutSec != null ? { lateReviveCutSec } : {}),
         auto: true,
         teamSize: balanced.teamSize,
         autoManaged: true,

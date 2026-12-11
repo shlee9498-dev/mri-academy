@@ -9367,3 +9367,18 @@ REVOKE ALL ON FUNCTION public.clan_registry_enforce_max_two() FROM PUBLIC, anon,
 
 NOTIFY pgrst, 'reload schema';
 -- ============================================================================
+
+-- ============================================================================
+-- §119. GmI 킬내기 회차별 늦은 부활 컷(late_revive_cut_sec) 칼럼 추가 (B6 · 2026-12-11 · 더하기만)
+--       - 기존 event_defs 행 100% 무손실 유지 (NULL 허용 · 기존 1~9회 베타 데이터 소급·변경 없음)
+--       - late_revive_cut_sec: 매치 시작(LogMatchStart) 기준 초(0~3600). 값이 있으면 회차 컷으로 최우선 적용.
+--       - NULL이면 공식 시즌(id >= 10)은 phase4At + 45초(실측 16:46 · 6차 16:31 허용 / 7차 19:01부터 위반 ·
+--         phase4At 미수신 시 990초 fallback), 베타(id < 10)는 기존 phase4At(grace 0초) 유지.
+--       - 완전 멱등(IF NOT EXISTS) · 오너 실행 후 NOTIFY pgrst 포함
+-- ============================================================================
+ALTER TABLE public.event_defs
+  ADD COLUMN IF NOT EXISTS late_revive_cut_sec INTEGER
+  CHECK (late_revive_cut_sec IS NULL OR (late_revive_cut_sec >= 0 AND late_revive_cut_sec <= 3600));
+
+NOTIFY pgrst, 'reload schema';
+-- ============================================================================
