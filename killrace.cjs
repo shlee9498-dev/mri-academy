@@ -1058,11 +1058,12 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
   const prev = (lv.ranks && lv.ranks.prev) || {};
   const effectiveCutSec = ev && ev.lateReviveCutSec != null ? ev.lateReviveCutSec : (cfg.lateReviveCutSec != null ? cfg.lateReviveCutSec : null);
   return {
-    event: { name: ev.name, start: ev.start, end: ev.end, ...(ev.id != null ? { season: ev.season || seasonOfEvent(ev.id) } : {}), ...(effectiveCutSec != null ? { lateReviveCutSec: effectiveCutSec } : {}) }, serverNow: at, admin: !!admin,
+    event: { name: ev.name, start: ev.start, end: ev.end, ...(ev.id != null ? { season: ev.season || seasonOfEvent(ev.id) } : {}), lateReviveCutSec: effectiveCutSec }, serverNow: at, admin: !!admin,
     boostAt: cfg.boostAt, boostMul: cfg.boostMul, boostMode: cfg.boostMode, boostSeqs: cfg.boostSeqs, auto: cfg.auto, updatedAt,
     lateRevive: cfg.lateRevive, revivePhase: cfg.revivePhase,
     ...(cfg.reviveGraceSec != null ? { reviveGraceSec: cfg.reviveGraceSec } : {}),
-    ...(effectiveCutSec != null ? { lateReviveCutSec: effectiveCutSec } : {}),
+    lateReviveCutSec: effectiveCutSec,
+    discordChannelId: cfg.discordChannelId || null,
     penaltyBy: cfg.penaltyBy, mode: cfg.mode, excludeBots: !!cfg.excludeBots,
     scoring: raceOn ? "race" : "classic", ...(raceOn ? { race: { goal: cfg.race.goal, penalty: cfg.race.penalty, goalBy: cfg.race.goalBy } } : {}),
     run: lv.run || null, rankChangedAt: (lv.ranks && lv.ranks.at) || null,

@@ -793,3 +793,230 @@ test("B6 · 진행자 동작: lateReviveCutSec 설정/초기화 및 discordChann
   assert.equal(rChOff.code, 200);
   assert.equal(rChOff.body.discordChannelId, null);
 });
+
+test("B6 · 통합: POST /api/killrace/board/admin (eventCreate/lateRevive/discordChannel) 양방향 키(lateReviveCutSec · late_revive_cut_sec) + 0/null + GET /api/killrace/board 연동 + 오류 검증", async () => {
+  const killraceMod = require("../killrace.cjs");
+  const start = Date.parse("2026-12-10T11:30:00Z");
+  const end = Date.parse("2026-12-10T13:30:00Z");
+  const clock = start + 20 * MIN;
+
+  const eventDefs = [];
+  const opsState = new Map();
+  let nextEvId = 10;
+
+  const kr = killraceMod.createKillrace({
+    sbSelect: async (table, q = "") => {
+      if (table === "event_defs") {
+        let rows = eventDefs.slice();
+        const idEq = q.match(/id=eq\.(\d+)/);
+        if (idEq) rows = rows.filter((r) => r.id === Number(idEq[1]));
+        if (/order=id\.desc/.test(q)) rows.sort((a, b) => b.id - a.id);
+        return rows.map((r) => ({ ...r }));
+      }
+      if (table === "ops_state") {
+        const keyEq = q.match(/key=eq\.([^&]+)/);
+        if (keyEq) {
+          const k = decodeURIComponent(keyEq[1]);
+          return opsState.has(k) ? [{ value: JSON.parse(JSON.stringify(opsState.get(k))) }] : [];
+        }
+        return [];
+      }
+      return [];
+    },
+    sbInsert: async (table, payload) => {
+      if (table === "event_defs") {
+        const row = {
+          id: nextEvId++,
+          name: payload.name,
+          window_start: payload.window_start,
+          window_end: payload.window_end,
+          late_revive_cut_sec: Object.prototype.hasOwnProperty.call(payload, "late_revive_cut_sec") ? payload.late_revive_cut_sec : null,
+        };
+        eventDefs.push(row);
+        return { ...row };
+      }
+      throw new Error(`unexpected insert: ${table}`);
+    },
+    sbPatch: async (table, q, patch) => {
+      if (table === "event_defs") {
+        const idEq = q.match(/id=eq\.(\d+)/);
+        const row = eventDefs.find((r) => r.id === Number(idEq && idEq[1]));
+        if (row) Object.assign(row, patch);
+        return row ? [{ ...row }] : [];
+      }
+      return [];
+    },
+    sbUpsert: async (table, payload) => {
+      if (table === "ops_state") {
+        opsState.set(payload.key, JSON.parse(JSON.stringify(payload.value)));
+        return [payload];
+      }
+      return [];
+    },
+    pubgGet: async () => ({ data: [] }),
+    pubgMatch: async () => ({}),
+    now: () => clock,
+    log: { log() {}, warn() {}, error() {} },
+  });
+
+  const api = live.createLive({
+    killrace: kr,
+    isAdmin: (req) => Boolean(req.headers && req.headers["x-admin"] === "1"),
+    ready: () => false, // aggregate 미호출, 저장/조회 경로 집중 검증
+    now: () => clock,
+    store: { load: async () => null, save: async () => {} },
+    log: { log() {}, warn() {}, error() {} },
+  });
+
+  const postAdmin = async (body) => {
+    const res = fakeRes();
+    await api.postAdmin({ method: "POST", headers: { "x-admin": "1" }, body }, res);
+    return res;
+  };
+  const getBoard = async ({ admin = true, event } = {}) => {
+    const res = fakeRes();
+    await api.getBoard({ method: "GET", headers: admin ? { "x-admin": "1" } : {}, query: event != null ? { event: String(event) } : {} }, res);
+    return res;
+  };
+
+  // 1) eventCreate: camelCase lateReviveCutSec(1020) + discordChannelId → 보드 조회 반영(admin/public 모두)
+  const c1 = await postAdmin({
+    action: "eventCreate", by: "오너", name: "10회 카멜", start, end,
+    lateReviveCutSec: 1020, discordChannelId: "123456789012345678",
+  });
+  assert.equal(c1.code, 200);
+  assert.equal(c1.body.event.id, 10);
+  assert.equal(c1.body.event.config.lateReviveCutSec, 1020);
+  assert.equal(c1.body.event.config.discordChannelId, "123456789012345678");
+  const b1Admin = await getBoard({ admin: true });
+  assert.equal(b1Admin.code, 200);
+  assert.equal(b1Admin.body.lateReviveCutSec, 1020);
+  assert.equal(b1Admin.body.event.lateReviveCutSec, 1020);
+  assert.equal(b1Admin.body.discordChannelId, "123456789012345678");
+  const b1Pub = await getBoard({ admin: false });
+  assert.equal(b1Pub.code, 200);
+  assert.equal(b1Pub.body.lateReviveCutSec, 1020);
+  assert.equal(b1Pub.body.discordChannelId, "123456789012345678");
+
+  // 2) eventCreate: snake_case late_revive_cut_sec(990) → 보드 조회 반영 + discordChannelId 미지정 시 null
+  const c2 = await postAdmin({
+    action: "eventCreate", by: "오너", name: "11회 스네이크", start, end, confirm: true,
+    late_revive_cut_sec: 990,
+  });
+  assert.equal(c2.code, 200);
+  assert.equal(c2.body.event.id, 11);
+  assert.equal(c2.body.event.config.lateReviveCutSec, 990);
+  const b2 = await getBoard({ admin: true });
+  assert.equal(b2.body.lateReviveCutSec, 990);
+  assert.equal(b2.body.event.lateReviveCutSec, 990);
+  assert.equal(b2.body.discordChannelId, null);
+
+  // 3) eventCreate: 0초(snake_case) → falsy로 씹히지 않고 0으로 저장/조회 반영
+  const c3 = await postAdmin({
+    action: "eventCreate", by: "오너", name: "12회 0초컷", start, end, confirm: true,
+    late_revive_cut_sec: 0,
+  });
+  assert.equal(c3.code, 200);
+  assert.equal(c3.body.event.config.lateReviveCutSec, 0);
+  const b3 = await getBoard({ admin: true });
+  assert.strictEqual(b3.body.lateReviveCutSec, 0);
+  assert.strictEqual(b3.body.event.lateReviveCutSec, 0);
+
+  // 4) eventCreate: 우선순위 — camelCase(0 · null) 우선, camelCase undefined일 때 snake_case 폴백
+  const c4 = await postAdmin({
+    action: "eventCreate", by: "오너", name: "13회 카멜0우선", start, end, confirm: true,
+    lateReviveCutSec: 0, late_revive_cut_sec: 990,
+  });
+  assert.equal(c4.code, 200);
+  assert.strictEqual((await getBoard({ admin: true })).body.lateReviveCutSec, 0);
+
+  const c5 = await postAdmin({
+    action: "eventCreate", by: "오너", name: "14회 카멜null우선", start, end, confirm: true,
+    lateReviveCutSec: null, late_revive_cut_sec: 990,
+  });
+  assert.equal(c5.code, 200);
+  assert.strictEqual((await getBoard({ admin: true })).body.lateReviveCutSec, null);
+
+  const c6 = await postAdmin({
+    action: "eventCreate", by: "오너", name: "15회 스네이크폴백", start, end, confirm: true,
+    lateReviveCutSec: undefined, late_revive_cut_sec: 840,
+  });
+  assert.equal(c6.code, 200);
+  assert.strictEqual((await getBoard({ admin: true })).body.lateReviveCutSec, 840);
+
+  // 5) lateRevive: camelCase 저장 → 보드 조회 반영
+  const l1 = await postAdmin({ action: "lateRevive", by: "오너", lateReviveCutSec: 1050 });
+  assert.equal(l1.code, 200);
+  assert.equal(l1.body.changed, true);
+  assert.strictEqual(l1.body.lateReviveCutSec, 1050);
+  assert.strictEqual((await getBoard({ admin: true })).body.lateReviveCutSec, 1050);
+
+  // 6) lateRevive: snake_case 저장 → 보드 조회 반영
+  const l2 = await postAdmin({ action: "lateRevive", by: "오너", late_revive_cut_sec: 900 });
+  assert.equal(l2.code, 200);
+  assert.equal(l2.body.changed, true);
+  assert.strictEqual(l2.body.lateReviveCutSec, 900);
+  assert.strictEqual((await getBoard({ admin: true })).body.lateReviveCutSec, 900);
+
+  // 7) lateRevive: 0초 저장(snake_case · camelCase) → 0 유지(null/기본값으로 뭉개지지 않음)
+  const l3 = await postAdmin({ action: "lateRevive", by: "오너", late_revive_cut_sec: 0 });
+  assert.equal(l3.code, 200);
+  assert.equal(l3.body.changed, true);
+  assert.strictEqual(l3.body.lateReviveCutSec, 0);
+  const bZero = await getBoard({ admin: true });
+  assert.strictEqual(bZero.body.lateReviveCutSec, 0);
+  assert.strictEqual(bZero.body.event.lateReviveCutSec, 0);
+
+  // 같은 값(0) 재전송 시 changed: false + 0 유지
+  const l3Same = await postAdmin({ action: "lateRevive", by: "오너", lateReviveCutSec: 0 });
+  assert.equal(l3Same.code, 200);
+  assert.equal(l3Same.body.changed, false);
+  assert.strictEqual(l3Same.body.lateReviveCutSec, 0);
+
+  // 8) lateRevive: null 초기화(snake_case) → null로 초기화·조회 반영
+  const l4 = await postAdmin({ action: "lateRevive", by: "오너", late_revive_cut_sec: null });
+  assert.equal(l4.code, 200);
+  assert.equal(l4.body.changed, true);
+  assert.strictEqual(l4.body.lateReviveCutSec, null);
+  const bNull = await getBoard({ admin: true });
+  assert.strictEqual(bNull.body.lateReviveCutSec, null);
+  assert.strictEqual(bNull.body.event.lateReviveCutSec, null);
+
+  // 9) lateRevive: 우선순위 — camelCase(0 · null) 우선, undefined 시 snake_case 폴백
+  const l5 = await postAdmin({ action: "lateRevive", by: "오너", lateReviveCutSec: undefined, late_revive_cut_sec: 720 });
+  assert.equal(l5.code, 200);
+  assert.strictEqual((await getBoard({ admin: true })).body.lateReviveCutSec, 720);
+
+  const l6 = await postAdmin({ action: "lateRevive", by: "오너", lateReviveCutSec: 0, late_revive_cut_sec: 720 });
+  assert.equal(l6.code, 200);
+  assert.strictEqual((await getBoard({ admin: true })).body.lateReviveCutSec, 0);
+
+  const l7 = await postAdmin({ action: "lateRevive", by: "오너", lateReviveCutSec: null, late_revive_cut_sec: 720 });
+  assert.equal(l7.code, 200);
+  assert.strictEqual((await getBoard({ admin: true })).body.lateReviveCutSec, null);
+
+  // 10) discordChannel on/off → 보드 조회 응답에 discordChannelId 반영
+  const dOn = await postAdmin({ action: "discordChannel", by: "오너", discordChannelId: "987654321098765432" });
+  assert.equal(dOn.code, 200);
+  assert.equal(dOn.body.discordChannelId, "987654321098765432");
+  assert.equal((await getBoard({ admin: true })).body.discordChannelId, "987654321098765432");
+  assert.equal((await getBoard({ admin: false })).body.discordChannelId, "987654321098765432");
+
+  const dOff = await postAdmin({ action: "discordChannel", by: "오너", discordChannelId: "" });
+  assert.equal(dOff.code, 200);
+  assert.strictEqual(dOff.body.discordChannelId, null);
+  assert.strictEqual((await getBoard({ admin: true })).body.discordChannelId, null);
+
+  // 11) 잘못된 값(음수, 3601, 소수, 문자열, 공백문자열, boolean, 객체) → eventCreate · lateRevive 양쪽 키 모두 bad_late_revive_cut
+  for (const bad of [-1, 3601, 12.5, "abc", "   ", false, {}]) {
+    for (const key of ["lateReviveCutSec", "late_revive_cut_sec"]) {
+      const badCreate = await postAdmin({ action: "eventCreate", by: "오너", name: "오류회차", start, end, confirm: true, [key]: bad });
+      assert.equal(badCreate.code, 400, `eventCreate ${key}=${JSON.stringify(bad)}`);
+      assert.equal(badCreate.body.error.code, "bad_late_revive_cut");
+
+      const badUpdate = await postAdmin({ action: "lateRevive", by: "오너", [key]: bad });
+      assert.equal(badUpdate.code, 400, `lateRevive ${key}=${JSON.stringify(bad)}`);
+      assert.equal(badUpdate.body.error.code, "bad_late_revive_cut");
+    }
+  }
+});

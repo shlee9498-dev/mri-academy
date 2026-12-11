@@ -207,6 +207,23 @@ function hostTimes({ start, end, boostAt } = {}, cur = {}) {
   return { ok: true, start: s, end: e, boostAt: b };
 }
 
+// 늦은 부활 컷(B6) 양방향 키 파서 — camelCase(lateReviveCutSec) 우선, 미지정(undefined)일 때 snake_case(late_revive_cut_sec) 폴백.
+// 0 과 null 이 falsy 로 무시되지 않도록 hasOwnProperty + !== undefined 로 명시 판별한다.
+function parseLateReviveCutInput(b) {
+  const obj = b && typeof b === "object" ? b : {};
+  const hasCamel = Object.prototype.hasOwnProperty.call(obj, "lateReviveCutSec") && obj.lateReviveCutSec !== undefined;
+  const hasSnake = Object.prototype.hasOwnProperty.call(obj, "late_revive_cut_sec") && obj.late_revive_cut_sec !== undefined;
+  if (!hasCamel && !hasSnake) return { present: false, ok: true, value: undefined };
+  const raw = hasCamel ? obj.lateReviveCutSec : obj.late_revive_cut_sec;
+  if (raw === null || raw === "") return { present: true, ok: true, value: null };
+  if (typeof raw === "boolean" || typeof raw === "object" || (typeof raw === "string" && raw.trim() === "")) {
+    return { present: true, ok: false, value: null };
+  }
+  const n = Number(raw);
+  if (!(Number.isInteger(n) && n >= 0 && n <= 3600)) return { present: true, ok: false, value: null };
+  return { present: true, ok: true, value: n };
+}
+
 const shortErr = (e) => (e && e.userMsg ? e.userMsg : String(e && e.status ? `${e.status}` : (e && e.name === "AbortError") ? "timeout" : (e && e.message) || "error").replace(/\?\S*/g, "?…").slice(0, 60));
 const kstHms = (ms) => {
   const d = new Date(Number(ms) + 9 * 3600e3);
@@ -482,7 +499,12 @@ function createLive(deps) {
       try { await deps.decorate(body, evSeen); } catch (e) { log.warn("[killrace-live] decorate_failed", shortErr(e)); }
     }
     if (admin && evSeen) {                     // 진행자 화면 대회 설정(§1.7) — 바꾼 기록 최근 30줄 · 보너스 전체(등록 전 팀 이름 포함)
-      try { body.hostLog = (await killrace.loadHostLog(evSeen.id)).slice(-30); body.bonusAll = (await killrace.loadConfig(evSeen.id)).bonus; }
+      try {
+        const cfgNow = await killrace.loadConfig(evSeen.id);
+        body.hostLog = (await killrace.loadHostLog(evSeen.id)).slice(-30);
+        body.bonusAll = cfgNow.bonus;
+        if (!Object.prototype.hasOwnProperty.call(body, "discordChannelId")) body.discordChannelId = cfgNow.discordChannelId || null;
+      }
       catch (e) { log.warn("[killrace-live] hostlog_failed", shortErr(e)); }
     }
     const stCur = evSeen ? states.get(evSeen.id) : null;
@@ -612,13 +634,10 @@ function createLive(deps) {
         if (!["penalty", "flag", "off"].includes(lr)) return res.status(400).json({ error: { code: "bad_mode" } });
         cfgPatch.lateRevive = lr;
       }
-      let lateReviveCutSec = null;
-      if (b.lateReviveCutSec != null && b.lateReviveCutSec !== "") {
-        const c = Number(b.lateReviveCutSec);
-        if (!(Number.isInteger(c) && c >= 0 && c <= 3600)) return res.status(400).json({ error: { code: "bad_late_revive_cut" } });
-        lateReviveCutSec = c;
-        cfgPatch.lateReviveCutSec = c;
-      }
+      const cutInput = parseLateReviveCutInput(b);
+      if (!cutInput.ok) return res.status(400).json({ error: { code: "bad_late_revive_cut" } });
+      const lateReviveCutSec = cutInput.present ? cutInput.value : null;
+      if (cutInput.present) cfgPatch.lateReviveCutSec = cutInput.value;
       if (b.reviveGraceSec != null && b.reviveGraceSec !== "") {
         const g = Number(b.reviveGraceSec);
         if (!(Number.isInteger(g) && g >= 0 && g <= 300)) return res.status(400).json({ error: { code: "bad_revive_grace" } });
@@ -692,7 +711,8 @@ function createLive(deps) {
     // 늦은 블루칩 부활 판정 방식(§1.14 · B6) — penalty(−10) · flag(의심 표시만) · off + 선택적 lateReviveCutSec(0~3600 또는 null) / reviveGraceSec(0~300). 바꾸면 바로 한 번 집계해 판 점수를 다시 센다
     if (action === "lateRevive") {
       const hasMode = b.mode !== undefined;
-      const hasCut = b.lateReviveCutSec !== undefined;
+      const cutInput = parseLateReviveCutInput(b);
+      const hasCut = cutInput.present;
       const hasGrace = b.reviveGraceSec !== undefined;
       if (!hasMode && !hasCut && !hasGrace) return res.status(400).json({ error: { code: "bad_mode" } });
       const patch = {};
@@ -706,10 +726,8 @@ function createLive(deps) {
       }
       let cutVal;
       if (hasCut) {
-        cutVal = b.lateReviveCutSec === null || b.lateReviveCutSec === "" ? null : Number(b.lateReviveCutSec);
-        if (cutVal !== null && !(Number.isInteger(cutVal) && cutVal >= 0 && cutVal <= 3600)) {
-          return res.status(400).json({ error: { code: "bad_late_revive_cut" } });
-        }
+        if (!cutInput.ok) return res.status(400).json({ error: { code: "bad_late_revive_cut" } });
+        cutVal = cutInput.value;
         const prevCut = ev.lateReviveCutSec != null ? ev.lateReviveCutSec : (cfg.lateReviveCutSec != null ? cfg.lateReviveCutSec : null);
         if (prevCut !== cutVal) { patch.lateReviveCutSec = cutVal; beforeObj.lateReviveCutSec = prevCut; afterObj.lateReviveCutSec = cutVal; }
       }
@@ -740,6 +758,7 @@ function createLive(deps) {
       if (prevCh === nextCh) return done({ changed: false, discordChannelId: nextCh });
       await killrace.saveConfig(ev.id, { discordChannelId: nextCh });
       await hostLog(ev.id, { by, action, before: prevCh, after: nextCh });
+      pastCache.clear();
       return done({ changed: true, discordChannelId: nextCh });
     }
     // 채점 방식(§1.38.1) — classic(총점·감점) | race(목표 선착 · racePenalty "none"이면 사망감점 0 · 팀별 목표 teamGoals)
@@ -895,5 +914,5 @@ function createLive(deps) {
 module.exports = {
   createLive, GRACE_MS, MAX_FAILS, RETRY_BACKOFF_MS, HALF_OPEN_NOTICE, circuitStatus, boardToCsv,
   tier: killraceTier,
-  _test: { emptyLive, emptyRun, normRun, normLive, press, afterRun, skipReason, noteSuccess, noteFailure, circuitStatus, eventParam, hostBy, hostTimes, boardToCsv, csvText, MAX_WINDOW_MS, PRESS_GAP_MS, PRESS_MAX },
+  _test: { emptyLive, emptyRun, normRun, normLive, press, afterRun, skipReason, noteSuccess, noteFailure, circuitStatus, eventParam, hostBy, hostTimes, parseLateReviveCutInput, boardToCsv, csvText, MAX_WINDOW_MS, PRESS_GAP_MS, PRESS_MAX },
 };
