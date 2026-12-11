@@ -333,7 +333,7 @@ function balanceTeams(rawPlayers, opts = {}) {
       fallback: true,
       reason: "insufficient_players",
       minRequiredForDuo: 8,
-      minRequiredForSquad: 12,
+      minRequiredForSquad: 8,
       totalPlayers: N,
       teams: [],
       casualSquads,
@@ -342,9 +342,8 @@ function balanceTeams(rawPlayers, opts = {}) {
     };
   }
 
-  // 2) 인원 수 분기: 8 <= N <= 11 → 듀오 킬내기(teamSize=2), N >= 12 → 4인 정석 팀(teamSize=4) (forceTeamSize 로 명시 지정 가능)
-  const isDuo = N < 12;
-  const teamSize = opts.forceTeamSize === 2 ? 2 : opts.forceTeamSize === 4 ? 4 : (isDuo ? 2 : 4);
+  // 2) 인원 수 분기: N >= 8 기본 4인 정석 팀(teamSize=4), 명시적 forceTeamSize === 2 일 때만 듀오(teamSize=2)
+  const teamSize = opts.forceTeamSize === 2 ? 2 : 4;
   const mode = teamSize === 2 ? "duo2" : "squad4";
   const K = Math.floor(N / teamSize);
   const activeCount = K * teamSize;

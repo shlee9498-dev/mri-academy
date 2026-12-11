@@ -151,9 +151,22 @@ test("balanceTeams: 14명(4의 배수 아님) — 4인 3팀 + 공식 식스맨 2
   assert.equal(res.sixthMen[1].subPriority, 2);
 });
 
-test("balanceTeams: 8~11명 듀오 전환(teamSize=2) 및 8명 미만 일반 4인 합게임 폴백", () => {
+test("balanceTeams: 8~11명 기본 4인 정석(squad4) · forceTeamSize===2 명시 시에만 듀오(duo2) · 8명 미만 합게임 폴백", () => {
   const nine = Array.from({ length: 9 }, (_, i) => ({ id: `d${i + 1}`, ign: `Duo${i + 1}`, cps: 4 + i * 0.6 }));
-  const duoRes = bal.balanceTeams(nine);
+  const squadRes = bal.balanceTeams(nine);
+  assert.equal(squadRes.mode, "squad4");
+  assert.equal(squadRes.teamSize, 4);
+  assert.equal(squadRes.teams.length, 2);
+  assert.equal(squadRes.sixthMen.length, 1);
+  assert.deepEqual(squadRes.teams[0].members.map((m) => m.deathPenalty), [4, 3, 2, 1]);
+
+  // 문자열 "2" 등 모호한 값은 듀오로 전환되지 않는다 (엄격 정수 2만 허용)
+  const fuzzyRes = bal.balanceTeams(nine, { forceTeamSize: "2" });
+  assert.equal(fuzzyRes.mode, "squad4");
+  assert.equal(fuzzyRes.teamSize, 4);
+
+  // forceTeamSize: 2 명시 시 듀오(4팀 × 2명 + 식스맨 1명)
+  const duoRes = bal.balanceTeams(nine, { forceTeamSize: 2 });
   assert.equal(duoRes.mode, "duo2");
   assert.equal(duoRes.teamSize, 2);
   assert.equal(duoRes.teams.length, 4);

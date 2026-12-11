@@ -66,6 +66,34 @@ const LATE_START_GRACE_MS = 59000;
 const LATE_START_GRACE_FROM = Date.parse("2026-10-11T00:00:00+09:00");
 const startCutOf = (ev) => (ev.end >= LATE_START_GRACE_FROM ? ev.end + LATE_START_GRACE_MS + 1000 : ev.end);
 const startsInWindow = (t, ev) => t >= ev.start && t < startCutOf(ev);
+// v4 2시간 하드 컷오프(노래방룰 폐지) — 종료 시각 + 60초 시계/텔레메트리 허용 오차 · 백엔드 API 재집계 유예 15분
+const HARD_END_TOLERANCE_MS = 60_000;
+const HARD_END_GRACE_MS = 15 * 60_000;
+const VALID_TIME_CUT_MODES = new Set(["hard", "start_only"]);
+const VALID_PRIZE_SPLIT_MODES = new Set(["attainment", "quota", "hybrid"]);
+const PRIZE_POOL_MAX_KRW = 10_000_000;
+const SHEET_URL_PREFIX = "https://docs.google.com/spreadsheets/";
+function normSheetUrl(v) {
+  if (typeof v !== "string") return null;
+  const s = v.trim();
+  if (!s || s.length > 500 || !s.startsWith(SHEET_URL_PREFIX)) return null;
+  try {
+    const u = new URL(s);
+    if (u.protocol !== "https:" || u.hostname !== "docs.google.com" || !u.pathname.startsWith("/spreadsheets/")) return null;
+    return u.toString();
+  } catch (_) {
+    return null;
+  }
+}
+function inHardWindow(startedAtMs, doneAtMs, ev) {
+  if (!ev || !Number.isFinite(ev.start) || !Number.isFinite(ev.end)) return false;
+  if (!Number.isFinite(startedAtMs)) return false;
+  if (startedAtMs < ev.start || startedAtMs >= ev.end) return false;
+  if (doneAtMs != null && Number.isFinite(doneAtMs)) {
+    if (doneAtMs > ev.end + HARD_END_TOLERANCE_MS) return false;
+  }
+  return true;
+}
 const { humanStats, BOT_STATS_FROM_EVENT } = require("./killrace-detail.cjs");   // §1.24 개인 스텟에서 봇 킬 · 딜 빼기(2회부터 소급)
 const LEAVE_SCORE = -10;                        // 이탈 판 고정 점수
 const CHICKEN_BONUS = 8;                        // 팀 winPlace 1 판 가산(관제탑 2026-09-26)
@@ -610,6 +638,39 @@ function normEventConfig(value, evId) {
   const hasAutoFlag = v.autoManaged === true || typeof v.notifyInServer === "boolean";
   const autoManaged = !!v.autoManaged;
   const notifyInServer = typeof v.notifyInServer === "boolean" ? v.notifyInServer : !autoManaged;
+  const hasTimeCutMode = v.timeCutMode !== undefined || v.time_cut_mode !== undefined;
+  const rawTimeCut = v.timeCutMode !== undefined ? v.timeCutMode : v.time_cut_mode;
+  const timeCutMode = rawTimeCut === "hard" ? "hard" : "start_only";
+  const hasPrizePool = v.prizePoolKrw !== undefined || v.prize_pool_krw !== undefined;
+  const rawPool = v.prizePoolKrw !== undefined ? v.prizePoolKrw : v.prize_pool_krw;
+  const poolNum = rawPool !== null && rawPool !== "" && typeof rawPool !== "boolean" ? Number(rawPool) : NaN;
+  const prizePoolKrw = Number.isInteger(poolNum) && poolNum >= 0 && poolNum <= PRIZE_POOL_MAX_KRW ? poolNum : 0;
+  const hasPrizeSplit = v.prizeSplitMode !== undefined || v.prize_split_mode !== undefined;
+  const rawSplit = v.prizeSplitMode !== undefined ? v.prizeSplitMode : v.prize_split_mode;
+  const prizeSplitMode = VALID_PRIZE_SPLIT_MODES.has(rawSplit) ? rawSplit : "attainment";
+  const hasSheetUrl = v.sheetUrl !== undefined || v.sheet_url !== undefined;
+  const rawSheet = v.sheetUrl !== undefined ? v.sheetUrl : v.sheet_url;
+  const sheetUrl = normSheetUrl(rawSheet);
+  const teamQuotas = {};
+  if (v.teamQuotas && typeof v.teamQuotas === "object" && !Array.isArray(v.teamQuotas)) {
+    for (const [k2, arr] of Object.entries(v.teamQuotas)) {
+      if (!k2 || !Array.isArray(arr) || !arr.length) continue;
+      const list = arr.slice(0, SLOT_PENALTY.length).map((m, idx) => {
+        if (!m || typeof m !== "object") return null;
+        const qPtsRaw = m.quotaPts !== undefined ? m.quotaPts : m.quota;
+        const qKillsRaw = m.quotaKills !== undefined ? m.quotaKills : m.targetKills;
+        const tierVal = m.tier != null && m.tier !== "" && Number.isFinite(Number(m.tier)) ? Number(m.tier) : null;
+        return {
+          slot: Number.isInteger(Number(m.slot)) && Number(m.slot) >= 1 ? Number(m.slot) : idx + 1,
+          ign: String(m.ign || m.pubgName || "").trim().slice(0, 40),
+          tier: tierVal,
+          quotaPts: Math.max(1, Math.round(Number(qPtsRaw) || 25)),
+          quotaKills: Math.max(1, Math.round(Number(qKillsRaw) || 10)),
+        };
+      }).filter(Boolean);
+      if (list.length) teamQuotas[k2] = list;
+    }
+  }
   return {
     // 판 순번 버닝이면 boostAt 은 읽지 않는다(null) — 옛 화면이 「1.5배 판까지 N분」을 잘못 띄우지 않게
     boostAt: boostMode === "time" ? ms(v.boostAt) : null, boostMul: Number.isFinite(mul) && mul >= 1 && mul <= 3 ? mul : 1.5,
@@ -621,6 +682,11 @@ function normEventConfig(value, evId) {
     ...(reviveGraceSec > 0 || hasReviveGrace ? { reviveGraceSec } : {}),
     ...(lateReviveCutSec != null ? { lateReviveCutSec } : {}),
     ...(hasAutoFlag ? { autoManaged, notifyInServer } : {}),
+    ...(hasTimeCutMode ? { timeCutMode } : {}),
+    ...(hasPrizePool ? { prizePoolKrw } : {}),
+    ...(hasPrizeSplit ? { prizeSplitMode } : {}),
+    ...(hasSheetUrl ? { sheetUrl } : {}),
+    ...(Object.keys(teamQuotas).length ? { teamQuotas } : {}),
     ...(Object.keys(teamLabels).length ? { teamLabels } : {}),
     ...(Object.keys(teamSlotPenalties).length ? { teamSlotPenalties } : {}),
     ...(Object.keys(teamOverrides).length ? { teamOverrides } : {}),
@@ -660,7 +726,8 @@ const doneOf = (teamEndMs, startedAt) => (teamEndMs ? { doneAt: teamEndMs } : { 
 // 팀 목표 = teamGoals[팀명](진행자가 적은 값 · 우선) → 팀원 할당 합(race.tierGoals · goalBy "tier") → 회차 목표. 도착 판 = 판 번호(seq) 순으로 더해 처음 목표 이상이 된 판(보너스는 도착 판정에 넣지 않는다)
 function rankRace(list, race) {
   for (const t of list) {
-    t.goal = race.teamGoals[t.team.name] || (race.tierGoals && race.tierGoals[t.team.name]) || race.goal;
+    const rawGoal = race.teamGoals[t.team.name] || (race.tierGoals && race.tierGoals[t.team.name]) || race.goal;
+    t.goal = Math.max(1, Number(rawGoal) || 1);
     let cum = 0; t.reachedAt = null; t.reachedSeq = null; t.reachedEstimated = false;
     for (const g of t.games) {
       cum += g.score;
@@ -1064,6 +1131,10 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
     ...(cfg.reviveGraceSec != null ? { reviveGraceSec: cfg.reviveGraceSec } : {}),
     lateReviveCutSec: effectiveCutSec,
     discordChannelId: cfg.discordChannelId || null,
+    timeCutMode: cfg.timeCutMode || "start_only",
+    prizePoolKrw: cfg.prizePoolKrw || 0,
+    prizeSplitMode: cfg.prizeSplitMode || "attainment",
+    sheetUrl: cfg.sheetUrl || null,
     penaltyBy: cfg.penaltyBy, mode: cfg.mode, excludeBots: !!cfg.excludeBots,
     scoring: raceOn ? "race" : "classic", ...(raceOn ? { race: { goal: cfg.race.goal, penalty: cfg.race.penalty, goalBy: cfg.race.goalBy } } : {}),
     run: lv.run || null, rankChangedAt: (lv.ranks && lv.ranks.at) || null,
@@ -1544,7 +1615,22 @@ function createKillrace(deps) {
         if (t >= ev.end + NEAR_MS) continue;
         const cls = classify(m, lineupFor(m, team), modes, teamOv);
         if (cls.kind === "none") continue;
-        if (startsInWindow(t, ev)) apiRecords.push({ team, m, cls });
+        if (cfg.timeCutMode === "hard") {
+          const tEnd = cls.kind === "ok"
+            ? (teamEndOf(m.createdAtMs, cls.members.map((x) => x.survived)) || m.endMs || null)
+            : null;
+          if (t >= ev.start && t < ev.end) {
+            if (cls.kind === "ok" && Number.isFinite(tEnd) && tEnd > ev.end + HARD_END_TOLERANCE_MS) {
+              apiRecords.push({ team, m, cls: { kind: "excluded", code: "time",
+                reason: `2시간 마감 초과(${kstHms(tEnd)} 종료 · 노래방룰 폐지)` } });
+            } else {
+              apiRecords.push({ team, m, cls });
+            }
+          } else if (cls.kind === "ok") {
+            apiRecords.push({ team, m, cls: { kind: "excluded", code: "time",
+              reason: t < ev.start ? `시간 밖(${kstHm(ev.start)} 전 시작)` : `시간 밖(${kstHm(ev.end)} 이후 시작)` } });
+          }
+        } else if (startsInWindow(t, ev)) apiRecords.push({ team, m, cls });
         else if (cls.kind === "ok") {               // 4인 정상 판인데 시간만 밖 → 시비 대비로 보여 준다
           apiRecords.push({ team, m, cls: { kind: "excluded", code: "time",
             reason: t < ev.start ? `시간 밖(${kstHm(ev.start)} 전 시작)` : `시간 밖(${kstHm(ev.end)} 이후 시작)` } });
@@ -1586,7 +1672,9 @@ function createKillrace(deps) {
       const f = row.flags || {};
       // 창 안에서 시작한 판만 다시 쓴다 — 진행자가 창을 줄이면(§1.7) 창 밖이 된 저장 판은 PUBG 목록에서 다시 안 보여도 뺀다
       const startedAt = Date.parse(row.created_at);
-      const inWindow = Number.isFinite(startedAt) && startsInWindow(startedAt, ev);
+      const storedEnd = Number(f.teamEndMs) || Number(f.endMs) || null;
+      const inWindow = Number.isFinite(startedAt)
+        && (cfg.timeCutMode === "hard" ? inHardWindow(startedAt, storedEnd, ev) : startsInWindow(startedAt, ev));
       const reusable = team && inWindow && row.seq != null && f.sig === teamSig(team) && row.deaths && Array.isArray(row.deaths.members);
       if (reusable) {
         records.push({
@@ -2260,11 +2348,19 @@ function createKillrace(deps) {
 
 module.exports = {
   OFFICIAL_SINCE_EVENT_ID,
-  COMMANDS, createKillrace, scoring: { SLOT_PENALTY, baseScore, applyBoost },   // 점수식은 여기 한 벌 — 스샷 잠정(killrace-shot.cjs)이 같은 식을 쓴다
+  HARD_END_TOLERANCE_MS,
+  HARD_END_GRACE_MS,
+  VALID_TIME_CUT_MODES,
+  VALID_PRIZE_SPLIT_MODES,
+  PRIZE_POOL_MAX_KRW,
+  inHardWindow,
+  normSheetUrl,
+  COMMANDS, createKillrace, scoring: { SLOT_PENALTY, LEAVE_SCORE, CHICKEN_BONUS, dmgPoints, chickenPoints, baseScore, applyBoost, raceScore },   // 점수식은 여기 한 벌 — 스샷 잠정(killrace-shot.cjs) · 팀장 검증(killrace-captain.cjs)이 같은 식을 쓴다
   telemetry: { fetchTelemetry },                                                 // 텔레메트리 스트리밍 — 판별 상세 기록(killrace-detail.cjs)이 같은 해석기를 쓴다
   tiers: { tierRowsByMerge },                                                    // 같은 사람 계정끼리 티어 나누기(§1.26) — 공개 티어 읽기(killrace-tiers.cjs · §1.29)가 같은 묶기를 쓴다
   _test: {
     OFFICIAL_SINCE_EVENT_ID, seasonOfEvent,
+    HARD_END_TOLERANCE_MS, HARD_END_GRACE_MS, VALID_TIME_CUT_MODES, VALID_PRIZE_SPLIT_MODES, PRIZE_POOL_MAX_KRW, inHardWindow, normSheetUrl,
     SLOT_PENALTY, LEAVE_SCORE, CHICKEN_BONUS, OPEN_EVENTS_MAX, BOOST_SEQ_FROM_EVENT, BOOST_SEQS_DEFAULT, LATE_REVIVE_FROM_EVENT, LATE_REVIVE_MODES, REVIVE_PHASE_DEFAULT, REVIVE_GRACE_SEC_DEFAULT, REVIVE_GRACE_FROM_EVENT, LATE_REVIVE_CUT_SEC_FALLBACK, REVIVE_JOBS_PER_RUN, REVIVE_RETRY_MS, baseScore, applyBoost, finalScore, tierPenaltyMap, penaltyOf, TIER_PENALTY_FROM_EVENT, LATE_START_GRACE_MS, LATE_START_GRACE_FROM, startsInWindow, botAdjOf, pickCurrentEvent, CURRENT_GRACE_MS, boostTarget, boostTargets, seqBoosts, normEventConfig, buildBoard, buildPlayers, raceScore, rankRace, RACE_GOAL_DEFAULT, TIER_ALLOT, RACE_TIER_GOAL_RATIO, tierAllotOf, teamGoalOf, RACE_TIER_GOAL_FROM_EVENT, teamEndOf, formatChannelPost, formatReport, tierRowsByMerge, kstHm, kstMdHm, mapKo, normTeam, teamSig, teamCandidates, classify, modeReason, pickPlayer,
     telemetryVerdict, deathTypeVerdict, lateReviveCheck, reviveOutOf, reviveWho, scoreGame, rankTeams, formatCard, deadLine, formatExcluded, formatReport, formatPublic, formatChannelPost,
     splitMessages, createTelemetryScanner, makeTelemetryCollector, fetchTelemetry, verdictNote, parseRoster, formatHistory, lineupFor, playerRows, PLAYERS_TABLE_PAUSE_MS,

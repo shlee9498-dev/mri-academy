@@ -54,6 +54,8 @@ const killraceCasual = require("./killrace-casual.cjs");
 const killracePreset = require("./killrace-preset.cjs");
 // 킬내기 무인 자동화 엔진 · 앱↔디스코드 양방향 동기화(DDL 0건 · ops_state 저장) — 시험 scripts/killrace-auto.test.cjs
 const killraceAuto = require("./killrace-auto.cjs");
+// 킬내기 v4 팀장 실시간 입력 · PUBG API 대조 · 차등 상금 분배(ops_state 저장 · DDL §120 선택) — 시험 scripts/killrace-captain.test.cjs
+const killraceCaptain = require("./killrace-captain.cjs");
 // 킬내기 판별 상세 기록 채우기(§1.12 · DDL §67) — 대회 시간 밖에 1분에 매치 하나. 시험 scripts/killrace-detail.test.cjs
 const killraceDetail = require("./killrace-detail.cjs");
 // 킬내기 앱 회원(앱 계약 docs/killrace-app-api.md §2 ~ §5) — 로그인 표지 · 내 계정 · 동의 · 스팀 연결 · 탈퇴 · 구분 판정. 시험 scripts/killrace-members.test.cjs
@@ -109,7 +111,7 @@ app.use((req, res, next) => {
   const o = req.headers.origin;
   if (ALLOWED.includes(o)) res.setHeader("Access-Control-Allow-Origin", o);
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-admin-key");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-admin-key, x-live-token");
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
@@ -7126,9 +7128,13 @@ async function gmiGuildMember(discordId) {
       return true;
     } catch (_) { return false; }
   };
+  let killCaptain = null;
   const live = killraceLive.createLive({
     killrace: kr, isAdmin: gdcupAdmin,
-    decorate: (body, ev) => killShot.decorate(body, ev),
+    decorate: async (body, ev) => {
+      await killShot.decorate(body, ev);
+      if (killCaptain) await killCaptain.decorate(body, ev);
+    },
     notifyDiscord: krNotifyDiscord,
     opsGet: krOpsGet,
     opsSet: krOpsSet,
@@ -7277,7 +7283,7 @@ async function gmiGuildMember(discordId) {
       }
       if (accId || ign) {
         const t = await killTiers.lookupAccount(accId, ign).catch(() => null);
-        if (t && t.found && Number(t.tier) > 0 && Number(t.tier) <= 2) return true;
+        if (t && t.found && t.tier != null && t.tier !== "" && Number.isFinite(Number(t.tier)) && Number(t.tier) > 0 && Number(t.tier) <= 2) return true;
       }
       const g = await gmiGuildMember(u.id).catch(() => null);
       const roleIds = (g && g.roleIds) || [];
@@ -7293,6 +7299,18 @@ async function gmiGuildMember(discordId) {
   });
   killAuto.mount(app, { limiter: limit("krAuto", 60, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
   if (process.env.SUPABASE_URL) setInterval(() => { killAuto.tick(); }, 60000).unref();
+  // 킬내기 v4 팀장 실시간 입력 · PUBG API 대조 · 차등 상금 분배 (/api/killrace/captain/* · ops_state 정본)
+  killCaptain = killraceCaptain.createCaptain({
+    killrace: kr,
+    opsGet: krOpsGet,
+    opsSet: krOpsSet,
+    isHost: gdcupAdmin,
+    isOwner: krOwner,
+    userOf: (req) => getUser(req) || killMembers.userOf(req),
+    memberOf: killMembers.memberOf,
+    sbSelect,
+  });
+  killCaptain.mount(app, { limiter: limit("krCaptain", 60, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
   // 코인 · 매점 · 배송 · 스위치(§1.28 · 앱 계약 §18) — 오너 = krOwner · 알림 = krDm(기존 봇 DM · 새 env 없음). 클랜 방 길은 수강생 앱 세션 + GmI 길드(클랜 역할)
   const krNotifyOwner = (text) => krDm(process.env.MRI_OWNER_ID, text);
   const krLimiter = limit("krCoin", 60, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } }));

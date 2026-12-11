@@ -688,7 +688,7 @@ test("auto: 8~11명 기본 4인 2팀+식스맨 · mode:'duo' 지정 시 듀오 �
   const g0 = await call(api.getSchedule, { headers: hostHdr });
   assert.equal(g0.code, 200);
   assert.equal(g0.body.schedule.enabled, false);
-  assert.deepEqual(g0.body.schedule.days, [1, 2, 3, 4, 6, 0]);
+  assert.deepEqual(g0.body.schedule.days, [0, 1, 2, 3, 4, 5, 6]);
   assert.equal(await api.tick(), "disabled");
 
   const p1 = await call(api.postSchedule, { headers: hostHdr, body: { enabled: true, startHHMM: "20:30", openBeforeMin: 180 } });
