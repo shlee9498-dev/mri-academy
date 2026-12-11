@@ -40,9 +40,9 @@ function seededRandom(seedText) {
 
 function round1(n) { return Math.round(n * 10) / 10; }
 
-// ── 1) 3초 브리핑 등급 ──────────────────────────────────────────────────────
+// ── 1) 1분 실전 브리핑 등급 ──────────────────────────────────────────────────
 const BRIEFING_GRADES = Object.freeze([
-  Object.freeze({ letter: "S", minPct: 90, label: "3초 오더 장인", color: "#4F46E5" }),
+  Object.freeze({ letter: "S", minPct: 90, label: "실전 오더 장인", color: "#4F46E5" }),
   Object.freeze({ letter: "A", minPct: 75, label: "팀이 믿는 브리퍼", color: "#2563EB" }),
   Object.freeze({ letter: "B", minPct: 60, label: "콜이 붙는 중", color: "#0891B2" }),
   Object.freeze({ letter: "C", minPct: 40, label: "핵심만 남기는 연습 중", color: "#D97706" }),
@@ -118,7 +118,7 @@ function buildShareCardSpec(formatKey, data) {
   ops.push({ type: "rect", x: 0, y: 0, w: W, h: H, r: 0, fill: CARD_COLORS.page });
   if (story) {
     ops.push({ type: "text", x: W / 2, y: 130, text: "나의 배그 개념 리포트", size: 52, weight: 800, color: CARD_COLORS.ink, align: "center" });
-    ops.push({ type: "text", x: W / 2, y: 184, text: "3초 브리핑 · 개념티어 · 배그 MBTI", size: 30, weight: 600, color: CARD_COLORS.mute, align: "center" });
+    ops.push({ type: "text", x: W / 2, y: 184, text: "1분 실전 브리핑 · 개념티어 · 배그 MBTI", size: 30, weight: 600, color: CARD_COLORS.mute, align: "center" });
   }
   ops.push({ type: "rect", x: cardX, y: cardY, w: cardW, h: cardH, r: 48, fill: CARD_COLORS.card, stroke: CARD_COLORS.line, lineWidth: 2 });
 
@@ -150,12 +150,12 @@ function buildShareCardSpec(formatKey, data) {
   y += story ? 70 : 44;
   ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 2, r: 0, fill: CARD_COLORS.line });
 
-  // 배그 MBTI + 3초 브리핑 등급 (2열)
+  // 배그 MBTI + 실전 브리핑 등급 (2열)
   y += story ? 86 : 70;
   const colW = (innerW - 40) / 2;
   const col2 = inner + colW + 40;
   ops.push({ type: "text", x: inner, y: y, text: "배그 MBTI", size: 28, weight: 600, color: CARD_COLORS.mute, align: "left" });
-  ops.push({ type: "text", x: col2, y: y, text: "3초 브리핑 등급", size: 28, weight: 600, color: CARD_COLORS.mute, align: "left" });
+  ops.push({ type: "text", x: col2, y: y, text: "실전 브리핑 등급", size: 28, weight: 600, color: CARD_COLORS.mute, align: "left" });
   y += story ? 110 : 96;
   ops.push({ type: "text", x: inner, y: y, text: code, size: story ? 104 : 92, weight: 900, color: CARD_COLORS.ink, align: "left", letterSpacing: 4 });
   ops.push({ type: "text", x: col2, y: y, text: grade.letter, size: story ? 104 : 92, weight: 900, color: grade.color || CARD_COLORS.accent, align: "left" });
@@ -170,7 +170,7 @@ function buildShareCardSpec(formatKey, data) {
   if (story) {
     // 9:16 은 정답률 막대 + 스트릭 + 한 줄 도전장을 더한다
     y += 110;
-    ops.push({ type: "text", x: inner, y: y, text: "3초 브리핑 정답률", size: 28, weight: 600, color: CARD_COLORS.mute, align: "left" });
+    ops.push({ type: "text", x: inner, y: y, text: "실전 브리핑 정답률", size: 28, weight: 600, color: CARD_COLORS.mute, align: "left" });
     y += 28;
     ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 28, r: 14, fill: CARD_COLORS.track });
     const pct = Math.max(0, Math.min(100, Number(grade.accuracyPct) || 0));
@@ -180,7 +180,7 @@ function buildShareCardSpec(formatKey, data) {
     ops.push({ type: "text", x: inner, y: y, text: "최고 연속 정답 " + best + "문항", size: 36, weight: 800, color: CARD_COLORS.ink, align: "left" });
     y += 120;
     ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 150, r: 28, fill: CARD_COLORS.accentSoft });
-    ops.push({ type: "text", x: inner + innerW / 2, y: y + 66, text: "너도 3초 안에 콜 할 수 있어?", size: 38, weight: 800, color: CARD_COLORS.accent, align: "center" });
+    ops.push({ type: "text", x: inner + innerW / 2, y: y + 66, text: "너도 1분 실전 콜 정리할 수 있어?", size: 38, weight: 800, color: CARD_COLORS.accent, align: "center" });
     ops.push({ type: "text", x: inner + innerW / 2, y: y + 114, text: "어디 → 상태 → 행동", size: 28, weight: 600, color: CARD_COLORS.sub, align: "center" });
   }
 
@@ -274,7 +274,7 @@ function shareCardText(data) {
     "[MRI 배그 개념 리포트]",
     "배그 개념티어 " + (d.tierLabel || "측정 전") + " (" + (Math.trunc(Number(d.conceptScore) || 0)) + "점 · 경쟁전 독립)",
     "배그 MBTI " + cleanCode(d.bgtiCode) + " " + (d.bgtiTitle || ""),
-    "3초 브리핑 등급 " + grade.letter + " " + grade.label,
+    "실전 브리핑 등급 " + grade.letter + " " + grade.label,
     "https://" + SHARE_WATERMARK,
   ].join("\n");
 }
@@ -343,7 +343,7 @@ const SCENE_LABELS = Object.freeze({
   killfeed: "킬로그 · 기절 수 역산",
   bearing: "나침반 방위각 콜",
   rotation: "그리드 핑 · 이동로",
-  comms: "콜 규율 · 3초 압축",
+  comms: "콜 규율 · 핵심 압축",
 });
 
 function calloutFromQuestion(q) {
@@ -714,6 +714,146 @@ function renderTacticalSceneSvg(q) {
   return parts.join("");
 }
 
+// ── 6) GmI 공식 시즌(9회~) 1~9티어 라이브 정규화 (/api/killrace/career?season=official) ──
+const GMI_OFFICIAL_TIERS = Object.freeze({
+  path: "/api/killrace/career?season=official",
+  boardUrl: "https://kill.mriacademy.gg/killnaegi-tiers.html",
+  timeoutMs: 8000,
+  maxBytes: 131072,
+  topMax: 6,
+  officialSinceEventId: 10,
+});
+
+// 수능형 1~9 상대 티어 컷라인 (killrace-auto.cjs · killnaegi-tiers.html 정본과 동일)
+const GMI_OFFICIAL_TIER_META = Object.freeze([
+  Object.freeze({ tier: 1, label: "챌린저", short: "챌린저", band: "상위 4%", cutoff: 0.04 }),
+  Object.freeze({ tier: 2, label: "그랜드마스터", short: "그마", band: "상위 11%", cutoff: 0.11 }),
+  Object.freeze({ tier: 3, label: "마스터", short: "마스터", band: "상위 23%", cutoff: 0.23 }),
+  Object.freeze({ tier: 4, label: "다이아", short: "다이아", band: "상위 40%", cutoff: 0.40 }),
+  Object.freeze({ tier: 5, label: "에메랄드", short: "에메랄드", band: "상위 60%", cutoff: 0.60 }),
+  Object.freeze({ tier: 6, label: "플래티넘", short: "플래티넘", band: "상위 77%", cutoff: 0.77 }),
+  Object.freeze({ tier: 7, label: "골드", short: "골드", band: "상위 89%", cutoff: 0.89 }),
+  Object.freeze({ tier: 8, label: "실버", short: "실버", band: "상위 96%", cutoff: 0.96 }),
+  Object.freeze({ tier: 9, label: "브론즈", short: "브론즈", band: "하위 4%", cutoff: 1.0 }),
+]);
+
+function round2Num(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+
+function normalizeOfficialCareer(json) {
+  if (!json || typeof json !== "object" || Array.isArray(json) || !Array.isArray(json.players)) {
+    return { ok: false };
+  }
+  const events = Array.isArray(json.events)
+    ? json.events.map(function (n) { return Math.trunc(Number(n)); }).filter(function (n) { return Number.isFinite(n) && n > 0; })
+    : [];
+  const minGames = bombInt(json.minGames == null ? 10 : json.minGames, 1, 100);
+  const prepared = [];
+  for (let i = 0; i < json.players.length && i < 200; i++) {
+    const p = json.players[i];
+    if (!p || typeof p !== "object") continue;
+    const ign = bombText(p.ign, 24);
+    if (!ign) continue;
+    const games = bombInt(p.games, 0, 9999);
+    const kills = bombInt(p.kills, 0, 99999);
+    const damage = bombInt(p.damage, 0, 9999999);
+    const killsPerGame = Number.isFinite(Number(p.killsPerGame))
+      ? round2Num(Math.max(0, Number(p.killsPerGame)))
+      : (games > 0 ? round2Num(kills / games) : 0);
+    const damagePerGame = Number.isFinite(Number(p.damagePerGame))
+      ? Math.max(0, Math.round(Number(p.damagePerGame)))
+      : (games > 0 ? Math.round(damage / games) : 0);
+    const ptsPerGame = games > 0 ? round2Num((kills + damage / 100) / games) : 0;
+    const sample = p.sample === "ok" || games >= minGames ? "ok" : "low";
+    prepared.push({
+      idx: i,
+      ign: ign,
+      games: games,
+      kills: kills,
+      damage: damage,
+      killsPerGame: killsPerGame,
+      damagePerGame: damagePerGame,
+      ptsPerGame: ptsPerGame,
+      teamTopKills: bombInt(p.teamTopKills, 0, 9999),
+      sample: sample,
+    });
+  }
+  prepared.sort(function (a, b) {
+    return (b.ptsPerGame - a.ptsPerGame)
+      || (b.damagePerGame - a.damagePerGame)
+      || (b.killsPerGame - a.killsPerGame)
+      || a.ign.localeCompare(b.ign)
+      || (a.idx - b.idx);
+  });
+  const N = prepared.length;
+  const counts = GMI_OFFICIAL_TIER_META.map(function (m) {
+    return { tier: m.tier, label: m.label, short: m.short, band: m.band, count: 0 };
+  });
+  const ranked = prepared.map(function (item, i) {
+    let rankIdx = i;
+    while (
+      rankIdx > 0 &&
+      prepared[rankIdx - 1].ptsPerGame === item.ptsPerGame &&
+      prepared[rankIdx - 1].damagePerGame === item.damagePerGame &&
+      prepared[rankIdx - 1].killsPerGame === item.killsPerGame
+    ) {
+      rankIdx--;
+    }
+    const pct = N <= 1 ? 0 : rankIdx / (N - 1);
+    let meta = GMI_OFFICIAL_TIER_META[GMI_OFFICIAL_TIER_META.length - 1];
+    for (let t = 0; t < GMI_OFFICIAL_TIER_META.length; t++) {
+      if (pct <= GMI_OFFICIAL_TIER_META[t].cutoff + 1e-9) {
+        meta = GMI_OFFICIAL_TIER_META[t];
+        break;
+      }
+    }
+    counts[meta.tier - 1].count += 1;
+    return {
+      rank: rankIdx + 1,
+      ign: item.ign,
+      games: item.games,
+      kills: item.kills,
+      damage: item.damage,
+      killsPerGame: item.killsPerGame,
+      damagePerGame: item.damagePerGame,
+      ptsPerGame: item.ptsPerGame,
+      teamTopKills: item.teamTopKills,
+      sample: item.sample,
+      relativeTier: meta.tier,
+      tierLabel: meta.label,
+      tierShort: meta.short,
+      tierBand: meta.band,
+      percentile: Math.round(pct * 1000) / 10,
+    };
+  });
+  const qualifiedCount = ranked.filter(function (p) { return p.sample === "ok"; }).length;
+  return {
+    ok: true,
+    season: bombText(json.season || "official", 16) || "official",
+    officialSinceEventId: bombInt(json.officialSinceEventId == null ? 10 : json.officialSinceEventId, 1, 999),
+    events: events,
+    eventCount: events.length,
+    minGames: minGames,
+    totalPlayers: ranked.length,
+    qualifiedCount: qualifiedCount,
+    placementCount: ranked.length - qualifiedCount,
+    tierCounts: counts,
+    players: ranked,
+    topPlayers: ranked.slice(0, GMI_OFFICIAL_TIERS.topMax),
+    updatedAt: typeof json.updatedAt === "string" ? json.updatedAt.slice(0, 32) : "",
+  };
+}
+
+function officialCareerSummary(state) {
+  if (!state || !state.ok) {
+    return "지금은 공식 시즌 데이터를 불러올 수 없어요. 아래 버튼에서 전체 분배표를 바로 볼 수 있어요";
+  }
+  if (!state.totalPlayers) {
+    return "공식 시즌(9회~) 기록을 집계 중이에요. 분배표에서 최신 현황을 확인해 보세요";
+  }
+  return "공식 시즌 참여 " + state.totalPlayers + "명 (정규 " + state.minGames + "판+ " + state.qualifiedCount
+    + "명 · 배치 중 " + state.placementCount + "명) · 킬·딜 기준 1~9 상대 티어";
+}
+
 const VISUALS = {
   escapeXml: escapeXml,
   seededRandom: seededRandom,
@@ -740,6 +880,10 @@ const VISUALS = {
   bombText: bombText,
   normalizeBombLive: normalizeBombLive,
   bombLiveHeadline: bombLiveHeadline,
+  GMI_OFFICIAL_TIERS: GMI_OFFICIAL_TIERS,
+  GMI_OFFICIAL_TIER_META: GMI_OFFICIAL_TIER_META,
+  normalizeOfficialCareer: normalizeOfficialCareer,
+  officialCareerSummary: officialCareerSummary,
 };
 
 if (typeof module === "object" && module.exports) module.exports = VISUALS;

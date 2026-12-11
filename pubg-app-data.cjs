@@ -1,6 +1,6 @@
 "use strict";
 // ═══════════════════════════════════════════════════════════════════════════════
-// MRI 배그 성장 · 3초 브리핑 퀴즈 · 개념티어(7단계) · 배그 MBTI(BG-TI 16유형) · 깐부 매칭 · 전자책
+// MRI 배그 성장 · 1분 실전 브리핑 퀴즈 · 개념티어(7단계) · 배그 MBTI(BG-TI 16유형) · 깐부 매칭 · 전자책
 // 정본 데이터 및 순수 도메인 로직 모듈 (Item #61 · Phase 1-1)
 //
 // 안전선(Hard Guardrails):
@@ -61,7 +61,7 @@ function guarded(value) {
   return value;
 }
 
-// ── 2) 실전 3초 브리핑 퀴즈 문항 — 공유 뱅크(pubg-app-bank.js) 정본 34문항 ─────────
+// ── 2) 1분 실전 브리핑 퀴즈 문항 — 공유 뱅크(pubg-app-bank.js) 정본 34문항 ─────────
 //   브라우저와 서버가 같은 파일을 쓰므로 문항·정답·해설이 갈라지지 않는다.
 const BANK = require("./pubg-app-bank.js");
 const BRIEFING_SEED_QUESTIONS = BANK.BRIEFING_QUESTIONS;
@@ -109,7 +109,7 @@ const CONCEPT_TIERS = Object.freeze([
   { level: 2, code: "silver", label: "개념 실버", minScore: 25, badge: "실버", tagline: "층수랑 연막은 아는데 급하면 까먹는 단계" },
   { level: 3, code: "gold", label: "개념 골드", minScore: 42, badge: "골드", tagline: "콜이 팀원 귀에 꽂히기 시작한 스쿼드 허리" },
   { level: 4, code: "platinum", label: "개념 플래티넘", minScore: 58, badge: "플래티넘", tagline: "같은 각 재피킹을 참을 줄 아는 실전파" },
-  { level: 5, code: "crystal", label: "개념 크리스탈", minScore: 72, badge: "크리스탈", tagline: "교전 터져도 3초 안에 연막 콜이 나오는 손" },
+  { level: 5, code: "crystal", label: "개념 크리스탈", minScore: 72, badge: "크리스탈", tagline: "교전 터져도 연막·위치 콜이 바로 나오는 손" },
   { level: 6, code: "diamond", label: "개념 다이아", minScore: 86, badge: "다이아", tagline: "아닌 각은 바로 버리고 점서클을 읽는 오더감" },
   { level: 7, code: "survivor", label: "개념 서바이버", minScore: 95, badge: "서바이버", tagline: "킬로그로 남은 적 세면서 노힐로 끝내는 괴물" },
 ]);
@@ -121,7 +121,7 @@ const BGTI_PROFILES = Object.freeze({
   CAIK: { code: "CAIK", title: "무소음 베릴 폭격기", tagline: "디코에선 조용한데 킬로그엔 이름 도배", bestPair: "CSBR", traits: ["합류 빠름", "근접 1선 돌파", "상태 콜만 짧게", "손맛 최우선"] },
   CSBR: { code: "CSBR", title: "뒷선 포탑 오더", tagline: "뒤에서 DMR 쏘면서 ‘연막 쳐, 지금 밀어’ 다 불러줌", bestPair: "FAIR", traits: ["외곽부터 정리", "포탑 지원", "메인 오더", "끝까지 생존"] },
   CSBK: { code: "CSBK", title: "화력 지원 포병", tagline: "포탑으로 고개 눌러놓고 ‘지금 밀어!’ 외치는 타입", bestPair: "CAIK", traits: ["압박 템포", "DMR 어시 장인", "공격 오더", "화력전 좋아함"] },
-  CSIR: { code: "CSIR", title: "연막 자판기", tagline: "누가 기절하면 연막부터 깔리는 팀의 보험", bestPair: "CABR", traits: ["교전 백업", "연막 커버 담당", "3초 브리핑", "팀 치킨 우선"] },
+  CSIR: { code: "CSIR", title: "연막 자판기", tagline: "누가 기절하면 연막부터 깔리는 팀의 보험", bestPair: "CABR", traits: ["교전 백업", "연막 커버 담당", "실전 브리핑", "팀 치킨 우선"] },
   CSIK: { code: "CSIK", title: "카구팔 저격수", tagline: "위치 콜 하나 던지고 헤드 한 방으로 판 뒤집음", bestPair: "CABK", traits: ["교전 개입 좋아함", "중장거리 포탑", "핵심만 콜", "원샷 손맛"] },
   FABR: { code: "FABR", title: "서클 명당 선점러", tagline: "자기장 뜨자마자 명당 집 박고 들어오는 애 끊음", bestPair: "CSIR", traits: ["서클 선점 빠름", "집 공성 주도", "이동 핑 오더", "치킨 각 계산"] },
   FABK: { code: "FABK", title: "명당 매복 대장", tagline: "좋은 자리 먼저 잡고 지나가는 차 다 낚아먹음", bestPair: "FSIK", traits: ["다음 서클 예측", "기습 엔트리", "타이밍 돌격 콜", "매복 다킬"] },
@@ -129,7 +129,7 @@ const BGTI_PROFILES = Object.freeze({
   FAIK: { code: "FAIK", title: "명당 숨은 칼잡이", tagline: "중앙 집 구석에 숨었다가 들어오는 애 샷건으로 정리", bestPair: "FSBK", traits: ["자리 선점", "근접 마무리", "필요한 콜만", "교전 손맛"] },
   FSBR: { code: "FSBR", title: "점서클 운영 장인", tagline: "차 두 대 살리고 연막 아껴서 마지막 원까지 끌고 감", bestPair: "CAIR", traits: ["서클 먼저", "물자 관리", "운영 오더", "치킨율 높음"] },
   FSBK: { code: "FSBK", title: "고지대 포탑 사장님", tagline: "제일 높은 데 먼저 올라가서 밑에 싸움 다 주워 먹음", bestPair: "FAIK", traits: ["고지대 먼저", "DMR 화력", "집중 사격 오더", "포탑 딜러"] },
-  FSIR: { code: "FSIR", title: "든든한 연막 포탑", tagline: "오더한 데 포탑 잠가두고 기절하면 연막길 까는 국밥 깐부", bestPair: "CABR", traits: ["안전 동선", "포탑 연막 장인", "3초 브리핑", "팀 치킨 1순위"] },
+  FSIR: { code: "FSIR", title: "든든한 연막 포탑", tagline: "오더한 데 포탑 잠가두고 기절하면 연막길 까는 국밥 깐부", bestPair: "CABR", traits: ["안전 동선", "포탑 연막 장인", "실전 브리핑", "팀 치킨 1순위"] },
   FSIK: { code: "FSIK", title: "고지대 킬 줍는 명사수", tagline: "안전한 고지대에서 차분하게 콜하고 딸피 다 주워 먹음", bestPair: "FABK", traits: ["안전 자리", "후방 화력", "차분한 콜", "킬 손맛"] },
 });
 
@@ -355,7 +355,7 @@ function evaluateConceptAndBgti(answers) {
       `🧠 배그 MBTI: ${bgtiCode} — ${bgtiProfile.title}`,
       `💬 ${bgtiProfile.tagline}`,
       `🤝 찰떡 깐부 추천: ${bgtiProfile.bestPair} (${(BGTI_PROFILES[bgtiProfile.bestPair] || {}).title || ""})`,
-      `👉 나도 3초 브리핑 & 배그 MBTI 측정하기: https://mriacademy.gg/pubg-app`,
+      `👉 나도 1분 실전 브리핑 & 배그 MBTI 측정하기: https://mriacademy.gg/pubg-app`,
     ].join("\n"),
   };
 }
@@ -377,7 +377,7 @@ const KKANBU_SEEDS = Object.freeze([
     needRoles: ["igl", "entry"],
     mannerTags: ["brief3s","mic_required","backup_smoke"],
     awayStatus: "online",
-    intro: "오더 주시면 뒤에서 DMR 백업이랑 연막길 3단으로 깔아드려요. 3초 콜 지향합니다.",
+    intro: "오더 주시면 뒤에서 DMR 백업이랑 연막길 3단으로 깔아드려요. 실전 콜 지향합니다.",
     voiceRoomLabel: "🎧 깐부-#A8F2 (4인 스쿼드 임시방)",
     voiceServerLabel: "MRI 깐부 라운지 전용 서버",
     revealedIgnMask: "Steam · Kkanbu_Turret04",
@@ -437,7 +437,7 @@ const KKANBU_SEEDS = Object.freeze([
     needRoles: ["entry"],
     mannerTags: ["order_pref","mental_clean"],
     awayStatus: "online",
-    intro: "킬 욕심보다 치킨 운영 위주! 민기님 3초 브리핑 연습하면서 같이 티어 올릴 깐부 구해요.",
+    intro: "킬 욕심보다 치킨 운영 위주! 1분 실전 브리핑 연습하면서 같이 티어 올릴 깐부 구해요.",
     voiceRoomLabel: "🎧 깐부-#P310 (4인 스쿼드 임시방)",
     voiceServerLabel: "MRI 깐부 라운지 전용 서버",
     revealedIgnMask: "Steam · Circle_Safe7",
@@ -611,12 +611,12 @@ function generateQuickReviewCoachLine({ phase, tags = [], mapLabel = "에란겔"
     return "연막은 던지고 2~3초 꽉 찼을 때 뛰어요. 기절 띄웠으면 노힐로 수류탄 거리까지 붙는 것도 같이 생각해 봐요.";
   }
   if (tagSet.has("콜·소통")) {
-    return "어디 → 몇 명, 피 얼마 → 내가 뭐 할지. 한숨 빼고 3초 안에 끊어 말하면 포탑이 훨씬 빨리 붙어요.";
+    return "어디 → 몇 명, 피 얼마 → 내가 뭐 할지. 한숨 빼고 핵심만 끊어 말하면 포탑이 훨씬 빨리 붙어요.";
   }
   if (tagSet.has("차량보존")) {
     return "후반 차는 움직이는 벽이에요. 능선 뒤에 바퀴 가리게 바짝 붙여 세우면 다음 서클까지 타고 가요.";
   }
-  return `${mapLabel} ${phase || "교전"} 복기 저장 완료. 다음 판은 싸우기 전 3초 콜이랑 연막 먼저 던지기, 이 두 개만 신경 써 봐요.`;
+  return `${mapLabel} ${phase || "교전"} 복기 저장 완료. 다음 판은 싸우기 전 실전 콜이랑 연막 먼저 던지기, 이 두 개만 신경 써 봐요.`;
 }
 
 // 인터랙티브 서바이버 교과서 — Phase 2 정본 3개 챕터(읽기 → 체크리스트 → 중간 퀴즈 → 다음 장 해금)
@@ -665,7 +665,7 @@ const PLAN_POLICY = Object.freeze({
       highlights: Object.freeze([
         Object.freeze({ tag: "커뮤니티", text: "커뮤니티 글쓰기·공감·댓글 100% 무료 (브리핑 제보 · 복기 질문 · 깐부 후기)" }),
         Object.freeze({ tag: "프라이버시", text: "인게임 아이디 기본 비공개 (무료 보호 · 쌍방 수락 시 공개)" }),
-        Object.freeze({ tag: "3초 브리핑", text: "데일리 3초 브리핑 퀴즈 일일 1세트 (5문항)" }),
+        Object.freeze({ tag: "1분 브리핑", text: "데일리 1분 실전 브리핑 퀴즈 일일 1세트 (5문항)" }),
         Object.freeze({ tag: "진단", text: "경쟁전 독립 배그 개념티어 · 16유형 배그 MBTI 1회 진단" }),
         Object.freeze({ tag: "깐부 매칭", text: "하루 1~3회 프라이버시 깐부 매칭 신청 & 임시 음성방 연결" }),
       ]),
@@ -677,7 +677,7 @@ const PLAN_POLICY = Object.freeze({
       monthlyBandLabel: "월 3,900원 · 연 29,900원 예정",
       statusLabel: "Phase 1 무료 체험 · 정식 도입 시 Google Play 인앱 구독",
       highlights: Object.freeze([
-        Object.freeze({ tag: "무제한 훈련", text: "무제한 3초 브리핑 훈련 & 개인 오답노트 자동 복습", phaseLabel: "Phase 1 무료 개방" }),
+        Object.freeze({ tag: "무제한 훈련", text: "무제한 1분 실전 브리핑 훈련 & 개인 오답노트 자동 복습", phaseLabel: "Phase 1 무료 개방" }),
         Object.freeze({ tag: "전 맵 분석", text: "에란겔·미라마·태이고·론도 전 맵 약점 분석 리포트", phaseLabel: "Phase 1 무료 개방" }),
         Object.freeze({ tag: "전자책", text: "MRI 서바이버 인터랙티브 전자책 풀버전 무제한 열람", phaseLabel: "Phase 1 무료 개방" }),
         Object.freeze({ tag: "정밀 매칭", text: "나한테 매칭 신청한 유저 미리 보기 · 정밀 티어/MBTI 필터 · 직접 연락 무제한", phaseLabel: "Phase 2 예정" }),

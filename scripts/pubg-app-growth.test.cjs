@@ -179,7 +179,7 @@ test("페이월: 월간 ₩3,900 · 연간 ₩29,900(예정 · 36% 절약 · 추
   assert.deepEqual(G.PRO_PLANS.map((p) => [p.key, p.price, p.priceText, p.period]), [["monthly", 3900, "₩3,900", "/월"], ["yearly", 29900, "₩29,900", "/년"]]);
   assert.equal(G.planByKey("yearly").recommended, true);
   assert.equal(G.yearlyDiscountPct(), 36);
-  assert.deepEqual(G.PRO_BENEFITS.map((b) => b.title), ["무제한 4맵 3초 브리핑", "약점 오답 자동 반복", "10판 복기 정밀 리포트", "광고 없는 깐부매칭 우선 노출"]);
+  assert.deepEqual(G.PRO_BENEFITS.map((b) => b.title), ["무제한 4맵 1분 실전 브리핑", "약점 오답 자동 반복", "10판 복기 정밀 리포트", "광고 없는 깐부매칭 우선 노출"]);
   assert.equal(G.LEVELTEST_URL, "/apply.html");
   assert.equal(G.planPriceLine(), "월 ₩3,900 · 연 ₩29,900 (예정 · 36% 절약)");
   assert.deepEqual({ ...G.PRO_NOTIFY }, {
@@ -424,7 +424,7 @@ function interpolations(src) {
   return out;
 }
 
-test("화면: 인라인 정본 일치 · 첫 방문 자동 진입 · 다시 보기 진입점 · 저장 키 접두사 · 2.2초 분석 · 3초 체험", () => {
+test("화면: 인라인 정본 일치 · 첫 방문 자동 진입 · 다시 보기 진입점 · 저장 키 접두사 · 2.2초 분석 · 1분 실전 체험", () => {
   const t = sync.TARGETS.find((x) => x.file === "pubg-app-growth.js");
   assert.ok(t && sync.isInSync(HTML, fs.readFileSync(path.join(ROOT, t.file), "utf8"), t.open));
   for (const id of ["ob-root", "ob-back", "ob-prog", "ob-count", "ob-skip", "ob-body", "ob-foot", "paywall-modal", "pw-plans", "pw-benefits",
@@ -435,9 +435,9 @@ test("화면: 인라인 정본 일치 · 첫 방문 자동 진입 · 다시 보�
   assert.match(code, /if \(!growthState\.completedAt && !growthState\.skipped\) openOnboarding\("auto"\);/);
   assert.match(HTML, /loadLiveKkanbu\(\);\n  initGrowth\(\);/);
   assert.match(code, /const OB_ANALYZE_MS = 2200;/);
-  assert.match(code, /const OB_MAGIC_MS = 3000;/);
+  assert.match(code, /const OB_MAGIC_MS = 60000;/);
   for (const t3 of ["교전 패턴 대조 중", "에임 · 운영 괴리도 계산", "4주 맞춤 성장 곡선 생성"]) assert.ok(code.includes(`"${t3}"`), t3);
-  assert.ok(code.includes("지금 바로 내 약점 맵 3초 브리핑 1문제 체험하기"));
+  assert.ok(code.includes("지금 바로 내 약점 맵 1분 실전 브리핑 1문제 체험하기"));
   const keys = [...code.matchAll(/"(mri_pubg_app_[a-z0-9_]+)"/g)].map((m) => m[1]);
   assert.deepEqual(keys, ["mri_pubg_app_growth_v1", "mri_pubg_app_funnel_v1", "mri_pubg_app_earlybird_v1"], "데이터 초기화가 지우는 접두사");
   // 퍼널 전송 본문은 정규화된 이벤트뿐 — 기기 열쇠 · 응답을 싣지 않는다

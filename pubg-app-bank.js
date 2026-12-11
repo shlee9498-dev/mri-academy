@@ -2,17 +2,17 @@
 // MRI 배그코치 /pubg-app 공유 콘텐츠 뱅크 (Item #61 · Phase 2 · 2026-12-03)
 //   서버는 require 로, 브라우저는 pubg-app.html 인라인 사본(window.MRI_PUBG_BANK)으로 같은 내용을 쓴다.
 //   이 파일을 고치면 node scripts/sync-pubg-app-bank.cjs 로 HTML 사본을 갱신한다(테스트가 일치 여부를 검사).
-//   · 3초 브리핑 34문항(에란겔·미라마·태이고·론도 각 7 + 공통 전술 6) · 맵/카테고리 필터 · 오답노트
+//   · 1분 실전 브리핑 34문항(에란겔·미라마·태이고·론도 각 7 + 공통 전술 6) · 맵/카테고리 필터 · 오답노트
 //   · 깐부 매너/브리핑 스타일 태그 + 궁합 % · 서바이버 교과서 3개 챕터(체크리스트·중간 퀴즈 해금)
 //   · 커뮤니티 말머리/신고 사유/UGC 마스킹
-//   · Phase 5: 4맵 브리핑 콜아웃 사전 72개(초성·한글·영문 부분일치 검색 · 맵/상황 태그 필터 · 즐겨찾기 · 3초 퀴즈 연결)
+//   · Phase 5: 4맵 브리핑 콜아웃 사전 72개(초성·한글·영문 부분일치 검색 · 맵/상황 태그 필터 · 즐겨찾기 · 실전 브리핑 퀴즈 연결)
 //   리서치 근거와 출처 URL: docs/pubg_app_market_research_phase2.md
 //   안전선: 개인 식별 키 0개(portal/guard 금지 필드) · 유료 상담 상품명 미사용 · 외부 키 입력/매크로 0%
 // ═══════════════════════════════════════════════════════════════════════════════
 (function (root) {
 "use strict";
 
-// ── 1) 3초 브리핑 문항 (bq-01~15 Phase 1 원본 · bq-16~34 Phase 2 리서치 · Phase 9 실사 장면+3D 전술 해설) ──
+// ── 1) 1분 실전 브리핑 문항 (bq-01~15 Phase 1 원본 · bq-16~34 Phase 2 리서치 · Phase 9 실사 장면+3D 전술 해설) ──
 const BRIEFING_QUESTIONS_RAW = Object.freeze([
   {
     id: "bq-01",
@@ -23,7 +23,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "당황한 팀원의 9초 콜",
     badQuote: "“야 저기 차 뒤에 한 명 있어! 아니 차 앞인가 뒤인가 아무튼 빨간 차 뒤에 반피야 빨리 쏴!”",
-    prompt: "빨간 다치아 뒤쪽(트렁크 방향)에 적이 웅크렸을 때 3초 브리핑은?",
+    prompt: "빨간 다치아 뒤쪽(트렁크 방향)에 적이 웅크렸을 때 실전 브리핑은?",
     choices: [
       "“저기 빨간 차 뒤에 적 있어! 나 피 없으니까 누가 빨리 잡아줘”",
       "“북쪽 빨간 다치아 뒷범퍼 1명 반피! 나 좌측 각 벌릴게 우측만 잠가줘”",
@@ -39,12 +39,12 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     id: "bq-02",
     mapTag: "미라마 · P5 능선 바위 교전",
     mapKey: "miramar",
-    sourceTag: "민기님 3초 공식 · 능선 시계방향",
+    sourceTag: "민기님 실전 공식 · 능선 시계방향",
     category: "ridge",
     svgPreset: "ridge_clock",
     badLabel: "오디오를 막는 11초 당황 콜",
     badQuote: "“아 거기 오른쪽 언덕 바위 뒤에 아까 걔네 두 명인데 한 명 피 많이 깠어! 나 피 없는데 어떡해 살려줘!”",
-    prompt: "방위 210 능선 첫 바위에 2명(우측 반피 Kar98)이 있을 때 3초 콜은?",
+    prompt: "방위 210 능선 첫 바위에 2명(우측 반피 Kar98)이 있을 때 실전 콜은?",
     choices: [
       "“거기 바위 뒤 두 명! 한 명 개피니까 전부 지금 당장 뛰어!”",
       "“210 능선 첫 바위 2명, 우측 반피 카구팔! 내 앞 연막 칠게 포탑만 봐줘”",
@@ -52,7 +52,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
       "“오른쪽 위에 스나이퍼 있어 조심해, 나 뒤로 뺄게 알아서 해”",
     ],
     correctIndex: 1,
-    explain: "‘거기’, ‘내 오른쪽’, ‘살려줘’는 다 버려요. 방위랑 지형, 몇 명에 피 얼마, 내가 뭐 할지. 이 세 개만 3초 안에 말하면 끝이에요.",
+    explain: "‘거기’, ‘내 오른쪽’, ‘살려줘’는 다 버려요. 방위랑 지형, 몇 명에 피 얼마, 내가 뭐 할지. 이 세 개만 딱 끊어 말하면 끝이에요.",
     formulaPills: ["① 어디: 210 능선 첫 바위", "② 상태: 2명(1반피·Kar98)", "③ 요구: 연막 칠게 포탑 유지"],
     principleRef: 1,
   },
@@ -65,7 +65,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "two_story_window",
     badLabel: "팀원을 헷갈리게 하는 창문 콜",
     badQuote: "“앞에 집 위층 창문에서 나 쏘고 있어! 거기 창문 봐봐 거기!”",
-    prompt: "정면 파란 2층집 2층 왼쪽 창문에서 Mini14를 쏘는 적 1명을 알리는 3초 콜은?",
+    prompt: "정면 파란 2층집 2층 왼쪽 창문에서 Mini14를 쏘는 적 1명을 알리는 실전 콜은?",
     choices: [
       "“앞집 위에 적 있어! 창문 몇 개 있으니까 하나씩 다 체크해”",
       "“파란집 2층 정면 좌측 창문 1명 미니! 머리 한 발 맞췄어 연막 치고 붙을게”",
@@ -86,7 +86,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "smoke_timing",
     badLabel: "연막 안 피었는데 출발하는 실수 콜",
     badQuote: "“야 연막 던졌어 빨리 건너와! 아 왜 아직 안 터졌지 나 맞았어!”",
-    prompt: "기절 팀원을 살리거나 개활지를 건널 때, 연막 타이밍을 맞추는 3초 콜은?",
+    prompt: "기절 팀원을 살리거나 개활지를 건널 때, 연막 타이밍을 맞추는 실전 콜은?",
     choices: [
       "“연막 던졌으니까 보이면 알아서 눈치껏 건너와”",
       "“앞 개활지 연막 2개 투척, 3초 뒤 퍼지면 동시 횡단! 우측 능선 견제해줘”",
@@ -107,7 +107,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "hard_shift_circle",
     badLabel: "1등 눈앞에서 2등으로 미끄러지는 뇌절 콜",
     badQuote: "“야 저 밑에 창고 한 명 기절시켰어! 차 타고 섬광 던져서 지금 다 밀어버리자!”",
-    prompt: "이미 점서클 고지대를 4명이 온전히 쥐고 있을 때, 서바이버 정석 3초 오더는?",
+    prompt: "이미 점서클 고지대를 4명이 온전히 쥐고 있을 때, 서바이버 정석 실전 오더는?",
     choices: [
       "“차량 2대로 나눠서 창고 양문으로 지금 바로 박자”",
       "“내려가지 마! 창고 입구 연막·물자만 빼고 서클로 태워 죽이자”",
@@ -128,7 +128,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "no_heal_nade",
     badLabel: "1초 망설임으로 찬스를 놓치는 콜",
     badQuote: "“나 반피 깎였으니까 바위 뒤에서 구상부터 감고 천천히 갈게, 기절한 애 기다려줘”",
-    prompt: "내가 뛰다 반피가 됐지만 포탑이 날 쏘던 적을 즉시 기절시킨 직후, 3초 콜은?",
+    prompt: "내가 뛰다 반피가 됐지만 포탑이 날 쏘던 적을 즉시 기절시킨 직후, 실전 콜은?",
     choices: [
       "“나 위험하니까 구상 감고 부스트 다 채우고 15초 뒤에 붙을게”",
       "“노힐로 바로 폭 거리 붙는다! 살리는 바위 뒤에 수류탄 2개 넣을게 포탑만 봐줘”",
@@ -149,7 +149,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "killfeed_push",
     badLabel: "몇 명인지 안 세고 감으로 외치는 콜",
     badQuote: "“앞집에 몇 명인지 모르겠는데 그냥 가만히 있으면 죽을 것 같아 다 같이 들이박자!”",
-    prompt: "북쪽 교전 킬로그와 생존 인원을 역산해 앞집 수비가 최대 2명 이하일 때 3초 콜은?",
+    prompt: "북쪽 교전 킬로그와 생존 인원을 역산해 앞집 수비가 최대 2명 이하일 때 실전 콜은?",
     choices: [
       "“몇 명인지 모르겠으니 일단 서클 닿을 때까지 풀숲에 엎드리자”",
       "“생존수 역산 앞집 최대 2명! 북쪽 총소리 맞춰 차 2대 좌우 벽면 붙여 돌파한다”",
@@ -170,7 +170,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "low_ground_peek",
     badLabel: "조급한 재피킹으로 헤드 기절하는 콜",
     badQuote: "“방금 쟤가 나 쳤어! 내가 다시 고개 내밀어서 무조건 한 명 눕히고 올게!”",
-    prompt: "저지대 인원 불리 상황에서 상대 화기(SR 여부) 확인 전 가장 안전한 3초 콜은?",
+    prompt: "저지대 인원 불리 상황에서 상대 화기(SR 여부) 확인 전 가장 안전한 실전 콜은?",
     choices: [
       "“같은 바위 우측으로 1초 뒤에 한 번 더 빼꼼 쏴 볼게”",
       "“저지대 불리, 상대 SR 미확인! 재피킹 끊고 앞 연막 깐 뒤 좌측 사각으로 빠진다”",
@@ -191,7 +191,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "차량 바퀴를 다 내주는 주차 콜",
     badQuote: "“야 차 그냥 여기 대충 세워! 아 바퀴 다 터졌네 어떡해!”",
-    prompt: "개활지 능선 뒤에 다치아를 엄폐용으로 붙일 때 팀원과 맞추는 3초 콜은?",
+    prompt: "개활지 능선 뒤에 다치아를 엄폐용으로 붙일 때 팀원과 맞추는 실전 콜은?",
     choices: [
       "“차 아무렇게나 세우고 바로 내려서 총부터 쏘자”",
       "“능선 사각에 차 옆면 수평 주차! 앞범퍼 서쪽, 뒷바퀴 가리게 바짝 붙여 세운다”",
@@ -212,7 +212,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "warehouse_cross",
     badLabel: "어느 문인지 안 알려주는 창고 콜",
     badQuote: "“창고 안에 상자 뒤에 한 명 있어! 문 쪽으로 들어가 봐!”",
-    prompt: "창고 북쪽 입구 왼쪽 파란 상자 뒤에 적 1명이 숨었을 때 3초 콜은?",
+    prompt: "창고 북쪽 입구 왼쪽 파란 상자 뒤에 적 1명이 숨었을 때 실전 콜은?",
     choices: [
       "“창고 안에 적 하나 있으니까 알아서 양쪽에서 들어가”",
       "“창고 북문 좌측 파란상자 1명! 나 화염병 깐다, 남문 탈출각만 잠가줘”",
@@ -233,7 +233,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "ridge_clock",
     badLabel: "이미 뛰어나간 뒤에 부르는 늦은 콜",
     badQuote: "“아 나 건너가다 맞았어! 야 포탑 왜 안 봐줬어!”",
-    prompt: "3인칭 날개 적을 압박하러 건너가기 직전, 포탑 팀원에게 주는 3초 사전 콜은?",
+    prompt: "3인칭 날개 적을 압박하러 건너가기 직전, 포탑 팀원에게 주는 실전 사전 콜은?",
     choices: [
       "“일단 내가 뛰어볼게 맞으면 그때 쏴 줘”",
       "“2초 뒤 240 능선으로 건너간다! 출발 전에 앞 바위 포탑 먼저 쏴서 고개 눌러줘”",
@@ -254,7 +254,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "low_ground_peek",
     badLabel: "불리한 각에 계속 매달리는 콜",
     badQuote: "“위에서 3인칭으로 계속 보고 있는데 한 번만 더 각 재서 따볼게!”",
-    prompt: "고지대 적이 3인칭으로 내 움직임을 다 보고 있을 때 팀을 살리는 3초 콜은?",
+    prompt: "고지대 적이 3인칭으로 내 움직임을 다 보고 있을 때 팀을 살리는 실전 콜은?",
     choices: [
       "“내가 정면에서 계속 대치할 테니 다 같이 위만 쳐다보자”",
       "“고지대 3인칭 잠김, 이 각 손절! 좌측 차 뒤 연막 깔고 150 우회 능선으로 돌린다”",
@@ -275,7 +275,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "two_story_window",
     badLabel: "계단 진입 타이밍이 어긋나는 콜",
     badQuote: "“야 위에 계단에 있는 것 같아! 내가 섬광 던질 테니까 눈 감고 들어가!”",
-    prompt: "2층 꺾인 계단 벽면에 대기 중인 적 1명을 섬광으로 뚫을 때 3초 콜은?",
+    prompt: "2층 꺾인 계단 벽면에 대기 중인 적 1명을 섬광으로 뚫을 때 실전 콜은?",
     choices: [
       "“섬광 던졌어 지금 바로 아무나 먼저 올라가”",
       "“2층 꺾인 계단 1명 확인! 벽 튕겨 섬광 깐다, 터지는 소리 듣고 2명 동시 진입”",
@@ -296,7 +296,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "smoke_timing",
     badLabel: "연막이 한 곳에 겹쳐 낭비되는 콜",
     badQuote: "“야 다들 연막 빨리 던져! 아 왜 다 똑같은 자리에 4개나 던졌어!”",
-    prompt: "4명이 60m 평지를 연막길로 뚫고 서클에 붙을 때 3초 콜은?",
+    prompt: "4명이 60m 평지를 연막길로 뚫고 서클에 붙을 때 실전 콜은?",
     choices: [
       "“각자 갖고 있는 연막 지금 전부 정면에 다 던져!”",
       "“연막길 3단 연결! 내가 20m, 2번이 40m, 3번이 서클 턱에 순차 투척한다”",
@@ -317,7 +317,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "어느 좌석인지 안 보이는 추격 콜",
     badQuote: "“저기 하얀 차 지나간다! 안에 사람 많아 빨리 쏴!”",
-    prompt: "서쪽 도로를 달리는 흰 픽업트럭(3명 탑승)을 끊을 때 3초 콜은?",
+    prompt: "서쪽 도로를 달리는 흰 픽업트럭(3명 탑승)을 끊을 때 실전 콜은?",
     choices: [
       "“하얀 차 지나가니까 아무나 총알 다 부어!”",
       "“서쪽 도로 흰 픽업 3명! 조수석 반피, 우측 앞바퀴 먼저 터뜨리고 바로 추격하자”",
@@ -342,7 +342,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "compass_bearing",
     badLabel: "말하는 사람 기준 시계 방향 콜",
     badQuote: "“내 2시 방향! 2시! 아니 너 기준 말고 내 기준 2시라고!”",
-    prompt: "학교 옥상에서 넷이 서로 다른 방향을 보고 있을 때, 로족 쪽 능선 적 2명을 알리는 3초 콜은?",
+    prompt: "학교 옥상에서 넷이 서로 다른 방향을 보고 있을 때, 로족 쪽 능선 적 2명을 알리는 실전 콜은?",
     choices: [
       "“내 2시 방향 능선 2명! 내 기준으로 봐!”",
       "“능선에 두 명 있어, 거기 거기!”",
@@ -363,7 +363,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "grid_ping",
     badLabel: "핑이 세 개 찍힌 이동 콜",
     badQuote: "“핑 찍었어! 어? 핑이 왜 세 개야? 누구 핑 따라가?”",
-    prompt: "포친키에서 다음 서클로 이동하려는데 네 명이 각자 핑을 찍어 동선이 꼬였다. 오더의 3초 콜은?",
+    prompt: "포친키에서 다음 서클로 이동하려는데 네 명이 각자 핑을 찍어 동선이 꼬였다. 오더의 실전 콜은?",
     choices: [
       "“이동 핑은 내가 하나만 찍는다, 다들 핑 지워! 차량 2대로 남동쪽 능선 따라 이동”",
       "“각자 좋아 보이는 곳에 핑 찍고 제일 가까운 데로 가자”",
@@ -384,7 +384,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "window_lr",
     badLabel: "반대편 팀원에게 뒤집혀 들리는 창문 콜",
     badQuote: "“2층 왼쪽 창문! 아 너 반대편이구나, 그럼 오른쪽인가?”",
-    prompt: "페카도 건물을 아군 둘이 남쪽과 북쪽에서 각각 보고 있다. 2층 창문 적을 헷갈림 없이 찍는 3초 콜은?",
+    prompt: "페카도 건물을 아군 둘이 남쪽과 북쪽에서 각각 보고 있다. 2층 창문 적을 헷갈림 없이 찍는 실전 콜은?",
     choices: [
       "“2층 왼쪽 창문 1명! 왼쪽!”",
       "“2층 창문에 누구 있어, 아무 창문이나 쏴”",
@@ -405,7 +405,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "ridge_turn",
     badLabel: "어느 꺾임인지 모르는 능선 콜",
     badQuote: "“능선 오른쪽으로 꺾인 데! 아니 그 꺾인 데 말고 더 꺾인 데!”",
-    prompt: "로스 레오네스 외곽 능선이 서쪽으로 꺾이는 지점, 큰 바위 뒤에 적 1명이 숨었다. 3초 콜은?",
+    prompt: "로스 레오네스 외곽 능선이 서쪽으로 꺾이는 지점, 큰 바위 뒤에 적 1명이 숨었다. 실전 콜은?",
     choices: [
       "“방위 300 능선, 서쪽으로 꺾이는 큰 바위 바로 뒤 1명! 내가 앞각 잡을 테니 꺾인 쪽 사각 막아줘”",
       "“능선 꺾인 데 오른쪽에 있어!”",
@@ -426,7 +426,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "knock_count",
     badLabel: "몇 명 남았는지 모르는 진입 콜",
     badQuote: "“한 명 잡았어! 몇 명 남았지? 몰라 그냥 들어가!”",
-    prompt: "호산 교도소 담장 교전에서 적 1명이 기절 없이 바로 사망했다. 킬로그상 그 팀은 이미 2명이 죽어 있었다. 3초 콜은?",
+    prompt: "호산 교도소 담장 교전에서 적 1명이 기절 없이 바로 사망했다. 킬로그상 그 팀은 이미 2명이 죽어 있었다. 실전 콜은?",
     choices: [
       "“한 명 잡았으니 나머지 셋 조심하자, 천천히 가자”",
       "“기절 없이 즉사 = 그 팀 전멸! 담장 안 잔여 0, 바로 다음 팀 방향 체크”",
@@ -447,7 +447,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "smoke_revive",
     badLabel: "정보 없이 구조만 외치는 기절 콜",
     badQuote: "“나 기절! 빨리 살려줘! 아무나 와! 어디서 맞았는지 몰라!”",
-    prompt: "갈대밭에서 기절했는데 팀원들은 쏜 적 위치를 모른다. 기절한 본인의 3초 콜은?",
+    prompt: "갈대밭에서 기절했는데 팀원들은 쏜 적 위치를 모른다. 기절한 본인의 실전 콜은?",
     choices: [
       "“나 기절, 대충 북쪽에서 맞은 것 같아 빨리 와!”",
       "“살려줘 살려줘 살려줘!”",
@@ -468,7 +468,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "보는 사람마다 앞뒤가 바뀌는 차량 콜",
     badQuote: "“차 앞에! 아니 내가 보는 쪽 말고 반대쪽 앞!”",
-    prompt: "아군 둘이 도로 위 파란 세단을 서로 반대편에서 보고 있고, 적은 엔진 쪽에 붙어 있다. 3초 콜은?",
+    prompt: "아군 둘이 도로 위 파란 세단을 서로 반대편에서 보고 있고, 적은 엔진 쪽에 붙어 있다. 실전 콜은?",
     choices: [
       "“차 앞쪽 1명! 앞!”",
       "“동쪽 도로 파란 세단 앞범퍼(엔진) 1명 반피! 내가 앞범퍼 각, 너는 차 밑 바퀴 사이 봐줘”",
@@ -489,7 +489,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "no_heal_nade",
     badLabel: "기회를 회복 시간으로 날리는 콜",
     badQuote: "“잠깐만 나 구상 먼저 감을게, 부스트도 먹고 갈게”",
-    prompt: "포탑 팀원이 55m 앞 적을 기절시켰고 적 팀원이 소생을 시작했다. 나는 피 40%. 3초 콜은?",
+    prompt: "포탑 팀원이 55m 앞 적을 기절시켰고 적 팀원이 소생을 시작했다. 나는 피 40%. 실전 콜은?",
     choices: [
       "“구상 감고 부스트 채운 다음 천천히 가자”",
       "“기절 났네, 일단 거리 두고 지켜보자”",
@@ -510,7 +510,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "highrise_floor",
     badLabel: "층수를 세다 늦는 고층 콜",
     badQuote: "“저기 빌딩 위에! 위층! 엄청 위에!”",
-    prompt: "자데나 시티 유리 빌딩 위층에서 적 저격수가 쏘고 있다. 3초 콜은?",
+    prompt: "자데나 시티 유리 빌딩 위층에서 적 저격수가 쏘고 있다. 실전 콜은?",
     choices: [
       "“방위 020 유리 빌딩, 옥상 바로 아래층 1명 SR! 연막으로 시야 끊고 빌딩 정문 쪽으로 붙자”",
       "“위에서 쏴! 위에!”",
@@ -531,7 +531,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "escalator_chase",
     badLabel: "그대로 따라 올라가 잡히는 추격 콜",
     badQuote: "“따라가! 다 따라 올라가!”",
-    prompt: "적 1명(반피)이 에스컬레이터를 타고 위층으로 도망쳤다. 3초 콜은?",
+    prompt: "적 1명(반피)이 에스컬레이터를 타고 위층으로 도망쳤다. 실전 콜은?",
     choices: [
       "“따라가! 다 같이 에스컬레이터로 올라가!”",
       "“에스컬레이터로 1명 위층 이동, 반피! 나 에스컬레이터 입구 잠글게 너는 반대편 계단으로 협공”",
@@ -552,7 +552,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "hard_shift_circle",
     badLabel: "서클 정보 없이 미루는 이동 콜",
     badQuote: "“서클 어디야? 아 몰라 그냥 가까운 데 가자”",
-    prompt: "NEOX 팩토리에서 파밍을 끝냈고 다음 서클이 북동쪽으로 치우쳤다. 오더의 3초 콜은?",
+    prompt: "NEOX 팩토리에서 파밍을 끝냈고 다음 서클이 북동쪽으로 치우쳤다. 오더의 실전 콜은?",
     choices: [
       "“서클 줄어들 때까지 공장에서 더 파밍하자”",
       "“서클 반대쪽으로 크게 돌아서 안전하게 가자”",
@@ -573,7 +573,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "compass_bearing",
     badLabel: "어느 나무인지 모르는 숲 콜",
     badQuote: "“나무 뒤! 저 나무! 나무 많잖아 그 나무!”",
-    prompt: "Yu Lin 숲 지대에서 나무 사이로 적이 보였다. 랜드마크가 없는 숲에서 3초 콜은?",
+    prompt: "Yu Lin 숲 지대에서 나무 사이로 적이 보였다. 랜드마크가 없는 숲에서 실전 콜은?",
     choices: [
       "“저 나무 뒤!”",
       "“숲에 누구 있어 조심해”",
@@ -594,7 +594,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "knock_count",
     badLabel: "적 수를 세지 않고 숨는 콜",
     badQuote: "“몇 명 남았는지 모르겠어, 그냥 끝까지 숨어 있자”",
-    prompt: "생존 8명 중 우리 팀 4명 전원 생존. 방금 킬로그에 서쪽 팀이 다른 팀 1명을 처치해 생존이 7명이 됐다. 3초 콜은?",
+    prompt: "생존 8명 중 우리 팀 4명 전원 생존. 방금 킬로그에 서쪽 팀이 다른 팀 1명을 처치해 생존이 7명이 됐다. 실전 콜은?",
     choices: [
       "“적 4명 남았어, 조심하자”",
       "“생존 7 중 우리 4, 적 3명! 서쪽 팀 방금 교전했으니 지금 측면 치자”",
@@ -615,7 +615,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "smoke_timing",
     badLabel: "적 쪽을 막지 못하는 연막 콜",
     badQuote: "“연막 아무 데나 던져! 아 내 발밑에 떨어졌어!”",
-    prompt: "대나무 숲 밖 40m 평지를 건너야 하고 북쪽 언덕에 적이 있다. 3초 콜은?",
+    prompt: "대나무 숲 밖 40m 평지를 건너야 하고 북쪽 언덕에 적이 있다. 실전 콜은?",
     choices: [
       "“연막 아끼고 그냥 빨리 뛰자”",
       "“각자 자기 발밑에 연막 하나씩 던지고 뛰어”",
@@ -636,7 +636,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "총 맞는 쪽으로 내리게 하는 콜",
     badQuote: "“총 맞아! 다 내려! 아무 데나 내려!”",
-    prompt: "차량 이동 중 방위 090(동쪽)에서 총을 맞았다. 운전자의 3초 콜은?",
+    prompt: "차량 이동 중 방위 090(동쪽)에서 총을 맞았다. 운전자의 실전 콜은?",
     choices: [
       "“동쪽에서 쏴! 다 내려!”",
       "“계속 달려, 무시해”",
@@ -657,7 +657,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "smoke_revive",
     badLabel: "같이 기절하러 뛰어가는 콜",
     badQuote: "“어 너 기절했어? 내가 바로 갈게!” (그리고 같이 기절)",
-    prompt: "팀원이 개활지에서 기절했고 적 방향은 방위 250으로 확인됐다. 가장 가까운 팀원의 3초 콜은?",
+    prompt: "팀원이 개활지에서 기절했고 적 방향은 방위 250으로 확인됐다. 가장 가까운 팀원의 실전 콜은?",
     choices: [
       "“바로 갈게 기다려!”",
       "“250 적! 내가 250 쪽에 연막 2개 깔게, 한 명은 250 견제. 연막 다 퍼지면 소생”",
@@ -678,7 +678,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "grid_ping",
     badLabel: "한숨이 콜을 덮어 버리는 마이크",
     badQuote: "“아 아까 그 판도 그렇고 진짜 왜 이래… 어? 지금 누가 쏘는 거야?”",
-    prompt: "교전 중 한 팀원이 지난 판 얘기와 감정 섞인 말을 계속해 적 위치 콜이 묻힌다. 오더의 3초 콜은?",
+    prompt: "교전 중 한 팀원이 지난 판 얘기와 감정 섞인 말을 계속해 적 위치 콜이 묻힌다. 오더의 실전 콜은?",
     choices: [
       "“다들 조용히 좀 해!”",
       "“그냥 다 마이크 끄자”",
@@ -699,7 +699,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "knock_count",
     badLabel: "기절인지 킬인지 모르는 콜",
     badQuote: "“한 명 잡았어! 들어가!”",
-    prompt: "팀원이 적을 기절시키고 “한 명 잡았어!”라고만 말했다. 팀이 오판하지 않게 하는 3초 콜은?",
+    prompt: "팀원이 적을 기절시키고 “한 명 잡았어!”라고만 말했다. 팀이 오판하지 않게 하는 실전 콜은?",
     choices: [
       "“한 명 잡았어!”",
       "“맞춘 것 같아”",
@@ -720,7 +720,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "smoke_timing",
     badLabel: "연막 터지자마자 뛰어나가는 콜",
     badQuote: "“연막 던졌어 가! 가! 가!” (연막이 아직 얇다)",
-    prompt: "지난번 횡단에서 연막이 터지자마자 한 명이 뛰어나가 기절했다. 이번 횡단 때 오더의 3초 콜은?",
+    prompt: "지난번 횡단에서 연막이 터지자마자 한 명이 뛰어나가 기절했다. 이번 횡단 때 오더의 실전 콜은?",
     choices: [
       "“연막 투척, 완전히 퍼질 때까지 대기! 내가 ‘고’ 하면 동시에 횡단”",
       "“연막 던지면 각자 알아서 뛰어”",
@@ -1473,7 +1473,7 @@ function buildRetryList(state, questions) {
 
 // ── 4) 깐부 매너/브리핑 스타일 태그 & 궁합 % (BG-TI + 매너 태그 + 마이크) ────
 const MANNER_TAGS = Object.freeze([
-  Object.freeze({ key: "brief3s", label: "3초 브리핑 지향" }),
+  Object.freeze({ key: "brief3s", label: "실전 브리핑 지향" }),
   Object.freeze({ key: "mic_required", label: "마이크 필수" }),
   Object.freeze({ key: "mental_clean", label: "멘탈 클린" }),
   Object.freeze({ key: "order_pref", label: "오더 선호" }),
@@ -1580,7 +1580,7 @@ const SURVIVOR_BOOK = Object.freeze([
   {
     id: "ch-2",
     numberLabel: "Ch.2",
-    title: "3초 브리핑 공식 Where → State → Action",
+    title: "실전 브리핑 공식 Where → State → Action",
     principleRef: 1,
     readMinutes: 5,
     svgPreset: "compass_bearing",
@@ -1598,7 +1598,7 @@ const SURVIVOR_BOOK = Object.freeze([
         body: "마지막에 ‘내가 연막 칠게, 너는 포탑 잠가줘’처럼 내 행동과 요청을 붙입니다. 행동이 빠진 콜은 정보만 주고 팀을 멈춰 세웁니다.",
       },
       {
-        heading: "3초를 넘기게 만드는 습관",
+        heading: "브리핑이 길어지고 엇갈리는 습관",
         body: "감정어(‘아 진짜’), 지난 상황 설명, 이동 핑 여러 개가 대표적입니다. 이동 핑은 오더 한 명만 찍고, 교전 중엔 정보 콜만 하고 복기는 판이 끝난 뒤에 합니다.",
       },
     ],
@@ -1639,7 +1639,7 @@ const SURVIVOR_BOOK = Object.freeze([
       },
       {
         heading: "투척은 쿠킹 후, 포탑은 소생 각 잠금",
-        body: "수류탄은 안전핀을 뽑고 잠깐 쥐었다 던지면(쿠킹) 상대가 피할 시간이 줄어듭니다. 투척하는 동안 포탑 팀원은 소생 각만 잠가 도망치는 적을 막습니다. 역할을 3초 콜로 나눠 둡니다.",
+        body: "수류탄은 안전핀을 뽑고 잠깐 쥐었다 던지면(쿠킹) 상대가 피할 시간이 줄어듭니다. 투척하는 동안 포탑 팀원은 소생 각만 잠가 도망치는 적을 막습니다. 역할을 실전 콜로 나눠 둡니다.",
       },
       {
         heading: "킬로그로 잔여 인원 역산하기",
@@ -1704,7 +1704,7 @@ function unlockedChapterCount(book, progressById) {
 
 // ── 6) 커뮤니티 말머리 (공감 · 글쓰기 · 댓글 100% 무료) ──────────────────────
 const COMMUNITY_CATEGORIES = Object.freeze([
-  Object.freeze({ key: "brief_report", label: "브리핑 제보", hint: "실전에서 헷갈렸던 콜이나 좋은 3초 콜을 제보해 주세요" }),
+  Object.freeze({ key: "brief_report", label: "브리핑 제보", hint: "실전에서 헷갈렸던 콜이나 좋은 실전 콜을 제보해 주세요" }),
   Object.freeze({ key: "review_q", label: "복기 질문", hint: "어디서 왜 죽었는지 상황을 적고 의견을 물어보세요" }),
   Object.freeze({ key: "kkanbu_review", label: "깐부 후기", hint: "함께한 깐부의 매너·브리핑 후기를 남겨 주세요 (상대 아이디 노출 금지)" }),
 ]);
@@ -1737,7 +1737,7 @@ function sanitizeUgcText(raw, maxLen) {
 // ── 7) Phase 5: 4맵 브리핑 콜아웃 실시간 사전 & 즐겨찾기 ───────────────────────
 //   72개 용어 = 에란겔 12 · 미라마 12 · 태이고 12 · 론도 12 · 공통 교전·운영 14 · GmI 5v5 폭파 10
 //   상황 태그: position(포지션) · fight(교전) · ops(운영) · bomb(폭파)
-//   category 는 CATEGORY_LABELS 키 → "바로 3초 퀴즈로 연습하기"가 같은 카테고리 문항으로 이어진다.
+//   category 는 CATEGORY_LABELS 키 → "바로 실전 퀴즈로 연습하기"가 같은 카테고리 문항으로 이어진다.
 //   검색은 정규식을 만들지 않는다(사용자 입력은 indexOf 로만 비교 · 길이 상한) → ReDoS 불가.
 //   지명은 공식 맵 지명 + 한국 스쿼드에서 실제로 부르는 줄임말 위주이며, 해설은 콜 습관에 대한 코칭 문구다.
 const CALLOUT_TAGS = Object.freeze([
@@ -1933,7 +1933,7 @@ function toggleFavorite(favorites, id, list) {
   return normalizeFavorites(cur.concat([k]), list);
 }
 
-// "바로 3초 퀴즈로 연습하기": 같은 카테고리+같은 맵 → 같은 카테고리 → (모자라면) 같은 맵 → 전체 순으로 최대 n문항(결정적)
+// "바로 실전 퀴즈로 연습하기": 같은 카테고리+같은 맵 → 같은 카테고리 → (모자라면) 같은 맵 → 전체 순으로 최대 n문항(결정적)
 function practiceQuizIds(entry, questions, n) {
   const max = Math.max(1, Math.min(10, Number(n) || 5));
   const out = [];
@@ -1948,7 +1948,7 @@ function practiceQuizIds(entry, questions, n) {
   return out;
 }
 
-// ── 8) Phase 6: 스쿼드(4인) 중심 깐부 매칭 · BG-TI 케미 · 오늘의 3문제(KST) · 3초 카운트다운/콤보 ──
+// ── 8) Phase 6: 스쿼드(4인) 중심 깐부 매칭 · BG-TI 케미 · 오늘의 3문제(KST) · 실전 카운트다운/콤보 ──
 const DEFAULT_KKANBU_PARTY_MODE = "squad";
 const SQUAD_MODES = Object.freeze([
   Object.freeze({ key: "squad", label: "스쿼드 (4인)", size: 4 }),
@@ -2152,9 +2152,9 @@ function formatDailyThreeShare(opts) {
   return "MRI 배그코치 " + mmdd + " 오늘의 3문제 " + squares + " (" + score + "/3)" + bgtiPart + " 👉 https://mriacademy.gg/pubg-app";
 }
 
-// 3초 카운트다운 실시간 게이지 상태 계산
+// 1분(60초) 실전 브리핑 카운트다운 실시간 게이지 상태 계산 (limitMs=3000 등 기존 호출 하위 호환 유지)
 function computeCountdownState(remainingMs, limitMs) {
-  const limit = Math.max(1000, Math.min(10000, Number(limitMs) || 3000));
+  const limit = Math.max(1000, Math.min(60000, Number(limitMs) || 60000));
   const rem = Math.max(0, Math.min(limit, Number.isFinite(Number(remainingMs)) ? Number(remainingMs) : limit));
   const ratio = rem / limit;
   const phase = rem <= 0 ? "expired" : ratio <= 0.34 ? "danger" : ratio <= 0.55 ? "warn" : "safe";

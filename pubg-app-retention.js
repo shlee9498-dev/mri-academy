@@ -2,7 +2,7 @@
 // MRI 배그코치 /pubg-app Phase 4 정본 — 실전 30초 복기 · 약점 진단 · 데일리 3분 루틴 리텐션 (Item #61 · 2026-12-03)
 //   서버/테스트는 require 로, 브라우저는 pubg-app.html 인라인 사본(window.MRI_PUBG_RETENTION)으로 같은 코드를 쓴다.
 //   이 파일을 고치면 node scripts/sync-pubg-app-bank.cjs 로 HTML 사본을 갱신한다(테스트가 일치 여부를 검사).
-//   · 30초 복기: 맵(4) · 사망 원인(5) · 킬/딜/등수 → 점수 · 핵심 3줄 요약 · 추천 3초 브리핑 3문항 · 공유카드 명세
+//   · 30초 복기: 맵(4) · 사망 원인(5) · 킬/딜/등수 → 점수 · 핵심 3줄 요약 · 추천 1분 실전 브리핑 3문항 · 공유카드 명세
 //   · 최근 10판 실력 추이: 순수 SVG 스파크라인(외부 라이브러리 0개 · 숫자만 그리고 글자는 XML 이스케이프)
 //   · 리텐션: 연속 출석 스트릭 · 6종 실력 배지 · 주간 목표 · 데일리 3분 루틴 — 상태는 순수 함수로만 바꾼다
 //   안전선: 사용자가 쓴 글은 길이 제한 · 제어문자 제거 · 꺾쇠 전각 치환 후에만 저장 · 정규식은 고정 길이(ReDoS 없음)
@@ -52,7 +52,7 @@ const REVIEW_MAPS = Object.freeze([
 ]);
 const REVIEW_MAP_KEYS = Object.freeze(REVIEW_MAPS.map(function (m) { return m.key; }));
 
-// 사망 원인 5종 → 3초 브리핑 문항 카테고리(pubg-app-bank.js CATEGORY_LABELS 키)와 연결
+// 사망 원인 5종 → 1분 실전 브리핑 문항 카테고리(pubg-app-bank.js CATEGORY_LABELS 키)와 연결
 const DEATH_CAUSES = Object.freeze([
   Object.freeze({
     key: "position", label: "포지션", icon: "📍",
@@ -491,7 +491,7 @@ function dailyRoutine(state, nowTs) {
   const s = state && state.days ? state : normalizeRetention(state);
   const row = s.days[dayKey(nowTs)] || {};
   const tasks = [
-    { key: "briefing", label: "3초 브리핑 5문항", minutes: "1분", have: Math.min(5, row.briefing_q || 0), goal: 5, tab: "briefing" },
+    { key: "briefing", label: "1분 실전 브리핑 5문항", minutes: "1분", have: Math.min(5, row.briefing_q || 0), goal: 5, tab: "briefing" },
     { key: "review", label: "실전 30초 복기 1판", minutes: "30초", have: Math.min(1, row.review || 0), goal: 1, tab: "review" },
     { key: "growth", label: "교과서 1장 또는 깐부 매너 1회", minutes: "1분 30초", have: Math.min(1, (row.ebook || 0) + (row.manner || 0)), goal: 1, tab: "review" },
   ];
@@ -531,7 +531,7 @@ const BADGES = Object.freeze([
   Object.freeze({ key: "zero", icon: "💯", label: "오답 제로 클리어", desc: "5문항 만점 세트 3번 또는 오답노트 비우기", goal: 3 }),
   Object.freeze({ key: "manner", icon: "🤝", label: "깐부 매너", desc: "깐부 프로필 · 매너 태그 · 응원 댓글 같은 매너 활동 5회", goal: 5 }),
   Object.freeze({ key: "review7", icon: "📝", label: "30초 복기 7일", desc: "서로 다른 7일에 실전 복기 남기기", goal: 7 }),
-  Object.freeze({ key: "brief100", icon: "⚡", label: "브리핑 100문항", desc: "3초 브리핑 누적 100문항 풀기", goal: 100 }),
+  Object.freeze({ key: "brief100", icon: "⚡", label: "브리핑 100문항", desc: "1분 실전 브리핑 누적 100문항 풀기", goal: 100 }),
 ]);
 
 // ext: { totalSolved, serverStats(/api/pubg-app/stats 응답의 mine) } — 서버 통계가 있으면 더 큰 쪽을 쓴다

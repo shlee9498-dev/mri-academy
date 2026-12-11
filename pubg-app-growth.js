@@ -164,7 +164,7 @@ function aimBandLabel(damage) {
   return (AIM_BANDS.find(function (b) { return d <= b.max; }) || AIM_BANDS[AIM_BANDS.length - 1]).label;
 }
 
-// 사망 상황 → 진단 문장 · 루틴 초점 · 3초 브리핑 카테고리(pubg-app-bank.js CATEGORY_LABELS 키)
+// 사망 상황 → 진단 문장 · 루틴 초점 · 1분 실전 브리핑 카테고리(pubg-app-bank.js CATEGORY_LABELS 키)
 const DEATH_PROFILES = Object.freeze({
   angle: Object.freeze({
     baseLeak: 120,
@@ -190,7 +190,7 @@ const DEATH_PROFILES = Object.freeze({
   comms: Object.freeze({
     baseLeak: 100,
     line: function (aim, leak) { return "개인 딜은 " + aim + "급인데 브리핑이 꼬여 팀 교전마다 예상 -" + leak + "딜 새는 타입"; },
-    focus: "어디 → 상태 → 행동 순서로 3초 안에 끝내는 콜",
+    focus: "어디 → 상태 → 행동 순서로 핵심만 끊어 말하는 실전 콜",
     weakLabel: "팀 브리핑 꼬임",
     categories: Object.freeze(["comms", "killfeed", "knock"]),
   }),
@@ -271,7 +271,7 @@ function diagnose(answers) {
   };
 }
 
-// 3초 마법 체험 1문제 — 주력 맵 × 약점 카테고리 → 카테고리만 → 맵만 → 첫 문항 순으로 고른다(결정적)
+// 1분 실전 브리핑 체험 1문제 — 주력 맵 × 약점 카테고리 → 카테고리만 → 맵만 → 첫 문항 순으로 고른다(결정적)
 function pickMagicQuestion(questions, diag) {
   const list = Array.isArray(questions) ? questions.filter(function (q) { return q && Array.isArray(q.choices); }) : [];
   if (!list.length) return null;
@@ -488,7 +488,7 @@ function yearlyDiscountPct() {
 }
 
 const PRO_BENEFITS = freezeList([
-  { key: "briefing", title: "무제한 4맵 3초 브리핑", sub: "에란겔 · 미라마 · 태이고 · 론도 전 문항" },
+  { key: "briefing", title: "무제한 4맵 1분 실전 브리핑", sub: "에란겔 · 미라마 · 태이고 · 론도 전 문항" },
   { key: "wrongloop", title: "약점 오답 자동 반복", sub: "틀린 유형만 다음 날 다시 출제" },
   { key: "review10", title: "10판 복기 정밀 리포트", sub: "사망 원인 · 딜 흐름을 10판 단위로" },
   { key: "kkanbu", title: "광고 없는 깐부매칭 우선 노출", sub: "내 카드가 목록 위쪽에 먼저 떠요" },
@@ -517,7 +517,7 @@ const FUNNEL_EVENTS = Object.freeze([
 const FUNNEL_LABELS = Object.freeze({
   onboarding_start: "온보딩 시작",
   onboarding_complete: "온보딩 완료",
-  magic_trial_complete: "3초 체험 완료",
+  magic_trial_complete: "실전 브리핑 체험 완료",
   paywall_view: "페이월 노출",
   plan_select: "플랜 선택",
   earlybird_submit: "사전예약 접수",
