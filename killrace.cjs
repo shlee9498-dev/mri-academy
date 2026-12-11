@@ -666,6 +666,7 @@ function normEventConfig(value, evId) {
           tier: tierVal,
           quotaPts: Math.max(1, Math.round(Number(qPtsRaw) || 25)),
           quotaKills: Math.max(1, Math.round(Number(qKillsRaw) || 10)),
+          ...(m.isRookieStarter === true ? { isRookieStarter: true } : {}),
         };
       }).filter(Boolean);
       if (list.length) teamQuotas[k2] = list;

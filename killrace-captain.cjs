@@ -18,6 +18,7 @@ const {
 const CAPTAIN_KEY_PREFIX = "killrace:captain:";
 const AUTO_CURRENT_KEY = "killrace:auto:current";
 const LEGAL_CAP_KRW = 50_000;
+const ROOKIE_STARTER_ATTAINMENT_CAP = 1.5;
 const MAX_REPORTS_PER_TEAM = 30;
 const MAX_REPORTS_TOTAL = 400;
 const MAX_IMPORT_ROWS = 20;
@@ -141,6 +142,7 @@ function computePrizeSplit({
       : (slotPenalties && Number.isFinite(Number(slotPenalties[idx]))
         ? Number(slotPenalties[idx])
         : (SLOT_PENALTY[slot - 1] ?? SLOT_PENALTY[idx] ?? 1));
+    const isRookieStarter = !!(m && m.isRookieStarter === true);
     return {
       idx,
       slot,
@@ -149,6 +151,7 @@ function computePrizeSplit({
       tier,
       quotaPts,
       slotPen,
+      isRookieStarter,
       kills: 0,
       damage: 0,
       deaths: 0,
@@ -262,13 +265,19 @@ function computePrizeSplit({
   const computed = baseMembers.map((m) => {
     const damageInt = Math.floor(m.damage);
     const contrib = Math.round((m.kills + damageInt / 100 + m.chickenShare - m.deathPenalty) * 10) / 10;
-    const attainment = Math.round((contrib / m.quotaPts) * 1000) / 1000;
+    const rawAttainment = contrib / m.quotaPts;
+    const attainment = Math.round(rawAttainment * 1000) / 1000;
     const attainmentPct = Math.round(attainment * 1000) / 10;
+    const effectiveAttainment = m.isRookieStarter
+      ? Math.min(ROOKIE_STARTER_ATTAINMENT_CAP, Math.max(0, rawAttainment))
+      : Math.max(0, rawAttainment);
+    const attainmentCapped = !!(m.isRookieStarter && rawAttainment > ROOKIE_STARTER_ATTAINMENT_CAP);
     return {
       slot: m.slot,
       ign: m.ign,
       tier: m.tier,
       quotaPts: m.quotaPts,
+      isRookieStarter: m.isRookieStarter,
       kills: m.kills,
       damage: damageInt,
       deaths: m.deaths,
@@ -276,6 +285,8 @@ function computePrizeSplit({
       contrib,
       attainment,
       attainmentPct,
+      effectiveAttainment,
+      attainmentCapped,
       weight: 0,
       sharePct: 0,
       raw: 0,
@@ -286,17 +297,17 @@ function computePrizeSplit({
   });
 
   const sumQuota = computed.reduce((s, m) => s + m.quotaPts, 0);
-  const sumPosAtt = computed.reduce((s, m) => s + Math.max(0, m.attainment), 0);
+  const sumPosAtt = computed.reduce((s, m) => s + m.effectiveAttainment, 0);
 
   for (const m of computed) {
     if (mode === "quota") {
       m.weight = m.quotaPts;
     } else if (mode === "hybrid") {
       const qShare = sumQuota > 0 ? m.quotaPts / sumQuota : 1 / N;
-      const aShare = sumPosAtt > 0 ? Math.max(0, m.attainment) / sumPosAtt : 1 / N;
+      const aShare = sumPosAtt > 0 ? m.effectiveAttainment / sumPosAtt : 1 / N;
       m.weight = 0.5 * qShare + 0.5 * aShare;
     } else {
-      m.weight = Math.max(0, m.attainment);
+      m.weight = m.effectiveAttainment;
     }
   }
 
@@ -356,6 +367,8 @@ function computePrizeSplit({
       sharePct: m.sharePct,
       prizeKrw: m.prizeKrw,
       overLegalCap,
+      ...(m.attainmentCapped ? { attainmentCapped: true } : {}),
+      ...(m.isRookieStarter ? { isRookieStarter: true } : {}),
     };
   });
 
@@ -1248,11 +1261,13 @@ function createCaptain(deps) {
       const mergedPlayers = plList.map((p, idx) => {
         const slot = Number(p.slot) || idx + 1;
         const q = quotaBySlot.get(slot) || quotaByIgn.get(String(p.ign || "").toLowerCase()) || null;
+        const isRookieStarter = p.isRookieStarter === true || (q != null && q.isRookieStarter === true);
         return {
           ...p,
           slot,
           tier: p.tier != null ? p.tier : (q ? q.tier : null),
           quotaPts: q ? q.quotaPts : (p.quotaPts ?? p.quota ?? 25),
+          ...(isRookieStarter ? { isRookieStarter: true } : {}),
         };
       });
 
@@ -1420,6 +1435,7 @@ module.exports = {
   normMapName,
   captainKey,
   LEGAL_CAP_KRW,
+  ROOKIE_STARTER_ATTAINMENT_CAP,
   MAX_REPORTS_PER_TEAM,
   MAX_REPORTS_TOTAL,
   MAX_IMPORT_ROWS,

@@ -539,6 +539,7 @@ function sanitizeTeam(t) {
         quotaKills,
         targetKills: quotaKills,
         ...(m.isRookie ? { isRookie: true } : {}),
+        ...(m.isRookieStarter ? { isRookieStarter: true } : {}),
         ...(m.isFirstTime ? { isFirstTime: true } : {}),
         ...(m.careerSeason ? { careerSeason: m.careerSeason } : {}),
       };
@@ -1277,9 +1278,11 @@ function createAuto(deps) {
         const isRookie = isRookiePlayer(p, careerHit);
 
         let bpiOverride = null;
+        let isRookieStarter = false;
         if (isRookie && tier == null && !hasExplicitBpi && !hasPriorCareer) {
           tier = ROOKIE_SAFE_TIER;
           bpiOverride = tierToCpsPrior(ROOKIE_SAFE_TIER);
+          isRookieStarter = true;
         }
         const prior = bpiOverride != null ? bpiOverride : (tier != null ? tierToCpsPrior(tier) : null);
 
@@ -1289,6 +1292,7 @@ function createAuto(deps) {
           ...(!hasExplicitBpi && prior != null ? { bpiScore: prior } : {}),
           ...(careerHit ? { career: careerHit, careerSeason: careerHit.careerSeason } : {}),
           ...(isRookie ? { isRookie: true } : {}),
+          isRookieStarter,
           ...(isFirstTime ? { isFirstTime: true } : {}),
         };
       });
@@ -1368,6 +1372,7 @@ function createAuto(deps) {
           cps: m.cps,
           tier: m.tier != null ? m.tier : null,
           isRookie: !!m.isRookie,
+          ...(m.isRookieStarter ? { isRookieStarter: true } : {}),
           ...(m.isFirstTime ? { isFirstTime: true } : {}),
           deathPenalty: racePenalty === "tier_scaled" ? teamSlotPenalties[dbTeamName][mi] : m.deathPenalty,
           quotaPts: m.quotaPts,
@@ -1382,6 +1387,7 @@ function createAuto(deps) {
           tier: m.tier,
           quotaPts: m.quotaPts,
           quotaKills: m.quotaKills,
+          ...(m.isRookieStarter ? { isRookieStarter: true } : {}),
         }));
         return {
           teamIndex: idx + 1,
@@ -1707,11 +1713,13 @@ function createAuto(deps) {
       const mergedPlayers = srcPlayers.map((p, idx) => {
         const slot = Number(p.slot) || idx + 1;
         const q = quotaBySlot.get(slot) || quotaByIgn.get(String(p.ign || "").toLowerCase()) || null;
+        const isRookieStarter = p.isRookieStarter === true || (q != null && q.isRookieStarter === true);
         return {
           ...p,
           slot,
           tier: p.tier != null ? p.tier : (q ? q.tier : null),
           quotaPts: q ? q.quotaPts : (p.quotaPts ?? p.quota ?? 25),
+          ...(isRookieStarter ? { isRookieStarter: true } : {}),
         };
       });
       const prizeSplitRaw = computePrizeSplit({
