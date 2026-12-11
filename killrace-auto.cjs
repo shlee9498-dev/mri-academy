@@ -24,7 +24,7 @@ const HOLD_ROLE_ID = "1572267642973069375";
 const INACTIVE_WARNING_MSG = "최근 7일 전적이 없는 닉이에요. 실제 플레이하는 스팀 닉인지 확인해 주세요!";
 const DISCORD_SNOWFLAKE_RE = /^\d{5,25}$/;
 const DISCORD_VOICE_URL_RE = /^https:\/\/discord\.com\/channels\/(\d{5,25})\/(\d{5,25})$/;
-const ROOKIE_GRADE_RE = /텟생|(?:^|\D)45(?:기|\D|$)|rookie/i;
+const ROOKIE_GRADE_RE = /텟생|^45$|45기|rookie/i;
 const ROOKIE_SAFE_TIER = 7;
 const VALID_RACE_PENALTIES = new Set(["none", "tier_scaled", "stored"]);
 const normRacePenalty = (v) => (VALID_RACE_PENALTIES.has(v) ? v : "none");
