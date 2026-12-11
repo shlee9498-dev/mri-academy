@@ -24,7 +24,14 @@ const GAIN_KEEP = 30;
 const BOARD_CACHE_MS = 2000;
 const PAST_CACHE_MS = 30000;          // 지난 회차 화면 — 값이 더 안 바뀌니 30초씩 기억한다
 const killraceTier = require("./killrace-tier.cjs");                // Phase 1A 7단계 티어 · 승급 연동 export
-const { OFFICIAL_SINCE_EVENT_ID } = require("./killrace.cjs");      // 공식/베타 시즌 기준 정본(id >= 10 = official)
+const {
+  OFFICIAL_SINCE_EVENT_ID,
+  HARD_END_GRACE_MS,
+  VALID_TIME_CUT_MODES,
+  VALID_PRIZE_SPLIT_MODES,
+  PRIZE_POOL_MAX_KRW,
+  normSheetUrl,
+} = require("./killrace.cjs");      // 공식/베타 시즌 기준 정본(id >= 10 = official) + v4 2시간 하드 컷오프 상수
 
 // ═══════════════ 순수 함수 (scripts/killrace-live.test.cjs) ═══════════════
 const emptyRun = () => ({
@@ -108,7 +115,8 @@ function afterRun(state, boardTeams, at) {
 // Half-Open 서킷 브레이커: 3연속 실패 시 즉시 영구 정지 대신 2분 → 4분 → 8분 지수 백오프 창마다 자동 재시도 허용
 function skipReason({ ev, cfg, run, teamCount, at }) {
   if (at < ev.start) return "before_start";
-  if (at > ev.end + GRACE_MS) return "after_end";
+  const grace = (cfg && cfg.timeCutMode === "hard") ? HARD_END_GRACE_MS : GRACE_MS;
+  if (at > ev.end + grace) return "after_end";
   if (!cfg.auto) return "auto_off";
   if (run && run.circuitState === "half_open") {
     if (!(Number.isFinite(run.nextRetryAt) && at >= run.nextRetryAt)) return "paused";
@@ -222,6 +230,55 @@ function parseLateReviveCutInput(b) {
   const n = Number(raw);
   if (!(Number.isInteger(n) && n >= 0 && n <= 3600)) return { present: true, ok: false, value: null };
   return { present: true, ok: true, value: n };
+}
+
+// v4 설정 양방향 키 파서 — camelCase 우선, snake_case 폴백 (timeCutMode · prizePoolKrw · prizeSplitMode · sheetUrl)
+function parseV4ConfigInput(b) {
+  const obj = b && typeof b === "object" ? b : {};
+  const pick = (camel, snake) => {
+    if (Object.prototype.hasOwnProperty.call(obj, camel) && obj[camel] !== undefined) return { has: true, val: obj[camel] };
+    if (Object.prototype.hasOwnProperty.call(obj, snake) && obj[snake] !== undefined) return { has: true, val: obj[snake] };
+    return { has: false, val: undefined };
+  };
+  const patch = {};
+  const tcm = pick("timeCutMode", "time_cut_mode");
+  if (tcm.has) {
+    const s = String(tcm.val == null ? "" : tcm.val);
+    if (!VALID_TIME_CUT_MODES.has(s)) return { ok: false, code: "bad_time_cut_mode", present: true, patch: {} };
+    patch.timeCutMode = s;
+  }
+  const pool = pick("prizePoolKrw", "prize_pool_krw");
+  if (pool.has) {
+    const raw = pool.val;
+    if (raw === null || raw === "") {
+      patch.prizePoolKrw = 0;
+    } else if (typeof raw === "boolean" || typeof raw === "object" || (typeof raw === "string" && raw.trim() === "")) {
+      return { ok: false, code: "bad_prize_pool", present: true, patch: {} };
+    } else {
+      const n = Number(raw);
+      if (!(Number.isInteger(n) && n >= 0 && n <= PRIZE_POOL_MAX_KRW)) {
+        return { ok: false, code: "bad_prize_pool", present: true, patch: {} };
+      }
+      patch.prizePoolKrw = n;
+    }
+  }
+  const split = pick("prizeSplitMode", "prize_split_mode");
+  if (split.has) {
+    const s = String(split.val == null ? "" : split.val);
+    if (!VALID_PRIZE_SPLIT_MODES.has(s)) return { ok: false, code: "bad_prize_split_mode", present: true, patch: {} };
+    patch.prizeSplitMode = s;
+  }
+  const sheet = pick("sheetUrl", "sheet_url");
+  if (sheet.has) {
+    if (sheet.val === null || sheet.val === "") {
+      patch.sheetUrl = null;
+    } else {
+      const u = normSheetUrl(sheet.val);
+      if (!u) return { ok: false, code: "bad_sheet_url", present: true, patch: {} };
+      patch.sheetUrl = u;
+    }
+  }
+  return { ok: true, present: Object.keys(patch).length > 0, patch };
 }
 
 const shortErr = (e) => (e && e.userMsg ? e.userMsg : String(e && e.status ? `${e.status}` : (e && e.name === "AbortError") ? "timeout" : (e && e.message) || "error").replace(/\?\S*/g, "?…").slice(0, 60));
@@ -664,6 +721,9 @@ function createLive(deps) {
         if (!/^\d{5,25}$/.test(ch)) return res.status(400).json({ error: { code: "bad_discord_channel" } });
         cfgPatch.discordChannelId = ch;
       }
+      const v4In = parseV4ConfigInput(b);
+      if (!v4In.ok) return res.status(400).json({ error: { code: v4In.code } });
+      if (v4In.present) Object.assign(cfgPatch, v4In.patch);
       // 지금 대회가 아직 열려 있으면(끝 + 45분 전) 한 번 더 묻는다 — 새 줄을 만드는 순간 점수판 기본 화면 · 팀 등록이 새 회차로 넘어간다
       const cur = await killrace.currentEvent().catch(() => null);
       if (cur && at <= cur.end + GRACE_MS && b.confirm !== true) {
@@ -761,6 +821,22 @@ function createLive(deps) {
       pastCache.clear();
       return done({ changed: true, discordChannelId: nextCh });
     }
+    // v4 회차 설정(2시간 하드 컷오프 · 상금 풀 · 분배 방식 · 동주 시트 URL)
+    if (action === "v4Config") {
+      const v4In = parseV4ConfigInput(b);
+      if (!v4In.ok) return res.status(400).json({ error: { code: v4In.code } });
+      if (!v4In.present) return res.status(400).json({ error: { code: "bad_v4_config" } });
+      const before = {
+        timeCutMode: cfg.timeCutMode || "start_only",
+        prizePoolKrw: cfg.prizePoolKrw || 0,
+        prizeSplitMode: cfg.prizeSplitMode || "attainment",
+        sheetUrl: cfg.sheetUrl || null,
+      };
+      await killrace.saveConfig(ev.id, v4In.patch);
+      await hostLog(ev.id, { by, action, before, after: v4In.patch });
+      pastCache.clear();
+      return done({ changed: true, ...v4In.patch });
+    }
     // 채점 방식(§1.38.1) — classic(총점·감점) | race(목표 선착 · racePenalty "none"이면 사망감점 0 · 팀별 목표 teamGoals)
     if (action === "scoring") {
       const scoring = String(b.scoring == null ? "" : b.scoring);
@@ -844,8 +920,8 @@ function createLive(deps) {
       if (!r.ok) return res.status(r.code === "busy" ? 409 : 502).json({ error: { code: r.code, message: r.error || null } });
       return done({ ms: r.ms });
     }
-    // ── 진행자 화면 대회 설정(§1.7) — 새 대회 만들기 · 시각 고치기 · 팀별 보너스 · 늦은 부활 판정 방식(§1.14). 누가(by) · 언제 · 전 → 후 를 회차마다 남긴다 ──
-    if (action === "eventCreate" || action === "eventTimes" || action === "bonus" || action === "lateRevive" || action === "scoring" || action === "discordChannel") return hostAction(action, b, res, done);
+    // ── 진행자 화면 대회 설정(§1.7) — 새 대회 만들기 · 시각 고치기 · 팀별 보너스 · 늦은 부활 판정 방식(§1.14) · v4 설정. 누가(by) · 언제 · 전 → 후 를 회차마다 남긴다 ──
+    if (action === "eventCreate" || action === "eventTimes" || action === "bonus" || action === "lateRevive" || action === "scoring" || action === "discordChannel" || action === "v4Config") return hostAction(action, b, res, done);
     const ev = await killrace.currentEvent();
     if (action === "auto") { await killrace.saveConfig(ev.id, { auto: b.on !== false }); return done({ auto: b.on !== false }); }
     if (action === "boostAt") {
@@ -912,7 +988,7 @@ function createLive(deps) {
 }
 
 module.exports = {
-  createLive, GRACE_MS, MAX_FAILS, RETRY_BACKOFF_MS, HALF_OPEN_NOTICE, circuitStatus, boardToCsv,
+  createLive, GRACE_MS, HARD_END_GRACE_MS, MAX_FAILS, RETRY_BACKOFF_MS, HALF_OPEN_NOTICE, circuitStatus, boardToCsv,
   tier: killraceTier,
-  _test: { emptyLive, emptyRun, normRun, normLive, press, afterRun, skipReason, noteSuccess, noteFailure, circuitStatus, eventParam, hostBy, hostTimes, parseLateReviveCutInput, boardToCsv, csvText, MAX_WINDOW_MS, PRESS_GAP_MS, PRESS_MAX },
+  _test: { emptyLive, emptyRun, normRun, normLive, press, afterRun, skipReason, noteSuccess, noteFailure, circuitStatus, eventParam, hostBy, hostTimes, parseLateReviveCutInput, parseV4ConfigInput, boardToCsv, csvText, MAX_WINDOW_MS, PRESS_GAP_MS, PRESS_MAX, HARD_END_GRACE_MS },
 };

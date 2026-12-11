@@ -9382,3 +9382,54 @@ ALTER TABLE public.event_defs
 
 NOTIFY pgrst, 'reload schema';
 -- ============================================================================
+
+-- ============================================================================
+-- §120. GmI 킬내기 v4 — 2시간 하드 컷오프 · 차등 상금 분배 · 팀장 실시간 입력표 (2026-12-11 · 더하기만)
+--       - 기존 event_defs 행 100% 무손실 유지 (모두 NULL 허용 · 기존 1~10회 데이터 소급/변경 없음)
+--       - time_cut_mode: 'hard' | 'start_only' (NULL = 레거시 start_only)
+--       - prize_pool_krw: 총 상금 풀(0 ~ 10,000,000원)
+--       - prize_split_mode: 'attainment' | 'quota' | 'hybrid'
+--       - sheet_url: 연동 구글 시트 URL (https://docs.google.com/spreadsheets/...)
+--       - event_captain_reports: 팀장 판별 실시간 입력 보조 테이블 (RLS 활성화 · 정본은 ops_state)
+--       - 완전 멱등(IF NOT EXISTS) · 오너 실행 후 NOTIFY pgrst 포함
+-- ============================================================================
+ALTER TABLE public.event_defs
+  ADD COLUMN IF NOT EXISTS time_cut_mode TEXT
+  CHECK (time_cut_mode IS NULL OR time_cut_mode IN ('hard', 'start_only'));
+
+ALTER TABLE public.event_defs
+  ADD COLUMN IF NOT EXISTS prize_pool_krw INTEGER
+  CHECK (prize_pool_krw IS NULL OR (prize_pool_krw >= 0 AND prize_pool_krw <= 10000000));
+
+ALTER TABLE public.event_defs
+  ADD COLUMN IF NOT EXISTS prize_split_mode TEXT
+  CHECK (prize_split_mode IS NULL OR prize_split_mode IN ('attainment', 'quota', 'hybrid'));
+
+ALTER TABLE public.event_defs
+  ADD COLUMN IF NOT EXISTS sheet_url TEXT;
+
+CREATE TABLE IF NOT EXISTS public.event_captain_reports (
+  id BIGSERIAL PRIMARY KEY,
+  event_id BIGINT NOT NULL REFERENCES public.event_defs(id) ON DELETE CASCADE,
+  team_name TEXT NOT NULL,
+  seq SMALLINT NOT NULL CHECK (seq >= 1 AND seq <= 30),
+  map TEXT,
+  chicken BOOLEAN NOT NULL DEFAULT FALSE,
+  kills SMALLINT NOT NULL DEFAULT 0 CHECK (kills >= 0 AND kills <= 99),
+  damage INTEGER NOT NULL DEFAULT 0 CHECK (damage >= 0 AND damage <= 40000),
+  players JSONB NOT NULL DEFAULT '[]'::jsonb,
+  dead_slots JSONB NOT NULL DEFAULT '[]'::jsonb,
+  source TEXT NOT NULL DEFAULT 'app' CHECK (source IN ('app', 'sheet')),
+  reported_by TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (event_id, team_name, seq)
+);
+
+CREATE INDEX IF NOT EXISTS idx_event_captain_reports_event
+  ON public.event_captain_reports (event_id, team_name);
+
+ALTER TABLE public.event_captain_reports ENABLE ROW LEVEL SECURITY;
+
+NOTIFY pgrst, 'reload schema';
+-- ============================================================================
