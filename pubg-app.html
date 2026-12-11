@@ -9,13 +9,13 @@
 <meta name="apple-mobile-web-app-title" content="MRI 배그코치">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
-<meta name="description" content="MRI 배그코치 모바일 PWA — 3초 브리핑 퀴즈, 경쟁전 독립 배그 개념티어, 배그 MBTI(BG-TI), 프라이버시 깐부 매칭, 30초 복기 노트와 인터랙티브 전자책">
+<meta name="description" content="MRI 배그코치 모바일 PWA — 1분 실전 브리핑·상황 판단 훈련, GmI 공식 1~9티어 현황, 경쟁전 독립 배그 개념티어, 배그 MBTI(BG-TI), 프라이버시 깐부 매칭, 실전 복기 노트">
 <link rel="canonical" href="https://mriacademy.gg/pubg-app">
 <link rel="manifest" href="/pubg-app.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="/img/pubg-app/icon-192.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/img/pubg-app/icon-192.png">
-<title>MRI 배그코치 — 3초 브리핑 · 개념티어 · BG-TI · 깐부매칭</title>
+<title>MRI 배그코치 — 1분 실전 브리핑 · GmI 1~9티어 · BG-TI · 깐부매칭</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
 <style>
@@ -197,7 +197,7 @@
   .btn-disabled { opacity: 0.48; cursor: not-allowed; }
   .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
-  /* 탭 1: 3초 브리핑 퀴즈 */
+  /* 탭 1: 1분 실전 브리핑 퀴즈 */
   .mode-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .timer-track {
     height: 7px; border-radius: 999px; background: var(--card-muted); overflow: hidden; margin-top: 8px;
@@ -911,7 +911,36 @@
   .bomb-cta { display: flex; align-items: center; justify-content: center; text-decoration: none; margin-top: 10px; }
   @media (max-width: 360px) { .bomb-teams { grid-template-columns: 1fr; } .bomb-vs { justify-self: center; } }
 
-  /* Phase 6: 오늘의 3문제(Wordle) · 3초 실시간 게이지/콤보 · 스쿼드 깐부 · BG-TI 케미 */
+  /* GmI 공식 시즌(9회~) 1~9티어 라이브 현황 카드 (클린 오프화이트 × 인디고 토큰) */
+  .gmi-tier-card { border-color: var(--indigo-line); }
+  .gmi-tier-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+  .gmi-tier-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 8px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--bg);
+    font-size: 11.5px; font-weight: 700; color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .gmi-tier-chip.top { border-color: var(--indigo-line); background: var(--indigo-soft); color: var(--indigo); }
+  .gmi-tier-chip strong { color: var(--ink-strong); font-weight: 800; }
+  .gmi-tier-chip.top strong { color: var(--indigo); }
+  .gmi-tier-list { display: flex; flex-direction: column; margin-top: 10px; }
+  .gmi-tier-row {
+    display: grid; grid-template-columns: 24px auto 1fr auto; gap: 7px; align-items: center;
+    padding: 8px 0; border-top: 1px solid var(--line); font-size: 12.5px;
+  }
+  .gmi-tier-row .rk { font-weight: 900; color: var(--indigo); text-align: center; font-variant-numeric: tabular-nums; }
+  .gmi-tier-row .tb {
+    display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px;
+    font-size: 11px; font-weight: 800; white-space: nowrap;
+    background: var(--card-muted); color: var(--ink-strong);
+  }
+  .gmi-tier-row .tb.t1, .gmi-tier-row .tb.t2, .gmi-tier-row .tb.t3 { background: var(--indigo-soft); color: var(--indigo); }
+  .gmi-tier-row .nm { font-weight: 800; color: var(--ink-strong); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gmi-tier-row .st { color: var(--ink-muted); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 11.5px; }
+  .gmi-tier-cta { display: flex; align-items: center; justify-content: center; text-decoration: none; margin-top: 10px; }
+
+  /* Phase 6: 오늘의 3문제(Wordle) · 1분 실전 게이지/콤보 · 스쿼드 깐부 · BG-TI 케미 */
   .daily3-card { border-color: var(--indigo-line); }
   .daily3-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
   .daily3-tiles { display: flex; align-items: center; gap: 6px; }
@@ -1124,7 +1153,7 @@
     word-break: keep-all; overflow-wrap: anywhere;
   }
 
-  /* Item #61 Phase 6: Cal AI식 7단계 온보딩 · 4주 성장 곡선 · 3초 체험 · Pro 소프트 페이월 */
+  /* Item #61 Phase 6: Cal AI식 7단계 온보딩 · 4주 성장 곡선 · 실전 브리핑 체험 · Pro 소프트 페이월 */
   .growth-strip {
     width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between;
     gap: 10px; padding: 12px 14px; border-radius: 16px;
@@ -1219,7 +1248,7 @@
   .ob-note { font-size: 11px; color: var(--ink-muted); margin-top: 6px; }
   .ob-share-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
   .ob-share-row .btn-sec { min-height: 44px; font-size: 13px; }
-  /* 3초 체험 */
+  /* 1분 실전 브리핑 체험 */
   .ob-magic-scene { position: relative; border-radius: 16px; overflow: hidden; background: var(--card-muted); aspect-ratio: 16 / 9; margin-top: 12px; }
   .ob-magic-scene img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ob-timer { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 12px; }
@@ -1290,7 +1319,7 @@
   <header class="topbar">
     <div class="brand-row">
       <span class="brand-mark" aria-hidden="true">MRI</span>
-      <h1 class="brand-title" id="topbar-title">3초 브리핑</h1>
+      <h1 class="brand-title" id="topbar-title">1분 브리핑</h1>
     </div>
     <div class="top-actions">
       <button type="button" class="chip-mini pro-chip" id="open-plan-btn" aria-label="무료 vs Pro 얼리액세스 안내">
@@ -1308,8 +1337,8 @@
   </header>
 
   <main class="screen-body">
-    <!-- ==================== 탭 1: 3초 브리핑 ==================== -->
-    <section class="tab-panel active" id="panel-briefing" aria-label="3초 브리핑 퀴즈">
+    <!-- ==================== 탭 1: 1분 실전 브리핑 ==================== -->
+    <section class="tab-panel active" id="panel-briefing" aria-label="1분 실전 브리핑 · 상황 판단 훈련">
       <!-- Item #61 Phase 6: 내 4주 성장 진단 (온보딩 결과 요약 · 언제든 다시 진단) -->
       <button type="button" class="growth-strip" id="growth-strip">
         <span style="min-width:0;">
@@ -1379,6 +1408,23 @@
         </span>
         <span class="cc-go" aria-hidden="true">›</span>
       </a>
+
+      <!-- GmI 공식 시즌(9회~) 1~9티어 라이브 연동 카드 (/api/killrace/career?season=official) -->
+      <article class="card gmi-tier-card" id="gmi-official-tiers-card" aria-live="polite">
+        <div class="card-head" style="margin-bottom:4px;">
+          <div>
+            <span class="eyebrow">GmI 공식 시즌 (9회~) · 실시간 라이브 연동</span>
+            <h2 class="sec-title">🏆 GmI 공식 1~9티어 현황 (9회~)</h2>
+          </div>
+          <span class="badge badge-indigo num" id="gmi-tier-status">불러오는 중</span>
+        </div>
+        <p class="sub-text" id="gmi-tier-summary">공식 시즌(9회~) 누적 기록과 1~9 상대 티어 분포를 불러오는 중이에요</p>
+        <div class="gmi-tier-chips" id="gmi-tier-dist" aria-label="1~9티어 인원 분포"></div>
+        <div class="gmi-tier-list" id="gmi-tier-list"></div>
+        <p class="sub-text" id="gmi-tier-note" style="font-size:11.5px; margin-top:8px;">공식 시즌 기준(9회~) · 10판 이상 정규 집계 · 미만 배치 진행 중</p>
+        <a class="btn-indigo gmi-tier-cta" id="gmi-tier-link" href="https://kill.mriacademy.gg/killnaegi-tiers.html" target="_blank" rel="noopener noreferrer">공식 1~9티어 분배표 · 내 티어 카드 저장 ↗</a>
+      </article>
+
       <button type="button" class="plan-strip" data-open-plan>
         <span>🎉 <strong>얼리액세스 무료 개방 중</strong> · 무료 일일 1세트(5문항) + Pro 무제한 훈련 무료 체험</span>
         <span style="flex:none; color:var(--ok);">안내 ›</span>
@@ -1386,8 +1432,8 @@
       <article class="card">
         <div class="card-head" style="margin-bottom:6px;">
           <div>
-            <span class="eyebrow">민기님 3초 브리핑 공식 · Where → State → Action</span>
-            <h2 class="sec-title">실전 3초 브리핑 번역기</h2>
+            <span class="eyebrow">상황 파악 → 콜아웃 → 복기 · Where → State → Action</span>
+            <h2 class="sec-title">1분 실전 브리핑 · 상황 판단 훈련</h2>
           </div>
           <div style="display:flex; align-items:center; gap:5px; flex:none;">
             <span class="combo-badge num" id="quiz-combo-badge" hidden>🔥 2연속!</span>
@@ -1405,15 +1451,15 @@
           </div>
           <div style="display:flex; gap:6px; align-items:center;">
             <button type="button" class="chip-mini on" id="sfx-toggle-btn" aria-pressed="true">🔊 효과음 ON</button>
-            <button type="button" class="chip-mini" id="timer-start-btn">⏱ 3초 시작</button>
+            <button type="button" class="chip-mini" id="timer-start-btn">⏱ 1분 실전 시작</button>
           </div>
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
-          <span class="sub-text" id="timer-status">3.0초 카운트다운 대기 중 · 바로 답을 골라도 채점돼요</span>
-          <span class="num" style="font-size:12.5px; color:var(--indigo);" id="timer-readout">3.0s</span>
+          <span class="sub-text" id="timer-status">60.0초 실전 호흡 타이머 대기 중 · 상황 파악 → 콜아웃 → 복기</span>
+          <span class="num" style="font-size:12.5px; color:var(--indigo);" id="timer-readout">60.0s</span>
         </div>
-        <div class="timer-track" role="progressbar" aria-label="3초 카운트다운 게이지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="timer-track-wrap"><div class="timer-fill" id="timer-bar"></div></div>
+        <div class="timer-track" role="progressbar" aria-label="1분 실전 브리핑 타이머 게이지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="timer-track-wrap"><div class="timer-fill" id="timer-bar"></div></div>
       </article>
 
       <article class="card" id="quiz-card">
@@ -1430,7 +1476,7 @@
         <div class="scene3d-wrap" id="q-stage-wrap">
           <div class="scene3d-shell">
             <div class="scene3d-topbar">
-              <span class="scene3d-pill" id="q-stage-mode-pill">실전 화면 · 3초 브리핑</span>
+              <span class="scene3d-pill" id="q-stage-mode-pill">실전 화면 · 1분 실전 브리핑</span>
               <span class="scene3d-pill accent" id="q-stage-elev-pill" hidden></span>
             </div>
             <div class="scene3d-viewport" id="q-scene-viewport" aria-label="실제 배그 장면 및 3D 전술 해설 뷰어">
@@ -1668,7 +1714,7 @@
         </div>
       </article>
 
-      <!-- Phase 5: 4맵 브리핑 콜아웃 실시간 사전 & 즐겨찾기(내 단어장) → 바로 3초 퀴즈 -->
+      <!-- Phase 5: 4맵 브리핑 콜아웃 실시간 사전 & 즐겨찾기(내 단어장) → 바로 실전 퀴즈 -->
       <article class="card" id="callout-dict-card">
         <div class="card-head" style="margin-bottom:4px;">
           <div>
@@ -1926,7 +1972,7 @@
 
     <!-- ==================== 탭 4: 복기 · 전자책 ==================== -->
     <section class="tab-panel" id="panel-review" aria-label="30초 복기 및 인터랙티브 전자책">
-      <!-- Phase 4: 실전 30초 복기창 — 맵 · 사망 원인 · 킬/딜/등수 → 자동 요약 · 추천 3초 브리핑 · 공유카드 -->
+      <!-- Phase 4: 실전 30초 복기창 — 맵 · 사망 원인 · 킬/딜/등수 → 자동 요약 · 추천 1분 실전 브리핑 · 공유카드 -->
       <article class="card">
         <div class="card-head" style="margin-bottom:6px;">
           <div>
@@ -2015,7 +2061,7 @@
         </form>
       </article>
 
-      <!-- 30초 핵심 복기 요약 · 추천 3초 브리핑 바로 연결 · 공유카드 PNG -->
+      <!-- 30초 핵심 복기 요약 · 추천 1분 실전 브리핑 바로 연결 · 공유카드 PNG -->
       <article class="card" id="review-result" hidden>
         <div class="card-head" style="margin-bottom:0;">
           <div>
@@ -2030,7 +2076,7 @@
         </div>
         <ol class="rr-lines" id="rr-lines"></ol>
         <div class="coach-reply" style="margin-top:10px;"><strong style="color:var(--indigo);">다음 판 한 가지 </strong><span id="rr-drill"></span></div>
-        <h4 class="sec-title" style="font-size:14px; margin-top:14px;">추천 3초 브리핑 3문항</h4>
+        <h4 class="sec-title" style="font-size:14px; margin-top:14px;">추천 1분 실전 브리핑 3문항</h4>
         <div class="rec-list" id="rr-recs"></div>
         <button type="button" class="btn-indigo" id="rr-solve-btn">추천 3문항 바로 풀기</button>
         <canvas id="review-canvas" class="review-canvas" width="1080" height="1080" aria-label="복기 공유카드 미리보기"></canvas>
@@ -2166,7 +2212,7 @@
   <nav class="bottom-nav" aria-label="주 메뉴">
     <button type="button" class="nav-item active" data-tab="briefing">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
-      <span>3초 브리핑</span>
+      <span>1분 브리핑</span>
       <span class="nav-dot"></span>
     </button>
     <button type="button" class="nav-item" data-tab="tier">
@@ -2252,7 +2298,7 @@
       <ul class="plan-list">
         <li><span class="plan-dot">✓</span><span>커뮤니티 글쓰기 · 공감 · 댓글 100% 무료</span></li>
         <li><span class="plan-dot">✓</span><span><strong>아이디 기본 비공개</strong> (무료 보호 · 쌍방 수락 시 공개)</span></li>
-        <li><span class="plan-dot">✓</span><span>3초 브리핑 퀴즈 일일 1세트 (5문항)</span></li>
+        <li><span class="plan-dot">✓</span><span>1분 실전 브리핑 퀴즈 일일 1세트 (5문항)</span></li>
         <li><span class="plan-dot">✓</span><span>배그 개념티어 · 배그 MBTI(BG-TI) 1회 진단</span></li>
         <li><span class="plan-dot">✓</span><span>하루 1~3회 프라이버시 깐부 매칭 신청</span></li>
       </ul>
@@ -2265,7 +2311,7 @@
       </div>
       <div class="plan-price-line">월 3,900원 · 연 29,900원 예정 · 정식 도입 시 스토어 인앱 구독</div>
       <ul class="plan-list">
-        <li><span class="plan-dot">✦</span><span>무제한 3초 브리핑 훈련 &amp; 오답노트 자동 복습</span></li>
+        <li><span class="plan-dot">✦</span><span>무제한 1분 실전 브리핑 훈련 &amp; 오답노트 자동 복습</span></li>
         <li><span class="plan-dot">✦</span><span>전 맵(에란겔·미라마·태이고·론도) 약점 분석</span></li>
         <li><span class="plan-dot">✦</span><span>MRI 서바이버 인터랙티브 전자책 풀버전</span></li>
         <li><span class="plan-dot">✦</span><span><strong>(Phase 2 예정)</strong> 나한테 매칭 신청한 유저 미리 보기 · 정밀 티어/MBTI 필터 · 직접 연락 무제한</span></li>
@@ -2299,7 +2345,7 @@
 <div class="modal-backdrop" id="paywall-modal" role="dialog" aria-modal="true" aria-labelledby="pw-title">
   <div class="modal-sheet pw-sheet">
     <button type="button" class="pw-close" id="pw-close-top" data-pw-free>무료로 계속 사용하기</button>
-    <span class="eyebrow" id="pw-eyebrow">방금 그 3초, 매일 4맵으로</span>
+    <span class="eyebrow" id="pw-eyebrow">방금 그 실전 브리핑, 매일 4맵으로</span>
     <h3 class="pw-title" id="pw-title">내 약점만 골라 4주 동안 반복해 드릴게요</h3>
     <p class="pw-price-line" id="pw-price-line">월 ₩3,900 · 연 ₩29,900 (예정 · 36% 절약)</p>
     <div class="pw-plans" role="radiogroup" aria-label="Pro 요금제" id="pw-plans"></div>
@@ -2372,17 +2418,17 @@
 // MRI 배그코치 /pubg-app 공유 콘텐츠 뱅크 (Item #61 · Phase 2 · 2026-12-03)
 //   서버는 require 로, 브라우저는 pubg-app.html 인라인 사본(window.MRI_PUBG_BANK)으로 같은 내용을 쓴다.
 //   이 파일을 고치면 node scripts/sync-pubg-app-bank.cjs 로 HTML 사본을 갱신한다(테스트가 일치 여부를 검사).
-//   · 3초 브리핑 34문항(에란겔·미라마·태이고·론도 각 7 + 공통 전술 6) · 맵/카테고리 필터 · 오답노트
+//   · 1분 실전 브리핑 34문항(에란겔·미라마·태이고·론도 각 7 + 공통 전술 6) · 맵/카테고리 필터 · 오답노트
 //   · 깐부 매너/브리핑 스타일 태그 + 궁합 % · 서바이버 교과서 3개 챕터(체크리스트·중간 퀴즈 해금)
 //   · 커뮤니티 말머리/신고 사유/UGC 마스킹
-//   · Phase 5: 4맵 브리핑 콜아웃 사전 72개(초성·한글·영문 부분일치 검색 · 맵/상황 태그 필터 · 즐겨찾기 · 3초 퀴즈 연결)
+//   · Phase 5: 4맵 브리핑 콜아웃 사전 72개(초성·한글·영문 부분일치 검색 · 맵/상황 태그 필터 · 즐겨찾기 · 실전 브리핑 퀴즈 연결)
 //   리서치 근거와 출처 URL: docs/pubg_app_market_research_phase2.md
 //   안전선: 개인 식별 키 0개(portal/guard 금지 필드) · 유료 상담 상품명 미사용 · 외부 키 입력/매크로 0%
 // ═══════════════════════════════════════════════════════════════════════════════
 (function (root) {
 "use strict";
 
-// ── 1) 3초 브리핑 문항 (bq-01~15 Phase 1 원본 · bq-16~34 Phase 2 리서치 · Phase 9 실사 장면+3D 전술 해설) ──
+// ── 1) 1분 실전 브리핑 문항 (bq-01~15 Phase 1 원본 · bq-16~34 Phase 2 리서치 · Phase 9 실사 장면+3D 전술 해설) ──
 const BRIEFING_QUESTIONS_RAW = Object.freeze([
   {
     id: "bq-01",
@@ -2393,7 +2439,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "당황한 팀원의 9초 콜",
     badQuote: "“야 저기 차 뒤에 한 명 있어! 아니 차 앞인가 뒤인가 아무튼 빨간 차 뒤에 반피야 빨리 쏴!”",
-    prompt: "빨간 다치아 뒤쪽(트렁크 방향)에 적이 웅크렸을 때 3초 브리핑은?",
+    prompt: "빨간 다치아 뒤쪽(트렁크 방향)에 적이 웅크렸을 때 실전 브리핑은?",
     choices: [
       "“저기 빨간 차 뒤에 적 있어! 나 피 없으니까 누가 빨리 잡아줘”",
       "“북쪽 빨간 다치아 뒷범퍼 1명 반피! 나 좌측 각 벌릴게 우측만 잠가줘”",
@@ -2409,12 +2455,12 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     id: "bq-02",
     mapTag: "미라마 · P5 능선 바위 교전",
     mapKey: "miramar",
-    sourceTag: "민기님 3초 공식 · 능선 시계방향",
+    sourceTag: "민기님 실전 공식 · 능선 시계방향",
     category: "ridge",
     svgPreset: "ridge_clock",
     badLabel: "오디오를 막는 11초 당황 콜",
     badQuote: "“아 거기 오른쪽 언덕 바위 뒤에 아까 걔네 두 명인데 한 명 피 많이 깠어! 나 피 없는데 어떡해 살려줘!”",
-    prompt: "방위 210 능선 첫 바위에 2명(우측 반피 Kar98)이 있을 때 3초 콜은?",
+    prompt: "방위 210 능선 첫 바위에 2명(우측 반피 Kar98)이 있을 때 실전 콜은?",
     choices: [
       "“거기 바위 뒤 두 명! 한 명 개피니까 전부 지금 당장 뛰어!”",
       "“210 능선 첫 바위 2명, 우측 반피 카구팔! 내 앞 연막 칠게 포탑만 봐줘”",
@@ -2422,7 +2468,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
       "“오른쪽 위에 스나이퍼 있어 조심해, 나 뒤로 뺄게 알아서 해”",
     ],
     correctIndex: 1,
-    explain: "‘거기’, ‘내 오른쪽’, ‘살려줘’는 다 버려요. 방위랑 지형, 몇 명에 피 얼마, 내가 뭐 할지. 이 세 개만 3초 안에 말하면 끝이에요.",
+    explain: "‘거기’, ‘내 오른쪽’, ‘살려줘’는 다 버려요. 방위랑 지형, 몇 명에 피 얼마, 내가 뭐 할지. 이 세 개만 딱 끊어 말하면 끝이에요.",
     formulaPills: ["① 어디: 210 능선 첫 바위", "② 상태: 2명(1반피·Kar98)", "③ 요구: 연막 칠게 포탑 유지"],
     principleRef: 1,
   },
@@ -2435,7 +2481,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "two_story_window",
     badLabel: "팀원을 헷갈리게 하는 창문 콜",
     badQuote: "“앞에 집 위층 창문에서 나 쏘고 있어! 거기 창문 봐봐 거기!”",
-    prompt: "정면 파란 2층집 2층 왼쪽 창문에서 Mini14를 쏘는 적 1명을 알리는 3초 콜은?",
+    prompt: "정면 파란 2층집 2층 왼쪽 창문에서 Mini14를 쏘는 적 1명을 알리는 실전 콜은?",
     choices: [
       "“앞집 위에 적 있어! 창문 몇 개 있으니까 하나씩 다 체크해”",
       "“파란집 2층 정면 좌측 창문 1명 미니! 머리 한 발 맞췄어 연막 치고 붙을게”",
@@ -2456,7 +2502,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "smoke_timing",
     badLabel: "연막 안 피었는데 출발하는 실수 콜",
     badQuote: "“야 연막 던졌어 빨리 건너와! 아 왜 아직 안 터졌지 나 맞았어!”",
-    prompt: "기절 팀원을 살리거나 개활지를 건널 때, 연막 타이밍을 맞추는 3초 콜은?",
+    prompt: "기절 팀원을 살리거나 개활지를 건널 때, 연막 타이밍을 맞추는 실전 콜은?",
     choices: [
       "“연막 던졌으니까 보이면 알아서 눈치껏 건너와”",
       "“앞 개활지 연막 2개 투척, 3초 뒤 퍼지면 동시 횡단! 우측 능선 견제해줘”",
@@ -2477,7 +2523,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "hard_shift_circle",
     badLabel: "1등 눈앞에서 2등으로 미끄러지는 뇌절 콜",
     badQuote: "“야 저 밑에 창고 한 명 기절시켰어! 차 타고 섬광 던져서 지금 다 밀어버리자!”",
-    prompt: "이미 점서클 고지대를 4명이 온전히 쥐고 있을 때, 서바이버 정석 3초 오더는?",
+    prompt: "이미 점서클 고지대를 4명이 온전히 쥐고 있을 때, 서바이버 정석 실전 오더는?",
     choices: [
       "“차량 2대로 나눠서 창고 양문으로 지금 바로 박자”",
       "“내려가지 마! 창고 입구 연막·물자만 빼고 서클로 태워 죽이자”",
@@ -2498,7 +2544,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "no_heal_nade",
     badLabel: "1초 망설임으로 찬스를 놓치는 콜",
     badQuote: "“나 반피 깎였으니까 바위 뒤에서 구상부터 감고 천천히 갈게, 기절한 애 기다려줘”",
-    prompt: "내가 뛰다 반피가 됐지만 포탑이 날 쏘던 적을 즉시 기절시킨 직후, 3초 콜은?",
+    prompt: "내가 뛰다 반피가 됐지만 포탑이 날 쏘던 적을 즉시 기절시킨 직후, 실전 콜은?",
     choices: [
       "“나 위험하니까 구상 감고 부스트 다 채우고 15초 뒤에 붙을게”",
       "“노힐로 바로 폭 거리 붙는다! 살리는 바위 뒤에 수류탄 2개 넣을게 포탑만 봐줘”",
@@ -2519,7 +2565,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "killfeed_push",
     badLabel: "몇 명인지 안 세고 감으로 외치는 콜",
     badQuote: "“앞집에 몇 명인지 모르겠는데 그냥 가만히 있으면 죽을 것 같아 다 같이 들이박자!”",
-    prompt: "북쪽 교전 킬로그와 생존 인원을 역산해 앞집 수비가 최대 2명 이하일 때 3초 콜은?",
+    prompt: "북쪽 교전 킬로그와 생존 인원을 역산해 앞집 수비가 최대 2명 이하일 때 실전 콜은?",
     choices: [
       "“몇 명인지 모르겠으니 일단 서클 닿을 때까지 풀숲에 엎드리자”",
       "“생존수 역산 앞집 최대 2명! 북쪽 총소리 맞춰 차 2대 좌우 벽면 붙여 돌파한다”",
@@ -2540,7 +2586,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "low_ground_peek",
     badLabel: "조급한 재피킹으로 헤드 기절하는 콜",
     badQuote: "“방금 쟤가 나 쳤어! 내가 다시 고개 내밀어서 무조건 한 명 눕히고 올게!”",
-    prompt: "저지대 인원 불리 상황에서 상대 화기(SR 여부) 확인 전 가장 안전한 3초 콜은?",
+    prompt: "저지대 인원 불리 상황에서 상대 화기(SR 여부) 확인 전 가장 안전한 실전 콜은?",
     choices: [
       "“같은 바위 우측으로 1초 뒤에 한 번 더 빼꼼 쏴 볼게”",
       "“저지대 불리, 상대 SR 미확인! 재피킹 끊고 앞 연막 깐 뒤 좌측 사각으로 빠진다”",
@@ -2561,7 +2607,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "차량 바퀴를 다 내주는 주차 콜",
     badQuote: "“야 차 그냥 여기 대충 세워! 아 바퀴 다 터졌네 어떡해!”",
-    prompt: "개활지 능선 뒤에 다치아를 엄폐용으로 붙일 때 팀원과 맞추는 3초 콜은?",
+    prompt: "개활지 능선 뒤에 다치아를 엄폐용으로 붙일 때 팀원과 맞추는 실전 콜은?",
     choices: [
       "“차 아무렇게나 세우고 바로 내려서 총부터 쏘자”",
       "“능선 사각에 차 옆면 수평 주차! 앞범퍼 서쪽, 뒷바퀴 가리게 바짝 붙여 세운다”",
@@ -2582,7 +2628,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "warehouse_cross",
     badLabel: "어느 문인지 안 알려주는 창고 콜",
     badQuote: "“창고 안에 상자 뒤에 한 명 있어! 문 쪽으로 들어가 봐!”",
-    prompt: "창고 북쪽 입구 왼쪽 파란 상자 뒤에 적 1명이 숨었을 때 3초 콜은?",
+    prompt: "창고 북쪽 입구 왼쪽 파란 상자 뒤에 적 1명이 숨었을 때 실전 콜은?",
     choices: [
       "“창고 안에 적 하나 있으니까 알아서 양쪽에서 들어가”",
       "“창고 북문 좌측 파란상자 1명! 나 화염병 깐다, 남문 탈출각만 잠가줘”",
@@ -2603,7 +2649,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "ridge_clock",
     badLabel: "이미 뛰어나간 뒤에 부르는 늦은 콜",
     badQuote: "“아 나 건너가다 맞았어! 야 포탑 왜 안 봐줬어!”",
-    prompt: "3인칭 날개 적을 압박하러 건너가기 직전, 포탑 팀원에게 주는 3초 사전 콜은?",
+    prompt: "3인칭 날개 적을 압박하러 건너가기 직전, 포탑 팀원에게 주는 실전 사전 콜은?",
     choices: [
       "“일단 내가 뛰어볼게 맞으면 그때 쏴 줘”",
       "“2초 뒤 240 능선으로 건너간다! 출발 전에 앞 바위 포탑 먼저 쏴서 고개 눌러줘”",
@@ -2624,7 +2670,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "low_ground_peek",
     badLabel: "불리한 각에 계속 매달리는 콜",
     badQuote: "“위에서 3인칭으로 계속 보고 있는데 한 번만 더 각 재서 따볼게!”",
-    prompt: "고지대 적이 3인칭으로 내 움직임을 다 보고 있을 때 팀을 살리는 3초 콜은?",
+    prompt: "고지대 적이 3인칭으로 내 움직임을 다 보고 있을 때 팀을 살리는 실전 콜은?",
     choices: [
       "“내가 정면에서 계속 대치할 테니 다 같이 위만 쳐다보자”",
       "“고지대 3인칭 잠김, 이 각 손절! 좌측 차 뒤 연막 깔고 150 우회 능선으로 돌린다”",
@@ -2645,7 +2691,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "two_story_window",
     badLabel: "계단 진입 타이밍이 어긋나는 콜",
     badQuote: "“야 위에 계단에 있는 것 같아! 내가 섬광 던질 테니까 눈 감고 들어가!”",
-    prompt: "2층 꺾인 계단 벽면에 대기 중인 적 1명을 섬광으로 뚫을 때 3초 콜은?",
+    prompt: "2층 꺾인 계단 벽면에 대기 중인 적 1명을 섬광으로 뚫을 때 실전 콜은?",
     choices: [
       "“섬광 던졌어 지금 바로 아무나 먼저 올라가”",
       "“2층 꺾인 계단 1명 확인! 벽 튕겨 섬광 깐다, 터지는 소리 듣고 2명 동시 진입”",
@@ -2666,7 +2712,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "smoke_timing",
     badLabel: "연막이 한 곳에 겹쳐 낭비되는 콜",
     badQuote: "“야 다들 연막 빨리 던져! 아 왜 다 똑같은 자리에 4개나 던졌어!”",
-    prompt: "4명이 60m 평지를 연막길로 뚫고 서클에 붙을 때 3초 콜은?",
+    prompt: "4명이 60m 평지를 연막길로 뚫고 서클에 붙을 때 실전 콜은?",
     choices: [
       "“각자 갖고 있는 연막 지금 전부 정면에 다 던져!”",
       "“연막길 3단 연결! 내가 20m, 2번이 40m, 3번이 서클 턱에 순차 투척한다”",
@@ -2687,7 +2733,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "어느 좌석인지 안 보이는 추격 콜",
     badQuote: "“저기 하얀 차 지나간다! 안에 사람 많아 빨리 쏴!”",
-    prompt: "서쪽 도로를 달리는 흰 픽업트럭(3명 탑승)을 끊을 때 3초 콜은?",
+    prompt: "서쪽 도로를 달리는 흰 픽업트럭(3명 탑승)을 끊을 때 실전 콜은?",
     choices: [
       "“하얀 차 지나가니까 아무나 총알 다 부어!”",
       "“서쪽 도로 흰 픽업 3명! 조수석 반피, 우측 앞바퀴 먼저 터뜨리고 바로 추격하자”",
@@ -2712,7 +2758,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "compass_bearing",
     badLabel: "말하는 사람 기준 시계 방향 콜",
     badQuote: "“내 2시 방향! 2시! 아니 너 기준 말고 내 기준 2시라고!”",
-    prompt: "학교 옥상에서 넷이 서로 다른 방향을 보고 있을 때, 로족 쪽 능선 적 2명을 알리는 3초 콜은?",
+    prompt: "학교 옥상에서 넷이 서로 다른 방향을 보고 있을 때, 로족 쪽 능선 적 2명을 알리는 실전 콜은?",
     choices: [
       "“내 2시 방향 능선 2명! 내 기준으로 봐!”",
       "“능선에 두 명 있어, 거기 거기!”",
@@ -2733,7 +2779,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "grid_ping",
     badLabel: "핑이 세 개 찍힌 이동 콜",
     badQuote: "“핑 찍었어! 어? 핑이 왜 세 개야? 누구 핑 따라가?”",
-    prompt: "포친키에서 다음 서클로 이동하려는데 네 명이 각자 핑을 찍어 동선이 꼬였다. 오더의 3초 콜은?",
+    prompt: "포친키에서 다음 서클로 이동하려는데 네 명이 각자 핑을 찍어 동선이 꼬였다. 오더의 실전 콜은?",
     choices: [
       "“이동 핑은 내가 하나만 찍는다, 다들 핑 지워! 차량 2대로 남동쪽 능선 따라 이동”",
       "“각자 좋아 보이는 곳에 핑 찍고 제일 가까운 데로 가자”",
@@ -2754,7 +2800,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "window_lr",
     badLabel: "반대편 팀원에게 뒤집혀 들리는 창문 콜",
     badQuote: "“2층 왼쪽 창문! 아 너 반대편이구나, 그럼 오른쪽인가?”",
-    prompt: "페카도 건물을 아군 둘이 남쪽과 북쪽에서 각각 보고 있다. 2층 창문 적을 헷갈림 없이 찍는 3초 콜은?",
+    prompt: "페카도 건물을 아군 둘이 남쪽과 북쪽에서 각각 보고 있다. 2층 창문 적을 헷갈림 없이 찍는 실전 콜은?",
     choices: [
       "“2층 왼쪽 창문 1명! 왼쪽!”",
       "“2층 창문에 누구 있어, 아무 창문이나 쏴”",
@@ -2775,7 +2821,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "ridge_turn",
     badLabel: "어느 꺾임인지 모르는 능선 콜",
     badQuote: "“능선 오른쪽으로 꺾인 데! 아니 그 꺾인 데 말고 더 꺾인 데!”",
-    prompt: "로스 레오네스 외곽 능선이 서쪽으로 꺾이는 지점, 큰 바위 뒤에 적 1명이 숨었다. 3초 콜은?",
+    prompt: "로스 레오네스 외곽 능선이 서쪽으로 꺾이는 지점, 큰 바위 뒤에 적 1명이 숨었다. 실전 콜은?",
     choices: [
       "“방위 300 능선, 서쪽으로 꺾이는 큰 바위 바로 뒤 1명! 내가 앞각 잡을 테니 꺾인 쪽 사각 막아줘”",
       "“능선 꺾인 데 오른쪽에 있어!”",
@@ -2796,7 +2842,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "knock_count",
     badLabel: "몇 명 남았는지 모르는 진입 콜",
     badQuote: "“한 명 잡았어! 몇 명 남았지? 몰라 그냥 들어가!”",
-    prompt: "호산 교도소 담장 교전에서 적 1명이 기절 없이 바로 사망했다. 킬로그상 그 팀은 이미 2명이 죽어 있었다. 3초 콜은?",
+    prompt: "호산 교도소 담장 교전에서 적 1명이 기절 없이 바로 사망했다. 킬로그상 그 팀은 이미 2명이 죽어 있었다. 실전 콜은?",
     choices: [
       "“한 명 잡았으니 나머지 셋 조심하자, 천천히 가자”",
       "“기절 없이 즉사 = 그 팀 전멸! 담장 안 잔여 0, 바로 다음 팀 방향 체크”",
@@ -2817,7 +2863,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "smoke_revive",
     badLabel: "정보 없이 구조만 외치는 기절 콜",
     badQuote: "“나 기절! 빨리 살려줘! 아무나 와! 어디서 맞았는지 몰라!”",
-    prompt: "갈대밭에서 기절했는데 팀원들은 쏜 적 위치를 모른다. 기절한 본인의 3초 콜은?",
+    prompt: "갈대밭에서 기절했는데 팀원들은 쏜 적 위치를 모른다. 기절한 본인의 실전 콜은?",
     choices: [
       "“나 기절, 대충 북쪽에서 맞은 것 같아 빨리 와!”",
       "“살려줘 살려줘 살려줘!”",
@@ -2838,7 +2884,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "보는 사람마다 앞뒤가 바뀌는 차량 콜",
     badQuote: "“차 앞에! 아니 내가 보는 쪽 말고 반대쪽 앞!”",
-    prompt: "아군 둘이 도로 위 파란 세단을 서로 반대편에서 보고 있고, 적은 엔진 쪽에 붙어 있다. 3초 콜은?",
+    prompt: "아군 둘이 도로 위 파란 세단을 서로 반대편에서 보고 있고, 적은 엔진 쪽에 붙어 있다. 실전 콜은?",
     choices: [
       "“차 앞쪽 1명! 앞!”",
       "“동쪽 도로 파란 세단 앞범퍼(엔진) 1명 반피! 내가 앞범퍼 각, 너는 차 밑 바퀴 사이 봐줘”",
@@ -2859,7 +2905,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "no_heal_nade",
     badLabel: "기회를 회복 시간으로 날리는 콜",
     badQuote: "“잠깐만 나 구상 먼저 감을게, 부스트도 먹고 갈게”",
-    prompt: "포탑 팀원이 55m 앞 적을 기절시켰고 적 팀원이 소생을 시작했다. 나는 피 40%. 3초 콜은?",
+    prompt: "포탑 팀원이 55m 앞 적을 기절시켰고 적 팀원이 소생을 시작했다. 나는 피 40%. 실전 콜은?",
     choices: [
       "“구상 감고 부스트 채운 다음 천천히 가자”",
       "“기절 났네, 일단 거리 두고 지켜보자”",
@@ -2880,7 +2926,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "highrise_floor",
     badLabel: "층수를 세다 늦는 고층 콜",
     badQuote: "“저기 빌딩 위에! 위층! 엄청 위에!”",
-    prompt: "자데나 시티 유리 빌딩 위층에서 적 저격수가 쏘고 있다. 3초 콜은?",
+    prompt: "자데나 시티 유리 빌딩 위층에서 적 저격수가 쏘고 있다. 실전 콜은?",
     choices: [
       "“방위 020 유리 빌딩, 옥상 바로 아래층 1명 SR! 연막으로 시야 끊고 빌딩 정문 쪽으로 붙자”",
       "“위에서 쏴! 위에!”",
@@ -2901,7 +2947,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "escalator_chase",
     badLabel: "그대로 따라 올라가 잡히는 추격 콜",
     badQuote: "“따라가! 다 따라 올라가!”",
-    prompt: "적 1명(반피)이 에스컬레이터를 타고 위층으로 도망쳤다. 3초 콜은?",
+    prompt: "적 1명(반피)이 에스컬레이터를 타고 위층으로 도망쳤다. 실전 콜은?",
     choices: [
       "“따라가! 다 같이 에스컬레이터로 올라가!”",
       "“에스컬레이터로 1명 위층 이동, 반피! 나 에스컬레이터 입구 잠글게 너는 반대편 계단으로 협공”",
@@ -2922,7 +2968,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "hard_shift_circle",
     badLabel: "서클 정보 없이 미루는 이동 콜",
     badQuote: "“서클 어디야? 아 몰라 그냥 가까운 데 가자”",
-    prompt: "NEOX 팩토리에서 파밍을 끝냈고 다음 서클이 북동쪽으로 치우쳤다. 오더의 3초 콜은?",
+    prompt: "NEOX 팩토리에서 파밍을 끝냈고 다음 서클이 북동쪽으로 치우쳤다. 오더의 실전 콜은?",
     choices: [
       "“서클 줄어들 때까지 공장에서 더 파밍하자”",
       "“서클 반대쪽으로 크게 돌아서 안전하게 가자”",
@@ -2943,7 +2989,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "compass_bearing",
     badLabel: "어느 나무인지 모르는 숲 콜",
     badQuote: "“나무 뒤! 저 나무! 나무 많잖아 그 나무!”",
-    prompt: "Yu Lin 숲 지대에서 나무 사이로 적이 보였다. 랜드마크가 없는 숲에서 3초 콜은?",
+    prompt: "Yu Lin 숲 지대에서 나무 사이로 적이 보였다. 랜드마크가 없는 숲에서 실전 콜은?",
     choices: [
       "“저 나무 뒤!”",
       "“숲에 누구 있어 조심해”",
@@ -2964,7 +3010,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "knock_count",
     badLabel: "적 수를 세지 않고 숨는 콜",
     badQuote: "“몇 명 남았는지 모르겠어, 그냥 끝까지 숨어 있자”",
-    prompt: "생존 8명 중 우리 팀 4명 전원 생존. 방금 킬로그에 서쪽 팀이 다른 팀 1명을 처치해 생존이 7명이 됐다. 3초 콜은?",
+    prompt: "생존 8명 중 우리 팀 4명 전원 생존. 방금 킬로그에 서쪽 팀이 다른 팀 1명을 처치해 생존이 7명이 됐다. 실전 콜은?",
     choices: [
       "“적 4명 남았어, 조심하자”",
       "“생존 7 중 우리 4, 적 3명! 서쪽 팀 방금 교전했으니 지금 측면 치자”",
@@ -2985,7 +3031,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "smoke_timing",
     badLabel: "적 쪽을 막지 못하는 연막 콜",
     badQuote: "“연막 아무 데나 던져! 아 내 발밑에 떨어졌어!”",
-    prompt: "대나무 숲 밖 40m 평지를 건너야 하고 북쪽 언덕에 적이 있다. 3초 콜은?",
+    prompt: "대나무 숲 밖 40m 평지를 건너야 하고 북쪽 언덕에 적이 있다. 실전 콜은?",
     choices: [
       "“연막 아끼고 그냥 빨리 뛰자”",
       "“각자 자기 발밑에 연막 하나씩 던지고 뛰어”",
@@ -3006,7 +3052,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "car_bumper",
     badLabel: "총 맞는 쪽으로 내리게 하는 콜",
     badQuote: "“총 맞아! 다 내려! 아무 데나 내려!”",
-    prompt: "차량 이동 중 방위 090(동쪽)에서 총을 맞았다. 운전자의 3초 콜은?",
+    prompt: "차량 이동 중 방위 090(동쪽)에서 총을 맞았다. 운전자의 실전 콜은?",
     choices: [
       "“동쪽에서 쏴! 다 내려!”",
       "“계속 달려, 무시해”",
@@ -3027,7 +3073,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "smoke_revive",
     badLabel: "같이 기절하러 뛰어가는 콜",
     badQuote: "“어 너 기절했어? 내가 바로 갈게!” (그리고 같이 기절)",
-    prompt: "팀원이 개활지에서 기절했고 적 방향은 방위 250으로 확인됐다. 가장 가까운 팀원의 3초 콜은?",
+    prompt: "팀원이 개활지에서 기절했고 적 방향은 방위 250으로 확인됐다. 가장 가까운 팀원의 실전 콜은?",
     choices: [
       "“바로 갈게 기다려!”",
       "“250 적! 내가 250 쪽에 연막 2개 깔게, 한 명은 250 견제. 연막 다 퍼지면 소생”",
@@ -3048,7 +3094,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "grid_ping",
     badLabel: "한숨이 콜을 덮어 버리는 마이크",
     badQuote: "“아 아까 그 판도 그렇고 진짜 왜 이래… 어? 지금 누가 쏘는 거야?”",
-    prompt: "교전 중 한 팀원이 지난 판 얘기와 감정 섞인 말을 계속해 적 위치 콜이 묻힌다. 오더의 3초 콜은?",
+    prompt: "교전 중 한 팀원이 지난 판 얘기와 감정 섞인 말을 계속해 적 위치 콜이 묻힌다. 오더의 실전 콜은?",
     choices: [
       "“다들 조용히 좀 해!”",
       "“그냥 다 마이크 끄자”",
@@ -3069,7 +3115,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "knock_count",
     badLabel: "기절인지 킬인지 모르는 콜",
     badQuote: "“한 명 잡았어! 들어가!”",
-    prompt: "팀원이 적을 기절시키고 “한 명 잡았어!”라고만 말했다. 팀이 오판하지 않게 하는 3초 콜은?",
+    prompt: "팀원이 적을 기절시키고 “한 명 잡았어!”라고만 말했다. 팀이 오판하지 않게 하는 실전 콜은?",
     choices: [
       "“한 명 잡았어!”",
       "“맞춘 것 같아”",
@@ -3090,7 +3136,7 @@ const BRIEFING_QUESTIONS_RAW = Object.freeze([
     svgPreset: "smoke_timing",
     badLabel: "연막 터지자마자 뛰어나가는 콜",
     badQuote: "“연막 던졌어 가! 가! 가!” (연막이 아직 얇다)",
-    prompt: "지난번 횡단에서 연막이 터지자마자 한 명이 뛰어나가 기절했다. 이번 횡단 때 오더의 3초 콜은?",
+    prompt: "지난번 횡단에서 연막이 터지자마자 한 명이 뛰어나가 기절했다. 이번 횡단 때 오더의 실전 콜은?",
     choices: [
       "“연막 투척, 완전히 퍼질 때까지 대기! 내가 ‘고’ 하면 동시에 횡단”",
       "“연막 던지면 각자 알아서 뛰어”",
@@ -3843,7 +3889,7 @@ function buildRetryList(state, questions) {
 
 // ── 4) 깐부 매너/브리핑 스타일 태그 & 궁합 % (BG-TI + 매너 태그 + 마이크) ────
 const MANNER_TAGS = Object.freeze([
-  Object.freeze({ key: "brief3s", label: "3초 브리핑 지향" }),
+  Object.freeze({ key: "brief3s", label: "실전 브리핑 지향" }),
   Object.freeze({ key: "mic_required", label: "마이크 필수" }),
   Object.freeze({ key: "mental_clean", label: "멘탈 클린" }),
   Object.freeze({ key: "order_pref", label: "오더 선호" }),
@@ -3950,7 +3996,7 @@ const SURVIVOR_BOOK = Object.freeze([
   {
     id: "ch-2",
     numberLabel: "Ch.2",
-    title: "3초 브리핑 공식 Where → State → Action",
+    title: "실전 브리핑 공식 Where → State → Action",
     principleRef: 1,
     readMinutes: 5,
     svgPreset: "compass_bearing",
@@ -3968,7 +4014,7 @@ const SURVIVOR_BOOK = Object.freeze([
         body: "마지막에 ‘내가 연막 칠게, 너는 포탑 잠가줘’처럼 내 행동과 요청을 붙입니다. 행동이 빠진 콜은 정보만 주고 팀을 멈춰 세웁니다.",
       },
       {
-        heading: "3초를 넘기게 만드는 습관",
+        heading: "브리핑이 길어지고 엇갈리는 습관",
         body: "감정어(‘아 진짜’), 지난 상황 설명, 이동 핑 여러 개가 대표적입니다. 이동 핑은 오더 한 명만 찍고, 교전 중엔 정보 콜만 하고 복기는 판이 끝난 뒤에 합니다.",
       },
     ],
@@ -4009,7 +4055,7 @@ const SURVIVOR_BOOK = Object.freeze([
       },
       {
         heading: "투척은 쿠킹 후, 포탑은 소생 각 잠금",
-        body: "수류탄은 안전핀을 뽑고 잠깐 쥐었다 던지면(쿠킹) 상대가 피할 시간이 줄어듭니다. 투척하는 동안 포탑 팀원은 소생 각만 잠가 도망치는 적을 막습니다. 역할을 3초 콜로 나눠 둡니다.",
+        body: "수류탄은 안전핀을 뽑고 잠깐 쥐었다 던지면(쿠킹) 상대가 피할 시간이 줄어듭니다. 투척하는 동안 포탑 팀원은 소생 각만 잠가 도망치는 적을 막습니다. 역할을 실전 콜로 나눠 둡니다.",
       },
       {
         heading: "킬로그로 잔여 인원 역산하기",
@@ -4074,7 +4120,7 @@ function unlockedChapterCount(book, progressById) {
 
 // ── 6) 커뮤니티 말머리 (공감 · 글쓰기 · 댓글 100% 무료) ──────────────────────
 const COMMUNITY_CATEGORIES = Object.freeze([
-  Object.freeze({ key: "brief_report", label: "브리핑 제보", hint: "실전에서 헷갈렸던 콜이나 좋은 3초 콜을 제보해 주세요" }),
+  Object.freeze({ key: "brief_report", label: "브리핑 제보", hint: "실전에서 헷갈렸던 콜이나 좋은 실전 콜을 제보해 주세요" }),
   Object.freeze({ key: "review_q", label: "복기 질문", hint: "어디서 왜 죽었는지 상황을 적고 의견을 물어보세요" }),
   Object.freeze({ key: "kkanbu_review", label: "깐부 후기", hint: "함께한 깐부의 매너·브리핑 후기를 남겨 주세요 (상대 아이디 노출 금지)" }),
 ]);
@@ -4107,7 +4153,7 @@ function sanitizeUgcText(raw, maxLen) {
 // ── 7) Phase 5: 4맵 브리핑 콜아웃 실시간 사전 & 즐겨찾기 ───────────────────────
 //   72개 용어 = 에란겔 12 · 미라마 12 · 태이고 12 · 론도 12 · 공통 교전·운영 14 · GmI 5v5 폭파 10
 //   상황 태그: position(포지션) · fight(교전) · ops(운영) · bomb(폭파)
-//   category 는 CATEGORY_LABELS 키 → "바로 3초 퀴즈로 연습하기"가 같은 카테고리 문항으로 이어진다.
+//   category 는 CATEGORY_LABELS 키 → "바로 실전 퀴즈로 연습하기"가 같은 카테고리 문항으로 이어진다.
 //   검색은 정규식을 만들지 않는다(사용자 입력은 indexOf 로만 비교 · 길이 상한) → ReDoS 불가.
 //   지명은 공식 맵 지명 + 한국 스쿼드에서 실제로 부르는 줄임말 위주이며, 해설은 콜 습관에 대한 코칭 문구다.
 const CALLOUT_TAGS = Object.freeze([
@@ -4303,7 +4349,7 @@ function toggleFavorite(favorites, id, list) {
   return normalizeFavorites(cur.concat([k]), list);
 }
 
-// "바로 3초 퀴즈로 연습하기": 같은 카테고리+같은 맵 → 같은 카테고리 → (모자라면) 같은 맵 → 전체 순으로 최대 n문항(결정적)
+// "바로 실전 퀴즈로 연습하기": 같은 카테고리+같은 맵 → 같은 카테고리 → (모자라면) 같은 맵 → 전체 순으로 최대 n문항(결정적)
 function practiceQuizIds(entry, questions, n) {
   const max = Math.max(1, Math.min(10, Number(n) || 5));
   const out = [];
@@ -4318,7 +4364,7 @@ function practiceQuizIds(entry, questions, n) {
   return out;
 }
 
-// ── 8) Phase 6: 스쿼드(4인) 중심 깐부 매칭 · BG-TI 케미 · 오늘의 3문제(KST) · 3초 카운트다운/콤보 ──
+// ── 8) Phase 6: 스쿼드(4인) 중심 깐부 매칭 · BG-TI 케미 · 오늘의 3문제(KST) · 실전 카운트다운/콤보 ──
 const DEFAULT_KKANBU_PARTY_MODE = "squad";
 const SQUAD_MODES = Object.freeze([
   Object.freeze({ key: "squad", label: "스쿼드 (4인)", size: 4 }),
@@ -4522,9 +4568,9 @@ function formatDailyThreeShare(opts) {
   return "MRI 배그코치 " + mmdd + " 오늘의 3문제 " + squares + " (" + score + "/3)" + bgtiPart + " 👉 https://mriacademy.gg/pubg-app";
 }
 
-// 3초 카운트다운 실시간 게이지 상태 계산
+// 1분(60초) 실전 브리핑 카운트다운 실시간 게이지 상태 계산 (limitMs=3000 등 기존 호출 하위 호환 유지)
 function computeCountdownState(remainingMs, limitMs) {
-  const limit = Math.max(1000, Math.min(10000, Number(limitMs) || 3000));
+  const limit = Math.max(1000, Math.min(60000, Number(limitMs) || 60000));
   const rem = Math.max(0, Math.min(limit, Number.isFinite(Number(remainingMs)) ? Number(remainingMs) : limit));
   const ratio = rem / limit;
   const phase = rem <= 0 ? "expired" : ratio <= 0.34 ? "danger" : ratio <= 0.55 ? "warn" : "safe";
@@ -4940,9 +4986,9 @@ function seededRandom(seedText) {
 
 function round1(n) { return Math.round(n * 10) / 10; }
 
-// ── 1) 3초 브리핑 등급 ──────────────────────────────────────────────────────
+// ── 1) 1분 실전 브리핑 등급 ──────────────────────────────────────────────────
 const BRIEFING_GRADES = Object.freeze([
-  Object.freeze({ letter: "S", minPct: 90, label: "3초 오더 장인", color: "#4F46E5" }),
+  Object.freeze({ letter: "S", minPct: 90, label: "실전 오더 장인", color: "#4F46E5" }),
   Object.freeze({ letter: "A", minPct: 75, label: "팀이 믿는 브리퍼", color: "#2563EB" }),
   Object.freeze({ letter: "B", minPct: 60, label: "콜이 붙는 중", color: "#0891B2" }),
   Object.freeze({ letter: "C", minPct: 40, label: "핵심만 남기는 연습 중", color: "#D97706" }),
@@ -5018,7 +5064,7 @@ function buildShareCardSpec(formatKey, data) {
   ops.push({ type: "rect", x: 0, y: 0, w: W, h: H, r: 0, fill: CARD_COLORS.page });
   if (story) {
     ops.push({ type: "text", x: W / 2, y: 130, text: "나의 배그 개념 리포트", size: 52, weight: 800, color: CARD_COLORS.ink, align: "center" });
-    ops.push({ type: "text", x: W / 2, y: 184, text: "3초 브리핑 · 개념티어 · 배그 MBTI", size: 30, weight: 600, color: CARD_COLORS.mute, align: "center" });
+    ops.push({ type: "text", x: W / 2, y: 184, text: "1분 실전 브리핑 · 개념티어 · 배그 MBTI", size: 30, weight: 600, color: CARD_COLORS.mute, align: "center" });
   }
   ops.push({ type: "rect", x: cardX, y: cardY, w: cardW, h: cardH, r: 48, fill: CARD_COLORS.card, stroke: CARD_COLORS.line, lineWidth: 2 });
 
@@ -5050,12 +5096,12 @@ function buildShareCardSpec(formatKey, data) {
   y += story ? 70 : 44;
   ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 2, r: 0, fill: CARD_COLORS.line });
 
-  // 배그 MBTI + 3초 브리핑 등급 (2열)
+  // 배그 MBTI + 실전 브리핑 등급 (2열)
   y += story ? 86 : 70;
   const colW = (innerW - 40) / 2;
   const col2 = inner + colW + 40;
   ops.push({ type: "text", x: inner, y: y, text: "배그 MBTI", size: 28, weight: 600, color: CARD_COLORS.mute, align: "left" });
-  ops.push({ type: "text", x: col2, y: y, text: "3초 브리핑 등급", size: 28, weight: 600, color: CARD_COLORS.mute, align: "left" });
+  ops.push({ type: "text", x: col2, y: y, text: "실전 브리핑 등급", size: 28, weight: 600, color: CARD_COLORS.mute, align: "left" });
   y += story ? 110 : 96;
   ops.push({ type: "text", x: inner, y: y, text: code, size: story ? 104 : 92, weight: 900, color: CARD_COLORS.ink, align: "left", letterSpacing: 4 });
   ops.push({ type: "text", x: col2, y: y, text: grade.letter, size: story ? 104 : 92, weight: 900, color: grade.color || CARD_COLORS.accent, align: "left" });
@@ -5070,7 +5116,7 @@ function buildShareCardSpec(formatKey, data) {
   if (story) {
     // 9:16 은 정답률 막대 + 스트릭 + 한 줄 도전장을 더한다
     y += 110;
-    ops.push({ type: "text", x: inner, y: y, text: "3초 브리핑 정답률", size: 28, weight: 600, color: CARD_COLORS.mute, align: "left" });
+    ops.push({ type: "text", x: inner, y: y, text: "실전 브리핑 정답률", size: 28, weight: 600, color: CARD_COLORS.mute, align: "left" });
     y += 28;
     ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 28, r: 14, fill: CARD_COLORS.track });
     const pct = Math.max(0, Math.min(100, Number(grade.accuracyPct) || 0));
@@ -5080,7 +5126,7 @@ function buildShareCardSpec(formatKey, data) {
     ops.push({ type: "text", x: inner, y: y, text: "최고 연속 정답 " + best + "문항", size: 36, weight: 800, color: CARD_COLORS.ink, align: "left" });
     y += 120;
     ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 150, r: 28, fill: CARD_COLORS.accentSoft });
-    ops.push({ type: "text", x: inner + innerW / 2, y: y + 66, text: "너도 3초 안에 콜 할 수 있어?", size: 38, weight: 800, color: CARD_COLORS.accent, align: "center" });
+    ops.push({ type: "text", x: inner + innerW / 2, y: y + 66, text: "너도 1분 실전 콜 정리할 수 있어?", size: 38, weight: 800, color: CARD_COLORS.accent, align: "center" });
     ops.push({ type: "text", x: inner + innerW / 2, y: y + 114, text: "어디 → 상태 → 행동", size: 28, weight: 600, color: CARD_COLORS.sub, align: "center" });
   }
 
@@ -5174,7 +5220,7 @@ function shareCardText(data) {
     "[MRI 배그 개념 리포트]",
     "배그 개념티어 " + (d.tierLabel || "측정 전") + " (" + (Math.trunc(Number(d.conceptScore) || 0)) + "점 · 경쟁전 독립)",
     "배그 MBTI " + cleanCode(d.bgtiCode) + " " + (d.bgtiTitle || ""),
-    "3초 브리핑 등급 " + grade.letter + " " + grade.label,
+    "실전 브리핑 등급 " + grade.letter + " " + grade.label,
     "https://" + SHARE_WATERMARK,
   ].join("\n");
 }
@@ -5243,7 +5289,7 @@ const SCENE_LABELS = Object.freeze({
   killfeed: "킬로그 · 기절 수 역산",
   bearing: "나침반 방위각 콜",
   rotation: "그리드 핑 · 이동로",
-  comms: "콜 규율 · 3초 압축",
+  comms: "콜 규율 · 핵심 압축",
 });
 
 function calloutFromQuestion(q) {
@@ -5614,6 +5660,146 @@ function renderTacticalSceneSvg(q) {
   return parts.join("");
 }
 
+// ── 6) GmI 공식 시즌(9회~) 1~9티어 라이브 정규화 (/api/killrace/career?season=official) ──
+const GMI_OFFICIAL_TIERS = Object.freeze({
+  path: "/api/killrace/career?season=official",
+  boardUrl: "https://kill.mriacademy.gg/killnaegi-tiers.html",
+  timeoutMs: 8000,
+  maxBytes: 131072,
+  topMax: 6,
+  officialSinceEventId: 10,
+});
+
+// 수능형 1~9 상대 티어 컷라인 (killrace-auto.cjs · killnaegi-tiers.html 정본과 동일)
+const GMI_OFFICIAL_TIER_META = Object.freeze([
+  Object.freeze({ tier: 1, label: "챌린저", short: "챌린저", band: "상위 4%", cutoff: 0.04 }),
+  Object.freeze({ tier: 2, label: "그랜드마스터", short: "그마", band: "상위 11%", cutoff: 0.11 }),
+  Object.freeze({ tier: 3, label: "마스터", short: "마스터", band: "상위 23%", cutoff: 0.23 }),
+  Object.freeze({ tier: 4, label: "다이아", short: "다이아", band: "상위 40%", cutoff: 0.40 }),
+  Object.freeze({ tier: 5, label: "에메랄드", short: "에메랄드", band: "상위 60%", cutoff: 0.60 }),
+  Object.freeze({ tier: 6, label: "플래티넘", short: "플래티넘", band: "상위 77%", cutoff: 0.77 }),
+  Object.freeze({ tier: 7, label: "골드", short: "골드", band: "상위 89%", cutoff: 0.89 }),
+  Object.freeze({ tier: 8, label: "실버", short: "실버", band: "상위 96%", cutoff: 0.96 }),
+  Object.freeze({ tier: 9, label: "브론즈", short: "브론즈", band: "하위 4%", cutoff: 1.0 }),
+]);
+
+function round2Num(n) { return Math.round((Number(n) || 0) * 100) / 100; }
+
+function normalizeOfficialCareer(json) {
+  if (!json || typeof json !== "object" || Array.isArray(json) || !Array.isArray(json.players)) {
+    return { ok: false };
+  }
+  const events = Array.isArray(json.events)
+    ? json.events.map(function (n) { return Math.trunc(Number(n)); }).filter(function (n) { return Number.isFinite(n) && n > 0; })
+    : [];
+  const minGames = bombInt(json.minGames == null ? 10 : json.minGames, 1, 100);
+  const prepared = [];
+  for (let i = 0; i < json.players.length && i < 200; i++) {
+    const p = json.players[i];
+    if (!p || typeof p !== "object") continue;
+    const ign = bombText(p.ign, 24);
+    if (!ign) continue;
+    const games = bombInt(p.games, 0, 9999);
+    const kills = bombInt(p.kills, 0, 99999);
+    const damage = bombInt(p.damage, 0, 9999999);
+    const killsPerGame = Number.isFinite(Number(p.killsPerGame))
+      ? round2Num(Math.max(0, Number(p.killsPerGame)))
+      : (games > 0 ? round2Num(kills / games) : 0);
+    const damagePerGame = Number.isFinite(Number(p.damagePerGame))
+      ? Math.max(0, Math.round(Number(p.damagePerGame)))
+      : (games > 0 ? Math.round(damage / games) : 0);
+    const ptsPerGame = games > 0 ? round2Num((kills + damage / 100) / games) : 0;
+    const sample = p.sample === "ok" || games >= minGames ? "ok" : "low";
+    prepared.push({
+      idx: i,
+      ign: ign,
+      games: games,
+      kills: kills,
+      damage: damage,
+      killsPerGame: killsPerGame,
+      damagePerGame: damagePerGame,
+      ptsPerGame: ptsPerGame,
+      teamTopKills: bombInt(p.teamTopKills, 0, 9999),
+      sample: sample,
+    });
+  }
+  prepared.sort(function (a, b) {
+    return (b.ptsPerGame - a.ptsPerGame)
+      || (b.damagePerGame - a.damagePerGame)
+      || (b.killsPerGame - a.killsPerGame)
+      || a.ign.localeCompare(b.ign)
+      || (a.idx - b.idx);
+  });
+  const N = prepared.length;
+  const counts = GMI_OFFICIAL_TIER_META.map(function (m) {
+    return { tier: m.tier, label: m.label, short: m.short, band: m.band, count: 0 };
+  });
+  const ranked = prepared.map(function (item, i) {
+    let rankIdx = i;
+    while (
+      rankIdx > 0 &&
+      prepared[rankIdx - 1].ptsPerGame === item.ptsPerGame &&
+      prepared[rankIdx - 1].damagePerGame === item.damagePerGame &&
+      prepared[rankIdx - 1].killsPerGame === item.killsPerGame
+    ) {
+      rankIdx--;
+    }
+    const pct = N <= 1 ? 0 : rankIdx / (N - 1);
+    let meta = GMI_OFFICIAL_TIER_META[GMI_OFFICIAL_TIER_META.length - 1];
+    for (let t = 0; t < GMI_OFFICIAL_TIER_META.length; t++) {
+      if (pct <= GMI_OFFICIAL_TIER_META[t].cutoff + 1e-9) {
+        meta = GMI_OFFICIAL_TIER_META[t];
+        break;
+      }
+    }
+    counts[meta.tier - 1].count += 1;
+    return {
+      rank: rankIdx + 1,
+      ign: item.ign,
+      games: item.games,
+      kills: item.kills,
+      damage: item.damage,
+      killsPerGame: item.killsPerGame,
+      damagePerGame: item.damagePerGame,
+      ptsPerGame: item.ptsPerGame,
+      teamTopKills: item.teamTopKills,
+      sample: item.sample,
+      relativeTier: meta.tier,
+      tierLabel: meta.label,
+      tierShort: meta.short,
+      tierBand: meta.band,
+      percentile: Math.round(pct * 1000) / 10,
+    };
+  });
+  const qualifiedCount = ranked.filter(function (p) { return p.sample === "ok"; }).length;
+  return {
+    ok: true,
+    season: bombText(json.season || "official", 16) || "official",
+    officialSinceEventId: bombInt(json.officialSinceEventId == null ? 10 : json.officialSinceEventId, 1, 999),
+    events: events,
+    eventCount: events.length,
+    minGames: minGames,
+    totalPlayers: ranked.length,
+    qualifiedCount: qualifiedCount,
+    placementCount: ranked.length - qualifiedCount,
+    tierCounts: counts,
+    players: ranked,
+    topPlayers: ranked.slice(0, GMI_OFFICIAL_TIERS.topMax),
+    updatedAt: typeof json.updatedAt === "string" ? json.updatedAt.slice(0, 32) : "",
+  };
+}
+
+function officialCareerSummary(state) {
+  if (!state || !state.ok) {
+    return "지금은 공식 시즌 데이터를 불러올 수 없어요. 아래 버튼에서 전체 분배표를 바로 볼 수 있어요";
+  }
+  if (!state.totalPlayers) {
+    return "공식 시즌(9회~) 기록을 집계 중이에요. 분배표에서 최신 현황을 확인해 보세요";
+  }
+  return "공식 시즌 참여 " + state.totalPlayers + "명 (정규 " + state.minGames + "판+ " + state.qualifiedCount
+    + "명 · 배치 중 " + state.placementCount + "명) · 킬·딜 기준 1~9 상대 티어";
+}
+
 const VISUALS = {
   escapeXml: escapeXml,
   seededRandom: seededRandom,
@@ -5640,6 +5826,10 @@ const VISUALS = {
   bombText: bombText,
   normalizeBombLive: normalizeBombLive,
   bombLiveHeadline: bombLiveHeadline,
+  GMI_OFFICIAL_TIERS: GMI_OFFICIAL_TIERS,
+  GMI_OFFICIAL_TIER_META: GMI_OFFICIAL_TIER_META,
+  normalizeOfficialCareer: normalizeOfficialCareer,
+  officialCareerSummary: officialCareerSummary,
 };
 
 if (typeof module === "object" && module.exports) module.exports = VISUALS;
@@ -5652,7 +5842,7 @@ else root.MRI_PUBG_VISUALS = VISUALS;
 // MRI 배그코치 /pubg-app Phase 4 정본 — 실전 30초 복기 · 약점 진단 · 데일리 3분 루틴 리텐션 (Item #61 · 2026-12-03)
 //   서버/테스트는 require 로, 브라우저는 pubg-app.html 인라인 사본(window.MRI_PUBG_RETENTION)으로 같은 코드를 쓴다.
 //   이 파일을 고치면 node scripts/sync-pubg-app-bank.cjs 로 HTML 사본을 갱신한다(테스트가 일치 여부를 검사).
-//   · 30초 복기: 맵(4) · 사망 원인(5) · 킬/딜/등수 → 점수 · 핵심 3줄 요약 · 추천 3초 브리핑 3문항 · 공유카드 명세
+//   · 30초 복기: 맵(4) · 사망 원인(5) · 킬/딜/등수 → 점수 · 핵심 3줄 요약 · 추천 1분 실전 브리핑 3문항 · 공유카드 명세
 //   · 최근 10판 실력 추이: 순수 SVG 스파크라인(외부 라이브러리 0개 · 숫자만 그리고 글자는 XML 이스케이프)
 //   · 리텐션: 연속 출석 스트릭 · 6종 실력 배지 · 주간 목표 · 데일리 3분 루틴 — 상태는 순수 함수로만 바꾼다
 //   안전선: 사용자가 쓴 글은 길이 제한 · 제어문자 제거 · 꺾쇠 전각 치환 후에만 저장 · 정규식은 고정 길이(ReDoS 없음)
@@ -5702,7 +5892,7 @@ const REVIEW_MAPS = Object.freeze([
 ]);
 const REVIEW_MAP_KEYS = Object.freeze(REVIEW_MAPS.map(function (m) { return m.key; }));
 
-// 사망 원인 5종 → 3초 브리핑 문항 카테고리(pubg-app-bank.js CATEGORY_LABELS 키)와 연결
+// 사망 원인 5종 → 1분 실전 브리핑 문항 카테고리(pubg-app-bank.js CATEGORY_LABELS 키)와 연결
 const DEATH_CAUSES = Object.freeze([
   Object.freeze({
     key: "position", label: "포지션", icon: "📍",
@@ -6141,7 +6331,7 @@ function dailyRoutine(state, nowTs) {
   const s = state && state.days ? state : normalizeRetention(state);
   const row = s.days[dayKey(nowTs)] || {};
   const tasks = [
-    { key: "briefing", label: "3초 브리핑 5문항", minutes: "1분", have: Math.min(5, row.briefing_q || 0), goal: 5, tab: "briefing" },
+    { key: "briefing", label: "1분 실전 브리핑 5문항", minutes: "1분", have: Math.min(5, row.briefing_q || 0), goal: 5, tab: "briefing" },
     { key: "review", label: "실전 30초 복기 1판", minutes: "30초", have: Math.min(1, row.review || 0), goal: 1, tab: "review" },
     { key: "growth", label: "교과서 1장 또는 깐부 매너 1회", minutes: "1분 30초", have: Math.min(1, (row.ebook || 0) + (row.manner || 0)), goal: 1, tab: "review" },
   ];
@@ -6181,7 +6371,7 @@ const BADGES = Object.freeze([
   Object.freeze({ key: "zero", icon: "💯", label: "오답 제로 클리어", desc: "5문항 만점 세트 3번 또는 오답노트 비우기", goal: 3 }),
   Object.freeze({ key: "manner", icon: "🤝", label: "깐부 매너", desc: "깐부 프로필 · 매너 태그 · 응원 댓글 같은 매너 활동 5회", goal: 5 }),
   Object.freeze({ key: "review7", icon: "📝", label: "30초 복기 7일", desc: "서로 다른 7일에 실전 복기 남기기", goal: 7 }),
-  Object.freeze({ key: "brief100", icon: "⚡", label: "브리핑 100문항", desc: "3초 브리핑 누적 100문항 풀기", goal: 100 }),
+  Object.freeze({ key: "brief100", icon: "⚡", label: "브리핑 100문항", desc: "1분 실전 브리핑 누적 100문항 풀기", goal: 100 }),
 ]);
 
 // ext: { totalSolved, serverStats(/api/pubg-app/stats 응답의 mine) } — 서버 통계가 있으면 더 큰 쪽을 쓴다
@@ -6438,7 +6628,7 @@ function aimBandLabel(damage) {
   return (AIM_BANDS.find(function (b) { return d <= b.max; }) || AIM_BANDS[AIM_BANDS.length - 1]).label;
 }
 
-// 사망 상황 → 진단 문장 · 루틴 초점 · 3초 브리핑 카테고리(pubg-app-bank.js CATEGORY_LABELS 키)
+// 사망 상황 → 진단 문장 · 루틴 초점 · 1분 실전 브리핑 카테고리(pubg-app-bank.js CATEGORY_LABELS 키)
 const DEATH_PROFILES = Object.freeze({
   angle: Object.freeze({
     baseLeak: 120,
@@ -6464,7 +6654,7 @@ const DEATH_PROFILES = Object.freeze({
   comms: Object.freeze({
     baseLeak: 100,
     line: function (aim, leak) { return "개인 딜은 " + aim + "급인데 브리핑이 꼬여 팀 교전마다 예상 -" + leak + "딜 새는 타입"; },
-    focus: "어디 → 상태 → 행동 순서로 3초 안에 끝내는 콜",
+    focus: "어디 → 상태 → 행동 순서로 핵심만 끊어 말하는 실전 콜",
     weakLabel: "팀 브리핑 꼬임",
     categories: Object.freeze(["comms", "killfeed", "knock"]),
   }),
@@ -6545,7 +6735,7 @@ function diagnose(answers) {
   };
 }
 
-// 3초 마법 체험 1문제 — 주력 맵 × 약점 카테고리 → 카테고리만 → 맵만 → 첫 문항 순으로 고른다(결정적)
+// 1분 실전 브리핑 체험 1문제 — 주력 맵 × 약점 카테고리 → 카테고리만 → 맵만 → 첫 문항 순으로 고른다(결정적)
 function pickMagicQuestion(questions, diag) {
   const list = Array.isArray(questions) ? questions.filter(function (q) { return q && Array.isArray(q.choices); }) : [];
   if (!list.length) return null;
@@ -6762,7 +6952,7 @@ function yearlyDiscountPct() {
 }
 
 const PRO_BENEFITS = freezeList([
-  { key: "briefing", title: "무제한 4맵 3초 브리핑", sub: "에란겔 · 미라마 · 태이고 · 론도 전 문항" },
+  { key: "briefing", title: "무제한 4맵 1분 실전 브리핑", sub: "에란겔 · 미라마 · 태이고 · 론도 전 문항" },
   { key: "wrongloop", title: "약점 오답 자동 반복", sub: "틀린 유형만 다음 날 다시 출제" },
   { key: "review10", title: "10판 복기 정밀 리포트", sub: "사망 원인 · 딜 흐름을 10판 단위로" },
   { key: "kkanbu", title: "광고 없는 깐부매칭 우선 노출", sub: "내 카드가 목록 위쪽에 먼저 떠요" },
@@ -6791,7 +6981,7 @@ const FUNNEL_EVENTS = Object.freeze([
 const FUNNEL_LABELS = Object.freeze({
   onboarding_start: "온보딩 시작",
   onboarding_complete: "온보딩 완료",
-  magic_trial_complete: "3초 체험 완료",
+  magic_trial_complete: "실전 브리핑 체험 완료",
   paywall_view: "페이월 노출",
   plan_select: "플랜 선택",
   earlybird_submit: "사전예약 접수",
@@ -7248,7 +7438,8 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   const RET = window.MRI_PUBG_RETENTION;
   const BRIEFING_QUESTIONS = BANK.BRIEFING_QUESTIONS;
 
-  // ── 탭 1: 3초 브리핑 상태 및 로직 ───────────────────────────────────────
+  // ── 탭 1: 1분 실전 브리핑 상태 및 로직 ───────────────────────────────────
+  const BRIEFING_TIMER_MS = 60000;
   let quizMode = "daily";
   let quizMap = loadJson(STORAGE_KEYS.quizMap, "all");
   if (!BANK.MAP_FILTERS.some((m) => m.key === quizMap)) quizMap = "all";
@@ -7258,7 +7449,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   let qAnswered = false;
   let qOrder = [];
   let timerHandle = null;
-  let timerRemainingMs = 3000;
+  let timerRemainingMs = BRIEFING_TIMER_MS;
   let qStartedAt = 0;
   let serverStats = null;
 
@@ -7330,7 +7521,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     if (resetBtn) resetBtn.hidden = !stage3dActive;
     if (modePill) {
       if (stage3dActive) modePill.textContent = stageHasVideo ? "3D 전술 해설 · 영상+드래그 회전" : "3D 전술 해설 · 드래그로 회전";
-      else modePill.textContent = stageHasVideo ? "실전 영상 · 무음 루프" : "실전 화면 · 3초 브리핑";
+      else modePill.textContent = stageHasVideo ? "실전 영상 · 무음 루프" : "실전 화면 · 1분 실전 브리핑";
     }
     if (elevPill) elevPill.hidden = !stage3dActive || !elevPill.textContent;
     if (t3dLayer) t3dLayer.setAttribute("aria-hidden", stage3dActive ? "false" : "true");
@@ -7800,7 +7991,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     saveJson(STORAGE_KEYS.sfx, sfxEnabled);
     syncSfxButtons();
     if (sfxEnabled) playSfx("toggle");
-    showToast(sfxEnabled ? "3초 브리핑 효과음을 켰어요" : "효과음을 껐어요");
+    showToast(sfxEnabled ? "실전 브리핑 효과음을 켰어요" : "효과음을 껐어요");
   }
   document.getElementById("sfx-toggle-btn").addEventListener("click", toggleSfx);
   document.getElementById("top-sfx-btn").addEventListener("click", toggleSfx);
@@ -7969,7 +8160,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   let timerStartPerf = 0;
 
   function applyTimerVisual(remainingMs) {
-    const st = BANK.computeCountdownState(remainingMs, 3000);
+    const st = BANK.computeCountdownState(remainingMs, BRIEFING_TIMER_MS);
     const bar = document.getElementById("timer-bar");
     const readout = document.getElementById("timer-readout");
     const trackWrap = document.getElementById("timer-track-wrap");
@@ -7987,17 +8178,17 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     if (timerRaf) { cancelAnimationFrame(timerRaf); timerRaf = null; }
   }
 
-  function startThreeSecTimer() {
+  function startBriefingTimer() {
     if (qAnswered || !quizList.length) return;
     ensureAudioCtx();
     stopTimer();
-    timerRemainingMs = 3000;
+    timerRemainingMs = BRIEFING_TIMER_MS;
     timerStartPerf = typeof performance !== "undefined" ? performance.now() : Date.now();
-    document.getElementById("timer-status").textContent = "3초 실전 카운트다운 진행 중";
-    applyTimerVisual(3000);
+    document.getElementById("timer-status").textContent = "1분 실전 브리핑 진행 중 · 상황 파악 후 핵심 콜을 고르세요";
+    applyTimerVisual(BRIEFING_TIMER_MS);
     const tick = () => {
       const now = typeof performance !== "undefined" ? performance.now() : Date.now();
-      timerRemainingMs = Math.max(0, 3000 - (now - timerStartPerf));
+      timerRemainingMs = Math.max(0, BRIEFING_TIMER_MS - (now - timerStartPerf));
       const st = applyTimerVisual(timerRemainingMs);
       if (st.phase === "expired") {
         stopTimer();
@@ -8034,8 +8225,8 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     document.getElementById("q-bad-quote").textContent = q.badQuote;
     document.getElementById("q-prompt").textContent = q.prompt;
     document.getElementById("q-explain").classList.remove("show");
-    applyTimerVisual(3000);
-    document.getElementById("timer-status").textContent = "3.0초 타이머 시작 또는 바로 선택해 채점하세요";
+    applyTimerVisual(BRIEFING_TIMER_MS);
+    document.getElementById("timer-status").textContent = "60.0초 실전 호흡 타이머 시작 또는 바로 선택해 채점하세요";
 
     const holder = document.getElementById("q-choices");
     holder.innerHTML = "";
@@ -8091,10 +8282,10 @@ else root.MRI_PUBG_GROWTH = GROWTH;
 
     const comboMeta = BANK.comboBadgeMeta(streakState.current);
     let head;
-    if (displayIdx === -1) head = "⏰ 3.0초 초과 — 오답노트에 담았어요";
+    if (displayIdx === -1) head = "⏰ 1분 초과 — 오답노트에 담았어요";
     else if (isOk && wasInNote) head = "✅ 정답 — 오답노트에서 지웠어요";
     else if (isOk && comboMeta.active) head = `✅ 정답 · ${comboMeta.label}`;
-    else if (isOk) head = "✅ 정답, 서바이버 기준 3초 브리핑";
+    else if (isOk) head = "✅ 정답, 실전 기준 브리핑 완료";
     else head = "❌ 오답노트에 담았어요. 정답 콜 한 번 보고 가요";
     document.getElementById("q-result-head").textContent = head;
     document.getElementById("q-explain-body").textContent = q.explain;
@@ -8133,7 +8324,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   document.getElementById("mode-daily-btn").addEventListener("click", () => setQuizMode("daily"));
   document.getElementById("mode-all-btn").addEventListener("click", () => setQuizMode("all"));
   document.getElementById("mode-retry-btn").addEventListener("click", () => setQuizMode("retry"));
-  document.getElementById("timer-start-btn").addEventListener("click", startThreeSecTimer);
+  document.getElementById("timer-start-btn").addEventListener("click", startBriefingTimer);
   document.getElementById("q-next-btn").addEventListener("click", () => {
     if (qIdx < quizList.length - 1) {
       qIdx++;
@@ -8189,7 +8380,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
         : quizMode === "retry"
           ? (wc === 0 ? "오답노트를 전부 비웠어요. 다른 맵 탭에서 새 문항에 도전해 보세요." : `아직 ${wc}문항이 남았어요. 정답 콜의 [어디 → 상태 → 행동] 순서를 다시 봐요.`)
           : qCorrectCount >= Math.ceil(quizList.length * 0.8)
-            ? "3초 콜 감 좋은데요? 이제 탭 2에서 개념티어랑 배그 MBTI도 재 봐요."
+            ? "실전 콜 감 좋은데요? 이제 탭 2에서 개념티어랑 배그 MBTI도 재 봐요."
             : "틀린 문항은 오답노트에 모였어요. [어디 → 상태 → 행동] 순서만 익히면 다음 세트에서 정답률이 올라갑니다.";
   });
   document.getElementById("quiz-retry-btn").addEventListener("click", () => setQuizMode(quizMode));
@@ -8202,7 +8393,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     { level: 2, label: "개념 실버", short: "실버", minScore: 25, tagline: "층수랑 연막은 아는데 급하면 까먹는 단계" },
     { level: 3, label: "개념 골드", short: "골드", minScore: 42, tagline: "콜이 팀원 귀에 꽂히기 시작한 스쿼드 허리" },
     { level: 4, label: "개념 플래티넘", short: "플래", minScore: 58, tagline: "같은 각 재피킹을 참을 줄 아는 실전파" },
-    { level: 5, label: "개념 크리스탈", short: "크리스탈", minScore: 72, tagline: "교전 터져도 3초 안에 연막 콜이 나오는 손" },
+    { level: 5, label: "개념 크리스탈", short: "크리스탈", minScore: 72, tagline: "교전 터져도 연막·위치 콜이 바로 나오는 손" },
     { level: 6, label: "개념 다이아", short: "다이아", minScore: 86, tagline: "아닌 각은 바로 버리고 점서클을 읽는 오더감" },
     { level: 7, label: "개념 서바이버", short: "서바", minScore: 95, tagline: "킬로그로 남은 적 세면서 노힐로 끝내는 괴물" },
   ];
@@ -8336,7 +8527,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
         `🏅 배그 개념티어: ${tier.label} (${conceptScore}점 · 경쟁전 독립)`,
         `🧠 배그 MBTI: ${code} — ${profile.title}`,
         `🤝 추천 깐부: ${profile.bestPair} (${pairProfile.title})`,
-        "👉 3초 브리핑 & 배그 MBTI 측정: https://mriacademy.gg/pubg-app",
+        "👉 1분 실전 브리핑 & 배그 MBTI 측정: https://mriacademy.gg/pubg-app",
       ].join("\n"),
     };
   }
@@ -8544,10 +8735,10 @@ else root.MRI_PUBG_GROWTH = GROWTH;
 
   // ── 탭 3: 프라이버시 깐부 매칭 (Phase 6: 스쿼드 4인 중심 · 빈 포지션 · BG-TI 케미 · 한 줄 구인 복사) ──
   const KKANBU_LIST = [
-    { id: "kk-01", handle: "익명 #포탑장인_4K", tierLevel: 6, tierLabel: "개념 다이아", bgti: "FSIR", style: "포탑·연막 서폿", time: "평일 밤 21~01시", mic: true, partyMode: "squad", squadFill: "2/4", needRoles: ["igl", "entry"], tags: ["brief3s", "mic_required", "backup_smoke"], status: "online", intro: "오더 주시면 뒤에서 DMR 백업이랑 연막길 3단으로 깔아드려요. 3초 콜 지향합니다.", voice: "🎧 깐부-#A8F2 (4인 스쿼드 임시방)", ign: "Steam · Kkanbu_Turret04" },
+    { id: "kk-01", handle: "익명 #포탑장인_4K", tierLevel: 6, tierLabel: "개념 다이아", bgti: "FSIR", style: "포탑·연막 서폿", time: "평일 밤 21~01시", mic: true, partyMode: "squad", squadFill: "2/4", needRoles: ["igl", "entry"], tags: ["brief3s", "mic_required", "backup_smoke"], status: "online", intro: "오더 주시면 뒤에서 DMR 백업이랑 연막길 3단으로 깔아드려요. 실전 콜 지향합니다.", voice: "🎧 깐부-#A8F2 (4인 스쿼드 임시방)", ign: "Steam · Kkanbu_Turret04" },
     { id: "kk-02", handle: "익명 #능선오더_9R", tierLevel: 5, tierLabel: "개념 크리스탈", bgti: "CABR", style: "메인 오더·1선", time: "매일 밤 22~02시", mic: true, partyMode: "squad", squadFill: "2/4", needRoles: ["turret", "support"], tags: ["order_pref", "brief3s", "mental_clean"], status: "online", intro: "차량 보존하면서 점서클 먼저 먹는 운영 좋아합니다. 화 안 내고 깔끔하게 브리핑해요.", voice: "🎧 깐부-#C41B (4인 스쿼드 임시방)", ign: "Steam · Ridge_Order99" },
     { id: "kk-03", handle: "익명 #노힐수류탄_2M", tierLevel: 7, tierLabel: "개념 서바이버", bgti: "CAIR", style: "1선 엔트리·투척", time: "주말 오후·밤", mic: true, partyMode: "duo", squadFill: "1/2", needRoles: ["igl"], tags: ["brief3s", "mic_required"], status: "afk_smoke", intro: "잠깐 담배 타임 중(🚬 자리비움) — 10분 뒤 복귀! 복귀 후 경쟁전 듀오 바로 돌려요.", voice: "🎧 깐부-#S709 (2인 전용 임시방)", ign: "Steam · Nade_Entry07" },
-    { id: "kk-04", handle: "익명 #차량보존_7P", tierLevel: 4, tierLabel: "개념 플래티넘", bgti: "FSBR", style: "서클 선점 오더", time: "평일 저녁 20~23시", mic: true, partyMode: "squad", squadFill: "3/4", needRoles: ["entry"], tags: ["order_pref", "mental_clean"], status: "online", intro: "킬 욕심보다 치킨 운영 위주! 3초 브리핑 연습하면서 같이 티어 올릴 깐부 구해요.", voice: "🎧 깐부-#P310 (4인 스쿼드 임시방)", ign: "Steam · Circle_Safe7" },
+    { id: "kk-04", handle: "익명 #차량보존_7P", tierLevel: 4, tierLabel: "개념 플래티넘", bgti: "FSBR", style: "서클 선점 오더", time: "평일 저녁 20~23시", mic: true, partyMode: "squad", squadFill: "3/4", needRoles: ["entry"], tags: ["order_pref", "mental_clean"], status: "online", intro: "킬 욕심보다 치킨 운영 위주! 1분 실전 브리핑 연습하면서 같이 티어 올릴 깐부 구해요.", voice: "🎧 깐부-#P310 (4인 스쿼드 임시방)", ign: "Steam · Circle_Safe7" },
     { id: "kk-05", handle: "익명 #베릴트럭_5K", tierLevel: 5, tierLabel: "개념 크리스탈", bgti: "CABK", style: "교전 주도·여포", time: "심야 23~03시", mic: true, partyMode: "duo", squadFill: "1/2", needRoles: ["turret"], tags: ["mic_required"], status: "in_game", intro: "총소리 나면 같이 붙어서 시원하게 교전할 깐부! 합 맞춘 트럭 판 선호해요.", voice: "🎧 깐부-#K902 (2인 전용 임시방)", ign: "Steam · Beryl_Truck5" },
     { id: "kk-06", handle: "익명 #연막타이밍_3S", tierLevel: 3, tierLabel: "개념 골드", bgti: "CSIR", style: "백업·브리핑 집중", time: "평일 밤 21~24시", mic: false, partyMode: "duo", squadFill: "1/2", needRoles: ["igl", "entry"], tags: ["backup_smoke", "mental_clean"], status: "online", intro: "지금은 듣코(핑+채팅) 위주지만 연막·포탑 백업 성실하게 맞춰요.", voice: "🎧 깐부-#G215 (2인 전용 임시방)", ign: "Steam · Smoke_Sync3" },
     { id: "kk-07", handle: "익명 #정석진입_1F", tierLevel: 4, tierLabel: "개념 플래티넘", bgti: "FAIR", style: "1선 진입·오더 수행", time: "평일 밤 22~01시", mic: true, partyMode: "squad", squadFill: "2/4", needRoles: ["igl", "turret"], tags: ["brief3s", "mental_clean"], status: "online", intro: "오더 콜 들으면 바로 1선 들어가요. 방위 숫자로 말해 주시면 제일 편합니다.", voice: "🎧 깐부-#F118 (4인 스쿼드 임시방)", ign: "Steam · Entry_Fair1" },
@@ -8943,9 +9134,9 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     if (tags.includes("재피킹주의")) return `${map} ${phase} 교전, 상대 총 확인도 안 하고 같은 각 재피킹하면 그대로 헤드 맞아요. 연막 깔고 각부터 바꿔 봐요.`;
     if (tags.includes("서클운영")) return "유리한 서클에선 내려가서 킬 먹는 것보다 쟤네 연막이랑 힐템 빼먹는 게 이겨요. 고지대는 끝까지 쥐고 있어요.";
     if (tags.includes("연막·투척")) return "연막은 던지고 2~3초 꽉 찼을 때 뛰어요. 기절 띄웠으면 노힐로 수류탄 거리까지 붙는 것도 같이 생각해 봐요.";
-    if (tags.includes("콜·소통")) return "어디 → 몇 명, 피 얼마 → 내가 뭐 할지. 한숨 빼고 3초 안에 끊어 말하면 포탑이 훨씬 빨리 붙어요.";
+    if (tags.includes("콜·소통")) return "어디 → 몇 명, 피 얼마 → 내가 뭐 할지. 한숨 빼고 핵심만 끊어 말하면 포탑이 훨씬 빨리 붙어요.";
     if (tags.includes("차량보존")) return "후반 차는 움직이는 벽이에요. 능선 뒤에 바퀴 가리게 바짝 붙여 세우면 다음 서클까지 타고 가요.";
-    return `${map} ${phase} 복기 저장 완료. 다음 판은 싸우기 전 3초 콜이랑 연막 먼저 던지기, 이 두 개만 신경 써 봐요.`;
+    return `${map} ${phase} 복기 저장 완료. 다음 판은 싸우기 전 실전 콜이랑 연막 먼저 던지기, 이 두 개만 신경 써 봐요.`;
   }
 
   function visLabel(vis) {
@@ -10000,7 +10191,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
 
   // ── 탭 전환 & 모달 관리 ─────────────────────────────────────────────────
   const TAB_META = {
-    briefing: { title: "3초 브리핑", panel: "panel-briefing" },
+    briefing: { title: "1분 브리핑", panel: "panel-briefing" },
     tier: { title: "개념티어·MBTI", panel: "panel-tier" },
     kkanbu: { title: "깐부 매칭", panel: "panel-kkanbu" },
     review: { title: "복기·교과서", panel: "panel-review" },
@@ -10221,13 +10412,13 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     }
   });
 
-  // ── Item #61 Phase 6: Cal AI식 7단계 성장 진단 온보딩 · 4주 성장 곡선 · 3초 체험 · Pro 소프트 페이월 · 전환 퍼널 ──
+  // ── Item #61 Phase 6: Cal AI식 7단계 성장 진단 온보딩 · 4주 성장 곡선 · 1분 실전 브리핑 체험 · Pro 소프트 페이월 · 전환 퍼널 ──
   //   정본 로직 = /pubg-app-growth.js (서버 테스트와 같은 코드). 응답은 고정 선택지 키만 이 기기에 저장한다.
   //   페이월은 언제든 닫을 수 있고 기본 기능은 그대로 무료다. 결제 연동 전이라 Pro 선택은 얼리버드 사전예약으로만 받는다.
   const GROWTH = window.MRI_PUBG_GROWTH;
   const GROWTH_KEYS = { state: "mri_pubg_app_growth_v1", funnel: "mri_pubg_app_funnel_v1", earlybird: "mri_pubg_app_earlybird_v1" };
   const OB_ANALYZE_MS = 2200;
-  const OB_MAGIC_MS = 3000;
+  const OB_MAGIC_MS = 60000;
   const OB_AUTO_NEXT_MS = 180;
   const escG = GROWTH.escapeXml;
 
@@ -10449,7 +10640,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
       </article>
       <p class="sub-text" style="margin-top:10px;">오늘 루틴 초점은 ${escG(d.focus)}예요</p>`;
     obFoot.innerHTML = `
-      <button type="button" class="btn-indigo" id="ob-magic-btn" style="line-height:1.35; padding:8px 14px;">지금 바로 내 약점 맵 3초 브리핑 1문제 체험하기</button>
+      <button type="button" class="btn-indigo" id="ob-magic-btn" style="line-height:1.35; padding:8px 14px;">지금 바로 내 약점 맵 1분 실전 브리핑 1문제 체험하기</button>
       <div style="display:flex; justify-content:center; gap:4px;">
         <button type="button" class="ob-link" id="ob-restart">다시 진단하기</button>
         <button type="button" class="ob-link" id="ob-to-app">앱 둘러보기</button>
@@ -10515,7 +10706,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     const q = ob.magicQ;
     obBody.innerHTML = `
       <span class="eyebrow">${escG(q.mapTag)}</span>
-      <h2 class="ob-step-title" id="ob-title" style="font-size:21px;">3초 안에 콜 하나 골라 보세요</h2>
+      <h2 class="ob-step-title" id="ob-title" style="font-size:21px;">1분 안에 상황 보고 콜 하나 골라 보세요</h2>
       ${q.sceneImg ? `<div class="ob-magic-scene"><img src="${escG(q.sceneImg)}" alt="${escG(q.sceneAlt || q.mapTag)}" loading="eager" decoding="async"></div>` : ""}
       <div class="ob-timer" id="ob-timer" aria-hidden="true"><span id="ob-timer-bar"></span></div>
       <p class="ob-q-prompt">${escG(q.prompt)}</p>
@@ -10549,7 +10740,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
       else if (i === idx) b.classList.add("bad");
     });
     const head = ok
-      ? (sec <= 3 ? `정답 · ${sec.toFixed(1)}초 안에 콜 완성` : `정답 · ${sec.toFixed(1)}초 걸렸어요`)
+      ? (sec <= 60 ? `정답 · ${sec.toFixed(1)}초 만에 실전 콜 완성` : `정답 · ${sec.toFixed(1)}초 걸렸어요`)
       : `아쉬워요 · 정답은 ${q.correctIndex + 1}번 콜`;
     document.getElementById("ob-feedback").innerHTML = `<div class="ob-feedback">
       <strong>${escG(head)}</strong>
@@ -10701,7 +10892,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     document.getElementById("quiz-card").style.display = "";
     document.getElementById("quiz-summary").style.display = "none";
     document.getElementById("quiz-card").scrollIntoView({ block: "start" });
-    showToast(`‘${entry.term}’ 관련 3초 퀴즈 ${ids.length}문항을 준비했어요`);
+    showToast(`‘${entry.term}’ 관련 실전 브리핑 ${ids.length}문항을 준비했어요`);
   }
 
   function dictItem(entry) {
@@ -10750,13 +10941,13 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     meaning.textContent = entry.meaning;
     const call = document.createElement("p");
     call.className = "dict-call";
-    call.textContent = `3초 콜 · “${entry.call}”`;
+    call.textContent = `실전 콜 · “${entry.call}”`;
     const actions = document.createElement("div");
     actions.className = "dict-actions";
     const practice = document.createElement("button");
     practice.type = "button";
     practice.className = "dict-practice";
-    practice.textContent = "바로 3초 퀴즈로 연습하기 ›";
+    practice.textContent = "바로 실전 퀴즈로 연습하기 ›";
     practice.addEventListener("click", () => practiceCallout(entry));
     actions.appendChild(practice);
     el.append(top, tags, meaning, call, actions);
@@ -10914,6 +11105,96 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     if (bomb.active && document.visibilityState === "visible") pollBombLive();
   });
   window.addEventListener("online", () => { if (bomb.active) pollBombLive(); });
+
+  // ── GmI 공식 시즌(9회~) 1~9티어 라이브 현황 (/api/killrace/career?season=official) ──
+  //   공개 읽기 전용 엔드포인트를 불러 VIS.normalizeOfficialCareer 로 정규화 후 textContent 로만 렌더한다(XSS 방어 · 에러 로그 0).
+  const gmiTiers = { inflight: false, last: null };
+
+  function renderGmiOfficialTiers(state, failed) {
+    const statusEl = document.getElementById("gmi-tier-status");
+    const summaryEl = document.getElementById("gmi-tier-summary");
+    const distEl = document.getElementById("gmi-tier-dist");
+    const listEl = document.getElementById("gmi-tier-list");
+    if (!statusEl || !summaryEl || !distEl || !listEl) return;
+    if (!state || !state.ok) {
+      statusEl.textContent = navigator.onLine === false ? "오프라인" : "분배표 바로보기";
+      summaryEl.textContent = VIS.officialCareerSummary(null);
+      distEl.textContent = "";
+      listEl.textContent = "";
+      return;
+    }
+    statusEl.textContent = failed
+      ? `오프라인 · ${state.totalPlayers}명`
+      : `공식 ${state.totalPlayers}명 · ${state.eventCount || 1}회차`;
+    summaryEl.textContent = VIS.officialCareerSummary(state);
+
+    distEl.textContent = "";
+    state.tierCounts.forEach((tc) => {
+      if (!tc.count) return;
+      const chip = document.createElement("span");
+      chip.className = "gmi-tier-chip" + (tc.tier <= 3 ? " top" : "");
+      const label = document.createElement("span");
+      label.textContent = `${tc.tier}T ${tc.short}`;
+      const num = document.createElement("strong");
+      num.textContent = `${tc.count}명`;
+      chip.append(label, num);
+      distEl.appendChild(chip);
+    });
+
+    listEl.textContent = "";
+    if (!state.topPlayers.length) {
+      const empty = document.createElement("div");
+      empty.className = "dict-empty";
+      empty.textContent = "공식 시즌 기록이 쌓이면 1~9티어 상위 현황이 표시돼요";
+      listEl.appendChild(empty);
+      return;
+    }
+    state.topPlayers.forEach((p) => {
+      const row = document.createElement("div");
+      row.className = "gmi-tier-row";
+      const rk = document.createElement("span");
+      rk.className = "rk";
+      rk.textContent = String(p.rank);
+      const tb = document.createElement("span");
+      tb.className = `tb t${p.relativeTier}`;
+      tb.textContent = `${p.relativeTier}T ${p.tierShort}`;
+      const nm = document.createElement("span");
+      nm.className = "nm";
+      nm.textContent = p.ign;
+      const st = document.createElement("span");
+      st.className = "st";
+      st.textContent = `${p.killsPerGame.toFixed(1)}K/G · ${p.damagePerGame}딜 · ${p.games}판`;
+      row.append(rk, tb, nm, st);
+      listEl.appendChild(row);
+    });
+  }
+
+  async function loadGmiOfficialTiers() {
+    if (gmiTiers.inflight) return;
+    if (navigator.onLine === false) { renderGmiOfficialTiers(gmiTiers.last, true); return; }
+    gmiTiers.inflight = true;
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const killer = setTimeout(() => { if (ctrl) ctrl.abort(); }, VIS.GMI_OFFICIAL_TIERS.timeoutMs);
+    try {
+      const res = await fetch(API_BASE + VIS.GMI_OFFICIAL_TIERS.path, {
+        method: "GET", mode: "cors", credentials: "omit", cache: "no-store", redirect: "error",
+        referrerPolicy: "no-referrer", headers: { Accept: "application/json" }, signal: ctrl ? ctrl.signal : undefined,
+      });
+      if (!res.ok) throw new Error("http");
+      const text = await res.text();
+      if (text.length > VIS.GMI_OFFICIAL_TIERS.maxBytes) throw new Error("too_big");
+      const state = VIS.normalizeOfficialCareer(JSON.parse(text));
+      if (!state.ok) throw new Error("bad");
+      gmiTiers.last = state;
+      renderGmiOfficialTiers(state, false);
+    } catch {
+      renderGmiOfficialTiers(gmiTiers.last, true);
+    } finally {
+      clearTimeout(killer);
+      gmiTiers.inflight = false;
+    }
+  }
+  window.addEventListener("online", () => { loadGmiOfficialTiers(); });
 
   // ── Phase 7: 실전 배그 미니툴 2종 (수류탄 4초 쿠킹 타이머 · eDPI/스코프 감도 계산기) ──
   let activeMiniTool = "cook";
@@ -11304,6 +11585,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   loadMyProfile();
   loadLiveKkanbu();
   initGrowth();
+  loadGmiOfficialTiers();
 
   // URL 해시(#briefing | #tier | #kkanbu | #review | #community | #tools | #cook | #sens) 직접 진입 지원
   const initialHash = location.hash.replace(/^#/, "");

@@ -1,6 +1,6 @@
 "use strict";
 // ═══════════════════════════════════════════════════════════════════════════════
-// MRI 배그 성장 · 3초 브리핑 · 개념티어 · BG-TI · 깐부 매칭 · 복기/전자책 · 커뮤니티 API
+// MRI 배그 성장 · 1분 실전 브리핑 · 개념티어 · BG-TI · 깐부 매칭 · 복기/전자책 · 커뮤니티 API
 // (Item #61 · Phase 1-1 + Phase 2 · DDL §116 · /api/pubg-app/*)
 //
 // 보안 원칙:
@@ -197,14 +197,14 @@ function mountPubgApp(app, deps = {}) {
     return res.json(guarded({ ok: true, maps, categories }));
   });
 
-  // 2) 브리핑 퀴즈 서버 채점 (3초 타임아웃 옵션 포함)
+  // 2) 브리핑 퀴즈 서버 채점 (최대 60초 실전 판단 타이머 지원 · 미지정 시 기존 3초 호환 유지)
   app.post("/api/pubg-app/grade", writeLimit, (req, res) => {
     const body = req.body && typeof req.body === "object" ? req.body : {};
     const questionId = String(body.questionId || "").trim();
     const choiceIndex = Number(body.choiceIndex);
     const elapsedMs = Number(body.elapsedMs || 0);
     const enforceTimeout = body.enforceTimeout === true;
-    const limitMs = Math.max(1000, Math.min(10000, Number(body.limitMs || 3000)));
+    const limitMs = Math.max(1000, Math.min(60000, Number(body.limitMs || 3000)));
 
     const result = gradeBriefingAnswer(questionId, choiceIndex, elapsedMs, limitMs, enforceTimeout);
     if (!result.ok) {
@@ -485,7 +485,7 @@ function mountPubgApp(app, deps = {}) {
     }));
   }));
 
-  // 8-6) 3초 브리핑 통계 (정답 여부는 서버가 다시 채점 · 클라이언트 isCorrect 는 받지 않는다)
+  // 8-6) 1분 실전 브리핑 통계 (정답 여부는 서버가 다시 채점 · 클라이언트 isCorrect 는 받지 않는다)
   app.get("/api/pubg-app/stats", readLimit, asyncRoute(async (req, res) => {
     return sendCommunity(res, await live.getStats({ viewerKey: viewerKeyFrom(req) }));
   }));
@@ -509,7 +509,7 @@ function mountPubgApp(app, deps = {}) {
     return res.json(guarded({ ok: true, recentMatch: typeof deps.recentMatch === "function", dataDelete: true, offlineShell: true }));
   });
 
-  // 9-1) 30초 핵심 복기 요약 (맵 · 사망 원인 · 킬/딜/등수 → 점수 · 3줄 요약 · 추천 3초 브리핑 3문항)
+  // 9-1) 30초 핵심 복기 요약 (맵 · 사망 원인 · 킬/딜/등수 → 점수 · 3줄 요약 · 추천 1분 실전 브리핑 3문항)
   app.post("/api/pubg-app/review-summary", writeLimit, (req, res) => {
     const input = RETENTION.normalizeReviewInput(bodyOf(req));
     if (!input.ok) return res.status(400).json(guarded({ ok: false, error: input.error }));

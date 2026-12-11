@@ -108,7 +108,7 @@ test("오답노트 — 오답 누적 · 다시 맞히면 제거 · 많이 틀린
 });
 
 test("깐부 매너 태그 5종 · 궁합 % — 오더↔백업 보완 · 오더 충돌 · 마이크 필수 · 태그 없으면 BG-TI 궁합과 동일", () => {
-  assert.deepEqual(BANK.MANNER_TAGS.map((t) => t.label), ["3초 브리핑 지향", "마이크 필수", "멘탈 클린", "오더 선호", "백업/연막"]);
+  assert.deepEqual(BANK.MANNER_TAGS.map((t) => t.label), ["실전 브리핑 지향", "마이크 필수", "멘탈 클린", "오더 선호", "백업/연막"]);
   assert.equal(computeBgtiCompatibility("CABR", "FSIR"), 97);
 
   const plain = filterKkanbuList(KKANBU_SEEDS, { myBgti: "CABR" });

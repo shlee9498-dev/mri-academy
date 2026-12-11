@@ -1,8 +1,8 @@
 {
   "id": "/pubg-app",
-  "name": "MRI 배그코치 — 3초 브리핑 · 개념티어 · 깐부매칭",
+  "name": "MRI 배그코치 — 1분 실전 브리핑 · 개념티어 · 깐부매칭",
   "short_name": "MRI 배그코치",
-  "description": "3초 브리핑 퀴즈, 경쟁전 독립 배그 개념티어, 배그 MBTI(BG-TI), 비공개 깐부 매칭, 실전 30초 복기와 약점 진단, 데일리 3분 루틴 스트릭 · 배지",
+  "description": "1분 실전 브리핑 · 상황 판단 훈련, GmI 공식 1~9티어 연동, 배그 개념티어, 배그 MBTI(BG-TI), 비공개 깐부 매칭, 실전 복기와 약점 진단",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "/pubg-app",
@@ -53,7 +53,7 @@
       "sizes": "1080x1920",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "3초 브리핑 번역기 & 타임어택 퀴즈"
+      "label": "1분 실전 브리핑 · 상황 판단 훈련 퀴즈"
     },
     {
       "src": "/img/pubg-app/screen-02-tier-mbti.png",
@@ -94,7 +94,7 @@
     {
       "name": "데일리 3분 루틴",
       "short_name": "3분 루틴",
-      "description": "오늘의 3초 브리핑 5문항 · 스트릭 · 배지",
+      "description": "오늘의 1분 실전 브리핑 5문항 · 스트릭 · 배지",
       "url": "/pubg-app#briefing",
       "icons": [
         {
