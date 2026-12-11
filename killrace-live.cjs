@@ -24,6 +24,7 @@ const GAIN_KEEP = 30;
 const BOARD_CACHE_MS = 2000;
 const PAST_CACHE_MS = 30000;          // 지난 회차 화면 — 값이 더 안 바뀌니 30초씩 기억한다
 const killraceTier = require("./killrace-tier.cjs");                // Phase 1A 7단계 티어 · 승급 연동 export
+const { OFFICIAL_SINCE_EVENT_ID } = require("./killrace.cjs");      // 공식/베타 시즌 기준 정본(id >= 10 = official)
 
 // ═══════════════ 순수 함수 (scripts/killrace-live.test.cjs) ═══════════════
 const emptyRun = () => ({
@@ -484,7 +485,17 @@ function createLive(deps) {
   const getEvents = guard(async (req, res) => {
     if (eventsCache && now() - eventsCache.at < PAST_CACHE_MS) return res.json(eventsCache.body);
     const list = await killrace.listEvents();
-    const body = { currentId: list.length ? list[0].id : null, events: list.map((e) => ({ id: e.id, name: e.name, start: e.start, end: e.end })) };
+    const body = {
+      currentId: list.length ? list[0].id : null,
+      officialSinceEventId: OFFICIAL_SINCE_EVENT_ID,
+      events: list.map((e) => ({
+        id: e.id,
+        name: e.name,
+        start: e.start,
+        end: e.end,
+        season: e.season || (Number(e.id) >= OFFICIAL_SINCE_EVENT_ID ? "official" : "beta"),
+      })),
+    };
     eventsCache = { at: now(), body };
     res.json(body);
   });

@@ -7,6 +7,8 @@
 
 const crypto = require("crypto");
 const { balanceTeams, computeCPS, SIXTH_MAN_HONOR_BONUS } = require("./killrace-balancer.cjs");
+const { OFFICIAL_SINCE_EVENT_ID, buildCareer, keyMaker, statsExcludeOf, STATS_EXCLUDE_KEY } = require("./killrace-career.cjs");
+const { humanRows } = require("./killrace-detail.cjs");
 
 const AUTO_CURRENT_KEY = "killrace:auto:current";
 const AUTO_SCHEDULE_KEY = "killrace:auto:schedule";
@@ -376,6 +378,26 @@ function sanitizeEntry(e, includeDiscordId = false) {
   };
 }
 
+// 공식 시즌(event_id >= OFFICIAL_SINCE_EVENT_ID) 전적 우선 · 공식 기록이 아직 없는 선수만 베타 시즌(1~8회) 참고 폴백
+function resolveCareerBySeason({ officialPlayers = [], betaPlayers = [] } = {}) {
+  const byIgn = new Map();
+  const add = (list, season) => {
+    for (const p of Array.isArray(list) ? list : []) {
+      if (!p || !(Number(p.games) > 0)) continue;
+      const entry = { ...p, careerSeason: season };
+      const primary = String(p.ign || "").trim().toLowerCase();
+      if (primary && !byIgn.has(primary)) byIgn.set(primary, entry);
+      for (const alias of Array.isArray(p.aka) ? p.aka : []) {
+        const low = String(alias || "").trim().toLowerCase();
+        if (low && !byIgn.has(low)) byIgn.set(low, entry);
+      }
+    }
+  };
+  add(officialPlayers, "official");
+  add(betaPlayers, "beta");
+  return byIgn;
+}
+
 function sanitizeTeam(t) {
   if (!t || typeof t !== "object") return null;
   return {
@@ -396,6 +418,7 @@ function sanitizeTeam(t) {
       deathPenalty: Number.isFinite(Number(m.deathPenalty)) ? Number(m.deathPenalty) : null,
       quotaPts: Number.isFinite(Number(m.quotaPts)) ? Number(m.quotaPts) : null,
       quotaKills: Number.isFinite(Number(m.quotaKills)) ? Number(m.quotaKills) : null,
+      ...(m.careerSeason ? { careerSeason: m.careerSeason } : {}),
     })),
   };
 }
@@ -490,6 +513,7 @@ function createAuto(deps) {
   const clanMemberCheck = typeof deps.clanMemberCheck === "function" ? deps.clanMemberCheck : null;
   const checkRecentActivity = typeof deps.checkRecentActivity === "function" ? deps.checkRecentActivity : null;
   const sbUpsert = typeof deps.sbUpsert === "function" ? deps.sbUpsert : null;
+  const careerApi = deps.career && typeof deps.career.career === "function" ? deps.career : null;
   const clancupBase = String(deps.clancupBase || CLANCUP_BASE_DEFAULT).replace(/\/+$/, "");
   const now = deps.now || (() => Date.now());
   const log = deps.log || console;
@@ -530,6 +554,53 @@ function createAuto(deps) {
   async function loadTierMap() {
     const v = await opsGet(TIERS_KEY).catch(() => null);
     return v && v.list && typeof v.list === "object" ? v.list : {};
+  }
+
+  // 공식 시즌(event_id >= 10) 전적 우선 · 공식 기록이 아직 없는 선수만 베타 시즌(1~8회) 참고 폴백
+  async function loadSeasonCareerMap() {
+    try {
+      if (careerApi) {
+        const [off, beta] = await Promise.all([
+          careerApi.career(null, { season: "official" }),
+          careerApi.career(null, { season: "beta" }),
+        ]);
+        return resolveCareerBySeason({
+          officialPlayers: off && off.players,
+          betaPlayers: beta && beta.players,
+        });
+      }
+      if (!sbSelect) return new Map();
+      const PAGE = 1000;
+      const MAX_PAGES = 50;
+      const readAll = async (table, query) => {
+        const out = [];
+        for (let page = 0; page < MAX_PAGES; page++) {
+          const got = await sbSelect(table, `${query}&limit=${PAGE}&offset=${page * PAGE}`);
+          if (!Array.isArray(got) || !got.length) return out;
+          out.push(...got);
+          if (got.length < PAGE) return out;
+        }
+        return out;
+      };
+      const [raw, matches, people, ex] = await Promise.all([
+        readAll("event_match_players", "select=event_id,team_name,match_id,account_id,ign,kills,damage,bot_kills,bot_dmg,dead,started_at&order=event_id.asc,team_name.asc,match_id.asc,account_id.asc"),
+        readAll("event_matches", "select=event_id,team_name,match_id,seq,leave_flag,revive:flags->revive&order=event_id.asc,team_name.asc,match_id.asc"),
+        sbSelect("ops_state", "select=value&key=eq.killrace%3Apeople&limit=1").catch(() => []),
+        sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(STATS_EXCLUDE_KEY)}&limit=1`).catch(() => []),
+      ]);
+      if (!raw.length || !matches.length) return new Map();
+      const rows = humanRows(raw);
+      const v = people && people[0] && people[0].value;
+      const merge = v && v.merge;
+      const exclude = statsExcludeOf(ex && ex[0] && ex[0].value);
+      const keyOf = keyMaker("auto-season-career");
+      const isOff = (r) => Number(r.event_id) >= OFFICIAL_SINCE_EVENT_ID;
+      const officialPlayers = buildCareer({ rows: rows.filter(isOff), matches: matches.filter(isOff), keyOf, merge, exclude });
+      const betaPlayers = buildCareer({ rows: rows.filter((r) => !isOff(r)), matches: matches.filter((r) => !isOff(r)), keyOf, merge, exclude });
+      return resolveCareerBySeason({ officialPlayers, betaPlayers });
+    } catch (_) {
+      return new Map();
+    }
   }
 
   async function lookupClanRegistry({ discordId, pubgName }) {
@@ -936,11 +1007,12 @@ function createAuto(deps) {
 
     return serial(async () => {
       const at = now();
-      const [session, sch, tierMap, history] = await Promise.all([
+      const [session, sch, tierMap, history, careerMap] = await Promise.all([
         loadCurrent(),
         loadSchedule(),
         loadTierMap(),
         loadHistory(),
+        loadSeasonCareerMap(),
       ]);
 
       // 1) 참가자 취합 — 세션 확정/체크인 참가자 + 요청에 직접 전달된 players 병합(중복 제거)
@@ -983,7 +1055,7 @@ function createAuto(deps) {
         return res.status(400).json({ error: { code: "insufficient_players", count: merged.length, minRequired: 8 } });
       }
 
-      // 2) ops_state['killrace:tiers'] 로 티어 → CPS prior 보강 후 밸런서 호출
+      // 2) ops_state['killrace:tiers'] 티어 prior + 공식 우선(미보유자 베타 폴백) 커리어 전적 보강 후 밸런서 호출
       const enriched = merged.map((p) => {
         const hit = tierMap[p.ign.toLowerCase()] || null;
         const tier = p.tier != null && Number.isFinite(Number(p.tier))
@@ -991,10 +1063,13 @@ function createAuto(deps) {
           : hit && Number.isFinite(Number(hit.tier)) ? Number(hit.tier) : null;
         const prior = tier != null ? tierToCpsPrior(tier) : null;
         const hasExplicitBpi = p.cps != null || p.bpiScore != null || p.bpi != null || p.bpiTier != null || p.gdcupTier != null;
+        const hasExplicitCareer = p.career != null || (Number(p.games) || 0) > 0;
+        const careerHit = !hasExplicitCareer ? (careerMap.get(p.ign.toLowerCase()) || null) : null;
         return {
           ...p,
           ...(tier != null ? { tier } : {}),
           ...(!hasExplicitBpi && prior != null ? { bpiScore: prior } : {}),
+          ...(careerHit ? { career: careerHit, careerSeason: careerHit.careerSeason } : {}),
         };
       });
 
@@ -1049,6 +1124,7 @@ function createAuto(deps) {
             deathPenalty: racePenalty === "tier_scaled" ? teamSlotPenalties[dbTeamName][mi] : m.deathPenalty,
             quotaPts: m.quotaPts,
             quotaKills: m.quotaKills,
+            ...(m.careerSeason ? { careerSeason: m.careerSeason } : {}),
           })),
         };
       });
@@ -1250,6 +1326,7 @@ function createAuto(deps) {
       ok: true,
       eventId,
       eventName: ev ? ev.name : null,
+      season: ev && ev.season ? ev.season : (eventId >= OFFICIAL_SINCE_EVENT_ID ? "official" : "beta"),
       finished,
       scoring: (board && board.scoring) || "classic",
       rankings: (board && Array.isArray(board.teams) ? board.teams : []).map((t) => ({
@@ -1476,6 +1553,7 @@ module.exports = {
   SUNEUNG_CUTOFFS,
   SIXTH_MAN_HONOR_BONUS,
   tierToCpsPrior,
+  resolveCareerBySeason,
   computeTeamGoalAndQuotas,
   computeRelativeTiers,
   shouldAutoOpenNow,
@@ -1483,5 +1561,6 @@ module.exports = {
   normSchedule,
   captainShortOf,
   sanitizeSession,
-  _test: { computeCounts, sanitizeEntry, sanitizeTeam, sanitizeSixman, sanitizeSchedulePublic, kstDateStr, kstDow, atKstMs, isHighTierPenaltyMember, normRacePenalty },
+  OFFICIAL_SINCE_EVENT_ID,
+  _test: { computeCounts, sanitizeEntry, sanitizeTeam, sanitizeSixman, sanitizeSchedulePublic, kstDateStr, kstDow, atKstMs, isHighTierPenaltyMember, normRacePenalty, resolveCareerBySeason },
 };

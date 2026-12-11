@@ -55,6 +55,9 @@
 //   신청 당시 경쟁전 전적(티어 · 평딜 · KDA)은 신청 명단 줄('killrace:apply:r2')에 남아 있다.
 
 const SLOT_PENALTY = [4, 3, 2, 1];              // 1번(최상위 티어) 사망 = −4 … 4번 = −1 · 전원 = −10
+// 공식 시즌 시작 회차 정본(9회 약식 GmI 킬내기 = event_defs.id 10 · id 1~9 = 1~8회 및 번외 베타 시즌)
+const OFFICIAL_SINCE_EVENT_ID = 10;
+const seasonOfEvent = (id) => (Number(id) >= OFFICIAL_SINCE_EVENT_ID ? "official" : "beta");
 // 사망 감점을 「팀 안 티어 순서」로 매기는 첫 회차(오너 10/10 · 7회 = event 8 부터 · 소급 없음 · §1.22) — 설정 penaltyBy 가 있으면 그것이 먼저
 const TIER_PENALTY_FROM_EVENT = 8;
 // 막판 인정 유예(오너 10/9 「매치 시작이 23:00:59까지인 판은 인정」) — 끝 정각 큐에 서버가 몇 초 늦게 열려도 그 판을 센다.
@@ -1010,7 +1013,7 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
   });
   const prev = (lv.ranks && lv.ranks.prev) || {};
   return {
-    event: { name: ev.name, start: ev.start, end: ev.end }, serverNow: at, admin: !!admin,
+    event: { name: ev.name, start: ev.start, end: ev.end, ...(ev.id != null ? { season: ev.season || seasonOfEvent(ev.id) } : {}) }, serverNow: at, admin: !!admin,
     boostAt: cfg.boostAt, boostMul: cfg.boostMul, boostMode: cfg.boostMode, boostSeqs: cfg.boostSeqs, auto: cfg.auto, updatedAt,
     lateRevive: cfg.lateRevive, revivePhase: cfg.revivePhase, penaltyBy: cfg.penaltyBy, mode: cfg.mode, excludeBots: !!cfg.excludeBots,
     scoring: raceOn ? "race" : "classic", ...(raceOn ? { race: { goal: cfg.race.goal, penalty: cfg.race.penalty, goalBy: cfg.race.goalBy } } : {}),
@@ -1210,15 +1213,15 @@ function createKillrace(deps) {
     return got;
   }
 
+  // 지난 회차 보기(읽기만) — 번호로 한 회차 · 회차 목록(최신순). 「지금 대회」는 그대로 가장 큰 번호다
+  const evOf = (e) => ({ id: e.id, name: e.name, start: Date.parse(e.window_start), end: Date.parse(e.window_end), season: seasonOfEvent(e.id) });
   // 「지금 대회」(§1.6 · 10/10 지휘) — 시간창 안(끝 + CURRENT_GRACE_MS 까지 · 결과 · 포스터가 막 끝난 회차를 보게) → 없으면 다음에 오는 회차 → 없으면 마지막 회차.
   //   종전은 「가장 큰 번호」였다 — 연습 회차(9번)를 정규 회차(8번) 뒤에 만들면 정규 회차 날에도 연습판을 가리켰다.
   async function currentEvent() {
     const rows = await sbSelect("event_defs", "select=id,name,window_start,window_end&order=id.desc&limit=50");
     if (!rows.length) throw userErr("이벤트가 아직 없어요(event_defs 비어 있음).");
-    return pickCurrentEvent(rows.map((e) => ({ id: e.id, name: e.name, start: Date.parse(e.window_start), end: Date.parse(e.window_end) })), now());
+    return pickCurrentEvent(rows.map(evOf), now());
   }
-  // 지난 회차 보기(읽기만) — 번호로 한 회차 · 회차 목록(최신순). 「지금 대회」는 그대로 가장 큰 번호다
-  const evOf = (e) => ({ id: e.id, name: e.name, start: Date.parse(e.window_start), end: Date.parse(e.window_end) });
   async function eventById(id) {
     const rows = await sbSelect("event_defs", `select=id,name,window_start,window_end&id=eq.${Number(id)}&limit=1`);
     if (!rows.length) throw userErr(`${id}번 회차가 없어요. 번호를 다시 한 번 볼까요? ✏️`);
@@ -2142,10 +2145,12 @@ function createKillrace(deps) {
 }
 
 module.exports = {
+  OFFICIAL_SINCE_EVENT_ID,
   COMMANDS, createKillrace, scoring: { SLOT_PENALTY, baseScore, applyBoost },   // 점수식은 여기 한 벌 — 스샷 잠정(killrace-shot.cjs)이 같은 식을 쓴다
   telemetry: { fetchTelemetry },                                                 // 텔레메트리 스트리밍 — 판별 상세 기록(killrace-detail.cjs)이 같은 해석기를 쓴다
   tiers: { tierRowsByMerge },                                                    // 같은 사람 계정끼리 티어 나누기(§1.26) — 공개 티어 읽기(killrace-tiers.cjs · §1.29)가 같은 묶기를 쓴다
   _test: {
+    OFFICIAL_SINCE_EVENT_ID, seasonOfEvent,
     SLOT_PENALTY, LEAVE_SCORE, CHICKEN_BONUS, OPEN_EVENTS_MAX, BOOST_SEQ_FROM_EVENT, BOOST_SEQS_DEFAULT, LATE_REVIVE_FROM_EVENT, LATE_REVIVE_MODES, REVIVE_PHASE_DEFAULT, REVIVE_JOBS_PER_RUN, REVIVE_RETRY_MS, baseScore, applyBoost, finalScore, tierPenaltyMap, penaltyOf, TIER_PENALTY_FROM_EVENT, LATE_START_GRACE_MS, LATE_START_GRACE_FROM, startsInWindow, botAdjOf, pickCurrentEvent, CURRENT_GRACE_MS, boostTarget, boostTargets, seqBoosts, normEventConfig, buildBoard, buildPlayers, raceScore, rankRace, RACE_GOAL_DEFAULT, TIER_ALLOT, RACE_TIER_GOAL_RATIO, tierAllotOf, teamGoalOf, RACE_TIER_GOAL_FROM_EVENT, teamEndOf, formatChannelPost, formatReport, tierRowsByMerge, kstHm, kstMdHm, mapKo, normTeam, teamSig, teamCandidates, classify, modeReason, pickPlayer,
     telemetryVerdict, deathTypeVerdict, lateReviveCheck, reviveOutOf, reviveWho, scoreGame, rankTeams, formatCard, deadLine, formatExcluded, formatReport, formatPublic, formatChannelPost,
     splitMessages, createTelemetryScanner, makeTelemetryCollector, fetchTelemetry, verdictNote, parseRoster, formatHistory, lineupFor, playerRows, PLAYERS_TABLE_PAUSE_MS,
