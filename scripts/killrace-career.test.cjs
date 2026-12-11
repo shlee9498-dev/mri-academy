@@ -140,3 +140,115 @@ test("합치기(§1.29): killrace:people merge 로 묶인 계정은 한 사람 �
   // 고리가 있어도 멈춘다
   assert.equal(C.mergeRootOf({ a: "b", b: "a" })("a"), "b");
 });
+
+test("시즌 구분(OFFICIAL_SINCE_EVENT_ID=10): ?season=official|beta|all · events 교집합 · invalid 400 · 캐시 분리", async () => {
+  assert.equal(C.OFFICIAL_SINCE_EVENT_ID, 10);
+  assert.equal(T.OFFICIAL_SINCE_EVENT_ID, 10);
+  assert.deepEqual(T.seasonParam(undefined), { ok: true, mode: "all" });
+  assert.deepEqual(T.seasonParam(""), { ok: true, mode: "all" });
+  assert.deepEqual(T.seasonParam("OFFICIAL"), { ok: true, mode: "official" });
+  assert.deepEqual(T.seasonParam("beta"), { ok: true, mode: "beta" });
+  assert.deepEqual(T.seasonParam("all"), { ok: true, mode: "all" });
+  assert.equal(T.seasonParam("invalid").ok, false);
+
+  const allRows = [
+    row(5, "가팀", "m5", "account.betaOnly", "BetaOnly", 2, 200, true, "2026-10-08T12:00:00Z"),
+    row(9, "가팀", "m9", "account.both", "BothBeta", 1, 100, true, "2026-10-16T12:00:00Z"),
+    row(10, "나팀", "m10", "account.both", "BothOfficial", 6, 650, false, "2026-12-10T12:00:00Z"),
+    row(10, "나팀", "m10", "account.offOnly", "OffOnly", 4, 420, true, "2026-12-10T12:00:00Z"),
+    row(11, "다팀", "m11", "account.offOnly", "OffOnly", 3, 300, true, "2026-12-12T12:00:00Z"),
+  ];
+  const allMatches = [
+    match(5, "가팀", "m5", 1),
+    match(9, "가팀", "m9", 1),
+    match(10, "나팀", "m10", 1),
+    match(11, "다팀", "m11", 1),
+  ];
+
+  const filterByQuery = (list, q) => {
+    const gte = /event_id=gte\.(\d+)/.exec(q);
+    if (gte) return list.filter((x) => Number(x.event_id) >= Number(gte[1]));
+    const lt = /event_id=lt\.(\d+)/.exec(q);
+    if (lt) return list.filter((x) => Number(x.event_id) < Number(lt[1]));
+    const inc = /event_id=in\.\(([\d,]+)\)/.exec(q);
+    if (inc) {
+      const set = new Set(inc[1].split(",").map(Number));
+      return list.filter((x) => set.has(Number(x.event_id)));
+    }
+    return list;
+  };
+
+  const calls = [];
+  const sbSelect = async (table, q) => {
+    calls.push([table, q]);
+    if (table === "ops_state") return [];
+    const off = Number((/offset=(\d+)/.exec(q) || [, 0])[1]);
+    const lim = Number((/limit=(\d+)/.exec(q) || [, 1000])[1]);
+    const src = filterByQuery(table === "event_match_players" ? allRows : allMatches, q);
+    return src.slice(off, off + lim);
+  };
+
+  const t = 1000;
+  const api = C.createCareer({ sbSelect, secret: "season-secret", now: () => t, log: { warn() {}, log() {} } });
+  const callGet = async (query = {}) => {
+    const r = { code: 200, body: null };
+    await api.get({ query }, { status(c) { r.code = c; return this; }, json(b) { r.body = b; return this; } });
+    return r;
+  };
+
+  // 1) ?season=official → event_id=gte.10, events=[10, 11]
+  const off = await callGet({ season: "official" });
+  assert.equal(off.code, 200);
+  assert.equal(off.body.season, "official");
+  assert.equal(off.body.officialSinceEventId, 10);
+  assert.deepEqual(off.body.events, [10, 11]);
+  assert.deepEqual(off.body.players.map((p) => p.ign).sort(), ["BothOfficial", "OffOnly"]);
+  assert.ok(calls.some(([tb, q]) => tb === "event_match_players" && q.includes("event_id=gte.10")));
+
+  // 2) 같은 시각(캐시 유효)에 ?season=beta 호출 → 캐시 충돌 없이 별도 조회, events=[5, 9]
+  const callsAfterOff = calls.length;
+  const beta = await callGet({ season: "beta" });
+  assert.equal(beta.code, 200);
+  assert.ok(calls.length > callsAfterOff);
+  assert.equal(beta.body.season, "beta");
+  assert.equal(beta.body.officialSinceEventId, 10);
+  assert.deepEqual(beta.body.events, [5, 9]);
+  assert.deepEqual(beta.body.players.map((p) => p.ign).sort(), ["BetaOnly", "BothBeta"]);
+  assert.ok(calls.some(([tb, q]) => tb === "event_match_players" && q.includes("event_id=lt.10")));
+
+  // 3) ?season=all 및 미지정 → 전체 집계 + 동일 캐시 키("all:*") 공유
+  const callsAfterBeta = calls.length;
+  const allRes = await callGet({ season: "all" });
+  assert.equal(allRes.code, 200);
+  assert.ok(calls.length > callsAfterBeta);
+  assert.equal(allRes.body.season, "all");
+  assert.equal(allRes.body.officialSinceEventId, 10);
+  assert.deepEqual(allRes.body.events, [5, 9, 10, 11]);
+  assert.equal(allRes.body.players.length, 3);
+
+  const callsAfterAll = calls.length;
+  const omitted = await callGet({});
+  assert.equal(omitted.code, 200);
+  assert.equal(omitted.body.season, "all");
+  assert.equal(calls.length, callsAfterAll); // "all:*" 캐시 히트
+
+  // 4) events + season 교집합 필터
+  const inter = await callGet({ season: "official", events: "5,9,10" });
+  assert.equal(inter.code, 200);
+  assert.deepEqual(inter.body.events, [10]);
+  assert.ok(calls.some(([tb, q]) => tb === "event_match_players" && q.includes("event_id=in.(10)")));
+
+  // 교집합이 빈 경우 DB에 잘못된 event_id=in.() 쿼리를 보내지 않고 빈 결과 반환
+  const callsBeforeEmpty = calls.length;
+  const emptyInter = await callGet({ season: "official", events: "1,2,9" });
+  assert.equal(emptyInter.code, 200);
+  assert.equal(emptyInter.body.season, "official");
+  assert.equal(emptyInter.body.officialSinceEventId, 10);
+  assert.deepEqual(emptyInter.body.events, []);
+  assert.deepEqual(emptyInter.body.players, []);
+  assert.equal(calls.length, callsBeforeEmpty);
+
+  // 5) 유효하지 않은 season → 400 bad_season
+  const bad = await callGet({ season: "invalid" });
+  assert.deepEqual([bad.code, bad.body.error.code], [400, "bad_season"]);
+});

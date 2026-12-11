@@ -598,3 +598,52 @@ test("Half-Open 서킷 브레이커: 3연속 실패 → 2분 → 4분 → 8분 �
   assert.equal(T.skipReason({ ev: EV, cfg: { auto: true }, run: legacyRestored.run, teamCount: 2, at: EV.start + 1000 }), "paused");
   void w; void api; void call;
 });
+
+test("공식/베타 시즌(OFFICIAL_SINCE_EVENT_ID=10): evOf · board · GET /api/killrace/events 에 season 및 officialSinceEventId 부착", async () => {
+  const killraceMod = require("../killrace.cjs");
+  assert.equal(killraceMod.OFFICIAL_SINCE_EVENT_ID, 10);
+
+  const dbEvents = [
+    { id: 10, name: "9회 약식 GmI 킬내기", window_start: "2026-12-10T11:30:00Z", window_end: "2026-12-10T13:30:00Z" },
+    { id: 9, name: "연습 킬내기", window_start: "2026-10-17T11:00:00Z", window_end: "2026-10-17T13:00:00Z" },
+    { id: 8, name: "8회 킬내기", window_start: "2026-10-16T11:00:00Z", window_end: "2026-10-16T13:00:00Z" },
+  ];
+  const kr = killraceMod.createKillrace({
+    sbSelect: async (table, q) => {
+      if (table === "event_defs") {
+        const m = /id=eq\.(\d+)/.exec(q || "");
+        if (m) return dbEvents.filter((e) => e.id === Number(m[1]));
+        return dbEvents;
+      }
+      return [];
+    },
+    sbUpsert: async () => ({}),
+    sbPatch: async () => {},
+    pubgGet: async () => ({ data: [] }),
+    pubgMatch: async () => ({}),
+    now: () => Date.parse("2026-12-10T12:00:00Z"),
+    log: { log() {}, warn() {}, error() {} },
+  });
+
+  const listed = await kr.listEvents();
+  assert.deepEqual(listed.map((e) => [e.id, e.season]), [[10, "official"], [9, "beta"], [8, "beta"]]);
+
+  const b10 = await kr.board({ eventId: 10 });
+  assert.equal(b10.event.season, "official");
+  const b8 = await kr.board({ eventId: 8 });
+  assert.equal(b8.event.season, "beta");
+
+  const lv = live.createLive({
+    killrace: kr,
+    isAdmin: () => false,
+    now: () => Date.parse("2026-12-10T12:00:00Z"),
+    store: { load: async () => null, save: async () => {} },
+    log: { log() {}, warn() {}, error() {} },
+  });
+  const res = fakeRes();
+  await lv.getEvents({ headers: {}, query: {}, method: "GET" }, res);
+  assert.equal(res.code, 200);
+  assert.equal(res.body.officialSinceEventId, 10);
+  assert.equal(res.body.currentId, 10);
+  assert.deepEqual(res.body.events.map((e) => [e.id, e.season]), [[10, "official"], [9, "beta"], [8, "beta"]]);
+});

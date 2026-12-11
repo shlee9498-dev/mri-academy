@@ -10,6 +10,8 @@ const { humanRows } = require("./killrace-detail.cjs");   // §1.24 봇 킬 · �
 const killraceTier = require("./killrace-tier.cjs");      // Phase 1A 7단계 티어 사다리 & 승급 감지 연동
 
 const MIN_GAMES = 10;
+const OFFICIAL_SINCE_EVENT_ID = 10;   // 공식 시즌 시작 회차 정본(9회 약식 GmI 킬내기 = event_defs.id 10 · 1~9는 베타 시즌)
+const SEASONS = new Set(["official", "beta", "all"]);
 const PAGE = 1000;                    // PostgREST 한 번에 1000줄 — 넘으면 offset 으로 이어 읽는다
 const MAX_PAGES = 50;                 // 5만 줄에서 멈춘다(회차 300개쯤) · 넘치면 로그 한 줄
 const CACHE_MS = 60e3;
@@ -22,6 +24,21 @@ function eventsParam(q) {
   const parts = raw.split(",").map((s) => s.trim()).filter(Boolean);
   if (!parts.length || parts.length > MAX_EVENTS || parts.some((s) => !/^\d{1,6}$/.test(s))) return { ok: false };
   return { ok: true, ids: [...new Set(parts.map(Number))].sort((a, b) => a - b) };
+}
+
+// ?season=official|beta|all — 미지정/빈 문자열은 "all"(기존과 100% 동일 · 하위호환)
+function seasonParam(q) {
+  const raw = q == null ? "" : String(q).trim().toLowerCase();
+  if (!raw) return { ok: true, mode: "all" };
+  if (!SEASONS.has(raw)) return { ok: false };
+  return { ok: true, mode: raw };
+}
+
+function seasonMatches(eventId, mode) {
+  const id = Number(eventId);
+  if (mode === "official") return id >= OFFICIAL_SINCE_EVENT_ID;
+  if (mode === "beta") return id < OFFICIAL_SINCE_EVENT_ID;
+  return true;
 }
 
 function keyMaker(secret) {
@@ -132,30 +149,58 @@ function createCareer(deps) {
     return out;
   }
 
-  async function career(ids) {
-    const f = ids ? `&event_id=in.(${ids.join(",")})` : "";
-    const [raw, matches, people, ex] = await Promise.all([
+  async function career(ids, opts = {}) {
+    const mode = opts && SEASONS.has(opts.season) ? opts.season : "all";
+    const effIds = ids ? ids.filter((id) => seasonMatches(id, mode)) : null;
+    if (effIds && !effIds.length) {
+      return {
+        season: mode,
+        officialSinceEventId: OFFICIAL_SINCE_EVENT_ID,
+        events: [],
+        minGames: MIN_GAMES,
+        players: [],
+        updatedAt: new Date(now()).toISOString(),
+      };
+    }
+    let f = "";
+    if (effIds) f = `&event_id=in.(${effIds.join(",")})`;
+    else if (mode === "official") f = `&event_id=gte.${OFFICIAL_SINCE_EVENT_ID}`;
+    else if (mode === "beta") f = `&event_id=lt.${OFFICIAL_SINCE_EVENT_ID}`;
+
+    const [rawAll, matchesAll, people, ex] = await Promise.all([
       readAll("event_match_players", `select=event_id,team_name,match_id,account_id,ign,kills,damage,bot_kills,bot_dmg,dead,started_at${f}&order=event_id.asc,team_name.asc,match_id.asc,account_id.asc`),
       readAll("event_matches", `select=event_id,team_name,match_id,seq,leave_flag,revive:flags->revive${f}&order=event_id.asc,team_name.asc,match_id.asc`),
       sbSelect("ops_state", "select=value&key=eq.killrace%3Apeople&limit=1").catch(() => []),
       sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(STATS_EXCLUDE_KEY)}&limit=1`).catch(() => [])
     ]);
+    const raw = mode === "all" ? rawAll : rawAll.filter((r) => seasonMatches(r.event_id, mode));
+    const matches = mode === "all" ? matchesAll : matchesAll.filter((m) => seasonMatches(m.event_id, mode));
     const rows = humanRows(raw);
     const v = people && people[0] && people[0].value;
     const exclude = statsExcludeOf(ex && ex[0] && ex[0].value);
     const players = buildCareer({ rows, matches, keyOf, merge: v && v.merge, exclude });
-    const evs = (ids || [...new Set(rows.map((r) => Number(r.event_id)))].sort((a, b) => a - b)).filter((id) => !exclude.has(id));
-    return { events: evs, minGames: MIN_GAMES, players, updatedAt: new Date(now()).toISOString() };
+    const evs = (effIds || [...new Set(rows.map((r) => Number(r.event_id)))].sort((a, b) => a - b)).filter((id) => !exclude.has(id));
+    return {
+      season: mode,
+      officialSinceEventId: OFFICIAL_SINCE_EVENT_ID,
+      events: evs,
+      minGames: MIN_GAMES,
+      players,
+      updatedAt: new Date(now()).toISOString(),
+    };
   }
 
   async function get(req, res) {
     try {
       const p = eventsParam(req.query && req.query.events);
       if (!p.ok) return res.status(400).json({ error: { code: "bad_events" } });
-      const ck = p.ids ? p.ids.join(",") : "*";
+      const sp = seasonParam(req.query && req.query.season);
+      if (!sp.ok) return res.status(400).json({ error: { code: "bad_season" } });
+      const idsKey = p.ids ? p.ids.join(",") : "*";
+      const ck = `${sp.mode}:${idsKey}`;
       const hit = cache.get(ck);
       if (hit && now() - hit.at < CACHE_MS) return res.json(hit.body);
-      const body = await career(p.ids);
+      const body = await career(p.ids, { season: sp.mode });
       if (cache.size > 20) cache.clear();
       cache.set(ck, { at: now(), body });
       return res.json(body);
@@ -176,7 +221,8 @@ function enrichCareerWithTiers(players, opts) {
 }
 
 module.exports = {
+  OFFICIAL_SINCE_EVENT_ID,
   createCareer, buildCareer, enrichCareerWithTiers, keyMaker, reviveOut, mergeRootOf, statsExcludeOf, STATS_EXCLUDE_KEY,
   tier: killraceTier,
-  _test: { eventsParam, keyMaker, MIN_GAMES, PAGE },
+  _test: { eventsParam, seasonParam, seasonMatches, keyMaker, MIN_GAMES, OFFICIAL_SINCE_EVENT_ID, PAGE },
 };   // keyMaker · reviveOut = 리더보드(§1.18)가 같은 키 · 같은 인정 판 규칙을 쓴다

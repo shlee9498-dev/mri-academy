@@ -7146,8 +7146,9 @@ async function gmiGuildMember(discordId) {
   // 결과 포스터(§1.9) — 집계 tick 과 따로 1분마다. 오너가 /킬내기포스터 켜기 로 채널을 고르기 전에는 설정 한 줄만 읽고 끝난다(배포 때 꺼짐)
   killPoster = killracePoster.createPoster({ killrace: kr, sbSelect, sbInsert, sbUpsert, getClient: () => botClient });
   if (process.env.SUPABASE_URL) setInterval(() => { killPoster.tick(); }, 60000).unref();
-  // 개인 누적 지표(§1.11) — GET /api/killrace/career?events=2,3,4 · 닉 · 숫자 · 불투명 키만(계정 번호는 밖으로 안 나간다)
-  killraceCareer.createCareer({ sbSelect, secret: process.env.SESSION_SECRET }).mount(app);
+  // 개인 누적 지표(§1.11) — GET /api/killrace/career?events=2,3,4&season=official|beta|all · 닉 · 숫자 · 불투명 키만(계정 번호는 밖으로 안 나간다)
+  const killCareer = killraceCareer.createCareer({ sbSelect, secret: process.env.SESSION_SECRET });
+  killCareer.mount(app);
   // 공개 티어 읽기(§1.29) — GET /api/killrace/tiers · ?ign= 은 부계 닉도 본계 줄로(§1.26 묶기) · 닉 · 티어 · 순위만
   const killTiers = killraceTiers.createTiers({ sbSelect });
   killTiers.mount(app);
@@ -7242,6 +7243,7 @@ async function gmiGuildMember(discordId) {
   // 무인(오너리스) 킬내기 자동화 엔진 · 앱↔디스코드 양방향 동기화 (/api/killrace/auto/* · DDL 0건)
   const killAuto = killraceAuto.createAuto({
     killrace: kr,
+    career: killCareer,
     opsGet: krOpsGet,
     opsSet: krOpsSet,
     sbSelect,

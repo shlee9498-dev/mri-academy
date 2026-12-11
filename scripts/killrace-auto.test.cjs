@@ -1215,3 +1215,92 @@ test("v2-드롭아웃: POST /dropout 식스맨 투입(sub_deployed) · 3인 보�
   assert.equal(negScore.penalty, 7);
   assert.equal(negScore.score, -7); // 음수는 ×1.18 안 곱함
 });
+
+test("공식/베타 시즌 전적 우선순위: 공식(event_id>=10) 보유자는 공식 전적 우선, 미보유자만 베타(1~8회) 폴백", async () => {
+  assert.equal(autoMod.OFFICIAL_SINCE_EVENT_ID, 10);
+
+  // 1) 순수 헬퍼 resolveCareerBySeason 검증
+  const map = autoMod.resolveCareerBySeason({
+    officialPlayers: [
+      { ign: "GmI_Both", aka: ["OldBoth"], games: 12, kills: 60, damage: 7200, killsPerGame: 5, damagePerGame: 600, teamTopKills: 6 },
+    ],
+    betaPlayers: [
+      { ign: "GmI_Both", aka: [], games: 20, kills: 10, damage: 1500, killsPerGame: 0.5, damagePerGame: 75, teamTopKills: 0 },
+      { ign: "GmI_BetaOnly", aka: ["BetaAlt"], games: 15, kills: 45, damage: 5250, killsPerGame: 3, damagePerGame: 350, teamTopKills: 5 },
+    ],
+  });
+  assert.equal(map.get("gmi_both").careerSeason, "official");
+  assert.equal(map.get("gmi_both").killsPerGame, 5);
+  assert.equal(map.get("oldboth").careerSeason, "official");
+  assert.equal(map.get("gmi_betaonly").careerSeason, "beta");
+  assert.equal(map.get("gmi_betaonly").killsPerGame, 3);
+  assert.equal(map.get("betaalt").careerSeason, "beta");
+
+  // 2) postLaunch 통합: 공식 전적(event_id=10, 10판 고화력) vs 베타 전적(event_id=5, 10판 저화력) vs 베타 전용(event_id=5, 10판)
+  const empRows = [];
+  const emRows = [];
+  for (let i = 1; i <= 10; i++) {
+    // 베타(event 5): GmI_Both 는 약체(0킬 50딜), GmI_BetaOnly 는 중위(3킬 350딜)
+    emRows.push({ event_id: 5, team_name: "1팀", match_id: `b${i}`, seq: i, leave_flag: false, revive: null });
+    empRows.push({ event_id: 5, team_name: "1팀", match_id: `b${i}`, account_id: "account.both", ign: "GmI_Both", kills: 0, damage: 50, bot_kills: 0, bot_dmg: 0, dead: true, started_at: `2026-10-08T12:${String(i).padStart(2, "0")}:00Z` });
+    empRows.push({ event_id: 5, team_name: "1팀", match_id: `b${i}`, account_id: "account.beta", ign: "GmI_BetaOnly", kills: 3, damage: 350, bot_kills: 0, bot_dmg: 0, dead: true, started_at: `2026-10-08T12:${String(i).padStart(2, "0")}:00Z` });
+    // 공식(event 10): GmI_Both 만 출전 · 강체(6킬 700딜)
+    emRows.push({ event_id: 10, team_name: "1팀", match_id: `o${i}`, seq: i, leave_flag: false, revive: null });
+    empRows.push({ event_id: 10, team_name: "1팀", match_id: `o${i}`, account_id: "account.both", ign: "GmI_Both", kills: 6, damage: 700, bot_kills: 0, bot_dmg: 0, dead: false, started_at: `2026-12-10T12:${String(i).padStart(2, "0")}:00Z` });
+  }
+
+  const ops = new Map();
+  const krMock = {
+    createEvent: async ({ name, start, end }) => ({ id: 50, name, start, end, season: "official" }),
+    registerTeam: async ({ eventId, teamName, platform, igns }) => ({ ev: { id: eventId }, name: teamName, platform, members: igns.map((ign, i) => ({ slot: i + 1, ign })) }),
+    saveConfig: async (_id, patch) => patch,
+    loadConfig: async () => ({}),
+    loadTeams: async () => [],
+  };
+  const api = autoMod.createAuto({
+    killrace: krMock,
+    opsGet: async (k) => ops.get(k) || null,
+    opsSet: async (k, v) => { ops.set(k, JSON.parse(JSON.stringify(v))); },
+    sbSelect: async (table, q) => {
+      if (table === "event_match_players") {
+        const off = Number((/offset=(\d+)/.exec(q) || [, 0])[1]);
+        const lim = Number((/limit=(\d+)/.exec(q) || [, 1000])[1]);
+        return empRows.slice(off, off + lim);
+      }
+      if (table === "event_matches") {
+        const off = Number((/offset=(\d+)/.exec(q) || [, 0])[1]);
+        const lim = Number((/limit=(\d+)/.exec(q) || [, 1000])[1]);
+        return emRows.slice(off, off + lim);
+      }
+      return [];
+    },
+    isHost: (req) => req.headers && req.headers["x-admin-key"] === "host",
+    now: () => Date.parse("2026-12-11T20:30:00+09:00"),
+    log: { log() {}, warn() {}, error() {} },
+  });
+
+  const players8 = [
+    { pubgName: "GmI_Both", grade: "m" },
+    { pubgName: "GmI_BetaOnly", grade: "m" },
+    { pubgName: "GmI_Fresh1", grade: "m" },
+    { pubgName: "GmI_Fresh2", grade: "m" },
+    { pubgName: "GmI_Fresh3", grade: "m" },
+    { pubgName: "GmI_Fresh4", grade: "m" },
+    { pubgName: "GmI_Fresh5", grade: "m" },
+    { pubgName: "GmI_Fresh6", grade: "m" },
+  ];
+  const res = fakeRes();
+  await api.postLaunch({ headers: { "x-admin-key": "host" }, body: { players: players8 } }, res);
+  assert.equal(res.code, 200);
+  const allMembers = res.body.teams.flatMap((t) => t.members);
+  const bothMem = allMembers.find((m) => m.ign === "GmI_Both");
+  const betaMem = allMembers.find((m) => m.ign === "GmI_BetaOnly");
+  const freshMem = allMembers.find((m) => m.ign === "GmI_Fresh1");
+
+  assert.equal(bothMem.careerSeason, "official");
+  assert.equal(betaMem.careerSeason, "beta");
+  assert.equal(freshMem.careerSeason, undefined);
+  // 공식 전적(7킬 850딜)이 반영된 GmI_Both 가 베타(6킬 700딜) GmI_BetaOnly 보다 CPS가 높고, 둘 다 전적 없는 동등급 신규(Fresh1)보다 높음
+  assert.ok(bothMem.cps > betaMem.cps, `expected official Both(${bothMem.cps}) > beta BetaOnly(${betaMem.cps})`);
+  assert.ok(betaMem.cps > freshMem.cps, `expected beta BetaOnly(${betaMem.cps}) > fresh(${freshMem.cps})`);
+});
