@@ -1478,3 +1478,168 @@ test("지금 대회(§1.6 · 10/10): 시간창 안(끝 + 2시간까지) → 다�
   assert.equal(pick("2026-10-20T00:00:00Z"), 8);           // 다 끝나면 마지막(가장 늦게 끝난 것)
   assert.equal(T.CURRENT_GRACE_MS, 2 * h);
 });
+
+test("B6 · 늦은 부활 컷: 공식 시즌(event_id>=10) phase4At+45초(16:46) 기본 → 6차 16:31(991초) 허용 · 7차 19:00/19:01(1140/1141초) 위반 · 베타(1~9회) 소급 없음 · fallback 990초", () => {
+  const at = Date.parse("2026-12-10T12:00:00Z");
+  const members = [1, 2, 3, 4].map((n) => ({ slot: n, ign: `닉${n}`, accountId: `account.a${n}` }));
+  const extract = (rides, opt) => {
+    const col = T.makeTelemetryCollector(members.map((m) => m.accountId));
+    telFor(at, rides, opt).forEach((e) => col.onElement(JSON.stringify(e)));
+    return col.out;
+  };
+  // 공식 시즌(10회부터) 기본 reviveGraceSec = 45, 베타(5~9회) 기본 0(미부착)
+  assert.equal(T.normEventConfig({}, 10).reviveGraceSec, 45);
+  assert.equal(T.normEventConfig({}, 11).reviveGraceSec, 45);
+  assert.equal(T.normEventConfig({}, 9).reviveGraceSec, undefined);
+  assert.equal(T.normEventConfig({}, 5).reviveGraceSec, undefined);
+  assert.equal(T.normEventConfig({ reviveGraceSec: 0 }, 10).reviveGraceSec, 0);
+  assert.equal(T.normEventConfig({ lateReviveCutSec: 1020 }, 10).lateReviveCutSec, 1020);
+
+  // 공식 시즌 기본(graceSec=45, fallbackCutSec=990): 4페이즈 961s + 45s = 1006s(16:46)
+  const officialOpts = { graceSec: 45, cutSec: null, fallbackCutSec: T.LATE_REVIVE_CUT_SEC_FALLBACK };
+  const plane6 = T.lateReviveCheck(extract([["account.a2", 991]]), members, 4, officialOpts);
+  assert.equal(plane6.state, "ok");
+  assert.equal(plane6.cutSec, 1006);
+  assert.equal(plane6.graceSec, 45);
+  assert.equal(plane6.rides, 1);
+
+  // 7차 비행기(1140s 지터 / 1141s 정각) → 위반
+  const plane7Jitter = T.lateReviveCheck(extract([["account.a2", 1140]]), members, 4, officialOpts);
+  assert.equal(plane7Jitter.state, "late");
+  assert.equal(plane7Jitter.cutSec, 1006);
+  assert.equal(plane7Jitter.who[0].sec, 1140);
+  assert.match(T.reviveWho(plane7Jitter), /2번 닉2 1140초 탑승 · 4페이즈 961초 · 컷 1006초/);
+
+  const plane7 = T.lateReviveCheck(extract([["account.a3", 1141]]), members, 4, officialOpts);
+  assert.equal(plane7.state, "late");
+  assert.equal(plane7.who[0].sec, 1141);
+
+  // 회차별 late_revive_cut_sec 최우선 적용: 990초(16:30 초과) 지정 시 990s ok · 991s late / 1200초 지정 시 1141s ok
+  const custom990 = T.lateReviveCheck(extract([["account.a1", 990]]), members, 4, { graceSec: 45, cutSec: 990 });
+  assert.equal(custom990.state, "ok");
+  assert.equal(custom990.cutSec, 990);
+  const custom990Late = T.lateReviveCheck(extract([["account.a1", 991]]), members, 4, { graceSec: 45, cutSec: 990 });
+  assert.equal(custom990Late.state, "late");
+  assert.equal(custom990Late.cutSec, 990);
+  const custom1200 = T.lateReviveCheck(extract([["account.a1", 1141]]), members, 4, { graceSec: 45, cutSec: 1200 });
+  assert.equal(custom1200.state, "ok");
+  assert.equal(custom1200.cutSec, 1200);
+
+  // LogPhaseChange 자체가 빈 텔레메트리(phases=[])는 fallback 990초 적용 · 4페이즈 전 조기 종료(phases=[1,2,3])는 ok 유지
+  const noPhaseOk = T.lateReviveCheck(extract([["account.a1", 990]], { phases: [] }), members, 4, officialOpts);
+  assert.equal(noPhaseOk.state, "ok");
+  assert.equal(noPhaseOk.cutSec, 990);
+  const noPhaseLate = T.lateReviveCheck(extract([["account.a1", 1141]], { phases: [] }), members, 4, officialOpts);
+  assert.equal(noPhaseLate.state, "late");
+  assert.equal(noPhaseLate.cutSec, 990);
+  const earlyEnd = T.lateReviveCheck(extract([["account.a1", 841]], { phases: [[1, 120], [2, 480], [3, 781]] }), members, 4, officialOpts);
+  assert.equal(earlyEnd.state, "ok");
+  assert.equal(earlyEnd.phaseAt, null);
+});
+
+test("B6 · 집계 연동: 공식 회차(id=10) 6차 16:31 허용 vs 7차 19:01 −10 · event_defs.late_revive_cut_sec 우선 · 미마이그레이션 칼럼(42703) 자동 폴백", async () => {
+  const EV10 = { id: 10, name: "10회 공식", start: Date.parse("2026-12-10T11:30:00Z"), end: Date.parse("2026-12-10T13:30:00Z") };
+  const A = accsOf("a");
+  const at = (min) => EV10.start + min * 60000;
+  const matches = [
+    squadMatch("m_6th", at(10), A, { kills: 12, rank: 1 }),
+    squadMatch("m_7th", at(45), A, { kills: 10 }),
+  ];
+  const tel = {
+    m_6th: telFor(at(10), [["account.a2", 991]]),          // 6차 비행기 16:31 → 공식 시즌 기본(phase4+45s=1006s) 허용
+    m_7th: telFor(at(45), [["account.a3", 1141]]),         // 7차 비행기 19:01 → 위반 −10
+  };
+  const w1 = fakeWorld({ ev: EV10, cfgValue: {}, matches, teamRows: [teamRow("현성팀", "a")], tel });
+  const r1 = await w1.bot.aggregate();
+  assert.equal(r1.cfg.reviveGraceSec, 45);
+  assert.deepEqual(r1.teams[0].games.map((g) => [g.matchId, g.revive.state, g.revive.cutSec, g.reviveOut, g.score]), [
+    ["m_6th", "ok", 1006, false, 20],
+    ["m_7th", "late", 1006, true, -10],
+  ]);
+
+  // event_defs.late_revive_cut_sec = 990 이 DB에 있으면 phase4+45s 보다 최우선 적용 → 991초(m_6th)도 위반
+  let selectCalls = 0;
+  const botCustom = k.createKillrace({
+    sbSelect: async (table, q) => {
+      if (table === "event_defs") {
+        selectCalls++;
+        return [{ id: 10, name: EV10.name, window_start: new Date(EV10.start).toISOString(), window_end: new Date(EV10.end).toISOString(), late_revive_cut_sec: 990 }];
+      }
+      if (table === "event_teams") return [teamRow("현성팀", "a")];
+      return [];
+    },
+    sbUpsert: async () => {},
+    sbPatch: async () => {},
+    pubgGet: async () => ({ data: A.map((id) => ({ id, attributes: { name: id }, relationships: { matches: { data: [{ id: "m_6th" }, { id: "m_7th" }] } } })) }),
+    pubgMatch: async (_p, id) => {
+      const m = matches.find((x) => x.id === id);
+      return { duration: 1500, createdAt: new Date(m.at).toISOString(), mapName: "Baltic_Main", mode: m.mode || "squad", matchType: "official", telemetryUrl: `https://telemetry-cdn.pubg.com/${id}.json`, rosters: m.rosters, parts: m.parts };
+    },
+    fetchImpl: async (url) => {
+      const id = url.match(/\/([^/]+)\.json$/)[1];
+      const body = JSON.stringify(tel[id]);
+      return { ok: true, status: 200, headers: new Headers({ "content-length": String(body.length) }), body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(body)); c.close(); } }) };
+    },
+    now: () => EV10.end,
+    sleep: async () => {},
+    playersGapMs: 0,
+    log: { log() {}, warn() {}, error() {} },
+  });
+  const r2 = await botCustom.aggregate();
+  assert.ok(selectCalls > 0);
+  assert.deepEqual(r2.teams[0].games.map((g) => [g.matchId, g.revive.state, g.revive.cutSec, g.reviveOut]), [
+    ["m_6th", "late", 990, true],
+    ["m_7th", "late", 990, true],
+  ]);
+
+  // DB에 late_revive_cut_sec 칼럼이 아직 없을 때(42703) 기본 select 로 자동 폴백해 중단 없이 동작
+  const seenQueries = [];
+  const botNoCol = k.createKillrace({
+    sbSelect: async (table, q) => {
+      if (table === "event_defs") {
+        seenQueries.push(q);
+        if (q.includes("late_revive_cut_sec")) {
+          const err = new Error("column event_defs.late_revive_cut_sec does not exist");
+          err.status = 400;
+          err.body = '{"code":"42703"}';
+          throw err;
+        }
+        return [{ id: 10, name: EV10.name, window_start: new Date(EV10.start).toISOString(), window_end: new Date(EV10.end).toISOString() }];
+      }
+      return [];
+    },
+    sbUpsert: async () => {},
+    sbPatch: async () => {},
+    pubgGet: async () => ({ data: [] }),
+    pubgMatch: async () => ({}),
+    now: () => EV10.start + 60000,
+    log: { log() {}, warn() {}, error() {} },
+  });
+  const evFallback = await botNoCol.eventById(10);
+  assert.equal(evFallback.id, 10);
+  assert.equal(evFallback.lateReviveCutSec, undefined);
+  assert.equal(seenQueries.length, 2);
+  assert.ok(seenQueries[0].includes("late_revive_cut_sec"));
+  assert.ok(!seenQueries[1].includes("late_revive_cut_sec"));
+});
+
+test("B6 · droppedBy 59초 유예(LATE_START_GRACE_MS): 2026-10-11 이후 회차는 end+59초 시작 판을 빠지는 판으로 오경고하지 않고 end+60초부터 빠짐 처리", async () => {
+  const start = Date.parse("2026-12-10T12:30:00Z");        // 21:30 KST
+  const end = Date.parse("2026-12-10T14:30:00Z");          // 23:30 KST (10/11 이후 → +59초 유예 적용)
+  const matchRows = [
+    { team_name: "현성팀", seq: 1, created_at: new Date(end - 60000).toISOString(), score: 20 },       // 23:29:00 → 정상
+    { team_name: "현성팀", seq: 2, created_at: new Date(end + 59000).toISOString(), score: 35 },       // 23:30:59 → 59초 유예 인정 (안 빠짐)
+    { team_name: "현성팀", seq: 3, created_at: new Date(end + 60000).toISOString(), score: 15 },       // 23:31:00 → 유예 초과 (빠짐)
+  ];
+  const bot = k.createKillrace({
+    sbSelect: async (table) => (table === "event_matches" ? matchRows : []),
+    sbUpsert: async () => {},
+    sbPatch: async () => {},
+    pubgGet: async () => ({ data: [] }),
+    pubgMatch: async () => ({}),
+    now: () => end + 10 * 60000,
+    log: { log() {}, warn() {}, error() {} },
+  });
+  const drops = await bot.droppedBy(10, { start, end });
+  assert.deepEqual(drops.map((d) => [d.team, d.seq]), [["현성팀", 3]]);
+});

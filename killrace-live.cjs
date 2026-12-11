@@ -208,6 +208,10 @@ function hostTimes({ start, end, boostAt } = {}, cur = {}) {
 }
 
 const shortErr = (e) => (e && e.userMsg ? e.userMsg : String(e && e.status ? `${e.status}` : (e && e.name === "AbortError") ? "timeout" : (e && e.message) || "error").replace(/\?\S*/g, "?…").slice(0, 60));
+const kstHms = (ms) => {
+  const d = new Date(Number(ms) + 9 * 3600e3);
+  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}:${String(d.getUTCSeconds()).padStart(2, "0")}`;
+};
 
 // CSV 시트지 셀 이스케이프 — 문자열 셀의 수식 주입(=, +, -, @, 탭, CR)을 따옴표+작은따옴표로 방어
 function csvText(v) {
@@ -313,30 +317,59 @@ function createLive(deps) {
               reached: { ...((prevRaw && prevRaw.reached && typeof prevRaw.reached === "object") ? prevRaw.reached : {}) },
               mismatch: { ...((prevRaw && prevRaw.mismatch && typeof prevRaw.mismatch === "object") ? prevRaw.mismatch : {}) },
             };
-            const messages = [];
+            const pending = [];
             for (const t of (hookBoard && Array.isArray(hookBoard.teams) ? hookBoard.teams : [])) {
               const displayName = String(t.name || "");
-              if (t.reachedAt != null && !notified.reached[displayName]) {
-                notified.reached[displayName] = doneAt;
-                messages.push(`🏁 [${ev.name}] ${displayName} 목표 점수 달성! (${t.total}/${t.goal}점 · ${t.games}판 확정) — 수고하셨습니다!`);
+              const teamKey = String(t.rawName || displayName);
+              const alreadyReached = Boolean(notified.reached[teamKey] || (displayName !== teamKey && notified.reached[displayName]));
+              if (t.reachedAt != null && !alreadyReached) {
+                // penalty 모드에서 텔레메트리 미확정(unknown) 인정 판이 남아 있으면 1틱 보류 (오알림 방지)
+                const hasUnknownRevive = !!(cfgNow && cfgNow.lateRevive === "penalty" && Array.isArray(t.rows)
+                  && t.rows.some((r) => r && r.seq != null && r.revive && r.revive.state === "unknown"));
+                if (!hasUnknownRevive) {
+                  const seqLabel = t.reachedSeq || t.games;
+                  const atLabel = Number.isFinite(Number(t.reachedAt)) && Number(t.reachedAt) > 0 ? ` ${kstHms(t.reachedAt)}` : "";
+                  pending.push({
+                    kind: "reached",
+                    key: teamKey,
+                    text: `🏁 [${ev.name}] ${displayName} 목표 점수 달성! (${t.total}/${t.goal}점 · ${seqLabel}판${atLabel} 확정) — 이제 쉬셔도 됩니다!`,
+                  });
+                }
               }
               for (const ex of (Array.isArray(t.excludedGames) ? t.excludedGames : [])) {
                 const mis = Array.isArray(ex && ex.mismatchIgns) ? ex.mismatchIgns.filter(Boolean) : [];
                 if (!mis.length) continue;
-                const mKey = `${displayName}|${ex.matchId || ex.at || ex.why || mis.join(",")}`;
-                if (!notified.mismatch[mKey]) {
-                  notified.mismatch[mKey] = doneAt;
-                  messages.push(`⚠️ [${ev.name}] ${displayName} 불인정 판 감지 (${ex.why || "인원 불일치"} · 미등록 닉: ${mis.join(", ")})`);
+                const suffix = ex.matchId || ex.at || ex.why || mis.join(",");
+                const mKey = `${teamKey}|${suffix}`;
+                const legacyMKey = `${displayName}|${suffix}`;
+                if (!notified.mismatch[mKey] && !(displayName !== teamKey && notified.mismatch[legacyMKey])) {
+                  pending.push({
+                    kind: "mismatch",
+                    key: mKey,
+                    text: `⚠️ [${ev.name}] ${displayName} 불인정 판 감지 (${ex.why || "인원 불일치"} · 미등록 닉: ${mis.join(", ")})`,
+                  });
                 }
               }
             }
-            if (messages.length) {
-              // 발송 전 멱등 마킹 저장 — 재시도·동시실행 시 중복 발송 방지
-              if (typeof deps.opsSet === "function") await deps.opsSet(notifyKey, notified);
-              else memNotified.set(ev.id, notified);
-              for (const text of messages) {
-                try { await deps.notifyDiscord(chId, text); }
-                catch (ne) { log.warn("[killrace-live] discord_notify_failed", shortErr(ne)); }
+            if (pending.length) {
+              // 실제 Discord 발송 성공 확인 후에만 멱등 키 마킹 (발송 실패/false 반환 시 미마킹 → 다음 틱 재시도)
+              let committed = 0;
+              for (const item of pending) {
+                try {
+                  const sentOk = await deps.notifyDiscord(chId, item.text);
+                  if (sentOk === false) {
+                    log.warn("[killrace-live] discord_notify_returned_false", item.kind);
+                    continue;
+                  }
+                  notified[item.kind][item.key] = doneAt;
+                  committed++;
+                } catch (ne) {
+                  log.warn("[killrace-live] discord_notify_failed", shortErr(ne));
+                }
+              }
+              if (committed > 0) {
+                if (typeof deps.opsSet === "function") await deps.opsSet(notifyKey, notified);
+                else memNotified.set(ev.id, notified);
               }
             }
           }
@@ -579,6 +612,18 @@ function createLive(deps) {
         if (!["penalty", "flag", "off"].includes(lr)) return res.status(400).json({ error: { code: "bad_mode" } });
         cfgPatch.lateRevive = lr;
       }
+      let lateReviveCutSec = null;
+      if (b.lateReviveCutSec != null && b.lateReviveCutSec !== "") {
+        const c = Number(b.lateReviveCutSec);
+        if (!(Number.isInteger(c) && c >= 0 && c <= 3600)) return res.status(400).json({ error: { code: "bad_late_revive_cut" } });
+        lateReviveCutSec = c;
+        cfgPatch.lateReviveCutSec = c;
+      }
+      if (b.reviveGraceSec != null && b.reviveGraceSec !== "") {
+        const g = Number(b.reviveGraceSec);
+        if (!(Number.isInteger(g) && g >= 0 && g <= 300)) return res.status(400).json({ error: { code: "bad_revive_grace" } });
+        cfgPatch.reviveGraceSec = g;
+      }
       if (b.boostMode != null) {
         const bm = String(b.boostMode);
         if (bm !== "seq" && bm !== "time") return res.status(400).json({ error: { code: "bad_boost_mode" } });
@@ -605,7 +650,7 @@ function createLive(deps) {
       if (cur && at <= cur.end + GRACE_MS && b.confirm !== true) {
         return res.status(409).json({ error: { code: "event_open" }, current: { id: cur.id, name: cur.name, end: cur.end } });
       }
-      const ev = await killrace.createEvent({ name, start: t.start, end: t.end });
+      const ev = await killrace.createEvent({ name, start: t.start, end: t.end, ...(lateReviveCutSec != null ? { lateReviveCutSec } : {}) });
       if (t.boostAt !== null) cfgPatch.boostAt = new Date(t.boostAt).toISOString();
       if (Object.keys(cfgPatch).length) await killrace.saveConfig(ev.id, cfgPatch);
       await hostLog(ev.id, { by, action, before: null, after: { name, start: t.start, end: t.end, boostAt: t.boostAt, ...(Object.keys(cfgPatch).length ? { config: cfgPatch } : {}) } });
@@ -644,16 +689,58 @@ function createLive(deps) {
       if (drops.length && ready()) { const r = await run("manual", { ev: await killrace.eventById(ev.id) }); rerun = r.ok ? "ok" : r.code; }
       return done({ changed: true, dropped: drops.length, rerun });
     }
-    // 늦은 블루칩 부활 판정 방식(§1.14) — penalty(−10) · flag(의심 표시만) · off. 바꾸면 바로 한 번 집계해 판 점수를 다시 센다
+    // 늦은 블루칩 부활 판정 방식(§1.14 · B6) — penalty(−10) · flag(의심 표시만) · off + 선택적 lateReviveCutSec(0~3600 또는 null) / reviveGraceSec(0~300). 바꾸면 바로 한 번 집계해 판 점수를 다시 센다
     if (action === "lateRevive") {
-      const mode = String(b.mode == null ? "" : b.mode);
-      if (!["penalty", "flag", "off"].includes(mode)) return res.status(400).json({ error: { code: "bad_mode" } });
-      if (cfg.lateRevive === mode) return done({ changed: false, lateRevive: mode });
-      await killrace.saveConfig(ev.id, { lateRevive: mode });
-      await hostLog(ev.id, { by, action, before: cfg.lateRevive, after: mode });
+      const hasMode = b.mode !== undefined;
+      const hasCut = b.lateReviveCutSec !== undefined;
+      const hasGrace = b.reviveGraceSec !== undefined;
+      if (!hasMode && !hasCut && !hasGrace) return res.status(400).json({ error: { code: "bad_mode" } });
+      const patch = {};
+      const beforeObj = {};
+      const afterObj = {};
+      let mode = cfg.lateRevive;
+      if (hasMode) {
+        mode = String(b.mode == null ? "" : b.mode);
+        if (!["penalty", "flag", "off"].includes(mode)) return res.status(400).json({ error: { code: "bad_mode" } });
+        if (cfg.lateRevive !== mode) { patch.lateRevive = mode; beforeObj.lateRevive = cfg.lateRevive; afterObj.lateRevive = mode; }
+      }
+      let cutVal;
+      if (hasCut) {
+        cutVal = b.lateReviveCutSec === null || b.lateReviveCutSec === "" ? null : Number(b.lateReviveCutSec);
+        if (cutVal !== null && !(Number.isInteger(cutVal) && cutVal >= 0 && cutVal <= 3600)) {
+          return res.status(400).json({ error: { code: "bad_late_revive_cut" } });
+        }
+        const prevCut = ev.lateReviveCutSec != null ? ev.lateReviveCutSec : (cfg.lateReviveCutSec != null ? cfg.lateReviveCutSec : null);
+        if (prevCut !== cutVal) { patch.lateReviveCutSec = cutVal; beforeObj.lateReviveCutSec = prevCut; afterObj.lateReviveCutSec = cutVal; }
+      }
+      if (hasGrace) {
+        const g = Number(b.reviveGraceSec);
+        if (!(Number.isInteger(g) && g >= 0 && g <= 300)) return res.status(400).json({ error: { code: "bad_revive_grace" } });
+        const prevG = cfg.reviveGraceSec != null ? cfg.reviveGraceSec : 0;
+        if (prevG !== g) { patch.reviveGraceSec = g; beforeObj.reviveGraceSec = prevG; afterObj.reviveGraceSec = g; }
+      }
+      if (!Object.keys(patch).length) return done({ changed: false, lateRevive: mode, ...(hasCut ? { lateReviveCutSec: cutVal } : {}) });
+      if (hasCut && Object.prototype.hasOwnProperty.call(patch, "lateReviveCutSec") && typeof killrace.updateEventLateReviveCutSec === "function") {
+        await killrace.updateEventLateReviveCutSec(ev.id, cutVal);
+      }
+      await killrace.saveConfig(ev.id, patch);
+      const simpleModeOnly = hasMode && !hasCut && !hasGrace;
+      await hostLog(ev.id, { by, action, before: simpleModeOnly ? cfg.lateRevive : beforeObj, after: simpleModeOnly ? mode : afterObj });
+      eventsCache = null; pastCache.clear();
       let rerun = null;
-      if (ready()) { const r = await run("manual", { ev }); rerun = r.ok ? "ok" : r.code; }
-      return done({ changed: true, lateRevive: mode, rerun });
+      if (ready()) { const r = await run("manual", { ev: await killrace.eventById(ev.id).catch(() => ev) }); rerun = r.ok ? "ok" : r.code; }
+      return done({ changed: true, lateRevive: mode, ...(hasCut ? { lateReviveCutSec: cutVal } : {}), rerun });
+    }
+    // 알림 채널 on/off(B6) — 열린 회차에 discordChannelId 설정/해제
+    if (action === "discordChannel") {
+      const rawCh = b.discordChannelId == null ? "" : String(b.discordChannelId).trim();
+      if (rawCh && !/^\d{5,25}$/.test(rawCh)) return res.status(400).json({ error: { code: "bad_discord_channel" } });
+      const nextCh = rawCh || null;
+      const prevCh = cfg.discordChannelId || null;
+      if (prevCh === nextCh) return done({ changed: false, discordChannelId: nextCh });
+      await killrace.saveConfig(ev.id, { discordChannelId: nextCh });
+      await hostLog(ev.id, { by, action, before: prevCh, after: nextCh });
+      return done({ changed: true, discordChannelId: nextCh });
     }
     // 채점 방식(§1.38.1) — classic(총점·감점) | race(목표 선착 · racePenalty "none"이면 사망감점 0 · 팀별 목표 teamGoals)
     if (action === "scoring") {
@@ -739,7 +826,7 @@ function createLive(deps) {
       return done({ ms: r.ms });
     }
     // ── 진행자 화면 대회 설정(§1.7) — 새 대회 만들기 · 시각 고치기 · 팀별 보너스 · 늦은 부활 판정 방식(§1.14). 누가(by) · 언제 · 전 → 후 를 회차마다 남긴다 ──
-    if (action === "eventCreate" || action === "eventTimes" || action === "bonus" || action === "lateRevive" || action === "scoring") return hostAction(action, b, res, done);
+    if (action === "eventCreate" || action === "eventTimes" || action === "bonus" || action === "lateRevive" || action === "scoring" || action === "discordChannel") return hostAction(action, b, res, done);
     const ev = await killrace.currentEvent();
     if (action === "auto") { await killrace.saveConfig(ev.id, { auto: b.on !== false }); return done({ auto: b.on !== false }); }
     if (action === "boostAt") {

@@ -84,6 +84,9 @@ const RACE_GOAL_DEFAULT = 150;                  // 레이스 회차(§1.38.1) �
 const LATE_REVIVE_FROM_EVENT = 5;               // 늦은 블루칩 부활 −10 을 기본으로 켜는 첫 회차(오너 10/7 · §1.14) — 설정에 lateRevive 가 있으면 그것이 먼저
 const LATE_REVIVE_MODES = ["penalty", "flag", "off"];
 const REVIVE_PHASE_DEFAULT = 4;                 // 이 페이즈가 시작된 뒤 부활 비행기에 타면 위반(오너: 「3페이지까지만」)
+const REVIVE_GRACE_SEC_DEFAULT = 45;            // B6 실측 개정(2026-12-11): 6차 비행기(16:31 / 991s) 허용 · 7차(19:01 / 1141s)부터 위반 — phase4At(961s) + 45s = 1006s(16:46)
+const REVIVE_GRACE_FROM_EVENT = 10;             // 공식 시즌(event_id >= 10)부터 기본 45초 유예 적용 · 기존 베타(1~9회) 소급 없음
+const LATE_REVIVE_CUT_SEC_FALLBACK = 990;       // phase4At 미수신(LogPhaseChange 누락) 시 fallback 컷(16:30 = 990초)
 const REVIVE_JOBS_PER_RUN = 8;                  // 늦은 부활 판정용 텔레메트리 — 한 번 집계에 받는 판 상한(못 받은 판이 쌓여도 집계가 길어지지 않게)
 const REVIVE_RETRY_MS = [2, 4, 8, 16].map((m) => m * 60000);   // 못 받은 판을 다시 받기까지 쉬는 시간(실패 횟수 순 · 마지막 값 반복)
 const MAP_KO = {
@@ -385,15 +388,34 @@ function telemetryVerdict(ev, member, place) {
 }
 const deathTypeVerdict = (member) => ({ dead: member.deathType !== "alive", why: "deathType" });
 
-// 늦은 블루칩 부활(§1.14 · 판 하나) — tel = 저장된 텔레메트리 추출({ players{계정:{ redeploys[_D…] }}, phases[{ phase, at }], matchStart }) ·
-// members = 그 판 출전 선수. phase 페이즈의 첫 시작 시각 이후(같은 시각 포함)에 부활 비행기에 탄 선수가 있으면 late.
-// 텔레메트리가 없거나 페이즈를 안 담은 옛 추출이면 unknown(위반 아님). 그 페이즈가 오기 전에 끝난 판은 ok.
-function lateReviveCheck(tel, members, phase = REVIVE_PHASE_DEFAULT) {
+// 늦은 블루칩 부활(§1.14 · B6 개정 · 판 하나) — tel = 저장된 텔레메트리 추출({ players{계정:{ redeploys[_D…] }}, phases[{ phase, at }], matchStart }) ·
+// members = 그 판 출전 선수.
+// 컷 우선순위: ① 회차별 cutSec(late_revive_cut_sec · matchStart + cutSec 초과 시 위반)
+//            ② phaseStart + graceSec (공식 시즌 기본 graceSec=45 → 실측 16:46 초과 시 위반 · 6차 16:31 허용 / 7차 19:01부터 위반 · 베타는 graceSec=0, 같은 시각 포함)
+//            ③ LogPhaseChange 자체가 비어 있을 때만 fallbackCutSec(990초 초과) 적용 · 4페이즈 전 조기 종료 판(phases=[1,2,3])은 ok.
+// 텔레메트리가 없거나 페이즈를 안 담은 옛 추출이면 unknown(위반 아님).
+function lateReviveCheck(tel, members, phase = REVIVE_PHASE_DEFAULT, opts = null) {
+  const o = typeof opts === "number" ? { graceSec: opts } : (opts && typeof opts === "object" ? opts : {});
+  const graceSec = Number.isInteger(o.graceSec) && o.graceSec >= 0 ? o.graceSec : 0;
+  const cutSecOpt = Number.isInteger(o.cutSec) && o.cutSec >= 0 ? o.cutSec : null;
+  const fallbackCutSec = Number.isInteger(o.fallbackCutSec) && o.fallbackCutSec >= 0 ? o.fallbackCutSec : null;
   if (!tel || !Array.isArray(tel.phases)) return { state: "unknown", phase };
   const starts = tel.phases.filter((x) => x && x.phase === phase).map((x) => Date.parse(x.at)).filter(Number.isFinite);
-  const cut = starts.length ? Math.min(...starts) : null;
+  const phaseStart = starts.length ? Math.min(...starts) : null;
   const t0 = Date.parse(tel.matchStart);
   const sec = (ms) => (Number.isFinite(t0) ? Math.round((ms - t0) / 1000) : null);
+  let cut = null;
+  let strictGt = false;
+  if (cutSecOpt != null && Number.isFinite(t0)) {
+    cut = t0 + cutSecOpt * 1000;
+    strictGt = true;
+  } else if (phaseStart !== null) {
+    cut = phaseStart + graceSec * 1000;
+    strictGt = graceSec > 0;
+  } else if (tel.phases.length === 0 && fallbackCutSec != null && Number.isFinite(t0)) {
+    cut = t0 + fallbackCutSec * 1000;
+    strictGt = true;
+  }
   let rides = 0; const who = [];
   for (const m of members || []) {
     const pl = tel.players && tel.players[m.accountId];
@@ -401,10 +423,18 @@ function lateReviveCheck(tel, members, phase = REVIVE_PHASE_DEFAULT) {
       const ms = Date.parse(d);
       if (!Number.isFinite(ms)) continue;
       rides++;
-      if (cut !== null && ms >= cut) who.push({ slot: m.slot, ign: m.ign || null, at: new Date(ms).toISOString(), sec: sec(ms) });
+      if (cut !== null && (strictGt ? ms > cut : ms >= cut)) who.push({ slot: m.slot, ign: m.ign || null, at: new Date(ms).toISOString(), sec: sec(ms) });
     }
   }
-  const base = { phase, phaseAt: cut === null ? null : new Date(cut).toISOString(), phaseSec: cut === null ? null : sec(cut), rides };
+  const hasCustomCut = cutSecOpt != null || graceSec > 0;
+  const base = {
+    phase,
+    phaseAt: phaseStart === null ? null : new Date(phaseStart).toISOString(),
+    phaseSec: phaseStart === null ? null : sec(phaseStart),
+    ...(hasCustomCut ? { cutSec: cut === null ? null : sec(cut) } : {}),
+    ...(graceSec > 0 && cutSecOpt == null ? { graceSec } : {}),
+    rides,
+  };
   return who.length ? { state: "late", ...base, who: who.sort((a, b) => a.at.localeCompare(b.at) || a.slot - b.slot) } : { state: "ok", ...base };
 }
 // 저장된 판 flags → 늦은 부활로 −10 이 된 판인가(그때 설정이 penalty 였고 위반). 이탈과 같은 길로 센다(점수 · 동점 기준 · 개인 기록)
@@ -412,7 +442,8 @@ const reviveOutOf = (f) => !!(f && f.revive && f.revive.state === "late" && f.re
 // 「2번 닉 991초 탑승 · 4페이즈 961초」 — 오너 카드 · 로그용
 function reviveWho(r) {
   const who = (r.who || []).map((w) => `${w.slot}번 ${w.ign || "?"}${w.sec != null ? ` ${w.sec}초` : ""} 탑승`).join(", ");
-  return `${who}${r.phaseSec != null ? ` · ${r.phase}페이즈 ${r.phaseSec}초` : ""}`;
+  const cutNote = r.cutSec != null ? ` · 컷 ${r.cutSec}초` : "";
+  return `${who}${r.phaseSec != null ? ` · ${r.phase}페이즈 ${r.phaseSec}초` : ""}${cutNote}`;
 }
 
 // 판 기본 점수(이탈 표시 전) — 집계(scoreGame)와 /킬내기이탈(저장값으로 다시 셈)이 같은 식을 쓴다
@@ -510,10 +541,19 @@ function normEventConfig(value, evId) {
   if (v.voidGames && typeof v.voidGames === "object") for (const [k2, on] of Object.entries(v.voidGames)) if (on === true) voidGames[k2] = true;
   const liveTokens = {};
   if (v.liveTokens && typeof v.liveTokens === "object") for (const [k2, t2] of Object.entries(v.liveTokens)) if (typeof t2 === "string" && t2) liveTokens[k2] = t2;
-  // 늦은 블루칩 부활(§1.14) — 설정에 없으면 회차 번호로: 5회부터 "penalty" · 1 ~ 4회 "off"(지난 회차 점수 그대로)
+  // 늦은 블루칩 부활(§1.14 · B6) — 설정에 없으면 회차 번호로: 5회부터 "penalty" · 1 ~ 4회 "off"(지난 회차 점수 그대로)
   const lateRevive = LATE_REVIVE_MODES.includes(v.lateRevive) ? v.lateRevive
     : Number.isInteger(Number(evId)) && Number(evId) >= LATE_REVIVE_FROM_EVENT ? "penalty" : "off";
   const revivePhase = Number.isInteger(v.revivePhase) && v.revivePhase >= 2 && v.revivePhase <= 9 ? v.revivePhase : REVIVE_PHASE_DEFAULT;
+  // 늦은 부활 유예(B6) — 공식 시즌(10회부터) 기본 45초(phase4At+45s = 실측 16:46 · 6차 16:31 허용 / 7차 19:01부터 위반), 베타(1~9회) 기본 0초(소급 없음)
+  const hasReviveGrace = v.reviveGraceSec !== null && v.reviveGraceSec !== undefined && v.reviveGraceSec !== ""
+    && Number.isInteger(Number(v.reviveGraceSec)) && Number(v.reviveGraceSec) >= 0 && Number(v.reviveGraceSec) <= 300;
+  const reviveGraceSec = hasReviveGrace
+    ? Number(v.reviveGraceSec)
+    : (Number.isInteger(Number(evId)) && Number(evId) >= REVIVE_GRACE_FROM_EVENT ? REVIVE_GRACE_SEC_DEFAULT : 0);
+  const hasLateReviveCutSec = v.lateReviveCutSec !== null && v.lateReviveCutSec !== undefined && v.lateReviveCutSec !== ""
+    && Number.isInteger(Number(v.lateReviveCutSec)) && Number(v.lateReviveCutSec) >= 0 && Number(v.lateReviveCutSec) <= 3600;
+  const lateReviveCutSec = hasLateReviveCutSec ? Number(v.lateReviveCutSec) : null;
   // 사망 감점 기준(§1.22) — "tier"(팀 안 티어 순서) · "slot"(슬롯 번호). 설정에 없으면 7회(event 8)부터 "tier"
   const penaltyBy = v.penaltyBy === "tier" || v.penaltyBy === "slot" ? v.penaltyBy
     : Number.isInteger(Number(evId)) && Number(evId) >= TIER_PENALTY_FROM_EVENT ? "tier" : "slot";
@@ -578,6 +618,8 @@ function normEventConfig(value, evId) {
     auto: v.auto !== false, voidDeaths, voidGames, liveTokens, lateRevive, revivePhase, penaltyBy, mode,
     excludeBots: v.excludeBots === true,   // §1.25 팀 점수에서도 봇(ai.*) 킬 · 딜 빼기(기본 꺼짐 · 치킨 · 감점은 그대로)
     scoring, race,
+    ...(reviveGraceSec > 0 || hasReviveGrace ? { reviveGraceSec } : {}),
+    ...(lateReviveCutSec != null ? { lateReviveCutSec } : {}),
     ...(hasAutoFlag ? { autoManaged, notifyInServer } : {}),
     ...(Object.keys(teamLabels).length ? { teamLabels } : {}),
     ...(Object.keys(teamSlotPenalties).length ? { teamSlotPenalties } : {}),
@@ -977,6 +1019,8 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
       kills, damage: Math.floor(damage), dmgPts: dmgPoints(damage), chicken: chickenPoints(r.win_place), place: r.win_place,
       penalty, deadSlots: Array.isArray(f.deadSlots) ? f.deadSlots : [], voidSlots: Array.isArray(f.voidSlots) ? f.voidSlots : [], boost, leave,
       revive: rv ? { state: rv.state, rule: rv.rule || null, phase: rv.phase || null, sec: rv.phaseSec == null ? null : rv.phaseSec,
+        ...(rv.cutSec != null ? { cutSec: rv.cutSec } : {}),
+        ...(rv.graceSec != null ? { graceSec: rv.graceSec } : {}),
         who: (Array.isArray(rv.who) ? rv.who : []).map((w) => ({ slot: w.slot, ign: w.ign || null, sec: w.sec == null ? null : w.sec })) } : null,
       reviveOut: reviveOutOf(f),
       ...(f.botAdj ? { bots: { kills: Number(f.botAdj.kills) || 0, damage: Math.floor(Number(f.botAdj.damage) || 0) } } : {}),   // §1.25 뺀 봇 몫
@@ -1012,10 +1056,14 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
     t.chase = { toFirst, need, afterChicken: Math.max(0, need - CHICKEN_BONUS), toNext: above.total - t.total, nextName: labelOf(above.team.name) };
   });
   const prev = (lv.ranks && lv.ranks.prev) || {};
+  const effectiveCutSec = ev && ev.lateReviveCutSec != null ? ev.lateReviveCutSec : (cfg.lateReviveCutSec != null ? cfg.lateReviveCutSec : null);
   return {
-    event: { name: ev.name, start: ev.start, end: ev.end, ...(ev.id != null ? { season: ev.season || seasonOfEvent(ev.id) } : {}) }, serverNow: at, admin: !!admin,
+    event: { name: ev.name, start: ev.start, end: ev.end, ...(ev.id != null ? { season: ev.season || seasonOfEvent(ev.id) } : {}), ...(effectiveCutSec != null ? { lateReviveCutSec: effectiveCutSec } : {}) }, serverNow: at, admin: !!admin,
     boostAt: cfg.boostAt, boostMul: cfg.boostMul, boostMode: cfg.boostMode, boostSeqs: cfg.boostSeqs, auto: cfg.auto, updatedAt,
-    lateRevive: cfg.lateRevive, revivePhase: cfg.revivePhase, penaltyBy: cfg.penaltyBy, mode: cfg.mode, excludeBots: !!cfg.excludeBots,
+    lateRevive: cfg.lateRevive, revivePhase: cfg.revivePhase,
+    ...(cfg.reviveGraceSec != null ? { reviveGraceSec: cfg.reviveGraceSec } : {}),
+    ...(effectiveCutSec != null ? { lateReviveCutSec: effectiveCutSec } : {}),
+    penaltyBy: cfg.penaltyBy, mode: cfg.mode, excludeBots: !!cfg.excludeBots,
     scoring: raceOn ? "race" : "classic", ...(raceOn ? { race: { goal: cfg.race.goal, penalty: cfg.race.penalty, goalBy: cfg.race.goalBy } } : {}),
     run: lv.run || null, rankChangedAt: (lv.ranks && lv.ranks.at) || null,
     gains: (lv.gains || []).filter((g) => at - g.at < GAIN_SHOW_MS).map((g) => ({ ...g, team: labelOf(g.team) })),
@@ -1032,7 +1080,7 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
         boosts: t.boosts, nextBoost: t.nextBoost,
         chase: t.chase, members: t.members, rows: t.rows,
         excludedGames: t.excludedGames, excludedCount: t.excludedGames.length,
-        ...(admin ? { excluded: t.other, liveToken: cfg.liveTokens[t.team.name] || null } : {}),
+        ...(admin ? { rawName: t.team.name, excluded: t.other, liveToken: cfg.liveTokens[t.team.name] || null } : {}),
       };
     }),
   };
@@ -1164,6 +1212,7 @@ function createKillrace(deps) {
   const telRetry = new Map(); const TEL_RETRY_MAX = 400;      // 늦은 부활용 텔레메트리를 못 받은 판 — matchId → { n, nextAt }(실행 사이 메모리 · 재시작하면 처음부터)
   let aggChain = Promise.resolve();                      // 집계는 한 번에 하나(자동 · 「지금 집계」 · /킬내기집계 가 겹쳐도 차례로)
   let playersPausedUntil = 0;                            // 개인별 판 기록 표(§66)가 없으면 잠깐 쉰다
+  let cutColPausedUntil = 0;                             // event_defs.late_revive_cut_sec 칼럼(§119)이 아직 미적용이면 잠깐 쉬고 기본 select 로 폴백
 
   // 개인별 판 기록(§1.8) — event_matches 를 저장한 뒤에 부른다. 실패해도 던지지 않는다(집계 · 점수는 이미 저장됐다).
   // 표가 없으면(§66 실행 전 · 404 · PGRST205 · 42P01) 10분 쉬고, 그 밖의 실패는 다음 집계 때 다시 쓴다(매번 전부 덮어써서 빠진 줄이 남지 않는다)
@@ -1214,44 +1263,101 @@ function createKillrace(deps) {
   }
 
   // 지난 회차 보기(읽기만) — 번호로 한 회차 · 회차 목록(최신순). 「지금 대회」는 그대로 가장 큰 번호다
-  const evOf = (e) => ({ id: e.id, name: e.name, start: Date.parse(e.window_start), end: Date.parse(e.window_end), season: seasonOfEvent(e.id) });
+  const normCutSec = (v) => (v !== null && v !== undefined && v !== "" && Number.isInteger(Number(v)) && Number(v) >= 0 && Number(v) <= 3600 ? Number(v) : null);
+  const evOf = (e) => {
+    const cutSec = normCutSec(e && e.late_revive_cut_sec);
+    return {
+      id: e.id, name: e.name, start: Date.parse(e.window_start), end: Date.parse(e.window_end),
+      season: seasonOfEvent(e.id),
+      ...(cutSec != null ? { lateReviveCutSec: cutSec } : {}),
+    };
+  };
+  const isMissingCutColErr = (e) => {
+    if (!e) return false;
+    const s = `${e.status || ""} ${e.body || ""} ${e.message || ""}`;
+    return /42703|PGRST204|late_revive_cut_sec/i.test(s);
+  };
+  async function selectEvents(restQuery) {
+    if (now() >= cutColPausedUntil) {
+      try {
+        return await sbSelect("event_defs", `select=id,name,window_start,window_end,late_revive_cut_sec&${restQuery}`);
+      } catch (e) {
+        if (!isMissingCutColErr(e)) throw e;
+        cutColPausedUntil = now() + PLAYERS_TABLE_PAUSE_MS;
+        log.warn("[killrace] late_revive_cut_sec_col_missing", logSafe(e));
+      }
+    }
+    return sbSelect("event_defs", `select=id,name,window_start,window_end&${restQuery}`);
+  }
   // 「지금 대회」(§1.6 · 10/10 지휘) — 시간창 안(끝 + CURRENT_GRACE_MS 까지 · 결과 · 포스터가 막 끝난 회차를 보게) → 없으면 다음에 오는 회차 → 없으면 마지막 회차.
   //   종전은 「가장 큰 번호」였다 — 연습 회차(9번)를 정규 회차(8번) 뒤에 만들면 정규 회차 날에도 연습판을 가리켰다.
   async function currentEvent() {
-    const rows = await sbSelect("event_defs", "select=id,name,window_start,window_end&order=id.desc&limit=50");
+    const rows = await selectEvents("order=id.desc&limit=50");
     if (!rows.length) throw userErr("이벤트가 아직 없어요(event_defs 비어 있음).");
     return pickCurrentEvent(rows.map(evOf), now());
   }
   async function eventById(id) {
-    const rows = await sbSelect("event_defs", `select=id,name,window_start,window_end&id=eq.${Number(id)}&limit=1`);
+    const rows = await selectEvents(`id=eq.${Number(id)}&limit=1`);
     if (!rows.length) throw userErr(`${id}번 회차가 없어요. 번호를 다시 한 번 볼까요? ✏️`);
     return evOf(rows[0]);
   }
-  const listEvents = async () => (await sbSelect("event_defs", "select=id,name,window_start,window_end&order=id.desc&limit=50")).map(evOf);
+  const listEvents = async () => (await selectEvents("order=id.desc&limit=50")).map(evOf);
   // 열린 대회(docs/killrace-api.md §1.6) — 지금 시각이 [시작, 끝 + graceMs] 안인 대회 전부 · 번호 큰 순 limit 개까지.
   // 자동 집계(killrace-live tick)가 이것을 돈다. 「지금 대회」는 currentEvent(시간창 → 다음 → 마지막 · pickCurrentEvent)
   async function openEvents({ at = now(), graceMs = 0, limit = OPEN_EVENTS_MAX } = {}) {
     const iso = (ms) => encodeURIComponent(new Date(ms).toISOString());
-    const rows = await sbSelect("event_defs",
-      `select=id,name,window_start,window_end&window_start=lte.${iso(at)}&window_end=gte.${iso(at - graceMs)}&order=id.desc&limit=${limit + 1}`);
+    const rows = await selectEvents(
+      `window_start=lte.${iso(at)}&window_end=gte.${iso(at - graceMs)}&order=id.desc&limit=${limit + 1}`);
     if (rows.length > limit) log.warn(`[killrace] open_events_capped shown=${limit}`);
     return rows.slice(0, limit).map(evOf);
   }
   // ── 진행자 화면 「새 대회 만들기」 · 「시각 고치기」(docs/killrace-api.md §1.7) — 검사 · 확인 · 기록은 killrace-live postAdmin 이 한다 ──
-  async function createEvent({ name, start, end }) {
+  async function createEvent({ name, start, end, lateReviveCutSec = null }) {
     if (!sbInsert) throw new Error("no_sbInsert");
-    const row = await sbInsert("event_defs", { name, window_start: new Date(start).toISOString(), window_end: new Date(end).toISOString() });
+    const basePayload = { name, window_start: new Date(start).toISOString(), window_end: new Date(end).toISOString() };
+    const cutSec = normCutSec(lateReviveCutSec);
+    let row;
+    if (cutSec != null && now() >= cutColPausedUntil) {
+      try {
+        row = await sbInsert("event_defs", { ...basePayload, late_revive_cut_sec: cutSec });
+      } catch (e) {
+        if (!isMissingCutColErr(e)) throw e;
+        cutColPausedUntil = now() + PLAYERS_TABLE_PAUSE_MS;
+        log.warn("[killrace] late_revive_cut_sec_col_missing", logSafe(e));
+        row = await sbInsert("event_defs", basePayload);
+      }
+    } else {
+      row = await sbInsert("event_defs", basePayload);
+    }
     if (!row || row.id == null) throw new Error("event_insert_failed");
     return evOf(row);
+  }
+  async function updateEventLateReviveCutSec(evId, cutSec) {
+    const val = cutSec == null || cutSec === "" ? null : normCutSec(cutSec);
+    if (cutSec != null && cutSec !== "" && val == null) {
+      throw userErr("늦은 부활 컷(초)은 0~3600 사이 정수여야 해요.");
+    }
+    if (now() >= cutColPausedUntil) {
+      try {
+        await sbPatch("event_defs", `id=eq.${Number(evId)}`, { late_revive_cut_sec: val });
+        return { ok: true, column: true, lateReviveCutSec: val };
+      } catch (e) {
+        if (!isMissingCutColErr(e)) throw e;
+        cutColPausedUntil = now() + PLAYERS_TABLE_PAUSE_MS;
+        log.warn("[killrace] late_revive_cut_sec_col_missing", logSafe(e));
+        return { ok: true, column: false, lateReviveCutSec: val };
+      }
+    }
+    return { ok: true, column: false, lateReviveCutSec: val };
   }
   async function updateEventTimes(evId, { start, end }) {
     await sbPatch("event_defs", `id=eq.${Number(evId)}`, { window_start: new Date(start).toISOString(), window_end: new Date(end).toISOString() });
     return eventById(evId);
   }
-  // 창을 [start, end) 로 바꾸면 빠지는 인정 판(시작 시각이 창 밖) — 팀 · 순번 · 시작 시각 · 판 점수
+  // 창을 [start, end) 로 바꾸면 빠지는 인정 판(시작 시각이 창 밖 · 10/11 이후 59초 유예 startsInWindow 반영) — 팀 · 순번 · 시작 시각 · 판 점수
   async function droppedBy(evId, { start, end }) {
     const rows = await sbSelect("event_matches", `select=team_name,seq,created_at,score&event_id=eq.${Number(evId)}&seq=not.is.null&order=created_at.asc`);
-    return rows.filter((r) => { const t = Date.parse(r.created_at); return !(Number.isFinite(t) && t >= start && t < end); })
+    return rows.filter((r) => { const t = Date.parse(r.created_at); return !(Number.isFinite(t) && startsInWindow(t, { start, end })); })
       .map((r) => ({ team: r.team_name, seq: r.seq, startedAt: Date.parse(r.created_at), score: r.score }));
   }
   // 바꾼 기록(§1.7) — ops_state 'killrace:hostlog:<id>' = { v, entries:[{ at, by, action, before, after, … }] } · 회차마다 최근 200줄
@@ -1574,8 +1680,15 @@ function createKillrace(deps) {
       const dead = rec.members.filter((mm, i) => rec.verdict[i].dead).map((mm) => mm.slot);
       rec.voidSlots = dead.filter((slot) => voided.includes(slot));
       rec.deadSlots = dead.filter((slot) => !voided.includes(slot));
-      // 늦은 블루칩 부활(§1.14) — penalty 면 이탈과 같은 −10(배수 없음 · 순번은 이미 매겼다) · flag 면 표시만 · 못 읽었으면 unknown(위반 아님)
-      rec.revive = reviveOn ? { ...lateReviveCheck(rec.telemetry, rec.members, cfg.revivePhase), rule: cfg.lateRevive } : null;
+      // 늦은 블루칩 부활(§1.14 · B6) — penalty 면 이탈과 같은 −10(배수 없음 · 순번은 이미 매겼다) · flag 면 표시만 · 못 읽었으면 unknown(위반 아님)
+      const effectiveCutSec = ev.lateReviveCutSec != null ? ev.lateReviveCutSec : (cfg.lateReviveCutSec != null ? cfg.lateReviveCutSec : null);
+      const reviveGraceSec = Number.isInteger(cfg.reviveGraceSec) ? cfg.reviveGraceSec : 0;
+      const reviveOpts = {
+        graceSec: reviveGraceSec,
+        cutSec: effectiveCutSec,
+        fallbackCutSec: reviveGraceSec > 0 ? LATE_REVIVE_CUT_SEC_FALLBACK : null,
+      };
+      rec.revive = reviveOn ? { ...lateReviveCheck(rec.telemetry, rec.members, cfg.revivePhase, reviveOpts), rule: cfg.lateRevive } : null;
       rec.reviveOut = !!(rec.revive && rec.revive.state === "late" && rec.revive.rule === "penalty");
       // 팀 점수 봇 빼기(§1.25) — 텔레메트리가 아직이면 공식 값으로 두고 botPending(다음 집계에서 받으면 빠진다)
       rec.botAdj = null; rec.botPending = false;
@@ -2141,7 +2254,7 @@ function createKillrace(deps) {
     }
   }
 
-  return { handle, registerTeam, swapPlayers, setSub, aggregate, history, eventById, listEvents, openEvents, createEvent, updateEventTimes, droppedBy, loadHostLog, appendHostLog, setLeave, setVoidDeath, setVoidGame, ensureLiveTokens, diagnose, formatDiagnosis, currentEvent, loadConfig, saveConfig, loadTeams, board, players, saveRoster, loadRoster };
+  return { handle, registerTeam, swapPlayers, setSub, aggregate, history, eventById, listEvents, openEvents, createEvent, updateEventLateReviveCutSec, updateEventTimes, droppedBy, loadHostLog, appendHostLog, setLeave, setVoidDeath, setVoidGame, ensureLiveTokens, diagnose, formatDiagnosis, currentEvent, loadConfig, saveConfig, loadTeams, board, players, saveRoster, loadRoster };
 }
 
 module.exports = {
@@ -2151,7 +2264,7 @@ module.exports = {
   tiers: { tierRowsByMerge },                                                    // 같은 사람 계정끼리 티어 나누기(§1.26) — 공개 티어 읽기(killrace-tiers.cjs · §1.29)가 같은 묶기를 쓴다
   _test: {
     OFFICIAL_SINCE_EVENT_ID, seasonOfEvent,
-    SLOT_PENALTY, LEAVE_SCORE, CHICKEN_BONUS, OPEN_EVENTS_MAX, BOOST_SEQ_FROM_EVENT, BOOST_SEQS_DEFAULT, LATE_REVIVE_FROM_EVENT, LATE_REVIVE_MODES, REVIVE_PHASE_DEFAULT, REVIVE_JOBS_PER_RUN, REVIVE_RETRY_MS, baseScore, applyBoost, finalScore, tierPenaltyMap, penaltyOf, TIER_PENALTY_FROM_EVENT, LATE_START_GRACE_MS, LATE_START_GRACE_FROM, startsInWindow, botAdjOf, pickCurrentEvent, CURRENT_GRACE_MS, boostTarget, boostTargets, seqBoosts, normEventConfig, buildBoard, buildPlayers, raceScore, rankRace, RACE_GOAL_DEFAULT, TIER_ALLOT, RACE_TIER_GOAL_RATIO, tierAllotOf, teamGoalOf, RACE_TIER_GOAL_FROM_EVENT, teamEndOf, formatChannelPost, formatReport, tierRowsByMerge, kstHm, kstMdHm, mapKo, normTeam, teamSig, teamCandidates, classify, modeReason, pickPlayer,
+    SLOT_PENALTY, LEAVE_SCORE, CHICKEN_BONUS, OPEN_EVENTS_MAX, BOOST_SEQ_FROM_EVENT, BOOST_SEQS_DEFAULT, LATE_REVIVE_FROM_EVENT, LATE_REVIVE_MODES, REVIVE_PHASE_DEFAULT, REVIVE_GRACE_SEC_DEFAULT, REVIVE_GRACE_FROM_EVENT, LATE_REVIVE_CUT_SEC_FALLBACK, REVIVE_JOBS_PER_RUN, REVIVE_RETRY_MS, baseScore, applyBoost, finalScore, tierPenaltyMap, penaltyOf, TIER_PENALTY_FROM_EVENT, LATE_START_GRACE_MS, LATE_START_GRACE_FROM, startsInWindow, botAdjOf, pickCurrentEvent, CURRENT_GRACE_MS, boostTarget, boostTargets, seqBoosts, normEventConfig, buildBoard, buildPlayers, raceScore, rankRace, RACE_GOAL_DEFAULT, TIER_ALLOT, RACE_TIER_GOAL_RATIO, tierAllotOf, teamGoalOf, RACE_TIER_GOAL_FROM_EVENT, teamEndOf, formatChannelPost, formatReport, tierRowsByMerge, kstHm, kstMdHm, mapKo, normTeam, teamSig, teamCandidates, classify, modeReason, pickPlayer,
     telemetryVerdict, deathTypeVerdict, lateReviveCheck, reviveOutOf, reviveWho, scoreGame, rankTeams, formatCard, deadLine, formatExcluded, formatReport, formatPublic, formatChannelPost,
     splitMessages, createTelemetryScanner, makeTelemetryCollector, fetchTelemetry, verdictNote, parseRoster, formatHistory, lineupFor, playerRows, PLAYERS_TABLE_PAUSE_MS,
   },

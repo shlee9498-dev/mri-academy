@@ -647,3 +647,149 @@ test("공식/베타 시즌(OFFICIAL_SINCE_EVENT_ID=10): evOf · board · GET /ap
   assert.equal(res.body.currentId, 10);
   assert.deepEqual(res.body.events.map((e) => [e.id, e.season]), [[10, "official"], [9, "beta"], [8, "beta"]]);
 });
+
+test("B6 · killrace-live Discord 알림: 발송 실패(throw / false) 시 멱등 키 미저장 → 다음 틱 재시도 성공 · 부분 실패 시 성공 건만 커밋 · unknown 텔레메트리 보류 · rawName 멱등 키", async () => {
+  const MIN = 60000;
+  const ev = { id: 10, name: "10회 공식", start: Date.parse("2026-12-10T12:30:00Z"), end: Date.parse("2026-12-10T14:30:00Z") };
+  const ops = new Map();
+  let cfg = { auto: true, liveTokens: {}, lateRevive: "penalty", discordChannelId: "123456789012345678" };
+  let teamLabel = "현성팀";
+  let reviveState = "unknown";
+  let mode = "throw"; // "throw" | "false" | "partial" | "ok"
+  const sent = [];
+
+  const makeTeams = () => [
+    {
+      name: teamLabel,
+      rawName: "1팀",
+      rank: 1,
+      total: 155,
+      goal: 141,
+      reachedAt: ev.start + 90 * MIN,
+      reachedSeq: 8,
+      games: 8,
+      lastEnd: ev.start + 90 * MIN,
+      rows: [{ seq: 8, revive: { state: reviveState } }],
+      excludedGames: [],
+    },
+    {
+      name: "민천팀",
+      rawName: "2팀",
+      rank: 2,
+      total: 80,
+      goal: 130,
+      reachedAt: null,
+      games: 4,
+      lastEnd: ev.start + 85 * MIN,
+      rows: [],
+      excludedGames: [{ matchId: "m_bad", at: ev.start + 20 * MIN, map: "미라마", why: "3인(4번 빠짐)", mismatchIgns: ["AltNick"] }],
+    },
+  ];
+
+  const api = live.createLive({
+    killrace: {
+      currentEvent: async () => ev,
+      loadConfig: async () => cfg,
+      aggregate: async () => ({ warn: [] }),
+      board: async () => ({ event: ev, teams: makeTeams() }),
+    },
+    isAdmin: () => true,
+    now: () => ev.start + 95 * MIN,
+    store: { load: async () => null, save: async () => {} },
+    opsGet: async (k) => ops.get(k) || null,
+    opsSet: async (k, v) => { ops.set(k, JSON.parse(JSON.stringify(v))); },
+    notifyDiscord: async (chId, text) => {
+      if (mode === "throw") throw new Error("discord_503");
+      if (mode === "false") return false;
+      if (mode === "partial" && text.includes("불인정")) return false;
+      sent.push([chId, text]);
+      return true;
+    },
+    log: { log() {}, warn() {}, error() {} },
+  });
+
+  // 1) penalty 모드에서 revive.state === "unknown" 판 존재 → 목표 달성 알림은 보류, 불인정 판 알림만 시도(throw 실패) → opsSet 미저장
+  await api.run("auto", { ev });
+  assert.equal(sent.length, 0);
+  assert.equal(ops.has("killrace:notified:10"), false);
+
+  // 2) revive 확정("ok") 후 notifyDiscord가 false 반환 → 여전히 멱등 키 미저장
+  reviveState = "ok";
+  mode = "false";
+  await api.run("auto", { ev });
+  assert.equal(sent.length, 0);
+  assert.equal(ops.has("killrace:notified:10"), false);
+
+  // 3) 부분 실패(목표 달성 성공 · 불인정 판 false) → 목표 달성 키(rawName="1팀")만 저장, 불인정 판은 미저장
+  mode = "partial";
+  await api.run("auto", { ev });
+  assert.equal(sent.length, 1);
+  assert.match(sent[0][1], /현성팀 목표 점수 달성! \(155\/141점 · 8판 23:00:00 확정\)/);
+  const savedAfterPartial = ops.get("killrace:notified:10");
+  assert.ok(savedAfterPartial.reached["1팀"]);
+  assert.deepEqual(savedAfterPartial.mismatch, {});
+
+  // 4) 다음 틱 정상 복구 + 팀 표시명 변경("현성팀" → "현성최강팀") → rawName("1팀") 기준이라 목표 달성 재발송 안 됨, 실패했던 불인정 판만 재시도 성공!
+  teamLabel = "현성최강팀";
+  mode = "ok";
+  await api.run("auto", { ev });
+  assert.equal(sent.length, 2);
+  assert.match(sent[1][1], /민천팀 불인정 판 감지/);
+  assert.ok(ops.get("killrace:notified:10").mismatch["2팀|m_bad"]);
+
+  // 5) 한 번 더 실행 → 전부 마킹 완료로 추가 발송 0건
+  await api.run("auto", { ev });
+  assert.equal(sent.length, 2);
+});
+
+test("B6 · 진행자 동작: lateReviveCutSec 설정/초기화 및 discordChannel on/off", async () => {
+  const ev = { id: 10, name: "10회 공식", start: Date.parse("2026-12-10T11:30:00Z"), end: Date.parse("2026-12-10T13:30:00Z") };
+  let cfg = { auto: true, liveTokens: {}, lateRevive: "penalty", revivePhase: 4, reviveGraceSec: 45, bonus: {} };
+  const cutPatches = [];
+  const logs = [];
+  const api = live.createLive({
+    killrace: {
+      currentEvent: async () => ev,
+      eventById: async () => ({ ...ev, ...(cfg.lateReviveCutSec != null ? { lateReviveCutSec: cfg.lateReviveCutSec } : {}) }),
+      loadConfig: async () => cfg,
+      saveConfig: async (_id, patch) => { cfg = { ...cfg, ...patch }; return cfg; },
+      updateEventLateReviveCutSec: async (id, val) => { cutPatches.push([id, val]); return { ok: true, column: true, lateReviveCutSec: val }; },
+      appendHostLog: async (_id, entry) => { logs.push(entry); return logs; },
+      aggregate: async () => ({ warn: [] }),
+      board: async () => ({ event: ev, teams: [] }),
+    },
+    isAdmin: () => true,
+    now: () => ev.start + 30 * 60000,
+    store: { load: async () => null, save: async () => {} },
+    log: { log() {}, warn() {}, error() {} },
+  });
+
+  const post = async (body) => {
+    const res = fakeRes();
+    await api.postAdmin({ method: "POST", headers: {}, body }, res);
+    return res;
+  };
+
+  // lateReviveCutSec 잘못된 값 거절
+  assert.equal((await post({ action: "lateRevive", by: "오너", lateReviveCutSec: -1 })).code, 400);
+  // lateReviveCutSec = 1020 설정
+  const r1 = await post({ action: "lateRevive", by: "오너", lateReviveCutSec: 1020 });
+  assert.equal(r1.code, 200);
+  assert.equal(r1.body.changed, true);
+  assert.equal(r1.body.lateReviveCutSec, 1020);
+  assert.deepEqual(cutPatches, [[10, 1020]]);
+  // lateReviveCutSec = null 초기화
+  const r2 = await post({ action: "lateRevive", by: "오너", lateReviveCutSec: null });
+  assert.equal(r2.code, 200);
+  assert.equal(r2.body.lateReviveCutSec, null);
+  assert.deepEqual(cutPatches, [[10, 1020], [10, null]]);
+
+  // discordChannel on / off
+  assert.equal((await post({ action: "discordChannel", by: "오너", discordChannelId: "abc" })).code, 400);
+  const rChOn = await post({ action: "discordChannel", by: "오너", discordChannelId: "123456789012345678" });
+  assert.equal(rChOn.code, 200);
+  assert.equal(rChOn.body.discordChannelId, "123456789012345678");
+  const rChOff = await post({ action: "discordChannel", by: "오너", discordChannelId: "" });
+  assert.equal(rChOff.code, 200);
+  assert.equal(rChOff.body.discordChannelId, null);
+});
