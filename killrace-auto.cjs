@@ -22,6 +22,10 @@ const HISTORY_KEEP = 20;
 const MAX_DAILY_OPENS = 3;
 const HOLD_ROLE_ID = "1572267642973069375";
 const INACTIVE_WARNING_MSG = "최근 7일 전적이 없는 닉이에요. 실제 플레이하는 스팀 닉인지 확인해 주세요!";
+const DISCORD_SNOWFLAKE_RE = /^\d{5,25}$/;
+const DISCORD_VOICE_URL_RE = /^https:\/\/discord\.com\/channels\/(\d{5,25})\/(\d{5,25})$/;
+const ROOKIE_GRADE_RE = /텟생|(?:^|\D)45(?:기|\D|$)|rookie/i;
+const ROOKIE_SAFE_TIER = 7;
 const VALID_RACE_PENALTIES = new Set(["none", "tier_scaled", "stored"]);
 const normRacePenalty = (v) => (VALID_RACE_PENALTIES.has(v) ? v : "none");
 const isHighTierPenaltyMember = (m) => {
@@ -119,6 +123,98 @@ function tierToCpsPrior(tier) {
 }
 
 // ═══════════════ 순수 헬퍼 (단위 테스트 대상) ═══════════════
+
+function normSnowflakeId(raw) {
+  if (raw == null || typeof raw === "boolean" || typeof raw === "object") return null;
+  const s = String(raw).trim();
+  return DISCORD_SNOWFLAKE_RE.test(s) ? s : null;
+}
+
+// Discord 음성방 딥링크 엄격 검증 (https://discord.com/channels/<guildId>/<channelId> 만 허용 · XSS/오픈리다이렉트 차단)
+function normDiscordVoiceUrl(raw) {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  return DISCORD_VOICE_URL_RE.test(s) ? s : null;
+}
+
+// 45기 텟생 / 첫 참가자 감지 (명시적 isRookie · 등급 텟생/45기/rookie · 전적 0판 + 저티어 첫 참가자)
+function isRookiePlayer(p, careerHit = null) {
+  if (!p || typeof p !== "object") return false;
+  if (p.isRookie === true) return true;
+  const grade = String(p.grade || p.clanGrade || "").trim();
+  if (grade && ROOKIE_GRADE_RE.test(grade)) return true;
+  const careerGames = careerHit != null
+    ? (Number(careerHit.games) || 0)
+    : (p.career && typeof p.career === "object" ? (Number(p.career.games) || 0) : (Number(p.games) || 0));
+  const hasNoCareer = careerGames === 0;
+  const tierNum = p.tier != null && p.tier !== "" ? Number(p.tier) : NaN;
+  if (hasNoCareer && Number.isFinite(tierNum) && tierNum >= ROOKIE_SAFE_TIER && p.isFirstTime === true) {
+    return true;
+  }
+  return false;
+}
+
+// 팀별 음성방 이름 · 채널 ID · 딥링크 URL 정규화
+function resolveTeamVoice({ idx, dbTeamName, label, voiceRooms, voiceLinks, guildId }) {
+  const teamIndex = idx + 1;
+  const defaultRoom = voiceRooms[idx] ? String(voiceRooms[idx]).trim().slice(0, 40) : `SQUAD ${teamIndex}`;
+  let link = null;
+  if (Array.isArray(voiceLinks)) {
+    link = voiceLinks.find((item) => item && typeof item === "object" && Number(item.teamIndex) === teamIndex) || null;
+    if (!link && idx < voiceLinks.length) {
+      const candidate = voiceLinks[idx];
+      if (candidate != null && (typeof candidate !== "object" || candidate.teamIndex == null)) {
+        link = candidate;
+      }
+    }
+  } else if (voiceLinks && typeof voiceLinks === "object") {
+    const keys = [String(teamIndex), dbTeamName, label, defaultRoom].filter(Boolean);
+    for (const k of keys) {
+      if (Object.prototype.hasOwnProperty.call(voiceLinks, k)) {
+        link = voiceLinks[k];
+        break;
+      }
+    }
+  }
+
+  let voiceRoom = defaultRoom;
+  let voiceChannelId = null;
+  let voiceUrl = null;
+  const baseGuildId = normSnowflakeId(guildId);
+
+  if (typeof link === "string") {
+    const validUrl = normDiscordVoiceUrl(link);
+    if (validUrl) {
+      voiceUrl = validUrl;
+      const m = DISCORD_VOICE_URL_RE.exec(validUrl);
+      if (m) voiceChannelId = m[2];
+    } else {
+      const chId = normSnowflakeId(link);
+      if (chId) {
+        voiceChannelId = chId;
+        if (baseGuildId) voiceUrl = normDiscordVoiceUrl(`https://discord.com/channels/${baseGuildId}/${chId}`);
+      }
+    }
+  } else if (link && typeof link === "object") {
+    if (link.voiceRoom != null && String(link.voiceRoom).trim()) {
+      voiceRoom = String(link.voiceRoom).trim().slice(0, 40);
+    }
+    voiceChannelId = normSnowflakeId(link.voiceChannelId);
+    const hasRawUrl = link.voiceUrl != null && String(link.voiceUrl).trim() !== "";
+    if (hasRawUrl) {
+      voiceUrl = normDiscordVoiceUrl(link.voiceUrl);
+      if (!voiceChannelId && voiceUrl) {
+        const m = DISCORD_VOICE_URL_RE.exec(voiceUrl);
+        if (m) voiceChannelId = m[2];
+      }
+    } else if (voiceChannelId) {
+      const gId = normSnowflakeId(link.guildId) || baseGuildId;
+      if (gId) voiceUrl = normDiscordVoiceUrl(`https://discord.com/channels/${gId}/${voiceChannelId}`);
+    }
+  }
+
+  return { voiceRoom, voiceChannelId, voiceUrl };
+}
 
 // 팀 목표 점수 + 팀원별 할당 점수(quotaPts) · 목표 킬(quotaKills)
 // 9회 실측(114 ~ 156점) 기준: 4인 120분 기준 100 ~ 180점 범위로 클램프, 팀원 할당 합 === goal 보장
@@ -390,6 +486,7 @@ function sanitizeEntry(e, includeDiscordId = false) {
     tier: Number.isFinite(Number(e.tier)) && e.tier !== null && e.tier !== "" ? Number(e.tier) : null,
     platform: e.platform === "kakao" ? "kakao" : "steam",
     clanVerified: e.clanVerified === true,
+    ...(e.isRookie ? { isRookie: true } : {}),
     ...(e.inactiveWarning ? { inactiveWarning: String(e.inactiveWarning) } : {}),
   };
 }
@@ -424,6 +521,8 @@ function sanitizeTeam(t) {
     goal: Number.isFinite(Number(t.goal)) ? Number(t.goal) : null,
     totalCps: Number.isFinite(Number(t.totalCps)) ? Number(t.totalCps) : null,
     voiceRoom: t.voiceRoom ? String(t.voiceRoom) : null,
+    voiceChannelId: normSnowflakeId(t.voiceChannelId),
+    voiceUrl: normDiscordVoiceUrl(t.voiceUrl),
     ...(t.fallback3Man ? { fallback3Man: true } : {}),
     members: (Array.isArray(t.members) ? t.members : []).map((m) => {
       const quotaPts = Number.isFinite(Number(m.quotaPts ?? m.quota)) ? Number(m.quotaPts ?? m.quota) : null;
@@ -439,6 +538,8 @@ function sanitizeTeam(t) {
         quota: quotaPts,
         quotaKills,
         targetKills: quotaKills,
+        ...(m.isRookie ? { isRookie: true } : {}),
+        ...(m.isFirstTime ? { isFirstTime: true } : {}),
         ...(m.careerSeason ? { careerSeason: m.careerSeason } : {}),
       };
     }),
@@ -953,6 +1054,10 @@ function createAuto(deps) {
       if (existingIdx !== -1) {
         const prev = entries[existingIdx];
         const checkedIn = b.checkedIn === true ? true : !!prev.checkedIn;
+        const nextGrade = grade || prev.grade || null;
+        const isRookie = b.isRookie === true
+          || (b.isRookie !== false && prev.isRookie === true)
+          || isRookiePlayer({ grade: nextGrade });
         entry = {
           ...prev,
           discordId: discordId || prev.discordId || null,
@@ -963,8 +1068,9 @@ function createAuto(deps) {
           checkedInAt: checkedIn ? (prev.checkedInAt || at) : null,
           source,
           platform,
-          grade: grade || prev.grade || null,
+          grade: nextGrade,
           tier: tier != null ? tier : (prev.tier != null ? prev.tier : null),
+          isRookie,
           position: b.position || prev.position || null,
           canOrder: b.canOrder != null ? !!b.canOrder : !!prev.canOrder,
           clanVerified: !!(clanRec || prev.clanVerified),
@@ -975,6 +1081,7 @@ function createAuto(deps) {
         updated = true;
       } else {
         const checkedIn = b.checkedIn === true;
+        const isRookie = b.isRookie === true || isRookiePlayer({ grade });
         entry = {
           discordId: discordId || null,
           discordName: discordName || null,
@@ -987,6 +1094,7 @@ function createAuto(deps) {
           platform,
           grade,
           tier,
+          isRookie,
           position: b.position ? String(b.position).slice(0, 12) : null,
           canOrder: b.canOrder === true,
           clanVerified: !!clanRec,
@@ -1152,21 +1260,36 @@ function createAuto(deps) {
         return res.status(400).json({ error: { code: "insufficient_players", count: merged.length, minRequired: 8 } });
       }
 
-      // 2) ops_state['killrace:tiers'] 티어 prior + 공식 우선(미보유자 베타 폴백) 커리어 전적 보강 후 밸런서 호출
+      // 2) ops_state['killrace:tiers'] 티어 prior + 공식 우선(미보유자 베타 폴백) 커리어 전적 보강 + 45기 텟생 안전 기본 티어 후 밸런서 호출
       const enriched = merged.map((p) => {
         const hit = tierMap[p.ign.toLowerCase()] || null;
-        const tier = p.tier != null && Number.isFinite(Number(p.tier))
+        let tier = p.tier != null && p.tier !== "" && Number.isFinite(Number(p.tier))
           ? Number(p.tier)
-          : hit && Number.isFinite(Number(hit.tier)) ? Number(hit.tier) : null;
-        const prior = tier != null ? tierToCpsPrior(tier) : null;
+          : hit && hit.tier != null && hit.tier !== "" && Number.isFinite(Number(hit.tier)) ? Number(hit.tier) : null;
         const hasExplicitBpi = p.cps != null || p.bpiScore != null || p.bpi != null || p.bpiTier != null || p.gdcupTier != null;
         const hasExplicitCareer = p.career != null || (Number(p.games) || 0) > 0;
         const careerHit = !hasExplicitCareer ? (careerMap.get(p.ign.toLowerCase()) || null) : null;
+        const hasPriorCareer = hasExplicitCareer
+          ? ((p.career && Number(p.career.games) > 0) || (Number(p.games) || 0) > 0)
+          : (careerHit != null && (Number(careerHit.games) || 0) > 0);
+        const gradeStr = String(p.grade || p.clanGrade || "").trim();
+        const isFirstTime = p.isFirstTime === true || (!hasPriorCareer && !gradeStr && tier == null && !hasExplicitBpi);
+        const isRookie = isRookiePlayer(p, careerHit);
+
+        let bpiOverride = null;
+        if (isRookie && tier == null && !hasExplicitBpi && !hasPriorCareer) {
+          tier = ROOKIE_SAFE_TIER;
+          bpiOverride = tierToCpsPrior(ROOKIE_SAFE_TIER);
+        }
+        const prior = bpiOverride != null ? bpiOverride : (tier != null ? tierToCpsPrior(tier) : null);
+
         return {
           ...p,
           ...(tier != null ? { tier } : {}),
           ...(!hasExplicitBpi && prior != null ? { bpiScore: prior } : {}),
           ...(careerHit ? { career: careerHit, careerSeason: careerHit.careerSeason } : {}),
+          ...(isRookie ? { isRookie: true } : {}),
+          ...(isFirstTime ? { isFirstTime: true } : {}),
         };
       });
 
@@ -1211,6 +1334,8 @@ function createAuto(deps) {
       const liveTokens = {};
       const usedLabels = new Set();
       const voiceRooms = Array.isArray(b.voiceRooms) ? b.voiceRooms : [];
+      const voiceLinks = b.voiceLinks != null ? b.voiceLinks : null;
+      const guildId = normSnowflakeId(b.guildId);
 
       const launchedTeams = balanced.teams.map((t, idx) => {
         const gq = computeTeamGoalAndQuotas(t, { durationMin });
@@ -1226,7 +1351,14 @@ function createAuto(deps) {
           teamSlotPenalties[dbTeamName] = gq.members.map((m) => (isHighTierPenaltyMember(m) ? 4 : 2));
         }
         const platform = (gq.members[0] && gq.members[0].platform === "kakao") ? "kakao" : (b.platform === "kakao" ? "kakao" : "steam");
-        const voiceRoom = voiceRooms[idx] ? String(voiceRooms[idx]).trim() : `SQUAD ${idx + 1}`;
+        const { voiceRoom, voiceChannelId, voiceUrl } = resolveTeamVoice({
+          idx,
+          dbTeamName,
+          label,
+          voiceRooms,
+          voiceLinks,
+          guildId,
+        });
         const members = gq.members.map((m, mi) => ({
           slot: m.slot,
           ign: m.ign,
@@ -1235,6 +1367,8 @@ function createAuto(deps) {
           grade: m.grade || null,
           cps: m.cps,
           tier: m.tier != null ? m.tier : null,
+          isRookie: !!m.isRookie,
+          ...(m.isFirstTime ? { isFirstTime: true } : {}),
           deathPenalty: racePenalty === "tier_scaled" ? teamSlotPenalties[dbTeamName][mi] : m.deathPenalty,
           quotaPts: m.quotaPts,
           quota: m.quotaPts,
@@ -1258,6 +1392,8 @@ function createAuto(deps) {
           goal: gq.goal,
           totalCps: gq.totalCps,
           voiceRoom,
+          voiceChannelId,
+          voiceUrl,
           members,
         };
       });
@@ -1449,11 +1585,15 @@ function createAuto(deps) {
     });
   });
 
-  // GET /api/killrace/auto/players/:eventId/summary (공개 · 수능형 1~9 상대 티어 + 상금 차등 분배 + 검증 요약)
+  // GET /api/killrace/auto/players/:eventId/summary (공개 · 수능형 1~9 상대 티어 + 상금 차등 분배 + 검증 요약 · x-admin-key 진행자/봇은 DM 자동화용 discordId 포함 + private, no-store)
   const getPlayersSummary = guard(async (req, res) => {
     const rawId = req.params && req.params.eventId;
     if (!/^\d{1,6}$/.test(String(rawId || ""))) return res.status(400).json({ error: { code: "bad_event" } });
     const eventId = Number(rawId);
+    const host = !!isHost(req);
+    if (host && typeof res.setHeader === "function") {
+      res.setHeader("Cache-Control", "private, no-store");
+    }
     let board;
     let pl;
     try {
@@ -1466,10 +1606,54 @@ function createAuto(deps) {
       throw e;
     }
 
-    const [cfg, capState] = await Promise.all([
+    const [cfg, capState, session] = await Promise.all([
       typeof killrace.loadConfig === "function" ? killrace.loadConfig(eventId).catch(() => ({})) : Promise.resolve({}),
       opsGet(captainKey(eventId)).catch(() => null),
+      loadCurrent(),
     ]);
+
+    // 동일 eventId 세션의 팀원 메타(isRookie · host 전용 discordId) 교차 참조
+    const sessByIgn = new Map();
+    const sessByTeamSlot = new Map();
+    if (session && Number(session.eventId) === eventId) {
+      for (const st of (Array.isArray(session.teams) ? session.teams : [])) {
+        if (!st || !Array.isArray(st.members)) continue;
+        for (const m of st.members) {
+          if (!m || typeof m !== "object") continue;
+          const meta = {
+            discordId: m.discordId ? String(m.discordId) : null,
+            isRookie: !!m.isRookie || isRookiePlayer(m),
+          };
+          const ignLow = String(m.ign || m.pubgName || "").trim().toLowerCase();
+          if (ignLow && !sessByIgn.has(ignLow)) sessByIgn.set(ignLow, meta);
+          if (m.slot != null) {
+            if (st.name) sessByTeamSlot.set(`${st.name}|${Number(m.slot)}`, meta);
+            if (st.displayName) sessByTeamSlot.set(`${st.displayName}|${Number(m.slot)}`, meta);
+          }
+        }
+      }
+      for (const e of (Array.isArray(session.entries) ? session.entries : [])) {
+        if (!e || typeof e !== "object") continue;
+        const ignLow = String(e.pubgName || e.ign || "").trim().toLowerCase();
+        if (!ignLow || sessByIgn.has(ignLow)) continue;
+        sessByIgn.set(ignLow, {
+          discordId: e.discordId ? String(e.discordId) : null,
+          isRookie: !!e.isRookie || isRookiePlayer(e),
+        });
+      }
+    }
+    const resolveSessionMember = (teamNames, slot, ign, isSub = false) => {
+      const ignLow = String(ign || "").trim().toLowerCase();
+      if (ignLow && sessByIgn.has(ignLow)) return sessByIgn.get(ignLow);
+      if (!isSub && slot != null) {
+        for (const tn of teamNames) {
+          if (tn && sessByTeamSlot.has(`${tn}|${Number(slot)}`)) {
+            return sessByTeamSlot.get(`${tn}|${Number(slot)}`);
+          }
+        }
+      }
+      return null;
+    };
 
     const timeCutMode = (cfg && cfg.timeCutMode) || (board && board.timeCutMode) || "start_only";
     const prizePoolKrw = cfg && cfg.prizePoolKrw != null ? cfg.prizePoolKrw : ((board && board.prizePoolKrw) || 0);
@@ -1484,7 +1668,9 @@ function createAuto(deps) {
 
     const flat = [];
     for (const t of (pl && Array.isArray(pl.teams) ? pl.teams : [])) {
+      const rawTeam = revLabels[t.name] || t.name;
       for (const p of (Array.isArray(t.players) ? t.players : [])) {
+        const meta = resolveSessionMember([rawTeam, t.name], p.slot, p.ign, !!p.sub);
         flat.push({
           team: t.name,
           slot: p.slot,
@@ -1495,6 +1681,8 @@ function createAuto(deps) {
           games: Number(p.games) || 0,
           chickens: Number(p.chickens) || 0,
           ...(p.sub ? { sub: true } : {}),
+          ...(meta && meta.isRookie ? { isRookie: true } : {}),
+          ...(host && meta && meta.discordId ? { discordId: meta.discordId } : {}),
         });
       }
     }
@@ -1526,7 +1714,7 @@ function createAuto(deps) {
           quotaPts: q ? q.quotaPts : (p.quotaPts ?? p.quota ?? 25),
         };
       });
-      const prizeSplit = computePrizeSplit({
+      const prizeSplitRaw = computePrizeSplit({
         team: { goal: t.goal, members: t.members, slotPenalties },
         players: mergedPlayers,
         games: Array.isArray(t.rows) ? t.rows : [],
@@ -1534,6 +1722,17 @@ function createAuto(deps) {
         prizePoolKrw,
         prizeSplitMode,
       });
+      const prizeSplit = {
+        ...prizeSplitRaw,
+        members: (Array.isArray(prizeSplitRaw.members) ? prizeSplitRaw.members : []).map((m) => {
+          const meta = resolveSessionMember([rawName, t.name], m.slot, m.ign, false);
+          return {
+            ...m,
+            ...(meta && meta.isRookie ? { isRookie: true } : {}),
+            ...(host && meta && meta.discordId ? { discordId: meta.discordId } : {}),
+          };
+        }),
+      };
       const rec = reconcileTeamReports(Array.isArray(t.rows) ? t.rows : [], capTeams[rawName] || [], {
         scoring: (board && board.scoring) || "classic",
         racePenalty,
@@ -1785,11 +1984,14 @@ module.exports = {
   MAX_DAILY_OPENS,
   HOLD_ROLE_ID,
   INACTIVE_WARNING_MSG,
+  ROOKIE_SAFE_TIER,
   DEFAULT_SCHEDULE,
   RELATIVE_TIER_LABELS,
   SUNEUNG_CUTOFFS,
   SIXTH_MAN_HONOR_BONUS,
   tierToCpsPrior,
+  isRookiePlayer,
+  normDiscordVoiceUrl,
   resolveCareerBySeason,
   computeTeamGoalAndQuotas,
   computeRelativeTiers,
@@ -1799,5 +2001,5 @@ module.exports = {
   captainShortOf,
   sanitizeSession,
   OFFICIAL_SINCE_EVENT_ID,
-  _test: { computeCounts, sanitizeEntry, sanitizeTeam, sanitizeSixman, sanitizeSchedulePublic, kstDateStr, kstDow, atKstMs, isHighTierPenaltyMember, normRacePenalty, resolveCareerBySeason },
+  _test: { computeCounts, sanitizeEntry, sanitizeTeam, sanitizeSixman, sanitizeSchedulePublic, kstDateStr, kstDow, atKstMs, isHighTierPenaltyMember, normRacePenalty, resolveCareerBySeason, normSnowflakeId, normDiscordVoiceUrl, isRookiePlayer, resolveTeamVoice },
 };
