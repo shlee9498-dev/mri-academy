@@ -482,7 +482,7 @@ function sanitizeSession(s, opts = {}) {
           (myIgnLow && m && m.ign && String(m.ign).trim().toLowerCase() === myIgnLow)
         )
       );
-      if (myTeam && typeof tokens[myTeam.name] === "string" && tokens[myTeam.name]) {
+      if (myTeam && Object.prototype.hasOwnProperty.call(tokens, myTeam.name) && typeof tokens[myTeam.name] === "string" && tokens[myTeam.name]) {
         myCaptainToken = tokens[myTeam.name];
         myTeamName = myTeam.name;
         myTeamDisplayName = myTeam.displayName || myTeam.name;
@@ -838,6 +838,9 @@ function createAuto(deps) {
     if (viewer && viewer.id && session && session.status === "live" && session.eventId && !liveTokens && typeof killrace.loadConfig === "function") {
       const cfg = await killrace.loadConfig(session.eventId).catch(() => null);
       if (cfg && cfg.liveTokens) liveTokens = cfg.liveTokens;
+    }
+    if ((viewer || host) && typeof res.setHeader === "function") {
+      res.setHeader("Cache-Control", "private, no-store");
     }
     return res.json({
       ok: true,

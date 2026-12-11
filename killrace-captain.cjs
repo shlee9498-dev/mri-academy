@@ -808,8 +808,11 @@ function createCaptain(deps) {
       : (typeof bodyToken === "string" && bodyToken.trim() ? bodyToken.trim() : null);
 
     if (suppliedToken) {
-      const expected = rawTeamName && cfg && cfg.liveTokens ? cfg.liveTokens[rawTeamName] : null;
-      if (expected && safeTokenEq(suppliedToken, expected)) {
+      const tokens = cfg && cfg.liveTokens && typeof cfg.liveTokens === "object" ? cfg.liveTokens : null;
+      const expected = rawTeamName && tokens && Object.prototype.hasOwnProperty.call(tokens, rawTeamName)
+        ? tokens[rawTeamName]
+        : null;
+      if (typeof expected === "string" && expected && safeTokenEq(suppliedToken, expected)) {
         return { ok: true, role: "token", actor: rawTeamName };
       }
       return { ok: false, status: 403, code: "forbidden_team_token" };
@@ -1262,10 +1265,17 @@ function createCaptain(deps) {
         prizeSplitMode,
       });
 
+      const pubReports = rec.reports.map(sanitizeReportPublic);
+      const pubDiffs = rec.diffs.map(sanitizeReportPublic);
       perTeam.set(t.name, {
         rawName,
-        captainReports: rec.reports.map(sanitizeReportPublic),
-        verification: rec.counts,
+        captainReports: pubReports,
+        verification: {
+          ...rec.counts,
+          counts: rec.counts,
+          reports: pubReports,
+          diffs: pubDiffs,
+        },
         pendingScore: rec.pendingScore,
         prizeSplit,
       });
@@ -1318,11 +1328,12 @@ function createCaptain(deps) {
       });
     }
 
+    const csvQ = (v) => `"${String(sanitizeCell(v)).replace(/"/g, '""')}"`;
     const lines = [
       "순위,팀명,슬롯,닉네임,티어,할당점수,킬,딜,데스,치킨지분,기여점수,달성률(%),지분(%),상금(원),5만원초과,검증(일치/불일치/대기/API전용)",
     ];
     for (const t of exportTeams) {
-      const v = t.verification;
+      const v = (t.verification && t.verification.counts) || t.verification || { verified: 0, diff: 0, pending: 0, apiOnly: 0 };
       const vStr = `${v.verified}/${v.diff}/${v.pending}/${v.apiOnly}`;
       const members = (t.prizeSplit && Array.isArray(t.prizeSplit.members) && t.prizeSplit.members.length)
         ? t.prizeSplit.members
@@ -1330,9 +1341,9 @@ function createCaptain(deps) {
       for (const m of members) {
         lines.push([
           t.rank == null ? "" : Number(t.rank),
-          sanitizeCell(t.name),
+          csvQ(t.name),
           m.slot,
-          sanitizeCell(m.ign),
+          csvQ(m.ign),
           m.tier == null ? "" : m.tier,
           m.quotaPts,
           m.kills,
@@ -1344,7 +1355,7 @@ function createCaptain(deps) {
           m.sharePct,
           m.prizeKrw,
           m.overLegalCap ? "Y" : "N",
-          sanitizeCell(vStr),
+          csvQ(vStr),
         ].join(","));
       }
     }
