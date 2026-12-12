@@ -2455,6 +2455,456 @@ function formatSensitivityShare(calcOrInput) {
     + " → eDPI " + res.edpi + " · 360° " + res.cm360.toFixed(1) + "cm (" + res.band.label + ") 👉 https://mriacademy.gg/pubg-app#sens";
 }
 
+// ── 10) Item #61 Phase 6: 실전 3초 음성 브리핑 연습 엔진 & 1:1 코칭 딥링크 ─────────
+//   · 72종 콜아웃 사전(CALLOUT_DICTIONARY) 매칭 (정규식 동적 생성 없음 · indexOf 기반 O(N) ReDoS-free)
+//   · 4개 채점 축(총 100점): 3초 속도 준수(25) · 72종 콜아웃 매칭(25) · 전술 3요소(35) · 간결성(15)
+//   · 1:1 코칭 딥링크: 허용된 상대 경로(/apply.html?...)와 화이트리스트 파라미터만 생성
+const VOICE_DRILL_CONFIG = Object.freeze({
+  targetMs: 3000,
+  decaySpanMs: 5000,
+  maxMs: 30000,
+  transcriptMax: 240,
+  conciseMinChars: 6,
+  conciseMaxChars: 44,
+  historyMax: 12,
+});
+
+const VOICE_AXIS_LABELS = Object.freeze({
+  speed: "3초 속도 준수",
+  callout: "72종 콜아웃 매칭",
+  tactical: "전술 3요소",
+  concise: "간결성",
+  balanced: "전반 균형",
+});
+
+const VOICE_DRILL_SCENARIOS = Object.freeze([
+  Object.freeze({
+    id: "vd-e01",
+    mapKey: "erangel",
+    mapLabel: "에란겔",
+    title: "포친키 빨간집 2층 교전",
+    situation: "포친키 빨간집 2층 좌측 창에서 적 1명이 DMR을 쏘다 반피가 됐어요. 연막 치고 붙겠다고 팀원에게 알릴 타이밍이에요.",
+    hints: Object.freeze(["위치: 포친키 빨간집 2층", "상태: 1명 반피", "액션: 연막 · 포탑 커버"]),
+    modelCallout: "포친키 빨간집 2층 좌측 창 1명 반피, 연막 치고 붙을게 포탑 봐줘",
+    targetCalloutIds: Object.freeze(["cd-e01", "cd-e10", "cd-c01", "cd-c11"]),
+    focus: "callout_terms",
+  }),
+  Object.freeze({
+    id: "vd-e02",
+    mapKey: "erangel",
+    mapLabel: "에란겔",
+    title: "학교 2층 복도 스플릿",
+    situation: "방위 045 학교 2층 복도에 적 2명이 버티고 있어요. 포탑이 시야를 잡아주면 좌우 스플릿으로 뚫을 상황이에요.",
+    hints: Object.freeze(["위치: 방위 045 학교 2층", "상태: 2명 대기", "액션: 스플릿 · 포탑"]),
+    modelCallout: "방위 045 학교 2층 복도 2명, 스플릿으로 좌우 벌리고 포탑만 잡아줘",
+    targetCalloutIds: Object.freeze(["cd-e02", "cd-e08", "cd-c07", "cd-c01"]),
+    focus: "tactical_order",
+  }),
+  Object.freeze({
+    id: "vd-m01",
+    mapKey: "miramar",
+    mapLabel: "미라마",
+    title: "방위 210 능선 바위 2명",
+    situation: "방위 210 능선 바위 뒤에 적 2명, 우측 1명이 반피예요. 같은 각 빼꼼을 끊고 연막 깔고 돌겠다고 알릴 상황이에요.",
+    hints: Object.freeze(["위치: 방위 210 능선 바위", "상태: 2명 우측 반피", "액션: 빼꼼 금지 · 연막"]),
+    modelCallout: "방위 210 능선 바위 2명 우측 반피, 같은 각 빼꼼 끊고 연막 치고 돌게",
+    targetCalloutIds: Object.freeze(["cd-m07", "cd-c03", "cd-c11", "cd-c05"]),
+    focus: "tactical_order",
+  }),
+  Object.freeze({
+    id: "vd-m02",
+    mapKey: "miramar",
+    mapLabel: "미라마",
+    title: "점서클 바위 노힐 푸시",
+    situation: "점서클 앞 바위에서 포탑이 적 1명을 기절시켰고 상대가 소생 중이에요. 노힐로 붙어 쿠킹 수류탄을 넣을 상황이에요.",
+    hints: Object.freeze(["위치: 점서클 앞 바위", "상태: 1명 기절 · 소생 중", "액션: 노힐 푸시 · 쿠킹"]),
+    modelCallout: "점서클 앞 바위 1명 기절, 소생 중이라 노힐 푸시로 쿠킹 수류탄 넣을게",
+    targetCalloutIds: Object.freeze(["cd-c13", "cd-c08", "cd-c09", "cd-c10"]),
+    focus: "callout_speed",
+  }),
+  Object.freeze({
+    id: "vd-t01",
+    mapKey: "taego",
+    mapLabel: "태이고",
+    title: "호산 논두렁 연막 브리지",
+    situation: "호산 논두렁 개활지를 건너야 하는데 성곽 위에서 적 2명이 보고 있어요. 연막 브리지 2개를 깔고 같이 넘어가야 해요.",
+    hints: Object.freeze(["위치: 호산 논두렁 · 성곽", "상태: 적 2명 견제", "액션: 연막 브리지 · 동시 횡단"]),
+    modelCallout: "호산 논두렁 성곽 위 2명, 연막 브리지 2개 깔고 퍼지면 같이 건너",
+    targetCalloutIds: Object.freeze(["cd-t01", "cd-t06", "cd-t10", "cd-c04"]),
+    focus: "callout_terms",
+  }),
+  Object.freeze({
+    id: "vd-t02",
+    mapKey: "taego",
+    mapLabel: "태이고",
+    title: "터미널 2층 꺾각 진입",
+    situation: "터미널 2층 꺾각에 적 1명이 딸피로 숨어 있어요. 섬광 터지는 소리에 맞춰 내가 엔트리로 들어갈 타이밍이에요.",
+    hints: Object.freeze(["위치: 터미널 2층 꺾각", "상태: 1명 딸피", "액션: 섬광 · 엔트리 진입"]),
+    modelCallout: "터미널 2층 꺾각 1명 딸피, 섬광 터지면 내가 엔트리로 바로 들어갈게",
+    targetCalloutIds: Object.freeze(["cd-t02", "cd-c02", "cd-c11", "cd-b10"]),
+    focus: "concise_comms",
+  }),
+  Object.freeze({
+    id: "vd-r01",
+    mapKey: "rondo",
+    mapLabel: "론도",
+    title: "자데나 고층 옥상 저격",
+    situation: "방위 020 자데나 시티 고층 옥상에 적 1명 저격수가 있어요. 길 건너지 말고 연막 브리지로 시야를 끊어야 해요.",
+    hints: Object.freeze(["위치: 방위 020 자데나 옥상", "상태: 1명 SR", "액션: 연막 브리지 · 정문 진입"]),
+    modelCallout: "방위 020 자데나 옥상 1명 저격, 연막 브리지 치고 정문 쪽으로 붙자",
+    targetCalloutIds: Object.freeze(["cd-r01", "cd-r07", "cd-c04", "cd-c05"]),
+    focus: "callout_speed",
+  }),
+  Object.freeze({
+    id: "vd-r02",
+    mapKey: "rondo",
+    mapLabel: "론도",
+    title: "공장 북쪽 앞집 서드파티",
+    situation: "네오엑스 공장 북쪽 두 팀 교전 직후예요. 킬로그 역산상 앞집에 최대 2명뿐이라 지금 서드파티 돌파할 찬스예요.",
+    hints: Object.freeze(["위치: 공장 북쪽 앞집", "상태: 최대 2명 · 교전 직후", "액션: 서드파티 · 돌파"]),
+    modelCallout: "공장 북쪽 앞집 최대 2명, 교전 직후라 지금 바로 서드파티 돌파하자",
+    targetCalloutIds: Object.freeze(["cd-r03", "cd-r11", "cd-c14"]),
+    focus: "tactical_order",
+  }),
+]);
+
+const COACHING_SOURCE_MEDIUM = Object.freeze({
+  voice_drill: "phase6_voice",
+  voice: "phase6_voice",
+  review: "phase6_review",
+  rewind: "phase6_review",
+  briefing: "phase6_briefing",
+});
+
+const COACHING_FOCUS_ALLOW = Object.freeze([
+  "callout_speed", "callout_terms", "tactical_order", "concise_comms",
+  "position", "fight", "ops", "intel", "circle", "order_check", "general",
+]);
+
+const WEAK_TO_FOCUS = Object.freeze({
+  speed: "callout_speed",
+  callout: "callout_terms",
+  tactical: "tactical_order",
+  concise: "concise_comms",
+  balanced: "order_check",
+  position: "position",
+  fight: "fight",
+  ops: "ops",
+  intel: "intel",
+  circle: "circle",
+});
+
+function buildCoachingDeepLink(opts) {
+  const o = opts && typeof opts === "object" ? opts : {};
+  const srcKey = String(o.source || "").trim().toLowerCase();
+  const medium = COACHING_SOURCE_MEDIUM[srcKey] || "phase6_app";
+  const rawWeak = String(o.weakAxis || "").trim().toLowerCase();
+  const safeWeak = Object.prototype.hasOwnProperty.call(WEAK_TO_FOCUS, rawWeak) ? rawWeak : "";
+  const rawFocus = String(o.focus || "").trim().toLowerCase();
+  let focus = COACHING_FOCUS_ALLOW.indexOf(rawFocus) >= 0 ? rawFocus : "";
+  if (!focus && safeWeak) focus = WEAK_TO_FOCUS[safeWeak];
+  if (!focus) focus = "general";
+  let qs = "utm_source=pubg_app&utm_medium=" + encodeURIComponent(medium) + "&utm_campaign=item61&focus=" + encodeURIComponent(focus);
+  if (o.score !== undefined && o.score !== null && o.score !== "" && Number.isFinite(Number(o.score))) {
+    const s = Math.max(0, Math.min(100, Math.round(Number(o.score))));
+    qs += "&score=" + s;
+  }
+  if (safeWeak) {
+    qs += "&weak=" + encodeURIComponent(safeWeak);
+  }
+  return "/apply.html?" + qs;
+}
+
+function coachingBridgeCopy(opts) {
+  const o = opts && typeof opts === "object" ? opts : {};
+  const srcKey = String(o.source || "voice_drill").trim().toLowerCase();
+  if (srcKey === "review" || srcKey === "rewind") {
+    const cause = String(o.cause || "").trim().toLowerCase();
+    const byCause = {
+      position: { title: "포지션 패인이 반복된다면 1:1 실전 코칭으로 각 점검", desc: "내 리플레이에서 엄폐 두 개 이어지는 자리 잡기 습관을 같이 짚어볼 수 있어요." },
+      fight: { title: "교전 순서가 자주 꼬인다면 1:1 실전 코칭으로 점검", desc: "기절 확인 뒤 투척 · 진입 타이밍을 실제 판 리플레이로 맞춰볼 수 있어요." },
+      ops: { title: "운영 · 이동 타이밍이 헷갈린다면 1:1 실전 코칭으로 점검", desc: "서클 발표 뒤 30초 이동 동선과 차량 보존 습관을 같이 점검해 볼 수 있어요." },
+      intel: { title: "정보 부족 패인이 잦다면 1:1 실전 코칭으로 콜 습관 점검", desc: "킬로그 역산과 방위 콜 흐름을 내 플레이 기준으로 정리해 볼 수 있어요." },
+      circle: { title: "서클 바깥에서 밀리는 판이 많다면 1:1 실전 코칭으로 점검", desc: "다음 페이즈 안쪽 자리 선점 타이밍을 리플레이와 함께 점검해 볼 수 있어요." },
+    };
+    const picked = byCause[cause] || {
+      title: "방금 복기한 패턴, 1:1 실전 코칭으로 점검해 볼까요",
+      desc: "혼자 복기해도 같은 장면이 반복될 때 1:1 코칭 신청 페이지에서 상담 일정을 볼 수 있어요.",
+    };
+    return {
+      eyebrow: "복기에서 1:1 코칭으로",
+      title: picked.title,
+      desc: picked.desc,
+      cta: "1:1 코칭 신청 보기",
+      url: buildCoachingDeepLink({ source: "review", focus: cause || "general", score: o.score, weakAxis: cause }),
+    };
+  }
+  const weak = String(o.weakAxis || "tactical").trim().toLowerCase();
+  const byWeak = {
+    speed: { title: "3.0초 호흡 맞추기가 어렵다면 1:1 실전 오더 점검", desc: "교전 직전 핵심 3단어부터 꺼내는 리듬을 1:1 코칭에서 같이 다듬어 볼 수 있어요." },
+    callout: { title: "콜아웃 용어를 실전에 붙이고 싶다면 1:1 오더 점검", desc: "맵별 지형 이름과 팀원 귀에 바로 꽂히는 콜 습관을 1:1 코칭으로 점검해 보세요." },
+    tactical: { title: "방향 · 인원 · 액션 순서를 고정하려면 1:1 오더 점검", desc: "급한 교전에서 빠지는 정보 축을 실제 리플레이와 보이스 기준으로 짚어드려요." },
+    concise: { title: "교전 오디오를 짧게 정리하고 싶다면 1:1 오더 점검", desc: "군더더기 줄이고 포탑 · 진입 호흡을 맞추는 실전 보이스 피드백을 받아볼 수 있어요." },
+    balanced: { title: "브리핑 기본기가 탄탄해요 · 다음 단계가 궁금하다면", desc: "오더 전달력에 서클 운영 · 교전 판단까지 1:1 실전 코칭으로 이어서 점검해 보세요." },
+  };
+  const chosen = byWeak[weak] || byWeak.tactical;
+  return {
+    eyebrow: "1:1 실전 코칭 연결",
+    title: chosen.title,
+    desc: chosen.desc,
+    cta: "1:1 코칭 신청 보기",
+    url: buildCoachingDeepLink({ source: "voice_drill", weakAxis: weak, score: o.score }),
+  };
+}
+
+function cleanVoiceTranscript(raw) {
+  return String(raw == null ? "" : raw)
+    .replace(/[\u0000-\u001F\u007F\u200B-\u200F\u2028\u2029\uFEFF]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, VOICE_DRILL_CONFIG.transcriptMax);
+}
+
+// 72종 콜아웃 사전 매칭 (정규식 동적 생성 0 · 1글자 별칭은 단독 어절만 허용해 오탐 방지)
+function matchCalloutsInTranscript(transcript, dictionary) {
+  const clean = cleanVoiceTranscript(transcript);
+  if (!clean) return [];
+  const dict = Array.isArray(dictionary) && dictionary.length ? dictionary : CALLOUT_DICTIONARY;
+  const compact = compactText(clean);
+  const words = clean.toLowerCase().split(/[\s,./!?'"“”‘’·\-()]+/).filter(Boolean);
+  const matched = [];
+  const seen = {};
+  for (let i = 0; i < dict.length; i++) {
+    const entry = dict[i];
+    if (!entry || !entry.id || seen[entry.id]) continue;
+    const termParts = String(entry.term || "").split("·").map(function (p) { return p.trim(); }).filter(Boolean);
+    const candidates = [entry.term].concat(termParts).concat(Array.isArray(entry.aliases) ? entry.aliases : []);
+    let hitToken = "";
+    for (let j = 0; j < candidates.length; j++) {
+      const token = compactText(candidates[j]);
+      if (!token) continue;
+      if (token.length >= 2) {
+        if (compact.indexOf(token) >= 0) { hitToken = String(candidates[j]); break; }
+      } else {
+        if (words.indexOf(token) >= 0) { hitToken = String(candidates[j]); break; }
+      }
+    }
+    if (hitToken) {
+      seen[entry.id] = true;
+      matched.push({
+        id: entry.id,
+        term: entry.term,
+        meaning: entry.meaning,
+        mapKey: entry.mapKey,
+      });
+    }
+  }
+  return matched;
+}
+
+const VOICE_LOCATION_WORDS = Object.freeze([
+  "방위", "북쪽", "남쪽", "동쪽", "서쪽", "북동", "북서", "남동", "남서",
+  "좌측", "우측", "왼쪽", "오른쪽", "정면", "옥상", "창문", "2층", "1층", "3층",
+  "능선", "바위", "담장", "범퍼", "앞범퍼", "뒷범퍼", "창고", "다리", "도로",
+  "골목", "복도", "계단", "사이트", "미드", "논두렁", "성곽", "공장", "터미널",
+  "빨간집", "파란집", "노란집", "앞집", "뒷집", "고지대", "저지대", "개활지", "언덕",
+  "포친키", "학교", "로족", "페카도", "호산", "자데나", "하시엔다", "야스나", "밀파", "밀베", "조지", "노보",
+]);
+const VOICE_STATE_WORDS = Object.freeze([
+  "1명", "2명", "3명", "4명", "한명", "두명", "세명", "네명", "둘", "셋", "넷", "전멸", "잔여", "최대",
+  "반피", "딸피", "개피", "풀피", "기절", "확킬", "즉사", "소생", "살리", "대기", "은신", "도주", "교전",
+  "저격", "sr", "dmr", "미니", "카구팔", "샷건", "베릴", "aed", "차량", "1대", "2대", "스쿼드",
+]);
+const VOICE_ACTION_WORDS = Object.freeze([
+  "연막", "섬광", "수류탄", "화염병", "쿠킹", "포탑", "봐줘", "잡아", "잠가", "잠근", "견제", "커버", "엄호",
+  "붙을", "붙자", "돌아", "돌게", "돌파", "진입", "밀어", "밀자", "들어가", "빼꼼", "손절", "끊고",
+  "스플릿", "노힐", "서드파티", "건너", "이동", "출발", "설치", "해체", "리테이크", "세이브", "페이크",
+  "엔트리", "막아", "치자", "던질", "깔고", "깔게", "쏠게", "쏴줘", "벌리", "뛰어", "가자", "내려", "올라",
+]);
+const VOICE_FILLER_WORDS = Object.freeze([
+  "저기저기", "거기거기", "어떡해", "살려줘", "제발", "아무튼", "진짜왜", "모르겠",
+]);
+
+function hasAnyKeyword(compact, list) {
+  for (let i = 0; i < list.length; i++) {
+    if (compact.indexOf(list[i]) >= 0) return true;
+  }
+  return false;
+}
+
+function gradeVoiceBriefing(opts) {
+  const o = opts && typeof opts === "object" ? opts : {};
+  const transcript = cleanVoiceTranscript(o.transcript);
+  const rawMs = Number(o.elapsedMs);
+  const elapsedMs = Number.isFinite(rawMs) ? Math.max(0, Math.min(VOICE_DRILL_CONFIG.maxMs, Math.round(rawMs))) : 0;
+  const within3s = elapsedMs <= VOICE_DRILL_CONFIG.targetMs;
+  const dict = Array.isArray(o.dictionary) && o.dictionary.length ? o.dictionary : CALLOUT_DICTIONARY;
+  const scenario = o.scenario && typeof o.scenario === "object" ? o.scenario : null;
+  const modelCallout = scenario && typeof scenario.modelCallout === "string" && scenario.modelCallout
+    ? scenario.modelCallout
+    : VOICE_DRILL_SCENARIOS[0].modelCallout;
+
+  const compact = compactText(transcript);
+  const charCount = compact.length;
+
+  if (!transcript) {
+    return {
+      score: 0,
+      grade: "D",
+      within3s: within3s,
+      elapsedMs: elapsedMs,
+      charCount: 0,
+      axisScores: { speed: 0, callout: 0, tactical: 0, concise: 0 },
+      matchedCallouts: [],
+      coveredAxes: { location: false, countState: false, action: false },
+      weakAxis: "tactical",
+      feedback: "먼저 말하거나 짧게 입력해 보세요. 위치 · 인원 · 행동 순서면 충분해요.",
+      modelCallout: modelCallout,
+      coachingUrl: buildCoachingDeepLink({ source: "voice_drill", weakAxis: "tactical", score: 0 }),
+    };
+  }
+
+  // 1) 3초 속도 준수 (0~25점)
+  const speedScore = within3s
+    ? 25
+    : Math.max(0, Math.round(25 - ((elapsedMs - VOICE_DRILL_CONFIG.targetMs) / VOICE_DRILL_CONFIG.decaySpanMs) * 25));
+
+  // 2) 72종 콜아웃 사전 매칭 (0~25점)
+  const matchedCallouts = matchCalloutsInTranscript(transcript, dict);
+  let calloutScore = matchedCallouts.length >= 3 ? 25 : matchedCallouts.length === 2 ? 21 : matchedCallouts.length === 1 ? 14 : 0;
+  if (scenario && Array.isArray(scenario.targetCalloutIds) && matchedCallouts.length > 0 && calloutScore < 25) {
+    const targetHit = matchedCallouts.some(function (m) { return scenario.targetCalloutIds.indexOf(m.id) >= 0; });
+    if (targetHit) calloutScore = Math.min(25, calloutScore + 2);
+  }
+
+  // 3) 전술 필수 요소(방향/위치 · 인원/상태 · 액션/콜) 커버리지 (0~35점)
+  const hasBearingNum = /\b(?:0\d{2}|[12]\d{2}|3[0-5]\d|360)\b/.test(transcript);
+  const hasPositionTag = matchedCallouts.some(function (m) {
+    const found = dict.find(function (d) { return d.id === m.id; });
+    return Boolean(found && Array.isArray(found.tags) && found.tags.indexOf("position") >= 0);
+  });
+  const locationOk = hasBearingNum || hasPositionTag || hasAnyKeyword(compact, VOICE_LOCATION_WORDS);
+  const countStateOk = hasAnyKeyword(compact, VOICE_STATE_WORDS) || /\d+\s*(명|대|층)/.test(transcript);
+  const actionOk = hasAnyKeyword(compact, VOICE_ACTION_WORDS);
+  const tacticalScore = (locationOk ? 12 : 0) + (countStateOk ? 12 : 0) + (actionOk ? 11 : 0);
+  const coveredAxes = { location: locationOk, countState: countStateOk, action: actionOk };
+
+  // 4) 간결성(군더더기 장문 감점, 0~15점)
+  let conciseScore = 15;
+  if (charCount < VOICE_DRILL_CONFIG.conciseMinChars) {
+    conciseScore = 3;
+  } else if (charCount > VOICE_DRILL_CONFIG.conciseMaxChars) {
+    const over = charCount - VOICE_DRILL_CONFIG.conciseMaxChars;
+    conciseScore = Math.max(0, 15 - Math.ceil(over / 3));
+  }
+  let fillerHits = 0;
+  for (let i = 0; i < VOICE_FILLER_WORDS.length; i++) {
+    if (compact.indexOf(VOICE_FILLER_WORDS[i]) >= 0) fillerHits += 1;
+  }
+  if (fillerHits > 0) conciseScore = Math.max(0, conciseScore - fillerHits * 4);
+
+  const score = Math.max(0, Math.min(100, speedScore + calloutScore + tacticalScore + conciseScore));
+  const grade = score >= 90 ? "S" : score >= 75 ? "A" : score >= 60 ? "B" : score >= 40 ? "C" : "D";
+
+  // 약점 축 판별 (우선순위: tactical → speed → callout → concise)
+  const ratios = [
+    { key: "tactical", r: tacticalScore / 35 },
+    { key: "speed", r: speedScore / 25 },
+    { key: "callout", r: calloutScore / 25 },
+    { key: "concise", r: conciseScore / 15 },
+  ];
+  let weakAxis = "balanced";
+  if (score < 95) {
+    let minItem = ratios[0];
+    for (let i = 1; i < ratios.length; i++) {
+      if (ratios[i].r < minItem.r - 0.001) minItem = ratios[i];
+    }
+    weakAxis = minItem.r >= 0.99 ? "balanced" : minItem.key;
+  }
+
+  let feedback;
+  if (score >= 90 && within3s && locationOk && countStateOk && actionOk) {
+    feedback = "3.0초 안에 위치 · 상태 · 행동까지 딱 떨어졌어요. 실전 스쿼드에서 바로 쓸 콜이에요.";
+  } else if (weakAxis === "tactical") {
+    if (!locationOk) feedback = "어디인지가 빠졌어요. 방위 숫자나 건물 · 능선 이름부터 먼저 꺼내 보세요.";
+    else if (!countStateOk) feedback = "몇 명인지, 반피 · 기절 상태가 빠졌어요. 위치 바로 뒤에 붙여 보세요.";
+    else feedback = "내가 뭘 할지, 팀원이 어디 볼지 마지막 액션 한 마디를 붙여 보세요.";
+  } else if (weakAxis === "speed") {
+    feedback = "내용은 좋은데 3.0초를 넘겼어요. 군더더기 빼고 핵심 세 덩어리만 먼저 말해 보세요.";
+  } else if (weakAxis === "callout") {
+    feedback = "72종 콜아웃 용어를 섞으면 팀원 반응이 빨라져요. 포탑 · 능선 · 연막 브리지를 써 보세요.";
+  } else if (weakAxis === "concise") {
+    feedback = charCount < VOICE_DRILL_CONFIG.conciseMinChars
+      ? "너무 짧아 정보가 비어요. 위치 · 상태 · 행동을 한 문장으로 묶어 보세요."
+      : "말이 길어지면 교전 소리가 묻혀요. 한숨 빼고 40자 안쪽으로 끊어 보세요.";
+  } else {
+    feedback = "핵심이 잘 담겼어요. 다음 시나리오로 넘어가 다른 맵 콜도 이어서 연습해 보세요.";
+  }
+
+  return {
+    score: score,
+    grade: grade,
+    within3s: within3s,
+    elapsedMs: elapsedMs,
+    charCount: charCount,
+    axisScores: {
+      speed: speedScore,
+      callout: calloutScore,
+      tactical: tacticalScore,
+      concise: conciseScore,
+    },
+    matchedCallouts: matchedCallouts,
+    coveredAxes: coveredAxes,
+    weakAxis: weakAxis,
+    feedback: feedback,
+    modelCallout: modelCallout,
+    coachingUrl: buildCoachingDeepLink({
+      source: "voice_drill",
+      focus: scenario && scenario.focus && weakAxis === "balanced" ? scenario.focus : "",
+      score: score,
+      weakAxis: weakAxis,
+    }),
+  };
+}
+
+function normalizeVoiceStats(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const bestScore = Number.isFinite(Number(r.bestScore)) ? Math.max(0, Math.min(100, Math.trunc(Number(r.bestScore)))) : 0;
+  const totalRuns = Number.isFinite(Number(r.totalRuns)) ? Math.max(0, Math.min(100000, Math.trunc(Number(r.totalRuns)))) : 0;
+  const within3sRuns = Number.isFinite(Number(r.within3sRuns)) ? Math.max(0, Math.min(totalRuns, Math.trunc(Number(r.within3sRuns)))) : 0;
+  const bestByScenario = {};
+  if (r.bestByScenario && typeof r.bestByScenario === "object") {
+    const known = new Set(VOICE_DRILL_SCENARIOS.map(function (s) { return s.id; }));
+    Object.keys(r.bestByScenario).forEach(function (id) {
+      if (!known.has(id)) return;
+      const v = Number(r.bestByScenario[id]);
+      if (Number.isFinite(v)) bestByScenario[id] = Math.max(0, Math.min(100, Math.trunc(v)));
+    });
+  }
+  return {
+    bestScore: bestScore,
+    totalRuns: totalRuns,
+    within3sRuns: within3sRuns,
+    bestByScenario: bestByScenario,
+  };
+}
+
+function recordVoiceAttempt(prev, result, scenarioId) {
+  const cur = normalizeVoiceStats(prev);
+  const res = result && typeof result === "object" ? result : {};
+  const s = Number.isFinite(Number(res.score)) ? Math.max(0, Math.min(100, Math.trunc(Number(res.score)))) : 0;
+  const nextByScenario = Object.assign({}, cur.bestByScenario);
+  if (typeof scenarioId === "string" && VOICE_DRILL_SCENARIOS.some(function (sc) { return sc.id === scenarioId; })) {
+    nextByScenario[scenarioId] = Math.max(nextByScenario[scenarioId] || 0, s);
+  }
+  return normalizeVoiceStats({
+    bestScore: Math.max(cur.bestScore, s),
+    totalRuns: cur.totalRuns + 1,
+    within3sRuns: cur.within3sRuns + (res.within3s ? 1 : 0),
+    bestByScenario: nextByScenario,
+  });
+}
+
 const BANK = {
   BRIEFING_SCENES_3D: BRIEFING_SCENES_3D,
   BRIEFING_SCENE_VIDEOS: BRIEFING_SCENE_VIDEOS,
@@ -2520,6 +2970,15 @@ const BANK = {
   classifySensitivityBand: classifySensitivityBand,
   computePubgSensitivity: computePubgSensitivity,
   formatSensitivityShare: formatSensitivityShare,
+  VOICE_DRILL_CONFIG: VOICE_DRILL_CONFIG,
+  VOICE_AXIS_LABELS: VOICE_AXIS_LABELS,
+  VOICE_DRILL_SCENARIOS: VOICE_DRILL_SCENARIOS,
+  buildCoachingDeepLink: buildCoachingDeepLink,
+  coachingBridgeCopy: coachingBridgeCopy,
+  matchCalloutsInTranscript: matchCalloutsInTranscript,
+  gradeVoiceBriefing: gradeVoiceBriefing,
+  normalizeVoiceStats: normalizeVoiceStats,
+  recordVoiceAttempt: recordVoiceAttempt,
 };
 
 if (typeof module === "object" && module.exports) module.exports = BANK;

@@ -1060,4 +1060,13 @@ module.exports = {
   classifySensitivityBand: BANK.classifySensitivityBand,
   computePubgSensitivity: BANK.computePubgSensitivity,
   formatSensitivityShare: BANK.formatSensitivityShare,
+  VOICE_DRILL_CONFIG: BANK.VOICE_DRILL_CONFIG,
+  VOICE_AXIS_LABELS: BANK.VOICE_AXIS_LABELS,
+  VOICE_DRILL_SCENARIOS: BANK.VOICE_DRILL_SCENARIOS,
+  buildCoachingDeepLink: BANK.buildCoachingDeepLink,
+  coachingBridgeCopy: BANK.coachingBridgeCopy,
+  matchCalloutsInTranscript: BANK.matchCalloutsInTranscript,
+  gradeVoiceBriefing: BANK.gradeVoiceBriefing,
+  normalizeVoiceStats: BANK.normalizeVoiceStats,
+  recordVoiceAttempt: BANK.recordVoiceAttempt,
 };
