@@ -122,19 +122,25 @@ test("정본 개인점수 라이브 모드: /api/killrace/tiers · /official · 
 
   const makeRes = () => ({ code: 200, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } });
 
-  // 1) 전체 공개 테이블 조회
+  // 1) 전체 공개 테이블 조회 (기본 season=current · 1:9 공식 · 스위치 포함)
   const rAll = makeRes();
   await api.get({ query: {} }, rAll);
   assert.equal(rAll.code, 200);
-  assert.equal(rAll.body.formula, "personal_score_v1");
+  assert.equal(rAll.body.formula, "team1_personal9_v1");
+  assert.equal(rAll.body.season, "current");
+  assert.deepEqual(rAll.body.weights, { team: 0.1, personal: 0.9 });
+  assert.equal(rAll.body.config.oneTierStepLimit, true);
+  assert.equal(rAll.body.config.timeCutMode, "karaoke");
   assert.equal(rAll.body.count, 4);
   assert.equal(rAll.body.tieredCount, 3);
   assert.equal(rAll.body.firstParticipationCount, 1);
 
   const byIgn = Object.fromEntries(rAll.body.list.map((x) => [x.ign, x]));
   assert.equal(byIgn.GmI_yoonpyo.tier, 1);
+  assert.equal(byIgn.GmI_yoonpyo.provisional, false);
   assert.equal(byIgn.GmI_bbubbu.discordName, "뿌뿌");
   assert.equal(byIgn.GmI_bbubbu.blendMode, "blended");
+  assert.equal(byIgn.GmI_bbubbu.provisional, true);
   assert.equal(byIgn.GmI_bbubbu.finalScore, 6.38); // 0.4 * 5.0 + 0.6 * 7.3 = 2.0 + 4.38
   assert.equal(byIgn.Gmi_brw.discordName, "카마");
   assert.equal(byIgn.Gmi_brw.personalScore, 1.71);
@@ -342,4 +348,141 @@ test("BLOCKER 1 · BLOCKER 2 · BLOCKER 3 · BLOCKER 4 · Secondary 6 회귀 검
   assert.equal(nextCache.byIgn.p_transient502.rankedStats.avgDamage, 400);
   // P_Rate429 는 6시간 null 음수 캐시가 기록되지 않아야 함!
   assert.equal("p_rate429" in nextCache.byIgn, false);
+});
+
+test("시즌 분리(current/archive/all) · 스위치(GET/POST /config) · 12/12 컷 병합 · sheet-export TSV · onTiersRefreshed 훅", async () => {
+  const cutMod = require("../killrace-1212-cut.cjs");
+  const opsStore = new Map();
+  let refreshedHookPayload = null;
+  const fakeCareer = {
+    career: async (_ids, { season }) => {
+      if (season === "beta") {
+        return {
+          season: "beta",
+          events: [1, 2, 3, 4, 5, 6, 7, 9],
+          updatedAt: "2026-12-12T14:00:00.000Z",
+          players: [
+            { ign: "Gmi_brw", games: 19, kills: 13, damage: 2090, killsPerGame: 0.68, damagePerGame: 110, aka: [] },
+            { ign: "GmI_bbubbu", games: 16, kills: 31, damage: 4789, killsPerGame: 1.94, damagePerGame: 299, aka: [] },
+            { ign: "GmI_OldOnly", games: 15, kills: 30, damage: 4500, killsPerGame: 2.0, damagePerGame: 300, aka: [] },
+          ],
+        };
+      }
+      return {
+        season: "official",
+        events: [10],
+        updatedAt: "2026-12-12T14:00:00.000Z",
+        players: [
+          { ign: "Gmi_brw", games: 7, kills: 4, damage: 651, killsPerGame: 0.57, damagePerGame: 93, teamDamage: 7000, teamSizeAvg: 4, teamChickens: 0, aka: [] },
+          { ign: "GmI_Hyun", games: 10, kills: 28, damage: 3890, killsPerGame: 2.8, damagePerGame: 389, teamDamage: 14000, teamSizeAvg: 4, teamChickens: 2, aka: [] },
+          // 이전 티어 6T(동주 시트)에서 급상승 케이스: rawTier=1T → oneTierStepLimit ON 이면 5T 로 제한!
+          { ign: "GmI_Terror", games: 10, kills: 50, damage: 6000, killsPerGame: 5.0, damagePerGame: 600, teamDamage: 18000, teamSizeAvg: 4, teamChickens: 4, aka: [] },
+        ],
+      };
+    },
+  };
+  const sbSelect = async (table, q) => {
+    if (table === "ops_state") {
+      for (const [k, v] of opsStore.entries()) {
+        if (q.includes(encodeURIComponent(k))) return [{ value: v, updated_at: "2026-12-12T14:00:00.000Z" }];
+      }
+    }
+    if (table === "killrace_members") {
+      return [{ ign: "GmI_OldOnly", display_name: "복귀예정", account_id: "account." + "7".repeat(32), platform: "steam" }];
+    }
+    return [];
+  };
+  const sbUpsert = async (_t, row) => { opsStore.set(row.key, row.value); return row; };
+  const cutResolver = {
+    resolve: async () => cutMod.compute92PtCut(cutMod.DONGJU_SHEET_1212_MATCHES, { source: "dongju_sheet_fallback" }),
+  };
+
+  const api = K.createTiers({
+    sbSelect,
+    sbUpsert,
+    career: fakeCareer,
+    cut1212Resolver: cutResolver,
+    onTiersRefreshed: async (payload) => { refreshedHookPayload = payload; return { ok: true, totalPlayers: payload.rows.length }; },
+    isAdmin: (req) => req.headers && req.headers["x-admin-key"] === "secret",
+    now: () => Date.parse("2026-12-12T14:00:00.000Z"),
+    log: { warn() {} },
+  });
+  const makeRes = () => ({ code: 200, body: null, headers: {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, send(b) { this.body = b; return this; }, setHeader(k, v) { this.headers[k] = v; } });
+
+  // 1) 기본 ?season=current: 9회 + 12/12 컷 적용(제외 2판 빠짐) + 지난 시즌(1~8회) 보관 메타 + 1칸 승급 제한 확인
+  const rCur = makeRes();
+  await api.get({ query: {} }, rCur);
+  assert.equal(rCur.code, 200);
+  assert.equal(rCur.body.season, "current");
+  assert.deepEqual(rCur.body.events, [10, 11]);
+  assert.equal(rCur.body.archiveSeason.readOnly, true);
+  assert.equal(rCur.body.cut1212.excludedCount, 2);
+
+  const byCur = Object.fromEntries(rCur.body.list.map((x) => [x.ign, x]));
+  // 카마: 9회 7판 + 12/12 인정 5판(6판 제외!) = 12판
+  assert.equal(byCur.Gmi_brw.games, 12);
+  assert.equal(byCur.Gmi_brw.provisional, false);
+  assert.ok(byCur.Gmi_brw.archiveRef && byCur.Gmi_brw.archiveRef.games === 19);
+  // 뿌뿌: 12/12 인정 3판 <= 5판 → 잠정
+  assert.equal(byCur.GmI_bbubbu.games, 3);
+  assert.equal(byCur.GmI_bbubbu.provisional, true);
+  // GmI_Terror: 이전 6T → rawTier=1T → oneTierStepLimit ON 이므로 5T 로 1칸 제한!
+  assert.equal(byCur.GmI_Terror.prevTier, 6);
+  assert.equal(byCur.GmI_Terror.rawTier, 1);
+  assert.equal(byCur.GmI_Terror.tier, 5);
+  assert.equal(byCur.GmI_Terror.stepCapped, true);
+  // 1~8회만 참여(이번 시즌 0판): placementRef 로만 참고
+  assert.equal(byCur.GmI_OldOnly.games, 0);
+  assert.equal(byCur.GmI_OldOnly.isFirstParticipation, true);
+  assert.ok(byCur.GmI_OldOnly.placementRef && byCur.GmI_OldOnly.placementRef.usage === "placement_reference_only");
+
+  // 2) ?season=archive: 1~8회 보관만 반환
+  const rArc = makeRes();
+  await api.get({ query: { season: "archive" } }, rArc);
+  assert.equal(rArc.code, 200);
+  assert.equal(rArc.body.season, "archive");
+  assert.ok(rArc.body.list.some((x) => x.ign === "GmI_OldOnly" && x.games === 15));
+
+  // 3) GET/POST /api/killrace/tiers/config 스위치 변경 (admin 인증 필수 · 잘못된 값 400)
+  const rCfgUnauth = makeRes();
+  await api.postConfig({ headers: {}, body: { oneTierStepLimit: false } }, rCfgUnauth);
+  assert.equal(rCfgUnauth.code, 401);
+
+  const rCfgBad = makeRes();
+  await api.postConfig({ headers: { "x-admin-key": "secret" }, body: { timeCutMode: "unknown" } }, rCfgBad);
+  assert.equal(rCfgBad.code, 400);
+
+  const rCfgSet = makeRes();
+  await api.postConfig({ headers: { "x-admin-key": "secret" }, body: { oneTierStepLimit: false, timeCutMode: "hard_cut" } }, rCfgSet);
+  assert.equal(rCfgSet.code, 200);
+  assert.equal(rCfgSet.body.config.oneTierStepLimit, false);
+  assert.equal(rCfgSet.body.config.timeCutMode, "hard_cut");
+
+  // oneTierStepLimit OFF 적용 후 재조회 → GmI_Terror 가 1T 그대로 반영됨
+  const rCurOff = makeRes();
+  await api.get({ query: { season: "current" } }, rCurOff);
+  const terrorOff = rCurOff.body.list.find((x) => x.ign === "GmI_Terror");
+  assert.equal(terrorOff.tier, 1);
+  assert.equal(terrorOff.stepCapped, false);
+
+  // 4) GET /api/killrace/tiers/sheet-export (JSON + TSV)
+  const rExp = makeRes();
+  await api.getSheetExport({ query: { season: "current" } }, rExp);
+  assert.equal(rExp.code, 200);
+  assert.equal(rExp.body.ok, true);
+  assert.equal(rExp.body.tabName, "GMI티어표");
+  assert.match(rExp.body.acTsv, /Gmi_brw/);
+
+  const rExpTsv = makeRes();
+  await api.getSheetExport({ query: { season: "current", format: "tsv" } }, rExpTsv);
+  assert.equal(rExpTsv.code, 200);
+  assert.match(rExpTsv.headers["Content-Type"], /tab-separated-values/);
+  assert.match(rExpTsv.body, /배그닉\t디코닉/);
+
+  // 5) POST /refresh → onTiersRefreshed(시즌 종합지표 적재 훅) 호출 확인
+  const rRef = makeRes();
+  await api.postRefresh({ headers: { "x-admin-key": "secret" }, body: { refreshRanked: false } }, rRef);
+  assert.equal(rRef.code, 200);
+  assert.ok(refreshedHookPayload && refreshedHookPayload.rows.length > 0);
+  assert.equal(rRef.body.seasonMetrics.ok, true);
 });

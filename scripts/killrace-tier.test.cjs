@@ -216,16 +216,23 @@ test("10판 미만 경쟁전 블렌딩: 카마(~106딜 · 26판) vs 뿌뿌(경�
   const table = tierMod.computeOfficialTierTable(pool);
   const byIgn = Object.fromEntries(table.map((p) => [p.ign, p]));
 
-  // 카마: 26판(100% 킬내기), 개인점수 1.71 → 8T (구 4T 거품 제거)
+  // 카마: 26판(100% 킬내기), 개인점수 1.71 (90%) + 팀점수 4.81 (10%) → 1:9 종합점수 2.02 → 여전히 7~9T (구 4T 거품 제거)
   assert.equal(byIgn.Gmi_brw.blendMode, "killrace_only");
   assert.equal(byIgn.Gmi_brw.killraceWeight, 1);
   assert.equal(byIgn.Gmi_brw.rankedWeight, 0);
   assert.equal(byIgn.Gmi_brw.personalScore, 1.71);
-  assert.equal(byIgn.Gmi_brw.finalScore, 1.71);
+  assert.equal(byIgn.Gmi_brw.teamWeight, 0.1);
+  assert.equal(byIgn.Gmi_brw.personalWeight, 0.9);
+  assert.ok(byIgn.Gmi_brw.teamScore > 0);
+  assert.equal(byIgn.Gmi_brw.combinedScore, 2.02);
+  assert.equal(byIgn.Gmi_brw.finalScore, 2.02);
+  assert.equal(byIgn.Gmi_brw.provisional, false);
   assert.ok(byIgn.Gmi_brw.tier >= 7 && byIgn.Gmi_brw.tier <= 9, `카마 티어는 7~9T 범위여야 함 (실제 ${byIgn.Gmi_brw.tier}T)`);
 
-  // 뿌뿌: 3판(<10판) → 킬내기(0.3 × 5.0 = 1.50) + 경쟁전 마스터(0.7 × (2.5 + 4.0 + 0.8) = 5.11) = 6.61 → 상위 2~3T
+  // 뿌뿌: 3판(<=5판 잠정, <10판 블렌딩) → 킬내기(0.3 × 5.0 = 1.50) + 경쟁전 마스터(0.7 × (2.5 + 4.0 + 0.8) = 5.11) = 6.61 → 상위 2~3T
   assert.equal(byIgn.GmI_bbubbu.blendMode, "blended");
+  assert.equal(byIgn.GmI_bbubbu.provisional, true);
+  assert.equal(byIgn.GmI_bbubbu.provisionalLabel, "잠정");
   assert.equal(byIgn.GmI_bbubbu.killraceWeight, 0.3);
   assert.equal(byIgn.GmI_bbubbu.rankedWeight, 0.7);
   assert.equal(byIgn.GmI_bbubbu.rankedScore, 7.3);
@@ -372,4 +379,68 @@ test("BLOCKER 3 · Secondary 5: rankedBlended · tierSource · ptsPerGame 전 �
   assert.equal(res.body.tier.rankedBlended, true);
   assert.equal(res.body.tier.tierSource, "blended");
   assert.equal(res.body.tier.ptsPerGame, 6.38);
+});
+
+test("1:9 공식(team1_personal9_v1) · 봇 킬/딜 엄격 제외 · 한 칸 승급 제한(oneTierStepLimit) · 잠정(<=5판) · 스위치 정규화", () => {
+  assert.equal(tierMod.FORMULA_VERSION, "team1_personal9_v1");
+  assert.equal(tierMod.TEAM_SCORE_WEIGHT, 0.1);
+  assert.equal(tierMod.PERSONAL_SCORE_WEIGHT, 0.9);
+  assert.equal(tierMod.PROVISIONAL_MAX_GAMES, 5);
+
+  // 1) 봇 킬 · 봇 딜 엄격 제외
+  const ps = tierMod.computePersonalScore({ games: 5, kills: 20, damage: 2500, botKills: 10, botDmg: 1000 });
+  assert.equal(ps.kills, 10);
+  assert.equal(ps.damage, 1500);
+  assert.equal(ps.killsPerGame, 2.0);
+  assert.equal(ps.avgDmg, 300);
+  assert.equal(ps.personalScore, 5.0);
+
+  // 2) 팀 점수(10%) + 개인 점수(90%) 정확 가중 합산
+  const comb = tierMod.computeCombinedKillraceScore({
+    games: 10,
+    kills: 20,
+    damage: 2000, // personalScore = 2.0 + 2.0 = 4.0
+    teamDamage: 10000, // 1000/g -> 250/player -> 2.5 * 1.4 = 3.5
+    teamChickens: 2, // 0.2 * 2.5 = 0.5
+    teamWinStreakBonus: 0, // teamScore = 4.0
+  });
+  assert.equal(comb.personalScore, 4.0);
+  assert.equal(comb.teamScore, 4.0);
+  assert.equal(comb.combinedScore, 4.0);
+  assert.equal(comb.personalWeight, 0.9);
+  assert.equal(comb.teamWeight, 0.1);
+
+  // 연승 보너스 반영 확인
+  const combStreak = tierMod.computeCombinedKillraceScore({
+    games: 10,
+    kills: 20,
+    damage: 2000,
+    teamDamage: 10000,
+    teamChickens: 2,
+    teamWinStreakBonus: 2.0, // +0.2/g -> teamScore = 4.2 -> combined = 0.9*4.0 + 0.1*4.2 = 4.02
+  });
+  assert.equal(combStreak.teamScore, 4.2);
+  assert.equal(combStreak.combinedScore, 4.02);
+
+  // 3) 한 번에 한 칸만 승급(oneTierStepLimit): 승급은 최대 1칸 제한, 강등은 즉시 반영
+  const promoCapped = tierMod.applyOneTierStepLimit({ rawTier: 2, prevTier: 5, oneTierStepLimit: true });
+  assert.equal(promoCapped.tier, 4);
+  assert.equal(promoCapped.rawTier, 2);
+  assert.equal(promoCapped.prevTier, 5);
+  assert.equal(promoCapped.stepCapped, true);
+
+  const promoOff = tierMod.applyOneTierStepLimit({ rawTier: 2, prevTier: 5, oneTierStepLimit: false });
+  assert.equal(promoOff.tier, 2);
+  assert.equal(promoOff.stepCapped, false);
+
+  const demoImmediate = tierMod.applyOneTierStepLimit({ rawTier: 8, prevTier: 4, oneTierStepLimit: true });
+  assert.equal(demoImmediate.tier, 8);
+  assert.equal(demoImmediate.rawTier, 8);
+  assert.equal(demoImmediate.stepCapped, false);
+
+  // 4) 스위치 정규화 (기본값: oneTierStepLimit=true, timeCutMode='karaoke')
+  assert.deepEqual(tierMod.normalizeTierConfig(null), { oneTierStepLimit: true, timeCutMode: "karaoke" });
+  assert.deepEqual(tierMod.normalizeTierConfig({ oneTierStepLimit: false, time_cut_mode: "hard_cut" }), { oneTierStepLimit: false, timeCutMode: "hard_cut" });
+  assert.deepEqual(tierMod.normalizeTierConfig({ timeCutMode: "start_only" }), { oneTierStepLimit: true, timeCutMode: "karaoke" });
+  assert.deepEqual(tierMod.normalizeTierConfig({ timeCutMode: "hard" }), { oneTierStepLimit: true, timeCutMode: "hard_cut" });
 });

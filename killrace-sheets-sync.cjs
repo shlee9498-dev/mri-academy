@@ -400,6 +400,61 @@ function buildGmiTierTableRows(players, {
   };
 }
 
+// 동주 시트 'GMI티어표' 수동 복붙용 TSV 빌더 (Railway SA 미설정 시 운영자 1클릭 복붙용 · D:E 수식 절대 침범 금지)
+function buildGmiTierTsv(players, { updatedAt = null } = {}) {
+  const gmi = buildGmiTierTableRows(players, { updatedAt, gmiTierMinRows: 0 });
+  const escTsv = (v) => String(v == null ? "" : v).replace(/[\t\r\n]+/g, " ");
+  const toTsv = (rows) => rows.map((r) => r.map(escTsv).join("\t")).join("\n");
+
+  const acNonEmpty = gmi.acValues.filter((r) => r[0] !== "" || r[1] !== "" || r[2] !== "");
+  const fmTrimmed = gmi.fmValues.slice(0, acNonEmpty.length + 1);
+
+  const rawList = Array.isArray(players) ? players : [];
+  const summaryHeader = [
+    "배그닉", "디코닉", "이전티어", "새티어", "원시티어", "한칸제한", "티어라벨",
+    "판수", "판당킬", "판당딜", "개인점수", "팀점수", "종합점수(1:9)", "잠정여부", "지난시즌(1~8회)참고", "산정근거",
+  ];
+  const summaryRows = rawList.map((p) => {
+    const isFirst = !!(p.isFirstParticipation || p.tier == null);
+    const ref = p.archiveRef || p.placementRef || null;
+    const refText = ref && ref.tier != null
+      ? `${ref.tier}T(${ref.games || 0}판/${ref.avgDmg || 0}딜)`
+      : "-";
+    return [
+      sanitizeCell(p.ign || ""),
+      sanitizeCell(p.discordName || p.nick || ""),
+      p.prevTier != null ? Number(p.prevTier) : "-",
+      isFirst ? "첫참가" : Number(p.tier),
+      p.rawTier != null ? Number(p.rawTier) : (isFirst ? "첫참가" : Number(p.tier)),
+      p.stepCapped ? "제한적용" : "-",
+      sanitizeCell(p.tierLabel || FIRST_PARTICIPATION_LABEL),
+      Number(p.games) || 0,
+      p.killsPerGame != null ? Number(p.killsPerGame) : 0,
+      p.avgDmg != null ? Number(p.avgDmg) : 0,
+      p.personalScore != null ? Number(p.personalScore) : "-",
+      p.teamScore != null ? Number(p.teamScore) : "-",
+      p.finalScore != null ? Number(p.finalScore) : "-",
+      p.provisional ? "잠정" : "확정",
+      sanitizeCell(refText),
+      sanitizeCell(BLEND_MODE_KO[p.blendMode] || (isFirst ? FIRST_PARTICIPATION_LABEL : "킬내기")),
+    ];
+  });
+
+  return {
+    tabName: TABS.GMI_TIER_TABLE,
+    spreadsheetId: DONGJU_SPREADSHEET_ID,
+    acRange: `A${gmi.dataStartRow}:C${gmi.dataStartRow + Math.max(1, acNonEmpty.length) - 1}`,
+    fmRange: `F${gmi.headerRow}:M${gmi.dataStartRow + Math.max(1, acNonEmpty.length) - 1}`,
+    formulaProtectedCols: ["D", "E"],
+    rowCount: acNonEmpty.length,
+    playerCount: rawList.length,
+    acTsv: toTsv(acNonEmpty),
+    fmTsv: toTsv(fmTrimmed),
+    tsv: toTsv([summaryHeader, ...summaryRows]),
+    rows: [summaryHeader, ...summaryRows],
+  };
+}
+
 // 스냅샷 → Google Sheets API v4 spreadsheets.values.batchUpdate 요청 객체 생성
 function buildBatchUpdateRequest({
   spreadsheetId = "",
@@ -628,6 +683,7 @@ module.exports = {
   buildCareerTierRows,
   buildHallOfFameRows,
   buildGmiTierTableRows,
+  buildGmiTierTsv,
   buildBatchUpdateRequest,
   createSheetsSync,
   _test: { formatKstIso, FORMULA_PREFIX_RE },

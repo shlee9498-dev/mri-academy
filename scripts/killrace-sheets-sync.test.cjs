@@ -348,3 +348,28 @@ test("동주 시트 v4.2 GMI티어표 VLOOKUP 양방향(배그닉/디코닉) · 
   const sentBody = JSON.parse(calls[2].body);
   assert.deepEqual(sentBody.data.map((d) => d.range), ["'GMI티어표'!A4:C12", "'GMI티어표'!F3:M12"]);
 });
+
+test("buildGmiTierTsv: 동주 시트 GMI티어표 수동 복붙 TSV · D:E 수식 보호 · 1:9/잠정/한칸제한/지난시즌참고 출력", () => {
+  const rows = [
+    {
+      ign: "Gmi_brw", discordName: "카마", prevTier: 4, rawTier: 9, tier: 9, stepCapped: false,
+      tierLabel: "브론즈", games: 12, killsPerGame: 0.5, avgDmg: 71, personalScore: 1.21, teamScore: 1.28,
+      finalScore: 1.22, provisional: false, blendMode: "killrace_only", isFirstParticipation: false,
+      archiveRef: { tier: 7, games: 19, avgDmg: 110 },
+    },
+    {
+      ign: "GmI_Rising", discordName: "급상승", prevTier: 6, rawTier: 3, tier: 5, stepCapped: true,
+      tierLabel: "에메랄드", games: 4, killsPerGame: 2.5, avgDmg: 350, personalScore: 6.0, teamScore: 5.0,
+      finalScore: 5.9, provisional: true, blendMode: "killrace_low_sample", isFirstParticipation: false,
+    },
+  ];
+  const exp = sheets.buildGmiTierTsv(rows, { updatedAt: "2026-12-12T14:30:00Z" });
+  assert.equal(exp.tabName, "GMI티어표");
+  assert.deepEqual(exp.formulaProtectedCols, ["D", "E"]);
+  assert.match(exp.acRange, /^A4:C\d+$/);
+  assert.match(exp.fmRange, /^F3:M\d+$/);
+  assert.match(exp.acTsv, /Gmi_brw\t9\t배그닉/);
+  assert.match(exp.acTsv, /카마\t9\t디코닉/);
+  assert.match(exp.tsv, /Gmi_brw\t카마\t4\t9\t9\t-\t브론즈\t12\t0\.5\t71\t1\.21\t1\.28\t1\.22\t확정\t7T\(19판\/110딜\)/);
+  assert.match(exp.tsv, /GmI_Rising\t급상승\t6\t5\t3\t제한적용\t에메랄드\t4\t2\.5\t350\t6\t5\t5\.9\t잠정/);
+});

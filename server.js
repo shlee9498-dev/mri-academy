@@ -35,8 +35,11 @@ const killraceShot = require("./killrace-shot.cjs");
 const killracePoster = require("./killrace-poster.cjs");
 // 킬내기 개인 누적 지표(§1.11) — 계정 기준 · 불투명 키 · 회차 묶음. 시험 scripts/killrace-career.test.cjs
 const killraceCareer = require("./killrace-career.cjs");
-const killraceTiers = require("./killrace-tiers.cjs");       // 공개 티어 읽기 · 정본 개인점수 1~9T 티어표(§1.29)
+const killraceTiers = require("./killrace-tiers.cjs");       // 공개 티어 읽기 · 정본 1:9 1~9T 티어표(§1.29)
 const killraceSheetsSync = require("./killrace-sheets-sync.cjs"); // 동주 시트 GMI티어표 · 킬내기 4탭 단방향 미러링
+const killrace1212Cut = require("./killrace-1212-cut.cjs");  // 12/12 깐부전 92점 컷 시각 특정 & 비파괴 제외 (q_1797132 §1)
+const killracePlacement = require("./killrace-placement.cjs"); // 첫 참가자 자동 배치표 & 45기 100명+ 일괄 배치 (q_1797129 §2)
+const killraceSeason = require("./killrace-season.cjs");     // 동시 2파티 대처안 · 시즌 종합지표(40/40/20) · 보상 · 벌칙 방어권 (q_1797135/1797137)
 // 역할군 이벤트(18회 · 43시즌부터) — 신청 · 검증 · drand 추첨 · 지급 기록. 설계 docs/role-event-bot-design.md · DDL §85 · 시험 scripts/role-event.test.cjs
 const roleEvent = require("./role-event.cjs");
 const slashCommands = require("./slash-commands.cjs");   // 봇 슬래시 명령 목록(A 노출 · B 숨김 · C 미등록 · 12/2)
@@ -7204,16 +7207,69 @@ async function gmiGuildMember(discordId) {
     }
     return null;
   } : null;
+  // 12/12 깐부전 92점 컷 시각 특정 & 비파괴 제외 (GET /api/killrace/events/1212-cut · PII 0)
+  const kill1212Cut = killrace1212Cut.create1212CutResolver({
+    sbSelect,
+    sbUpsert,
+    findPlayer: process.env.PUBG_API_KEY ? findPlayer : null,
+    pubgMatch: process.env.PUBG_API_KEY ? pubgMatch : null,
+    isAdmin: (req) => gdcupAdmin(req) || krOwner(req),
+  });
+  kill1212Cut.mount(app);
+
+  let killSeason = null;
   const killTiers = killraceTiers.createTiers({
     sbSelect,
     sbUpsert,
     career: killCareer,
+    cut1212Resolver: kill1212Cut,
+    onTiersRefreshed: async (payload) => (killSeason ? killSeason.accumulateSeasonMetrics(payload) : null),
     isAdmin: (req) => gdcupAdmin(req) || krOwner(req),
     fetchRankedStats: fetchRankedForTier,
     sheetsSync: killSheetsSync,
     defaultSheetsId: process.env.KILLRACE_TIERS_SHEETS_ID || killraceSheetsSync.DONGJU_SPREADSHEET_ID,
   });
   killTiers.mount(app);
+
+  // 첫 참가자 자동 배치표 & 45기 100명+ 일괄 배치 (GET /api/killrace/placement/table · POST /api/killrace/placement/batch)
+  const fetchRankedHistoryForPlacement = process.env.PUBG_API_KEY ? async ({ platform = "steam", ign }) => {
+    const pl = await findPlayer(platform, ign, 600_000).catch(() => null);
+    if (!pl || !pl.id) return [];
+    const seasons = await recentSeasonIds(platform).catch(() => []);
+    const out = [];
+    for (const sid of (seasons || []).slice(0, 8)) {
+      try {
+        const rd = await pubgGet(`/shards/${platform}/players/${pl.id}/seasons/${sid}/ranked`, 1800_000);
+        const m = (rd && rd.data && rd.data.attributes && rd.data.attributes.rankedGameModeStats) || {};
+        const sq = (m["squad"] && (m["squad"].roundsPlayed || 0) > 0) ? m["squad"] : (m["squad-fpp"] && (m["squad-fpp"].roundsPlayed || 0) > 0 ? m["squad-fpp"] : null);
+        if (sq && (sq.roundsPlayed || 0) > 0) {
+          out.push({
+            seasonId: sid,
+            tier: sq.currentTier && sq.currentTier.tier ? sq.currentTier.tier : null,
+            bestRp: sq.bestRankPoint ?? sq.currentRankPoint ?? null,
+            roundsPlayed: sq.roundsPlayed || 0,
+            avgDamage: sq.damageDealt != null ? Math.round(sq.damageDealt / sq.roundsPlayed) : null,
+            avgKills: sq.kills != null ? +(sq.kills / sq.roundsPlayed).toFixed(2) : null,
+          });
+        }
+      } catch (_) { /* 시즌 미참여 404 등 무시 */ }
+    }
+    return out;
+  } : null;
+  const killPlacement = killracePlacement.createPlacement({
+    tiersApi: killTiers,
+    fetchRankedHistory: fetchRankedHistoryForPlacement,
+  });
+  killPlacement.mount(app, { limiter: limit("krPlacement", 30, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
+
+  // 운영 정책(동시 2파티 · 12/13 클랜회의) · 시즌 종합지표(40/40/20) · 시즌 보상 · 벌칙 방어권 인벤토리
+  killSeason = killraceSeason.createSeason({
+    sbSelect,
+    sbUpsert,
+    tiersApi: killTiers,
+    isAdmin: (req) => gdcupAdmin(req) || krOwner(req),
+  });
+  killSeason.mount(app, { limiter: limit("krSeason", 60, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
   // 방송용 경쟁전 현황(docs/ranked-live-api.md §1) — GET /api/ranked/live?ign=&since= · 읽기만 · 허용 닉만(기본 GmI_mriacademy · ops_state 'ranked:live' { igns })
   //   배그 키는 기존 PUBG_API_KEY 그대로(새 env 없음) · 선수 · 점수 60초 캐시 · 매치 요약은 matchId 로 기억
   const rankedLiveApi = rankedLive.createRankedLive({

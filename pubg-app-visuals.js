@@ -825,26 +825,39 @@ function normalizeOfficialCareer(json) {
         ? Math.max(0, Math.round(Number(p.avgDmg)))
         : (games > 0 ? Math.round(damage / games) : 0));
     const personalScore = games > 0 ? round2Num((kills + damage / 100) / games) : null;
+    let teamScore = null;
+    let combinedScore = personalScore;
+    if (games > 0 && personalScore != null) {
+      const hasTeam = p.teamDamage != null || p.teamDamagePerGame != null || p.teamChickens != null || p.chickens != null || p.teamChickenRate != null || p.teamWinStreakBonus != null || p.teamWinStreakPerGame != null;
+      if (hasTeam) {
+        const tSize = Math.max(1, Math.min(4, Number(p.teamSizeAvg != null ? p.teamSizeAvg : (p.teamSize != null ? p.teamSize : 4)) || 4));
+        const tDpg = p.teamDamagePerGame != null ? Math.max(0, Number(p.teamDamagePerGame) || 0) : (p.teamDamage != null ? Math.max(0, Number(p.teamDamage) || 0) / games : 0);
+        const cRate = p.teamChickenRate != null ? Math.max(0, Math.min(1, Number(p.teamChickenRate) || 0)) : Math.max(0, Math.min(1, (Number(p.teamChickens != null ? p.teamChickens : (p.chickens || 0)) || 0) / games));
+        const sPg = p.teamWinStreakPerGame != null ? Math.max(0, Number(p.teamWinStreakPerGame) || 0) : (p.teamWinStreakBonus != null ? Math.max(0, Number(p.teamWinStreakBonus) || 0) / games : 0);
+        teamScore = round2Num(((tDpg / tSize) / 100) * 1.4 + cRate * 2.5 + sPg);
+        combinedScore = round2Num(0.9 * personalScore + 0.1 * teamScore);
+      }
+    }
     const rk = parseOfficialRankedScore(p);
     let finalScore = null;
     let isFirst = false;
     let blendMode = "first_participation";
     let tierSource = "first_participation";
     let rankedBlended = false;
-    if (games >= minGames && personalScore != null) {
-      finalScore = personalScore;
+    if (games >= minGames && combinedScore != null) {
+      finalScore = combinedScore;
       blendMode = "killrace_only";
       tierSource = "killrace";
       rankedBlended = false;
-    } else if (games > 0 && personalScore != null && rk) {
+    } else if (games > 0 && combinedScore != null && rk) {
       const wKr = round2Num(games / minGames);
       const wRk = round2Num((minGames - games) / minGames);
-      finalScore = round2Num(personalScore * wKr + rk.rankedScore * wRk);
+      finalScore = round2Num(combinedScore * wKr + rk.rankedScore * wRk);
       blendMode = "blended";
       tierSource = "blended";
       rankedBlended = true;
-    } else if (games > 0 && personalScore != null) {
-      finalScore = personalScore;
+    } else if (games > 0 && combinedScore != null) {
+      finalScore = combinedScore;
       blendMode = "killrace_low_sample";
       tierSource = "killrace";
       rankedBlended = false;
@@ -865,9 +878,12 @@ function normalizeOfficialCareer(json) {
       damage: damage,
       killsPerGame: killsPerGame,
       damagePerGame: damagePerGame,
-      ptsPerGame: finalScore != null ? finalScore : (personalScore != null ? personalScore : 0),
+      ptsPerGame: finalScore != null ? finalScore : (combinedScore != null ? combinedScore : 0),
       personalScore: personalScore,
+      teamScore: teamScore,
+      combinedScore: combinedScore,
       finalScore: finalScore,
+      provisional: games <= 5,
       blendMode: blendMode,
       tierSource: tierSource,
       rankedBlended: rankedBlended,

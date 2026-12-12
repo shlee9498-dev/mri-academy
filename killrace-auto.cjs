@@ -39,6 +39,57 @@ const ROOKIE_GRADE_RE = /텟생|^45$|45기|rookie/i;
 const ROOKIE_SAFE_TIER = 7;
 const VALID_RACE_PENALTIES = new Set(["none", "tier_scaled", "stored"]);
 const normRacePenalty = (v) => (VALID_RACE_PENALTIES.has(v) ? v : "none");
+const ACCEPTED_TIME_CUT_MODES = new Set(["hard", "start_only", "karaoke", "hard_cut"]);
+const resolveEngineTimeCutMode = (raw) => {
+  if (raw === "karaoke" || raw === "start_only") return "start_only";
+  if (raw === "hard_cut" || raw === "hard") return "hard";
+  return null;
+};
+const resolveTierTimeCutMode = (raw) => {
+  if (raw === "karaoke" || raw === "start_only") return "karaoke";
+  if (raw === "hard_cut" || raw === "hard") return "hard_cut";
+  return "karaoke";
+};
+// 시간 컷 판정 순수 함수 — 'karaoke'(안1: 2시간 경과 후 새 판만 금지, 진행 중 판 끝까지 인정) vs 'hard_cut'(안2: 도중 컷 유지)
+function evaluateMatchTimeCutoff({ startedAtMs, endedAtMs = null, eventStartMs, eventEndMs, timeCutMode = "karaoke", startGraceMs = 59_000, hardEndToleranceMs = 60_000 } = {}) {
+  const mode = resolveTierTimeCutMode(timeCutMode);
+  if (!Number.isFinite(startedAtMs) || !Number.isFinite(eventStartMs) || !Number.isFinite(eventEndMs)) {
+    return { allowed: false, mode, reason: "bad_timestamp" };
+  }
+  if (startedAtMs < eventStartMs) {
+    return { allowed: false, mode, reason: "before_start" };
+  }
+  if (mode === "karaoke") {
+    // 노래방룰: 마감 시각(+59초 큐 유예) 이전 시작한 판은 종료 시각과 무관하게 끝까지 인정
+    const allowed = startedAtMs < eventEndMs + startGraceMs + 1000;
+    return { allowed, mode, engineMode: "start_only", reason: allowed ? "ok_karaoke" : "started_after_cutoff" };
+  }
+  // hard_cut: 시작도 마감 전 + 종료도 마감(+60초 허용 오차) 이내
+  if (startedAtMs >= eventEndMs) {
+    return { allowed: false, mode, engineMode: "hard", reason: "started_after_cutoff" };
+  }
+  if (endedAtMs != null && Number.isFinite(endedAtMs) && endedAtMs > eventEndMs + hardEndToleranceMs) {
+    return { allowed: false, mode, engineMode: "hard", reason: "ended_after_hard_cutoff" };
+  }
+  return { allowed: true, mode, engineMode: "hard", reason: "ok_hard_cut" };
+}
+
+// 일정 예외/미개최 정본 (q_1797135 §2: 12/13(일) 22시 2회차 미개최 · 클랜회의)
+const SCHEDULE_OVERRIDES = Object.freeze([
+  Object.freeze({
+    date: "2026-12-13",
+    dayOfWeek: "일",
+    startHHMM: "22:00",
+    roundIndex: 2,
+    held: false,
+    status: "cancelled",
+    reason: "클랜회의",
+  }),
+]);
+
+function findScheduleOverride(kstDate, startHHMM) {
+  return SCHEDULE_OVERRIDES.find((o) => o.date === kstDate && o.startHHMM === startHHMM) || null;
+}
 const isHighTierPenaltyMember = (m) => {
   const g = String((m && m.grade) || "").trim().toUpperCase();
   if (g === "G") return true;
@@ -238,6 +289,16 @@ function shouldAutoOpenNow(schedule, currentSession, nowMs) {
   const todayKst = kstDateStr(nowMs);
   const dow = kstDow(nowMs);
   if (!sch.days.includes(dow)) return { open: false, reason: "day_off", kstDate: todayKst, dow };
+  const override = findScheduleOverride(todayKst, sch.startHHMM);
+  if (override && override.held === false) {
+    return {
+      open: false,
+      reason: "cancelled_override",
+      kstDate: todayKst,
+      startHHMM: sch.startHHMM,
+      overrideReason: override.reason,
+    };
+  }
 
   const startAt = atKstMs(todayKst, sch.startHHMM);
   const openAt = startAt - sch.openBeforeMin * 60000;
@@ -304,7 +365,8 @@ function normSchedule(raw) {
   const discordChannelId = typeof v.discordChannelId === "string" && /^\d{5,25}$/.test(v.discordChannelId.trim())
     ? v.discordChannelId.trim() : null;
   const rawTimeCut = v.timeCutMode !== undefined ? v.timeCutMode : v.time_cut_mode;
-  const timeCutMode = VALID_TIME_CUT_MODES.has(rawTimeCut) ? rawTimeCut : DEFAULT_SCHEDULE.timeCutMode;
+  const resolvedTimeCut = resolveEngineTimeCutMode(rawTimeCut);
+  const timeCutMode = resolvedTimeCut || (VALID_TIME_CUT_MODES.has(rawTimeCut) ? rawTimeCut : DEFAULT_SCHEDULE.timeCutMode);
   const rawPool = v.prizePoolKrw !== undefined ? v.prizePoolKrw : v.prize_pool_krw;
   const poolNum = rawPool !== null && rawPool !== "" && typeof rawPool !== "boolean" ? Number(rawPool) : NaN;
   const prizePoolKrw = Number.isInteger(poolNum) && poolNum >= 0 && poolNum <= PRIZE_POOL_MAX_KRW
@@ -798,8 +860,14 @@ function createAuto(deps) {
     }
 
     const rawTimeCut = b.timeCutMode !== undefined ? b.timeCutMode : b.time_cut_mode;
-    const timeCutMode = rawTimeCut != null && rawTimeCut !== "" ? String(rawTimeCut) : (sch.timeCutMode || "hard");
-    if (!VALID_TIME_CUT_MODES.has(timeCutMode)) return { ok: false, status: 400, code: "bad_time_cut_mode" };
+    let timeCutMode;
+    if (rawTimeCut != null && rawTimeCut !== "") {
+      const mapped = resolveEngineTimeCutMode(String(rawTimeCut));
+      if (!mapped) return { ok: false, status: 400, code: "bad_time_cut_mode" };
+      timeCutMode = mapped;
+    } else {
+      timeCutMode = sch.timeCutMode || "hard";
+    }
 
     const rawPrizePool = b.prizePoolKrw !== undefined ? b.prizePoolKrw : b.prize_pool_krw;
     const prizePoolKrw = rawPrizePool != null && rawPrizePool !== "" ? Number(rawPrizePool) : (sch.prizePoolKrw || 0);
@@ -1031,6 +1099,27 @@ function createAuto(deps) {
 
       const at = now();
       const existingIdx = byDcIdx !== -1 ? byDcIdx : byIgnIdx;
+      // 1인 1일 1판 신청 원칙 (동시 2파티 대처안 · 하위호환): 같은 KST 날짜 다른 세션에 이미 참여/신청한 경우 2번째 신청은 식스맨 대기만 허용
+      let effectiveRole = role;
+      let dailyLimitWaitlisted = false;
+      if (existingIdx === -1 && effectiveRole !== "sixman_wait" && b.allowSecondRound !== true) {
+        let alreadyToday = b.alreadyPlayedToday === true;
+        if (!alreadyToday && session.kstDate) {
+          const hist = await loadHistory().catch(() => []);
+          alreadyToday = hist.some((h) => {
+            if (!h || h.kstDate !== session.kstDate || h.sessionId === session.sessionId) return false;
+            const hEntries = Array.isArray(h.entries) ? h.entries : [];
+            return hEntries.some((he) =>
+              (discordId && he && he.discordId && String(he.discordId) === String(discordId)) ||
+              (he && String(he.pubgName || "").toLowerCase() === lowIgn)
+            );
+          });
+        }
+        if (alreadyToday) {
+          effectiveRole = "sixman_wait";
+          dailyLimitWaitlisted = true;
+        }
+      }
       let entry;
       let updated = false;
 
@@ -1047,7 +1136,7 @@ function createAuto(deps) {
           discordName: discordName || prev.discordName || null,
           pubgName,
           ...(accountId || prev.accountId ? { accountId: accountId || prev.accountId } : {}),
-          role,
+          role: effectiveRole,
           checkedIn,
           checkedInAt: checkedIn ? (prev.checkedInAt || at) : null,
           source,
@@ -1071,7 +1160,7 @@ function createAuto(deps) {
           discordName: discordName || null,
           pubgName,
           ...(accountId ? { accountId } : {}),
-          role,
+          role: effectiveRole,
           checkedIn,
           checkedInAt: checkedIn ? at : null,
           registeredAt: at,
@@ -1083,6 +1172,7 @@ function createAuto(deps) {
           position: b.position ? String(b.position).slice(0, 12) : null,
           canOrder: b.canOrder === true,
           clanVerified: !!clanRec,
+          ...(dailyLimitWaitlisted ? { sixmanReason: "daily_one_round_limit" } : {}),
           ...(inactiveWarning ? { inactiveWarning } : {}),
         };
         entries.push(entry);
@@ -1096,6 +1186,7 @@ function createAuto(deps) {
       return res.json({
         ok: true,
         ...(updated ? { updated: true } : {}),
+        ...(dailyLimitWaitlisted ? { dailyLimitWaitlisted: true, sixmanReason: "daily_one_round_limit" } : {}),
         ...(inactiveWarning ? { inactiveWarning } : {}),
         entry: sanitizeEntry(entry),
         session: viewSession(session, { includeDiscordId: host, viewerDiscordId: user && user.id ? user.id : null }),
@@ -1333,10 +1424,14 @@ function createAuto(deps) {
       if (!VALID_RACE_PENALTIES.has(racePenalty)) return res.status(400).json({ error: { code: "bad_penalty" } });
 
       const rawTimeCut = b.timeCutMode !== undefined ? b.timeCutMode : b.time_cut_mode;
-      const timeCutMode = rawTimeCut != null && rawTimeCut !== ""
-        ? String(rawTimeCut)
-        : ((session && session.timeCutMode) || sch.timeCutMode || "hard");
-      if (!VALID_TIME_CUT_MODES.has(timeCutMode)) return res.status(400).json({ error: { code: "bad_time_cut_mode" } });
+      let timeCutMode;
+      if (rawTimeCut != null && rawTimeCut !== "") {
+        const mapped = resolveEngineTimeCutMode(String(rawTimeCut));
+        if (!mapped) return res.status(400).json({ error: { code: "bad_time_cut_mode" } });
+        timeCutMode = mapped;
+      } else {
+        timeCutMode = (session && session.timeCutMode) || sch.timeCutMode || "hard";
+      }
 
       const rawPool = b.prizePoolKrw !== undefined ? b.prizePoolKrw : b.prize_pool_krw;
       const prizePoolKrw = rawPool != null && rawPool !== ""
@@ -1602,7 +1697,7 @@ function createAuto(deps) {
       return res.status(400).json({ error: { code: "bad_discord_channel" } });
     }
     const rawTimeCut = b.timeCutMode !== undefined ? b.timeCutMode : b.time_cut_mode;
-    if (rawTimeCut != null && !VALID_TIME_CUT_MODES.has(rawTimeCut)) {
+    if (rawTimeCut != null && !ACCEPTED_TIME_CUT_MODES.has(rawTimeCut)) {
       return res.status(400).json({ error: { code: "bad_time_cut_mode" } });
     }
     const rawPool = b.prizePoolKrw !== undefined ? b.prizePoolKrw : b.prize_pool_krw;
@@ -2028,6 +2123,12 @@ module.exports = {
   INACTIVE_WARNING_MSG,
   ROOKIE_SAFE_TIER,
   DEFAULT_SCHEDULE,
+  SCHEDULE_OVERRIDES,
+  ACCEPTED_TIME_CUT_MODES,
+  findScheduleOverride,
+  resolveEngineTimeCutMode,
+  resolveTierTimeCutMode,
+  evaluateMatchTimeCutoff,
   RELATIVE_TIER_LABELS,
   SUNEUNG_CUTOFFS,
   FIRST_PARTICIPATION_LABEL,
