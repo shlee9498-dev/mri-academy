@@ -8,6 +8,15 @@
 const crypto = require("crypto");
 const { balanceTeams, computeCPS, SIXTH_MAN_HONOR_BONUS } = require("./killrace-balancer.cjs");
 const { OFFICIAL_SINCE_EVENT_ID, buildCareer, keyMaker, statsExcludeOf, STATS_EXCLUDE_KEY } = require("./killrace-career.cjs");
+const {
+  RELATIVE_TIER_LABELS,
+  SUNEUNG_CUTOFFS,
+  FIRST_PARTICIPATION_LABEL,
+  TIER_TO_CPS_TABLE,
+  tierToCpsPrior,
+  computeOfficialTierTable,
+  computeRelativeTiers,
+} = require("./killrace-tier.cjs");
 const { humanRows } = require("./killrace-detail.cjs");
 const { normSheetUrl, VALID_TIME_CUT_MODES, VALID_PRIZE_SPLIT_MODES, PRIZE_POOL_MAX_KRW } = require("./killrace.cjs");
 const { computePrizeSplit, reconcileTeamReports, captainKey } = require("./killrace-captain.cjs");
@@ -54,34 +63,6 @@ const DEFAULT_SCHEDULE = Object.freeze({
   prizeSplitMode: "attainment",
 });
 
-// killrace:tiers (1 ~ 9) → balancer BPI/CPS prior (1.0 ~ 13.0)
-const TIER_TO_CPS_TABLE = Object.freeze([
-  [1, 13.0],
-  [1.5, 11.5],
-  [2, 10.0],
-  [3, 8.5],
-  [4, 7.0],
-  [5, 5.5],
-  [6, 4.2],
-  [7, 3.2],
-  [8, 2.4],
-  [9, 1.8],
-]);
-
-// 수능형 1~9 상대 티어 (누적 백분위 컷: 4% · 11% · 23% · 40% · 60% · 77% · 89% · 96% · 100%)
-const RELATIVE_TIER_LABELS = Object.freeze({
-  1: "챌린저",
-  2: "그랜드마스터",
-  3: "마스터",
-  4: "다이아",
-  5: "에메랄드",
-  6: "플래티넘",
-  7: "골드",
-  8: "실버",
-  9: "브론즈",
-});
-const SUNEUNG_CUTOFFS = Object.freeze([0.04, 0.11, 0.23, 0.40, 0.60, 0.77, 0.89, 0.96, 1.0]);
-
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const round2 = (v) => Math.round(v * 100) / 100;
 const pad2 = (n) => String(n).padStart(2, "0");
@@ -104,24 +85,6 @@ function parseMs(v) {
   if (typeof v === "number") return Number.isFinite(v) ? v : NaN;
   if (typeof v === "string" && v.trim()) return Date.parse(v.trim());
   return NaN;
-}
-
-// 숫자 티어(1~9, 1.5 포함) → CPS/BPI 사전값 선형 보간
-function tierToCpsPrior(tier) {
-  const t = Number(tier);
-  if (!Number.isFinite(t) || t <= 0) return null;
-  if (t <= TIER_TO_CPS_TABLE[0][0]) return TIER_TO_CPS_TABLE[0][1];
-  const last = TIER_TO_CPS_TABLE[TIER_TO_CPS_TABLE.length - 1];
-  if (t >= last[0]) return last[1];
-  for (let i = 0; i < TIER_TO_CPS_TABLE.length - 1; i++) {
-    const [t0, c0] = TIER_TO_CPS_TABLE[i];
-    const [t1, c1] = TIER_TO_CPS_TABLE[i + 1];
-    if (t >= t0 && t <= t1) {
-      const ratio = (t - t0) / (t1 - t0);
-      return round2(c0 + (c1 - c0) * ratio);
-    }
-  }
-  return 4.0;
 }
 
 // ═══════════════ 순수 헬퍼 (단위 테스트 대상) ═══════════════
@@ -264,94 +227,6 @@ function computeTeamGoalAndQuotas(team, { durationMin = 120, basePtsPerCps = 4.6
   });
 
   return { goal, totalCps: round2(totalCps), members };
-}
-
-// 수능형 1~9 상대 티어 산출 (ptsPerGame → avgDmg → killsPerGame 순)
-function computeRelativeTiers(players) {
-  const list = Array.isArray(players) ? players : [];
-  if (!list.length) return [];
-
-  const prepared = list.map((p, idx) => {
-    const games = Math.max(0, Number(p && p.games) || 0);
-    const kills = Number(p && p.kills) || 0;
-    const damage = Number(p && p.damage) || 0;
-    const chickens = Number(p && p.chickens) || 0;
-    const killsPerGame = Number.isFinite(Number(p && p.killsPerGame))
-      ? Number(p.killsPerGame)
-      : games > 0 ? kills / games : 0;
-    const avgDmg = Number.isFinite(Number(p && p.avgDmg))
-      ? Number(p.avgDmg)
-      : games > 0 ? damage / games : 0;
-    const ptsPerGame = Number.isFinite(Number(p && p.ptsPerGame))
-      ? Number(p.ptsPerGame)
-      : games > 0 ? (kills + damage / 100 + chickens * 2) / games : 0;
-    return {
-      src: p,
-      idx,
-      ign: String((p && (p.ign || p.pubgName || p.name)) || ""),
-      games,
-      kills,
-      damage,
-      chickens,
-      ptsPerGame: round2(ptsPerGame),
-      avgDmg: Math.round(avgDmg),
-      killsPerGame: round2(killsPerGame),
-    };
-  });
-
-  prepared.sort(
-    (a, b) =>
-      b.ptsPerGame - a.ptsPerGame ||
-      b.avgDmg - a.avgDmg ||
-      b.killsPerGame - a.killsPerGame ||
-      a.ign.localeCompare(b.ign) ||
-      a.idx - b.idx
-  );
-
-  const N = prepared.length;
-  return prepared.map((item, i) => {
-    const prev = i > 0 ? prepared[i - 1] : null;
-    const sameAsPrev = !!(
-      prev &&
-      prev.ptsPerGame === item.ptsPerGame &&
-      prev.avgDmg === item.avgDmg &&
-      prev.killsPerGame === item.killsPerGame
-    );
-    let rankIdx = i;
-    if (sameAsPrev) {
-      let j = i - 1;
-      while (
-        j > 0 &&
-        prepared[j - 1].ptsPerGame === item.ptsPerGame &&
-        prepared[j - 1].avgDmg === item.avgDmg &&
-        prepared[j - 1].killsPerGame === item.killsPerGame
-      ) j--;
-      rankIdx = j;
-    }
-    const pct = N <= 1 ? 0 : rankIdx / (N - 1);
-    let tier = 9;
-    for (let t = 0; t < SUNEUNG_CUTOFFS.length; t++) {
-      if (pct <= SUNEUNG_CUTOFFS[t] + 1e-9) {
-        tier = t + 1;
-        break;
-      }
-    }
-    return {
-      ...item.src,
-      ign: item.ign,
-      games: item.games,
-      kills: item.kills,
-      damage: item.damage,
-      chickens: item.chickens,
-      ptsPerGame: item.ptsPerGame,
-      avgDmg: item.avgDmg,
-      killsPerGame: item.killsPerGame,
-      rank: rankIdx + 1,
-      relativeTier: tier,
-      tierLabel: RELATIVE_TIER_LABELS[tier],
-      percentile: Math.round(pct * 1000) / 10,
-    };
-  });
 }
 
 // KST 기준 자동 세션 오픈 판단 (순수 함수)
@@ -689,6 +564,7 @@ function createAuto(deps) {
   const defaultGuildId = isValidSnowflake(deps.guildId) ? String(deps.guildId).trim() : DEFAULT_DISCORD_GUILD_ID;
   const sbUpsert = typeof deps.sbUpsert === "function" ? deps.sbUpsert : null;
   const careerApi = deps.career && typeof deps.career.career === "function" ? deps.career : null;
+  const tiersApi = deps.tiersApi && typeof deps.tiersApi.getTierMap === "function" ? deps.tiersApi : null;
   const clancupBase = String(deps.clancupBase || CLANCUP_BASE_DEFAULT).replace(/\/+$/, "");
   const now = deps.now || (() => Date.now());
   const log = deps.log || console;
@@ -764,6 +640,12 @@ function createAuto(deps) {
     return rounds;
   }
   async function loadTierMap() {
+    if (tiersApi) {
+      try {
+        const liveMap = await tiersApi.getTierMap();
+        if (liveMap && typeof liveMap === "object" && Object.keys(liveMap).length) return liveMap;
+      } catch (_) { /* 폴백: ops_state 'killrace:tiers' */ }
+    }
     const v = await opsGet(TIERS_KEY).catch(() => null);
     return v && v.list && typeof v.list === "object" ? v.list : {};
   }
@@ -1405,9 +1287,10 @@ function createAuto(deps) {
       // 2) ops_state['killrace:tiers'] 티어 prior + 공식 우선(미보유자 베타 폴백) 커리어 전적 보강 + 45기 텟생 안전 기본 티어 후 밸런서 호출
       const enriched = merged.map((p) => {
         const hit = tierMap[p.ign.toLowerCase()] || null;
+        const hitIsFirst = !!(hit && hit.isFirstParticipation === true);
         let tier = p.tier != null && p.tier !== "" && Number.isFinite(Number(p.tier))
           ? Number(p.tier)
-          : hit && hit.tier != null && hit.tier !== "" && Number.isFinite(Number(hit.tier)) ? Number(hit.tier) : null;
+          : (!hitIsFirst && hit && hit.tier != null && hit.tier !== "" && Number.isFinite(Number(hit.tier)) ? Number(hit.tier) : null);
         const hasExplicitBpi = p.cps != null || p.bpiScore != null || p.bpi != null || p.bpiTier != null || p.gdcupTier != null;
         const hasExplicitCareer = p.career != null || (Number(p.games) || 0) > 0;
         const careerHit = !hasExplicitCareer ? (careerMap.get(p.ign.toLowerCase()) || null) : null;
@@ -1415,7 +1298,7 @@ function createAuto(deps) {
           ? ((p.career && Number(p.career.games) > 0) || (Number(p.games) || 0) > 0)
           : (careerHit != null && (Number(careerHit.games) || 0) > 0);
         const gradeStr = String(p.grade || p.clanGrade || "").trim();
-        const isFirstTime = p.isFirstTime === true || (!hasPriorCareer && !gradeStr && tier == null && !hasExplicitBpi);
+        const isFirstTime = p.isFirstTime === true || hitIsFirst || (!hasPriorCareer && !gradeStr && tier == null && !hasExplicitBpi);
         const isRookie = isRookiePlayer(p, careerHit);
 
         let bpiOverride = null;
@@ -2147,12 +2030,15 @@ module.exports = {
   DEFAULT_SCHEDULE,
   RELATIVE_TIER_LABELS,
   SUNEUNG_CUTOFFS,
+  FIRST_PARTICIPATION_LABEL,
+  TIER_TO_CPS_TABLE,
   SIXTH_MAN_HONOR_BONUS,
   tierToCpsPrior,
   isRookiePlayer,
   normDiscordVoiceUrl,
   resolveCareerBySeason,
   computeTeamGoalAndQuotas,
+  computeOfficialTierTable,
   computeRelativeTiers,
   shouldAutoOpenNow,
   countTodayOpens,

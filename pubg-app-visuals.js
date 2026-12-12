@@ -714,9 +714,10 @@ function renderTacticalSceneSvg(q) {
   return parts.join("");
 }
 
-// ── 6) GmI 공식 시즌(9회~) 1~9티어 라이브 정규화 (/api/killrace/career?season=official) ──
+// ── 6) GmI 공식 시즌(9회~) 1~9티어 라이브 정규화 (/api/killrace/career?season=official · /api/killrace/tiers 공용) ──
 const GMI_OFFICIAL_TIERS = Object.freeze({
   path: "/api/killrace/career?season=official",
+  tiersPath: "/api/killrace/tiers",
   boardUrl: "https://kill.mriacademy.gg/killnaegi-tiers.html",
   timeoutMs: 8000,
   maxBytes: 131072,
@@ -724,7 +725,7 @@ const GMI_OFFICIAL_TIERS = Object.freeze({
   officialSinceEventId: 10,
 });
 
-// 수능형 1~9 상대 티어 컷라인 (killrace-auto.cjs · killnaegi-tiers.html 정본과 동일)
+// 수능형 1~9 상대 티어 컷라인 (killrace-tier.cjs SSOT 정본과 동일)
 const GMI_OFFICIAL_TIER_META = Object.freeze([
   Object.freeze({ tier: 1, label: "챌린저", short: "챌린저", band: "상위 4%", cutoff: 0.04 }),
   Object.freeze({ tier: 2, label: "그랜드마스터", short: "그마", band: "상위 11%", cutoff: 0.11 }),
@@ -737,10 +738,68 @@ const GMI_OFFICIAL_TIER_META = Object.freeze([
   Object.freeze({ tier: 9, label: "브론즈", short: "브론즈", band: "하위 4%", cutoff: 1.0 }),
 ]);
 
+const GMI_RANKED_TIER_BONUS = Object.freeze({
+  survivor: 1.2,
+  master: 0.8,
+  diamond: 0.5,
+  crystal: 0.3,
+  platinum: 0.15,
+  gold: 0,
+  silver: 0,
+  bronze: 0,
+});
+const GMI_RANKED_TIER_FALLBACK = Object.freeze({
+  survivor: 8.0,
+  master: 6.5,
+  diamond: 5.2,
+  crystal: 4.4,
+  platinum: 3.6,
+  gold: 2.8,
+  silver: 2.1,
+  bronze: 1.5,
+});
+
 function round2Num(n) { return Math.round((Number(n) || 0) * 100) / 100; }
 
+function parseOfficialRankedScore(p) {
+  const rk = p && p.rankedStats && typeof p.rankedStats === "object" ? p.rankedStats : null;
+  if (!rk) return null;
+  if (rk.rankedScore != null && Number.isFinite(Number(rk.rankedScore))) {
+    return { rankedScore: round2Num(Number(rk.rankedScore)), avgDamage: rk.avgDamage != null ? Math.round(Number(rk.avgDamage)) : 0, avgKills: rk.avgKills != null ? round2Num(Number(rk.avgKills)) : 0 };
+  }
+  const rp = rk.bestRp != null ? Number(rk.bestRp) : (rk.rp != null ? Number(rk.rp) : 0);
+  const s = String(rk.tierLabel || rk.tier || "").trim().toLowerCase();
+  let key = null;
+  if (rp >= 3700 || s.indexOf("survivor") >= 0 || s.indexOf("서바이버") >= 0) key = "survivor";
+  else if (s.indexOf("master") >= 0 || s.indexOf("마스터") >= 0) key = "master";
+  else if (s.indexOf("diamond") >= 0 || s.indexOf("다이아") >= 0) key = "diamond";
+  else if (s.indexOf("crystal") >= 0 || s.indexOf("크리스탈") >= 0) key = "crystal";
+  else if (s.indexOf("platinum") >= 0 || s.indexOf("플래티넘") >= 0) key = "platinum";
+  else if (s.indexOf("gold") >= 0 || s.indexOf("골드") >= 0) key = "gold";
+  else if (s.indexOf("silver") >= 0 || s.indexOf("실버") >= 0) key = "silver";
+  else if (s.indexOf("bronze") >= 0 || s.indexOf("브론즈") >= 0) key = "bronze";
+  const hasDmg = rk.avgDamage != null && rk.avgDamage !== "" && Number.isFinite(Number(rk.avgDamage));
+  const hasKills = rk.avgKills != null && rk.avgKills !== "" && Number.isFinite(Number(rk.avgKills));
+  if (!hasDmg && !hasKills && !key) return null;
+  const bonus = key && Object.prototype.hasOwnProperty.call(GMI_RANKED_TIER_BONUS, key) ? GMI_RANKED_TIER_BONUS[key] : 0;
+  let score;
+  let avgDamage = 0;
+  let avgKills = 0;
+  if (hasDmg || hasKills) {
+    avgDamage = hasDmg ? Math.max(0, Number(rk.avgDamage)) : Math.max(0, Number(rk.avgKills)) * 150;
+    avgKills = hasKills ? Math.max(0, Number(rk.avgKills)) : Math.max(0, Number(rk.avgDamage)) / 160;
+    score = round2Num(avgKills + avgDamage / 100 + bonus);
+  } else {
+    score = round2Num(GMI_RANKED_TIER_FALLBACK[key] || 2.0);
+  }
+  return { rankedScore: score, avgDamage: Math.round(avgDamage), avgKills: round2Num(avgKills) };
+}
+
 function normalizeOfficialCareer(json) {
-  if (!json || typeof json !== "object" || Array.isArray(json) || !Array.isArray(json.players)) {
+  const srcList = json && typeof json === "object" && !Array.isArray(json)
+    ? (Array.isArray(json.players) ? json.players : (Array.isArray(json.list) ? json.list : null))
+    : null;
+  if (!srcList) {
     return { ok: false };
   }
   const events = Array.isArray(json.events)
@@ -748,8 +807,9 @@ function normalizeOfficialCareer(json) {
     : [];
   const minGames = bombInt(json.minGames == null ? 10 : json.minGames, 1, 100);
   const prepared = [];
-  for (let i = 0; i < json.players.length && i < 200; i++) {
-    const p = json.players[i];
+  const firstPool = [];
+  for (let i = 0; i < srcList.length && i < 200; i++) {
+    const p = srcList[i];
     if (!p || typeof p !== "object") continue;
     const ign = bombText(p.ign, 24);
     if (!ign) continue;
@@ -761,10 +821,43 @@ function normalizeOfficialCareer(json) {
       : (games > 0 ? round2Num(kills / games) : 0);
     const damagePerGame = Number.isFinite(Number(p.damagePerGame))
       ? Math.max(0, Math.round(Number(p.damagePerGame)))
-      : (games > 0 ? Math.round(damage / games) : 0);
-    const ptsPerGame = games > 0 ? round2Num((kills + damage / 100) / games) : 0;
+      : (Number.isFinite(Number(p.avgDmg))
+        ? Math.max(0, Math.round(Number(p.avgDmg)))
+        : (games > 0 ? Math.round(damage / games) : 0));
+    const personalScore = games > 0 ? round2Num((kills + damage / 100) / games) : null;
+    const rk = parseOfficialRankedScore(p);
+    let finalScore = null;
+    let isFirst = false;
+    let blendMode = "first_participation";
+    let tierSource = "first_participation";
+    let rankedBlended = false;
+    if (games >= minGames && personalScore != null) {
+      finalScore = personalScore;
+      blendMode = "killrace_only";
+      tierSource = "killrace";
+      rankedBlended = false;
+    } else if (games > 0 && personalScore != null && rk) {
+      const wKr = round2Num(games / minGames);
+      const wRk = round2Num((minGames - games) / minGames);
+      finalScore = round2Num(personalScore * wKr + rk.rankedScore * wRk);
+      blendMode = "blended";
+      tierSource = "blended";
+      rankedBlended = true;
+    } else if (games > 0 && personalScore != null) {
+      finalScore = personalScore;
+      blendMode = "killrace_low_sample";
+      tierSource = "killrace";
+      rankedBlended = false;
+    } else if (rk) {
+      finalScore = rk.rankedScore;
+      blendMode = "ranked_only";
+      tierSource = "ranked_only";
+      rankedBlended = true;
+    } else {
+      isFirst = true;
+    }
     const sample = p.sample === "ok" || games >= minGames ? "ok" : "low";
-    prepared.push({
+    const row = {
       idx: i,
       ign: ign,
       games: games,
@@ -772,15 +865,26 @@ function normalizeOfficialCareer(json) {
       damage: damage,
       killsPerGame: killsPerGame,
       damagePerGame: damagePerGame,
-      ptsPerGame: ptsPerGame,
+      ptsPerGame: finalScore != null ? finalScore : (personalScore != null ? personalScore : 0),
+      personalScore: personalScore,
+      finalScore: finalScore,
+      blendMode: blendMode,
+      tierSource: tierSource,
+      rankedBlended: rankedBlended,
+      tieDmg: games > 0 ? damagePerGame : (rk ? rk.avgDamage : 0),
+      tieKpg: games > 0 ? killsPerGame : (rk ? rk.avgKills : 0),
       teamTopKills: bombInt(p.teamTopKills, 0, 9999),
       sample: sample,
-    });
+      isFirstParticipation: isFirst,
+    };
+    if (isFirst) firstPool.push(row);
+    else prepared.push(row);
   }
   prepared.sort(function (a, b) {
-    return (b.ptsPerGame - a.ptsPerGame)
-      || (b.damagePerGame - a.damagePerGame)
-      || (b.killsPerGame - a.killsPerGame)
+    return (b.finalScore - a.finalScore)
+      || (b.tieDmg - a.tieDmg)
+      || (b.tieKpg - a.tieKpg)
+      || (b.games - a.games)
       || a.ign.localeCompare(b.ign)
       || (a.idx - b.idx);
   });
@@ -792,9 +896,9 @@ function normalizeOfficialCareer(json) {
     let rankIdx = i;
     while (
       rankIdx > 0 &&
-      prepared[rankIdx - 1].ptsPerGame === item.ptsPerGame &&
-      prepared[rankIdx - 1].damagePerGame === item.damagePerGame &&
-      prepared[rankIdx - 1].killsPerGame === item.killsPerGame
+      prepared[rankIdx - 1].finalScore === item.finalScore &&
+      prepared[rankIdx - 1].tieDmg === item.tieDmg &&
+      prepared[rankIdx - 1].tieKpg === item.tieKpg
     ) {
       rankIdx--;
     }
@@ -816,8 +920,14 @@ function normalizeOfficialCareer(json) {
       killsPerGame: item.killsPerGame,
       damagePerGame: item.damagePerGame,
       ptsPerGame: item.ptsPerGame,
+      personalScore: item.personalScore,
+      finalScore: item.finalScore,
+      blendMode: item.blendMode,
+      tierSource: item.tierSource,
+      rankedBlended: item.rankedBlended,
       teamTopKills: item.teamTopKills,
       sample: item.sample,
+      isFirstParticipation: false,
       relativeTier: meta.tier,
       tierLabel: meta.label,
       tierShort: meta.short,
@@ -825,6 +935,33 @@ function normalizeOfficialCareer(json) {
       percentile: Math.round(pct * 1000) / 10,
     };
   });
+  firstPool.sort(function (a, b) { return a.ign.localeCompare(b.ign) || (a.idx - b.idx); });
+  for (let i = 0; i < firstPool.length; i++) {
+    const item = firstPool[i];
+    ranked.push({
+      rank: null,
+      ign: item.ign,
+      games: 0,
+      kills: 0,
+      damage: 0,
+      killsPerGame: 0,
+      damagePerGame: 0,
+      ptsPerGame: 0,
+      personalScore: null,
+      finalScore: null,
+      blendMode: "first_participation",
+      tierSource: "first_participation",
+      rankedBlended: false,
+      teamTopKills: 0,
+      sample: "low",
+      isFirstParticipation: true,
+      relativeTier: null,
+      tierLabel: "첫참가",
+      tierShort: "첫참가",
+      tierBand: "첫참가",
+      percentile: null,
+    });
+  }
   const qualifiedCount = ranked.filter(function (p) { return p.sample === "ok"; }).length;
   return {
     ok: true,
@@ -836,9 +973,10 @@ function normalizeOfficialCareer(json) {
     totalPlayers: ranked.length,
     qualifiedCount: qualifiedCount,
     placementCount: ranked.length - qualifiedCount,
+    firstParticipationCount: firstPool.length,
     tierCounts: counts,
     players: ranked,
-    topPlayers: ranked.slice(0, GMI_OFFICIAL_TIERS.topMax),
+    topPlayers: ranked.filter(function (p) { return !p.isFirstParticipation; }).slice(0, GMI_OFFICIAL_TIERS.topMax),
     updatedAt: typeof json.updatedAt === "string" ? json.updatedAt.slice(0, 32) : "",
   };
 }

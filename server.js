@@ -35,7 +35,8 @@ const killraceShot = require("./killrace-shot.cjs");
 const killracePoster = require("./killrace-poster.cjs");
 // 킬내기 개인 누적 지표(§1.11) — 계정 기준 · 불투명 키 · 회차 묶음. 시험 scripts/killrace-career.test.cjs
 const killraceCareer = require("./killrace-career.cjs");
-const killraceTiers = require("./killrace-tiers.cjs");       // 공개 티어 읽기(§1.29) — 서버 표 하나(killrace:tiers)를 그대로
+const killraceTiers = require("./killrace-tiers.cjs");       // 공개 티어 읽기 · 정본 개인점수 1~9T 티어표(§1.29)
+const killraceSheetsSync = require("./killrace-sheets-sync.cjs"); // 동주 시트 GMI티어표 · 킬내기 4탭 단방향 미러링
 // 역할군 이벤트(18회 · 43시즌부터) — 신청 · 검증 · drand 추첨 · 지급 기록. 설계 docs/role-event-bot-design.md · DDL §85 · 시험 scripts/role-event.test.cjs
 const roleEvent = require("./role-event.cjs");
 const slashCommands = require("./slash-commands.cjs");   // 봇 슬래시 명령 목록(A 노출 · B 숨김 · C 미등록 · 12/2)
@@ -7156,8 +7157,62 @@ async function gmiGuildMember(discordId) {
   // 개인 누적 지표(§1.11) — GET /api/killrace/career?events=2,3,4&season=official|beta|all · 닉 · 숫자 · 불투명 키만(계정 번호는 밖으로 안 나간다)
   const killCareer = killraceCareer.createCareer({ sbSelect, secret: process.env.SESSION_SECRET });
   killCareer.mount(app);
-  // 공개 티어 읽기(§1.29) — GET /api/killrace/tiers · ?ign= 은 부계 닉도 본계 줄로(§1.26 묶기) · 닉 · 티어 · 순위만
-  const killTiers = killraceTiers.createTiers({ sbSelect });
+  // 공개 티어 읽기 · 정본 개인점수 1~9T 티어표(§1.29) — GET /api/killrace/tiers · /official · POST /refresh · /sync-sheet
+  const killSheetsSync = killraceSheetsSync.createSheetsSync({ env: process.env });
+  const fetchRankedForTier = process.env.PUBG_API_KEY ? async ({ platform = "steam", accountId, ign }) => {
+    let accId = accountId;
+    if (!accId && ign) {
+      try {
+        const pl = await findPlayer(platform, ign, 600_000);
+        accId = pl && pl.id ? pl.id : null;
+      } catch (e) {
+        if (e && Number(e.status) === 404) return null; // 확정 미존재 계정만 null
+        throw e; // 429/5xx/네트워크 일시 장애는 상위로 전파해 캐시 오염 차단
+      }
+    }
+    if (!accId) return null;
+    const seasons = await recentSeasonIds(platform);
+    if (!Array.isArray(seasons) || !seasons.length) {
+      throw Object.assign(new Error("pubg_seasons_unavailable"), { status: 503 });
+    }
+    for (const sid of seasons) {
+      try {
+        const rd = await pubgGet(`/shards/${platform}/players/${accId}/seasons/${sid}/ranked`, 1800_000);
+        const m = (rd && rd.data && rd.data.attributes && rd.data.attributes.rankedGameModeStats) || {};
+        const tpp = m["squad"], fpp = m["squad-fpp"];
+        const sq = (tpp && (tpp.roundsPlayed || 0) > 0) ? tpp : (fpp && (fpp.roundsPlayed || 0) > 0 ? fpp : null);
+        if (sq && (sq.roundsPlayed || 0) > 0) {
+          const tier = sq.currentTier && sq.currentTier.tier ? sq.currentTier.tier : null;
+          const subTier = sq.currentTier && sq.currentTier.subTier ? sq.currentTier.subTier : null;
+          const bestRP = sq.bestRankPoint ?? null;
+          const rounds = sq.roundsPlayed || 0;
+          return {
+            seasonId: sid,
+            tier,
+            subTier,
+            tierLabel: tierLabel(tier, subTier, bestRP),
+            rankPoint: sq.currentRankPoint ?? null,
+            bestRP,
+            roundsPlayed: rounds,
+            avgKills: sq.kills != null ? +(sq.kills / rounds).toFixed(2) : null,
+            avgDamage: sq.damageDealt != null ? Math.round(sq.damageDealt / rounds) : null,
+          };
+        }
+      } catch (e) {
+        if (e && Number(e.status) !== 404) throw e;
+      }
+    }
+    return null;
+  } : null;
+  const killTiers = killraceTiers.createTiers({
+    sbSelect,
+    sbUpsert,
+    career: killCareer,
+    isAdmin: (req) => gdcupAdmin(req) || krOwner(req),
+    fetchRankedStats: fetchRankedForTier,
+    sheetsSync: killSheetsSync,
+    defaultSheetsId: process.env.KILLRACE_TIERS_SHEETS_ID || killraceSheetsSync.DONGJU_SPREADSHEET_ID,
+  });
   killTiers.mount(app);
   // 방송용 경쟁전 현황(docs/ranked-live-api.md §1) — GET /api/ranked/live?ign=&since= · 읽기만 · 허용 닉만(기본 GmI_mriacademy · ops_state 'ranked:live' { igns })
   //   배그 키는 기존 PUBG_API_KEY 그대로(새 env 없음) · 선수 · 점수 60초 캐시 · 매치 요약은 matchId 로 기억
@@ -7251,6 +7306,7 @@ async function gmiGuildMember(discordId) {
   const killAuto = killraceAuto.createAuto({
     killrace: kr,
     career: killCareer,
+    tiersApi: killTiers,
     opsGet: krOpsGet,
     opsSet: krOpsSet,
     sbSelect,

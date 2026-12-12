@@ -8,6 +8,74 @@ const CHALLENGER_TOP_N = 3;
 const CHALLENGER_MIN_GAMES = 10;
 const CHALLENGER_MIN_AR = 1050;
 
+// ═══════════════ 정본 개인점수 1~9T 상대평가 티어 엔진 (2026-12-12 오너 확정) ═══════════════
+// 단일 공식: 개인점수 = 판당 본인 킬 + 판당 본인 딜 / 100 (팀 딜 · 치킨 보너스 · 사망 감점 완전 제외)
+// 10판 미만: 킬내기 개인점수(games/10) + 경쟁전 시즌 전적((10-games)/10) 가중 블렌딩
+// 킬내기 · 경쟁전 모두 미보유: 첫참가(tier: null, tierLabel: "첫참가", isFirstParticipation: true)
+// 상대평가 1~9T 컷라인(수능형): 상위 4 / 11 / 23 / 40 / 60 / 77 / 89 / 96 / 100%
+const MIN_KILLRACE_GAMES_FULL = 10;
+const FIRST_PARTICIPATION_LABEL = "첫참가";
+const SUNEUNG_CUTOFFS = Object.freeze([0.04, 0.11, 0.23, 0.40, 0.60, 0.77, 0.89, 0.96, 1.0]);
+const RELATIVE_TIER_LABELS = Object.freeze({
+  1: "챌린저",
+  2: "그랜드마스터",
+  3: "마스터",
+  4: "다이아",
+  5: "에메랄드",
+  6: "플래티넘",
+  7: "골드",
+  8: "실버",
+  9: "브론즈",
+});
+const OFFICIAL_TIER_META = Object.freeze([
+  Object.freeze({ tier: 1, label: "챌린저", short: "챌린저", band: "상위 4%", cutoff: 0.04 }),
+  Object.freeze({ tier: 2, label: "그랜드마스터", short: "그마", band: "상위 11%", cutoff: 0.11 }),
+  Object.freeze({ tier: 3, label: "마스터", short: "마스터", band: "상위 23%", cutoff: 0.23 }),
+  Object.freeze({ tier: 4, label: "다이아", short: "다이아", band: "상위 40%", cutoff: 0.40 }),
+  Object.freeze({ tier: 5, label: "에메랄드", short: "에메랄드", band: "상위 60%", cutoff: 0.60 }),
+  Object.freeze({ tier: 6, label: "플래티넘", short: "플래티넘", band: "상위 77%", cutoff: 0.77 }),
+  Object.freeze({ tier: 7, label: "골드", short: "골드", band: "상위 89%", cutoff: 0.89 }),
+  Object.freeze({ tier: 8, label: "실버", short: "실버", band: "상위 96%", cutoff: 0.96 }),
+  Object.freeze({ tier: 9, label: "브론즈", short: "브론즈", band: "하위 4%", cutoff: 1.0 }),
+]);
+
+// 경쟁전 로비 난이도 보정 (경쟁전 마스터 400딜 vs 일반전 킬내기 400딜 보정) 및 스탯 미제공 시 티어 폴백 점수
+const RANKED_SURVIVOR_RP_CUT = 3700;
+const RANKED_TIER_BONUS = Object.freeze({
+  survivor: 1.2,
+  master: 0.8,
+  diamond: 0.5,
+  crystal: 0.3,
+  platinum: 0.15,
+  gold: 0,
+  silver: 0,
+  bronze: 0,
+});
+const RANKED_TIER_FALLBACK_SCORE = Object.freeze({
+  survivor: 8.0,
+  master: 6.5,
+  diamond: 5.2,
+  crystal: 4.4,
+  platinum: 3.6,
+  gold: 2.8,
+  silver: 2.1,
+  bronze: 1.5,
+});
+
+// 1~9T (및 구 1.5 호환) → 밸런서 BPI/CPS 사전값 테이블
+const TIER_TO_CPS_TABLE = Object.freeze([
+  [1, 13.0],
+  [1.5, 11.5],
+  [2, 10.0],
+  [3, 8.5],
+  [4, 7.0],
+  [5, 5.5],
+  [6, 4.2],
+  [7, 3.2],
+  [8, 2.4],
+  [9, 1.8],
+]);
+
 const UNRANKED_TIER = Object.freeze({
   level: 0,
   code: "UNRANKED",
@@ -326,7 +394,483 @@ function detectTierPromotions(prevList, nextList, opts = {}) {
   return events;
 }
 
+// ═══════════════ 정본 개인점수 1~9T 상대평가 티어 계산 함수 ═══════════════
+
+function toFiniteNum(v) {
+  if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+// 1~9T (및 구 1.5 호환) → 밸런서 CPS/BPI 사전값 선형 보간
+function tierToCpsPrior(tier) {
+  const t = toFiniteNum(tier);
+  if (t == null || t <= 0) return null;
+  if (t <= TIER_TO_CPS_TABLE[0][0]) return TIER_TO_CPS_TABLE[0][1];
+  const last = TIER_TO_CPS_TABLE[TIER_TO_CPS_TABLE.length - 1];
+  if (t >= last[0]) return last[1];
+  for (let i = 0; i < TIER_TO_CPS_TABLE.length - 1; i++) {
+    const [t0, c0] = TIER_TO_CPS_TABLE[i];
+    const [t1, c1] = TIER_TO_CPS_TABLE[i + 1];
+    if (t >= t0 && t <= t1) {
+      const ratio = (t - t0) / (t1 - t0);
+      return round2(c0 + (c1 - c0) * ratio);
+    }
+  }
+  return 4.0;
+}
+
+function parseRankedTierKey(rawTier, bestRp = null) {
+  const rp = toFiniteNum(bestRp);
+  if (rp != null && rp >= RANKED_SURVIVOR_RP_CUT) return "survivor";
+  const s = String(rawTier || "").trim().toLowerCase();
+  if (!s || s === "unranked" || s === "none") return null;
+  if (s.includes("survivor") || s.includes("서바이버")) return "survivor";
+  if (s.includes("master") || s.includes("마스터")) return "master";
+  if (s.includes("diamond") || s.includes("다이아")) return "diamond";
+  if (s.includes("crystal") || s.includes("크리스탈")) return "crystal";
+  if (s.includes("platinum") || s.includes("플래티넘")) return "platinum";
+  if (s.includes("gold") || s.includes("골드")) return "gold";
+  if (s.includes("silver") || s.includes("실버")) return "silver";
+  if (s.includes("bronze") || s.includes("브론즈")) return "bronze";
+  return null;
+}
+
+function formatRankedTierLabel(tierRaw, subTier, tierKey) {
+  if (tierKey === "survivor") return "서바이버";
+  const base = String(tierRaw || "").trim();
+  if (!base || base.toLowerCase() === "unranked") return null;
+  const sub = String(subTier || "").trim();
+  if (sub && !base.toLowerCase().includes(sub.toLowerCase())) return `${base} ${sub}`;
+  return base;
+}
+
+// 경쟁전 시즌 전적 정규화 — pubgRankedByAccount / student_snapshots / PUBG API rankedGameModeStats / flat 필드 모두 수용
+function normalizeRankedStats(input) {
+  if (!input || typeof input !== "object") return null;
+  const src = (input.rankedStats && typeof input.rankedStats === "object")
+    ? input.rankedStats
+    : (input.ranked && typeof input.ranked === "object")
+      ? input.ranked
+      : input;
+
+  // flat player 객체가 직접 들어온 경우 경쟁전 관련 키가 하나라도 있는지 확인
+  const isRootPlayer = src === input && (
+    "ign" in input || "pubgName" in input || "games" in input || "kills" in input || "damage" in input
+  );
+  if (isRootPlayer) {
+    const hasAnyRankedKey = (
+      input.rankedTier != null ||
+      input.rankedAvgDamage != null ||
+      input.rankedAvgDmg != null ||
+      input.rankedAvgKills != null ||
+      input.rankedRounds != null ||
+      input.rankedRp != null ||
+      input.rankedBestRp != null
+    );
+    if (!hasAnyRankedKey) return null;
+  }
+
+  const roundsRaw = isRootPlayer
+    ? toFiniteNum(input.rankedRounds)
+    : (toFiniteNum(src.roundsPlayed) ?? toFiniteNum(src.rounds) ?? toFiniteNum(src.rounds_played));
+  const roundsPlayed = roundsRaw != null ? Math.max(0, Math.floor(roundsRaw)) : 0;
+
+  const dmgTotal = isRootPlayer ? null : toFiniteNum(src.damageDealt ?? src.damage_dealt);
+  const killsTotal = isRootPlayer ? null : toFiniteNum(src.kills);
+
+  const avgDamageRaw = isRootPlayer
+    ? (toFiniteNum(input.rankedAvgDamage) ?? toFiniteNum(input.rankedAvgDmg))
+    : (toFiniteNum(src.avgDamage) ?? toFiniteNum(src.avgDmg) ?? toFiniteNum(src.avg_damage) ??
+      (roundsPlayed > 0 && dmgTotal != null ? dmgTotal / roundsPlayed : null));
+  const avgKillsRaw = isRootPlayer
+    ? toFiniteNum(input.rankedAvgKills)
+    : (toFiniteNum(src.avgKills) ?? toFiniteNum(src.killsPerGame) ?? toFiniteNum(src.avg_kills) ??
+      (roundsPlayed > 0 && killsTotal != null ? killsTotal / roundsPlayed : null));
+
+  const rp = isRootPlayer
+    ? toFiniteNum(input.rankedRp)
+    : (toFiniteNum(src.currentRankPoint) ?? toFiniteNum(src.rankPoint) ?? toFiniteNum(src.rank_point) ?? toFiniteNum(src.rp));
+  const bestRp = isRootPlayer
+    ? (toFiniteNum(input.rankedBestRp) ?? rp)
+    : (toFiniteNum(src.bestRankPoint) ?? toFiniteNum(src.bestRP) ?? toFiniteNum(src.best_rank_point) ?? toFiniteNum(src.bestRp) ?? rp);
+
+  const curTierObj = !isRootPlayer && src.currentTier && typeof src.currentTier === "object" ? src.currentTier : null;
+  const tierRaw = isRootPlayer
+    ? (input.rankedTier || null)
+    : ((curTierObj && curTierObj.tier) || src.tier || src.tierLabel || src.rankedTier || null);
+  const subTier = isRootPlayer
+    ? null
+    : ((curTierObj && curTierObj.subTier) || src.subTier || src.sub_tier || null);
+
+  const tierKey = parseRankedTierKey(tierRaw, bestRp);
+  const avgDamage = avgDamageRaw != null ? Math.round(Math.max(0, avgDamageRaw)) : null;
+  const avgKills = avgKillsRaw != null ? round2(Math.max(0, avgKillsRaw)) : null;
+
+  const hasCombat = (avgDamage != null && (roundsPlayed > 0 || avgDamage > 0)) ||
+    (avgKills != null && (roundsPlayed > 0 || avgKills > 0));
+  const hasTier = tierKey != null;
+  if (!hasCombat && !hasTier) return null;
+
+  const tierBonus = tierKey && Object.prototype.hasOwnProperty.call(RANKED_TIER_BONUS, tierKey)
+    ? RANKED_TIER_BONUS[tierKey]
+    : 0;
+
+  let rankedScore;
+  if (hasCombat) {
+    const d = avgDamage != null ? avgDamage : avgKills * 150;
+    const k = avgKills != null ? avgKills : avgDamage / 160;
+    rankedScore = round2(k + d / 100 + tierBonus);
+  } else {
+    rankedScore = round2(RANKED_TIER_FALLBACK_SCORE[tierKey] ?? 2.0);
+  }
+
+  return {
+    tier: tierRaw ? String(tierRaw).trim() : (tierKey === "survivor" ? "Survivor" : null),
+    subTier: subTier ? String(subTier).trim() : null,
+    tierKey,
+    tierLabel: formatRankedTierLabel(tierRaw, subTier, tierKey),
+    roundsPlayed,
+    avgDamage,
+    avgKills,
+    rp: rp != null ? Math.round(rp) : null,
+    bestRp: bestRp != null ? Math.round(bestRp) : null,
+    seasonId: !isRootPlayer && (src.seasonId || src.season_id) ? String(src.seasonId || src.season_id) : null,
+    rankedScore,
+  };
+}
+
+function computeRankedScore(input) {
+  const rk = normalizeRankedStats(input);
+  return rk ? rk.rankedScore : null;
+}
+
+// 킬내기 본인 개인점수 (판당 본인 킬 + 판당 본인 딜 / 100)
+// ⚠️ 팀 딜 · 치킨 보너스 · 사망 감점은 일절 반영하지 않는다.
+function computePersonalScore(player) {
+  if (!player || typeof player !== "object") {
+    return { games: 0, kills: 0, damage: 0, killsPerGame: 0, avgDmg: 0, personalScore: null };
+  }
+  const games = Math.max(0, Math.floor(toNum(player.games, 0)));
+  if (games <= 0) {
+    return { games: 0, kills: 0, damage: 0, killsPerGame: 0, avgDmg: 0, personalScore: null };
+  }
+  const killsTotal = toFiniteNum(player.kills);
+  const dmgTotal = toFiniteNum(player.damage);
+  const explicitKpg = toFiniteNum(player.killsPerGame) ?? toFiniteNum(player.kpg);
+  const explicitDpg = toFiniteNum(player.avgDmg) ?? toFiniteNum(player.damagePerGame) ?? toFiniteNum(player.dpg);
+
+  const kpgRaw = killsTotal != null ? Math.max(0, killsTotal) / games : Math.max(0, explicitKpg ?? 0);
+  const dpgRaw = dmgTotal != null ? Math.max(0, dmgTotal) / games : Math.max(0, explicitDpg ?? 0);
+  const personalScore = round2(kpgRaw + dpgRaw / 100);
+
+  return {
+    games,
+    kills: killsTotal != null ? Math.max(0, killsTotal) : round2(kpgRaw * games),
+    damage: dmgTotal != null ? Math.floor(Math.max(0, dmgTotal)) : Math.round(dpgRaw * games),
+    killsPerGame: round2(kpgRaw),
+    avgDmg: Math.round(dpgRaw),
+    personalScore,
+  };
+}
+
+function tierSourceForBlendMode(blendMode) {
+  if (blendMode === "blended") return "blended";
+  if (blendMode === "ranked_only") return "ranked_only";
+  if (blendMode === "first_participation") return "first_participation";
+  return "killrace";
+}
+
+// 10판 미만 경쟁전 시즌 전적 가중 블렌딩 + 기록 전무 시 첫참가 판정
+function computeBlendedScore({ games = 0, personalScore = null, rankedStats = null, minGames = MIN_KILLRACE_GAMES_FULL } = {}) {
+  const g = Math.max(0, Math.floor(toNum(games, 0)));
+  const full = Math.max(1, Math.floor(toNum(minGames, MIN_KILLRACE_GAMES_FULL)));
+  const ps = toFiniteNum(personalScore);
+  const hasKr = g > 0 && ps != null;
+  const krScore = hasKr ? Math.max(0, ps) : null;
+  const rk = normalizeRankedStats(rankedStats);
+  const hasRk = !!(rk && Number.isFinite(rk.rankedScore));
+
+  if (!hasKr && !hasRk) {
+    return {
+      finalScore: null,
+      killraceWeight: 0,
+      rankedWeight: 0,
+      blendMode: "first_participation",
+      tierSource: "first_participation",
+      rankedBlended: false,
+      isFirstParticipation: true,
+      rankedStats: null,
+      rankedScore: null,
+    };
+  }
+  if (hasKr && g >= full) {
+    return {
+      finalScore: round2(krScore),
+      killraceWeight: 1,
+      rankedWeight: 0,
+      blendMode: "killrace_only",
+      tierSource: "killrace",
+      rankedBlended: false,
+      isFirstParticipation: false,
+      rankedStats: rk,
+      rankedScore: hasRk ? rk.rankedScore : null,
+    };
+  }
+  if (hasKr && hasRk) {
+    const krWeight = round2(g / full);
+    const rkWeight = round2((full - g) / full);
+    const finalScore = round2(krScore * krWeight + rk.rankedScore * rkWeight);
+    return {
+      finalScore,
+      killraceWeight: krWeight,
+      rankedWeight: rkWeight,
+      blendMode: "blended",
+      tierSource: "blended",
+      rankedBlended: true,
+      isFirstParticipation: false,
+      rankedStats: rk,
+      rankedScore: rk.rankedScore,
+    };
+  }
+  if (hasKr) {
+    return {
+      finalScore: round2(krScore),
+      killraceWeight: 1,
+      rankedWeight: 0,
+      blendMode: "killrace_low_sample",
+      tierSource: "killrace",
+      rankedBlended: false,
+      isFirstParticipation: false,
+      rankedStats: null,
+      rankedScore: null,
+    };
+  }
+  return {
+    finalScore: round2(rk.rankedScore),
+    killraceWeight: 0,
+    rankedWeight: 1,
+    blendMode: "ranked_only",
+    tierSource: "ranked_only",
+    rankedBlended: true,
+    isFirstParticipation: false,
+    rankedStats: rk,
+    rankedScore: rk.rankedScore,
+  };
+}
+
+// 백분위(0~1) → 1~9T 메타
+function tierMetaForPercentile(pct) {
+  for (let t = 0; t < OFFICIAL_TIER_META.length; t++) {
+    if (pct <= OFFICIAL_TIER_META[t].cutoff + 1e-9) return OFFICIAL_TIER_META[t];
+  }
+  return OFFICIAL_TIER_META[OFFICIAL_TIER_META.length - 1];
+}
+
+// 정본 1~9T 상대평가 티어표 산출 (단일 소스 · 모든 소비처 공용)
+// - 개인점수 = 본인 킬 + 본인 딜/100 (팀 딜 · 치킨 · 사망감점 0% 반영)
+// - 10판 미만: 킬내기(games/10) + 경쟁전((10-games)/10) 블렌딩
+// - 킬내기·경쟁전 둘 다 없음: 첫참가(tier: null, tierLabel: "첫참가", isFirstParticipation: true) · 상대평가 모수 N에서 제외
+function computeOfficialTierTable(players, opts = {}) {
+  const list = Array.isArray(players) ? players : [];
+  if (!list.length) return [];
+  const minGames = Math.max(1, Math.floor(toNum(opts.minGames, MIN_KILLRACE_GAMES_FULL)));
+
+  const rankedPool = [];
+  const firstPool = [];
+
+  for (let idx = 0; idx < list.length; idx++) {
+    const p = list[idx];
+    if (!p || typeof p !== "object") continue;
+    const ign = String(p.ign || p.pubgName || p.name || "").trim();
+    const discordNameRaw = p.discordName ?? p.nick ?? p.displayName ?? null;
+    const discordName = discordNameRaw != null && String(discordNameRaw).trim()
+      ? String(discordNameRaw).trim()
+      : null;
+
+    const personal = computePersonalScore(p);
+    const rankedInput = p.rankedStats || p.ranked || p;
+    const blend = computeBlendedScore({
+      games: personal.games,
+      personalScore: personal.personalScore,
+      rankedStats: rankedInput,
+      minGames,
+    });
+
+    const tieDmg = personal.games > 0
+      ? personal.avgDmg
+      : ((blend.rankedStats && blend.rankedStats.avgDamage) || 0);
+    const tieKpg = personal.games > 0
+      ? personal.killsPerGame
+      : ((blend.rankedStats && blend.rankedStats.avgKills) || 0);
+
+    const item = {
+      src: p,
+      idx,
+      ign,
+      discordName,
+      games: personal.games,
+      kills: personal.kills,
+      damage: personal.damage,
+      avgDmg: personal.avgDmg,
+      killsPerGame: personal.killsPerGame,
+      personalScore: personal.personalScore,
+      blend,
+      tieDmg,
+      tieKpg,
+    };
+    if (blend.isFirstParticipation) firstPool.push(item);
+    else rankedPool.push(item);
+  }
+
+  rankedPool.sort(
+    (a, b) =>
+      b.blend.finalScore - a.blend.finalScore ||
+      b.tieDmg - a.tieDmg ||
+      b.tieKpg - a.tieKpg ||
+      b.games - a.games ||
+      a.ign.localeCompare(b.ign) ||
+      a.idx - b.idx
+  );
+
+  const N = rankedPool.length;
+  const out = rankedPool.map((item, i) => {
+    let rankIdx = i;
+    while (
+      rankIdx > 0 &&
+      rankedPool[rankIdx - 1].blend.finalScore === item.blend.finalScore &&
+      rankedPool[rankIdx - 1].tieDmg === item.tieDmg &&
+      rankedPool[rankIdx - 1].tieKpg === item.tieKpg
+    ) {
+      rankIdx--;
+    }
+    const pct = N <= 1 ? 0 : rankIdx / (N - 1);
+    const meta = tierMetaForPercentile(pct);
+    const percentile = Math.round(pct * 1000) / 10;
+
+    return {
+      ...item.src,
+      ign: item.ign,
+      discordName: item.discordName,
+      nick: item.discordName,
+      games: item.games,
+      kills: item.kills,
+      damage: item.damage,
+      avgDmg: item.avgDmg,
+      damagePerGame: item.avgDmg,
+      killsPerGame: item.killsPerGame,
+      personalScore: item.personalScore,
+      ptsPerGame: item.blend.finalScore != null ? item.blend.finalScore : (item.personalScore != null ? item.personalScore : 0),
+      rankedStats: item.blend.rankedStats,
+      rankedScore: item.blend.rankedScore,
+      finalScore: item.blend.finalScore,
+      killraceWeight: item.blend.killraceWeight,
+      rankedWeight: item.blend.rankedWeight,
+      blendMode: item.blend.blendMode,
+      tierSource: item.blend.tierSource,
+      rankedBlended: item.blend.rankedBlended,
+      isFirstParticipation: false,
+      sample: item.games >= minGames ? "ok" : "low",
+      rank: rankIdx + 1,
+      tier: meta.tier,
+      relativeTier: meta.tier,
+      tierLabel: meta.label,
+      tierShort: meta.short,
+      tierBand: meta.band,
+      percentile,
+    };
+  });
+
+  firstPool.sort((a, b) => a.ign.localeCompare(b.ign) || a.idx - b.idx);
+  for (const item of firstPool) {
+    out.push({
+      ...item.src,
+      ign: item.ign,
+      discordName: item.discordName,
+      nick: item.discordName,
+      games: 0,
+      kills: 0,
+      damage: 0,
+      avgDmg: 0,
+      damagePerGame: 0,
+      killsPerGame: 0,
+      personalScore: null,
+      ptsPerGame: 0,
+      rankedStats: null,
+      rankedScore: null,
+      finalScore: null,
+      killraceWeight: 0,
+      rankedWeight: 0,
+      blendMode: "first_participation",
+      tierSource: "first_participation",
+      rankedBlended: false,
+      isFirstParticipation: true,
+      sample: "low",
+      rank: null,
+      tier: null,
+      relativeTier: null,
+      tierLabel: FIRST_PARTICIPATION_LABEL,
+      tierShort: FIRST_PARTICIPATION_LABEL,
+      tierBand: FIRST_PARTICIPATION_LABEL,
+      percentile: null,
+    });
+  }
+
+  return out;
+}
+
+// 하위호환 별칭 (killrace-auto.cjs · pubg-app 테스트 호환)
+function computeRelativeTiers(players, opts = {}) {
+  return computeOfficialTierTable(players, opts);
+}
+
+function summarizeTierCounts(rows) {
+  const counts = OFFICIAL_TIER_META.map((m) => ({
+    tier: m.tier,
+    label: m.label,
+    short: m.short,
+    band: m.band,
+    count: 0,
+  }));
+  let firstParticipationCount = 0;
+  let tieredCount = 0;
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!r || r.isFirstParticipation || r.tier == null) {
+      firstParticipationCount += 1;
+      continue;
+    }
+    const idx = Number(r.tier) - 1;
+    if (idx >= 0 && idx < counts.length) {
+      counts[idx].count += 1;
+      tieredCount += 1;
+    }
+  }
+  return { tierCounts: counts, tieredCount, firstParticipationCount };
+}
+
 module.exports = {
+  // 정본 1~9T 개인점수 상대평가 티어 엔진 (SSOT)
+  MIN_KILLRACE_GAMES_FULL,
+  FIRST_PARTICIPATION_LABEL,
+  SUNEUNG_CUTOFFS,
+  RELATIVE_TIER_LABELS,
+  OFFICIAL_TIER_META,
+  RANKED_SURVIVOR_RP_CUT,
+  RANKED_TIER_BONUS,
+  RANKED_TIER_FALLBACK_SCORE,
+  TIER_TO_CPS_TABLE,
+  tierToCpsPrior,
+  parseRankedTierKey,
+  normalizeRankedStats,
+  computePersonalScore,
+  computeRankedScore,
+  computeBlendedScore,
+  tierSourceForBlendMode,
+  tierMetaForPercentile,
+  computeOfficialTierTable,
+  computeRelativeTiers,
+  summarizeTierCounts,
+  // Phase 1A 7단계 티어 사다리 · 승급 감지 (하위호환 유지)
   TIERS_7,
   UNRANKED_TIER,
   TIER_BY_CODE,
@@ -339,5 +883,5 @@ module.exports = {
   classifyTier,
   assignTiers,
   detectTierPromotions,
-  _test: { playerIdentity, resolveTierObj, round2 },
+  _test: { playerIdentity, resolveTierObj, round2, toFiniteNum, formatRankedTierLabel },
 };
