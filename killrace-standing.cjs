@@ -22,7 +22,22 @@ function createStanding(deps) {
       const m = await memberOf(u.id);
       if (!m || !m.account_id) return res.json({ linked: false, tier: null, leaderboard: null, casualByTier: false });
       const [t, lb] = await Promise.all([tierOf(m.account_id, m.ign), standingOf(m.account_id)]);
-      const tier = t && t.found ? { tier: t.tier, rank: t.rank, tierIgn: t.tierIgn, via: t.via } : null;
+      const tier = t && t.found
+        ? {
+          tier: t.tier,
+          rank: t.rank,
+          tierIgn: t.tierIgn,
+          via: t.via,
+          ...(t.tierLabel != null ? { tierLabel: t.tierLabel } : {}),
+          ...(t.isFirstParticipation != null ? { isFirstParticipation: !!t.isFirstParticipation } : {}),
+          ...(t.rankedBlended != null ? { rankedBlended: !!t.rankedBlended } : {}),
+          ...(t.tierSource != null ? { tierSource: t.tierSource } : {}),
+          ...(t.blendMode != null ? { blendMode: t.blendMode } : {}),
+          ...(t.ptsPerGame !== undefined ? { ptsPerGame: t.ptsPerGame } : {}),
+          ...(t.personalScore !== undefined ? { personalScore: t.personalScore } : {}),
+          ...(t.finalScore !== undefined ? { finalScore: t.finalScore } : {}),
+        }
+        : null;
       return res.json({ linked: true, ign: m.ign || null, tier, leaderboard: lb, casualByTier: tierOpensCasual(tier && tier.tier) });
     } catch (e) {
       const code = e && (e.status === 404 || /PGRST205|42P01/.test(String(e.body || e.message || ""))) ? "table_missing" : "error";

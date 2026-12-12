@@ -8,14 +8,26 @@
 const crypto = require("crypto");
 const { balanceTeams, computeCPS, SIXTH_MAN_HONOR_BONUS } = require("./killrace-balancer.cjs");
 const { OFFICIAL_SINCE_EVENT_ID, buildCareer, keyMaker, statsExcludeOf, STATS_EXCLUDE_KEY } = require("./killrace-career.cjs");
+const {
+  RELATIVE_TIER_LABELS,
+  SUNEUNG_CUTOFFS,
+  FIRST_PARTICIPATION_LABEL,
+  TIER_TO_CPS_TABLE,
+  tierToCpsPrior,
+  computeOfficialTierTable,
+  computeRelativeTiers,
+} = require("./killrace-tier.cjs");
 const { humanRows } = require("./killrace-detail.cjs");
 const { normSheetUrl, VALID_TIME_CUT_MODES, VALID_PRIZE_SPLIT_MODES, PRIZE_POOL_MAX_KRW } = require("./killrace.cjs");
 const { computePrizeSplit, reconcileTeamReports, captainKey } = require("./killrace-captain.cjs");
+const { enrichEntryTier, isValidSnowflake, buildDiscordThreadUrl } = require("./killrace-auto-sync.cjs");
 
 const AUTO_CURRENT_KEY = "killrace:auto:current";
 const AUTO_SCHEDULE_KEY = "killrace:auto:schedule";
 const AUTO_HISTORY_KEY = "killrace:auto:history";
 const TIERS_KEY = "killrace:tiers";
+const TIER_CONFIG_KEY = "killrace:tier_config";
+const DEFAULT_DISCORD_GUILD_ID = "1404377122914701332";
 const KST_MS = 9 * 3600 * 1000;
 const CLANCUP_BASE_DEFAULT = "https://kill.mriacademy.gg";
 const HISTORY_KEEP = 20;
@@ -28,6 +40,57 @@ const ROOKIE_GRADE_RE = /텟생|^45$|45기|rookie/i;
 const ROOKIE_SAFE_TIER = 7;
 const VALID_RACE_PENALTIES = new Set(["none", "tier_scaled", "stored"]);
 const normRacePenalty = (v) => (VALID_RACE_PENALTIES.has(v) ? v : "none");
+const ACCEPTED_TIME_CUT_MODES = new Set(["hard", "start_only", "karaoke", "hard_cut"]);
+const resolveEngineTimeCutMode = (raw) => {
+  if (raw === "karaoke" || raw === "start_only") return "start_only";
+  if (raw === "hard_cut" || raw === "hard") return "hard";
+  return null;
+};
+const resolveTierTimeCutMode = (raw) => {
+  if (raw === "karaoke" || raw === "start_only") return "karaoke";
+  if (raw === "hard_cut" || raw === "hard") return "hard_cut";
+  return "karaoke";
+};
+// 시간 컷 판정 순수 함수 — 'karaoke'(안1: 2시간 경과 후 새 판만 금지, 진행 중 판 끝까지 인정) vs 'hard_cut'(안2: 도중 컷 유지)
+function evaluateMatchTimeCutoff({ startedAtMs, endedAtMs = null, eventStartMs, eventEndMs, timeCutMode = "karaoke", startGraceMs = 59_000, hardEndToleranceMs = 60_000 } = {}) {
+  const mode = resolveTierTimeCutMode(timeCutMode);
+  if (!Number.isFinite(startedAtMs) || !Number.isFinite(eventStartMs) || !Number.isFinite(eventEndMs)) {
+    return { allowed: false, mode, reason: "bad_timestamp" };
+  }
+  if (startedAtMs < eventStartMs) {
+    return { allowed: false, mode, reason: "before_start" };
+  }
+  if (mode === "karaoke") {
+    // 노래방룰: 마감 시각(+59초 큐 유예) 이전 시작한 판은 종료 시각과 무관하게 끝까지 인정
+    const allowed = startedAtMs < eventEndMs + startGraceMs + 1000;
+    return { allowed, mode, engineMode: "start_only", reason: allowed ? "ok_karaoke" : "started_after_cutoff" };
+  }
+  // hard_cut: 시작도 마감 전 + 종료도 마감(+60초 허용 오차) 이내
+  if (startedAtMs >= eventEndMs) {
+    return { allowed: false, mode, engineMode: "hard", reason: "started_after_cutoff" };
+  }
+  if (endedAtMs != null && Number.isFinite(endedAtMs) && endedAtMs > eventEndMs + hardEndToleranceMs) {
+    return { allowed: false, mode, engineMode: "hard", reason: "ended_after_hard_cutoff" };
+  }
+  return { allowed: true, mode, engineMode: "hard", reason: "ok_hard_cut" };
+}
+
+// 일정 예외/미개최 정본 (q_1797135 §2: 12/13(일) 22시 2회차 미개최 · 클랜회의)
+const SCHEDULE_OVERRIDES = Object.freeze([
+  Object.freeze({
+    date: "2026-12-13",
+    dayOfWeek: "일",
+    startHHMM: "22:00",
+    roundIndex: 2,
+    held: false,
+    status: "cancelled",
+    reason: "클랜회의",
+  }),
+]);
+
+function findScheduleOverride(kstDate, startHHMM) {
+  return SCHEDULE_OVERRIDES.find((o) => o.date === kstDate && o.startHHMM === startHHMM) || null;
+}
 const isHighTierPenaltyMember = (m) => {
   const g = String((m && m.grade) || "").trim().toUpperCase();
   if (g === "G") return true;
@@ -47,38 +110,10 @@ const DEFAULT_SCHEDULE = Object.freeze({
   boostSeqs: Object.freeze([5, 7]),
   boostMul: 1.5,
   discordChannelId: null,
-  timeCutMode: "hard",
+  timeCutMode: "start_only",
   prizePoolKrw: 0,
   prizeSplitMode: "attainment",
 });
-
-// killrace:tiers (1 ~ 9) → balancer BPI/CPS prior (1.0 ~ 13.0)
-const TIER_TO_CPS_TABLE = Object.freeze([
-  [1, 13.0],
-  [1.5, 11.5],
-  [2, 10.0],
-  [3, 8.5],
-  [4, 7.0],
-  [5, 5.5],
-  [6, 4.2],
-  [7, 3.2],
-  [8, 2.4],
-  [9, 1.8],
-]);
-
-// 수능형 1~9 상대 티어 (누적 백분위 컷: 4% · 11% · 23% · 40% · 60% · 77% · 89% · 96% · 100%)
-const RELATIVE_TIER_LABELS = Object.freeze({
-  1: "챌린저",
-  2: "그랜드마스터",
-  3: "마스터",
-  4: "다이아",
-  5: "에메랄드",
-  6: "플래티넘",
-  7: "골드",
-  8: "실버",
-  9: "브론즈",
-});
-const SUNEUNG_CUTOFFS = Object.freeze([0.04, 0.11, 0.23, 0.40, 0.60, 0.77, 0.89, 0.96, 1.0]);
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const round2 = (v) => Math.round(v * 100) / 100;
@@ -102,24 +137,6 @@ function parseMs(v) {
   if (typeof v === "number") return Number.isFinite(v) ? v : NaN;
   if (typeof v === "string" && v.trim()) return Date.parse(v.trim());
   return NaN;
-}
-
-// 숫자 티어(1~9, 1.5 포함) → CPS/BPI 사전값 선형 보간
-function tierToCpsPrior(tier) {
-  const t = Number(tier);
-  if (!Number.isFinite(t) || t <= 0) return null;
-  if (t <= TIER_TO_CPS_TABLE[0][0]) return TIER_TO_CPS_TABLE[0][1];
-  const last = TIER_TO_CPS_TABLE[TIER_TO_CPS_TABLE.length - 1];
-  if (t >= last[0]) return last[1];
-  for (let i = 0; i < TIER_TO_CPS_TABLE.length - 1; i++) {
-    const [t0, c0] = TIER_TO_CPS_TABLE[i];
-    const [t1, c1] = TIER_TO_CPS_TABLE[i + 1];
-    if (t >= t0 && t <= t1) {
-      const ratio = (t - t0) / (t1 - t0);
-      return round2(c0 + (c1 - c0) * ratio);
-    }
-  }
-  return 4.0;
 }
 
 // ═══════════════ 순수 헬퍼 (단위 테스트 대상) ═══════════════
@@ -157,7 +174,7 @@ function isRookiePlayer(p, careerHit = null) {
 // 팀별 음성방 이름 · 채널 ID · 딥링크 URL 정규화
 function resolveTeamVoice({ idx, dbTeamName, label, voiceRooms, voiceLinks, guildId }) {
   const teamIndex = idx + 1;
-  const defaultRoom = voiceRooms[idx] ? String(voiceRooms[idx]).trim().slice(0, 40) : `SQUAD ${teamIndex}`;
+  const defaultRoom = voiceRooms[idx] ? String(voiceRooms[idx]).trim().slice(0, 40) : `🔫│킬내기 ${teamIndex}팀`;
   let link = null;
   if (Array.isArray(voiceLinks)) {
     link = voiceLinks.find((item) => item && typeof item === "object" && Number(item.teamIndex) === teamIndex) || null;
@@ -264,94 +281,6 @@ function computeTeamGoalAndQuotas(team, { durationMin = 120, basePtsPerCps = 4.6
   return { goal, totalCps: round2(totalCps), members };
 }
 
-// 수능형 1~9 상대 티어 산출 (ptsPerGame → avgDmg → killsPerGame 순)
-function computeRelativeTiers(players) {
-  const list = Array.isArray(players) ? players : [];
-  if (!list.length) return [];
-
-  const prepared = list.map((p, idx) => {
-    const games = Math.max(0, Number(p && p.games) || 0);
-    const kills = Number(p && p.kills) || 0;
-    const damage = Number(p && p.damage) || 0;
-    const chickens = Number(p && p.chickens) || 0;
-    const killsPerGame = Number.isFinite(Number(p && p.killsPerGame))
-      ? Number(p.killsPerGame)
-      : games > 0 ? kills / games : 0;
-    const avgDmg = Number.isFinite(Number(p && p.avgDmg))
-      ? Number(p.avgDmg)
-      : games > 0 ? damage / games : 0;
-    const ptsPerGame = Number.isFinite(Number(p && p.ptsPerGame))
-      ? Number(p.ptsPerGame)
-      : games > 0 ? (kills + damage / 100 + chickens * 2) / games : 0;
-    return {
-      src: p,
-      idx,
-      ign: String((p && (p.ign || p.pubgName || p.name)) || ""),
-      games,
-      kills,
-      damage,
-      chickens,
-      ptsPerGame: round2(ptsPerGame),
-      avgDmg: Math.round(avgDmg),
-      killsPerGame: round2(killsPerGame),
-    };
-  });
-
-  prepared.sort(
-    (a, b) =>
-      b.ptsPerGame - a.ptsPerGame ||
-      b.avgDmg - a.avgDmg ||
-      b.killsPerGame - a.killsPerGame ||
-      a.ign.localeCompare(b.ign) ||
-      a.idx - b.idx
-  );
-
-  const N = prepared.length;
-  return prepared.map((item, i) => {
-    const prev = i > 0 ? prepared[i - 1] : null;
-    const sameAsPrev = !!(
-      prev &&
-      prev.ptsPerGame === item.ptsPerGame &&
-      prev.avgDmg === item.avgDmg &&
-      prev.killsPerGame === item.killsPerGame
-    );
-    let rankIdx = i;
-    if (sameAsPrev) {
-      let j = i - 1;
-      while (
-        j > 0 &&
-        prepared[j - 1].ptsPerGame === item.ptsPerGame &&
-        prepared[j - 1].avgDmg === item.avgDmg &&
-        prepared[j - 1].killsPerGame === item.killsPerGame
-      ) j--;
-      rankIdx = j;
-    }
-    const pct = N <= 1 ? 0 : rankIdx / (N - 1);
-    let tier = 9;
-    for (let t = 0; t < SUNEUNG_CUTOFFS.length; t++) {
-      if (pct <= SUNEUNG_CUTOFFS[t] + 1e-9) {
-        tier = t + 1;
-        break;
-      }
-    }
-    return {
-      ...item.src,
-      ign: item.ign,
-      games: item.games,
-      kills: item.kills,
-      damage: item.damage,
-      chickens: item.chickens,
-      ptsPerGame: item.ptsPerGame,
-      avgDmg: item.avgDmg,
-      killsPerGame: item.killsPerGame,
-      rank: rankIdx + 1,
-      relativeTier: tier,
-      tierLabel: RELATIVE_TIER_LABELS[tier],
-      percentile: Math.round(pct * 1000) / 10,
-    };
-  });
-}
-
 // KST 기준 자동 세션 오픈 판단 (순수 함수)
 function shouldAutoOpenNow(schedule, currentSession, nowMs) {
   const sch = normSchedule(schedule);
@@ -361,6 +290,16 @@ function shouldAutoOpenNow(schedule, currentSession, nowMs) {
   const todayKst = kstDateStr(nowMs);
   const dow = kstDow(nowMs);
   if (!sch.days.includes(dow)) return { open: false, reason: "day_off", kstDate: todayKst, dow };
+  const override = findScheduleOverride(todayKst, sch.startHHMM);
+  if (override && override.held === false) {
+    return {
+      open: false,
+      reason: "cancelled_override",
+      kstDate: todayKst,
+      startHHMM: sch.startHHMM,
+      overrideReason: override.reason,
+    };
+  }
 
   const startAt = atKstMs(todayKst, sch.startHHMM);
   const openAt = startAt - sch.openBeforeMin * 60000;
@@ -427,7 +366,8 @@ function normSchedule(raw) {
   const discordChannelId = typeof v.discordChannelId === "string" && /^\d{5,25}$/.test(v.discordChannelId.trim())
     ? v.discordChannelId.trim() : null;
   const rawTimeCut = v.timeCutMode !== undefined ? v.timeCutMode : v.time_cut_mode;
-  const timeCutMode = VALID_TIME_CUT_MODES.has(rawTimeCut) ? rawTimeCut : DEFAULT_SCHEDULE.timeCutMode;
+  const resolvedTimeCut = resolveEngineTimeCutMode(rawTimeCut);
+  const timeCutMode = resolvedTimeCut || (VALID_TIME_CUT_MODES.has(rawTimeCut) ? rawTimeCut : DEFAULT_SCHEDULE.timeCutMode);
   const rawPool = v.prizePoolKrw !== undefined ? v.prizePoolKrw : v.prize_pool_krw;
   const poolNum = rawPool !== null && rawPool !== "" && typeof rawPool !== "boolean" ? Number(rawPool) : NaN;
   const prizePoolKrw = Number.isInteger(poolNum) && poolNum >= 0 && poolNum <= PRIZE_POOL_MAX_KRW
@@ -483,7 +423,9 @@ function sanitizeEntry(e, includeDiscordId = false) {
     registeredAt: Number.isFinite(e.registeredAt) ? e.registeredAt : null,
     source: e.source === "app" ? "app" : "discord",
     grade: e.grade ? String(e.grade).slice(0, 12) : null,
-    tier: Number.isFinite(Number(e.tier)) && e.tier !== null && e.tier !== "" ? Number(e.tier) : null,
+    tier: Number.isFinite(Number(e.tier)) && e.tier !== null && e.tier !== "" && typeof e.tier !== "boolean"
+      ? Number(e.tier)
+      : (typeof e.tier === "string" && e.tier.trim() ? e.tier.trim().slice(0, 16) : null),
     platform: e.platform === "kakao" ? "kakao" : "steam",
     clanVerified: e.clanVerified === true,
     ...(e.isRookie ? { isRookie: true } : {}),
@@ -558,10 +500,13 @@ function sanitizeSixman(m) {
   };
 }
 
-function sanitizeSession(s, opts = {}) {
+function sanitizeSession(s, optsOrInclude = {}) {
   if (!s || typeof s !== "object") return null;
-  const includeDiscordId = !!(opts && opts.includeDiscordId);
-  const viewerDiscordId = opts && opts.viewerDiscordId ? String(opts.viewerDiscordId) : null;
+  const opts = typeof optsOrInclude === "boolean"
+    ? { includeDiscordId: optsOrInclude }
+    : (optsOrInclude && typeof optsOrInclude === "object" ? optsOrInclude : {});
+  const includeDiscordId = !!opts.includeDiscordId;
+  const viewerDiscordId = opts.viewerDiscordId ? String(opts.viewerDiscordId) : null;
   const rawEntries = Array.isArray(s.entries) ? s.entries : [];
   const entries = rawEntries.map((e) => sanitizeEntry(e, includeDiscordId)).filter(Boolean);
   let me = null;
@@ -591,8 +536,19 @@ function sanitizeSession(s, opts = {}) {
       }
     }
   }
+  const rev = s.rev != null && s.rev !== "" && Number.isInteger(Number(s.rev)) && Number(s.rev) >= 0 ? Number(s.rev) : 0;
+  const updatedAt = typeof s.updatedAt === "string" && s.updatedAt.trim() ? s.updatedAt.trim() : null;
+  const discordForumId = isValidSnowflake(s.discordForumId) ? String(s.discordForumId).trim() : null;
+  const discordThreadId = isValidSnowflake(s.discordThreadId) ? String(s.discordThreadId).trim() : null;
+  const discordMessageId = isValidSnowflake(s.discordMessageId) ? String(s.discordMessageId).trim() : null;
+  const resolvedGuildId = (opts.guildId && isValidSnowflake(opts.guildId) ? String(opts.guildId).trim() : null)
+    || (s.discordGuildId && isValidSnowflake(s.discordGuildId) ? String(s.discordGuildId).trim() : null)
+    || DEFAULT_DISCORD_GUILD_ID;
+  const discordThreadUrl = discordThreadId ? buildDiscordThreadUrl(resolvedGuildId, discordThreadId) : null;
   return {
     sessionId: s.sessionId || null,
+    rev,
+    updatedAt,
     title: s.title || "",
     kstDate: s.kstDate || null,
     status: s.status || "open",
@@ -605,7 +561,7 @@ function sanitizeSession(s, opts = {}) {
     boostSeqs: Array.isArray(s.boostSeqs) ? s.boostSeqs : [5, 7],
     boostMul: Number.isFinite(Number(s.boostMul)) ? Number(s.boostMul) : 1.5,
     lateRevive: s.lateRevive || "penalty",
-    timeCutMode: s.timeCutMode === "start_only" ? "start_only" : "hard",
+    timeCutMode: s.timeCutMode === "hard" ? "hard" : "start_only",
     prizePoolKrw: Number.isInteger(Number(s.prizePoolKrw)) && Number(s.prizePoolKrw) >= 0 ? Number(s.prizePoolKrw) : 0,
     prizeSplitMode: VALID_PRIZE_SPLIT_MODES.has(s.prizeSplitMode) ? s.prizeSplitMode : "attainment",
     sheetUrl: normSheetUrl(s.sheetUrl),
@@ -615,6 +571,8 @@ function sanitizeSession(s, opts = {}) {
     eventId: s.eventId != null ? Number(s.eventId) : null,
     boardUrl: s.boardUrl || null,
     obsUrl: s.obsUrl || null,
+    ...(discordThreadUrl ? { discordThreadUrl } : {}),
+    ...(includeDiscordId ? { discordForumId, discordThreadId, discordMessageId } : {}),
     entries,
     counts: computeCounts(entries),
     teams: (Array.isArray(s.teams) ? s.teams : []).map(sanitizeTeam).filter(Boolean),
@@ -664,11 +622,52 @@ function createAuto(deps) {
   const isOpener = deps.isOpener || (async () => false);
   const clanMemberCheck = typeof deps.clanMemberCheck === "function" ? deps.clanMemberCheck : null;
   const checkRecentActivity = typeof deps.checkRecentActivity === "function" ? deps.checkRecentActivity : null;
+  const lookupTier = typeof deps.lookupTier === "function" ? deps.lookupTier : null;
+  const onSessionMutated = typeof deps.onSessionMutated === "function" ? deps.onSessionMutated : null;
+  const defaultGuildId = isValidSnowflake(deps.guildId) ? String(deps.guildId).trim() : DEFAULT_DISCORD_GUILD_ID;
   const sbUpsert = typeof deps.sbUpsert === "function" ? deps.sbUpsert : null;
   const careerApi = deps.career && typeof deps.career.career === "function" ? deps.career : null;
+  const tiersApi = deps.tiersApi && typeof deps.tiersApi.getTierMap === "function" ? deps.tiersApi : null;
   const clancupBase = String(deps.clancupBase || CLANCUP_BASE_DEFAULT).replace(/\/+$/, "");
   const now = deps.now || (() => Date.now());
   const log = deps.log || console;
+
+  function touchSession(session, at = now()) {
+    if (!session || typeof session !== "object") return session;
+    session.rev = (Number(session.rev) || 0) + 1;
+    session.updatedAt = new Date(at).toISOString();
+    return session;
+  }
+  function viewSession(s, optsOrInclude = {}) {
+    const o = typeof optsOrInclude === "boolean"
+      ? { includeDiscordId: optsOrInclude }
+      : (optsOrInclude && typeof optsOrInclude === "object" ? optsOrInclude : {});
+    return sanitizeSession(s, { guildId: defaultGuildId, ...o });
+  }
+  function emitSessionMutated(event, session, { actorDiscordId = null, promotedDiscordId = null } = {}) {
+    if (!onSessionMutated || !session) return;
+    const snap = viewSession(session, true);
+    const payload = {
+      event,
+      sessionId: snap.sessionId,
+      rev: snap.rev,
+      actorDiscordId: actorDiscordId ? String(actorDiscordId) : null,
+      promotedDiscordId: promotedDiscordId ? String(promotedDiscordId) : null,
+      counts: snap.counts,
+      session: snap,
+    };
+    Promise.resolve()
+      .then(() => onSessionMutated(payload))
+      .catch(() => {});
+  }
+  async function enrichSessionEntriesTiers(session) {
+    if (!lookupTier || !session || !Array.isArray(session.entries) || !session.entries.length) return session;
+    if (!session.entries.some((e) => e && (e.tier == null || e.tier === ""))) return session;
+    const nextEntries = await Promise.all(
+      session.entries.map((e) => (e && (e.tier == null || e.tier === "") ? enrichEntryTier(e, lookupTier) : e))
+    );
+    return { ...session, entries: nextEntries };
+  }
 
   let chain = Promise.resolve();
   const serial = (fn) => {
@@ -704,8 +703,27 @@ function createAuto(deps) {
     return rounds;
   }
   async function loadTierMap() {
+    if (tiersApi) {
+      try {
+        const liveMap = await tiersApi.getTierMap();
+        if (liveMap && typeof liveMap === "object" && Object.keys(liveMap).length) return liveMap;
+      } catch (_) { /* 폴백: ops_state 'killrace:tiers' */ }
+    }
     const v = await opsGet(TIERS_KEY).catch(() => null);
     return v && v.list && typeof v.list === "object" ? v.list : {};
+  }
+
+  async function loadTierConfigTimeCutMode() {
+    let raw = null;
+    if (tiersApi && typeof tiersApi.loadTierConfig === "function") {
+      try { raw = await tiersApi.loadTierConfig(); } catch (_) { raw = null; }
+    }
+    if (!raw) {
+      raw = await opsGet(TIER_CONFIG_KEY).catch(() => null);
+    }
+    if (!raw || typeof raw !== "object") return null;
+    const modeRaw = raw.timeCutMode !== undefined ? raw.timeCutMode : raw.time_cut_mode;
+    return resolveEngineTimeCutMode(modeRaw);
   }
 
   // 공식 시즌(event_id >= 10) 전적 우선 · 공식 기록이 아직 없는 선수만 베타 시즌(1~8회) 참고 폴백
@@ -759,12 +777,12 @@ function createAuto(deps) {
     if (!sbSelect) return null;
     try {
       if (discordId) {
-        const rows = await sbSelect("clan_registry", `select=discord_id,pubg_name,account_id&discord_id=eq.${encodeURIComponent(String(discordId))}&limit=1`);
+        const rows = await sbSelect("clan_registry", `select=discord_id,discord_name,pubg_name,account_id&discord_id=eq.${encodeURIComponent(String(discordId))}&limit=1`);
         if (rows && rows.length) return rows[0];
       }
       if (pubgName) {
         const pat = encodeURIComponent(String(pubgName).replace(/[\\%_*]/g, (c) => "\\" + c));
-        const rows = await sbSelect("clan_registry", `select=discord_id,pubg_name,account_id&pubg_name=ilike.${pat}&limit=5`);
+        const rows = await sbSelect("clan_registry", `select=discord_id,discord_name,pubg_name,account_id&pubg_name=ilike.${pat}&limit=5`);
         const hit = (rows || []).find((r) => String(r.pubg_name || "").toLowerCase() === String(pubgName).toLowerCase());
         if (hit) return hit;
       }
@@ -856,8 +874,15 @@ function createAuto(deps) {
     }
 
     const rawTimeCut = b.timeCutMode !== undefined ? b.timeCutMode : b.time_cut_mode;
-    const timeCutMode = rawTimeCut != null && rawTimeCut !== "" ? String(rawTimeCut) : (sch.timeCutMode || "hard");
-    if (!VALID_TIME_CUT_MODES.has(timeCutMode)) return { ok: false, status: 400, code: "bad_time_cut_mode" };
+    let timeCutMode;
+    if (rawTimeCut != null && rawTimeCut !== "") {
+      const mapped = resolveEngineTimeCutMode(String(rawTimeCut));
+      if (!mapped) return { ok: false, status: 400, code: "bad_time_cut_mode" };
+      timeCutMode = mapped;
+    } else {
+      const tierCfgMode = await loadTierConfigTimeCutMode();
+      timeCutMode = tierCfgMode || sch.timeCutMode || DEFAULT_SCHEDULE.timeCutMode;
+    }
 
     const rawPrizePool = b.prizePoolKrw !== undefined ? b.prizePoolKrw : b.prize_pool_krw;
     const prizePoolKrw = rawPrizePool != null && rawPrizePool !== "" ? Number(rawPrizePool) : (sch.prizePoolKrw || 0);
@@ -879,6 +904,15 @@ function createAuto(deps) {
     if (titleRaw.length > 40) return { ok: false, status: 400, code: "bad_title" };
 
     if (cur) {
+      const teamIgns = (cur.teams || []).map((t) => (t.members || []).map((m) => m.ign));
+      const participantIgns = [...new Set([
+        ...teamIgns.flat(),
+        ...((cur.entries || []).map((e) => e && e.pubgName)),
+      ].filter(Boolean).map(String))];
+      const participantDiscordIds = [...new Set([
+        ...(cur.teams || []).flatMap((t) => (t.members || []).map((m) => m && m.discordId)),
+        ...((cur.entries || []).map((e) => e && e.discordId)),
+      ].filter(Boolean).map(String))];
       await appendHistory({
         sessionId: cur.sessionId,
         title: cur.title,
@@ -887,7 +921,9 @@ function createAuto(deps) {
         eventId: cur.eventId || null,
         openedAt: Number.isFinite(cur.openedAt) ? cur.openedAt : null,
         archivedAt: at,
-        teams: (cur.teams || []).map((t) => (t.members || []).map((m) => m.ign)),
+        teams: teamIgns,
+        participantIgns,
+        participantDiscordIds,
       });
     }
 
@@ -896,6 +932,8 @@ function createAuto(deps) {
     const session = {
       v: 1,
       sessionId,
+      rev: 1,
+      updatedAt: new Date(at).toISOString(),
       title: titleRaw,
       kstDate,
       status: "open",
@@ -914,6 +952,9 @@ function createAuto(deps) {
       sheetUrl,
       openedByDiscordId,
       discordChannelId,
+      discordForumId: isValidSnowflake(b.discordForumId) ? String(b.discordForumId).trim() : null,
+      discordThreadId: isValidSnowflake(b.discordThreadId) ? String(b.discordThreadId).trim() : null,
+      discordMessageId: isValidSnowflake(b.discordMessageId) ? String(b.discordMessageId).trim() : null,
       autoOpened: !!b.autoOpened,
       openedAt: at,
       launchedAt: null,
@@ -927,6 +968,7 @@ function createAuto(deps) {
     };
     await saveCurrent(session);
     log.log(`[killrace-auto] session_opened id=${sessionId} kst=${kstDate} auto=${!!b.autoOpened}`);
+    emitSessionMutated("open", session, { actorDiscordId: openedByDiscordId || null, promotedDiscordId: null });
     return { ok: true, session };
   }
 
@@ -941,13 +983,14 @@ function createAuto(deps) {
       const cfg = await killrace.loadConfig(session.eventId).catch(() => null);
       if (cfg && cfg.liveTokens) liveTokens = cfg.liveTokens;
     }
+    const displaySession = session ? await enrichSessionEntriesTiers(session) : null;
     if ((viewer || host) && typeof res.setHeader === "function") {
       res.setHeader("Cache-Control", "private, no-store");
     }
     return res.json({
       ok: true,
       canOpen,
-      session: sanitizeSession(session, { includeDiscordId: host, viewerDiscordId: viewer && viewer.id ? viewer.id : null, liveTokens }),
+      session: viewSession(displaySession, { includeDiscordId: host, viewerDiscordId: viewer && viewer.id ? viewer.id : null, liveTokens }),
       schedule: sanitizeSchedulePublic(schedule),
     });
   });
@@ -970,13 +1013,13 @@ function createAuto(deps) {
     if (!r.ok) {
       return res.status(r.status || 400).json({
         error: { code: r.code, ...(r.limit != null ? { limit: r.limit } : {}) },
-        ...(r.session ? { session: sanitizeSession(r.session) } : {}),
+        ...(r.session ? { session: viewSession(r.session) } : {}),
       });
     }
     return res.json({
       ok: true,
       ...(r.idempotent ? { idempotent: true } : {}),
-      session: sanitizeSession(r.session, { viewerDiscordId: viewer && viewer.id ? viewer.id : null }),
+      session: viewSession(r.session, { includeDiscordId: !!isHost(req), viewerDiscordId: viewer && viewer.id ? viewer.id : null }),
     });
   });
 
@@ -994,9 +1037,10 @@ function createAuto(deps) {
     const role = b.role === "sixman_wait" ? "sixman_wait" : "confirmed";
     const platform = b.platform === "kakao" ? "kakao" : "steam";
     const grade = b.grade != null ? String(b.grade).trim().slice(0, 12) : null;
-    const tier = b.tier != null && b.tier !== "" && Number.isFinite(Number(b.tier)) ? Number(b.tier) : null;
+    let tier = b.tier != null && b.tier !== "" && Number.isFinite(Number(b.tier)) ? Number(b.tier) : null;
 
     let clanRec = null;
+    let memberRec = null;
     let inactiveWarning = null;
     if (!host) {
       if (clanMemberCheck) {
@@ -1013,18 +1057,50 @@ function createAuto(deps) {
         Promise.resolve(memberOf(discordId)).catch(() => null),
         lookupClanRegistry({ discordId }),
       ]);
+      memberRec = m;
       clanRec = regByDc;
       const verifiedIgn = (clanRec && clanRec.pubg_name ? String(clanRec.pubg_name).trim() : "")
         || (m && m.ign ? String(m.ign).trim() : "");
       if (!verifiedIgn) {
-        return res.status(403).json({ error: { code: "no_registered_steam" } });
+        return res.status(403).json({ error: { code: "no_registered_steam", message: "등록계에 스팀 닉네임이 없어요. 디스코드에서 /등록계 로 먼저 등록해 주세요." } });
       }
       pubgName = verifiedIgn;
     } else {
-      clanRec = await lookupClanRegistry({ discordId, pubgName });
-      if (!pubgName && clanRec && clanRec.pubg_name) pubgName = String(clanRec.pubg_name).trim();
+      const requireRegistered = b.requireRegistered === true || (!pubgName && !!discordId);
+      const [m, reg] = await Promise.all([
+        discordId ? Promise.resolve(memberOf(discordId)).catch(() => null) : Promise.resolve(null),
+        lookupClanRegistry({ discordId, pubgName: b.requireRegistered === true && discordId ? null : pubgName }),
+      ]);
+      memberRec = m;
+      clanRec = reg;
+      const verifiedIgn = (clanRec && clanRec.pubg_name ? String(clanRec.pubg_name).trim() : "")
+        || (m && m.ign ? String(m.ign).trim() : "");
+      if (requireRegistered) {
+        if (!verifiedIgn) {
+          return res.status(403).json({ error: { code: "no_registered_steam", message: "등록계에 스팀 닉네임이 없어요. 디스코드에서 /등록계 로 먼저 등록해 주세요." } });
+        }
+        pubgName = verifiedIgn;
+      } else if (!pubgName && verifiedIgn) {
+        pubgName = verifiedIgn;
+      }
     }
     if (!pubgName || pubgName.length > 40) return res.status(400).json({ error: { code: "bad_pubg_name" } });
+
+    if (!discordName) {
+      const regDcName = (clanRec && clanRec.discord_name ? String(clanRec.discord_name).trim() : "")
+        || (memberRec && memberRec.discord_name ? String(memberRec.discord_name).trim() : "");
+      if (regDcName) discordName = regDcName;
+    }
+
+    const accountId = (clanRec && clanRec.account_id ? String(clanRec.account_id).trim() : null)
+      || (memberRec && memberRec.account_id ? String(memberRec.account_id).trim() : null)
+      || (b.accountId != null && String(b.accountId).trim() ? String(b.accountId).trim() : null);
+
+    if (tier == null && lookupTier) {
+      const enriched = await enrichEntryTier({ accountId, pubgName, tier: null }, lookupTier);
+      if (enriched && enriched.tier != null) tier = enriched.tier;
+    }
+
     // 웹앱 JWT · 디코 1-Tap(host=true) 공통 경로에서 최근 전적 활성 검사 (휴면/부계 경고)
     if (checkRecentActivity) {
       const act = await Promise.resolve(checkRecentActivity(platform, pubgName)).catch(() => null);
@@ -1049,6 +1125,36 @@ function createAuto(deps) {
 
       const at = now();
       const existingIdx = byDcIdx !== -1 ? byDcIdx : byIgnIdx;
+      // 1인 1일 1판 신청 원칙 (동시 2파티 대처안 · 하위호환): 같은 KST 날짜 다른 세션에 이미 참여/신청한 경우 2번째 신청은 식스맨 대기만 허용
+      // ⚠️ allowSecondRound 예외는 오직 host(x-admin-key) 에게만 허용 (일반 JWT 호출자 우회 차단)
+      let effectiveRole = role;
+      let dailyLimitWaitlisted = false;
+      const allowSecondRound = host && b.allowSecondRound === true;
+      if (existingIdx === -1 && effectiveRole !== "sixman_wait" && !allowSecondRound) {
+        let alreadyToday = host && b.alreadyPlayedToday === true;
+        if (!alreadyToday && session.kstDate) {
+          const hist = await loadHistory().catch(() => []);
+          alreadyToday = hist.some((h) => {
+            if (!h || h.kstDate !== session.kstDate || h.sessionId === session.sessionId) return false;
+            const hIds = Array.isArray(h.participantDiscordIds) ? h.participantDiscordIds.map(String) : [];
+            if (discordId && hIds.includes(String(discordId))) return true;
+            const hTeamIgns = Array.isArray(h.teams)
+              ? h.teams.flatMap((t) => (Array.isArray(t) ? t : (t && Array.isArray(t.members) ? t.members.map((m) => m && m.ign) : [])))
+              : [];
+            const hPartIgns = Array.isArray(h.participantIgns) ? h.participantIgns : [];
+            if ([...hTeamIgns, ...hPartIgns].some((n) => n && String(n).trim().toLowerCase() === lowIgn)) return true;
+            const hEntries = Array.isArray(h.entries) ? h.entries : [];
+            return hEntries.some((he) =>
+              (discordId && he && he.discordId && String(he.discordId) === String(discordId)) ||
+              (he && String(he.pubgName || "").trim().toLowerCase() === lowIgn)
+            );
+          });
+        }
+        if (alreadyToday) {
+          effectiveRole = "sixman_wait";
+          dailyLimitWaitlisted = true;
+        }
+      }
       let entry;
       let updated = false;
 
@@ -1064,7 +1170,8 @@ function createAuto(deps) {
           discordId: discordId || prev.discordId || null,
           discordName: discordName || prev.discordName || null,
           pubgName,
-          role,
+          ...(accountId || prev.accountId ? { accountId: accountId || prev.accountId } : {}),
+          role: effectiveRole,
           checkedIn,
           checkedInAt: checkedIn ? (prev.checkedInAt || at) : null,
           source,
@@ -1087,7 +1194,8 @@ function createAuto(deps) {
           discordId: discordId || null,
           discordName: discordName || null,
           pubgName,
-          role,
+          ...(accountId ? { accountId } : {}),
+          role: effectiveRole,
           checkedIn,
           checkedInAt: checkedIn ? at : null,
           registeredAt: at,
@@ -1099,6 +1207,7 @@ function createAuto(deps) {
           position: b.position ? String(b.position).slice(0, 12) : null,
           canOrder: b.canOrder === true,
           clanVerified: !!clanRec,
+          ...(dailyLimitWaitlisted ? { sixmanReason: "daily_one_round_limit" } : {}),
           ...(inactiveWarning ? { inactiveWarning } : {}),
         };
         entries.push(entry);
@@ -1106,13 +1215,16 @@ function createAuto(deps) {
 
       session.entries = entries;
       session.counts = computeCounts(entries);
+      touchSession(session, at);
       await saveCurrent(session);
+      emitSessionMutated("signup", session, { actorDiscordId: entry.discordId || discordId || null, promotedDiscordId: null });
       return res.json({
         ok: true,
         ...(updated ? { updated: true } : {}),
+        ...(dailyLimitWaitlisted ? { dailyLimitWaitlisted: true, sixmanReason: "daily_one_round_limit" } : {}),
         ...(inactiveWarning ? { inactiveWarning } : {}),
         entry: sanitizeEntry(entry),
-        session: sanitizeSession(session),
+        session: viewSession(session, { includeDiscordId: host, viewerDiscordId: user && user.id ? user.id : null }),
       });
     });
   });
@@ -1140,8 +1252,14 @@ function createAuto(deps) {
       entries[idx] = { ...entries[idx], checkedIn: true, checkedInAt: entries[idx].checkedInAt || at };
       session.entries = entries;
       session.counts = computeCounts(entries);
+      touchSession(session, at);
       await saveCurrent(session);
-      return res.json({ ok: true, entry: sanitizeEntry(entries[idx]), session: sanitizeSession(session) });
+      emitSessionMutated("checkin", session, { actorDiscordId: entries[idx].discordId || discordId || null, promotedDiscordId: null });
+      return res.json({
+        ok: true,
+        entry: sanitizeEntry(entries[idx]),
+        session: viewSession(session, { includeDiscordId: host, viewerDiscordId: user && user.id ? user.id : null }),
+      });
     });
   });
 
@@ -1167,6 +1285,8 @@ function createAuto(deps) {
 
       const [removed] = entries.splice(idx, 1);
       let promoted = null;
+      let promotedDiscordId = null;
+      const at = now();
       if (removed.role === "confirmed") {
         // 가장 먼저 대기 신청한 sixman_wait 를 확정으로 자동 승격
         let bestWaitIdx = -1;
@@ -1177,19 +1297,48 @@ function createAuto(deps) {
           }
         }
         if (bestWaitIdx !== -1) {
-          entries[bestWaitIdx] = { ...entries[bestWaitIdx], role: "confirmed", promotedAt: now() };
+          entries[bestWaitIdx] = { ...entries[bestWaitIdx], role: "confirmed", promotedAt: at };
           promoted = sanitizeEntry(entries[bestWaitIdx]);
+          promotedDiscordId = entries[bestWaitIdx].discordId ? String(entries[bestWaitIdx].discordId) : null;
         }
       }
       session.entries = entries;
       session.counts = computeCounts(entries);
+      touchSession(session, at);
       await saveCurrent(session);
+      emitSessionMutated("cancel", session, { actorDiscordId: removed.discordId || discordId || null, promotedDiscordId });
       return res.json({
         ok: true,
         removed: sanitizeEntry(removed),
         ...(promoted ? { promoted } : {}),
-        session: sanitizeSession(session),
+        session: viewSession(session, { includeDiscordId: host, viewerDiscordId: user && user.id ? user.id : null }),
       });
+    });
+  });
+
+  // POST /api/killrace/auto/bind-thread (봇 전용 x-admin-key) — 디코 포럼 모집 스레드 ID 바인딩
+  const postBindThread = guard(async (req, res) => {
+    if (!isHost(req)) {
+      return res.status(403).json({ error: { code: "forbidden" } });
+    }
+    const b = req.body && typeof req.body === "object" ? req.body : {};
+    const sessionId = typeof b.sessionId === "string" && b.sessionId.trim() ? b.sessionId.trim() : null;
+    if (!sessionId) return res.status(400).json({ error: { code: "bad_session_id" } });
+    if (!isValidSnowflake(b.discordForumId)) return res.status(400).json({ error: { code: "bad_discord_forum_id" } });
+    if (!isValidSnowflake(b.discordThreadId)) return res.status(400).json({ error: { code: "bad_discord_thread_id" } });
+    if (!isValidSnowflake(b.discordMessageId)) return res.status(400).json({ error: { code: "bad_discord_message_id" } });
+
+    return serial(async () => {
+      const cur = await loadCurrent();
+      if (!cur || cur.sessionId !== sessionId) {
+        return res.status(409).json({ error: { code: "session_mismatch" } });
+      }
+      cur.discordForumId = String(b.discordForumId).trim();
+      cur.discordThreadId = String(b.discordThreadId).trim();
+      cur.discordMessageId = String(b.discordMessageId).trim();
+      touchSession(cur, now());
+      await saveCurrent(cur);
+      return res.json({ ok: true, session: viewSession(cur, true) });
     });
   });
 
@@ -1264,9 +1413,10 @@ function createAuto(deps) {
       // 2) ops_state['killrace:tiers'] 티어 prior + 공식 우선(미보유자 베타 폴백) 커리어 전적 보강 + 45기 텟생 안전 기본 티어 후 밸런서 호출
       const enriched = merged.map((p) => {
         const hit = tierMap[p.ign.toLowerCase()] || null;
+        const hitIsFirst = !!(hit && hit.isFirstParticipation === true);
         let tier = p.tier != null && p.tier !== "" && Number.isFinite(Number(p.tier))
           ? Number(p.tier)
-          : hit && hit.tier != null && hit.tier !== "" && Number.isFinite(Number(hit.tier)) ? Number(hit.tier) : null;
+          : (!hitIsFirst && hit && hit.tier != null && hit.tier !== "" && Number.isFinite(Number(hit.tier)) ? Number(hit.tier) : null);
         const hasExplicitBpi = p.cps != null || p.bpiScore != null || p.bpi != null || p.bpiTier != null || p.gdcupTier != null;
         const hasExplicitCareer = p.career != null || (Number(p.games) || 0) > 0;
         const careerHit = !hasExplicitCareer ? (careerMap.get(p.ign.toLowerCase()) || null) : null;
@@ -1274,7 +1424,7 @@ function createAuto(deps) {
           ? ((p.career && Number(p.career.games) > 0) || (Number(p.games) || 0) > 0)
           : (careerHit != null && (Number(careerHit.games) || 0) > 0);
         const gradeStr = String(p.grade || p.clanGrade || "").trim();
-        const isFirstTime = p.isFirstTime === true || (!hasPriorCareer && !gradeStr && tier == null && !hasExplicitBpi);
+        const isFirstTime = p.isFirstTime === true || hitIsFirst || (!hasPriorCareer && !gradeStr && tier == null && !hasExplicitBpi);
         const isRookie = isRookiePlayer(p, careerHit);
 
         let bpiOverride = null;
@@ -1309,10 +1459,15 @@ function createAuto(deps) {
       if (!VALID_RACE_PENALTIES.has(racePenalty)) return res.status(400).json({ error: { code: "bad_penalty" } });
 
       const rawTimeCut = b.timeCutMode !== undefined ? b.timeCutMode : b.time_cut_mode;
-      const timeCutMode = rawTimeCut != null && rawTimeCut !== ""
-        ? String(rawTimeCut)
-        : ((session && session.timeCutMode) || sch.timeCutMode || "hard");
-      if (!VALID_TIME_CUT_MODES.has(timeCutMode)) return res.status(400).json({ error: { code: "bad_time_cut_mode" } });
+      let timeCutMode;
+      if (rawTimeCut != null && rawTimeCut !== "") {
+        const mapped = resolveEngineTimeCutMode(String(rawTimeCut));
+        if (!mapped) return res.status(400).json({ error: { code: "bad_time_cut_mode" } });
+        timeCutMode = mapped;
+      } else {
+        const tierCfgMode = await loadTierConfigTimeCutMode();
+        timeCutMode = (session && session.timeCutMode) || tierCfgMode || sch.timeCutMode || DEFAULT_SCHEDULE.timeCutMode;
+      }
 
       const rawPool = b.prizePoolKrw !== undefined ? b.prizePoolKrw : b.prize_pool_krw;
       const prizePoolKrw = rawPool != null && rawPool !== ""
@@ -1475,7 +1630,12 @@ function createAuto(deps) {
           entries: [],
           autoOpened: false,
           openedAt: at,
+          discordForumId: null,
+          discordThreadId: null,
+          discordMessageId: null,
         }),
+        rev: session ? (Number(session.rev) || 0) + 1 : 1,
+        updatedAt: new Date(at).toISOString(),
         title,
         kstDate: kstDateStr(startMs),
         status: "live",
@@ -1504,6 +1664,15 @@ function createAuto(deps) {
       };
       nextSession.counts = computeCounts(nextSession.entries);
       await saveCurrent(nextSession);
+      const launchedTeamIgns = launchedTeams.map((t) => t.members.map((m) => m.ign));
+      const launchedParticipantIgns = [...new Set([
+        ...launchedTeamIgns.flat(),
+        ...((nextSession.entries || []).map((e) => e && e.pubgName)),
+      ].filter(Boolean).map(String))];
+      const launchedParticipantDiscordIds = [...new Set([
+        ...launchedTeams.flatMap((t) => t.members.map((m) => m && m.discordId)),
+        ...((nextSession.entries || []).map((e) => e && e.discordId)),
+      ].filter(Boolean).map(String))];
       await appendHistory({
         sessionId: nextSession.sessionId,
         eventId: ev.id,
@@ -1511,10 +1680,13 @@ function createAuto(deps) {
         kstDate: nextSession.kstDate,
         openedAt: Number.isFinite(nextSession.openedAt) ? nextSession.openedAt : at,
         launchedAt: at,
-        teams: launchedTeams.map((t) => t.members.map((m) => m.ign)),
+        teams: launchedTeamIgns,
+        participantIgns: launchedParticipantIgns,
+        participantDiscordIds: launchedParticipantDiscordIds,
       });
 
       log.log(`[killrace-auto] launched event#${ev.id} teams=${launchedTeams.length} sixmen=${sixmen.length}`);
+      emitSessionMutated("launch", nextSession, { actorDiscordId: (viewer && viewer.id) ? String(viewer.id) : null, promotedDiscordId: null });
       return res.json({
         ok: true,
         eventId: ev.id,
@@ -1528,7 +1700,7 @@ function createAuto(deps) {
         sixmen,
         warnings,
         diagnostics: balanced.diagnostics,
-        session: sanitizeSession(nextSession, { viewerDiscordId: viewer && viewer.id ? viewer.id : null, liveTokens }),
+        session: viewSession(nextSession, { includeDiscordId: !!isHost(req), viewerDiscordId: viewer && viewer.id ? viewer.id : null, liveTokens }),
       });
     });
   });
@@ -1572,7 +1744,7 @@ function createAuto(deps) {
       return res.status(400).json({ error: { code: "bad_discord_channel" } });
     }
     const rawTimeCut = b.timeCutMode !== undefined ? b.timeCutMode : b.time_cut_mode;
-    if (rawTimeCut != null && !VALID_TIME_CUT_MODES.has(rawTimeCut)) {
+    if (rawTimeCut != null && !ACCEPTED_TIME_CUT_MODES.has(rawTimeCut)) {
       return res.status(400).json({ error: { code: "bad_time_cut_mode" } });
     }
     const rawPool = b.prizePoolKrw !== undefined ? b.prizePoolKrw : b.prize_pool_krw;
@@ -1887,6 +2059,7 @@ function createAuto(deps) {
           if (Array.isArray(session.sixmen)) {
             session.sixmen = session.sixmen.filter((s) => String(s.ign || "").toLowerCase() !== resolvedIgn.toLowerCase());
           }
+          touchSession(session, now());
           await saveCurrent(session);
         }
 
@@ -1911,6 +2084,7 @@ function createAuto(deps) {
       if (session && sessTeam) {
         sessTeam.fallback3Man = true;
         sessTeam.override = override;
+        touchSession(session, now());
         await saveCurrent(session);
       }
 
@@ -1960,6 +2134,7 @@ function createAuto(deps) {
     app.post("/api/killrace/auto/signup", ...mw, postSignup);
     app.post("/api/killrace/auto/checkin", ...mw, postCheckin);
     app.post("/api/killrace/auto/cancel", ...mw, postCancel);
+    app.post("/api/killrace/auto/bind-thread", ...mw, postBindThread);
     app.post("/api/killrace/auto/launch", ...mw, postLaunch);
     app.post("/api/killrace/auto/dropout", ...mw, postDropout);
     app.get("/api/killrace/auto/schedule", ...mw, getSchedule);
@@ -1975,6 +2150,7 @@ function createAuto(deps) {
     postSignup,
     postCheckin,
     postCancel,
+    postBindThread,
     postLaunch,
     postDropout,
     getSchedule,
@@ -1994,14 +2170,23 @@ module.exports = {
   INACTIVE_WARNING_MSG,
   ROOKIE_SAFE_TIER,
   DEFAULT_SCHEDULE,
+  SCHEDULE_OVERRIDES,
+  ACCEPTED_TIME_CUT_MODES,
+  findScheduleOverride,
+  resolveEngineTimeCutMode,
+  resolveTierTimeCutMode,
+  evaluateMatchTimeCutoff,
   RELATIVE_TIER_LABELS,
   SUNEUNG_CUTOFFS,
+  FIRST_PARTICIPATION_LABEL,
+  TIER_TO_CPS_TABLE,
   SIXTH_MAN_HONOR_BONUS,
   tierToCpsPrior,
   isRookiePlayer,
   normDiscordVoiceUrl,
   resolveCareerBySeason,
   computeTeamGoalAndQuotas,
+  computeOfficialTierTable,
   computeRelativeTiers,
   shouldAutoOpenNow,
   countTodayOpens,

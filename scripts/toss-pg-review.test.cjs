@@ -252,16 +252,51 @@ test("payment-success — isTest 면 테스트 결제라고 분명히 표시", (
   assert.ok(!html.includes('href="apply.html">신청 페이지로'), "실패 시 새 신청서로 보내지 않는다");
 });
 
-test("유튜브 MRI 회원 첫 결제 10% 할인 안내 — 30P · 100P 만", () => {
+test("이무리 유튜브 멤버십 첫 결제 10% 할인 안내 — 30P · 100P 만 · 전 등급 · 가입 링크", () => {
   const fee = loadConsultFee();
   assert.equal(fee("레슨 바로 시작 (30P)").member, 135000);
   assert.equal(fee("레슨 바로 시작 (100P)").member, 432000);
   for (const t of ["레벨 테스트", "레슨 바로 시작 (10P)", "레슨 바로 시작 (20P)"]) assert.equal(fee(t).member, undefined, t);
-  assert.ok(APPLY.includes("유튜브 MRI 회원 첫 결제 10% 할인(${f.member.toLocaleString()}원)은 신청·상담 시 회원 화면 확인 후 적용됩니다(계좌이체로 할인 금액 입금 가능)"), "문구");
+  const YT_JOIN = "https://www.youtube.com/@mriacademy-w6v/join";
+  assert.ok(APPLY.includes("이무리 유튜브 멤버십 가입 시 첫 결제 ${f.member.toLocaleString()}원(무독이들 · MRI회원 등 전 등급 · 1회 10% 할인)은 신청·상담 시 멤버십 가입 화면 확인 후 적용돼요(계좌이체로 할인 금액 입금 가능)"), "apply.html 통일 문구");
+  assert.ok(APPLY.includes("30P부터 멤버십 첫 결제 할인"), "apply.html 30P부터 안내");
+  assert.ok(APPLY.includes("10P · 20P 할인 없음"), "apply.html 10P/20P 할인 없음 명시");
+  assert.ok(APPLY.includes(YT_JOIN), "apply.html 유튜브 멤버십 가입 링크");
+  assert.ok(!APPLY.includes("유튜브 MRI 회원") && !APPLY.includes("유튜브 MRI회원"), "apply.html 구 문구 제거");
   for (const id of ["formMemberNote", "payMemberNote", "depMemberNote"]) {
     assert.ok(APPLY.includes(`id="${id}" hidden`), id);
     assert.ok(APPLY.includes(`setMemberNote("${id}"`), id + " 채움");
   }
+});
+
+test("index.html 레슨 P 멤버십 문구 통일 · 금액 불변 · 30P부터 구분 · 이무리 직강 비교 카드", () => {
+  const INDEX = read("index.html");
+  const YT_JOIN = "https://www.youtube.com/@mriacademy-w6v/join";
+  // 금액 숫자 불변 검증 (1원도 변경 금지)
+  for (const price of ["55,000원", "105,000원", "150,000원", "135,000원", "480,000원", "432,000원", "99,000원", "290,000원", "550,000원", "249,000원", "199,000원", "39,000원", "449,000원", "20,000원"]) {
+    assert.ok(INDEX.includes(price), "금액 유지: " + price);
+  }
+  // 레슨 P 문구 통일 + 등급 + 링크 + 30P부터 명확 구분
+  assert.ok(INDEX.includes("이무리 유튜브 멤버십 가입 시 첫 결제 135,000원"), "30P 통일 문구");
+  assert.ok(INDEX.includes("이무리 유튜브 멤버십 가입 시 첫 결제 432,000원"), "100P 통일 문구");
+  assert.ok(INDEX.includes("30P부터 멤버십 첫 결제 할인"), "30P부터 할인 배너");
+  assert.ok(INDEX.includes("무독이들 · MRI회원 등 전 등급"), "등급 이름 명시");
+  assert.ok(INDEX.includes("멤버십 할인 없음 · 30P부터 적용"), "10P/20P 비할인 구분");
+  assert.ok(INDEX.includes(`href="${YT_JOIN}"`), "유튜브 멤버십 가입 링크");
+  assert.ok(!INDEX.includes("유튜브 MRI회원") && !INDEX.includes("유튜브 MRI 회원"), "구 문구 완전 제거");
+
+  // 이무리 직강 탭(#direct) 내 배린이반(99,000원) vs 이무리 직강(290,000원) 비교 카드 2장
+  const directStart = INDEX.indexOf('id="direct"');
+  const directEnd = INDEX.indexOf('id="records"');
+  assert.ok(directStart > 0 && directEnd > directStart, "#direct 섹션 범위");
+  const directHtml = INDEX.slice(directStart, directEnd);
+  assert.ok(directHtml.includes('id="directCompare"'), "비교 섹션 존재");
+  assert.ok(directHtml.includes("<h3>배린이반</h3>") && directHtml.includes("월 99,000원"), "비교 카드1: 배린이반 99,000원");
+  assert.ok(directHtml.includes("<h3>이무리 직강</h3>") && directHtml.includes("290,000원"), "비교 카드2: 이무리 직강 290,000원");
+  assert.equal((directHtml.match(/class="cmp-card/g) || []).length, 2, "비교 카드 2장");
+  assert.equal((directHtml.match(/class="cmp-fit"/g) || []).length, 2, "카드별 누구에게 맞는지 한 줄 설명 2건");
+  assert.ok(directHtml.includes('href="https://discord.gg/szFa7teEJs"'), "디스코드 신청 CTA 유지");
+  assert.ok(directHtml.includes('href="https://groble.im/products/saMB9R"'), "배린이반 그로블 카드 결제 CTA 유지");
 });
 
 test("payment-fail — 새 빈 신청서로 보내지 않는다(중복 방지) · 뒤로 가기 우선 · 이어서 진행 안내", () => {

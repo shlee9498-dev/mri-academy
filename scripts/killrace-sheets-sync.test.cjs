@@ -215,3 +215,161 @@ test("회귀: 수식 주입(=, +, -, @, \\t, \\r) 이스케이프 + 기본 RAW �
   const careerRows = req.body.data[1].values;
   assert.equal(careerRows[1][2], "'=1+1");
 });
+
+test("동주 시트 v4.2 GMI티어표 VLOOKUP 양방향(배그닉/디코닉) · D/E 수식 보존 · 잔여행 클리어 · 수식 이스케이프", async () => {
+  assert.equal(sheets.TABS.GMI_TIER_TABLE, "GMI티어표");
+  assert.equal(sheets.DONGJU_SPREADSHEET_ID, "1YZDX1TH7MjMYu0WMM3t_LpyTdzuDiJQ47I97KHmA9JE");
+
+  // 실시트 기존 A1:C12 모사: 1~2행 타이틀, 3행 헤더(B3='티어'), 4~11행 기존 8개 행(끝에 '신규추가' 템플릿 1행 포함)
+  const existingGmiRows = [
+    ["GmI 공식 킬내기 티어표 v4.2", "", ""],
+    ["D·E열 수식 수정 금지", "", ""],
+    ["닉네임", "티어", "구분"],
+    ["OldPlayer1", "1", "배그닉"],
+    ["OldPlayer2", "2", "배그닉"],
+    ["OldPlayer3", "3", "배그닉"],
+    ["OldPlayer4", "4", "배그닉"],
+    ["OldPlayer5", "5", "배그닉"],
+    ["OldPlayer6", "6", "배그닉"],
+    ["OldPlayer7", "7", "배그닉"],
+    ["OldPlayer8", "8", "배그닉"],
+    ["", "", "신규추가"],
+  ];
+
+  const samplePlayers = [
+    { ign: "GmI_yoonpyo", discordName: "윤표", games: 12, kills: 49, damage: 5736 },
+    {
+      ign: "GmI_bbubbu",
+      discordName: "뿌뿌",
+      games: 4,
+      kills: 8,
+      damage: 1200,
+      rankedStats: { tier: "Master", roundsPlayed: 80, avgDamage: 400, avgKills: 2.5 },
+    },
+    { ign: "Gmi_brw", discordName: "=카마", games: 26, kills: 17, damage: 2749, chickens: 9 },
+    { ign: "GmI_First", discordName: "신입", games: 0 },
+  ];
+
+  const req = sheets.buildBatchUpdateRequest({
+    spreadsheetId: sheets.DONGJU_SPREADSHEET_ID,
+    gmiTierTable: samplePlayers,
+    existingGmiRows,
+    updatedAt: Date.parse("2026-12-12T13:00:00Z"),
+  });
+
+  assert.equal(req.url, "https://sheets.googleapis.com/v4/spreadsheets/1YZDX1TH7MjMYu0WMM3t_LpyTdzuDiJQ47I97KHmA9JE/values:batchUpdate");
+  assert.equal(req.body.data.length, 2);
+
+  // D열(사망감점) · E열(목표할당) 및 1~3행 A:E 헤더는 어떤 범위에도 절대 포함되지 않는다!
+  const acEntry = req.body.data[0];
+  const fmEntry = req.body.data[1];
+  assert.equal(acEntry.range, "'GMI티어표'!A4:C12");
+  assert.equal(fmEntry.range, "'GMI티어표'!F3:M12");
+  for (const d of req.body.data) {
+    assert.doesNotMatch(d.range, /![A-E]*[DE]\d|!A[123]:/, `D/E열 또는 A1~3 헤더를 덮어쓰는 범위 감지: ${d.range}`);
+  }
+
+  // A:C 양방향 VLOOKUP 행 검증: 4명 × (배그닉 + 디코닉) = 8행 + 보존된 '신규추가' 템플릿 1행 = 9행
+  assert.equal(acEntry.values.length, 9);
+  // 1위 윤표 (배그닉 + 디코닉 동일 숫자 티어 1)
+  assert.deepEqual(acEntry.values[0], ["GmI_yoonpyo", 1, "배그닉"]);
+  assert.deepEqual(acEntry.values[1], ["윤표", 1, "디코닉"]);
+  // 2위 뿌뿌 (배그닉 + 디코닉)
+  assert.equal(acEntry.values[2][0], "GmI_bbubbu");
+  assert.equal(acEntry.values[2][2], "배그닉");
+  assert.equal(acEntry.values[3][0], "뿌뿌");
+  assert.equal(acEntry.values[3][1], acEntry.values[2][1]);
+  assert.equal(acEntry.values[3][2], "디코닉");
+  // 3위 카마 (수식 주입 이스케이프 '=카마)
+  assert.equal(acEntry.values[4][0], "Gmi_brw");
+  assert.equal(acEntry.values[5][0], "'=카마");
+  assert.equal(acEntry.values[5][2], "디코닉");
+  // 첫참가 (B열은 숫자 티어 대신 빈 문자열 "")
+  assert.deepEqual(acEntry.values[6], ["GmI_First", "", "배그닉"]);
+  assert.deepEqual(acEntry.values[7], ["신입", "", "디코닉"]);
+  // 기존 '신규추가' 템플릿 행 보존
+  assert.deepEqual(acEntry.values[8], ["", "", "신규추가"]);
+
+  // F:M 산정 근거 열 검증 (F3:M3 헤더 + 9 데이터 행 = 10행)
+  assert.equal(fmEntry.values.length, 10);
+  assert.deepEqual(fmEntry.values[0], ["티어라벨", "판수", "판당킬", "판당딜", "개인점수", "경쟁전보정", "산정근거", "갱신시각"]);
+  assert.equal(fmEntry.values[1][0], "챌린저");
+  assert.equal(fmEntry.values[1][6], "킬내기(10판+)");
+  assert.match(fmEntry.values[3][5], /Master 400딜/);
+  assert.equal(fmEntry.values[3][6], "킬내기+경쟁전 보정");
+  assert.equal(fmEntry.values[5][4], 1.71);
+  assert.equal(fmEntry.values[7][0], "첫참가");
+
+  // 선수 수가 이전(12행)보다 줄어들었을 때 잔여 행 빈 셀 클리어 확인 (Secondary 7)
+  const shrunk = sheets.buildBatchUpdateRequest({
+    spreadsheetId: sheets.DONGJU_SPREADSHEET_ID,
+    gmiTierTable: [{ ign: "OnlyOne", games: 10, kills: 20, damage: 3000 }],
+    existingGmiRows,
+  });
+  assert.equal(shrunk.body.data[0].range, "'GMI티어표'!A4:C12");
+  assert.equal(shrunk.body.data[0].values.length, 9);
+  assert.deepEqual(shrunk.body.data[0].values[0], ["OnlyOne", 1, "배그닉"]);
+  assert.deepEqual(shrunk.body.data[0].values[1], ["", "", "신규추가"]);
+  for (let i = 2; i < 9; i++) {
+    assert.deepEqual(shrunk.body.data[0].values[i], ["", "", ""], `잔여행 ${i} 클리어 누락`);
+    assert.equal(shrunk.body.data[1].values[i + 1].every((c) => c === ""), true);
+  }
+
+  // 라이브 sync() 가 먼저 GET GMI티어표!A1:C500 으로 헤더/행수를 읽은 뒤 D:E 를 피해 batchUpdate 호출하는지 검증
+  const { privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const saJson = JSON.stringify({
+    client_email: "killrace-bot@test-project.iam.gserviceaccount.com",
+    private_key: privateKey.export({ type: "pkcs8", format: "pem" }),
+    token_uri: "https://oauth2.googleapis.com/token",
+  });
+  const calls = [];
+  const adapter = sheets.createSheetsSync({
+    env: { KILLRACE_SHEETS_ID: sheets.DONGJU_SPREADSHEET_ID, KILLRACE_SHEETS_SA: Buffer.from(saJson).toString("base64") },
+    fetchImpl: async (url, init) => {
+      calls.push({ url, method: init.method, body: init.body });
+      if (new URL(url).hostname === "oauth2.googleapis.com") {
+        return { ok: true, status: 200, json: async () => ({ access_token: "tok_gmi", expires_in: 3600 }) };
+      }
+      if (init.method === "GET") {
+        return { ok: true, status: 200, json: async () => ({ values: existingGmiRows }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ totalUpdatedCells: 99, totalUpdatedRows: 10 }) };
+    },
+    now: () => Date.parse("2026-12-12T13:00:00Z"),
+    log: { warn() {}, log() {} },
+  });
+  const liveRes = await adapter.sync({ gmiTierTable: samplePlayers });
+  assert.equal(liveRes.ok, true);
+  assert.equal(liveRes.dryRun, false);
+  assert.equal(calls.length, 3); // 1: OAuth token, 2: GET A1:C500, 3: POST batchUpdate
+  assert.equal(calls[1].method, "GET");
+  assert.match(calls[1].url, /values\/.*A1%3AC500/);
+  assert.equal(calls[2].method, "POST");
+  const sentBody = JSON.parse(calls[2].body);
+  assert.deepEqual(sentBody.data.map((d) => d.range), ["'GMI티어표'!A4:C12", "'GMI티어표'!F3:M12"]);
+});
+
+test("buildGmiTierTsv: 동주 시트 GMI티어표 수동 복붙 TSV · D:E 수식 보호 · 1:9/잠정/한칸제한/지난시즌참고 출력", () => {
+  const rows = [
+    {
+      ign: "Gmi_brw", discordName: "카마", prevTier: 4, rawTier: 9, tier: 9, stepCapped: false,
+      tierLabel: "브론즈", games: 12, killsPerGame: 0.5, avgDmg: 71, personalScore: 1.21, teamScore: 1.28,
+      finalScore: 1.22, provisional: false, blendMode: "killrace_only", isFirstParticipation: false,
+      archiveRef: { tier: 7, games: 19, avgDmg: 110 },
+    },
+    {
+      ign: "GmI_Rising", discordName: "급상승", prevTier: 6, rawTier: 3, tier: 5, stepCapped: true,
+      tierLabel: "에메랄드", games: 4, killsPerGame: 2.5, avgDmg: 350, personalScore: 6.0, teamScore: 5.0,
+      finalScore: 5.9, provisional: true, blendMode: "killrace_low_sample", isFirstParticipation: false,
+    },
+  ];
+  const exp = sheets.buildGmiTierTsv(rows, { updatedAt: "2026-12-12T14:30:00Z" });
+  assert.equal(exp.tabName, "GMI티어표");
+  assert.deepEqual(exp.formulaProtectedCols, ["D", "E"]);
+  assert.match(exp.acRange, /^A4:C\d+$/);
+  assert.match(exp.fmRange, /^F3:M\d+$/);
+  assert.match(exp.acTsv, /Gmi_brw\t9\t배그닉/);
+  assert.match(exp.acTsv, /카마\t9\t디코닉/);
+  assert.match(exp.tsv, /Gmi_brw\t카마\t4\t9\t9\t-\t브론즈\t12\t0\.5\t71\t1\.21\t1\.28\t1\.22\t확정\t7T\(19판\/110딜\)/);
+  assert.match(exp.tsv, /GmI_Rising\t급상승\t6\t5\t3\t제한적용\t에메랄드\t4\t2\.5\t350\t6\t5\t5\.9\t잠정/);
+});

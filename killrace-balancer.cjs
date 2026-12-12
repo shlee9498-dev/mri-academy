@@ -5,7 +5,7 @@
 // 제약 스네이크 드래프트 + 2-Opt(최대 2,000회 스왑) 최적화 → 팀 내 슬롯 1~4 자동 배정(SLOT_PENALTY 직결) +
 // T+0m 최후 결원 전용 3인 보정(teamSize=3 · 감점 [4,3,2] · 판당 킬+딜 ×1.18) 헬퍼. 외부 의존성 0.
 
-const { computeAR } = require("./killrace-tier.cjs");
+const { computeAR, tierToCpsPrior } = require("./killrace-tier.cjs");
 const { scoring: { SLOT_PENALTY, applyBoost }, _test: { LEAVE_SCORE, CHICKEN_BONUS } } = require("./killrace.cjs");
 
 // server.js 정본 GDCUP_BPI_SCALE 호환 상수
@@ -72,6 +72,10 @@ function resolveBpiScore(player) {
   ).trim().toUpperCase();
   if (Object.prototype.hasOwnProperty.call(GDCUP_BPI_SCALE, tierCode)) {
     return GDCUP_BPI_SCALE[tierCode];
+  }
+  if (!player.isFirstParticipation && player.tier != null && player.tier !== "" && Number.isFinite(Number(player.tier))) {
+    const fromTier = tierToCpsPrior(Number(player.tier));
+    if (fromTier != null) return clamp(fromTier, CPS_MIN, CPS_MAX);
   }
   return clanGradePrior(player.grade || player.clanGrade);
 }

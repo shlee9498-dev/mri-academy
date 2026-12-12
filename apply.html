@@ -131,6 +131,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
 .test-guard p{margin:0 0 10px;font-size:13.5px;line-height:1.65;color:var(--ink)}
 .test-guard .pay-switch{margin:0 0 10px;background:var(--gold);color:#fff;border-color:var(--gold)}
 .member-note{margin:8px 0 0;padding:10px 12px;border-radius:9px;background:#F4ECE1;font-size:12.5px;line-height:1.65;color:var(--ink-dim)}
+.member-note a{color:var(--gold);font-weight:700;text-decoration:underline;white-space:nowrap}
 .yubi-diag-box{margin-bottom:16px;padding:15px 17px;border-radius:16px;background:#fff;border:1.5px solid var(--gold);box-shadow:0 4px 14px rgba(194,97,28,.08)}
 .yubi-diag-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .yubi-diag-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(194,97,28,.12);color:var(--gold);font-size:12px;font-weight:800}
@@ -293,6 +294,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
           <label><input type="radio" name="applyType" value="레슨 바로 시작 (100P)">레슨 수강권(100P) 바로 시작 (480,000원)</label>
         </div>
         <div class="hint">트레이너 레슨 수강권(P)은 양도·현금화가 불가한 온라인 1:1·그룹 교육 수강권이며, 정해진 고정 옵션으로만 구매할 수 있어요(임의 금액 입력 불가). 레벨 테스트 없이 바로 시작을 고르면 1회차 첫날 수업에서 진단과 코칭을 함께 진행해요</div>
+        <div class="hint"><b>30P부터 멤버십 첫 결제 할인</b> · 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30P 135,000원 · 100P 432,000원 (10P · 20P 할인 없음) · <a href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a></div>
       </div>
     </div>
 
@@ -803,7 +805,7 @@ function consultFee(applyType){
   // 2026-12-01 무리 확정 2-트랙: 단품 레벨 테스트(20,000원) vs 정규 레슨 바로 시작(첫날 진단 포함)
   if (applyType === "레슨 바로 시작 (10P)")  return { amount: 55000,  name: "정규 레슨 10P 바로 시작 (첫날 진단 포함)" };
   if (applyType === "레슨 바로 시작 (20P)")  return { amount: 105000, name: "정규 레슨 20P 바로 시작 (첫날 진단 포함)" };
-  // member = 유튜브 MRI 회원 첫 결제 10% 할인가(index.html 가격표 · 1회) — 카드 결제창은 정가, 할인은 회원 화면 확인 뒤 적용
+  // member = 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 첫 결제 10% 할인가(index.html 가격표 · 1회) — 카드 결제창은 정가, 할인은 멤버십 화면 확인 뒤 적용
   if (applyType === "레슨 바로 시작 (30P)")  return { amount: 150000, name: "정규 레슨 30P 바로 시작 (첫날 진단 포함)", member: 135000 };
   if (applyType === "레슨 바로 시작 (100P)") return { amount: 480000, name: "정규 레슨 100P 바로 시작 (첫날 진단 포함)", member: 432000 };
   return { amount: 20000, name: "1:1 정밀 레벨 테스트 (단품)" };
@@ -816,15 +818,25 @@ document.querySelectorAll('input[name="applyType"]').forEach((el) => {
     setMemberNote("formMemberNote", f);
   });
 });
-// 30P · 100P — 유튜브 MRI 회원 첫 결제 10% 할인 안내(카드 정가 결제 오인 방지 · 레드팀 #768)
+// 30P · 100P — 이무리 유튜브 멤버십 첫 결제 10% 할인 안내(카드 정가 결제 오인 방지 · 레드팀 #768)
+const YT_MEMBERSHIP_URL = "https://www.youtube.com/@mriacademy-w6v/join";
 function memberNoteText(f){
-  return f && f.member ? `유튜브 MRI 회원 첫 결제 10% 할인(${f.member.toLocaleString()}원)은 신청·상담 시 회원 화면 확인 후 적용됩니다(계좌이체로 할인 금액 입금 가능)` : "";
+  return f && f.member ? `이무리 유튜브 멤버십 가입 시 첫 결제 ${f.member.toLocaleString()}원(무독이들 · MRI회원 등 전 등급 · 1회 10% 할인)은 신청·상담 시 멤버십 가입 화면 확인 후 적용돼요(계좌이체로 할인 금액 입금 가능)` : "";
 }
 function setMemberNote(id, f){
   const el = document.getElementById(id);
   if (!el) return;
   const t = memberNoteText(f);
-  el.textContent = t; el.hidden = !t;
+  el.textContent = "";
+  if (!t) { el.hidden = true; return; }
+  el.appendChild(document.createTextNode(t + " · "));
+  const a = document.createElement("a");
+  a.href = YT_MEMBERSHIP_URL;
+  a.target = "_blank";
+  a.rel = "noopener";
+  a.textContent = "이무리 유튜브 멤버십 가입";
+  el.appendChild(a);
+  el.hidden = false;
 }
 
 async function startPayment(applyType, customerName, phone, consultNo){
