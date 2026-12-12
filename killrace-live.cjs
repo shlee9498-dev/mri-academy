@@ -30,8 +30,11 @@ const {
   VALID_TIME_CUT_MODES,
   VALID_PRIZE_SPLIT_MODES,
   PRIZE_POOL_MAX_KRW,
+  MAP_DROP_RULES,
+  getDropRules,
   normSheetUrl,
-} = require("./killrace.cjs");      // 공식/베타 시즌 기준 정본(id >= 10 = official) + v4 2시간 하드 컷오프 상수
+  scoring: { SLOT_PENALTY, LEAVE_SCORE, CHICKEN_BONUS },
+} = require("./killrace.cjs");      // 공식/베타 시즌 기준 정본(id >= 10 = official) + v4 2시간 하드 컷오프 + §1.33.5 낙하지 정본 상수
 
 // ═══════════════ 순수 함수 (scripts/killrace-live.test.cjs) ═══════════════
 const emptyRun = () => ({
@@ -317,6 +320,46 @@ function boardToCsv(board) {
   return "\uFEFF" + lines.join("\r\n") + "\r\n";
 }
 
+function buildRulesPayload(ev, cfg) {
+  const dropRules = getDropRules();
+  const boostMode = (cfg && cfg.boostMode) || "seq";
+  const boostSeqs = cfg && Array.isArray(cfg.boostSeqs) ? [...cfg.boostSeqs] : [5, 7];
+  const boostMul = cfg && Number.isFinite(Number(cfg.boostMul)) ? Number(cfg.boostMul) : 1.5;
+  const lateReviveRule = (cfg && cfg.lateRevive) || "penalty";
+  const revivePhase = cfg && Number.isInteger(cfg.revivePhase) ? cfg.revivePhase : 4;
+  const reviveGraceSec = cfg && Number.isInteger(cfg.reviveGraceSec) ? cfg.reviveGraceSec : 45;
+  const cutSec = ev && ev.lateReviveCutSec != null
+    ? ev.lateReviveCutSec
+    : (cfg && cfg.lateReviveCutSec != null ? cfg.lateReviveCutSec : null);
+  return {
+    section: dropRules.section,
+    version: dropRules.version,
+    event: ev ? { id: ev.id, name: ev.name, start: ev.start, end: ev.end } : null,
+    teamSize: 4,
+    score: {
+      chicken: CHICKEN_BONUS,
+      damagePer: 100,
+      slotPenalty: [...SLOT_PENALTY],
+      leave: LEAVE_SCORE,
+    },
+    boost: {
+      mode: boostMode,
+      seqs: boostSeqs,
+      mul: boostMul,
+      ...(boostMode === "time" && ev && ev.boostAt ? { at: ev.boostAt } : {}),
+    },
+    lateRevive: {
+      rule: lateReviveRule,
+      phase: revivePhase,
+      graceSec: reviveGraceSec,
+      ...(cutSec != null ? { cutSec } : {}),
+    },
+    timeCutMode: (cfg && cfg.timeCutMode) || "hard",
+    mapOrder: dropRules.mapOrder,
+    dropZones: dropRules.maps,
+  };
+}
+
 // ═══════════════ HTTP · 자동 집계 ═══════════════
 // deps: killrace(createKillrace 결과) · store{ load(evId), save(evId, state) } · isAdmin(req) · ready()(PUBG 키 · DB 가 있나) · makeToken() · now() · log
 //       · decorate(body, ev)(선택 · 스샷 잠정 칸 — killrace-shot.cjs)
@@ -337,6 +380,7 @@ function createLive(deps) {
   let playersCache = null;             // { at, body } — 개인 기록(방송 전환 화면)
   let tokenCache = null;               // { at, evId, byToken: Map }
   const pastCache = new Map();         // 'board:<id>' · 'players:<id>' → { at, body }
+  const rulesCache = new Map();        // 'current' | '<eventId>' → { at, body } (30초 캐시 · §8.2)
   let eventsCache = null;              // { at, body }
 
   async function stateFor(evId) {
@@ -627,6 +671,28 @@ function createLive(deps) {
     res.end(csv);
   });
 
+  // 공개 룰 · 맵 순서 · 낙하지 정본(§1.33.5 · §8.2) — GET /api/killrace/rules(?event=<id>) · 토큰/보너스/채널ID 비노출
+  const getRules = guard(async (req, res) => {
+    const p = eventParam(req.query && req.query.event);
+    if (!p.ok) return res.status(400).json({ error: { code: "bad_event" } });
+    const cacheKey = p.id ? String(p.id) : "current";
+    const hit = rulesCache.get(cacheKey);
+    if (hit && now() - hit.at < PAST_CACHE_MS) return res.json(hit.body);
+    let ev = null;
+    if (p.id) {
+      try { ev = await killrace.eventById(p.id); }
+      catch (e) { if (e && e.userMsg) return res.status(404).json({ error: { code: "no_event" } }); throw e; }
+    } else if (typeof killrace.currentEvent === "function") {
+      try { ev = await killrace.currentEvent(); }
+      catch (e) { if (!(e && e.userMsg)) throw e; }
+    }
+    const cfg = ev && typeof killrace.loadConfig === "function" ? await killrace.loadConfig(ev.id) : null;
+    const body = buildRulesPayload(ev, cfg);
+    if (rulesCache.size >= 20) rulesCache.clear();
+    rulesCache.set(cacheKey, { at: now(), body });
+    res.json(body);
+  });
+
   // 기록이 실패해도 바꾼 값은 그대로 두고 로그만(기록 칸이 바뀐 값을 막지 않는다)
   async function hostLog(evId, entry) {
     try { await killrace.appendHostLog(evId, entry); } catch (e) { log.warn("[killrace-live] hostlog_write_failed", shortErr(e)); }
@@ -906,7 +972,7 @@ function createLive(deps) {
   const postAdmin = guard(async (req, res) => {
     if (!isAdmin(req)) return res.status(401).json({ error: { code: "unauthorized" } });
     const b = req.body || {}; const action = String(b.action || "");
-    const done = (extra) => { boardCache = null; playersCache = null; tokenCache = null; log.log(`[killrace-live] admin ${action}`); return res.json({ ok: true, ...(extra || {}) }); };
+    const done = (extra) => { boardCache = null; playersCache = null; tokenCache = null; rulesCache.clear(); log.log(`[killrace-live] admin ${action}`); return res.json({ ok: true, ...(extra || {}) }); };
     if (action === "run") {                                    // 「지금 집계」 — event 를 주면 그 회차(막판 집계 중인 앞 회차 등 · §1.6), 없으면 지금 대회
       if (!ready()) return res.status(503).json({ error: { code: "not_ready" } });
       const p = eventParam(b.event == null ? "" : String(b.event));
@@ -981,14 +1047,15 @@ function createLive(deps) {
     app.get("/api/killrace/board.csv", getBoardCsv);
     app.get("/api/killrace/players", getPlayers);
     app.get("/api/killrace/events", getEvents);
+    app.get("/api/killrace/rules", getRules);
     app.post("/api/killrace/board/admin", postAdmin);
     app.post("/api/killrace/live", postLive);
   }
-  return { mount, tick, run, getBoard, getBoardCsv, getPlayers, getEvents, postAdmin, postLive };
+  return { mount, tick, run, getBoard, getBoardCsv, getPlayers, getEvents, getRules, postAdmin, postLive };
 }
 
 module.exports = {
-  createLive, GRACE_MS, HARD_END_GRACE_MS, MAX_FAILS, RETRY_BACKOFF_MS, HALF_OPEN_NOTICE, circuitStatus, boardToCsv,
+  createLive, GRACE_MS, HARD_END_GRACE_MS, MAX_FAILS, RETRY_BACKOFF_MS, HALF_OPEN_NOTICE, circuitStatus, boardToCsv, buildRulesPayload, MAP_DROP_RULES,
   tier: killraceTier,
-  _test: { emptyLive, emptyRun, normRun, normLive, press, afterRun, skipReason, noteSuccess, noteFailure, circuitStatus, eventParam, hostBy, hostTimes, parseLateReviveCutInput, parseV4ConfigInput, boardToCsv, csvText, MAX_WINDOW_MS, PRESS_GAP_MS, PRESS_MAX, HARD_END_GRACE_MS },
+  _test: { emptyLive, emptyRun, normRun, normLive, press, afterRun, skipReason, noteSuccess, noteFailure, circuitStatus, eventParam, hostBy, hostTimes, parseLateReviveCutInput, parseV4ConfigInput, boardToCsv, csvText, buildRulesPayload, MAX_WINDOW_MS, PRESS_GAP_MS, PRESS_MAX, HARD_END_GRACE_MS },
 };
