@@ -185,10 +185,13 @@
 ### §8.2 룰 — `GET /api/killrace/rules?event=N` (없으면 지금 회차)
 
 ```
-{ event, score: { chicken: 8, damagePer: 100, slotPenalty: [4,3,2,1], leave: -10 },
+{ section: "§1.33.5", version, event,
+  score: { chicken: 8, damagePer: 100, slotPenalty: [4,3,2,1], leave: -10 },
   boost: { mode: "seq" | "time", seqs: [5,7], mul: 1.5 },
-  lateRevive: { rule: "penalty" | "flag" | "off", phase: 4 },
-  teamSize: 4, auction: null | { teamSize, maxTeams, minTeams, budget, startPrice, bidSec, minStep, bonusPer, negativeMul, tierBonus } }
+  lateRevive: { rule: "penalty" | "flag" | "off", phase: 4, graceSec: 45 },
+  timeCutMode: "hard" | "start_only", teamSize: 4,
+  mapOrder: ["에란겔","미라마","태이고","비켄디"],
+  dropZones: [{ key, label, mapNames, count, zones }] }
 ```
 
 - 코드 상수와 회차 설정(`killrace:event:<id>` · 경매 설정)을 **읽어서 보여 주기만** 한다. 룰이 바뀌어도 앱을 고치지 않는다.
@@ -539,4 +542,4 @@
 - 표가 없으면 503 `table_missing` · 그 밖 500 `error`.
 
 **화면(클랜CODE)** — 홈 카드 한 장: 티어(`1.5티어` · 없으면 「티어 미정」) · 리더보드(`3위 · CHALLENGER` · 자격 전이면 「20판까지 n판」) · 기준(`43시즌` 또는 「최근 30일」).
-리더보드 화면은 `GET /api/killrace/leaderboard` 의 `label` 을 그대로 쓴다. 룰 화면은 killrace-api §1.33.5 표(팀장 · 맵 4개 순서 · 낙하지 맵당 3곳)와 §1.33.6 예시를 절 번호와 함께 보인다.
+리더보드 화면은 `GET /api/killrace/leaderboard` 의 `label` 을 그대로 쓴다. 룰 화면은 killrace-api §1.33.5 표(팀장 · 맵 4개 순서 · 낙하지 에란겔 4곳(포트야드 포함) / 미라마·태이고·비켄디 각 3곳, `GET /api/killrace/rules`)와 §1.33.6 예시를 절 번호와 함께 보인다.

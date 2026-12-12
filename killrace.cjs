@@ -122,6 +122,61 @@ const MAP_KO = {
   DihorOtok_Main: "비켄디", Tiger_Main: "태이고", Kiki_Main: "데스턴", Neon_Main: "론도",
   Summerland_Main: "카라킨", Chimera_Main: "파라모", Heaven_Main: "헤이븐", Range_Main: "훈련장",
 };
+// ── B5 정본(docs/killrace-api.md §1.33.5 · 9회 대기방 의견 2026-12-10 합의): 맵 4개 순서 + 낙하지 정본(에란겔 4곳 · 포트야드 포함) ──
+const MAP_DROP_RULES = Object.freeze({
+  version: "2026-12-12",
+  section: "§1.33.5",
+  mapOrder: Object.freeze(["에란겔", "미라마", "태이고", "비켄디"]),
+  maps: Object.freeze([
+    Object.freeze({
+      key: "erangel",
+      label: "에란겔",
+      mapNames: Object.freeze(["Baltic_Main", "Erangel_Main"]),
+      zones: Object.freeze([
+        "학교(수영장 가능 · 아파트 불가)",
+        "밀베 ㄷ자",
+        "강남 컨테이너",
+        "포트야드(Port Yard)",
+      ]),
+    }),
+    Object.freeze({
+      key: "miramar",
+      label: "미라마",
+      mapNames: Object.freeze(["Desert_Main"]),
+      zones: Object.freeze([
+        "파워그리드(투창 · 빵집)",
+        "페카도(체육관)",
+        "하시엔다(뜨집)",
+      ]),
+    }),
+    Object.freeze({
+      key: "taego",
+      label: "태이고",
+      mapNames: Object.freeze(["Tiger_Main"]),
+      zones: Object.freeze(["북산사", "팰리스", "용천"]),
+    }),
+    Object.freeze({
+      key: "vikendi",
+      label: "비켄디",
+      mapNames: Object.freeze(["DihorOtok_Main"]),
+      zones: Object.freeze(["럼버야드", "트레인", "공룡공원(임시 표기)"]),
+    }),
+  ]),
+});
+function getDropRules() {
+  return {
+    version: MAP_DROP_RULES.version,
+    section: MAP_DROP_RULES.section,
+    mapOrder: [...MAP_DROP_RULES.mapOrder],
+    maps: MAP_DROP_RULES.maps.map((m) => ({
+      key: m.key,
+      label: m.label,
+      mapNames: [...m.mapNames],
+      count: m.zones.length,
+      zones: [...m.zones],
+    })),
+  };
+}
 const MATCH_TYPE_KO = { competitive: "경쟁전", arcade: "아케이드", custom: "사용자 지정", event: "이벤트 모드", training: "훈련장", seasonal: "시즌 모드" };
 const PLATFORM_KO = { steam: "스팀", kakao: "카카오" };
 const WHY_KO = { killed: "사망", after_logout: "로그아웃 뒤 사망", bluechip: "치킨+생존(블루칩)", no_kill_event: "킬로그 없음", deathType: "deathType" };
@@ -2344,7 +2399,7 @@ function createKillrace(deps) {
     }
   }
 
-  return { handle, registerTeam, swapPlayers, setSub, aggregate, history, eventById, listEvents, openEvents, createEvent, updateEventLateReviveCutSec, updateEventTimes, droppedBy, loadHostLog, appendHostLog, setLeave, setVoidDeath, setVoidGame, ensureLiveTokens, diagnose, formatDiagnosis, currentEvent, loadConfig, saveConfig, loadTeams, board, players, saveRoster, loadRoster };
+  return { handle, registerTeam, swapPlayers, setSub, aggregate, history, eventById, listEvents, openEvents, createEvent, updateEventLateReviveCutSec, updateEventTimes, droppedBy, loadHostLog, appendHostLog, setLeave, setVoidDeath, setVoidGame, ensureLiveTokens, diagnose, formatDiagnosis, currentEvent, loadConfig, saveConfig, loadTeams, board, players, saveRoster, loadRoster, getDropRules };
 }
 
 module.exports = {
@@ -2354,6 +2409,8 @@ module.exports = {
   VALID_TIME_CUT_MODES,
   VALID_PRIZE_SPLIT_MODES,
   PRIZE_POOL_MAX_KRW,
+  MAP_DROP_RULES,
+  getDropRules,
   inHardWindow,
   normSheetUrl,
   COMMANDS, createKillrace, scoring: { SLOT_PENALTY, LEAVE_SCORE, CHICKEN_BONUS, dmgPoints, chickenPoints, baseScore, applyBoost, raceScore },   // 점수식은 여기 한 벌 — 스샷 잠정(killrace-shot.cjs) · 팀장 검증(killrace-captain.cjs)이 같은 식을 쓴다
@@ -2361,7 +2418,7 @@ module.exports = {
   tiers: { tierRowsByMerge },                                                    // 같은 사람 계정끼리 티어 나누기(§1.26) — 공개 티어 읽기(killrace-tiers.cjs · §1.29)가 같은 묶기를 쓴다
   _test: {
     OFFICIAL_SINCE_EVENT_ID, seasonOfEvent,
-    HARD_END_TOLERANCE_MS, HARD_END_GRACE_MS, VALID_TIME_CUT_MODES, VALID_PRIZE_SPLIT_MODES, PRIZE_POOL_MAX_KRW, inHardWindow, normSheetUrl,
+    HARD_END_TOLERANCE_MS, HARD_END_GRACE_MS, VALID_TIME_CUT_MODES, VALID_PRIZE_SPLIT_MODES, PRIZE_POOL_MAX_KRW, MAP_DROP_RULES, getDropRules, inHardWindow, normSheetUrl,
     SLOT_PENALTY, LEAVE_SCORE, CHICKEN_BONUS, OPEN_EVENTS_MAX, BOOST_SEQ_FROM_EVENT, BOOST_SEQS_DEFAULT, LATE_REVIVE_FROM_EVENT, LATE_REVIVE_MODES, REVIVE_PHASE_DEFAULT, REVIVE_GRACE_SEC_DEFAULT, REVIVE_GRACE_FROM_EVENT, LATE_REVIVE_CUT_SEC_FALLBACK, REVIVE_JOBS_PER_RUN, REVIVE_RETRY_MS, baseScore, applyBoost, finalScore, tierPenaltyMap, penaltyOf, TIER_PENALTY_FROM_EVENT, LATE_START_GRACE_MS, LATE_START_GRACE_FROM, startsInWindow, botAdjOf, pickCurrentEvent, CURRENT_GRACE_MS, boostTarget, boostTargets, seqBoosts, normEventConfig, buildBoard, buildPlayers, raceScore, rankRace, RACE_GOAL_DEFAULT, TIER_ALLOT, RACE_TIER_GOAL_RATIO, tierAllotOf, teamGoalOf, RACE_TIER_GOAL_FROM_EVENT, teamEndOf, formatChannelPost, formatReport, tierRowsByMerge, kstHm, kstMdHm, mapKo, normTeam, teamSig, teamCandidates, classify, modeReason, pickPlayer,
     telemetryVerdict, deathTypeVerdict, lateReviveCheck, reviveOutOf, reviveWho, scoreGame, rankTeams, formatCard, deadLine, formatExcluded, formatReport, formatPublic, formatChannelPost,
     splitMessages, createTelemetryScanner, makeTelemetryCollector, fetchTelemetry, verdictNote, parseRoster, formatHistory, lineupFor, playerRows, PLAYERS_TABLE_PAUSE_MS,
