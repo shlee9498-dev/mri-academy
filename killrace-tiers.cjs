@@ -14,23 +14,49 @@
 //   개인정보 경계: 공개 응답에는 닉네임 · 디코 표시명 · 전적 · 티어만 포함 (실명 · discord_id · account_id 절대 제외).
 const { tiers: { tierRowsByMerge } } = require("./killrace.cjs");
 const {
+  FORMULA_VERSION,
+  TEAM_SCORE_WEIGHT,
+  PERSONAL_SCORE_WEIGHT,
+  PROVISIONAL_MAX_GAMES,
+  PROVISIONAL_LABEL,
+  STEP_LIMIT_POLICY,
+  DEFAULT_TIER_CONFIG,
   MIN_KILLRACE_GAMES_FULL,
   FIRST_PARTICIPATION_LABEL,
+  normalizeTierConfig,
   normalizeRankedStats,
   computeOfficialTierTable,
   tierSourceForBlendMode,
   summarizeTierCounts,
 } = require("./killrace-tier.cjs");
-const { DONGJU_SPREADSHEET_ID } = require("./killrace-sheets-sync.cjs");
+const { DONGJU_SPREADSHEET_ID, buildGmiTierTsv } = require("./killrace-sheets-sync.cjs");
+const { toCareerInputsFrom1212, EVENT_1212_VIRTUAL_ID } = require("./killrace-1212-cut.cjs");
 
 const CACHE_MS = 120e3;
 const RANKED_CACHE_TTL_MS = 6 * 3600e3;
 const MAX_IGN = 40;
 const MAX_LOOKUPS = 500;
 const TIERS_STATE_KEY = "killrace:tiers";
+const TIER_CONFIG_KEY = "killrace:tier_config";
 const RANKED_CACHE_KEY = "killrace:ranked_cache";
-const VALID_SEASONS = new Set(["all", "official", "beta"]);
-const FORMULA_VERSION = "personal_score_v1";
+const VALID_SEASONS = new Set(["current", "archive", "all", "official", "beta"]);
+const DEFAULT_SEASON = "current";
+
+// 동주 시트 'GMI티어표' 기존 티어 기준선 (ops_state 'killrace:tiers' 미존재 시 prevTier 폴백용)
+const DONGJU_BASELINE_TIERS = Object.freeze({
+  gmi_minchun: 1, gmi_yoonpyo: 1,
+  wuslrhdwb: 2, gmi_hye0n: 2, gmi_hyun: 2, gmi_mri: 2, gmi_pompitz: 2,
+  gmi_rabbit: 2, eogeumni_10: 2, "winmin_-": 2, "2u_eend": 2, gmi_mriacademy: 2,
+  gmi_bbak: 3, gmi_change: 3, ii_instinct: 3, gmi_mkmk: 3, gmi_hj: 3,
+  new_we: 3, gmi_bbubbu: 3, gmi_red: 3, aizawa_hikari: 3,
+  gmi_wxxgida: 4, gmi_js: 4, lilililil1illil1: 4, dwvxvwb: 4, "suzzy___": 4,
+  gmi_cutmoneyy: 4, "007591": 4, gmi_brw: 4, gmi_heoppy: 4, "su_arez__": 4,
+  gmi_sin: 5, joonsunmom: 5, hanni_heart1006: 5, gmi_eve: 5, gmi_4onss: 5,
+  zizonjunhyung: 5, wkfgoqhfrkdy: 5, "s1nyrx_": 5, jooprotv: 5, gmi_jsm: 5,
+  gmi_terror: 6, yeopomalgo: 6, "hoonbro-": 6, "y4shx-": 6, joosikgaemi: 6, naver_net: 6,
+  hheejunn: 7, gmi_nowitzki: 7, "516pixel": 7,
+  gmi_illpi: 8, qhwh1707: 8, sjsmsdlrlsek: 8,
+});
 
 function sanitizePublicRankedStats(rk) {
   if (!rk || typeof rk !== "object") return null;
@@ -64,22 +90,37 @@ function sanitizeOfficialRow(r) {
     ? r.rankedBlended
     : (!isFirst && (blendMode === "blended" || blendMode === "ranked_only"));
   const personalScore = r.personalScore != null && Number.isFinite(Number(r.personalScore)) ? Number(r.personalScore) : null;
+  const teamScore = r.teamScore != null && Number.isFinite(Number(r.teamScore)) ? Number(r.teamScore) : null;
+  const combinedScore = r.combinedScore != null && Number.isFinite(Number(r.combinedScore)) ? Number(r.combinedScore) : personalScore;
   const finalScore = !isFirst && r.finalScore != null && Number.isFinite(Number(r.finalScore)) ? Number(r.finalScore) : null;
-  const ptsPerGame = finalScore != null ? finalScore : (personalScore != null ? personalScore : 0);
+  const ptsPerGame = finalScore != null ? finalScore : (combinedScore != null ? combinedScore : 0);
+  const games = Number(r.games) || 0;
+  const provisional = typeof r.provisional === "boolean" ? r.provisional : (games <= PROVISIONAL_MAX_GAMES);
+  const prevTier = isValidNumericTier(r.prevTier) ? Number(r.prevTier) : null;
+  const rawTier = !isFirst && isValidNumericTier(r.rawTier) ? Number(r.rawTier) : (isFirst ? null : Number(r.tier));
   return {
     ign: String(r.ign || ""),
     discordName,
     nick: discordName,
     tier: isFirst ? null : Number(r.tier),
+    rawTier,
+    prevTier,
+    stepCapped: r.stepCapped === true,
     relativeTier: isFirst ? null : Number(r.tier),
     tierLabel: String(r.tierLabel || (isFirst ? FIRST_PARTICIPATION_LABEL : "")),
     isFirstParticipation: isFirst,
-    games: Number(r.games) || 0,
+    provisional,
+    provisionalLabel: provisional ? PROVISIONAL_LABEL : null,
+    games,
     kills: Number(r.kills) || 0,
     damage: Number(r.damage) || 0,
     avgDmg: Number(r.avgDmg) || 0,
     killsPerGame: Number(r.killsPerGame) || 0,
     personalScore,
+    teamScore,
+    combinedScore,
+    personalWeight: Number(r.personalWeight) || (personalScore != null ? 1 : 0),
+    teamWeight: Number(r.teamWeight) || 0,
     ptsPerGame,
     rankedStats: sanitizePublicRankedStats(r.rankedStats),
     rankedScore: r.rankedScore != null && Number.isFinite(Number(r.rankedScore)) ? Number(r.rankedScore) : null,
@@ -91,6 +132,8 @@ function sanitizeOfficialRow(r) {
     rankedBlended,
     percentile: !isFirst && r.percentile != null ? Number(r.percentile) : null,
     rank: !isFirst && r.rank != null ? Number(r.rank) : null,
+    ...(r.archiveRef && typeof r.archiveRef === "object" ? { archiveRef: r.archiveRef } : {}),
+    ...(r.placementRef && typeof r.placementRef === "object" ? { placementRef: r.placementRef } : {}),
     ...(Array.isArray(r.aka) && r.aka.length ? { aka: r.aka.map(String) } : {}),
   };
 }
@@ -236,6 +279,8 @@ function createTiers({
   sbSelect,
   sbUpsert = null,
   career = null,
+  cut1212Resolver = null,
+  onTiersRefreshed = null,
   isAdmin = null,
   fetchRankedStats = null,
   sheetsSync = null,
@@ -245,13 +290,202 @@ function createTiers({
 }) {
   const hasLiveEngine = !!(career && typeof career.career === "function");
   let legacyTableCache = null;
+  let configCache = null;
   const seasonTableCache = new Map();
   const ignCache = new Map();
 
   function clearCaches() {
     legacyTableCache = null;
+    configCache = null;
     seasonTableCache.clear();
     ignCache.clear();
+  }
+
+  async function loadTierConfig({ bypassCache = false } = {}) {
+    if (!bypassCache && configCache && now() - configCache.at < CACHE_MS) {
+      return configCache.config;
+    }
+    const row = await readOpsValue(TIER_CONFIG_KEY);
+    const config = normalizeTierConfig(row && row.value);
+    configCache = { at: now(), config };
+    return config;
+  }
+
+  async function saveTierConfig(patch = {}) {
+    const cur = await loadTierConfig({ bypassCache: true });
+    const nextRaw = { ...cur };
+    if (patch.oneTierStepLimit !== undefined || patch.one_tier_step_limit !== undefined) {
+      const val = patch.oneTierStepLimit !== undefined ? patch.oneTierStepLimit : patch.one_tier_step_limit;
+      if (typeof val !== "boolean") return { ok: false, status: 400, code: "bad_one_tier_step_limit" };
+      nextRaw.oneTierStepLimit = val;
+    }
+    if (patch.timeCutMode !== undefined || patch.time_cut_mode !== undefined) {
+      const rawMode = String(patch.timeCutMode !== undefined ? patch.timeCutMode : patch.time_cut_mode).trim();
+      if (!["karaoke", "hard_cut", "start_only", "hard"].includes(rawMode)) {
+        return { ok: false, status: 400, code: "bad_time_cut_mode" };
+      }
+      nextRaw.timeCutMode = rawMode;
+    }
+    const next = normalizeTierConfig(nextRaw);
+    const stamp = new Date(now()).toISOString();
+    if (typeof sbUpsert === "function") {
+      await sbUpsert("ops_state", { key: TIER_CONFIG_KEY, value: { ...next, updatedAt: stamp }, updated_at: stamp }, "key");
+    }
+    clearCaches();
+    configCache = { at: now(), config: next };
+    return { ok: true, config: { ...next, stepLimitPolicy: STEP_LIMIT_POLICY, updatedAt: stamp } };
+  }
+
+  async function loadPrevTierMap() {
+    const out = { ...DONGJU_BASELINE_TIERS };
+    const storedRow = await readOpsValue(TIERS_STATE_KEY);
+    const v = storedRow && storedRow.value;
+    if (v && v.list && typeof v.list === "object") {
+      for (const [k, r] of Object.entries(v.list)) {
+        if (r && isValidNumericTier(r.tier)) out[String(k).toLowerCase()] = Number(r.tier);
+      }
+    }
+    return out;
+  }
+
+  function mergeCareerWith1212(careerPlayers, cutResult) {
+    if (!cutResult || !Array.isArray(cutResult.matches)) return careerPlayers;
+    const cutEventId = Number(cutResult.eventId) || EVENT_1212_VIRTUAL_ID;
+    const { rows, matches } = toCareerInputsFrom1212(cutResult);
+    const includedMatches = matches.filter((m) => !m.excluded);
+    const includedMatchKeys = new Set(
+      includedMatches.map((m) => `${m.event_id}|${m.team_name}|${m.match_id}`)
+    );
+    const matchByKey = new Map(matches.map((m) => [`${m.event_id}|${m.team_name}|${m.match_id}`, m]));
+
+    // 팀별 연승(치킨 연속) 보너스 계산 (killrace-career.cjs 와 동일 공식)
+    const teamGroups = new Map();
+    for (const m of includedMatches) {
+      const tg = `${m.event_id}|${m.team_name}`;
+      if (!teamGroups.has(tg)) teamGroups.set(tg, []);
+      teamGroups.get(tg).push({
+        g: `${m.event_id}|${m.team_name}|${m.match_id}`,
+        seq: Number(m.seq) || 0,
+        at: Date.parse(m.created_at) || 0,
+        winPlace: Number(m.win_place) || null,
+      });
+    }
+    const streakBonusByGame = new Map();
+    for (const arr of teamGroups.values()) {
+      arr.sort((a, b) => a.seq - b.seq || a.at - b.at);
+      let streak = 0;
+      for (const item of arr) {
+        if (item.winPlace === 1) {
+          streak += 1;
+          streakBonusByGame.set(item.g, streak >= 2 ? 0.5 * (streak - 1) : 0);
+        } else {
+          streak = 0;
+          streakBonusByGame.set(item.g, 0);
+        }
+      }
+    }
+
+    const byMatch = new Map();
+    for (const r of rows) {
+      const g = `${r.event_id}|${r.team_name}|${r.match_id}`;
+      if (!includedMatchKeys.has(g)) continue;
+      if (!byMatch.has(g)) byMatch.set(g, []);
+      byMatch.get(g).push(r);
+    }
+
+    const merged = new Map();
+    const aliasIdx = new Map();
+    for (const p of careerPlayers) {
+      const clone = {
+        ...p,
+        events: Array.isArray(p.events) ? p.events.slice() : [],
+        aka: Array.isArray(p.aka) ? p.aka.slice() : [],
+        matchSeries: Array.isArray(p.matchSeries) ? p.matchSeries.slice() : [],
+      };
+      const low = String(clone.ign || "").trim().toLowerCase();
+      if (!low) continue;
+      merged.set(low, clone);
+      aliasIdx.set(low, low);
+      for (const a of clone.aka) aliasIdx.set(String(a || "").trim().toLowerCase(), low);
+    }
+
+    for (const [g, list] of byMatch.entries()) {
+      const meta = matchByKey.get(g) || {};
+      const teamDmg = list.reduce((s, r) => s + Math.max(0, Number(r.damage) || 0), 0);
+      const teamSize = Math.max(1, list.length);
+      const isChicken = Number(meta.win_place) === 1 ? 1 : 0;
+      const streakBonus = streakBonusByGame.get(g) || 0;
+      for (const r of list) {
+        const rawLow = String(r.ign || "").trim().toLowerCase();
+        if (!rawLow) continue;
+        const targetKey = aliasIdx.get(rawLow) || rawLow;
+        if (!merged.has(targetKey)) {
+          merged.set(targetKey, {
+            ign: r.ign,
+            discordName: r.discordName || null,
+            games: 0,
+            kills: 0,
+            damage: 0,
+            deaths: 0,
+            teamTopKills: 0,
+            teamDamage: 0,
+            teamSizeSum: 0,
+            teamChickens: 0,
+            teamWinStreakBonus: 0,
+            teamWinStreakPerGame: 0,
+            matchSeries: [],
+            events: [],
+            aka: [],
+          });
+          aliasIdx.set(targetKey, targetKey);
+        }
+        const p = merged.get(targetKey);
+        const prevGames = Number(p.games) || 0;
+        const prevTeamDmg = p.teamDamage != null
+          ? Number(p.teamDamage)
+          : (p.teamDamagePerGame != null ? Number(p.teamDamagePerGame) * prevGames : 0);
+        const prevTeamSizeSum = p.teamSizeSum != null
+          ? Number(p.teamSizeSum)
+          : ((Number(p.teamSizeAvg) || 4) * prevGames);
+        const prevStreakBonus = p.teamWinStreakBonus != null
+          ? Number(p.teamWinStreakBonus)
+          : ((Number(p.teamWinStreakPerGame) || 0) * prevGames);
+        p.games = prevGames + 1;
+        p.kills = (Number(p.kills) || 0) + (Number(r.kills) || 0);
+        p.damage = (Number(p.damage) || 0) + (Number(r.damage) || 0);
+        p.deaths = (Number(p.deaths) || 0) + (r.dead ? 1 : 0);
+        p.teamDamage = prevTeamDmg + teamDmg;
+        p.teamSizeSum = prevTeamSizeSum + teamSize;
+        p.teamChickens = (Number(p.teamChickens) || 0) + isChicken;
+        p.teamWinStreakBonus = Math.round((prevStreakBonus + streakBonus) * 100) / 100;
+        p.teamWinStreakPerGame = Math.round((p.teamWinStreakBonus / p.games) * 1000) / 1000;
+        p.teamDamagePerGame = Math.round(p.teamDamage / p.games);
+        p.teamSizeAvg = Math.round((p.teamSizeSum / p.games) * 100) / 100;
+        p.teamChickenRate = Math.round((p.teamChickens / p.games) * 10000) / 10000;
+        p.killsPerGame = Math.round((p.kills / p.games) * 100) / 100;
+        p.damagePerGame = Math.round(p.damage / p.games);
+        if (!p.discordName && r.discordName) p.discordName = r.discordName;
+        if (!p.events.includes(cutEventId)) p.events.push(cutEventId);
+        p.matchSeries.push({
+          eventId: cutEventId,
+          startedAt: r.started_at || meta.created_at || null,
+          kills: Number(r.kills) || 0,
+          damage: Math.round(Number(r.damage) || 0),
+          personalScore: Math.round(((Number(r.kills) || 0) + (Number(r.damage) || 0) / 100) * 100) / 100,
+        });
+      }
+    }
+    // 병합 후 matchSeries 시간순 정렬 보장 (시즌 성장 첫 3판→마지막 3판 정확도)
+    for (const p of merged.values()) {
+      if (Array.isArray(p.matchSeries) && p.matchSeries.length > 1) {
+        p.matchSeries.sort((a, b) => {
+          const ta = Date.parse(a && a.startedAt) || 0;
+          const tb = Date.parse(b && b.startedAt) || 0;
+          return ta - tb || (Number(a && a.eventId) || 0) - (Number(b && b.eventId) || 0);
+        });
+      }
+    }
+    return [...merged.values()];
   }
 
   async function safeSelect(table, query) {
@@ -391,18 +625,94 @@ function createTiers({
     return null;
   }
 
-  async function buildCanonicalTable({ season = "all", includeRoster = false, bypassCache = false } = {}) {
-    const mode = VALID_SEASONS.has(season) ? season : "all";
+  async function buildCanonicalTable({ season = DEFAULT_SEASON, includeRoster = false, bypassCache = false } = {}) {
+    const mode = VALID_SEASONS.has(season) ? season : DEFAULT_SEASON;
+    const isCurrentMode = mode === "current" || mode === "official";
+    const isArchiveMode = mode === "archive" || mode === "beta";
+    const careerSeasonArg = isCurrentMode ? "official" : (isArchiveMode ? "beta" : "all");
     const cacheKey = `${mode}:${includeRoster ? "roster" : "base"}`;
     const cached = seasonTableCache.get(cacheKey);
     if (!bypassCache && cached && now() - cached.at < CACHE_MS) return cached;
 
-    const [careerRes, enrich] = await Promise.all([
-      career.career(null, { season: mode }),
+    const [careerRes, archiveCareerRes, enrich, tierConfig, prevTierMap, cut1212] = await Promise.all([
+      career.career(null, { season: careerSeasonArg }),
+      isCurrentMode ? career.career(null, { season: "beta" }).catch(() => null) : Promise.resolve(null),
       loadEnrichment({ includeRoster }),
+      loadTierConfig({ bypassCache }),
+      isCurrentMode ? loadPrevTierMap() : Promise.resolve(null),
+      (isCurrentMode || mode === "all") && cut1212Resolver && typeof cut1212Resolver.resolve === "function"
+        ? cut1212Resolver.resolve().catch(() => null)
+        : Promise.resolve(null),
     ]);
 
-    const careerPlayers = Array.isArray(careerRes && careerRes.players) ? careerRes.players : [];
+    let careerPlayers = Array.isArray(careerRes && careerRes.players) ? careerRes.players : [];
+    const careerEvents = Array.isArray(careerRes && careerRes.events) ? careerRes.events.slice() : [];
+    // 12/12 깐부전이 아직 event_defs 에 없으면(가상 ID 11) 비파괴 92점 컷 제외 후 인정 판만 이번 시즌에 병합
+    if (cut1212 && cut1212.totalMatches > 0 && !careerEvents.includes(Number(cut1212.eventId))) {
+      careerPlayers = mergeCareerWith1212(careerPlayers, cut1212);
+      careerEvents.push(Number(cut1212.eventId) || EVENT_1212_VIRTUAL_ID);
+    }
+
+    // 지난 시즌(1~8회) 보관 맵 — 이번 시즌 점수에 절대 섞지 않고 참고/배치고사 기준선으로만 부착
+    const archiveByIgn = new Map();
+    let archiveMeta = null;
+    if (archiveCareerRes && Array.isArray(archiveCareerRes.players) && archiveCareerRes.players.length) {
+      const archiveTable = computeOfficialTierTable(
+        archiveCareerRes.players.map((p) => ({
+          ign: String(p.ign || "").trim(),
+          aka: Array.isArray(p.aka) ? p.aka : [],
+          games: Number(p.games) || 0,
+          kills: Number(p.kills) || 0,
+          damage: Number(p.damage) || 0,
+          killsPerGame: p.killsPerGame,
+          damagePerGame: p.damagePerGame,
+          teamDamage: p.teamDamage,
+          teamDamagePerGame: p.teamDamagePerGame,
+          teamSizeAvg: p.teamSizeAvg,
+          teamChickens: p.teamChickens,
+          teamChickenRate: p.teamChickenRate,
+          teamWinStreakBonus: p.teamWinStreakBonus,
+          teamWinStreakPerGame: p.teamWinStreakPerGame,
+        })),
+        { minGames: MIN_KILLRACE_GAMES_FULL, oneTierStepLimit: false }
+      );
+      for (const ar of archiveTable) {
+        const ref = {
+          season: "archive",
+          label: "지난 시즌 (1~8회)",
+          tier: ar.tier,
+          tierLabel: ar.tierLabel,
+          games: ar.games,
+          avgDmg: ar.avgDmg,
+          killsPerGame: ar.killsPerGame,
+          personalScore: ar.personalScore,
+        };
+        const low = String(ar.ign || "").toLowerCase();
+        if (low && !archiveByIgn.has(low)) archiveByIgn.set(low, ref);
+        for (const al of Array.isArray(ar.aka) ? ar.aka : []) {
+          const aLow = String(al || "").toLowerCase();
+          if (aLow && !archiveByIgn.has(aLow)) archiveByIgn.set(aLow, ref);
+        }
+      }
+      archiveMeta = {
+        season: "archive",
+        label: "지난 시즌 (1~8회)",
+        readOnly: true,
+        events: Array.isArray(archiveCareerRes.events) ? archiveCareerRes.events : [],
+        count: archiveTable.length,
+      };
+    }
+
+    const resolveArchiveRef = (ign, aka) => {
+      const names = [ign, ...(Array.isArray(aka) ? aka : [])]
+        .map((n) => String(n || "").trim().toLowerCase())
+        .filter(Boolean);
+      for (const k of names) {
+        if (archiveByIgn.has(k)) return archiveByIgn.get(k);
+      }
+      return null;
+    };
+
     const coveredIgns = new Set();
     const input = careerPlayers.map((p) => {
       const ign = String(p.ign || "").trim();
@@ -413,16 +723,25 @@ function createTiers({
         const aLow = String(a || "").trim().toLowerCase();
         if (aLow) coveredIgns.add(aLow);
       }
+      const arcRef = isCurrentMode ? resolveArchiveRef(ign, aka) : null;
       return {
         ign,
         aka,
-        discordName: resolveNickForPlayer(ign, aka, enrich),
+        discordName: p.discordName || resolveNickForPlayer(ign, aka, enrich),
         games: Number(p.games) || 0,
         kills: Number(p.kills) || 0,
         damage: Number(p.damage) || 0,
         killsPerGame: p.killsPerGame,
         damagePerGame: p.damagePerGame,
+        teamDamage: p.teamDamage,
+        teamDamagePerGame: p.teamDamagePerGame,
+        teamSizeAvg: p.teamSizeAvg,
+        teamChickens: p.teamChickens,
+        teamChickenRate: p.teamChickenRate,
+        teamWinStreakBonus: p.teamWinStreakBonus,
+        teamWinStreakPerGame: p.teamWinStreakPerGame,
         rankedStats: resolveRankedForPlayer(ign, aka, enrich),
+        ...(arcRef ? { archiveRef: arcRef } : {}),
       };
     });
 
@@ -430,6 +749,7 @@ function createTiers({
       const low = cand.ign.toLowerCase();
       if (coveredIgns.has(low)) continue;
       coveredIgns.add(low);
+      const arcRef = isCurrentMode ? resolveArchiveRef(cand.ign, []) : null;
       input.push({
         ign: cand.ign,
         aka: [],
@@ -438,10 +758,16 @@ function createTiers({
         kills: 0,
         damage: 0,
         rankedStats: resolveRankedForPlayer(cand.ign, [], enrich),
+        ...(arcRef ? { archiveRef: arcRef, placementRef: { ...arcRef, usage: "placement_reference_only" } } : {}),
       });
     }
 
-    const computed = computeOfficialTierTable(input, { minGames: MIN_KILLRACE_GAMES_FULL });
+    const computed = computeOfficialTierTable(input, {
+      minGames: MIN_KILLRACE_GAMES_FULL,
+      provisionalMaxGames: PROVISIONAL_MAX_GAMES,
+      oneTierStepLimit: isCurrentMode ? tierConfig.oneTierStepLimit : false,
+      prevTierMap: isCurrentMode ? prevTierMap : null,
+    });
     const pub = computed.map(sanitizeOfficialRow);
     const listMap = {};
     const firstMap = {};
@@ -464,17 +790,32 @@ function createTiers({
       at: now(),
       canonical: true,
       formula: FORMULA_VERSION,
+      weights: { team: TEAM_SCORE_WEIGHT, personal: PERSONAL_SCORE_WEIGHT },
       season: mode,
+      events: careerEvents,
       minGames: MIN_KILLRACE_GAMES_FULL,
+      provisionalMaxGames: PROVISIONAL_MAX_GAMES,
+      config: { ...tierConfig, stepLimitPolicy: STEP_LIMIT_POLICY },
+      archiveSeason: archiveMeta,
+      cut1212: cut1212 ? {
+        cutAtUtc: cut1212.cutAtUtc,
+        cutAtKst: cut1212.cutAtKst,
+        timestampsResolved: !!cut1212.timestampsResolved,
+        excludedCount: cut1212.excludedCount || 0,
+        source: cut1212.source || null,
+      } : null,
       list: listMap,
       firstMap,
       pub,
       count: pub.length,
       tieredCount: summary.tieredCount,
       firstParticipationCount: summary.firstParticipationCount,
+      provisionalCount: pub.filter((r) => r.provisional).length,
+      stepCappedCount: pub.filter((r) => r.stepCapped).length,
       tierCounts: summary.tierCounts,
       updatedAt,
       _enrich: enrich,
+      _careerPlayers: careerPlayers,
     };
     seasonTableCache.set(cacheKey, entry);
     return entry;
@@ -590,12 +931,20 @@ function createTiers({
     }
     return {
       formula: t.formula || FORMULA_VERSION,
-      season: t.season || "all",
+      weights: t.weights || { team: TEAM_SCORE_WEIGHT, personal: PERSONAL_SCORE_WEIGHT },
+      season: t.season || DEFAULT_SEASON,
+      events: Array.isArray(t.events) ? t.events : [],
       minGames: t.minGames || MIN_KILLRACE_GAMES_FULL,
+      provisionalMaxGames: t.provisionalMaxGames ?? PROVISIONAL_MAX_GAMES,
+      config: t.config || { ...DEFAULT_TIER_CONFIG, stepLimitPolicy: STEP_LIMIT_POLICY },
+      ...(t.archiveSeason ? { archiveSeason: t.archiveSeason } : {}),
+      ...(t.cut1212 ? { cut1212: t.cut1212 } : {}),
       list: t.pub,
       count: t.pub.length,
       tieredCount: t.tieredCount,
       firstParticipationCount: t.firstParticipationCount,
+      provisionalCount: t.provisionalCount ?? t.pub.filter((r) => r.provisional).length,
+      stepCappedCount: t.stepCappedCount ?? t.pub.filter((r) => r.stepCapped).length,
       tierCounts: t.tierCounts,
       updatedAt: t.updatedAt,
     };
@@ -607,7 +956,7 @@ function createTiers({
       if (rawSeason && !VALID_SEASONS.has(rawSeason)) {
         return res.status(400).json({ error: { code: "bad_season" } });
       }
-      const season = rawSeason || "all";
+      const season = rawSeason || DEFAULT_SEASON;
       const includeRoster = req.query && (req.query.includeRoster === "1" || req.query.includeRoster === "true");
       const ign = req.query && req.query.ign != null ? String(req.query.ign).trim() : null;
       if (ign !== null) {
@@ -628,9 +977,60 @@ function createTiers({
     }
   }
 
-  // 진행자/오너 전용: <10판 선수 경쟁전 캐시 갱신 + ops_state 'killrace:tiers' v3 저장 (+ 선택 동주 시트 동기화)
+  async function getConfig(_req, res) {
+    try {
+      const cfg = await loadTierConfig();
+      return res.json({ ok: true, config: { ...cfg, stepLimitPolicy: STEP_LIMIT_POLICY } });
+    } catch (e) {
+      log.warn("[killrace-tiers] getConfig failed", String((e && e.message) || e).slice(0, 80));
+      return res.status(500).json({ error: { code: "error" } });
+    }
+  }
+
+  async function postConfig(req, res) {
+    if (!requireAdmin(req, res)) return;
+    try {
+      const b = req.body && typeof req.body === "object" ? req.body : {};
+      const out = await saveTierConfig(b);
+      if (!out.ok) return res.status(out.status || 400).json({ error: { code: out.code } });
+      return res.json(out);
+    } catch (e) {
+      log.warn("[killrace-tiers] postConfig failed", String((e && e.message) || e).slice(0, 80));
+      return res.status(500).json({ error: { code: "error" } });
+    }
+  }
+
+  async function getSheetExport(req, res) {
+    try {
+      const rawSeason = req.query && req.query.season != null ? String(req.query.season).trim().toLowerCase() : "";
+      if (rawSeason && !VALID_SEASONS.has(rawSeason)) {
+        return res.status(400).json({ error: { code: "bad_season" } });
+      }
+      const season = rawSeason || DEFAULT_SEASON;
+      const includeRoster = req.query && (req.query.includeRoster === "1" || req.query.includeRoster === "true");
+      const format = req.query && req.query.format ? String(req.query.format).trim().toLowerCase() : "json";
+      const t = await readTable({ season, includeRoster });
+      const exported = buildGmiTierTsv(t.pub, { updatedAt: t.updatedAt });
+      if (format === "tsv") {
+        if (typeof res.setHeader === "function") res.setHeader("Content-Type", "text/tab-separated-values; charset=utf-8");
+        return typeof res.send === "function" ? res.send(exported.tsv) : res.json(exported);
+      }
+      return res.json({
+        ok: true,
+        formula: t.formula || FORMULA_VERSION,
+        season: t.season || season,
+        updatedAt: t.updatedAt,
+        ...exported,
+      });
+    } catch (e) {
+      log.warn("[killrace-tiers] sheet-export failed", String((e && e.message) || e).slice(0, 80));
+      return res.status(500).json({ error: { code: "error" } });
+    }
+  }
+
+  // 진행자/오너 전용: <10판 선수 경쟁전 캐시 갱신 + ops_state 'killrace:tiers' v3 저장 (+ 시즌 지표 적재 · 선택 시트 동기화)
   async function refreshTable({
-    season = "all",
+    season = DEFAULT_SEASON,
     includeRoster = false,
     refreshRanked = true,
     forceRanked = false,
@@ -642,7 +1042,7 @@ function createTiers({
     if (!hasLiveEngine) {
       return { ok: false, error: "live_engine_not_configured" };
     }
-    const mode = VALID_SEASONS.has(season) ? season : "all";
+    const mode = VALID_SEASONS.has(season) ? season : DEFAULT_SEASON;
     let t = await buildCanonicalTable({ season: mode, includeRoster, bypassCache: true });
 
     let rankedRefreshed = 0;
@@ -726,6 +1126,21 @@ function createTiers({
     }
     clearCaches();
 
+    let seasonMetricsResult = null;
+    if (typeof onTiersRefreshed === "function") {
+      try {
+        seasonMetricsResult = await onTiersRefreshed({
+          season: mode,
+          rows: t.pub,
+          careerPlayers: t._careerPlayers || [],
+          events: t.events || [],
+          updatedAt: stored.updatedAt,
+        });
+      } catch (e) {
+        log.warn("[killrace-tiers] seasonMetrics hook failed", String((e && e.message) || e).slice(0, 80));
+      }
+    }
+
     let sheetResult = null;
     if (syncSheet) {
       sheetResult = await syncGmiTierSheet({
@@ -743,6 +1158,7 @@ function createTiers({
       rankedSkipped,
       rankedFailed,
       rateLimited,
+      ...(seasonMetricsResult ? { seasonMetrics: seasonMetricsResult } : {}),
       ...(sheetResult ? { sheet: sheetResult } : {}),
       table: formatTableResponse(t),
     };
@@ -750,7 +1166,7 @@ function createTiers({
 
   async function syncGmiTierSheet({
     rows = null,
-    season = "all",
+    season = DEFAULT_SEASON,
     includeRoster = false,
     updatedAt = null,
     spreadsheetId = null,
@@ -793,7 +1209,7 @@ function createTiers({
     if (!requireAdmin(req, res)) return;
     try {
       const b = req.body && typeof req.body === "object" ? req.body : {};
-      const season = b.season != null ? String(b.season).trim().toLowerCase() : "all";
+      const season = b.season != null ? String(b.season).trim().toLowerCase() : DEFAULT_SEASON;
       if (!VALID_SEASONS.has(season)) return res.status(400).json({ error: { code: "bad_season" } });
       const out = await refreshTable({
         season,
@@ -816,7 +1232,7 @@ function createTiers({
     if (!requireAdmin(req, res)) return;
     try {
       const b = req.body && typeof req.body === "object" ? req.body : {};
-      const season = b.season != null ? String(b.season).trim().toLowerCase() : "all";
+      const season = b.season != null ? String(b.season).trim().toLowerCase() : DEFAULT_SEASON;
       if (!VALID_SEASONS.has(season)) return res.status(400).json({ error: { code: "bad_season" } });
       const out = await syncGmiTierSheet({
         season,
@@ -834,6 +1250,9 @@ function createTiers({
   function mount(app) {
     app.get("/api/killrace/tiers", get);
     app.get("/api/killrace/tiers/official", get);
+    app.get("/api/killrace/tiers/config", getConfig);
+    app.post("/api/killrace/tiers/config", postConfig);
+    app.get("/api/killrace/tiers/sheet-export", getSheetExport);
     app.post("/api/killrace/tiers/refresh", postRefresh);
     app.post("/api/killrace/tiers/sync-sheet", postSyncSheet);
   }
@@ -841,8 +1260,13 @@ function createTiers({
   return {
     mount,
     get,
+    getConfig,
+    postConfig,
+    getSheetExport,
     postRefresh,
     postSyncSheet,
+    loadTierConfig,
+    saveTierConfig,
     lookupIgn,
     lookupAccount,
     getTierMap,
@@ -860,7 +1284,10 @@ module.exports = {
   toStoredTierState,
   sanitizeOfficialRow,
   TIERS_STATE_KEY,
+  TIER_CONFIG_KEY,
   RANKED_CACHE_KEY,
   FORMULA_VERSION,
+  DEFAULT_SEASON,
+  DONGJU_BASELINE_TIERS,
   _test: { CACHE_MS, RANKED_CACHE_TTL_MS, MAX_IGN, VALID_SEASONS },
 };
