@@ -672,3 +672,242 @@ test("Admin-Only 시트 관리: fail-closed 401/403 · 시트ID 락 403 · /insp
   assert.equal(mock.sheetTabs[0].title, "킬내기 v5");
   assert.equal(mock.sheetTabs.length, 8); // 기존 7개 탭 + 새 킬내기 v5 = 8개
 });
+
+// ═══════════════ 7. PR #802 리뷰 BLOCK 1·2·3 + 경합/캐시/수식/범위 보강 회귀 테스트 ═══════════════
+
+test("PR #802 리뷰 BLOCK 1·2·3 + 비블로킹 보강 5건 회귀 검증", async () => {
+  // [BLOCK 1] scoreGame & computeV5ConfirmedGame: null/""/undefined/NaN 미입력 오감점 차단 + 경계값(1K/50D, 0K/99D, 0K/100D)
+  const gMissing = kr._test.scoreGame({
+    zeroContribOnly: true,
+    penBySlot: { 1: 5, 2: 4, 3: 3, 4: 2 },
+    deadSlots: [1, 2, 3, 4],
+    place: 2,
+    members: [
+      { slot: 1, kills: null, damage: "" },
+      { slot: 2, kills: undefined, damage: 0 },
+      { slot: 3, kills: NaN, damage: 50 },
+      { slot: 4, kills: 0, damage: NaN },
+    ],
+  });
+  assert.equal(gMissing.penalty, 0, "미입력(null/\"\"/undefined/NaN)은 절대 감점되면 안 됨");
+
+  const gBounds = kr._test.scoreGame({
+    zeroContribOnly: true,
+    penBySlot: { 1: 5, 2: 4, 3: 3, 4: 2 },
+    deadSlots: [1, 2, 3, 4],
+    place: 2,
+    members: [
+      { slot: 1, kills: 1, damage: 50 },   // 1킬+50딜 → 감점 0
+      { slot: 2, kills: 0, damage: 99 },   // 0킬+99딜 → -4
+      { slot: 3, kills: 0, damage: 100 },  // 0킬+100딜 → 감점 0
+      { slot: 4, kills: "", damage: "" },  // 미입력 → 감점 0
+    ],
+  });
+  assert.equal(gBounds.penalty, 4);
+
+  const v5Missing = v5Mod.computeV5ConfirmedGame({
+    teamName: "1팀",
+    seq: 1,
+    place: 2,
+    members: [
+      { slot: 1, discordName: "A", tier: 1, kills: null, damage: "", dead: true },
+      { slot: 2, discordName: "B", tier: 2, kills: undefined, damage: NaN, dead: true },
+      { slot: 3, discordName: "C", tier: 3, kills: 1, damage: 50, dead: true },
+      { slot: 4, discordName: "D", tier: 4, kills: 0, damage: 100, dead: true },
+    ],
+  });
+  assert.equal(v5Missing.zeroContribPenalty, 0);
+  assert.equal(v5Missing.sheetRow[5], ""); // A 킬 미입력 → 빈칸
+  assert.equal(v5Missing.sheetRow[6], ""); // A 딜 미입력 → 빈칸
+
+  const v5Edge99 = v5Mod.computeV5ConfirmedGame({
+    teamName: "1팀",
+    seq: 2,
+    place: 2,
+    members: [
+      { slot: 1, discordName: "A", tier: 1, kills: 0, damage: 99, dead: true },  // -5
+      { slot: 2, discordName: "B", tier: 2, kills: 0, damage: 100, dead: true }, // 0
+      { slot: 3, discordName: "C", tier: 3, kills: 1, damage: 50, dead: true },  // 0
+      { slot: 4, discordName: "D", tier: 4, kills: null, damage: null, dead: true }, // 0
+    ],
+  });
+  assert.equal(v5Edge99.zeroContribPenalty, 5);
+  assert.equal(v5Edge99.score, 1 + 2 - 5); // 1킬 + floor(249/100)=2 - 5 = -2
+
+  // [BLOCK 2] excludeBots 회차: scoreGame 이 telemetry.players[accountId] 봇 킬/딜을 차감하여 DB 점수 === v5 시트 점수 일치!
+  const gBotZero = kr._test.scoreGame({
+    zeroContribOnly: true,
+    penBySlot: { 1: 5, 2: 4 },
+    deadSlots: [1, 2],
+    place: 2,
+    botAdj: { kills: 1, damage: 120 },
+    telemetry: {
+      players: {
+        "account.p1": { botKills: 1, botDmg: 120 }, // 봇 1킬 120딜만 기록 → 인간 0킬 0딜 사망 → -5!
+        "account.p2": { botKills: 0, botDmg: 0 },   // 인간 2킬 250딜 → 감점 0
+      },
+    },
+    members: [
+      { slot: 1, accountId: "account.p1", kills: 1, damage: 120 },
+      { slot: 2, accountId: "account.p2", kills: 2, damage: 250 },
+    ],
+  });
+  assert.equal(gBotZero.kills, 2);
+  assert.equal(gBotZero.damage, 250);
+  assert.equal(gBotZero.penalty, 5, "excludeBots 시 봇 킬/딜 차감 후 인간 0킬 0딜이면 티어 감점 -5 적용");
+  assert.equal(gBotZero.score, 2 + 2 - 5);
+
+  const v5BotZero = v5Mod.computeV5ConfirmedGame({
+    teamName: "1팀",
+    seq: 1,
+    place: 2,
+    members: [
+      { slot: 1, discordName: "P1", tier: 1, kills: 1, damage: 120, botKills: 1, botDmg: 120, dead: true },
+      { slot: 2, discordName: "P2", tier: 2, kills: 2, damage: 250, botKills: 0, botDmg: 0, dead: true },
+    ],
+  });
+  assert.equal(v5BotZero.zeroContribPenalty, gBotZero.penalty);
+  assert.equal(v5BotZero.score, gBotZero.score);
+
+  // [BLOCK 3] syncAggregatedMatchesToV5: botPending === true 이면 🟢 확정 덮어쓰기 및 syncedKeys 잠금 보류 → 텔레메트리 완료 후 정상 동기화
+  const ev = { id: 30, name: "30회", start: Date.parse("2026-12-13T20:00:00+09:00"), end: Date.parse("2026-12-13T22:00:00+09:00") };
+  const v5Range = `'킬내기 v5'!A1:W${v5Mod.V5_LEDGER_START_ROW + v5Mod.V5_MAX_LEDGER_ROWS}`;
+  const mock3 = makeMockSheetsSync({ [v5Range]: v5Mod.buildV5SheetInitialValues({ eventId: 30, ledgerRows: 10 }) });
+  const api3 = v5Mod.createV5SheetApi({
+    sheetsSync: mock3.adapter,
+    isAdmin: () => true,
+    now: () => Date.parse("2026-12-13T20:30:00+09:00"),
+    log: { warn() {}, log() {} },
+  });
+  const syncedKeys = new Set();
+  const tierMap = { gmi_ace: { discordName: "에이스", tier: 1 } };
+
+  // Tick 1: botPending: true → 🟢 확정 기입 0건, syncedKeys 미등록!
+  const tick1 = await v5Mod.syncAggregatedMatchesToV5({
+    ev,
+    cfg: { excludeBots: true },
+    agg: {
+      teams: [{
+        team: { name: "1팀" },
+        games: [{
+          seq: 1, matchId: "m-pending-1", createdAtMs: Date.parse("2026-12-13T20:10:00+09:00"),
+          place: 2, deadSlots: [1], botPending: true, telemetry: null,
+          members: [{ slot: 1, accountId: "account.ace", ign: "GmI_Ace", kills: 3, damage: 320 }],
+        }],
+      }],
+    },
+    v5Sheet: api3,
+    tierMap,
+    syncedKeys,
+  });
+  assert.equal(tick1.synced, 0);
+  assert.equal(tick1.skippedPending, 1);
+  assert.equal(syncedKeys.size, 0, "botPending 판은 syncedKeys에 잠그면 안 됨");
+
+  // Tick 2: 텔레메트리 확보(botPending: false, 봇 2킬 210딜) → 순수 인간 1킬 110딜로 🟢 확정 기입 & 잠금!
+  const tick2 = await v5Mod.syncAggregatedMatchesToV5({
+    ev,
+    cfg: { excludeBots: true },
+    agg: {
+      teams: [{
+        team: { name: "1팀" },
+        games: [{
+          seq: 1, matchId: "m-pending-1", createdAtMs: Date.parse("2026-12-13T20:10:00+09:00"),
+          place: 2, deadSlots: [1], botPending: false,
+          telemetry: { players: { "account.ace": { botKills: 2, botDmg: 210 } } },
+          members: [{ slot: 1, accountId: "account.ace", ign: "GmI_Ace", kills: 3, damage: 320 }],
+        }],
+      }],
+    },
+    v5Sheet: api3,
+    tierMap,
+    syncedKeys,
+  });
+  assert.equal(tick2.synced, 1);
+  assert.equal(tick2.skippedPending, 0);
+  assert.equal(syncedKeys.size, 1);
+  const writtenRow = mock3.store.get("'킬내기 v5'!A15:W15")[0];
+  assert.equal(writtenRow[2], "🟢 확정");
+  assert.equal(writtenRow[5], 1);   // 3 - 2 bot = 1 인간 킬
+  assert.equal(writtenRow[6], 110); // 320 - 210 bot = 110 인간 딜
+  assert.match(writtenRow[19], /봇 2킬 · 210딜 제외/);
+
+  // Tick 3: 이미 확정된 판은 중복 기입 건너뜀
+  const tick3 = await v5Mod.syncAggregatedMatchesToV5({
+    ev, cfg: { excludeBots: true },
+    agg: { teams: [{ team: { name: "1팀" }, games: [{ seq: 1, matchId: "m-pending-1", botPending: false, members: [] }] }] },
+    v5Sheet: api3, tierMap, syncedKeys,
+  });
+  assert.equal(tick3.synced, 0);
+  assert.equal(tick3.skippedAlready, 1);
+
+  // [보강 1] 동시 syncMatchToV5Sheet 호출 직렬화 → 서로 다른 행(15, 16)에 안전 기입 (경합 0)
+  const baseGrid = v5Mod.buildV5SheetInitialValues({ eventId: 31, ledgerRows: 10 });
+  const liveGrid = JSON.parse(JSON.stringify(baseGrid));
+  const raceMockAdapter = {
+    configured: true,
+    spreadsheetId: sheetsMod.DONGJU_SPREADSHEET_ID,
+    batchGetValues: async () => {
+      await new Promise((r) => setTimeout(r, 15));
+      return { valueRanges: [{ values: JSON.parse(JSON.stringify(liveGrid)) }] };
+    },
+    batchUpdateValues: async (_id, data) => {
+      for (const d of data) {
+        const m = /!A(\d+):W\d+$/.exec(d.range);
+        if (m) liveGrid[Number(m[1]) - 1] = d.values[0];
+      }
+      return { totalUpdatedCells: 23, totalUpdatedRows: 1 };
+    },
+  };
+  const raceApi = v5Mod.createV5SheetApi({ sheetsSync: raceMockAdapter, isAdmin: () => true, log: { warn() {}, log() {} } });
+  const [s1, s2] = await Promise.all([
+    raceApi.syncMatchToV5Sheet({ teamName: "1팀", seq: 1, matchId: "m-race-1", members: [{ slot: 1, discordName: "A", kills: 2, damage: 200 }] }),
+    raceApi.syncMatchToV5Sheet({ teamName: "2팀", seq: 1, matchId: "m-race-2", members: [{ slot: 1, discordName: "B", kills: 3, damage: 300 }] }),
+  ]);
+  assert.equal(s1.targetRow, 15);
+  assert.equal(s2.targetRow, 16);
+
+  // [보강 2] getV5Sheet 세대 번호(cacheGen): 쓰기(clearV5Cache) 전 시작된 구 읽기가 캐시를 오염시키지 않음
+  let releaseOldRead;
+  let readSeq = 0;
+  const genAdapter = {
+    configured: true,
+    spreadsheetId: sheetsMod.DONGJU_SPREADSHEET_ID,
+    batchGetValues: async () => {
+      const idx = ++readSeq;
+      if (idx === 1) await new Promise((r) => { releaseOldRead = r; });
+      const g = v5Mod.buildV5SheetInitialValues({ eventId: idx, unregisteredMembers: [idx === 1 ? "구스냅샷" : "신스냅샷"], ledgerRows: 5 });
+      return { valueRanges: [{ values: g }] };
+    },
+  };
+  const genApi = v5Mod.createV5SheetApi({ sheetsSync: genAdapter, isAdmin: () => false, cacheTtlMs: 15_000, log: { warn() {}, log() {} } });
+  const rOld = makeRes();
+  const pOld = genApi.getV5Sheet({ query: {} }, rOld);
+  await new Promise((r) => setTimeout(r, 5));
+  genApi.clearV5Cache(); // 읽기 진행 중 쓰기 발생!
+  releaseOldRead();
+  await pOld;
+  assert.deepEqual(rOld.body.unregisteredMembers, ["구스냅샷"]);
+  const rNew = makeRes();
+  await genApi.getV5Sheet({ query: {} }, rNew);
+  assert.equal(rNew.body.cached, false, "구 읽기는 캐시에 저장되지 않았으므로 새 읽기를 수행해야 함");
+  assert.deepEqual(rNew.body.unregisteredMembers, ["신스냅샷"]);
+
+  // [보강 3] buildZeroContribPenaltyFormula: GMI티어표 D열 "" 반환에도 ISNUMBER 가드로 폴백 2 안전 반환
+  assert.match(v5Mod.buildZeroContribPenaltyFormula(15), /IFERROR\(IF\(ISNUMBER\(VLOOKUP\([^)]+\)\),ABS\(VLOOKUP\([^)]+\)\),2\),2\)/);
+
+  // [보강 4] validateSyncWriteRanges: 2글자 열(A4:AA100) · 단일셀(D4) · 전체열(D:E) · 헤더행(1:3) 모두 차단
+  for (const sneaky of ["'GMI티어표'!A4:AA100", "'GMI티어표'!D4", "'GMI티어표'!E12", "'GMI티어표'!D:E", "'GMI티어표'!1:3"]) {
+    assert.throws(() => sheetsMod.validateSyncWriteRanges([{ range: sneaky, values: [["x"]] }]), /protected_/);
+  }
+  assert.doesNotThrow(() => sheetsMod.validateSyncWriteRanges([{ range: "'GMI티어표'!F3:AA120", values: [] }]));
+
+  // [보강 5] postSetupV5 legacyPatches 입력 검증 (잘못된 범위 400 bad_legacy_patches)
+  const rBadPatch = makeRes();
+  await api3.postSetupV5({
+    headers: { "x-admin-key": "ok" },
+    body: { dryRun: true, legacyPatches: [{ range: "NO_BANG_RANGE", values: [["x"]] }] },
+  }, rBadPatch);
+  assert.equal(rBadPatch.code, 400);
+  assert.equal(rBadPatch.body.error.code, "bad_legacy_patches");
+});

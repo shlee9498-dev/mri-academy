@@ -7147,49 +7147,14 @@ async function gmiGuildMember(discordId) {
     onAfterRun: async ({ ev, cfg, agg }) => {
       if (!killV5Sheet || !killSheetsSync || !killSheetsSync.enabled || !agg || !Array.isArray(agg.teams)) return;
       const tierMap = killTiersRef ? await killTiersRef.getTierMap().catch(() => ({})) : {};
-      const labelOf = (n) => (cfg && cfg.teamLabels && cfg.teamLabels[n]) || n;
-      for (const t of agg.teams) {
-        const teamName = labelOf(t.team && t.team.name);
-        for (const g of Array.isArray(t.games) ? t.games : []) {
-          if (!g || !g.matchId) continue;
-          const syncKey = `${ev.id}|${teamName}|${g.matchId}`;
-          if (v5SyncedMatches.has(syncKey)) continue;
-          const deadSet = new Set(Array.isArray(g.deadSlots) ? g.deadSlots : []);
-          const telPlayers = (g.telemetry && g.telemetry.players) || {};
-          const members = (Array.isArray(g.members) ? g.members : []).map((m) => {
-            const hit = tierMap[String(m.ign || "").toLowerCase()] || null;
-            const tp = telPlayers[m.accountId] || null;
-            return {
-              slot: m.slot,
-              ign: m.ign,
-              discordName: (hit && (hit.discordName || hit.nick)) || m.ign,
-              tier: hit && hit.tier != null ? hit.tier : null,
-              kills: Number(m.kills) || 0,
-              damage: Number(m.damage) || 0,
-              botKills: tp ? Number(tp.botKills) || 0 : 0,
-              botDmg: tp ? Number(tp.botDmg) || 0 : 0,
-              dead: deadSet.has(m.slot),
-            };
-          });
-          const resSync = await killV5Sheet.syncMatchToV5Sheet({
-            ev,
-            cfg,
-            teamName,
-            seq: g.seq,
-            matchId: g.matchId,
-            startedAtMs: g.createdAtMs,
-            endedAtMs: g.teamEndMs || g.endMs || null,
-            place: g.place,
-            leave: !!g.leave,
-            reviveOut: !!g.reviveOut,
-            members,
-          });
-          if (resSync && resSync.ok && !resSync.dryRun) {
-            if (v5SyncedMatches.size > 2000) v5SyncedMatches.clear();
-            v5SyncedMatches.add(syncKey);
-          }
-        }
-      }
+      await killraceV5Sheet.syncAggregatedMatchesToV5({
+        ev,
+        cfg,
+        agg,
+        v5Sheet: killV5Sheet,
+        tierMap,
+        syncedKeys: v5SyncedMatches,
+      });
     },
     notifyDiscord: krNotifyDiscord,
     opsGet: krOpsGet,

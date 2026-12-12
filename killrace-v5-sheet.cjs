@@ -186,8 +186,10 @@ function statusCodeOfLabel(raw) {
 //   - 100딜 경계: 99딜 감점 / 100딜 감점 0 (딜<100 엄수)
 //   - 1킬+50딜 또는 0킬+100딜: 감점 0
 function buildZeroContribPenaltyFormula(r) {
-  const slotTerm = (nickCol, killCol, dmgCol) =>
-    `IF(AND(${nickCol}${r}<>"",ISNUMBER(${killCol}${r}),ISNUMBER(${dmgCol}${r}),${killCol}${r}=0,${dmgCol}${r}<100),ABS(IFERROR(VLOOKUP(${nickCol}${r},'GMI티어표'!$A$4:$D$500,4,FALSE),${TIER_DEATH_PENALTY_NONE})),0)`;
+  const slotTerm = (nickCol, killCol, dmgCol) => {
+    const vlk = `VLOOKUP(${nickCol}${r},'GMI티어표'!$A$4:$D$500,4,FALSE)`;
+    return `IF(AND(${nickCol}${r}<>"",ISNUMBER(${killCol}${r}),ISNUMBER(${dmgCol}${r}),${killCol}${r}=0,${dmgCol}${r}<100),IFERROR(IF(ISNUMBER(${vlk}),ABS(${vlk}),${TIER_DEATH_PENALTY_NONE}),${TIER_DEATH_PENALTY_NONE}),0)`;
+  };
   return `=IF(AND(E${r}="",H${r}="",K${r}="",N${r}=""),"",-(${slotTerm("E", "F", "G")}+${slotTerm("H", "I", "J")}+${slotTerm("K", "L", "M")}+${slotTerm("N", "O", "P")}))`;
 }
 
@@ -618,22 +620,26 @@ function computeV5ConfirmedGame({
     const slot = Number.isInteger(Number(m && m.slot)) ? Number(m.slot) : idx + 1;
     // q_1797162 정본: 선수 이름 디코닉 통일 (디코닉 없으면 IGN 폴백)
     const nick = String((m && (m.discordName || m.nick || m.ign)) || "").trim();
-    const rawKills = Math.max(0, Number(m && m.kills) || 0);
-    const rawDamage = Math.max(0, Number(m && m.damage) || 0);
-    const botKills = Math.max(0, Number(m && (m.botKills ?? m.bot_kills)) || 0);
-    const botDmg = Math.max(0, Number(m && (m.botDmg ?? m.bot_dmg)) || 0);
-    const kills = Math.max(0, rawKills - botKills);
-    const damage = Math.max(0, Math.round(rawDamage - botDmg));
+    const rawKillsNum = toFiniteNumOrNull(m && m.kills);
+    const rawDamageNum = toFiniteNumOrNull(m && m.damage);
+    const hasValidStats = rawKillsNum !== null && rawDamageNum !== null;
+    const rawKills = rawKillsNum !== null ? Math.max(0, rawKillsNum) : 0;
+    const rawDamage = rawDamageNum !== null ? Math.max(0, rawDamageNum) : 0;
+    const botKills = rawKillsNum !== null ? Math.max(0, toFiniteNumOrNull(m && (m.botKills ?? m.bot_kills)) ?? 0) : 0;
+    const botDmg = rawDamageNum !== null ? Math.max(0, toFiniteNumOrNull(m && (m.botDmg ?? m.bot_dmg)) ?? 0) : 0;
+    const kills = rawKillsNum !== null ? Math.max(0, rawKills - botKills) : null;
+    const damage = rawDamageNum !== null ? Math.max(0, Math.round(rawDamage - botDmg)) : null;
     const dead = m && typeof m.dead === "boolean"
       ? m.dead
       : (m && typeof m.deathType === "string" && m.deathType !== "" ? m.deathType !== "alive" : Number(place) !== 1);
     const tier = m && m.tier != null && m.tier !== "" && Number.isFinite(Number(m.tier)) ? Number(m.tier) : null;
-    const penalty = zeroContribDeathPenaltyOf({ tier, dead, kills, damage });
+    // BLOCK 1 수정: kills/damage 둘 다 유효한 유한 숫자일 때만 기여 0 사망 판정 (미입력 null/""/undefined/NaN 오감점 차단)
+    const penalty = hasValidStats ? zeroContribDeathPenaltyOf({ tier, dead, kills, damage }) : 0;
 
     rawKillsTotal += rawKills;
     rawDamageTotal += rawDamage;
-    humanKillsTotal += kills;
-    humanDamageTotal += damage;
+    if (kills !== null) humanKillsTotal += kills;
+    if (damage !== null) humanDamageTotal += damage;
     botKillsTotal += botKills;
     botDamageTotal += botDmg;
     zeroContribPenalty += penalty;
@@ -706,7 +712,7 @@ function computeV5ConfirmedGame({
 
   const slotCell = (idx) => {
     const m = normalizedMembers[idx];
-    return m ? [sanitizeCell(m.nick), m.kills, m.damage] : ["", "", ""];
+    return m ? [sanitizeCell(m.nick), m.kills !== null ? m.kills : "", m.damage !== null ? m.damage : ""] : ["", "", ""];
   };
   const sheetRow = [
     Number(seq) || "",
@@ -1287,9 +1293,20 @@ function createV5SheetApi({
   ).trim();
 
   let v5Cache = null;
+  let cacheGen = 0;
+  let inFlightRead = null;
+  let syncChain = Promise.resolve();
 
   function clearV5Cache() {
+    cacheGen += 1;
     v5Cache = null;
+    inFlightRead = null;
+  }
+
+  function serializeSync(fn) {
+    const next = syncChain.then(fn, fn);
+    syncChain = next.catch(() => {});
+    return next;
   }
 
   function requireAdmin(req, res) {
@@ -1321,7 +1338,7 @@ function createV5SheetApi({
     return true;
   }
 
-  // 1) 공개 실시간 읽기: GET /api/killrace/v5-sheet (15초 캐시 · CORS 허용)
+  // 1) 공개 실시간 읽기: GET /api/killrace/v5-sheet (15초 캐시 · in-flight 합치기 · 세대 번호로 구 스냅샷 오염 차단 · CORS 허용)
   async function getV5Sheet(req, res) {
     if (typeof res.setHeader === "function") {
       res.setHeader("Access-Control-Allow-Origin", "*");
@@ -1334,11 +1351,28 @@ function createV5SheetApi({
     }
     if (!ensureSheetsReady(res)) return;
     try {
+      const startGen = cacheGen;
+      if (!wantFresh && inFlightRead && inFlightRead.gen === startGen) {
+        const parsed = await inFlightRead.promise;
+        return res.json({ ...parsed, cached: true });
+      }
       const range = sheetRange(V5_TAB_NAME, `A1:W${V5_LEDGER_START_ROW + V5_MAX_LEDGER_ROWS}`);
-      const got = await sheetsSync.batchGetValues(lockedSheetId, [range], { valueRenderOption: "FORMATTED_VALUE" });
-      const vr = got && Array.isArray(got.valueRanges) ? got.valueRanges[0] : null;
-      const parsed = parseV5SheetRows((vr && vr.values) || [], { nowMs: now(), spreadsheetId: lockedSheetId });
-      v5Cache = { at: now(), body: parsed };
+      const readPromise = (async () => {
+        const got = await sheetsSync.batchGetValues(lockedSheetId, [range], { valueRenderOption: "FORMATTED_VALUE" });
+        const vr = got && Array.isArray(got.valueRanges) ? got.valueRanges[0] : null;
+        return parseV5SheetRows((vr && vr.values) || [], { nowMs: now(), spreadsheetId: lockedSheetId });
+      })();
+      if (!wantFresh) inFlightRead = { gen: startGen, promise: readPromise };
+      let parsed;
+      try {
+        parsed = await readPromise;
+      } finally {
+        if (inFlightRead && inFlightRead.promise === readPromise) inFlightRead = null;
+      }
+      // 읽기 도중 쓰기(clearV5Cache)로 세대가 증가했으면 구 스냅샷을 캐시에 저장하지 않는다
+      if (cacheGen === startGen) {
+        v5Cache = { at: now(), body: parsed };
+      }
       return res.json({ ...parsed, cached: false });
     } catch (e) {
       log.warn("[killrace-v5-sheet] read failed", String((e && e.message) || e).slice(0, 80));
@@ -1368,8 +1402,12 @@ function createV5SheetApi({
     return res.json(demo);
   }
 
-  // 3) PUBG API 확정 판 → 킬내기 v5 시트 자동 기입 / 덮어쓰기 (🟡 잠정 → 🟢 확정)
-  async function syncMatchToV5Sheet({
+  // 3) PUBG API 확정 판 → 킬내기 v5 시트 자동 기입 / 덮어쓰기 (🟡 잠정 → 🟢 확정 · 직렬화 큐로 동시 호출 경합 방지)
+  function syncMatchToV5Sheet(opts = {}) {
+    return serializeSync(() => syncMatchToV5SheetOnce(opts));
+  }
+
+  async function syncMatchToV5SheetOnce({
     ev = null,
     cfg = null,
     teamName = "",
@@ -1820,7 +1858,23 @@ function createV5SheetApi({
         updatedAtMs: now(),
         ledgerRows,
       });
-      const legacyPatches = Array.isArray(b.legacyPatches) ? b.legacyPatches : [];
+      const rawLegacyPatches = Array.isArray(b.legacyPatches) ? b.legacyPatches : [];
+      if (rawLegacyPatches.length > MAX_BATCH_UPDATES) {
+        return res.status(400).json({ error: { code: "bad_legacy_patches" } });
+      }
+      const legacyPatches = [];
+      let legacyCells = 0;
+      for (const item of rawLegacyPatches) {
+        const rg = String((item && item.range) || "").trim();
+        if (!rg || !rg.includes("!") || !Array.isArray(item.values) || !item.values.every(Array.isArray)) {
+          return res.status(400).json({ error: { code: "bad_legacy_patches" } });
+        }
+        legacyCells += item.values.reduce((s, r) => s + r.length, 0);
+        if (legacyCells > MAX_BATCH_CELLS) {
+          return res.status(400).json({ error: { code: "too_many_cells" } });
+        }
+        legacyPatches.push({ range: rg, values: item.values });
+      }
       const tabTests = Array.isArray(b.tests) ? b.tests : null;
 
       if (dryRun) {
@@ -1944,6 +1998,80 @@ function createV5SheetApi({
   };
 }
 
+// BLOCK 3 수정: onAfterRun 자동 v5 동기화 헬퍼 (botPending === true 이면 🟢 확정 기입 및 syncedKeys 영구 잠금 보류!)
+async function syncAggregatedMatchesToV5({
+  ev,
+  cfg = null,
+  agg = null,
+  v5Sheet = null,
+  tierMap = {},
+  syncedKeys = null,
+} = {}) {
+  if (!v5Sheet || typeof v5Sheet.syncMatchToV5Sheet !== "function" || !agg || !Array.isArray(agg.teams)) {
+    return { synced: 0, skippedPending: 0, skippedAlready: 0 };
+  }
+  const labelOf = (n) => (cfg && cfg.teamLabels && cfg.teamLabels[n]) || n;
+  let synced = 0;
+  let skippedPending = 0;
+  let skippedAlready = 0;
+  for (const t of agg.teams) {
+    const teamName = labelOf(t && t.team && t.team.name);
+    for (const g of Array.isArray(t && t.games) ? t.games : []) {
+      if (!g || !g.matchId) continue;
+      // 텔레메트리(봇 킬/딜) 미확정 판은 절대 🟢 확정으로 덮어쓰지 않고 syncedKeys에도 잠그지 않는다!
+      if (g.botPending === true) {
+        skippedPending += 1;
+        continue;
+      }
+      const syncKey = `${ev && ev.id}|${teamName}|${g.matchId}`;
+      if (syncedKeys && syncedKeys.has(syncKey)) {
+        skippedAlready += 1;
+        continue;
+      }
+      const deadSet = new Set(Array.isArray(g.deadSlots) ? g.deadSlots : []);
+      const telPlayers = (g.telemetry && g.telemetry.players) || {};
+      const members = (Array.isArray(g.members) ? g.members : []).map((m) => {
+        const hit = (tierMap && tierMap[String(m.ign || "").toLowerCase()]) || null;
+        const tp = telPlayers[m.accountId] || null;
+        const killsVal = toFiniteNumOrNull(m.kills);
+        const damageVal = toFiniteNumOrNull(m.damage);
+        return {
+          slot: m.slot,
+          ign: m.ign,
+          discordName: (hit && (hit.discordName || hit.nick)) || m.ign,
+          tier: hit && hit.tier != null ? hit.tier : null,
+          kills: killsVal,
+          damage: damageVal,
+          botKills: tp ? (toFiniteNumOrNull(tp.botKills) ?? 0) : 0,
+          botDmg: tp ? (toFiniteNumOrNull(tp.botDmg) ?? 0) : 0,
+          dead: deadSet.has(m.slot),
+        };
+      });
+      const resSync = await v5Sheet.syncMatchToV5Sheet({
+        ev,
+        cfg,
+        teamName,
+        seq: g.seq,
+        matchId: g.matchId,
+        startedAtMs: g.createdAtMs,
+        endedAtMs: g.teamEndMs || g.endMs || null,
+        place: g.place,
+        leave: !!g.leave,
+        reviveOut: !!g.reviveOut,
+        members,
+      });
+      if (resSync && resSync.ok && !resSync.dryRun) {
+        if (syncedKeys) {
+          if (syncedKeys.size > 2000) syncedKeys.clear();
+          syncedKeys.add(syncKey);
+        }
+        synced += 1;
+      }
+    }
+  }
+  return { synced, skippedPending, skippedAlready };
+}
+
 module.exports = {
   V5_TAB_NAME,
   V5_CACHE_TTL_MS,
@@ -1976,5 +2104,6 @@ module.exports = {
   buildV5DemoRound9,
   normalizeRangeMatrix,
   compareSnapshots,
+  syncAggregatedMatchesToV5,
   createV5SheetApi,
 };

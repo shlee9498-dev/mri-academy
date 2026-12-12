@@ -51,6 +51,45 @@ const BLEND_MODE_KO = Object.freeze({
   first_participation: FIRST_PARTICIPATION_LABEL,
 });
 
+function colLettersToNum(letters) {
+  let n = 0;
+  for (const ch of String(letters || "").toUpperCase()) {
+    const code = ch.charCodeAt(0);
+    if (code < 65 || code > 90) return null;
+    n = n * 26 + (code - 64);
+  }
+  return n > 0 ? n : null;
+}
+
+// A1 셀 범위 파서 — 직사각형(A4:AA100), 단일셀(D4), 전체열(D:E), 행범위(1:3) 모두 숫자로 정규화
+function parseA1Bounds(cellRef) {
+  const s = String(cellRef || "").trim().replace(/\$/g, "").toUpperCase();
+  if (!s) return null;
+  const parts = s.split(":");
+  if (parts.length > 2) return null;
+  const parseEnd = (tok) => {
+    const m = /^([A-Z]*)(\d*)$/.exec(tok);
+    if (!m || (!m[1] && !m[2])) return null;
+    return {
+      col: m[1] ? colLettersToNum(m[1]) : null,
+      row: m[2] ? Number(m[2]) : null,
+    };
+  };
+  const p1 = parseEnd(parts[0]);
+  const p2 = parts.length === 2 ? parseEnd(parts[1]) : p1;
+  if (!p1 || !p2) return null;
+  const c1 = p1.col ?? 1;
+  const c2 = p2.col ?? (p1.col != null ? p1.col : Infinity);
+  const r1 = p1.row ?? 1;
+  const r2 = p2.row ?? (p1.row != null ? p1.row : Infinity);
+  return {
+    c1: Math.min(c1, c2),
+    c2: Math.max(c1, c2),
+    r1: Math.min(r1, r2),
+    r2: Math.max(r1, r2),
+  };
+}
+
 // 자동 sync() 쓰기 범위 안전 검증 — 동주 시트 룰북·매치탭·GMI티어표 D/E 기존수식·헤더 보호
 function validateSyncWriteRanges(data, { gmiHeaderRow = GMI_TIER_DEFAULT_HEADER_ROW } = {}) {
   for (const item of Array.isArray(data) ? data : []) {
@@ -64,21 +103,19 @@ function validateSyncWriteRanges(data, { gmiHeaderRow = GMI_TIER_DEFAULT_HEADER_
       }
     }
     if (rawTab === TABS.GMI_TIER_TABLE) {
-      const m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/i.exec(cellRef);
-      if (m) {
-        const c1 = m[1].toUpperCase();
-        const r1 = Number(m[2]);
-        const c2 = m[3].toUpperCase();
-        // A~E 열의 헤더(1..gmiHeaderRow) 또는 D/E 열 직접 덮어쓰기 차단
-        if ((c1 === "D" || c1 === "E" || c2 === "D" || c2 === "E" || (c1 <= "C" && c2 >= "D")) && r1 <= Math.max(gmiHeaderRow, 1)) {
-          throw Object.assign(new Error(`protected_gmi_tier_range_blocked:${range}`), { code: "protected_gmi_tier_range_blocked", range });
-        }
-        if (c1 === "D" || c1 === "E" || c2 === "D" || c2 === "E" || (c1 <= "C" && c2 >= "D")) {
-          throw Object.assign(new Error(`protected_gmi_formula_cols_blocked:${range}`), { code: "protected_gmi_formula_cols_blocked", range });
-        }
-        if ((c1 === "A" || c1 === "B" || c1 === "C") && r1 <= gmiHeaderRow) {
-          throw Object.assign(new Error(`protected_gmi_header_blocked:${range}`), { code: "protected_gmi_header_blocked", range });
-        }
+      const b = parseA1Bounds(cellRef);
+      if (!b) {
+        throw Object.assign(new Error(`protected_gmi_tier_range_blocked:${range}`), { code: "protected_gmi_tier_range_blocked", range });
+      }
+      // D(4)~E(5) 열과 조금이라도 겹치면 차단 (A4:AA100, D4, D:E 포함)
+      const overlapsDE = b.c1 <= 5 && b.c2 >= 4;
+      if (overlapsDE) {
+        throw Object.assign(new Error(`protected_gmi_formula_cols_blocked:${range}`), { code: "protected_gmi_formula_cols_blocked", range });
+      }
+      // A(1)~C(3) 열의 헤더(1..gmiHeaderRow) 침범 차단
+      const overlapsACHeader = b.c1 <= 3 && b.r1 <= Math.max(gmiHeaderRow, 1);
+      if (overlapsACHeader) {
+        throw Object.assign(new Error(`protected_gmi_header_blocked:${range}`), { code: "protected_gmi_header_blocked", range });
       }
     }
   }

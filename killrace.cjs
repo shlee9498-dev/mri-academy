@@ -576,17 +576,28 @@ function botAdjOf(tel, members) {
 
 function scoreGame(g) {
   const adj = g.botAdj || null;                          // §1.25 — 회차 설정 excludeBots 일 때만 있다(공식 킬 · 딜에서 봇 몫을 뺀다 · 치킨 · 감점 그대로)
-  const kills = Math.max(0, sum(g.members, (x) => x.kills) - (adj ? adj.kills : 0));
-  const damage = Math.max(0, Math.round((sum(g.members, (x) => x.damage) - (adj ? adj.damage : 0)) * 100) / 100);
+  const kills = Math.max(0, sum(g.members, (x) => Number(x.kills) || 0) - (adj ? adj.kills : 0));
+  const damage = Math.max(0, Math.round((sum(g.members, (x) => Number(x.damage) || 0) - (adj ? adj.damage : 0)) * 100) / 100);
   const penBySlot = g.penBySlot || (Array.isArray(g.slotPenalty) ? arrayToPenBySlot(g.slotPenalty, g.members) : null);
   let effectiveDeadSlots = g.deadSlots || [];
   if (g.zeroContribOnly === true) {
     const bySlot = new Map((g.members || []).map((m) => [Number(m.slot), m]));
+    const telPlayers = (adj && g.telemetry && g.telemetry.players && typeof g.telemetry.players === "object")
+      ? g.telemetry.players
+      : null;
+    const finiteOrNull = (v) => (v !== null && v !== undefined && v !== "" && typeof v !== "boolean" && Number.isFinite(Number(v)) ? Number(v) : null);
     effectiveDeadSlots = effectiveDeadSlots.filter((slot) => {
       const m = bySlot.get(Number(slot));
       if (!m) return false;
-      const mKills = Math.max(0, (Number(m.kills) || 0) - (Number(m.botKills) || 0));
-      const mDmg = Math.max(0, (Number(m.damage) || 0) - (Number(m.botDmg) || 0));
+      const rawKills = finiteOrNull(m.kills);
+      const rawDmg = finiteOrNull(m.damage);
+      // 미입력(null/""/undefined/NaN)은 오감점 차단 (기여 0 아님)
+      if (rawKills === null || rawDmg === null) return false;
+      const tp = telPlayers && m.accountId ? telPlayers[m.accountId] : null;
+      const botKills = finiteOrNull(m.botKills) ?? finiteOrNull(m.bot_kills) ?? (tp ? (finiteOrNull(tp.botKills) ?? 0) : 0);
+      const botDmg = finiteOrNull(m.botDmg) ?? finiteOrNull(m.bot_dmg) ?? (tp ? (finiteOrNull(tp.botDmg) ?? 0) : 0);
+      const mKills = Math.max(0, rawKills - Math.max(0, botKills));
+      const mDmg = Math.max(0, rawDmg - Math.max(0, botDmg));
       return isZeroContrib(mKills, mDmg);
     });
   }
