@@ -7,13 +7,13 @@ const assert = require("node:assert/strict");
 const gv = require("../games-view.cjs");
 const tl = require("../trainer-lessons.cjs");
 
-test("등록 줄 라벨 — 12/1 전 옛 판 수강권은 「33P 등록」 · 뒤는 「33P 충전」(숫자는 1판 = 1P 그대로)", () => {
-  assert.equal(gv.enrollLabel(33, "2026-11-20"), "33P 등록");
-  assert.equal(gv.enrollLabel(33, "2026-11-30"), "33P 등록");
-  assert.equal(gv.enrollLabel(10, "2026-12-01"), "10P 충전");
-  assert.equal(gv.enrollLabel(10, null), "10P 등록");           // 날짜 없는 옛 행도 깨지지 않는다
+test("등록 줄 라벨 — 날짜와 무관하게 「N회 수강권」(충전·P 표기 제거, 회차 수는 그대로)", () => {
+  assert.equal(gv.enrollLabel(33, "2026-11-20"), "33회 수강권");
+  assert.equal(gv.enrollLabel(33, "2026-11-30"), "33회 수강권");
+  assert.equal(gv.enrollLabel(10, "2026-12-01"), "10회 수강권");
+  assert.equal(gv.enrollLabel(10, null), "10회 수강권");           // 날짜 없는 옛 행도 깨지지 않는다
   const out = gv.ledgerRows({ enrolls: [{ id: 1, games_total: 33, started_on: "2026-11-02", trainer_id: 5, status: "active" }] });
-  assert.equal(out.rows[0].label, "33P 등록");
+  assert.equal(out.rows[0].label, "33회 수강권");
   assert.equal(out.remaining, 33);
 });
 

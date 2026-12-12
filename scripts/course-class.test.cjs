@@ -915,15 +915,15 @@ test("바꾸기 · 취소 라우트 — 본문 검사 · 함수 인자 · 기록
   assert.deepEqual(c1, { status: 200, json: { cancelled: true, gamesRestored: 10, late: null, lateCharged: 0, remainingAfter: null } });
   assert.deepEqual(argsOf("trainer_cancel_booking")[0], { p_trainer_id: 2, p_booking_id: 50, p_late: null });
   assert.deepEqual(dms.map((d) => d.to), ["s10"]);                     // 담당 = 진행 · 3시간 밖 → 원장 DM 없음
-  assert.equal(dms[0].text, "수업이 취소됐어요 — 10/20(화) 21:00\n잡아 둔 P는 돌아왔어요\n궁금한 건 담당 트레이너에게 물어보세요");
+  assert.equal(dms[0].text, "수업이 취소됐어요 — 10/20(화) 21:00\n예약으로 잡아 둔 수업 회차는 돌아왔어요\n궁금한 건 담당 트레이너에게 물어보세요");
   assert.equal(auditRows().at(-1).action, "booking.trainer_cancel");
   // 3시간 안 · 수강생 사정 → 3판 문구 · 원장 DM(#번호)
   dms = [];
   const c2 = await call(2, `/bookings/${B(50)}/cancel`, "POST", { late: "student" });
   assert.equal(c2.json.lateCharged, 3);
   assert.equal(c2.json.remainingAfter, 17);
-  assert.match(dms.find((d) => d.to === "s10").text, /시작 3시간 안 취소라 약관대로 3P가 빠졌어요/);
-  assert.equal(dms.find((d) => d.to === "owner-dm").text, "[트레이너봇] 3시간 안 취소 — 트레이너A · #10 · 10/20(화) 21:00 취소 · 수강생 사정(늦은 취소 3P)");
+  assert.match(dms.find((d) => d.to === "s10").text, /시작 3시간 안 취소라 약관대로 3회가 차감됐어요/);
+  assert.equal(dms.find((d) => d.to === "owner-dm").text, "[트레이너봇] 3시간 안 취소 — 트레이너A · #10 · 10/20(화) 21:00 취소 · 수강생 사정(늦은 취소 3회)");
   assert.equal(auditRows().at(-1).detail.late_request_id, 77);
   // 원장 본인이 한 것은 원장 DM 없음
   dms = [];
@@ -980,7 +980,7 @@ test("그룹 잡기 — 칸 하나 + 두 명 넣기 → 두 수강생 앱 일정
     assert.equal(mine[0].bookedByMe, true);
     assert.equal(mine[0].seatsLeft, 2);                                               // 남은 자리는 다른 수강생이 앱에서
   }
-  assert.ok(dms.some((d) => d.to === "s10" && /P는 수업 후에 차감돼요/.test(d.text)));
+  assert.ok(dms.some((d) => d.to === "s10" && /수강권 회차는 수업 후에 차감돼요/.test(d.text)));
 });
 
 // ════════ [수업 안 함] hold · 지난 예약 휴강(계약 §9.39.2 · §9.31) ════════

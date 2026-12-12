@@ -576,8 +576,8 @@ body:not([data-view="lobby"]) .dock { display: none; }
     </div>
     <div class="wallet" aria-label="이용권">
       <div class="tier live"><span class="kind">무료 체험</span><b>3분<u>무료</u></b><small>계정마다 한 번</small><span class="chip ok">지금 가능</span></div>
-      <div class="tier locked"><span class="kind">기본</span><b>15분<u>1P</u></b><small>포인트 1P</small><span class="chip">준비 중</span></div>
-      <div class="tier locked"><span class="kind">집중</span><b>30분<u>2P</u></b><small>포인트 2P</small><span class="chip">준비 중</span></div>
+      <div class="tier locked"><span class="kind">기본</span><b>15분<u>1회</u></b><small>이용권 1회</small><span class="chip">준비 중</span></div>
+      <div class="tier locked"><span class="kind">집중</span><b>30분<u>2회</u></b><small>이용권 2회</small><span class="chip">준비 중</span></div>
     </div>
     <div class="wallet-note">
       <p class="fine">무료 체험은 계정마다 한 번이에요. 정식 결제는 준비 중이고 15분 5,000원, 30분 10,000원으로 열 예정이에요.</p>
@@ -1077,7 +1077,7 @@ const ERR = {
   free_cap_reached: "오늘 무료 체험 자리가 다 찼어요. 내일 다시 열려요",
   schema_missing: "아직 문을 열기 전이에요. 조금만 기다려 주세요",
   session_superseded: "다른 창에서 이어 받았어요. 이 창은 여기서 멈출게요",
-  points_not_open: "포인트로 시작하기는 준비 중이에요",
+  points_not_open: "이용권으로 시작하기는 준비 중이에요",
   too_many_requests: "요청이 몰렸어요. 잠시 뒤에 다시 해볼까요?",
 };
 const errText = (code) => ERR[code] || "잠깐 문제가 생겼어요. 잠시 뒤에 다시 해볼까요?";

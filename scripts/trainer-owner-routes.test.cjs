@@ -173,8 +173,8 @@ const DAY = 86400_000;
 const kst = (ms) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
 const daysAgo = (n) => kst(Date.now() - n * DAY);
 const hoursFromNow = (n) => new Date(Date.now() + n * 3600_000).toISOString();
-// P 전환일(2026-12-01 · 계약 §9.82.1 · Item #102) — rosterDb()가 daysAgo() 상대 날짜를 쓰므로 날짜 경과에도 깨지지 않게 기대 라벨을 계산한다.
-const expectedEnrollLabel = (size, startedOn) => (startedOn < "2026-12-01" ? `${size}P 등록` : `${size}P 충전`);
+// 토스 비환금성 수강권 통일 — 내역 등록 줄 라벨은 날짜와 무관하게 「N회 수강권」(충전·P 표기 제거)
+const expectedEnrollLabel = (size) => `${size}회 수강권`;
 
 const STAFF = [
   { id: 1, name: "퇴사", role: "trainer", active: false, contact_phone: "000", contact_consent_at: null },

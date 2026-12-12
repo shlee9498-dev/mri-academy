@@ -59,7 +59,7 @@ test("GET /pay-info — 단가 · 수량 한도 · 현금영수증 권함 금액
   assert.equal(r.json.quantityMax, 5);
   assert.deepEqual(r.json.cashReceipt, { recommendFromWon: 100000 });
   assert.equal("card" in r.json, false);                                  // 링크 0개 → card 키 없음
-  assert.deepEqual(r.json.products.find((p) => p.key === "lesson33"), { key: "lesson33", label: "33판 패키지", won: 140000, games: 33, quantityMax: 5 });
+  assert.deepEqual(r.json.products.find((p) => p.key === "lesson33"), { key: "lesson33", label: "레슨 33회 수강권", won: 140000, games: 33, quantityMax: 5 });
   // 99판 — 한 번에 1개까지(오너 결정 2026-10-02) · 단가 420,000 · 99판
   assert.deepEqual(r.json.products.find((p) => p.key === "lesson99"), { key: "lesson99", label: "99판 패키지", won: 420000, games: 99, quantityMax: 1 });
   process.env.GROBLE_LINK_LESSON33 = "https://example.test/p/33";
@@ -83,7 +83,7 @@ test("POST — 수량 3 = 420,000원 · 99판(서버 계산) · 계좌이체 · 
   assert.deepEqual([row.amount, row.games, row.quantity, row.pay_channel, row.deposit_ref, row.cash_receipt_number], [420000, 99, 3, "transfer", null, null]);
   assert.match(row.memo, /입금자 가나다/);
   assert.equal(st.cards.length, 1);
-  assert.match(st.dms[0].text, /33판 패키지 × 3\(99P\) 420,000원/);   // 12/1 P 전환 — 수량 표기는 P(상품 이름은 결제 트랙 PRODUCT_LABELS 그대로)
+  assert.match(st.dms[0].text, /레슨 33회 수강권 × 3\(99회\) 420,000원/);   // 수강권 통일 — 상품명·수량 표기(회)
 });
 
 test("POST — 금액 · 판수를 보내면 400 · 수량 6 은 400 · 대기 중 신청이 있어도 막지 않는다", async () => {
@@ -156,7 +156,7 @@ test("GET /payment-requests — 수량 · 방법 · 현금영수증 뒤 4자리 
   assert.deepEqual([a.unitGames, r.json.requests[1].unitGames], [99, 21]);           // 1개 판수(계약 §9.27) — 앱이 나누지 않는다
   assert.deepEqual(b.cashReceipt, { purpose: "deduction", last4: "1111", issued: true });
   assert.deepEqual([c.method, c.cashReceipt], ["card", null]);
-  assert.deepEqual([d.label, d.quantity, d.games, d.unitGames], ["33판 패키지", 2, 66, 33]);   // 상품에 없는 66판 = 33판 × 2(정수배)
+  assert.deepEqual([d.label, d.quantity, d.games, d.unitGames], ["레슨 33회 수강권", 2, 66, 33]);   // 상품에 없는 66회 = 33회 × 2(정수배)
   assert.equal(/memo|student_name|select=\*/.test(st.lastListQ), false);             // 이름 · 메모는 읽지도 않는다
   const body = JSON.stringify(r.json);
   for (const leak of ["01000001111", "G0001", "memo", "student_name", "amount"]) assert.equal(body.includes(leak), false, leak);

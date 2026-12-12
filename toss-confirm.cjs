@@ -12,10 +12,10 @@
 //   30P · 100P 의 두 번째 금액 = 유튜브 MRI 회원 첫 결제 10% 할인(index.html 가격표 · 1회 한정).
 const PRODUCTS = Object.freeze([
   Object.freeze({ name: "1:1 정밀 레벨 테스트 (단품)", amounts: Object.freeze([20000]) }),
-  Object.freeze({ name: "정규 레슨 10P 바로 시작 (첫날 진단 포함)", amounts: Object.freeze([55000]) }),
-  Object.freeze({ name: "정규 레슨 20P 바로 시작 (첫날 진단 포함)", amounts: Object.freeze([105000]) }),
-  Object.freeze({ name: "정규 레슨 30P 바로 시작 (첫날 진단 포함)", amounts: Object.freeze([150000, 135000]) }),
-  Object.freeze({ name: "정규 레슨 100P 바로 시작 (첫날 진단 포함)", amounts: Object.freeze([480000, 432000]) }),
+  Object.freeze({ name: "레슨 10회 수강권 (첫날 진단 포함)", amounts: Object.freeze([55000]) }),
+  Object.freeze({ name: "레슨 20회 수강권 (첫날 진단 포함)", amounts: Object.freeze([105000]) }),
+  Object.freeze({ name: "레슨 30회 수강권 (첫날 진단 포함)", amounts: Object.freeze([150000, 135000]) }),
+  Object.freeze({ name: "레슨 100회 수강권 (첫날 진단 포함)", amounts: Object.freeze([480000, 432000]) }),
 ]);
 const ALLOWED_AMOUNTS = Object.freeze([...new Set(PRODUCTS.flatMap((p) => p.amounts))]);
 const TEST_LABEL = "[PG 심사 테스트 결제 — 실제 입금 아님]";

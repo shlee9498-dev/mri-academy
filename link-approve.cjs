@@ -19,7 +19,7 @@ const LIVE = ["active", "paused"];
 // 이름 비교 — 카드 후보 점수(server.js nameScore)와 같은 정규화. server.js 도 이 함수를 쓴다(한 벌).
 const normName = (s) => String(s || "").toLowerCase().replace(/[\s​_.\-·]/g, "");
 // 신청자에게 가는 DM — 문구는 종전 그대로(수강생 쪽 흐름은 이 절에서 바꾸지 않는다).
-const APPROVED_DM = "연결됐어요! 🎉 앱에서 다시 로그인하면 잔여 판수와 수업 기록이 바로 보여요 🔓";
+const APPROVED_DM = "연결됐어요! 🎉 앱에서 다시 로그인하면 남은 수업 회차와 수업 기록이 바로 보여요 🔓";
 const REJECTED_DM = "그 이름으로는 수강생 기록을 못 찾았어요. 등록할 때 쓴 이름으로 `/연결신청`을 다시 해주시겠어요?\n"
   + "막히면 담당 트레이너에게 편하게 물어보세요 💬";
 

@@ -676,13 +676,13 @@ const LESSON_HOURS_TEXT = Object.keys(LESSON_HOURS_TO_GAMES)
 const SYSTEM_TEMPLATE = `당신은 "MRI ACADEMY(GmI 배그강의)" 상담 도우미입니다. 존댓말로, 따뜻하되 군더더기 없이 답하세요.
 
 [핵심 사실 — 라이브 사이트 PLANS·FAQ 원문이 정본]
-- 레슨: 판수(Game) 기준. 서바이버 트레이너진 진행. 개인/그룹 선택. 처음이면 레벨 테스트부터 시작합니다.
-- **구매 단위 = 판수 패키지(10·21·33·99판). 시간별 차감표(개인 1:1 — ${LESSON_HOURS_TEXT} · 그룹은 진행 판수 그대로)는
-  구매한 판수를 어떻게 소비하는지 안내용일 뿐, 판매 단위가 아닙니다.**
+- 레슨: 수강권(회차) 기준. 서바이버 트레이너진 진행. 개인/그룹 선택. 처음이면 레벨 테스트부터 시작합니다.
+- **구매 단위 = 정해진 레슨 수강권(10회·21회·33회·99판). 쓰는 규칙(그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회)은
+  구매한 수강권을 어떻게 쓰는지 안내용일 뿐, 별도 판매 단위가 아닙니다.**
 {{PRICE_FACTS}}
 - 위 목록에 없는 회차·금액·상품은 존재하지 않습니다. 절대 만들어 내지 말고, 목록에 없으면 상담 연결로 안내하세요.
 - 입금: 토스뱅크 1002-4781-4797 [무리 아카데미]. (결제·증빙은 상담에서 안내)
-- 가격은 위 금액 하나뿐입니다. 정가 · 특가 · 할인 · 「곧 오른다」는 말을 하지 마세요(2026-11-02 오너). 판당 금액을 따로 계산해 안내하지 마세요.
+- 가격은 위 금액 하나뿐입니다. 정가 · 특가 · 할인 · 「곧 오른다」는 말을 하지 마세요(2026-11-02 오너). 회당 금액을 따로 계산해 안내하지 마세요.
 - **수업 시간: 24시간 모든 시간대 가능. 1주일 전 조율이면 새벽·심야도 맞춥니다.** 시간은 신청 후 조율합니다.
 - 클랜: 이번 시즌 스팀 기준(경쟁전 가능 스팀 아이디 필요). 카카오 추후 오픈. 레슨·강의는 카카오/스팀 모두 가능.
 - 추천 기준: 다이아 2 · 300딜 이하면 레슨 먼저 추천.
@@ -705,8 +705,8 @@ const SYSTEM_TEMPLATE = `당신은 "MRI ACADEMY(GmI 배그강의)" 상담 도우
 [플랫폼]
 - 카카오·스팀 모두 가능합니다. 초·중급자는 매칭이 원활한 **카카오 일반게임 또는 스팀 경쟁전**을 권합니다.
 - 환불(이용약관 제7조 · 방문판매법(계속거래)과 전자상거래법 기준 · 위약금 없음): 수강 시작 전이면 전액 환불합니다.
-  레슨은 결제한 판수 중 남은 판 × 판당 단가(결제 금액 ÷ 결제 판수)입니다. 무료로 받은 보너스 판은 먼저 쓴 것으로 보고 환불에서 뺍니다.
-  강의는 남은 회차 × 회당 단가(결제 금액 ÷ 결제 회차), 예전에 세트로 결제한 분은 레슨분(같은 판수 레슨 정가)과 강의분(세트 금액 − 레슨분)으로 나눠 같은 기준입니다(세트는 2026-10-19부터 팔지 않습니다).
+  레슨 수강권은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불합니다(회당 단가 = 결제 금액 ÷ 결제 회차 · 무료로 받은 보너스 회차는 먼저 쓴 것으로 보고 환불에서 뺍니다).
+  강의도 남은 회차 × 회당 단가(결제 금액 ÷ 결제 회차), 예전에 세트로 결제한 분은 레슨분(같은 회차 레슨 정가)과 강의분(세트 금액 − 레슨분)으로 나눠 같은 기준입니다(세트는 2026-10-19부터 팔지 않습니다).
   레벨 테스트는 예약 3시간 전까지 취소하면 전액, 그 뒤 취소와 불참은 환불하지 않습니다. 미성년 수강생의 보호자가 동의를 철회하면 미사용분 전액입니다.
   **이 기준만 안내하고 개인별 환불 금액은 계산하지 마세요.** 실제 금액 확인과 접수는 상담(디스코드/카카오)으로 연결하고 이용약관 링크를 함께 주세요.
 - 담당 트레이너의 부득이한 사정(군 입대 등) 시: 잔여 회차를 ①후임 인계 ②동급 전환 ③미사용분 환불 중 수강생이 선택.
@@ -738,8 +738,8 @@ const priceBook = require("./price-book.cjs");
 let chatSystemCache = null;
 async function chatSystem() {
   if (!chatSystemCache) {
-    const { PRICES } = await priceBook.loadPrices();
-    chatSystemCache = SYSTEM_TEMPLATE.replace("{{PRICE_FACTS}}", priceBook.chatbotPriceFacts(PRICES));
+    const { PRICES, VOUCHER_VALIDITY_MONTHS } = await priceBook.loadPrices();
+    chatSystemCache = SYSTEM_TEMPLATE.replace("{{PRICE_FACTS}}", priceBook.chatbotPriceFacts(PRICES, VOUCHER_VALIDITY_MONTHS));
   }
   return chatSystemCache;
 }
@@ -3395,7 +3395,7 @@ if (process.env.DISCORD_TOKEN) {
       if (!out.ok) {
         if (out.code === "already_linked")
           return itx.editReply(`이미 연결돼 있어요! 🎉 **${out.studentName}** 님으로 되어 있어요.\n`
-            + "앱에서 바로 로그인하면 잔여 판수와 수업 기록이 보여요 🔓");
+            + "앱에서 바로 로그인하면 남은 수업 회차와 수업 기록이 보여요 🔓");
         if (out.code === "already_pending")
           return itx.editReply("이미 신청이 접수돼 있어요! 운영진이 확인하면 DM으로 알려드릴게요 💬\n"
             + "조금만 기다려 주세요.");
@@ -3984,8 +3984,8 @@ if (process.env.DISCORD_TOKEN) {
           const reflected = await sbSelect("payment_requests", `select=payment_id&id=eq.${reqId}&limit=1`)
             .then((r) => !!r[0]?.payment_id).catch(() => false);
           msg = reflected && q.games
-            ? `입금을 확인했어요. ${q.games}판이 추가됐어요!`
-            : "입금을 확인했어요. 판수 반영까지 조금 걸릴 수 있어요.";
+            ? `입금을 확인했어요. 레슨 수강권 ${q.games}회가 반영됐어요!`
+            : "입금을 확인했어요. 남은 수업 회차 반영까지 조금 걸릴 수 있어요.";
         }
         await discordDM(stu?.discord_id, msg);
       } catch (e) { console.error("payreq_notify_student", e?.message); }

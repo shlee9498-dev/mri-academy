@@ -535,7 +535,7 @@ test("답장 — 오너 · 맡은 트레이너만 · 봇이 이름을 붙여 보
 test("DM 초안 — 등록 · 칸 취소(표에 없는 알림 · 세션 초안)", () => {
   assert.equal(dmEnrolled({ name: "가짜신청", trainer: "트레이너A", appUrl: "https://app.example.test" }),
     "가짜신청님, MRI ACADEMY 수강 등록이 끝났어요 🎉\n"
-    + "신청할 때 쓴 디스코드로 앱에 로그인하면 판수 채우기랑 수업 예약을 바로 할 수 있어요!\n"
+    + "신청할 때 쓴 디스코드로 앱에 로그인하면 수강권 신청과 수업 예약을 바로 할 수 있어요!\n"
     + "https://app.example.test\n"
     + "궁금한 건 트레이너A 트레이너에게 편하게 물어보세요~");
   assert.equal(dmCancelled({ name: "가짜신청", startsAt: "2026-10-09T11:00:00Z", paid: false }),

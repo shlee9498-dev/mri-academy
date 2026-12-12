@@ -43,12 +43,17 @@ test("티어 표기 — server.js tierLabel 과 같은 식(best RP 3,700 이상 
   assert.equal(tierLabel("Crystal", "3", 2100), "Crystal 3");
 });
 
-test("챗봇 가격 — 정본(config/payments.js)에서 만든다 · 옛 금액이 안 남는다", async () => {
-  const { PRICES } = await priceBook.loadPrices();
-  const t = priceBook.chatbotPriceFacts(PRICES);
-  for (const want of ["10판 45,000원", "21판 90,000원", "33판 140,000원", "레벨 테스트: 20,000원 · 60~90분",
+test("챗봇 가격 — 정본(config/payments.js)에서 만든다 · 옛 금액이 안 남는다 · 유효기간 보류 슬롯", async () => {
+  const { PRICES, VOUCHER_VALIDITY_MONTHS } = await priceBook.loadPrices();
+  assert.equal(VOUCHER_VALIDITY_MONTHS, null);
+  const t = priceBook.chatbotPriceFacts(PRICES, VOUCHER_VALIDITY_MONTHS);
+  for (const want of ["레슨 10회 수강권 45,000원", "21회 90,000원", "33회 140,000원",
+    "그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회",
+    "레벨 테스트: 20,000원 · 60~90분",
     "원장 직강 8회: 290,000원(1회 3시간 × 8번 = 총 24시간)", "세트 상품은 없습니다",
-    "99판 420,000원(33판 × 3)", "VIP 룸(https://mriacademy.gg/#vip)", "최소 10판 45,000원"]) assert.ok(t.includes(want), want);
+    "99판 420,000원(33판 × 3)", "VIP 룸(https://mriacademy.gg/#vip)", "최소 레슨 10회 수강권 45,000원"]) assert.ok(t.includes(want), want);
+  assert.equal(t.includes("6개월"), false, "유효기간 null 시 6개월 미노출");
+  assert.ok(priceBook.chatbotPriceFacts(PRICES, 6).includes("구매일부터 6개월"), "유효기간 값 주입 시 구매일부터 N개월 표시");
   // 원장 1:1 · VIP DAY PASS 는 가격 미확정 · 판매 0건(2026-10-02 사이트 개편 · VIP 룸 #481) — 금액을 싣지 않는다
   // 직강 단계 가격 · 세트 가격은 2026-10-19 폐지(docs/direct-price-unify.md §4) — 숫자가 남으면 안 된다
   for (const gone of [/(?<![0-9,])50,000원/, /(?<![0-9,])70,000원/, /(?<![0-9,])150,000원/, /첫 체험/,

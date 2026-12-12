@@ -10,7 +10,7 @@
 let cache = null;
 // config/payments.js 는 ES 모듈이라 동적 import 로 읽는다(한 번만).
 function loadPrices() {
-  if (!cache) cache = import("./config/payments.js").then((m) => ({ PRICES: m.PRICES }))
+  if (!cache) cache = import("./config/payments.js").then((m) => ({ PRICES: m.PRICES, VOUCHER_VALIDITY_MONTHS: m.VOUCHER_VALIDITY_MONTHS ?? null }))
     .catch((e) => { cache = null; throw e; });
   return cache;
 }
@@ -23,16 +23,20 @@ const won = (n) => `${Number(n).toLocaleString("ko-KR")}원`;
 //   99판(lesson99 = 33판 × 3)은 같은 날 정식 상품이 됐다(오너 「정식상품처리해도돼」).
 //   2026-10-19 원장 직강 290,000 하나 · 세트 폐지(오너 결정 · docs/direct-price-unify.md §4).
 //   2026-11-02 「특가」 · 정가 표기 없음 · 이용 기간(레슨 결제일부터 6개월 · 직강 첫 수업일부터 3개월) — 계약 trainer-portal-api §9.42.6 · §9.42.7.
-function chatbotPriceFacts(P) {
+function chatbotPriceFacts(P, validityMonths = null) {
+  const validityTail = Number.isInteger(validityMonths) && validityMonths > 0
+    ? ` 레슨 수강권은 구매일부터 ${validityMonths}개월 동안 이용할 수 있습니다.`
+    : "";
   return [
-    `- 레슨 요금: 10판 ${won(P.lesson10)} / 21판 ${won(P.lesson21)} / 33판 ${won(P.lesson33)} / 99판 ${won(P.lesson99)}(33판 × 3).`,
+    `- 레슨 수강권: 레슨 10회 수강권 ${won(P.lesson10)} / 21회 ${won(P.lesson21)} / 33회 ${won(P.lesson33)} / 99판 ${won(P.lesson99)}(33판 × 3).`,
+    `- 쓰는 규칙: 그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회.`,
     `- 원장 1:1 직강 · VIP DAY PASS: 가격을 공개하지 않습니다. **금액을 말하지 말고**, 홈페이지 VIP 룸(https://mriacademy.gg/#vip)에서 카카오나 디스코드로 문의하면 목표와 쓸 수 있는 시간에 맞춰 구성과 금액을 안내한다고만 답하세요.`,
     `- 원장 직강 8회: ${won(P.direct8)}(1회 3시간 × 8번 = 총 24시간). 초급 · 중급 · 심화 반 모두 같은 가격이고, 초급 반은 레벨 테스트 직후 바로 들어올 수 있습니다. 시간 예약제.`,
-    `- 이용 기간: 레슨 판수는 결제일부터 6개월, 원장 직강 8회는 첫 수업일부터 3개월입니다. 기간이 지난 뒤 처리는 상담에서 안내합니다.`,
-    `- 세트 상품은 없습니다. 직강과 레슨을 같이 하려면 따로 신청합니다(직강 ${won(P.direct8)} + 원하는 레슨 판수). 예전 세트 가격이나 직강 단계별 가격을 말하지 마세요.`,
+    `- 이용 기간: 원장 직강 8회는 첫 수업일부터 3개월입니다.${validityTail} 기간이 지난 뒤 처리는 상담에서 안내합니다.`,
+    `- 세트 상품은 없습니다. 직강과 레슨을 같이 하려면 따로 신청합니다(직강 ${won(P.direct8)} + 원하는 레슨 수강권). 예전 세트 가격이나 직강 단계별 가격을 말하지 마세요.`,
     `- 레벨 테스트: ${won(P.levelTest)} · 60~90분. 처음 오는 분은 레슨 포함 모두 레벨 테스트부터 시작합니다. 트레이너가 다시보기를 미리 보고 지금 실력에 맞는 수업을 같이 정합니다.`,
     `  수업 3시간 전까지 취소하면 전액 환불(3시간 이내 · 노쇼는 환불 없음). 디스코드 DM 간단 문의는 무료입니다.`,
-    `- 가격 문의에는 반드시 **최소 10판 ${won(P.lesson10)}**을 시작점으로 답하세요. "3판부터 가능" 식으로 답하지 마세요.`,
+    `- 가격 문의에는 반드시 **최소 레슨 10회 수강권 ${won(P.lesson10)}**을 시작점으로 답하세요. "3회부터 가능" 식으로 답하지 마세요.`,
   ].join("\n");
 }
 

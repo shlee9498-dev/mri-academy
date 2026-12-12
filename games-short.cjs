@@ -42,7 +42,7 @@ const shortBy = (remaining) => Math.abs(Math.trunc(Number(remaining) || 0));
 
 // 수강생 DM — 오너 지정 문구 + 앱 링크(주소가 정해지기 전이면 링크 줄 없이)
 function studentDmText({ trainerName, remaining, appUrl }) {
-  return `${trainerName || "트레이너"} 판수가 ${shortBy(remaining)}판 모자라요 · 앱에서 입금 신청을 해 주세요`
+  return `${trainerName || "트레이너"} 남은 수업이 ${shortBy(remaining)}회 모자라요 · 앱에서 수강권 입금 신청을 해 주세요`
     + (appUrl ? `\n${appUrl}` : "");
 }
 

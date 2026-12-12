@@ -228,7 +228,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
   <div class="top">
     <div class="kick">Level Test</div>
     <h1>레벨 테스트 신청</h1>
-    <p class="sub">문항은 모두 고르기 위주라 1분이면 끝나요. 레벨 테스트(20,000원 단품) 또는 정규 레슨 바로 시작 중 골라 신청해요</p>
+    <p class="sub">문항은 모두 고르기 위주라 1분이면 끝나요. 레벨 테스트(20,000원 단품) 또는 레슨 수강권 중 골라 신청해요</p>
   </div>
 
   <!-- 유비서 AI 초진 차트 자동 첨부 배지 (?diag=YUBI_xxx 진입 시에만 표시 · 일반 진입 시 숨김) -->
@@ -288,13 +288,13 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
         <span class="lbl">신청 방식<span class="req">*</span></span>
         <div class="radios" role="radiogroup" aria-label="신청 방식">
           <label><input type="radio" name="applyType" value="레벨 테스트" checked>1:1 정밀 레벨 테스트 (20,000원 · 단품)</label>
-          <label><input type="radio" name="applyType" value="레슨 바로 시작 (10P)">레슨 수강권(10P) 바로 시작 (55,000원)</label>
-          <label><input type="radio" name="applyType" value="레슨 바로 시작 (20P)">레슨 수강권(20P) 바로 시작 (105,000원)</label>
-          <label><input type="radio" name="applyType" value="레슨 바로 시작 (30P)">레슨 수강권(30P) 바로 시작 (150,000원)</label>
-          <label><input type="radio" name="applyType" value="레슨 바로 시작 (100P)">레슨 수강권(100P) 바로 시작 (480,000원)</label>
+          <label><input type="radio" name="applyType" value="레슨 10회 수강권">레슨 10회 수강권 (55,000원)</label>
+          <label><input type="radio" name="applyType" value="레슨 20회 수강권">레슨 20회 수강권 (105,000원)</label>
+          <label><input type="radio" name="applyType" value="레슨 30회 수강권">레슨 30회 수강권 (150,000원)</label>
+          <label><input type="radio" name="applyType" value="레슨 100회 수강권">레슨 100회 수강권 (480,000원)</label>
         </div>
-        <div class="hint">트레이너 레슨 수강권(P)은 양도·현금화가 불가한 온라인 1:1·그룹 교육 수강권이며, 정해진 고정 옵션으로만 구매할 수 있어요(임의 금액 입력 불가). 레벨 테스트 없이 바로 시작을 고르면 1회차 첫날 수업에서 진단과 코칭을 함께 진행해요</div>
-        <div class="hint"><b>30P부터 멤버십 첫 결제 할인</b> · 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30P 135,000원 · 100P 432,000원 (10P · 20P 할인 없음) · <a href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a></div>
+        <div class="hint">트레이너 레슨 수강권은 양도·현금화가 불가한 온라인 1:1·그룹 교육 수강권이며, 정해진 상품 버튼으로만 구매할 수 있어요(임의 금액 입력 불가). 쓰는 규칙: 그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회. 레벨 테스트 없이 수강권을 고르면 1회차 첫날 수업에서 진단과 코칭을 함께 진행해요</div>
+        <div class="hint"><b>30회 수강권부터 멤버십 첫 결제 할인</b> · 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30회 135,000원 · 100회 432,000원 (10회 · 20회 할인 없음) · <a href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a></div>
       </div>
     </div>
 
@@ -394,14 +394,14 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <h2>결제 안내</h2>
       <p class="pay-main" id="payMainLine">1:1 정밀 레벨 테스트 <b>20,000원</b></p>
       <p class="member-note" id="formMemberNote" hidden></p>
-      <!-- 결제 수단 · 서비스 제공 기간(이용약관 제6조의2) · 환불(제7조) — 토스 PG 심사 요건(오너 12/4 통화) -->
+      <!-- 결제 수단 · 이용 규칙 · 유효기간(VOUCHER_VALIDITY_MONTHS 상수 · null = 표시 보류) · 환불(제7조) -->
       <p class="pay-sub">신청하면 카드·간편결제(토스페이먼츠) 결제창이 바로 열려요. 계좌이체(무통장 입금)도 고를 수 있어요</p>
-      <p class="pay-sub">서비스 제공 기간 및 유의사항: 레슨 수강권(P)은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권으로, 사용 및 취소/환불 기한은 결제일로부터 6개월(1년 이내)이에요. 레벨 테스트(단품)는 예약한 날 진행해요</p>
+      <p class="pay-sub">서비스 안내 및 유의사항: 레슨 수강권은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이에요. 쓰는 규칙은 그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회예요. <span data-voucher-validity="수강권 유효기간은 구매일부터 {N}개월이에요. " hidden></span>레벨 테스트(단품)는 예약한 날 진행해요</p>
       <p class="pay-sub">레벨 테스트는 60~90분 단품 유료 진단이에요(수강료 차감·진행 후 환불 없음). 예약 3시간 전까지 취소하면 전액 환불이고, 그 뒤 취소와 불참은 환불되지 않아요</p>
       <!-- 7일 환불 — 오너 OK 11/9(「넣기」) · 문장은 계약 §9.61.5 확정본 그대로(#673 · 새로 짓지 않음 · 토스 심사 대상) -->
       <p class="pay-sub">신청 뒤 7일 안에 일정을 맞추지 못하면 20,000원을 전액 환불해요</p>
-      <p class="pay-sub">레벨 테스트 없이 「레슨 바로 시작」을 고르면 별도 테스트비 없이 1회차 첫날 수업에서 진단과 1:1 코칭을 바로 시작해요</p>
-      <p class="pay-sub">레슨 수강권(P) 환불은 남은 P × 1P당 단가로 위약금 없이 원래 결제수단으로만 환불해요(부분 취소 포함). 자세한 기준은 <a href="terms.html" style="color:var(--gold)">이용약관 제6조의2 · 제7조(환불 규정)</a>에 있어요</p>
+      <p class="pay-sub">레벨 테스트 없이 「레슨 수강권」을 고르면 별도 테스트비 없이 1회차 첫날 수업에서 진단과 1:1 코칭을 바로 시작해요</p>
+      <p class="pay-sub">레슨 수강권 환불은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불해요(부분 취소 포함). 자세한 기준은 <a href="terms.html" style="color:var(--gold)">이용약관 제6조의2 · 제7조(환불 규정)</a>에 있어요</p>
       <div class="fld" style="margin-top:14px">
         <label for="fDepositor">입금하실 분 이름<span class="opt">(신청자와 다르면 고쳐 주세요)</span></label>
         <input id="fDepositor" name="depositor" type="text" maxlength="40" placeholder="입금하실 분 성함">
@@ -469,7 +469,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <div id="agreement" style="margin-top:10px"></div>
     <button class="submit" id="payBtn" type="button" disabled style="margin-top:14px">결제하기</button>
     <div class="msg" id="payMsg"></div>
-    <p class="pay-terms">레슨 수강권(P)은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이며, 사용 및 취소/환불 기한은 결제일로부터 6개월(1년 이내)이에요. 레벨 테스트(단품)는 예약한 날 진행해요. 미사용 분은 위약금 없이 원결제수단으로 환불하며, 자세한 기준은 <a href="terms.html">이용약관 제6조의2 · 제7조(환불 규정)</a>를 따라요</p>
+    <p class="pay-terms">레슨 수강권은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이에요(그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회). <span data-voucher-validity="수강권 유효기간은 구매일부터 {N}개월이에요. " hidden></span>레벨 테스트(단품)는 예약한 날 진행해요. 미사용 분은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불하며, 자세한 기준은 <a href="terms.html">이용약관 제6조의2 · 제7조(환불 규정)</a>를 따라요</p>
     <button class="pay-switch" id="toDeposit" type="button" hidden>계좌이체(무통장 입금)로 신청하기</button>
   </div>
 
@@ -616,7 +616,7 @@ let attachedYubiDiag = null;
     const codeEl = document.getElementById("yubiDiagCode");
     const sumEl = document.getElementById("yubiDiagSummary");
     if (codeEl) codeEl.textContent = attachedYubiDiag.token;
-    if (sumEl) sumEl.textContent = `${rep.grade || ""} · ${(rep.player && rep.player.tier) || ""} (${(rep.player && rep.player.avgDmg) || 0}딜) · 핵심 개선 포인트: ${topNames}`;
+    if (sumEl) sumEl.textContent = `${rep.grade || ""} · ${(rep.player && rep.player.tier) || ""} (${(rep.player && rep.player.avgDmg) || 0}딜) · 핵심 개선 항목: ${topNames}`;
     if (box) box.hidden = false;
 
     // 플랫폼 · 닉네임 · 집중 교정 항목 자동 프리필 (사용자가 언제든 수정 가능)
@@ -635,8 +635,8 @@ let attachedYubiDiag = null;
         });
       });
     }
-    if (qs.get("track") === "10p") {
-      const tEl = document.querySelector('input[name="applyType"][value="레슨 바로 시작 (10P)"]');
+    if (qs.get("track") === "10p" || qs.get("track") === "10") {
+      const tEl = document.querySelector('input[name="applyType"][value="레슨 10회 수강권"]');
       if (tEl) { tEl.checked = true; tEl.dispatchEvent(new Event("change", { bubbles: true })); }
     }
   } catch (_) {
@@ -802,12 +802,12 @@ const payBtn = document.getElementById("payBtn");
 const payMsg = document.getElementById("payMsg");
 
 function consultFee(applyType){
-  // 2026-12-01 무리 확정 2-트랙: 단품 레벨 테스트(20,000원) vs 정규 레슨 바로 시작(첫날 진단 포함)
-  if (applyType === "레슨 바로 시작 (10P)")  return { amount: 55000,  name: "정규 레슨 10P 바로 시작 (첫날 진단 포함)" };
-  if (applyType === "레슨 바로 시작 (20P)")  return { amount: 105000, name: "정규 레슨 20P 바로 시작 (첫날 진단 포함)" };
+  // 2026-12-13 토스 비환금성 수강권 통일(가격 · 회차 숫자 불변, 구 applyType 값도 호환)
+  if (applyType === "레슨 10회 수강권" || applyType === "레슨 바로 시작 (10P)")  return { amount: 55000,  name: "레슨 10회 수강권 (첫날 진단 포함)" };
+  if (applyType === "레슨 20회 수강권" || applyType === "레슨 바로 시작 (20P)")  return { amount: 105000, name: "레슨 20회 수강권 (첫날 진단 포함)" };
   // member = 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 첫 결제 10% 할인가(index.html 가격표 · 1회) — 카드 결제창은 정가, 할인은 멤버십 화면 확인 뒤 적용
-  if (applyType === "레슨 바로 시작 (30P)")  return { amount: 150000, name: "정규 레슨 30P 바로 시작 (첫날 진단 포함)", member: 135000 };
-  if (applyType === "레슨 바로 시작 (100P)") return { amount: 480000, name: "정규 레슨 100P 바로 시작 (첫날 진단 포함)", member: 432000 };
+  if (applyType === "레슨 30회 수강권" || applyType === "레슨 바로 시작 (30P)")  return { amount: 150000, name: "레슨 30회 수강권 (첫날 진단 포함)", member: 135000 };
+  if (applyType === "레슨 100회 수강권" || applyType === "레슨 바로 시작 (100P)") return { amount: 480000, name: "레슨 100회 수강권 (첫날 진단 포함)", member: 432000 };
   return { amount: 20000, name: "1:1 정밀 레벨 테스트 (단품)" };
 }
 document.querySelectorAll('input[name="applyType"]').forEach((el) => {
@@ -1009,15 +1009,36 @@ document.getElementById("copyAcct").addEventListener("click", (e) => copyText(e.
 document.getElementById("copyWho").addEventListener("click", (e) => copyText(e.currentTarget.dataset.copy, e.currentTarget));
 document.getElementById("copyOwner").addEventListener("click", (e) => copyText(e.currentTarget.dataset.copy, e.currentTarget));
 
-// ── 결제 직행 모드 (?pay=1 | 10p | 20p | 30p | 100p) ──
+// ── 결제 직행 모드 (?pay=1 | 10 | 20 | 30 | 100 | 10p | 20p | 30p | 100p) ──
 // 신청서 제출 없이 결제창 바로 노출 — PG 심사 확인용. 상품은 신청서 5가지와 같은 이름 · 금액(consultFee)
 (function(){
   const p = String(new URLSearchParams(location.search).get("pay") || "").toLowerCase();
   if (!p) return;
-  const PAY_PICK = { "10p": "레슨 바로 시작 (10P)", "20p": "레슨 바로 시작 (20P)", "30p": "레슨 바로 시작 (30P)", "100p": "레슨 바로 시작 (100P)" };
+  const PAY_PICK = {
+    "10": "레슨 10회 수강권", "10p": "레슨 10회 수강권",
+    "20": "레슨 20회 수강권", "20p": "레슨 20회 수강권",
+    "30": "레슨 30회 수강권", "30p": "레슨 30회 수강권",
+    "100": "레슨 100회 수강권", "100p": "레슨 100회 수강권",
+  };
   startPayment(PAY_PICK[p] || "레벨 테스트", "", "");
   showPayStep("payStep");
 })();
+
+// 수강권 유효기간(개월) — 무리 결정 대기(null = 표시 보류). 확정 시 숫자 1곳만 채우면 「구매일부터 N개월」 자동 노출
+const VOUCHER_VALIDITY_MONTHS = null;
+function applyVoucherValidity(months){
+  document.querySelectorAll("[data-voucher-validity]").forEach(function(el){
+    if (Number.isInteger(months) && months > 0) {
+      var tpl = el.getAttribute("data-voucher-validity") || "구매일부터 {N}개월";
+      el.textContent = tpl.replace("{N}", String(months));
+      el.hidden = false;
+    } else {
+      el.textContent = "";
+      el.hidden = true;
+    }
+  });
+}
+applyVoucherValidity(VOUCHER_VALIDITY_MONTHS);
 </script>
 </body>
 </html>
