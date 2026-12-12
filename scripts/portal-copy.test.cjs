@@ -35,10 +35,12 @@ for (const file of MODULES) {
   });
 }
 
-test("예약 DM 의 차감 문장은 P 단위로 쓴다(booking-api heldLine · 취소 복원)", () => {
+test("예약 DM 의 차감 문장은 수강권(회) 단위로 쓴다(booking-api heldLine · 취소 복원 · 충전/포인트/P 0건)", () => {
   const src = fs.readFileSync(path.join(ROOT, "booking-api.cjs"), "utf8");
-  for (const must of ["P 차감은 없어요", "P는 쓰지 않아요", "P가 먼저 차감되고", "P는 수업 후에 차감돼요", "P 복원", "잡아 둔 P는 돌아왔어요", "3P가 빠졌어요"])
+  for (const must of ["수강권 회차 차감은 없어요", "수강권 회차는 쓰지 않아요", "회가 먼저 차감되고", "수강권 회차는 수업 후에 차감돼요", "회 복원", "예약으로 잡아 둔 수업 회차는 돌아왔어요", "3회가 차감됐어요"])
     assert.ok(src.includes(must), `없음: ${must}`);
+  for (const gone of ["P 차감은 없어요", "P는 쓰지 않아요", "P가 먼저 차감되고", "P는 수업 후에 차감돼요", "P 복원", "잡아 둔 P는 돌아왔어요", "3P가 빠졌어요"])
+    assert.equal(src.includes(gone), false, `구 문구 잔존: ${gone}`);
 });
 
 test("단위 감지기 자체 점검 — 단위는 잡고 낱말은 지나친다", () => {

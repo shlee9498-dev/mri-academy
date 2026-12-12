@@ -128,11 +128,10 @@ function packBar({ carry = 0, packs = [], used = 0, held = 0 }) {
 //   반환 { rows, remaining } — rows 는 trainerRef 를 부른 결과를 싣는다(키 이름은 포털마다 다르다)
 const KIND_ORDER = { carry: 0, enroll: 1, lesson: 2, adjust: 3, hold: 4 };
 const ENROLL_LIVE = new Set(["active", "done", "paused"]);
-// P 전환일(계약 §9.82.1 · 12/1) — 이 날 전에 시작한 등록은 옛 판 수강권이다. 1판 = 1P 로 숫자는 그대로 옮겨졌다.
-//   내역 줄은 옛 수강권 「33P 등록」 · 전환 뒤 「33P 충전」(유정현님 같은 33판권이 숫자 그대로 보이게 · Item #102).
 const P_SWITCH_ON = "2026-12-01";
-function enrollLabel(size, startedOn) {
-  return String(startedOn || "") < P_SWITCH_ON ? `${size}P 등록` : `${size}P 충전`;
+// 수강권 내역 등록 줄 라벨 — 토스 비환금성 수강권 통일(충전·P 표기 제거, 회차 수는 그대로)
+function enrollLabel(size) {
+  return `${size}회 수강권`;
 }
 // 수업 기록의 출처(계약 §9.29.3 source) — 앱(예약 「완료」 · 수업 기록하기) · 자동 완료(24시간 · §9.39) · 봇(/수업등록) · 조정(요청 승인 · /판수정정)
 //   trainer-lessons.cjs GET /students/:id/lessons 와 트레이너 판수 내역(games-ledger)이 같은 함수를 쓴다.

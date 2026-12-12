@@ -56,14 +56,14 @@ function loadConsultFee() {
   return (t) => JSON.parse(JSON.stringify(box.consultFee(t)));
 }
 
-test("신청서 5개 상품 = 결제위젯 금액 · 상품명(consultFee)", () => {
+test("신청서 5개 상품 = 결제위젯 금액 · 상품명(consultFee) · 임의 금액 결제칸 0건", () => {
   const fee = loadConsultFee();
   const PRODUCTS = [
     ["레벨 테스트", 20000, "20,000원"],
-    ["레슨 바로 시작 (10P)", 55000, "55,000원"],
-    ["레슨 바로 시작 (20P)", 105000, "105,000원"],
-    ["레슨 바로 시작 (30P)", 150000, "150,000원"],
-    ["레슨 바로 시작 (100P)", 480000, "480,000원"],
+    ["레슨 10회 수강권", 55000, "55,000원"],
+    ["레슨 20회 수강권", 105000, "105,000원"],
+    ["레슨 30회 수강권", 150000, "150,000원"],
+    ["레슨 100회 수강권", 480000, "480,000원"],
   ];
   const radios = [...APPLY.matchAll(/name="applyType" value="([^"]+)"[^>]*>([^<]+)</g)];
   assert.equal(radios.length, PRODUCTS.length, "라디오 수");
@@ -75,12 +75,18 @@ test("신청서 5개 상품 = 결제위젯 금액 · 상품명(consultFee)", () 
     const f = fee(type);
     assert.equal(f.amount, amount, type);
     assert.ok(f.name && f.name.length <= 100, type + " 상품명");   // 토스 orderName 100자 한도
+    assert.ok(!/(?:충전|포인트|잔액|적립|\d+P\b)/.test(f.name), type + " 충전/포인트/P 표기 금지: " + f.name);
     names.add(f.name);
   }
   assert.equal(names.size, PRODUCTS.length, "상품명이 서로 다르다");
-  // 결제위젯에 그 값이 그대로 들어간다
+  // 구 ?pay=10p 등 딥링크 하위호환도 동일 금액·수강권 상품명으로 연결
+  assert.equal(fee("레슨 바로 시작 (10P)").name, "레슨 10회 수강권 (첫날 진단 포함)");
+  assert.equal(fee("레슨 바로 시작 (30P)").amount, 150000);
+  // 결제위젯에 정해진 상품 금액만 들어가며 임의 금액 결제칸이 없다
   assert.ok(/setAmount\(\{ currency: "KRW", value: fee\.amount \}\)/.test(APPLY), "setAmount");
   assert.ok(APPLY.includes("orderName: currentFee.name"), "orderName");
+  assert.ok(!/원하는\s*만큼/.test(APPLY), "원하는 만큼 결제 문구 없음");
+  assert.ok(!/<input[^>]+name="(?:amount|customAmount|payAmount)"/i.test(APPLY), "임의 금액 입력 input 없음");
 });
 
 test("신청 직후 토스 결제위젯이 기본 · 계좌이체 전환이 살아 있다", () => {
@@ -96,20 +102,78 @@ test("신청 직후 토스 결제위젯이 기본 · 계좌이체 전환이 살�
   assert.ok(APPLY.includes("토스뱅크 <b>1002-4781-4797</b>"), "입금 계좌 그대로");
 });
 
-test("서비스 제공 기간 · 환불 규정이 보인다", () => {
+function visibleHtmlText(html) {
+  return html
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+function loadValidityFn(html) {
+  const norm = html.replace(/\r\n/g, "\n");
+  const i = norm.indexOf("function applyVoucherValidity(months){");
+  const j = norm.indexOf("\n}\napplyVoucherValidity(", i);
+  assert.ok(i > 0 && j > i, "applyVoucherValidity 블록");
+  assert.ok(/const VOUCHER_VALIDITY_MONTHS = null;/.test(norm), "VOUCHER_VALIDITY_MONTHS = null 보류");
+  return (months) => {
+    const slots = [...norm.matchAll(/data-voucher-validity="([^"]+)"/g)].map((m) => ({
+      tpl: m[1],
+      textContent: "",
+      hidden: true,
+      getAttribute(k) { return k === "data-voucher-validity" ? this.tpl : null; },
+    }));
+    const box = { document: { querySelectorAll: () => slots } };
+    vm.runInNewContext(norm.slice(i, j + 2) + "\napplyVoucherValidity(" + JSON.stringify(months) + ");", box);
+    return slots;
+  };
+}
+
+test("수강권 표기 · 쓰는 규칙 · 환불 규정 · 충전/포인트 흔적 0건 · 유효기간 보류 슬롯", () => {
+  const RULE = "그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회";
+  const REFUND = "남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불";
   const terms = read("terms.html");
-  assert.ok(terms.includes("결제일로부터 6개월(1년 이내)"), "약관 제6조의2 6개월(1년 이내)");
   assert.ok(terms.includes("회원 간 양도 및 현금화가 불가"), "약관 제6조의2 양도·현금화 불가");
-  assert.ok(terms.includes("결제가 되었던 원래의 결제수단으로만"), "약관 제6조의2·제7조 원결제수단 환불");
   assert.ok(terms.includes("온라인 1:1·그룹 교육 수강권"), "약관 제6조의2 온라인 교육 수강권 명시");
   assert.ok(terms.includes("<h2>제7조 (환불 규정)</h2>"), "약관 제7조");
-  for (const p of ["index.html", "apply.html"]) {
+  assert.ok(terms.includes(RULE), "약관 쓰는 규칙");
+  assert.ok(terms.includes(REFUND), "약관 환불 문구");
+
+  // 결제/약관/영수증 전 페이지에서 충전·포인트·잔액·적립·P·하드코딩 6개월 흔적 0건
+  const FORBIDDEN_COPY = /충전|포인트|잔액|적립|판수\s*충전|포인트\s*마켓|\b(?:10|20|30|100)P\b|1P당|남은\s*P|잔여\s*P|수강권\(P\)|결제일로부터\s*6개월|○개월/;
+  for (const p of ["index.html", "apply.html", "terms.html", "payment-success.html", "payment-fail.html"]) {
+    const txt = visibleHtmlText(read(p));
+    const m = FORBIDDEN_COPY.exec(txt);
+    assert.equal(m, null, `${p} 금지 문구 잔존: ${m && m[0]}`);
+  }
+
+  for (const p of ["index.html", "apply.html", "terms.html"]) {
     const html = read(p);
-    assert.ok(html.includes("결제일로부터 6개월"), p + " 6개월");
-    assert.ok(html.includes("예약한 날 진행"), p + " 레벨 테스트 진행일");
-    assert.ok(html.includes("이용약관 제7조") || html.includes("제6조의2 · 제7조"), p + " 제7조");
-    assert.ok(html.includes("양도·현금화 불가"), p + " 양도·현금화 불가");
-    assert.ok(!html.includes("바로 충전해요") && !html.includes("포인트 충전"), p + " 충전 문구 제거");
+    assert.ok(html.includes(REFUND), `${p} 환불 문구`);
+    assert.ok(html.includes("양도·현금화 불가") || html.includes("양도·현금화가 불가") || html.includes("양도 및 현금화가 불가"), `${p} 양도·현금화 불가`);
+    if (p !== "terms.html") {
+      assert.ok(html.includes("예약한 날 진행"), `${p} 레벨 테스트 진행일`);
+      assert.ok(html.includes("이용약관 제7조") || html.includes("제6조의2 · 제7조"), `${p} 제7조`);
+    }
+    if (p === "index.html") {
+      assert.ok(html.includes("그룹 · 관전형 레슨") && html.includes("1판 = 1회") && html.includes("개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회"), "index.html 쓰는 규칙");
+    } else {
+      assert.ok(html.includes(RULE), `${p} 쓰는 규칙`);
+    }
+    // 유효기간 보류 슬롯: null → 숨김/빈 문자열, 6 주입 → 구매일부터 6개월 표시
+    const runValidity = loadValidityFn(html);
+    const hiddenSlots = runValidity(null);
+    assert.ok(hiddenSlots.length >= 1, `${p} 유효기간 슬롯 존재`);
+    for (const s of hiddenSlots) {
+      assert.equal(s.hidden, true, `${p} null 시 숨김`);
+      assert.equal(s.textContent, "", `${p} null 시 텍스트 비움`);
+    }
+    const shownSlots = runValidity(6);
+    for (const s of shownSlots) {
+      assert.equal(s.hidden, false, `${p} 값 주입 시 노출`);
+      assert.ok(s.textContent.includes("구매일부터 6개월"), `${p} 구매일부터 6개월 표시: ${s.textContent}`);
+    }
   }
 });
 
@@ -143,11 +207,11 @@ function harness({ secret = "live_gsk_x", toss = {}, patchRows = [{ id: 1 }], su
     log: { warn() {}, error() {}, log() {} }, now: () => Date.parse("2026-12-04T03:00:00Z") });
   return { calls, run: async (body) => { const res = fakeRes(); await handler({ body }, res); await new Promise((r) => setImmediate(r)); return res; } };
 }
-const L30 = "정규 레슨 30P 바로 시작 (첫날 진단 포함)";
+const L30 = "레슨 30회 수강권 (첫날 진단 포함)";
 
 test("서버 정본 상품표 = apply.html consultFee 이름 · 금액(유튜브 회원 할인가 포함)", () => {
   const fee = loadConsultFee();
-  for (const t of ["레벨 테스트", "레슨 바로 시작 (10P)", "레슨 바로 시작 (20P)", "레슨 바로 시작 (30P)", "레슨 바로 시작 (100P)"]) {
+  for (const t of ["레벨 테스트", "레슨 10회 수강권", "레슨 20회 수강권", "레슨 30회 수강권", "레슨 100회 수강권"]) {
     const f = fee(t);
     const p = TC.PRODUCTS.find((x) => x.name === f.name);
     assert.ok(p, "서버 상품표에 " + f.name);
@@ -171,7 +235,7 @@ test("금액 위변조 — 정본에 없는 금액은 토스 승인 요청 없�
 });
 
 test("금액 위변조 — 상품명 · 금액 짝이 어긋나면 승인 직후 취소하고 400 · 신청은 그대로", async () => {
-  const h = harness({ toss: { orderId: "MRI-A7-1-abcdef", orderName: "정규 레슨 100P 바로 시작 (첫날 진단 포함)", totalAmount: 20000 } });
+  const h = harness({ toss: { orderId: "MRI-A7-1-abcdef", orderName: "레슨 100회 수강권 (첫날 진단 포함)", totalAmount: 20000 } });
   const res = await h.run({ paymentKey: "pk_1", orderId: "MRI-A7-1-abcdef", amount: 20000 });
   assert.equal(res.code, 400);
   assert.equal(res.body.error, "amount_mismatch");
@@ -252,15 +316,15 @@ test("payment-success — isTest 면 테스트 결제라고 분명히 표시", (
   assert.ok(!html.includes('href="apply.html">신청 페이지로'), "실패 시 새 신청서로 보내지 않는다");
 });
 
-test("이무리 유튜브 멤버십 첫 결제 10% 할인 안내 — 30P · 100P 만 · 전 등급 · 가입 링크", () => {
+test("이무리 유튜브 멤버십 첫 결제 10% 할인 안내 — 30회 · 100회 수강권만 · 전 등급 · 가입 링크", () => {
   const fee = loadConsultFee();
-  assert.equal(fee("레슨 바로 시작 (30P)").member, 135000);
-  assert.equal(fee("레슨 바로 시작 (100P)").member, 432000);
-  for (const t of ["레벨 테스트", "레슨 바로 시작 (10P)", "레슨 바로 시작 (20P)"]) assert.equal(fee(t).member, undefined, t);
+  assert.equal(fee("레슨 30회 수강권").member, 135000);
+  assert.equal(fee("레슨 100회 수강권").member, 432000);
+  for (const t of ["레벨 테스트", "레슨 10회 수강권", "레슨 20회 수강권"]) assert.equal(fee(t).member, undefined, t);
   const YT_JOIN = "https://www.youtube.com/@mriacademy-w6v/join";
   assert.ok(APPLY.includes("이무리 유튜브 멤버십 가입 시 첫 결제 ${f.member.toLocaleString()}원(무독이들 · MRI회원 등 전 등급 · 1회 10% 할인)은 신청·상담 시 멤버십 가입 화면 확인 후 적용돼요(계좌이체로 할인 금액 입금 가능)"), "apply.html 통일 문구");
-  assert.ok(APPLY.includes("30P부터 멤버십 첫 결제 할인"), "apply.html 30P부터 안내");
-  assert.ok(APPLY.includes("10P · 20P 할인 없음"), "apply.html 10P/20P 할인 없음 명시");
+  assert.ok(APPLY.includes("30회 수강권부터 멤버십 첫 결제 할인"), "apply.html 30회부터 안내");
+  assert.ok(APPLY.includes("10회 · 20회 할인 없음"), "apply.html 10회/20회 할인 없음 명시");
   assert.ok(APPLY.includes(YT_JOIN), "apply.html 유튜브 멤버십 가입 링크");
   assert.ok(!APPLY.includes("유튜브 MRI 회원") && !APPLY.includes("유튜브 MRI회원"), "apply.html 구 문구 제거");
   for (const id of ["formMemberNote", "payMemberNote", "depMemberNote"]) {
@@ -269,19 +333,19 @@ test("이무리 유튜브 멤버십 첫 결제 10% 할인 안내 — 30P · 100P
   }
 });
 
-test("index.html 레슨 P 멤버십 문구 통일 · 금액 불변 · 30P부터 구분 · 이무리 직강 비교 카드", () => {
+test("index.html 레슨 수강권 멤버십 문구 통일 · 금액 불변 · 30회부터 구분 · 이무리 직강 비교 카드", () => {
   const INDEX = read("index.html");
   const YT_JOIN = "https://www.youtube.com/@mriacademy-w6v/join";
   // 금액 숫자 불변 검증 (1원도 변경 금지)
   for (const price of ["55,000원", "105,000원", "150,000원", "135,000원", "480,000원", "432,000원", "99,000원", "290,000원", "550,000원", "249,000원", "199,000원", "39,000원", "449,000원", "20,000원"]) {
     assert.ok(INDEX.includes(price), "금액 유지: " + price);
   }
-  // 레슨 P 문구 통일 + 등급 + 링크 + 30P부터 명확 구분
-  assert.ok(INDEX.includes("이무리 유튜브 멤버십 가입 시 첫 결제 135,000원"), "30P 통일 문구");
-  assert.ok(INDEX.includes("이무리 유튜브 멤버십 가입 시 첫 결제 432,000원"), "100P 통일 문구");
-  assert.ok(INDEX.includes("30P부터 멤버십 첫 결제 할인"), "30P부터 할인 배너");
+  // 레슨 수강권 문구 통일 + 등급 + 링크 + 30회부터 명확 구분
+  assert.ok(INDEX.includes("이무리 유튜브 멤버십 가입 시 첫 결제 135,000원"), "30회 통일 문구");
+  assert.ok(INDEX.includes("이무리 유튜브 멤버십 가입 시 첫 결제 432,000원"), "100회 통일 문구");
+  assert.ok(INDEX.includes("30회 수강권부터 멤버십 첫 결제 할인"), "30회부터 할인 배너");
   assert.ok(INDEX.includes("무독이들 · MRI회원 등 전 등급"), "등급 이름 명시");
-  assert.ok(INDEX.includes("멤버십 할인 없음 · 30P부터 적용"), "10P/20P 비할인 구분");
+  assert.ok(INDEX.includes("멤버십 할인 없음 · 30회부터 적용"), "10회/20회 비할인 구분");
   assert.ok(INDEX.includes(`href="${YT_JOIN}"`), "유튜브 멤버십 가입 링크");
   assert.ok(!INDEX.includes("유튜브 MRI회원") && !INDEX.includes("유튜브 MRI 회원"), "구 문구 완전 제거");
 

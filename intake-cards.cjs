@@ -79,7 +79,7 @@ function dmConfirmed({ name, startsAt, trainer }) {
 // 등록 DM — 표에 없는 알림(설계 §3 · §6.2) · 세션 초안(2026-10-01). 등록 뒤에는 중계가 멈추므로 「이 DM」 대신 트레이너를 창구로 둔다.
 function dmEnrolled({ name, trainer, appUrl }) {
   return `${name}님, MRI ACADEMY 수강 등록이 끝났어요 🎉\n`
-    + "신청할 때 쓴 디스코드로 앱에 로그인하면 판수 채우기랑 수업 예약을 바로 할 수 있어요!\n"
+    + "신청할 때 쓴 디스코드로 앱에 로그인하면 수강권 신청과 수업 예약을 바로 할 수 있어요!\n"
     + (appUrl ? `${appUrl}\n` : "")
     + `궁금한 건 ${trainer} 트레이너에게 편하게 물어보세요~`;
 }

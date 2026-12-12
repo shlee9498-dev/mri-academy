@@ -8,8 +8,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
+const { pathToFileURL } = require("node:url");
+
 const ROOT = path.join(__dirname, "..");
-const loadConfig = () => import(path.join(ROOT, "config/payments.js"));
+const loadConfig = () => import(pathToFileURL(path.join(ROOT, "config/payments.js")).href);
 
 test("네 곳의 키 목록이 같다 · 레벨 테스트는 levelTest 하나(20,000 · 「레벨 테스트」)", async () => {
   const m = await loadConfig();
@@ -19,6 +21,10 @@ test("네 곳의 키 목록이 같다 · 레벨 테스트는 levelTest 하나(20
   assert.equal(new Set(m.PRODUCT_KEYS).size, m.PRODUCT_KEYS.length);
   assert.equal(m.PRICES.levelTest, 20000);
   assert.equal(m.PRODUCT_LABELS.levelTest, "레벨 테스트");
+  assert.equal(m.PRODUCT_LABELS.lesson10, "레슨 10회 수강권");
+  assert.equal(m.PRODUCT_LABELS.lesson21, "레슨 21회 수강권");
+  assert.equal(m.PRODUCT_LABELS.lesson33, "레슨 33회 수강권");
+  assert.equal(m.VOUCHER_VALIDITY_MONTHS, null);
   for (const old of ["consultLesson", "consultCourse"]) assert.equal(m.PRODUCT_KEYS.includes(old), false, old);
 });
 

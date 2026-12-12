@@ -42,13 +42,13 @@ test("같은 수강생이 두 트레이너에서 모자라면 짝마다 따로",
 
 test("DM 문구 — 오너 지정 그대로 · 이모지·느낌표 없음 · 링크는 주소가 있을 때만", () => {
   assert.equal(T.studentDmText({ trainerName: "트레이너B", remaining: -10, appUrl: null }),
-    "트레이너B 판수가 10판 모자라요 · 앱에서 입금 신청을 해 주세요");
+    "트레이너B 남은 수업이 10회 모자라요 · 앱에서 수강권 입금 신청을 해 주세요");
   assert.equal(T.studentDmText({ trainerName: "트레이너B", remaining: -10, appUrl: "https://example.test" }),
-    "트레이너B 판수가 10판 모자라요 · 앱에서 입금 신청을 해 주세요\nhttps://example.test");
+    "트레이너B 남은 수업이 10회 모자라요 · 앱에서 수강권 입금 신청을 해 주세요\nhttps://example.test");
   assert.equal(T.trainerDmText({ studentName: "가나다", remaining: -7 }), "가나다 님 판수가 7판 모자라요 · 결제 안내해 주세요");
   assert.equal(T.trainerDmText({ studentName: "가나다", remaining: -7, poolTrainerName: "트레이너B" }),
     "가나다 님 트레이너B 판수가 7판 모자라요 · 결제 안내해 주세요");
-  assert.equal(T.studentDmText({ trainerName: null, remaining: -1 }), "트레이너 판수가 1판 모자라요 · 앱에서 입금 신청을 해 주세요");
+  assert.equal(T.studentDmText({ trainerName: null, remaining: -1 }), "트레이너 남은 수업이 1회 모자라요 · 앱에서 수강권 입금 신청을 해 주세요");
   for (const s of [T.studentDmText({ trainerName: "A", remaining: -2 }), T.trainerDmText({ studentName: "B", remaining: -2 })])
     assert.ok(!/[!！]/.test(s) && !/\p{Extended_Pictographic}/u.test(s), "돈 문구 — 느낌표·이모지 없음");
   assert.equal((T.trainerDmText({ studentName: "B", remaining: -2, poolTrainerName: "C" }).match(/·/g) || []).length, 1, "가운뎃점 한 번");

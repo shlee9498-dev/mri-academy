@@ -89,11 +89,14 @@ export const GROBLE_LINKS = {
   direct8: "",
 };
 
+/** 수강권 유효기간(개월) — 무리 결정 대기(null = 표시 보류). 확정 시 숫자 1곳만 채운다. */
+export const VOUCHER_VALIDITY_MONTHS = null;
+
 /** 표시용 상품명. 화면 문구가 트랙마다 갈리지 않도록 여기서 한 번만 정한다. */
 export const PRODUCT_LABELS = {
-  lesson10: "10판 패키지",
-  lesson21: "21판 패키지",
-  lesson33: "33판 패키지",
+  lesson10: "레슨 10회 수강권",
+  lesson21: "레슨 21회 수강권",
+  lesson33: "레슨 33회 수강권",
   lesson99: "99판 패키지",
 
   levelTest: "레벨 테스트",

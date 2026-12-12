@@ -98,7 +98,7 @@ test("판수 내역 — 부호 · 순서 · 누계 = 잔여 · 조정 라벨 · 
   };
   const trainer = gv.ledgerRows(input);
   assert.deepEqual(trainer.rows.map((r) => [r.kind, r.games, r.label]), [
-    ["carry", 12, "이월"], ["enroll", 21, "21P 등록"], ["enroll", 0, "10P 등록"], ["lesson", -5, "수업"],
+    ["carry", 12, "이월"], ["enroll", 21, "21회 수강권"], ["enroll", 0, "10회 수강권"], ["lesson", -5, "수업"],
     ["adjust", -2, "정정"], ["adjust", -5, "노쇼"], ["adjust", 3, "보상"], ["adjust", -3, "되돌림"], ["hold", -5, "예약 10/2 20:00"],
   ]);
   assert.equal(trainer.rows[2].voided, true);
