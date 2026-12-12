@@ -952,12 +952,21 @@ test("v2-3A: racePenalty:'tier_scaled' — G/tier<=2(-4) vs m/I(-2) 차등 감�
   assert.equal(w.cfgSaves[0].patch.racePenalty, "tier_scaled");
   const savedPens = w.cfgSaves[0].patch.teamSlotPenalties;
   assert.ok(savedPens && Object.keys(savedPens).length === 2);
-  const highSet = new Set(["GmI_T1", "GmI_T2", "GmI_GOnly"]);
+  const expectedPenByIgn = {
+    GmI_T1: 5,
+    GmI_T2: 4,
+    GmI_GOnly: 2, // 배치 전(null) → 임시 7T 기준 -2 (q_1797159)
+    GmI_T5: 3,
+    GmI_T7: 2,
+    GmI_Low1: 2,
+    GmI_Low2: 2,
+    GmI_Low3: 2,
+  };
   for (const team of ln.body.teams) {
     const arr = savedPens[team.name];
     assert.equal(arr.length, 4);
     team.members.forEach((m, idx) => {
-      const expected = highSet.has(m.ign) ? 4 : 2;
+      const expected = expectedPenByIgn[m.ign];
       assert.equal(arr[idx], expected, `${m.ign} penalty`);
       assert.equal(m.deathPenalty, expected);
     });
@@ -1485,8 +1494,8 @@ test("v4.1 HTTP 통합: 45기 텟생 안전 기본 티어(7 / CPS 3.2) · 음성
     return res;
   };
 
-  // 1) 세션 오픈 + 8명 신청 (45기 텟생 2명 · 명시 isRookie 1명 · 티어 명시 텟생 1명 · 일반 클랜원 3명 · 무등급 첫참가자 1명)
-  await call(api.postOpen, { headers: hostHdr, body: { title: "v4.1 45기 텟생 킬내기", prizePoolKrw: 40000 } });
+  // 1) 세션 오픈 + 8명 신청 (상금 0원 · 벌칙만 유지)
+  await call(api.postOpen, { headers: hostHdr, body: { title: "v4.1 45기 텟생 킬내기", prizePoolKrw: 0 } });
 
   const signups = [
     { discordId: "100001", discordName: "텟생A", pubgName: "GmI_Rookie45A", grade: "45기 텟생" },
@@ -1729,8 +1738,13 @@ test("v4.1 레드팀 하드닝: postLaunch isRookieStarter 정밀 판별(미배�
   ];
 
   const lnRes = fakeRes();
-  await api.postLaunch({ headers: hostHdr, body: { players: players8, prizePoolKrw: 100_000, prizeSplitMode: "attainment" } }, lnRes);
+  await api.postLaunch({ headers: hostHdr, body: { players: players8, prizePoolKrw: 0, prizeSplitMode: "attainment" } }, lnRes);
   assert.equal(lnRes.code, 200);
+  // 상금 > 0 전달 시 상금 0 정책(PRIZE_POOL_MAX_KRW=0)으로 거절(400 bad_prize_pool)
+  const lnPrizeReject = fakeRes();
+  await api.postLaunch({ headers: hostHdr, body: { players: players8, prizePoolKrw: 100_000, prizeSplitMode: "attainment" } }, lnPrizeReject);
+  assert.equal(lnPrizeReject.code, 400);
+  assert.equal(lnPrizeReject.body.error.code, "bad_prize_pool");
 
   const launchedMembers = lnRes.body.teams.flatMap((t) => t.members);
   const byIgn = new Map(launchedMembers.map((m) => [m.ign, m]));
@@ -1745,19 +1759,20 @@ test("v4.1 레드팀 하드닝: postLaunch isRookieStarter 정밀 판별(미배�
   assert.equal(savedQuotas.find((q) => q.ign === "GmI_StarterSmurf").isRookieStarter, true);
   assert.equal(savedQuotas.filter((q) => q.isRookieStarter === true).length, 1);
 
-  // getPlayersSummary 에서 GmI_StarterSmurf 는 250% 달성 시 attainmentCapped:true(150% 가중치 캡) · GmI_RookieTier4 는 비캡!
+  // getPlayersSummary: 상금 0원(벌칙만 유지) · 150% 상금 캡 폐지 · 정직 달성률 그대로 보존
   const sumRes = fakeRes();
   await api.getPlayersSummary({ headers: {}, params: { eventId: "70" } }, sumRes);
   assert.equal(sumRes.code, 200);
+  assert.equal(sumRes.body.prizePoolKrw, 0);
   const splitMembers = sumRes.body.rankings.flatMap((r) => r.prizeSplit.members);
   const smurf = splitMembers.find((m) => m.ign === "GmI_StarterSmurf");
   const tier4Rookie = splitMembers.find((m) => m.ign === "GmI_RookieTier4");
   assert.equal(smurf.isRookieStarter, true);
-  assert.equal(smurf.attainmentCapped, true);
+  assert.equal(smurf.attainmentCapped, undefined);
   assert.ok(smurf.attainmentPct >= 249, `honest attainment preserved: ${smurf.attainmentPct}`);
   assert.equal(tier4Rookie.isRookieStarter, undefined);
   assert.equal(tier4Rookie.attainmentCapped, undefined);
   for (const r of sumRes.body.rankings) {
-    assert.equal(r.prizeSplit.members.reduce((s, m) => s + m.prizeKrw, 0), 100_000);
+    assert.equal(r.prizeSplit.members.reduce((s, m) => s + m.prizeKrw, 0), 0);
   }
 });

@@ -450,7 +450,7 @@ function createLive(deps) {
         } catch (ne) { log.warn("[killrace-live] notify_hook_failed", shortErr(ne)); }
       }
       if (deps.onAfterRun) {
-        try { await deps.onAfterRun({ ev, board: b, state, recovered: recovery.recovered, backfillWindow: recovery.backfillWindow, at: doneAt }); }
+        try { await deps.onAfterRun({ ev, cfg: res && res.cfg, agg: res, board: b, state, recovered: recovery.recovered, backfillWindow: recovery.backfillWindow, at: doneAt }); }
         catch (e) { log.warn("[killrace-live] onAfterRun_failed", shortErr(e)); }
       }
       log.log(`[killrace-live] run_ok source=${source} event=${ev.id}${recovery.recovered ? " recovered=true" : ""} ms=${now() - t0}`);
@@ -651,7 +651,7 @@ function createLive(deps) {
       }
       if (b.racePenalty != null) {
         const rp = String(b.racePenalty);
-        if (rp !== "none" && rp !== "stored" && rp !== "tier_scaled") return res.status(400).json({ error: { code: "bad_penalty" } });
+        if (rp !== "none" && rp !== "stored" && rp !== "tier_scaled" && rp !== "zero_contrib") return res.status(400).json({ error: { code: "bad_penalty" } });
         cfgPatch.racePenalty = rp;
       }
       if (b.raceGoal != null) {
@@ -844,7 +844,7 @@ function createLive(deps) {
       const patch = { scoring };
       if (scoring === "race") {
         const pen = b.racePenalty == null ? "none" : String(b.racePenalty);
-        if (pen !== "none" && pen !== "stored" && pen !== "tier_scaled") return res.status(400).json({ error: { code: "bad_penalty" } });
+        if (pen !== "none" && pen !== "stored" && pen !== "tier_scaled" && pen !== "zero_contrib") return res.status(400).json({ error: { code: "bad_penalty" } });
         patch.racePenalty = pen;
         if (b.raceGoal != null) {
           const g = Number(b.raceGoal);

@@ -11,14 +11,14 @@ const crypto = require("crypto");
 const {
   HARD_END_GRACE_MS,
   VALID_PRIZE_SPLIT_MODES,
-  scoring: { SLOT_PENALTY, CHICKEN_BONUS, baseScore, raceScore },
+  scoring: { SLOT_PENALTY, TIER_DEATH_PENALTY_NONE, tierDeathPenaltyOf, isZeroContrib, CHICKEN_BONUS, baseScore, raceScore },
   _test: { mapKo },
 } = require("./killrace.cjs");
 
 const CAPTAIN_KEY_PREFIX = "killrace:captain:";
 const AUTO_CURRENT_KEY = "killrace:auto:current";
 const LEGAL_CAP_KRW = 50_000;
-const ROOKIE_STARTER_ATTAINMENT_CAP = 1.5;
+const ROOKIE_STARTER_ATTAINMENT_CAP = null; // 상금 0 · 벌칙만 유지(q_1797159) — 150% 상금 캡 폐지
 const MAX_REPORTS_PER_TEAM = 30;
 const MAX_REPORTS_TOTAL = 400;
 const MAX_IMPORT_ROWS = 20;
@@ -100,7 +100,7 @@ function computePrizeSplit({
   prizeSplitMode = "attainment",
 } = {}) {
   const mode = VALID_PRIZE_SPLIT_MODES.has(prizeSplitMode) ? prizeSplitMode : "attainment";
-  const pool = Math.max(0, Math.floor(Number(prizePoolKrw) || 0));
+  const pool = 0; // 상금 0 · 벌칙만 유지 (q_1797159 · 2026-12-13 무리 확정)
   const rawPlayers = Array.isArray(players) && players.length
     ? players
     : (team && Array.isArray(team.members) ? team.members : []);
@@ -141,7 +141,7 @@ function computePrizeSplit({
       ? Number(m.deathPenalty)
       : (slotPenalties && Number.isFinite(Number(slotPenalties[idx]))
         ? Number(slotPenalties[idx])
-        : (SLOT_PENALTY[slot - 1] ?? SLOT_PENALTY[idx] ?? 1));
+        : (tier != null ? tierDeathPenaltyOf(tier) : (SLOT_PENALTY[slot - 1] ?? SLOT_PENALTY[idx] ?? TIER_DEATH_PENALTY_NONE)));
     const isRookieStarter = !!(m && m.isRookieStarter === true);
     return {
       idx,
@@ -218,8 +218,13 @@ function computePrizeSplit({
         if (isDead) {
           mem.deaths += 1;
           if (usePen) {
-            const p = penBySlot && Number.isFinite(Number(penBySlot[mem.slot])) ? Number(penBySlot[mem.slot]) : mem.slotPen;
-            mem.deathPenalty += p;
+            const shouldPenalize = racePenalty === "zero_contrib"
+              ? isZeroContrib(gm.kills, gm.damage)
+              : true;
+            if (shouldPenalize) {
+              const p = penBySlot && Number.isFinite(Number(penBySlot[mem.slot])) ? Number(penBySlot[mem.slot]) : mem.slotPen;
+              mem.deathPenalty += p;
+            }
           }
         }
       }
@@ -268,10 +273,8 @@ function computePrizeSplit({
     const rawAttainment = contrib / m.quotaPts;
     const attainment = Math.round(rawAttainment * 1000) / 1000;
     const attainmentPct = Math.round(attainment * 1000) / 10;
-    const effectiveAttainment = m.isRookieStarter
-      ? Math.min(ROOKIE_STARTER_ATTAINMENT_CAP, Math.max(0, rawAttainment))
-      : Math.max(0, rawAttainment);
-    const attainmentCapped = !!(m.isRookieStarter && rawAttainment > ROOKIE_STARTER_ATTAINMENT_CAP);
+    const effectiveAttainment = Math.max(0, rawAttainment);
+    const attainmentCapped = false;
     return {
       slot: m.slot,
       ign: m.ign,
@@ -1223,7 +1226,7 @@ function createCaptain(deps) {
     const plByTeam = new Map((pl && Array.isArray(pl.teams) ? pl.teams : []).map((t) => [t.name, t]));
 
     const timeCutMode = (cfg && cfg.timeCutMode) || (board && board.timeCutMode) || "start_only";
-    const prizePoolKrw = cfg && cfg.prizePoolKrw != null ? cfg.prizePoolKrw : ((board && board.prizePoolKrw) || 0);
+    const prizePoolKrw = 0; // 상금 0 · 벌칙만 유지 (q_1797159)
     const prizeSplitMode = (cfg && cfg.prizeSplitMode) || (board && board.prizeSplitMode) || "attainment";
     const sheetUrl = cfg && cfg.sheetUrl !== undefined ? cfg.sheetUrl : ((board && board.sheetUrl) || null);
     const racePenalty = (board && board.race && board.race.penalty) || (cfg && cfg.race && cfg.race.penalty) || "none";

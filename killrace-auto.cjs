@@ -18,7 +18,7 @@ const {
   computeRelativeTiers,
 } = require("./killrace-tier.cjs");
 const { humanRows } = require("./killrace-detail.cjs");
-const { normSheetUrl, VALID_TIME_CUT_MODES, VALID_PRIZE_SPLIT_MODES, PRIZE_POOL_MAX_KRW } = require("./killrace.cjs");
+const { normSheetUrl, VALID_TIME_CUT_MODES, VALID_PRIZE_SPLIT_MODES, PRIZE_POOL_MAX_KRW, tierDeathPenaltyOf } = require("./killrace.cjs");
 const { computePrizeSplit, reconcileTeamReports, captainKey } = require("./killrace-captain.cjs");
 const { enrichEntryTier, isValidSnowflake, buildDiscordThreadUrl } = require("./killrace-auto-sync.cjs");
 
@@ -38,7 +38,7 @@ const DISCORD_SNOWFLAKE_RE = /^\d{5,25}$/;
 const DISCORD_VOICE_URL_RE = /^https:\/\/discord\.com\/channels\/(\d{5,25})\/(\d{5,25})$/;
 const ROOKIE_GRADE_RE = /텟생|^45$|45기|rookie/i;
 const ROOKIE_SAFE_TIER = 7;
-const VALID_RACE_PENALTIES = new Set(["none", "tier_scaled", "stored"]);
+const VALID_RACE_PENALTIES = new Set(["none", "tier_scaled", "stored", "zero_contrib"]);
 const normRacePenalty = (v) => (VALID_RACE_PENALTIES.has(v) ? v : "none");
 const ACCEPTED_TIME_CUT_MODES = new Set(["hard", "start_only", "karaoke", "hard_cut"]);
 const resolveEngineTimeCutMode = (raw) => {
@@ -562,7 +562,7 @@ function sanitizeSession(s, optsOrInclude = {}) {
     boostMul: Number.isFinite(Number(s.boostMul)) ? Number(s.boostMul) : 1.5,
     lateRevive: s.lateRevive || "penalty",
     timeCutMode: s.timeCutMode === "hard" ? "hard" : "start_only",
-    prizePoolKrw: Number.isInteger(Number(s.prizePoolKrw)) && Number(s.prizePoolKrw) >= 0 ? Number(s.prizePoolKrw) : 0,
+    prizePoolKrw: 0,
     prizeSplitMode: VALID_PRIZE_SPLIT_MODES.has(s.prizeSplitMode) ? s.prizeSplitMode : "attainment",
     sheetUrl: normSheetUrl(s.sheetUrl),
     autoOpened: !!s.autoOpened,
@@ -1506,8 +1506,8 @@ function createAuto(deps) {
         teamGoals[dbTeamName] = gq.goal;
         teamLabels[dbTeamName] = label;
         liveTokens[dbTeamName] = crypto.randomBytes(12).toString("hex");
-        if (racePenalty === "tier_scaled") {
-          teamSlotPenalties[dbTeamName] = gq.members.map((m) => (isHighTierPenaltyMember(m) ? 4 : 2));
+        if (racePenalty === "tier_scaled" || racePenalty === "zero_contrib") {
+          teamSlotPenalties[dbTeamName] = gq.members.map((m) => tierDeathPenaltyOf(m.tier));
         }
         const platform = (gq.members[0] && gq.members[0].platform === "kakao") ? "kakao" : (b.platform === "kakao" ? "kakao" : "steam");
         const { voiceRoom, voiceChannelId, voiceUrl } = resolveTeamVoice({
@@ -1529,7 +1529,7 @@ function createAuto(deps) {
           isRookie: !!m.isRookie,
           ...(m.isRookieStarter ? { isRookieStarter: true } : {}),
           ...(m.isFirstTime ? { isFirstTime: true } : {}),
-          deathPenalty: racePenalty === "tier_scaled" ? teamSlotPenalties[dbTeamName][mi] : m.deathPenalty,
+          deathPenalty: (racePenalty === "tier_scaled" || racePenalty === "zero_contrib") ? teamSlotPenalties[dbTeamName][mi] : m.deathPenalty,
           quotaPts: m.quotaPts,
           quota: m.quotaPts,
           quotaKills: m.quotaKills,
@@ -1834,7 +1834,7 @@ function createAuto(deps) {
     };
 
     const timeCutMode = (cfg && cfg.timeCutMode) || (board && board.timeCutMode) || "start_only";
-    const prizePoolKrw = cfg && cfg.prizePoolKrw != null ? cfg.prizePoolKrw : ((board && board.prizePoolKrw) || 0);
+    const prizePoolKrw = 0; // 상금 0 · 벌칙만 유지 (q_1797159)
     const prizeSplitMode = (cfg && cfg.prizeSplitMode) || (board && board.prizeSplitMode) || "attainment";
     const sheetUrl = cfg && cfg.sheetUrl !== undefined ? cfg.sheetUrl : ((board && board.sheetUrl) || null);
     const racePenalty = (board && board.race && board.race.penalty) || (cfg && cfg.race && cfg.race.penalty) || "none";

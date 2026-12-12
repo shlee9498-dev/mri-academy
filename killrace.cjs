@@ -71,7 +71,7 @@ const HARD_END_TOLERANCE_MS = 60_000;
 const HARD_END_GRACE_MS = 15 * 60_000;
 const VALID_TIME_CUT_MODES = new Set(["hard", "start_only"]);
 const VALID_PRIZE_SPLIT_MODES = new Set(["attainment", "quota", "hybrid"]);
-const PRIZE_POOL_MAX_KRW = 10_000_000;
+const PRIZE_POOL_MAX_KRW = 0; // 상금 0 · 벌칙만 유지 (q_1797159 · 2026-12-13 무리 확정)
 const SHEET_URL_PREFIX = "https://docs.google.com/spreadsheets/";
 function normSheetUrl(v) {
   if (typeof v !== "string") return null;
@@ -259,13 +259,80 @@ function tierPenaltyMap(members, tiers) {
   rows.forEach((r, i) => { out[r.slot] = SLOT_PENALTY[i]; });
   return out;
 }
-// 팀 목표(§1.39.1 · 9회부터) — 선수 티어별 할당 = 1 ~ 7회 그 티어 2시간 평균 기여(「평소만큼 = 100%」 · 오너 10/17).
-//   표에 없는 티어 · 티어 없음 = 8티어(11). 이 표는 여기 한 곳에만 둔다 — 화면은 응답 goal 을 그린다
-const TIER_ALLOT = { 1: 64, 1.5: 55, 2: 42, 3: 32, 4: 27, 5: 22, 6: 16, 7: 13, 8: 11 };
-const RACE_TIER_GOAL_RATIO = 0.8;                 // 팀 목표 = 할당 합 × 0.8 반올림(오너 10/17 「팀 목표는 합의 80%」 · 합 그대로면 도착하는 날이 너무 적다)
-const TIER_ALLOT_NONE = TIER_ALLOT[8];
+// 티어별 사망 감점 정본 (q_1797159 · q_1797160 §3 — 기여 0 사망만 적용)
+//   1T·1.5T = 5 · 2T·3T = 4 · 4T·5T = 3 · 6T·7T = 2 · 8T·9T = 1 · 배치 전(임시 7T)/첫참가/null = 2
+const TIER_DEATH_PENALTY = Object.freeze({
+  1: 5,
+  1.5: 5,
+  2: 4,
+  3: 4,
+  4: 3,
+  5: 3,
+  6: 2,
+  7: 2,
+  8: 1,
+  9: 1,
+});
+const TIER_DEATH_PENALTY_NONE = 2; // 배치 전(임시 7T) · 첫참가 · null
+function tierDeathPenaltyOf(tier) {
+  if (tier === null || tier === undefined || tier === "" || typeof tier === "boolean") return TIER_DEATH_PENALTY_NONE;
+  const n = Number(tier);
+  if (!Number.isFinite(n)) return TIER_DEATH_PENALTY_NONE;
+  if (Object.prototype.hasOwnProperty.call(TIER_DEATH_PENALTY, n)) return TIER_DEATH_PENALTY[n];
+  const clamped = Math.max(1, Math.min(9, Math.round(n)));
+  return TIER_DEATH_PENALTY[clamped] ?? TIER_DEATH_PENALTY_NONE;
+}
+// 기여 0 판정 (q_1797160 §3 · 경계값 엄수: kills===0 && damage<100 · 빈칸/비숫자는 미입력으로 오감점 차단)
+function isZeroContrib(kills, damage) {
+  if (kills === null || kills === undefined || kills === "" || typeof kills === "boolean") return false;
+  if (damage === null || damage === undefined || damage === "" || typeof damage === "boolean") return false;
+  const k = Number(kills);
+  const d = Number(damage);
+  if (!Number.isFinite(k) || !Number.isFinite(d)) return false;
+  return k === 0 && d < 100;
+}
+function isZeroContribDeath({ dead = true, kills, damage } = {}) {
+  return !!dead && isZeroContrib(kills, damage);
+}
+function zeroContribDeathPenaltyOf({ tier = null, dead = true, kills, damage } = {}) {
+  if (!isZeroContribDeath({ dead, kills, damage })) return 0;
+  return tierDeathPenaltyOf(tier);
+}
+// 티어별 정본 감점표(슬롯별 매핑 — 미배치/첫참가는 임시 7T 기준 2)
+function tierDeathPenaltyMap(members, tiers) {
+  const list = tiers && tiers.list && typeof tiers.list === "object" ? tiers.list : null;
+  const byAcc = tiers && tiers.byAccount && typeof tiers.byAccount === "object" ? tiers.byAccount : {};
+  const ms = Array.isArray(members) ? members : [];
+  if (!ms.length) return null;
+  const out = {};
+  for (const m of ms) {
+    const hit = (list && list[String(m.ign || "").toLowerCase()]) || byAcc[m.accountId] || null;
+    const tier = m.tier != null && m.tier !== "" && Number.isFinite(Number(m.tier))
+      ? Number(m.tier)
+      : (hit && hit.tier != null && hit.tier !== "" && Number.isFinite(Number(hit.tier)) ? Number(hit.tier) : null);
+    out[m.slot] = tierDeathPenaltyOf(tier);
+  }
+  return out;
+}
+
+// 개인 할당 정본 (q_1797159 · 2026-12-13 무리 확정 — 기존 대비 +30% 반올림, ×80% 목표반영 포함)
+//   표에 없는 티어 · 배치 전(임시 7T) · 첫참가 · null = 7티어(원본 17 · ×80% 14)
+const TIER_ALLOT = Object.freeze({ 1: 83, 1.5: 72, 2: 55, 3: 42, 4: 35, 5: 29, 6: 21, 7: 17, 8: 14, 9: 10 });
+const TIER_GOAL_80 = Object.freeze({ 1: 66, 1.5: 57, 2: 44, 3: 33, 4: 28, 5: 23, 6: 17, 7: 14, 8: 11, 9: 8 });
+const RACE_TIER_GOAL_RATIO = 0.8;                 // 팀 목표 = 할당 합 × 0.8 반올림
+const TIER_ALLOT_NONE = TIER_ALLOT[7];            // 17 (배치 전 임시 7T / 첫참가 / null)
+const TIER_GOAL_80_NONE = TIER_GOAL_80[7];        // 14 (배치 전 임시 7T / 첫참가 / null)
 const RACE_TIER_GOAL_FROM_EVENT = 9;              // 이 회차부터 race 목표 기본 = 팀원 할당 합(raceGoalBy "tier") · 8회까지는 회차 목표 하나(raceGoal)
-const tierAllotOf = (tier) => (tier != null && Number.isFinite(Number(tier)) && TIER_ALLOT[Number(tier)] ? TIER_ALLOT[Number(tier)] : TIER_ALLOT_NONE);
+const tierAllotOf = (tier) => {
+  if (tier === null || tier === undefined || tier === "" || typeof tier === "boolean") return TIER_ALLOT_NONE;
+  const n = Number(tier);
+  return Number.isFinite(n) && Object.prototype.hasOwnProperty.call(TIER_ALLOT, n) ? TIER_ALLOT[n] : TIER_ALLOT_NONE;
+};
+const tierGoal80Of = (tier) => {
+  if (tier === null || tier === undefined || tier === "" || typeof tier === "boolean") return TIER_GOAL_80_NONE;
+  const n = Number(tier);
+  return Number.isFinite(n) && Object.prototype.hasOwnProperty.call(TIER_GOAL_80, n) ? TIER_GOAL_80[n] : TIER_GOAL_80_NONE;
+};
 // 팀 목표 = round(등록 주전 할당 합 × 0.8) — 티어 찾는 길은 tierPenaltyMap 과 같다(팀 줄 members[].tier → 티어표 닉 → 계정 합치기). 교체 선수는 넣지 않는다
 function teamGoalOf(members, tiers) {
   const list = tiers && tiers.list && typeof tiers.list === "object" ? tiers.list : {};
@@ -509,10 +576,32 @@ function botAdjOf(tel, members) {
 
 function scoreGame(g) {
   const adj = g.botAdj || null;                          // §1.25 — 회차 설정 excludeBots 일 때만 있다(공식 킬 · 딜에서 봇 몫을 뺀다 · 치킨 · 감점 그대로)
-  const kills = Math.max(0, sum(g.members, (x) => x.kills) - (adj ? adj.kills : 0));
-  const damage = Math.max(0, Math.round((sum(g.members, (x) => x.damage) - (adj ? adj.damage : 0)) * 100) / 100);
+  const kills = Math.max(0, sum(g.members, (x) => Number(x.kills) || 0) - (adj ? adj.kills : 0));
+  const damage = Math.max(0, Math.round((sum(g.members, (x) => Number(x.damage) || 0) - (adj ? adj.damage : 0)) * 100) / 100);
   const penBySlot = g.penBySlot || (Array.isArray(g.slotPenalty) ? arrayToPenBySlot(g.slotPenalty, g.members) : null);
-  const penalty = sum(g.deadSlots || [], (slot) => penaltyOf(slot, penBySlot));
+  let effectiveDeadSlots = g.deadSlots || [];
+  if (g.zeroContribOnly === true) {
+    const bySlot = new Map((g.members || []).map((m) => [Number(m.slot), m]));
+    const telPlayers = (adj && g.telemetry && g.telemetry.players && typeof g.telemetry.players === "object")
+      ? g.telemetry.players
+      : null;
+    const finiteOrNull = (v) => (v !== null && v !== undefined && v !== "" && typeof v !== "boolean" && Number.isFinite(Number(v)) ? Number(v) : null);
+    effectiveDeadSlots = effectiveDeadSlots.filter((slot) => {
+      const m = bySlot.get(Number(slot));
+      if (!m) return false;
+      const rawKills = finiteOrNull(m.kills);
+      const rawDmg = finiteOrNull(m.damage);
+      // 미입력(null/""/undefined/NaN)은 오감점 차단 (기여 0 아님)
+      if (rawKills === null || rawDmg === null) return false;
+      const tp = telPlayers && m.accountId ? telPlayers[m.accountId] : null;
+      const botKills = finiteOrNull(m.botKills) ?? finiteOrNull(m.bot_kills) ?? (tp ? (finiteOrNull(tp.botKills) ?? 0) : 0);
+      const botDmg = finiteOrNull(m.botDmg) ?? finiteOrNull(m.bot_dmg) ?? (tp ? (finiteOrNull(tp.botDmg) ?? 0) : 0);
+      const mKills = Math.max(0, rawKills - Math.max(0, botKills));
+      const mDmg = Math.max(0, rawDmg - Math.max(0, botDmg));
+      return isZeroContrib(mKills, mDmg);
+    });
+  }
+  const penalty = sum(effectiveDeadSlots, (slot) => penaltyOf(slot, penBySlot));
   const base = baseScore(kills, damage, g.place, penalty);
   const outFlag = !!(g.leave || g.reviveOut);
   let score = finalScore(base, outFlag, g.boost);
@@ -582,8 +671,9 @@ function normEventConfig(value, evId) {
   const hasLateReviveCutSec = v.lateReviveCutSec !== null && v.lateReviveCutSec !== undefined && v.lateReviveCutSec !== ""
     && Number.isInteger(Number(v.lateReviveCutSec)) && Number(v.lateReviveCutSec) >= 0 && Number(v.lateReviveCutSec) <= 3600;
   const lateReviveCutSec = hasLateReviveCutSec ? Number(v.lateReviveCutSec) : null;
-  // 사망 감점 기준(§1.22) — "tier"(팀 안 티어 순서) · "slot"(슬롯 번호). 설정에 없으면 7회(event 8)부터 "tier"
-  const penaltyBy = v.penaltyBy === "tier" || v.penaltyBy === "slot" ? v.penaltyBy
+  // 사망 감점 기준(§1.22 · q_1797159 · q_1797160) — "tier"(팀 안 티어 순서) · "slot"(슬롯 번호) · "tier_table"(티어별 정본 감점) · "zero_contrib"(기여 0 사망만 티어 감점). 설정에 없으면 7회(event 8)부터 "tier"
+  const penaltyBy = v.penaltyBy === "tier" || v.penaltyBy === "slot" || v.penaltyBy === "tier_table" || v.penaltyBy === "zero_contrib"
+    ? v.penaltyBy
     : Number.isInteger(Number(evId)) && Number(evId) >= TIER_PENALTY_FROM_EVENT ? "tier" : "slot";
   const mode = v.mode === "low" || v.mode === "high" ? v.mode : null;      // 판 모드(원장이 정함 · low 저티어 판 · high 고티어 판) — 화면 · 공지 표시용
   // 점수 방식(§1.38.1 · 오너 10/16 「목표 점수 먼저 도착」) — "classic"(지금까지 · 총점 순) | "race"(감점 방식을 따로 · 목표 도착 판 순).
@@ -595,7 +685,7 @@ function normEventConfig(value, evId) {
   // 목표 정하는 법(§1.39.1) — "tier" = 팀원 할당 합 · "fixed" = 회차 목표 하나. 설정에 없으면 9회부터 "tier"
   const goalBy = v.raceGoalBy === "tier" || v.raceGoalBy === "fixed" ? v.raceGoalBy
     : Number.isInteger(Number(evId)) && Number(evId) >= RACE_TIER_GOAL_FROM_EVENT ? "tier" : "fixed";
-  const racePenalty = v.racePenalty === "stored" || v.racePenalty === "tier_scaled" ? v.racePenalty : "none";
+  const racePenalty = v.racePenalty === "stored" || v.racePenalty === "tier_scaled" || v.racePenalty === "zero_contrib" ? v.racePenalty : "none";
   const race = scoring === "race"
     ? { goal: goalOf(v.raceGoal) || RACE_GOAL_DEFAULT, penalty: racePenalty, teamGoals, goalBy }
     : null;
@@ -642,9 +732,7 @@ function normEventConfig(value, evId) {
   const rawTimeCut = v.timeCutMode !== undefined ? v.timeCutMode : v.time_cut_mode;
   const timeCutMode = rawTimeCut === "hard" ? "hard" : "start_only";
   const hasPrizePool = v.prizePoolKrw !== undefined || v.prize_pool_krw !== undefined;
-  const rawPool = v.prizePoolKrw !== undefined ? v.prizePoolKrw : v.prize_pool_krw;
-  const poolNum = rawPool !== null && rawPool !== "" && typeof rawPool !== "boolean" ? Number(rawPool) : NaN;
-  const prizePoolKrw = Number.isInteger(poolNum) && poolNum >= 0 && poolNum <= PRIZE_POOL_MAX_KRW ? poolNum : 0;
+  const prizePoolKrw = 0; // 상금 0 · 벌칙만 유지 (기존 저장분도 0으로 정규화)
   const hasPrizeSplit = v.prizeSplitMode !== undefined || v.prize_split_mode !== undefined;
   const rawSplit = v.prizeSplitMode !== undefined ? v.prizeSplitMode : v.prize_split_mode;
   const prizeSplitMode = VALID_PRIZE_SPLIT_MODES.has(rawSplit) ? rawSplit : "attainment";
@@ -710,10 +798,10 @@ function rankTeams(list) {
   return list;
 }
 
-// 레이스 판 점수(§1.38.1) — 킬 + 딜/100(내림) + 치킨 8 − 감점(racePenalty "none" 이면 0 · "stored"/"tier_scaled" 면 저장된 감점) · 이탈 · 늦은 부활은 −10 그대로 · 버닝 없음
+// 레이스 판 점수(§1.38.1 · q_1797160) — 킬 + 딜/100(내림) + 치킨 8 − 감점(racePenalty "none" 이면 0 · "stored"/"tier_scaled"/"zero_contrib" 면 계산된 감점) · 이탈 · 늦은 부활은 −10 그대로 · 버닝 없음
 function raceScore(kills, damage, place, penalty, out, race, scoreMultiplier = 1) {
   if (out) return LEAVE_SCORE;
-  const usePen = !!(race && (race.penalty === "stored" || race.penalty === "tier_scaled"));
+  const usePen = !!(race && (race.penalty === "stored" || race.penalty === "tier_scaled" || race.penalty === "zero_contrib"));
   let s = baseScore(kills, damage, place, usePen ? penalty : 0);
   const mul = Number(scoreMultiplier);
   if (Number.isFinite(mul) && mul > 0 && mul !== 1 && s > 0) {
@@ -1133,7 +1221,7 @@ function buildBoard({ ev, teams, cfg, rows, at, admin, live, teamEnds = null }) 
     lateReviveCutSec: effectiveCutSec,
     discordChannelId: cfg.discordChannelId || null,
     timeCutMode: cfg.timeCutMode || "start_only",
-    prizePoolKrw: cfg.prizePoolKrw || 0,
+    prizePoolKrw: 0,
     prizeSplitMode: cfg.prizeSplitMode || "attainment",
     sheetUrl: cfg.sheetUrl || null,
     penaltyBy: cfg.penaltyBy, mode: cfg.mode, excludeBots: !!cfg.excludeBots,
@@ -1742,17 +1830,28 @@ function createKillrace(deps) {
       games.forEach((g, i) => { g.seq = i + 1; });
       for (const g of boostTargets(games, cfg)) g.boost = cfg.boostMul;
     }
-    // 사망 감점 기준(§1.22) — "tier" 면 팀마다 티어 순서 감점표를 한 번 만든다(티어표 · 팀 줄 tier). 못 만들면 그 팀은 슬롯 순서
+    // 사망 감점 기준(§1.22 · q_1797159 · q_1797160)
+    //   - "zero_contrib" / racePenalty==="zero_contrib": 티어별 정본 감점 + 기여 0(0킬 & 100딜 미만) 사망만 적용
+    //   - "tier_table": 티어별 정본 감점(1T/1.5T -5 · 2~3T -4 · 4~5T -3 · 6~7T -2 · 8~9T -1 · 배치전 -2)
+    //   - "tier": 팀 안 티어 순서 감점표(7회~8회 호환)
+    const zeroContribMode = cfg.penaltyBy === "zero_contrib" || !!(cfg.race && cfg.race.penalty === "zero_contrib");
     const penByTeam = new Map();
-    if (cfg.penaltyBy === "tier") {
+    if (cfg.penaltyBy === "tier" || cfg.penaltyBy === "tier_table" || zeroContribMode) {
       const tiers = await loadTiers();
-      for (const team of teams) penByTeam.set(team.name, tierPenaltyMap(team.members, tiers));
+      for (const team of teams) {
+        penByTeam.set(
+          team.name,
+          (cfg.penaltyBy === "tier_table" || zeroContribMode)
+            ? tierDeathPenaltyMap(team.members, tiers)
+            : tierPenaltyMap(team.members, tiers)
+        );
+      }
     }
     for (const rec of records) {
       if (rec.excluded) continue;
       const teamOv = (cfg.teamOverrides && cfg.teamOverrides[rec.teamName]) || null;
       const useSlotPen = cfg.teamSlotPenalties && cfg.teamSlotPenalties[rec.teamName]
-        && (cfg.scoring === "classic" || (cfg.race && cfg.race.penalty === "tier_scaled"));
+        && (cfg.scoring === "classic" || (cfg.race && (cfg.race.penalty === "tier_scaled" || cfg.race.penalty === "zero_contrib")));
       if (teamOv && Array.isArray(teamOv.slotPenalty)) {
         rec.penBySlot = arrayToPenBySlot(teamOv.slotPenalty, rec.members);
       } else if (useSlotPen) {
@@ -1760,6 +1859,7 @@ function createKillrace(deps) {
       } else {
         rec.penBySlot = penByTeam.get(rec.teamName) || null;
       }
+      rec.zeroContribOnly = zeroContribMode;
       rec.scoreMultiplier = teamOv && Number.isFinite(teamOv.scoreMultiplier) ? teamOv.scoreMultiplier : 1;
       rec.used = deathMode === "deathType" ? "deathType" : rec.telemetry ? "telemetry" : "deathType_fallback";
       rec.verdict = rec.members.map((mm) => (rec.used === "telemetry"
@@ -2354,15 +2454,28 @@ module.exports = {
   VALID_TIME_CUT_MODES,
   VALID_PRIZE_SPLIT_MODES,
   PRIZE_POOL_MAX_KRW,
+  TIER_ALLOT,
+  TIER_ALLOT_NONE,
+  TIER_GOAL_80,
+  TIER_GOAL_80_NONE,
+  TIER_DEATH_PENALTY,
+  TIER_DEATH_PENALTY_NONE,
+  tierAllotOf,
+  tierGoal80Of,
+  tierDeathPenaltyOf,
+  tierDeathPenaltyMap,
+  isZeroContrib,
+  isZeroContribDeath,
+  zeroContribDeathPenaltyOf,
   inHardWindow,
   normSheetUrl,
-  COMMANDS, createKillrace, scoring: { SLOT_PENALTY, LEAVE_SCORE, CHICKEN_BONUS, dmgPoints, chickenPoints, baseScore, applyBoost, raceScore },   // 점수식은 여기 한 벌 — 스샷 잠정(killrace-shot.cjs) · 팀장 검증(killrace-captain.cjs)이 같은 식을 쓴다
+  COMMANDS, createKillrace, scoring: { SLOT_PENALTY, TIER_DEATH_PENALTY, TIER_DEATH_PENALTY_NONE, tierDeathPenaltyOf, tierDeathPenaltyMap, isZeroContrib, isZeroContribDeath, zeroContribDeathPenaltyOf, TIER_ALLOT, TIER_ALLOT_NONE, TIER_GOAL_80, TIER_GOAL_80_NONE, tierAllotOf, tierGoal80Of, LEAVE_SCORE, CHICKEN_BONUS, dmgPoints, chickenPoints, baseScore, applyBoost, raceScore },   // 점수식은 여기 한 벌 — 스샷 잠정(killrace-shot.cjs) · 팀장 검증(killrace-captain.cjs)이 같은 식을 쓴다
   telemetry: { fetchTelemetry },                                                 // 텔레메트리 스트리밍 — 판별 상세 기록(killrace-detail.cjs)이 같은 해석기를 쓴다
   tiers: { tierRowsByMerge },                                                    // 같은 사람 계정끼리 티어 나누기(§1.26) — 공개 티어 읽기(killrace-tiers.cjs · §1.29)가 같은 묶기를 쓴다
   _test: {
     OFFICIAL_SINCE_EVENT_ID, seasonOfEvent,
     HARD_END_TOLERANCE_MS, HARD_END_GRACE_MS, VALID_TIME_CUT_MODES, VALID_PRIZE_SPLIT_MODES, PRIZE_POOL_MAX_KRW, inHardWindow, normSheetUrl,
-    SLOT_PENALTY, LEAVE_SCORE, CHICKEN_BONUS, OPEN_EVENTS_MAX, BOOST_SEQ_FROM_EVENT, BOOST_SEQS_DEFAULT, LATE_REVIVE_FROM_EVENT, LATE_REVIVE_MODES, REVIVE_PHASE_DEFAULT, REVIVE_GRACE_SEC_DEFAULT, REVIVE_GRACE_FROM_EVENT, LATE_REVIVE_CUT_SEC_FALLBACK, REVIVE_JOBS_PER_RUN, REVIVE_RETRY_MS, baseScore, applyBoost, finalScore, tierPenaltyMap, penaltyOf, TIER_PENALTY_FROM_EVENT, LATE_START_GRACE_MS, LATE_START_GRACE_FROM, startsInWindow, botAdjOf, pickCurrentEvent, CURRENT_GRACE_MS, boostTarget, boostTargets, seqBoosts, normEventConfig, buildBoard, buildPlayers, raceScore, rankRace, RACE_GOAL_DEFAULT, TIER_ALLOT, RACE_TIER_GOAL_RATIO, tierAllotOf, teamGoalOf, RACE_TIER_GOAL_FROM_EVENT, teamEndOf, formatChannelPost, formatReport, tierRowsByMerge, kstHm, kstMdHm, mapKo, normTeam, teamSig, teamCandidates, classify, modeReason, pickPlayer,
+    SLOT_PENALTY, TIER_DEATH_PENALTY, TIER_DEATH_PENALTY_NONE, tierDeathPenaltyOf, tierDeathPenaltyMap, isZeroContrib, isZeroContribDeath, zeroContribDeathPenaltyOf, LEAVE_SCORE, CHICKEN_BONUS, OPEN_EVENTS_MAX, BOOST_SEQ_FROM_EVENT, BOOST_SEQS_DEFAULT, LATE_REVIVE_FROM_EVENT, LATE_REVIVE_MODES, REVIVE_PHASE_DEFAULT, REVIVE_GRACE_SEC_DEFAULT, REVIVE_GRACE_FROM_EVENT, LATE_REVIVE_CUT_SEC_FALLBACK, REVIVE_JOBS_PER_RUN, REVIVE_RETRY_MS, baseScore, applyBoost, finalScore, tierPenaltyMap, penaltyOf, TIER_PENALTY_FROM_EVENT, LATE_START_GRACE_MS, LATE_START_GRACE_FROM, startsInWindow, botAdjOf, pickCurrentEvent, CURRENT_GRACE_MS, boostTarget, boostTargets, seqBoosts, normEventConfig, buildBoard, buildPlayers, raceScore, rankRace, RACE_GOAL_DEFAULT, TIER_ALLOT, TIER_ALLOT_NONE, TIER_GOAL_80, TIER_GOAL_80_NONE, RACE_TIER_GOAL_RATIO, tierAllotOf, tierGoal80Of, teamGoalOf, RACE_TIER_GOAL_FROM_EVENT, teamEndOf, formatChannelPost, formatReport, tierRowsByMerge, kstHm, kstMdHm, mapKo, normTeam, teamSig, teamCandidates, classify, modeReason, pickPlayer,
     telemetryVerdict, deathTypeVerdict, lateReviveCheck, reviveOutOf, reviveWho, scoreGame, rankTeams, formatCard, deadLine, formatExcluded, formatReport, formatPublic, formatChannelPost,
     splitMessages, createTelemetryScanner, makeTelemetryCollector, fetchTelemetry, verdictNote, parseRoster, formatHistory, lineupFor, playerRows, PLAYERS_TABLE_PAUSE_MS,
   },

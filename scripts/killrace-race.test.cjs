@@ -120,22 +120,27 @@ test("집계 DM · 공개 발표 — 레이스 회차는 규칙 줄 · 도착 �
   assert.match(K.formatCard({ seq: 1, map: "Erangel_Main", createdAtMs: 0, place: 3, kills: 2, damage: 250, dmgPts: 2, chicken: 0, penalty: 4, deadSlots: [1], score: 0, members: [] }), /감점 -4/);
 });
 
-// §1.39.1 팀 목표 = 팀원 티어 할당 합(9회부터 · 오너 10/17)
-test("tier allot goal — 1·3·5·7 = 131 × 0.8 = 105 · no tier ×4 = 44 × 0.8 = 35 · teamGoals wins · 8회 stays fixed", () => {
+// §1.39.1 + q_1797159 개인 할당 +30%(×80% 목표반영) — 1T:83/66 · 1.5T:72/57 · 2T:55/44 · 3T:42/33 · 4T:35/28 · 5T:29/23 · 6T:21/17 · 7T:17/14 · 8T:14/11 · 9T:10/8 · 배치전(임시 7T):17/14
+test("tier allot goal — q_1797159 +30% 정본 · 1·3·5·7 = 171 × 0.8 = 137 · no tier ×4 = 68 × 0.8 = 54 · teamGoals wins · 8회 stays fixed", () => {
   const K = require("../killrace.cjs")._test;
   const mem = (tiers) => tiers.map((t, i) => ({ slot: i + 1, ign: `p${i + 1}`, accountId: `account.${i}`, ...(t == null ? {} : { tier: t }) }));
-  assert.deepEqual(K.teamGoalOf(mem([1, 3, 5, 7]), null), { goal: 105, sum: 131, missing: 0 });
-  assert.deepEqual(K.teamGoalOf(mem([null, null, null, null]), null), { goal: 35, sum: 44, missing: 4 });
-  // 티어표(닉 소문자)에서 찾기 · 1.5 키 · 표 밖 티어 = 11
+  assert.deepEqual(K.teamGoalOf(mem([1, 3, 5, 7]), null), { goal: 137, sum: 171, missing: 0 });
+  assert.deepEqual(K.teamGoalOf(mem([null, null, null, null]), null), { goal: 54, sum: 68, missing: 4 });
+  // 티어표(닉 소문자)에서 찾기 · 1.5 키 · 9T = 10
   const tiers = { list: { p1: { tier: 1.5 }, p2: { tier: 2 } }, byAccount: {} };
-  assert.deepEqual(K.teamGoalOf(mem([null, null, 4, 9]), tiers), { goal: 108, sum: 55 + 42 + 27 + 11, missing: 0 });
+  assert.deepEqual(K.teamGoalOf(mem([null, null, 4, 9]), tiers), { goal: 138, sum: 72 + 55 + 35 + 10, missing: 0 });
+  // 단건 ×80% 목표반영 정본 전 티어 검증
+  assert.deepEqual(
+    [1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, null].map((t) => [K.tierAllotOf(t), K.tierGoal80Of(t)]),
+    [[83, 66], [72, 57], [55, 44], [42, 33], [35, 28], [29, 23], [21, 17], [17, 14], [14, 11], [10, 8], [17, 14]]
+  );
   assert.equal(K.normEventConfig({ scoring: "race" }, 9).race.goalBy, "tier");
   assert.equal(K.normEventConfig({ scoring: "race", raceGoal: 150 }, 8).race.goalBy, "fixed");
   assert.equal(K.normEventConfig({ scoring: "race", raceGoalBy: "fixed" }, 9).race.goalBy, "fixed");
-  const race = { ...K.normEventConfig({ scoring: "race", teamGoals: { B: 120 } }, 9).race, tierGoals: { A: 105, B: 35 } };
+  const race = { ...K.normEventConfig({ scoring: "race", teamGoals: { B: 120 } }, 9).race, tierGoals: { A: 137, B: 54 } };
   const team = (name) => ({ team: { name }, total: 0, games: [] });
   const list = [team("A"), team("B"), team("C")];
   K.rankRace(list, race);
   const g = Object.fromEntries(list.map((t) => [t.team.name, t.goal]));
-  assert.deepEqual(g, { A: 105, B: 120, C: K.RACE_GOAL_DEFAULT });
+  assert.deepEqual(g, { A: 137, B: 120, C: K.RACE_GOAL_DEFAULT });
 });
