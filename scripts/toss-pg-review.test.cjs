@@ -103,12 +103,34 @@ test("신청 직후 토스 결제위젯이 기본 · 계좌이체 전환이 살�
 });
 
 function visibleHtmlText(html) {
-  return html
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ");
+  const s = String(html || "");
+  const lower = s.toLowerCase();
+  const out = [];
+  let i = 0;
+  while (i < s.length) {
+    if (s.startsWith("<!--", i)) {
+      const end = s.indexOf("-->", i + 4);
+      i = end < 0 ? s.length : end + 3;
+    } else if (s[i] === "<") {
+      const close = s.indexOf(">", i + 1);
+      if (close < 0) break;
+      const tag = lower.slice(i + 1, close).trim();
+      const skip = /^script(?:\s|$|\/)/.test(tag) ? "</script" : /^style(?:\s|$|\/)/.test(tag) ? "</style" : null;
+      i = close + 1;
+      if (skip) {
+        const end = lower.indexOf(skip, i);
+        if (end < 0) break;
+        const endGt = s.indexOf(">", end + skip.length);
+        i = endGt < 0 ? s.length : endGt + 1;
+      }
+      out.push(" ");
+    } else {
+      const next = s.indexOf("<", i);
+      out.push(next < 0 ? s.slice(i) : s.slice(i, next));
+      i = next < 0 ? s.length : next;
+    }
+  }
+  return out.join("").replace(/\s+/g, " ");
 }
 
 function loadValidityFn(html) {
