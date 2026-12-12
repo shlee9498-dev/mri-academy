@@ -817,3 +817,278 @@ test("Item #206 감점표 · 이탈/늦부활 -10 · 개인할당 +30% · Part B
   }
 });
 
+// ═══════════════ 9. 보안/정합 회귀 테스트 (1-pass 리뷰 결함 1~3 전수 차단 검증) ═══════════════
+test("[회귀 #1 IDOR] POST /api/killrace/auto/cancel: 비관리자가 타인 pubgNick/discordId로 강제 취소 불가 (admin만 허용)", async () => {
+  const db = createFakeDb({
+    initialRegistry: [
+      { discord_id: "victim", discord_name: "피해자", platform: "steam", pubg_name: "Victim_IGN", season: 44 },
+      { discord_id: "attacker", discord_name: "공격자", platform: "steam", pubg_name: "Attacker_IGN", season: 44 },
+    ],
+  });
+  const app = createMiniApp();
+  const unmanned = UM.createUnmannedKillrace({
+    sbSelect: db.sbSelect,
+    sbInsert: db.sbInsert,
+    sbPatch: db.sbPatch,
+    opsGet: db.opsGet,
+    opsSet: db.opsSet,
+    userOf: (req) => req.user || null,
+    isAdmin: (req) => req.headers["x-admin-key"] === "admin-key",
+    now: () => Date.parse("2026-12-13T18:00:00+09:00"),
+  });
+  unmanned.mount(app);
+
+  // 피해자만 참가 신청
+  const jv = await app.invoke("POST", "/api/killrace/auto/join", {
+    user: { id: "victim", name: "피해자" },
+    body: { slot: "today", platform: "steam" },
+  });
+  assert.equal(jv.status, 200);
+
+  // 1) 미참가 공격자가 타인의 pubgNick으로 취소 시도 → 404 (피해자 무사)
+  const attackByNick = await app.invoke("POST", "/api/killrace/auto/cancel", {
+    user: { id: "attacker", name: "공격자" },
+    body: { slot: "today", platform: "steam", pubgNick: "Victim_IGN" },
+  });
+  assert.equal(attackByNick.status, 404);
+  assert.equal(attackByNick.body.code, "not_signed_up");
+
+  // 2) 공격자가 타인의 discordId로 취소 시도 → 403 forbidden
+  const attackByDc = await app.invoke("POST", "/api/killrace/auto/cancel", {
+    user: { id: "attacker", name: "공격자" },
+    body: { slot: "today", platform: "steam", discordId: "victim" },
+  });
+  assert.equal(attackByDc.status, 403);
+  assert.equal(attackByDc.body.code, "forbidden");
+
+  // 피해자가 여전히 참가 중인지 확인
+  const s1 = await app.invoke("GET", "/api/killrace/auto/sessions?slot=today&platform=steam");
+  assert.equal(s1.body.sessions[0].entries.length, 1);
+  assert.equal(s1.body.sessions[0].entries[0].pubgNick, "Victim_IGN");
+
+  // 3) 공격자도 참가한 뒤 타인 pubgNick을 넘겨 취소 시도 → 본인(Attacker_IGN)만 취소되고 피해자(Victim_IGN) 유지!
+  await app.invoke("POST", "/api/killrace/auto/join", {
+    user: { id: "attacker", name: "공격자" },
+    body: { slot: "today", platform: "steam" },
+  });
+  const selfOnly = await app.invoke("POST", "/api/killrace/auto/cancel", {
+    user: { id: "attacker", name: "공격자" },
+    body: { slot: "today", platform: "steam", pubgNick: "Victim_IGN" },
+  });
+  assert.equal(selfOnly.status, 200);
+  assert.equal(selfOnly.body.removed.pubgNick, "Attacker_IGN");
+  assert.equal(selfOnly.body.session.entries.length, 1);
+  assert.equal(selfOnly.body.session.entries[0].pubgNick, "Victim_IGN");
+
+  // 4) admin은 pubgNick으로 지정 취소 가능
+  const adminCancel = await app.invoke("POST", "/api/killrace/auto/cancel", {
+    headers: { "x-admin-key": "admin-key" },
+    body: { slot: "today", platform: "steam", pubgNick: "Victim_IGN" },
+  });
+  assert.equal(adminCancel.status, 200);
+  assert.equal(adminCancel.body.removed.pubgNick, "Victim_IGN");
+  assert.equal(adminCancel.body.session.entries.length, 0);
+});
+
+test("[회귀 #2 verifyPubg fail-open & accountId 주입 차단] 404/429 오류 삼킴 금지 · 비관리자 accountId 주입 403", async () => {
+  const db = createFakeDb();
+  let mode = "404_throw";
+  const app = createMiniApp();
+  const unmanned = UM.createUnmannedKillrace({
+    sbSelect: db.sbSelect,
+    sbInsert: db.sbInsert,
+    sbPatch: db.sbPatch,
+    opsGet: db.opsGet,
+    opsSet: db.opsSet,
+    userOf: (req) => req.user || null,
+    isAdmin: (req) => req.headers["x-admin-key"] === "admin-key",
+    findPlayer: async (_plat, nick) => {
+      if (mode === "404_throw") {
+        throw Object.assign(new Error("PUBG player not found"), { status: 404 });
+      }
+      if (mode === "429_throw") {
+        throw Object.assign(new Error("rate limit exceeded"), { status: 429 });
+      }
+      if (mode === "ok") {
+        return { id: `account.verified_${nick}`, attributes: { name: nick } };
+      }
+      return null;
+    },
+  });
+  unmanned.mount(app);
+
+  // 1) verifyPubg=true + findPlayer 404 throw → 절대 저장되지 않고 404 반환
+  const r404 = await app.invoke("POST", "/api/killrace/player-accounts", {
+    user: { id: "u1", name: "유저1" },
+    body: { platform: "kakao", pubgNick: "Ghost_Nick", verifyPubg: true },
+  });
+  assert.equal(r404.status, 404);
+  assert.equal(r404.body.code, "pubg_player_not_found");
+  assert.equal(db.tables.clan_registry.length, 0);
+
+  // 2) verifyPubg=true + 429 일시 오류 → fail-open 금지, 503 pubg_rate_limited
+  mode = "429_throw";
+  const r429 = await app.invoke("POST", "/api/killrace/player-accounts", {
+    user: { id: "u1", name: "유저1" },
+    body: { platform: "kakao", pubgNick: "GmI_academyMRI", verifyPubg: true },
+  });
+  assert.equal(r429.status, 503);
+  assert.equal(r429.body.code, "pubg_rate_limited");
+  assert.equal(db.tables.clan_registry.length, 0);
+
+  // 3) 비관리자가 임의 accountId를 body에 주입 시도 → 403 account_id_admin_only 차단
+  mode = "ok";
+  const rSpoof = await app.invoke("POST", "/api/killrace/player-accounts", {
+    user: { id: "u1", name: "유저1" },
+    body: { platform: "kakao", pubgNick: "GmI_academyMRI", accountId: "account.stolen_id" },
+  });
+  assert.equal(rSpoof.status, 403);
+  assert.equal(rSpoof.body.code, "account_id_admin_only");
+  assert.equal(db.tables.clan_registry.length, 0);
+
+  // 4) 비관리자가 accountId 없이 verifyPubg=true 호출 → 서버 findPlayer 결과로만 account_id 저장
+  const rOk = await app.invoke("POST", "/api/killrace/player-accounts", {
+    user: { id: "u1", name: "유저1" },
+    body: { platform: "kakao", pubgNick: "GmI_academyMRI", verifyPubg: true },
+  });
+  assert.equal(rOk.status, 200);
+  assert.equal(db.tables.clan_registry.length, 1);
+  assert.equal(db.tables.clan_registry[0].account_id, "account.verified_GmI_academyMRI");
+
+  // 5) admin은 명시적 accountId 지정 허용
+  const rAdmin = await app.invoke("POST", "/api/killrace/player-accounts", {
+    headers: { "x-admin-key": "admin-key" },
+    body: { discordId: "u2", platform: "steam", pubgNick: "Admin_Set_IGN", accountId: "account.admin_id" },
+  });
+  assert.equal(rAdmin.status, 200);
+  assert.equal(db.tables.clan_registry.find((r) => r.discord_id === "u2").account_id, "account.admin_id");
+});
+
+test("[회귀 #3] 우선권 자가부여 차단 · 편성후 대기0 취소 시 유령팀원 제거/8명미만 편성보류 · live/finished/cancelled 상태가드", async () => {
+  const reg = [];
+  for (let i = 1; i <= 12; i++) {
+    reg.push({ discord_id: `m${i}`, discord_name: `선수${i}`, platform: "steam", pubg_name: `IGN_${i}`, season: 44 });
+  }
+  const db = createFakeDb({ initialRegistry: reg });
+  const app = createMiniApp();
+  let clock = Date.parse("2026-12-13T18:00:00+09:00");
+  const tierByIgn = Object.fromEntries(
+    Array.from({ length: 12 }, (_, i) => [`ign_${i + 1}`, { tier: [1, 2, 3, 4, 4, 5, 5, 6, 6, 7, 8, 9][i], games: 10, personalScore: 10 - i * 0.7 }])
+  );
+  const unmanned = UM.createUnmannedKillrace({
+    sbSelect: db.sbSelect,
+    sbInsert: db.sbInsert,
+    sbPatch: db.sbPatch,
+    opsGet: db.opsGet,
+    opsSet: db.opsSet,
+    userOf: (req) => req.user || null,
+    isAdmin: (req) => req.headers["x-admin-key"] === "admin-key",
+    lookupSteamTier: async ({ ign }) => (ign ? tierByIgn[ign.toLowerCase()] || null : null),
+    now: () => clock,
+  });
+  unmanned.mount(app);
+
+  // 1) 우선권 자가부여 차단: 비관리자가 today 슬롯에 priorDaySignup/fixedParticipant/nextRoundPriority=true 전송해도 모두 false!
+  const jSelf = await app.invoke("POST", "/api/killrace/auto/join", {
+    user: { id: "m1", name: "선수1" },
+    body: {
+      slot: "today",
+      platform: "steam",
+      priorDaySignup: true,
+      fixedParticipant: true,
+      nextRoundPriority: true,
+      source: "discord",
+    },
+  });
+  assert.equal(jSelf.status, 200);
+  assert.equal(jSelf.body.entry.priorDaySignup, false);
+  assert.equal(jSelf.body.entry.nextRoundPriority, false);
+  assert.equal(jSelf.body.entry.source, "app");
+
+  // tomorrow 슬롯은 서버 측 자동 priorDaySignup=true
+  const jTmr = await app.invoke("POST", "/api/killrace/auto/join", {
+    user: { id: "m1", name: "선수1" },
+    body: { slot: "tomorrow", platform: "steam" },
+  });
+  assert.equal(jTmr.status, 200);
+  assert.equal(jTmr.body.entry.priorDaySignup, true);
+
+  // 2) 12명(4:4:4 3팀 · 대기 식스맨 0명) 편성 후 1팀 팀장 취소 → 유령 팀원 0, 팀장 자동 승격, 목표점수 재계산!
+  for (let i = 2; i <= 12; i++) {
+    clock += 1000;
+    await app.invoke("POST", "/api/killrace/auto/join", {
+      user: { id: `m${i}`, name: `선수${i}` },
+      body: { slot: "today", platform: "steam" },
+    });
+  }
+  const f12 = await app.invoke("POST", "/api/killrace/auto/form", {
+    headers: { "x-admin-key": "admin-key" },
+    body: { slot: "today", platform: "steam" },
+  });
+  assert.equal(f12.status, 200);
+  assert.equal(f12.body.formation.teams.length, 3);
+  assert.equal(f12.body.formation.waitlist.length, 0);
+  const t1Cap = f12.body.formation.teams[0].members[0];
+  const t1GoalBefore = f12.body.formation.teams[0].goalScore;
+
+  const cCap = await app.invoke("POST", "/api/killrace/auto/cancel", {
+    user: { id: t1Cap.discordId, name: t1Cap.displayName },
+    body: { slot: "today", platform: "steam" },
+  });
+  assert.equal(cCap.status, 200);
+  assert.equal(cCap.body.memberRemovedFromTeam, true);
+  assert.equal(cCap.body.formationReverted, undefined);
+  const allTeamMembersAfter = cCap.body.session.teams.flatMap((t) => t.members);
+  assert.equal(allTeamMembersAfter.length, 11);
+  assert.equal(allTeamMembersAfter.some((m) => m.pubgNick === t1Cap.pubgNick), false, "유령 팀원이 남아있음");
+  const updatedTeamWith3 = cCap.body.session.teams.find((t) => t.members.length === 3);
+  assert.ok(updatedTeamWith3);
+  assert.notEqual(updatedTeamWith3.captainName, t1Cap.displayName);
+  assert.equal(updatedTeamWith3.teamName, `${updatedTeamWith3.captainName}팀`);
+  assert.ok(updatedTeamWith3.goalScore < t1GoalBefore);
+
+  // 3) 8명까지 취소 후 1명 더 취소(7명 < 8명) → 편성 보류(status='open', teams=[]) 자동 원복!
+  const remainingIds = f12.body.session.entries
+    .map((e) => e.discordId)
+    .filter((id) => id !== t1Cap.discordId);
+  // 현재 11명 → 4명 더 취소하면 7명
+  for (let k = 0; k < 3; k++) {
+    await app.invoke("POST", "/api/killrace/auto/cancel", {
+      user: { id: remainingIds[k], name: `p` },
+      body: { slot: "today", platform: "steam" },
+    });
+  }
+  const cDropBelow8 = await app.invoke("POST", "/api/killrace/auto/cancel", {
+    user: { id: remainingIds[3], name: `p` },
+    body: { slot: "today", platform: "steam" },
+  });
+  assert.equal(cDropBelow8.status, 200);
+  assert.equal(cDropBelow8.body.formationReverted, true);
+  assert.equal(cDropBelow8.body.formationRevertedReason, "insufficient_players");
+  assert.equal(cDropBelow8.body.session.status, "open");
+  assert.equal(cDropBelow8.body.session.teams.length, 0);
+
+  // 4) live / finished / cancelled 상태에서 admin reshuffle & swap 일관 차단 검증
+  const rawState = await db.opsGet(UM.UNMANNED_SESSIONS_KEY);
+  const key = Object.keys(rawState.byKey)[0];
+  for (const [st, expectedCode] of [["live", "session_already_live"], ["finished", "session_finished"], ["cancelled", "session_cancelled"]]) {
+    rawState.byKey[key].status = st;
+    await db.opsSet(UM.UNMANNED_SESSIONS_KEY, rawState);
+
+    const rResh = await app.invoke("POST", "/api/killrace/auto/admin/reshuffle", {
+      headers: { "x-admin-key": "admin-key" },
+      body: { sessionKey: key, slot: "today", platform: "steam" },
+    });
+    assert.equal(rResh.status, 409);
+    assert.equal(rResh.body.code, expectedCode);
+
+    const rSwap = await app.invoke("POST", "/api/killrace/auto/admin/swap", {
+      headers: { "x-admin-key": "admin-key" },
+      body: { sessionKey: key, slot: "today", platform: "steam", playerA: "IGN_1", playerB: "IGN_2" },
+    });
+    assert.equal(rSwap.status, 409);
+    assert.equal(rSwap.body.code, expectedCode);
+  }
+});
+
+
