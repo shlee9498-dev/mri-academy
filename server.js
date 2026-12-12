@@ -59,6 +59,8 @@ const killracePreset = require("./killrace-preset.cjs");
 // 킬내기 무인 자동화 엔진 · 앱↔디스코드 양방향 동기화(DDL 0건 · ops_state 저장) — 시험 scripts/killrace-auto.test.cjs
 const killraceAuto = require("./killrace-auto.cjs");
 const killAutoSync = require("./killrace-auto-sync.cjs");
+// 무인 킬내기 듀얼계정 SSOT · 카배 샤드 집계 · 티어 분리 · 자동 편성 · 운영진 3버튼 (Item #209) — 시험 tests/killrace-unmanned.test.cjs
+const killraceUnmanned = require("./lib/killrace-unmanned.js");
 // 킬내기 v4 팀장 실시간 입력 · PUBG API 대조 · 차등 상금 분배(ops_state 저장 · DDL §120 선택) — 시험 scripts/killrace-captain.test.cjs
 const killraceCaptain = require("./killrace-captain.cjs");
 // 킬내기 판별 상세 기록 채우기(§1.12 · DDL §67) — 대회 시간 밖에 1분에 매치 하나. 시험 scripts/killrace-detail.test.cjs
@@ -7430,6 +7432,39 @@ async function gmiGuildMember(discordId) {
       }
       return false;
     },
+  });
+  // 무인 킬내기 듀얼계정 SSOT · 오늘/내일 1버튼 · 자동 편성 · 운영진 3버튼 · 카배 집계 (/api/killrace/player-accounts · /api/killrace/auto/*)
+  const killUnmanned = killraceUnmanned.createUnmannedKillrace({
+    sbSelect,
+    sbInsert,
+    sbPatch,
+    opsGet: krOpsGet,
+    opsSet: krOpsSet,
+    userOf: (req) => getUser(req) || killMembers.userOf(req),
+    isAdmin: krAdminOrOwner,
+    lookupSteamTier: async ({ accountId, ign }) => {
+      if (!killTiers || typeof killTiers.lookupAccount !== "function") return null;
+      return killTiers.lookupAccount(accountId, ign);
+    },
+    findPlayer: process.env.PUBG_API_KEY ? (plat, nick) => findPlayer(plat, nick, 600_000) : null,
+    pubgLookupPlayers: process.env.PUBG_API_KEY
+      ? async (plat, nicks) => {
+          const out = [];
+          for (let i = 0; i < nicks.length; i += 10) {
+            const chunk = nicks.slice(i, i + 10).map(encodeURIComponent).join(",");
+            const r = await pubgGet(`/shards/${plat}/players?filter[playerNames]=${chunk}`, 0);
+            if (r && Array.isArray(r.data)) out.push(...r.data);
+          }
+          return out;
+        }
+      : null,
+    pubgFetchMatch: process.env.PUBG_API_KEY ? (plat, matchId) => pubgMatch(plat, matchId, 0) : null,
+    fetchTelemetry: killrace.telemetry.fetchTelemetry,
+    guildId: process.env.DISCORD_GUILD_ID || "1404377122914701332",
+  });
+  killUnmanned.mount(app, {
+    limiter: limit("krUnmanned", 60, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })),
+    fallbackToLegacyCancel: true,
   });
   killAuto.mount(app, { limiter: limit("krAuto", 60, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
   if (process.env.SUPABASE_URL) setInterval(() => { killAuto.tick(); }, 60000).unref();
