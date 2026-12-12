@@ -6,19 +6,29 @@
 // 환경변수 미설정 시 안전하게 no-op/dry-run 으로 동작하며, 비밀값·토큰·키 경로는 절대 출력하지 않는다.
 
 const crypto = require("crypto");
-const { assignTiers } = require("./killrace-tier.cjs");
+const { assignTiers, computeOfficialTierTable, FIRST_PARTICIPATION_LABEL } = require("./killrace-tier.cjs");
 
 const SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 const SHEETS_API_BASE = "https://sheets.googleapis.com/v4/spreadsheets";
 const DEFAULT_VALUE_INPUT_OPTION = "RAW"; // 수식 자동 실행 방지 기본값
 const LIVE_BOARD_MIN_ROWS = 12;           // 팀 수 감소 회차의 잔여 행 제거용 최소 고정 팀 슬롯 수
 const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+const DONGJU_SPREADSHEET_ID = "1YZDX1TH7MjMYu0WMM3t_LpyTdzuDiJQ47I97KHmA9JE";
 
 const TABS = Object.freeze({
   LIVE_BOARD: "LIVE_이번회차_전광판",
   MATCH_LEDGER: "회차별_매치상세원장",
   CAREER_TIERS: "커리어_티어표_자동산정",
   HALL_OF_FAME: "명예의전당_시상원장",
+  GMI_TIER_TABLE: "GMI티어표",
+});
+
+const BLEND_MODE_KO = Object.freeze({
+  killrace_only: "킬내기(10판+)",
+  blended: "킬내기+경쟁전 보정",
+  killrace_low_sample: "킬내기(<10판)",
+  ranked_only: "경쟁전 기준",
+  first_participation: FIRST_PARTICIPATION_LABEL,
 });
 
 // 스프레드시트 수식 주입(Formula Injection) 방지 — 선두 =, +, -, @, \t, \r 문자열에 ' 프리픽스 부착
@@ -242,6 +252,45 @@ function buildHallOfFameRows(awards, { updatedAt } = {}) {
   return sanitizeRows([header, ...rows]);
 }
 
+// 5) GMI티어표 (동주 시트 v4.2 · 정본 개인점수 1~9T + <10판 경쟁전 보정 + 첫참가)
+function buildGmiTierTableRows(players, { updatedAt } = {}) {
+  const header = [
+    "순위", "티어", "티어명", "인게임닉", "디코닉", "판수", "판당킬", "판당딜",
+    "개인점수", "경쟁전티어", "경쟁전평딜", "경쟁전점수", "최종점수", "백분위(%)",
+    "산정구분", "갱신시각(KST)",
+  ];
+  const rawList = Array.isArray(players) ? players : [];
+  const alreadyComputed = rawList.length > 0 && rawList.every(
+    (p) => p && typeof p === "object" && typeof p.blendMode === "string" && "isFirstParticipation" in p && "finalScore" in p
+  );
+  const table = alreadyComputed ? rawList : computeOfficialTierTable(rawList);
+  const stamp = formatKstIso(updatedAt || Date.now());
+
+  const rows = table.map((p) => {
+    const isFirst = !!(p.isFirstParticipation || p.tier == null);
+    const rk = p.rankedStats && typeof p.rankedStats === "object" ? p.rankedStats : null;
+    return [
+      !isFirst && p.rank != null ? Number(p.rank) : "",
+      isFirst ? FIRST_PARTICIPATION_LABEL : `${Number(p.tier)}T`,
+      String(p.tierLabel || FIRST_PARTICIPATION_LABEL),
+      String(p.ign || ""),
+      String(p.discordName || p.nick || ""),
+      Number(p.games) || 0,
+      p.killsPerGame != null ? Number(p.killsPerGame) : 0,
+      p.avgDmg != null ? Number(p.avgDmg) : 0,
+      p.personalScore != null ? Number(p.personalScore) : "",
+      rk && rk.tierLabel ? String(rk.tierLabel) : "",
+      rk && rk.avgDamage != null ? Number(rk.avgDamage) : "",
+      p.rankedScore != null ? Number(p.rankedScore) : "",
+      p.finalScore != null ? Number(p.finalScore) : "",
+      !isFirst && p.percentile != null ? Number(p.percentile) : "",
+      BLEND_MODE_KO[p.blendMode] || (isFirst ? FIRST_PARTICIPATION_LABEL : "킬내기"),
+      stamp,
+    ];
+  });
+  return sanitizeRows([header, ...rows]);
+}
+
 // 스냅샷 → Google Sheets API v4 spreadsheets.values.batchUpdate 요청 객체 생성
 function buildBatchUpdateRequest({
   spreadsheetId = "",
@@ -249,6 +298,7 @@ function buildBatchUpdateRequest({
   matchLedger = null,
   careerTiers = null,
   hallOfFame = null,
+  gmiTierTable = null,
   valueInputOption = DEFAULT_VALUE_INPUT_OPTION,
   liveBoardMinRows = LIVE_BOARD_MIN_ROWS,
   updatedAt = null,
@@ -280,6 +330,13 @@ function buildBatchUpdateRequest({
       range: sheetRange(TABS.HALL_OF_FAME),
       majorDimension: "ROWS",
       values: buildHallOfFameRows(hallOfFame, { updatedAt }),
+    });
+  }
+  if (gmiTierTable != null) {
+    data.push({
+      range: sheetRange(TABS.GMI_TIER_TABLE),
+      majorDimension: "ROWS",
+      values: buildGmiTierTableRows(gmiTierTable, { updatedAt }),
     });
   }
   const id = String(spreadsheetId || "").trim();
@@ -332,21 +389,24 @@ function createSheetsSync({ env = process.env, fetchImpl = globalThis.fetch, now
   }
 
   async function sync(snapshot = {}, opts = {}) {
+    const targetSheetId = String(opts.spreadsheetId || spreadsheetId || "").trim();
     const req = buildBatchUpdateRequest({
-      spreadsheetId,
+      spreadsheetId: targetSheetId,
       liveBoard: snapshot.liveBoard,
       matchLedger: snapshot.matchLedger,
       careerTiers: snapshot.careerTiers,
       hallOfFame: snapshot.hallOfFame,
+      gmiTierTable: snapshot.gmiTierTable,
       valueInputOption: opts.valueInputOption || DEFAULT_VALUE_INPUT_OPTION,
       liveBoardMinRows: opts.liveBoardMinRows != null ? opts.liveBoardMinRows : LIVE_BOARD_MIN_ROWS,
       updatedAt: opts.updatedAt || now(),
     });
     const tabs = req.body.data.map((d) => d.range);
+    const canSend = !!(targetSheetId && sa && !dryRun && opts.dryRun !== true);
     if (!req.body.data.length) {
-      return { ok: true, dryRun: !enabled, skipped: true, reason: "empty_snapshot", tabs: [], request: req };
+      return { ok: true, dryRun: !canSend, skipped: true, reason: "empty_snapshot", tabs: [], request: req };
     }
-    if (!enabled || opts.dryRun === true) {
+    if (!canSend) {
       return {
         ok: true,
         dryRun: true,
@@ -395,7 +455,9 @@ module.exports = {
   SHEETS_API_BASE,
   DEFAULT_VALUE_INPUT_OPTION,
   LIVE_BOARD_MIN_ROWS,
+  DONGJU_SPREADSHEET_ID,
   TABS,
+  BLEND_MODE_KO,
   sanitizeCell,
   sanitizeRows,
   sheetRange,
@@ -405,6 +467,7 @@ module.exports = {
   buildMatchLedgerRows,
   buildCareerTierRows,
   buildHallOfFameRows,
+  buildGmiTierTableRows,
   buildBatchUpdateRequest,
   createSheetsSync,
   _test: { formatKstIso, FORMULA_PREFIX_RE },

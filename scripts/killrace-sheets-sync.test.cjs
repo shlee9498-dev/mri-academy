@@ -215,3 +215,60 @@ test("회귀: 수식 주입(=, +, -, @, \\t, \\r) 이스케이프 + 기본 RAW �
   const careerRows = req.body.data[1].values;
   assert.equal(careerRows[1][2], "'=1+1");
 });
+
+test("동주 시트 v4.2 GMI티어표 탭 빌더: 개인점수 1~9T · <10판 경쟁전 블렌딩 · 첫참가 · 수식 이스케이프", () => {
+  assert.equal(sheets.TABS.GMI_TIER_TABLE, "GMI티어표");
+  assert.equal(sheets.DONGJU_SPREADSHEET_ID, "1YZDX1TH7MjMYu0WMM3t_LpyTdzuDiJQ47I97KHmA9JE");
+
+  const req = sheets.buildBatchUpdateRequest({
+    spreadsheetId: sheets.DONGJU_SPREADSHEET_ID,
+    gmiTierTable: [
+      { ign: "GmI_yoonpyo", discordName: "윤표", games: 12, kills: 49, damage: 5736 },
+      {
+        ign: "GmI_bbubbu",
+        discordName: "뿌뿌",
+        games: 4,
+        kills: 8,
+        damage: 1200,
+        rankedStats: { tier: "Master", roundsPlayed: 80, avgDamage: 400, avgKills: 2.5 },
+      },
+      { ign: "Gmi_brw", discordName: "=카마", games: 26, kills: 17, damage: 2749, chickens: 9 },
+      { ign: "GmI_First", discordName: "신입", games: 0 },
+    ],
+    updatedAt: Date.parse("2026-12-12T13:00:00Z"),
+  });
+
+  assert.equal(req.url, "https://sheets.googleapis.com/v4/spreadsheets/1YZDX1TH7MjMYu0WMM3t_LpyTdzuDiJQ47I97KHmA9JE/values:batchUpdate");
+  assert.equal(req.body.data.length, 1);
+  assert.equal(req.body.data[0].range, "'GMI티어표'!A1");
+
+  const rows = req.body.data[0].values;
+  assert.equal(rows.length, 5); // 헤더 1 + 4명
+  assert.equal(rows[0][1], "티어");
+  assert.equal(rows[0][8], "개인점수");
+  assert.equal(rows[0][12], "최종점수");
+
+  // 1위 윤표 (1T)
+  assert.equal(rows[1][0], 1);
+  assert.equal(rows[1][1], "1T");
+  assert.equal(rows[1][3], "GmI_yoonpyo");
+  assert.equal(rows[1][14], "킬내기(10판+)");
+
+  // 2위 뿌뿌 (경쟁전 보정)
+  assert.equal(rows[2][3], "GmI_bbubbu");
+  assert.equal(rows[2][9], "Master");
+  assert.equal(rows[2][10], 400);
+  assert.equal(rows[2][14], "킬내기+경쟁전 보정");
+
+  // 3위 카마 (수식 주입 이스케이프 '=카마, 치킨 무시 개인점수 1.71)
+  assert.equal(rows[3][3], "Gmi_brw");
+  assert.equal(rows[3][4], "'=카마");
+  assert.equal(rows[3][8], 1.71);
+
+  // 4행 첫참가
+  assert.equal(rows[4][0], "");
+  assert.equal(rows[4][1], "첫참가");
+  assert.equal(rows[4][2], "첫참가");
+  assert.equal(rows[4][3], "GmI_First");
+  assert.equal(rows[4][14], "첫참가");
+});

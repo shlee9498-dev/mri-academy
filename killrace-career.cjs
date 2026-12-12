@@ -220,9 +220,14 @@ function enrichCareerWithTiers(players, opts) {
   return killraceTier.assignTiers(players, opts);
 }
 
+// 커리어 목록에 정본 개인점수 1~9T 상대평가 티어 부착 (SSOT)
+function enrichCareerWithOfficialTiers(players, opts) {
+  return killraceTier.computeOfficialTierTable(players, opts);
+}
+
 module.exports = {
   OFFICIAL_SINCE_EVENT_ID,
-  createCareer, buildCareer, enrichCareerWithTiers, keyMaker, reviveOut, mergeRootOf, statsExcludeOf, STATS_EXCLUDE_KEY,
+  createCareer, buildCareer, enrichCareerWithTiers, enrichCareerWithOfficialTiers, keyMaker, reviveOut, mergeRootOf, statsExcludeOf, STATS_EXCLUDE_KEY,
   tier: killraceTier,
   _test: { eventsParam, seasonParam, seasonMatches, keyMaker, MIN_GAMES, OFFICIAL_SINCE_EVENT_ID, PAGE },
 };   // keyMaker · reviveOut = 리더보드(§1.18)가 같은 키 · 같은 인정 판 규칙을 쓴다
