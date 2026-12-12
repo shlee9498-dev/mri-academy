@@ -173,6 +173,8 @@ const DAY = 86400_000;
 const kst = (ms) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
 const daysAgo = (n) => kst(Date.now() - n * DAY);
 const hoursFromNow = (n) => new Date(Date.now() + n * 3600_000).toISOString();
+// P 전환일(2026-12-01 · 계약 §9.82.1 · Item #102) — rosterDb()가 daysAgo() 상대 날짜를 쓰므로 날짜 경과에도 깨지지 않게 기대 라벨을 계산한다.
+const expectedEnrollLabel = (size, startedOn) => (startedOn < "2026-12-01" ? `${size}P 등록` : `${size}P 충전`);
 
 const STAFF = [
   { id: 1, name: "퇴사", role: "trainer", active: false, contact_phone: "000", contact_consent_at: null },
@@ -368,9 +370,11 @@ test("판수 내역 — 날짜순 · 부호 · 누계 = 잔여 · 예약 줄 · 
   rpcOut = {};
   assert.equal(r.status, 200);
   assert.deepEqual([r.json.remaining, r.json.mismatch], [18, false]);
+  const e21 = db.lesson_enrollments.find((e) => e.id === 2);
+  const e10 = db.lesson_enrollments.find((e) => e.id === 3);
   assert.deepEqual(r.json.rows.map((x) => [x.kind, x.games, x.balance, x.trainerName, x.label]).slice(0, 4), [
-    ["enroll", 21, 21, "트레이너B", "21P 등록"], ["lesson", -5, 16, "트레이너B", "수업"],
-    ["enroll", 10, 26, "원장", "10P 등록"], ["lesson", -3, 23, "원장", "수업"],
+    ["enroll", 21, 21, "트레이너B", expectedEnrollLabel(21, e21.started_on)], ["lesson", -5, 16, "트레이너B", "수업"],
+    ["enroll", 10, 26, "원장", expectedEnrollLabel(10, e10.started_on)], ["lesson", -3, 23, "원장", "수업"],
   ]);
   const hold = r.json.rows[4];
   assert.deepEqual([hold.kind, hold.games, hold.balance, hold.trainerKey], ["hold", -5, 18, T(5)]);
@@ -464,8 +468,10 @@ test("수강생 판수 내역 · 수업 목록 — 되돌린 조정은 두 줄 �
   linkFixture(11);
   const r = await callStudent(11, "/games-ledger");
   assert.equal(r.status, 200);
+  const e21 = db.lesson_enrollments.find((e) => e.id === 2);
+  const e10 = db.lesson_enrollments.find((e) => e.id === 3);
   assert.deepEqual(r.json.rows.map((x) => [x.kind, x.games, x.balance, x.label]), [
-    ["enroll", 21, 21, "21P 등록"], ["lesson", -5, 16, "수업"], ["adjust", 1, 17, "보상"], ["enroll", 10, 27, "10P 등록"],
+    ["enroll", 21, 21, expectedEnrollLabel(21, e21.started_on)], ["lesson", -5, 16, "수업"], ["adjust", 1, 17, "보상"], ["enroll", 10, 27, expectedEnrollLabel(10, e10.started_on)],
     ["lesson", -3, 24, "수업"], ["adjust", -5, 19, "노쇼"], ["hold", -5, 14, r.json.rows[6].label],
   ]);
   assert.equal(r.json.rows.at(-1).balance, r.json.remaining);
