@@ -188,3 +188,158 @@ test("정본 개인점수 라이브 모드: /api/killrace/tiers · /official · 
   assert.equal(rSync.body.dryRun, true);
   assert.equal(sheetCalls.length, 2);
 });
+
+test("BLOCKER 1 · BLOCKER 2 · BLOCKER 3 · BLOCKER 4 · Secondary 6 회귀 검증", async () => {
+  const kr = require("../killrace.cjs");
+  const casualMod = require("../killrace-casual.cjs");
+
+  // BLOCKER 1: toStoredTierState 는 첫참가(tier: null)를 stored.list 에 절대 넣지 않는다
+  const stored = K.toStoredTierState([
+    { ign: "Ace", tier: 1, rank: 1, tierLabel: "챌린저", games: 12, kills: 40, damage: 5000, personalScore: 7.5, finalScore: 7.5, blendMode: "killrace_only", isFirstParticipation: false },
+    { ign: "GmI_First", tier: null, rank: null, tierLabel: "첫참가", games: 0, kills: 0, damage: 0, personalScore: null, finalScore: null, blendMode: "first_participation", isFirstParticipation: true },
+  ]);
+  assert.equal("ace" in stored.list, true);
+  assert.equal("gmi_first" in stored.list, false, "첫참가는 stored.list 에 들어가면 안 된다");
+  assert.equal("gmi_first" in stored.firstParticipationList, true);
+  // killrace.cjs tierPenaltyMap 은 첫참가가 팀에 있을 때 0티어(-4)로 오인하지 않고 null(슬롯 순서 폴백)을 반환해야 한다
+  const pen = kr._test.tierPenaltyMap(
+    [
+      { slot: 1, ign: "Ace", accountId: "account." + "1".repeat(32) },
+      { slot: 2, ign: "GmI_First", accountId: "account." + "2".repeat(32) },
+    ],
+    stored
+  );
+  assert.equal(pen, null);
+
+  // BLOCKER 2 + BLOCKER 3 + Secondary 6: 첫참가 killrace_members 조회는 found:false → killrace-casual.cjs 에서 opener 역할 정상 통과
+  const queries = [];
+  const NEWBIE_ACC = "account." + "9".repeat(32);
+  const RANKED_ONLY_ACC = "account." + "8".repeat(32);
+  const fakeCareer = {
+    career: async () => ({
+      season: "all",
+      updatedAt: "2026-12-12T13:00:00.000Z",
+      players: [
+        { ign: "GmI_Ace", games: 15, kills: 45, damage: 6000, killsPerGame: 3.0, damagePerGame: 400, aka: [] },
+      ],
+    }),
+  };
+  const sbSelect = async (table, q) => {
+    queries.push({ table, q });
+    if (table === "killrace_members") {
+      return [
+        { ign: "GmI_FirstOpener", display_name: "첫참가팀장", account_id: NEWBIE_ACC, platform: "steam" },
+        { ign: "GmI_RankedOnly", display_name: "경쟁전마스터", account_id: RANKED_ONLY_ACC, platform: "steam" },
+      ];
+    }
+    if (table === "student_snapshots") {
+      return [
+        { player_name: "GmI_RankedOnly", account_id: RANKED_ONLY_ACC, tier: "Master", avg_damage: 400, avg_kills: 2.5, rounds_played: 60 },
+      ];
+    }
+    return [];
+  };
+  const tiersApi = K.createTiers({ sbSelect, career: fakeCareer, now: () => Date.parse("2026-12-12T13:00:00.000Z"), log: { warn() {} } });
+
+  const tableRes = { code: 200, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
+  await tiersApi.get({ query: {} }, tableRes);
+  // Secondary 6: role_event_entries 쿼리에 verified_at=not.is.null 필터 포함
+  const roleQ = queries.find((x) => x.table === "role_event_entries");
+  assert.ok(roleQ && roleQ.q.includes("verified_at=not.is.null"), "role_event_entries 쿼리에 verified_at=not.is.null 필수");
+
+  // BLOCKER 3: ranked_only 선수에 ptsPerGame · rankedBlended · tierSource 정상 노출
+  const rkRow = tableRes.body.list.find((r) => r.ign === "GmI_RankedOnly");
+  assert.equal(rkRow.rankedBlended, true);
+  assert.equal(rkRow.tierSource, "ranked_only");
+  assert.equal(rkRow.ptsPerGame, 7.3);
+
+  // BLOCKER 2: 첫참가 회원의 lookupAccount / lookupIgn 은 found:false 이면서 isFirstParticipation:true 유지
+  const accLookup = await tiersApi.lookupAccount(NEWBIE_ACC, "GmI_FirstOpener");
+  assert.equal(accLookup.found, false);
+  assert.equal(accLookup.tier, null);
+  assert.equal(accLookup.isFirstParticipation, true);
+  assert.equal(accLookup.tierLabel, "첫참가");
+  assert.equal(accLookup.discordName, "첫참가팀장");
+
+  // killrace-casual.cjs 통합: opener 역할을 가진 첫참가 회원은 roleIdsOf 가 정상 호출되어 canOpen=true
+  let roleLookupCalled = 0;
+  const casual = casualMod.createCasual({
+    sbSelect: async () => [],
+    sbInsert: async (_t, row) => [row],
+    sbPatch: async () => [],
+    userOf: () => ({ id: "dc_first_opener" }),
+    memberOf: async () => ({ id: 1, discord_id: "dc_first_opener", display_name: "첫참가팀장", account_id: NEWBIE_ACC, ign: "GmI_FirstOpener" }),
+    tierOf: tiersApi.lookupAccount,
+    roleIdsOf: async () => { roleLookupCalled += 1; return [casualMod.CASUAL_OPENER_ROLE_IDS[0]]; },
+    ownerId: () => "owner_other",
+    now: () => Date.parse("2026-12-12T10:00:00Z"),
+    log: { log() {}, warn() {} },
+  });
+  const casualRes = { code: 200, body: null, headers: {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, setHeader(k, v) { this.headers[k] = v; } };
+  await casual.getList({ query: {} }, casualRes);
+  assert.equal(casualRes.code, 200);
+  assert.equal(roleLookupCalled, 1, "첫참가 회원도 roleIdsOf 가 호출되어야 함");
+  assert.equal(casualRes.body.me.canOpen, true);
+  assert.equal(casualRes.body.me.via, "role");
+
+  // BLOCKER 4: PUBG API 502 / 429 일시 장애 시 기존 정상 캐시 보존 · null 음수 캐시 미기록 · 429 즉시 조기 중단
+  const savedOps = new Map();
+  savedOps.set(K.RANKED_CACHE_KEY, {
+    v: 1,
+    updatedAt: "2026-12-12T00:00:00.000Z", // >6h 만료된 기존 정상 캐시
+    byIgn: {
+      p_transient502: {
+        ign: "P_Transient502",
+        rankedStats: { tier: "Master", avgDamage: 400, avgKills: 2.5, roundsPlayed: 50, rankedScore: 7.3 },
+        fetchedAt: "2026-12-12T00:00:00.000Z",
+      },
+    },
+  });
+  const fetchCalls = [];
+  const api429 = K.createTiers({
+    sbSelect: async (table, q) => {
+      if (table === "ops_state" && q.includes(encodeURIComponent(K.RANKED_CACHE_KEY))) {
+        return [{ value: savedOps.get(K.RANKED_CACHE_KEY) }];
+      }
+      return [];
+    },
+    sbUpsert: async (_t, row) => { savedOps.set(row.key, row.value); return row; },
+    career: {
+      career: async () => ({
+        season: "all",
+        updatedAt: "2026-12-12T13:00:00.000Z",
+        players: [
+          { ign: "P_Ok", games: 3, kills: 24, damage: 3000 },            // 1위(ps=18.0) -> 1번째 조회 성공
+          { ign: "P_Transient502", games: 4, kills: 8, damage: 1200 },   // 2위(캐시 Master 블렌딩 6.38) -> 2번째 조회 502(캐시 보존)
+          { ign: "P_Rate429", games: 5, kills: 10, damage: 1500 },       // 3위(ps=5.0) -> 3번째 조회 429(즉시 조기 중단)
+          { ign: "P_ShouldNotRun", games: 2, kills: 2, damage: 200 },    // 4위(ps=2.0) -> 429 이후 호출 금지
+        ],
+      }),
+    },
+    fetchRankedStats: async ({ ign }) => {
+      fetchCalls.push(ign);
+      if (ign === "P_Ok") return { tier: "Diamond", roundsPlayed: 40, avgDamage: 300, avgKills: 2.0 };
+      if (ign === "P_Transient502") throw Object.assign(new Error("pubg_502"), { status: 502 });
+      if (ign === "P_Rate429") throw Object.assign(new Error("rate_limit"), { status: 429 });
+      return { tier: "Gold", roundsPlayed: 20, avgDamage: 180, avgKills: 1.0 };
+    },
+    now: () => Date.parse("2026-12-12T13:00:00.000Z"),
+    log: { warn() {} },
+  });
+
+  const refOut = await api429.refreshTable({ refreshRanked: true, maxFetch: 15 });
+  assert.equal(refOut.ok, true);
+  assert.equal(refOut.rankedRefreshed, 1);
+  assert.equal(refOut.rankedFailed, 2);
+  assert.equal(refOut.rateLimited, true);
+  // 429 이후 P_ShouldNotRun 은 호출되지 않고 조기 중단되어야 한다
+  assert.deepEqual(fetchCalls, ["P_Ok", "P_Transient502", "P_Rate429"]);
+  const nextCache = savedOps.get(K.RANKED_CACHE_KEY);
+  // P_Ok 는 신규 정상 캐시 저장
+  assert.equal(nextCache.byIgn.p_ok.rankedStats.tier, "Diamond");
+  // P_Transient502 는 502 장애에도 기존 Master(7.3) 정상 캐시가 오염 없이 그대로 보존되어야 함!
+  assert.equal(nextCache.byIgn.p_transient502.rankedStats.tier, "Master");
+  assert.equal(nextCache.byIgn.p_transient502.rankedStats.avgDamage, 400);
+  // P_Rate429 는 6시간 null 음수 캐시가 기록되지 않아야 함!
+  assert.equal("p_rate429" in nextCache.byIgn, false);
+});

@@ -517,7 +517,7 @@ function normalizeRankedStats(input) {
     : 0;
 
   let rankedScore;
-  if (avgDamage != null || avgKills != null) {
+  if (hasCombat) {
     const d = avgDamage != null ? avgDamage : avgKills * 150;
     const k = avgKills != null ? avgKills : avgDamage / 160;
     rankedScore = round2(k + d / 100 + tierBonus);
@@ -574,6 +574,13 @@ function computePersonalScore(player) {
   };
 }
 
+function tierSourceForBlendMode(blendMode) {
+  if (blendMode === "blended") return "blended";
+  if (blendMode === "ranked_only") return "ranked_only";
+  if (blendMode === "first_participation") return "first_participation";
+  return "killrace";
+}
+
 // 10판 미만 경쟁전 시즌 전적 가중 블렌딩 + 기록 전무 시 첫참가 판정
 function computeBlendedScore({ games = 0, personalScore = null, rankedStats = null, minGames = MIN_KILLRACE_GAMES_FULL } = {}) {
   const g = Math.max(0, Math.floor(toNum(games, 0)));
@@ -590,6 +597,8 @@ function computeBlendedScore({ games = 0, personalScore = null, rankedStats = nu
       killraceWeight: 0,
       rankedWeight: 0,
       blendMode: "first_participation",
+      tierSource: "first_participation",
+      rankedBlended: false,
       isFirstParticipation: true,
       rankedStats: null,
       rankedScore: null,
@@ -601,6 +610,8 @@ function computeBlendedScore({ games = 0, personalScore = null, rankedStats = nu
       killraceWeight: 1,
       rankedWeight: 0,
       blendMode: "killrace_only",
+      tierSource: "killrace",
+      rankedBlended: false,
       isFirstParticipation: false,
       rankedStats: rk,
       rankedScore: hasRk ? rk.rankedScore : null,
@@ -615,6 +626,8 @@ function computeBlendedScore({ games = 0, personalScore = null, rankedStats = nu
       killraceWeight: krWeight,
       rankedWeight: rkWeight,
       blendMode: "blended",
+      tierSource: "blended",
+      rankedBlended: true,
       isFirstParticipation: false,
       rankedStats: rk,
       rankedScore: rk.rankedScore,
@@ -626,6 +639,8 @@ function computeBlendedScore({ games = 0, personalScore = null, rankedStats = nu
       killraceWeight: 1,
       rankedWeight: 0,
       blendMode: "killrace_low_sample",
+      tierSource: "killrace",
+      rankedBlended: false,
       isFirstParticipation: false,
       rankedStats: null,
       rankedScore: null,
@@ -636,6 +651,8 @@ function computeBlendedScore({ games = 0, personalScore = null, rankedStats = nu
     killraceWeight: 0,
     rankedWeight: 1,
     blendMode: "ranked_only",
+    tierSource: "ranked_only",
+    rankedBlended: true,
     isFirstParticipation: false,
     rankedStats: rk,
     rankedScore: rk.rankedScore,
@@ -743,13 +760,15 @@ function computeOfficialTierTable(players, opts = {}) {
       damagePerGame: item.avgDmg,
       killsPerGame: item.killsPerGame,
       personalScore: item.personalScore,
-      ptsPerGame: item.personalScore != null ? item.personalScore : item.blend.finalScore,
+      ptsPerGame: item.blend.finalScore != null ? item.blend.finalScore : (item.personalScore != null ? item.personalScore : 0),
       rankedStats: item.blend.rankedStats,
       rankedScore: item.blend.rankedScore,
       finalScore: item.blend.finalScore,
       killraceWeight: item.blend.killraceWeight,
       rankedWeight: item.blend.rankedWeight,
       blendMode: item.blend.blendMode,
+      tierSource: item.blend.tierSource,
+      rankedBlended: item.blend.rankedBlended,
       isFirstParticipation: false,
       sample: item.games >= minGames ? "ok" : "low",
       rank: rankIdx + 1,
@@ -783,6 +802,8 @@ function computeOfficialTierTable(players, opts = {}) {
       killraceWeight: 0,
       rankedWeight: 0,
       blendMode: "first_participation",
+      tierSource: "first_participation",
+      rankedBlended: false,
       isFirstParticipation: true,
       sample: "low",
       rank: null,
@@ -844,6 +865,7 @@ module.exports = {
   computePersonalScore,
   computeRankedScore,
   computeBlendedScore,
+  tierSourceForBlendMode,
   tierMetaForPercentile,
   computeOfficialTierTable,
   computeRelativeTiers,

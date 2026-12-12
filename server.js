@@ -7161,11 +7161,19 @@ async function gmiGuildMember(discordId) {
   const fetchRankedForTier = process.env.PUBG_API_KEY ? async ({ platform = "steam", accountId, ign }) => {
     let accId = accountId;
     if (!accId && ign) {
-      const pl = await findPlayer(platform, ign, 600_000).catch(() => null);
-      accId = pl && pl.id ? pl.id : null;
+      try {
+        const pl = await findPlayer(platform, ign, 600_000);
+        accId = pl && pl.id ? pl.id : null;
+      } catch (e) {
+        if (e && Number(e.status) === 404) return null; // 확정 미존재 계정만 null
+        throw e; // 429/5xx/네트워크 일시 장애는 상위로 전파해 캐시 오염 차단
+      }
     }
     if (!accId) return null;
-    const seasons = await recentSeasonIds(platform).catch(() => []);
+    const seasons = await recentSeasonIds(platform);
+    if (!Array.isArray(seasons) || !seasons.length) {
+      throw Object.assign(new Error("pubg_seasons_unavailable"), { status: 503 });
+    }
     for (const sid of seasons) {
       try {
         const rd = await pubgGet(`/shards/${platform}/players/${accId}/seasons/${sid}/ranked`, 1800_000);
@@ -7190,7 +7198,7 @@ async function gmiGuildMember(discordId) {
           };
         }
       } catch (e) {
-        if (e && e.status !== 404) throw e;
+        if (e && Number(e.status) !== 404) throw e;
       }
     }
     return null;

@@ -316,3 +316,60 @@ test("회귀 보증: 팀 매치 점수식 · 상금 분배 · 3인 보정 점수
   });
   assert.equal(prize.members.reduce((s, m) => s + m.prizeKrw, 0), 100000);
 });
+
+test("BLOCKER 3 · Secondary 5: rankedBlended · tierSource · ptsPerGame 전 모드 + 0판 비전투 rankedStats 폴백 + standing 전달", async () => {
+  const standingMod = require("../killrace-standing.cjs");
+  // Secondary 5: roundsPlayed=0 & avgDamage=0 & avgKills=0 이고 tier="Master" 만 있으면 폴백 6.5 (0.8 아님!)
+  const zeroCombatMaster = tierMod.normalizeRankedStats({ tier: "Master", roundsPlayed: 0, avgDamage: 0, avgKills: 0 });
+  assert.ok(zeroCombatMaster);
+  assert.equal(zeroCombatMaster.rankedScore, 6.5);
+
+  const table = tierMod.computeOfficialTierTable([
+    { ign: "FullKr", games: 15, kills: 45, damage: 6000 }, // >=10g killrace_only (7.0)
+    { ign: "Blended", games: 4, kills: 8, damage: 1200, rankedStats: { tier: "Master", roundsPlayed: 60, avgDamage: 400, avgKills: 2.5 } }, // 0.4*5 + 0.6*7.3 = 6.38
+    { ign: "LowNoRk", games: 5, kills: 10, damage: 1500 }, // <10g no ranked (5.0)
+    { ign: "RankedOnly", games: 0, rankedStats: { tier: "Diamond", roundsPlayed: 40, avgDamage: 320, avgKills: 2.0 } }, // 2.0 + 3.2 + 0.5 = 5.7
+    { ign: "FirstGuy", games: 0 },
+  ]);
+  const by = Object.fromEntries(table.map((p) => [p.ign, p]));
+
+  assert.equal(by.FullKr.rankedBlended, false);
+  assert.equal(by.FullKr.tierSource, "killrace");
+  assert.equal(by.FullKr.ptsPerGame, 7.0);
+
+  assert.equal(by.Blended.rankedBlended, true);
+  assert.equal(by.Blended.tierSource, "blended");
+  assert.equal(by.Blended.ptsPerGame, 6.38);
+
+  assert.equal(by.LowNoRk.rankedBlended, false);
+  assert.equal(by.LowNoRk.tierSource, "killrace");
+  assert.equal(by.LowNoRk.ptsPerGame, 5.0);
+
+  assert.equal(by.RankedOnly.rankedBlended, true);
+  assert.equal(by.RankedOnly.tierSource, "ranked_only");
+  assert.equal(by.RankedOnly.ptsPerGame, 5.7);
+
+  assert.equal(by.FirstGuy.rankedBlended, false);
+  assert.equal(by.FirstGuy.tierSource, "first_participation");
+  assert.equal(by.FirstGuy.ptsPerGame, 0);
+
+  // killrace-standing.cjs 가 rankedBlended · tierSource · ptsPerGame · blendMode 를 그대로 전달
+  const standing = standingMod.createStanding({
+    userOf: () => ({ id: "d1" }),
+    memberOf: async () => ({ account_id: "account." + "a".repeat(32), ign: "Blended" }),
+    tierOf: async () => ({
+      found: true, tier: 2, rank: 2, tierIgn: "Blended", via: "self",
+      tierLabel: "그랜드마스터", isFirstParticipation: false,
+      rankedBlended: true, tierSource: "blended", blendMode: "blended",
+      ptsPerGame: 6.38, personalScore: 5.0, finalScore: 6.38,
+    }),
+    standingOf: async () => ({ rank: null }),
+    log: { log() {}, warn() {} },
+  });
+  const res = { code: 200, body: null, headers: {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, setHeader(k, v) { this.headers[k] = v; } };
+  await standing.get({}, res);
+  assert.equal(res.code, 200);
+  assert.equal(res.body.tier.rankedBlended, true);
+  assert.equal(res.body.tier.tierSource, "blended");
+  assert.equal(res.body.tier.ptsPerGame, 6.38);
+});

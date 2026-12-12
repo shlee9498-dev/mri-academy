@@ -12,6 +12,11 @@ const SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 const SHEETS_API_BASE = "https://sheets.googleapis.com/v4/spreadsheets";
 const DEFAULT_VALUE_INPUT_OPTION = "RAW"; // 수식 자동 실행 방지 기본값
 const LIVE_BOARD_MIN_ROWS = 12;           // 팀 수 감소 회차의 잔여 행 제거용 최소 고정 팀 슬롯 수
+const GMI_TIER_DEFAULT_HEADER_ROW = 3;    // 동주 시트 v4.2 GMI티어표 기본 헤더 행(실시트 A1:C10 조회 시 자동 감지)
+const GMI_TIER_MIN_ROWS = 100;            // 실시트 사전 조회 미수행 시 잔여 행 클리어용 최소 행 수
+const GMI_TIER_EVIDENCE_HEADER = Object.freeze([
+  "티어라벨", "판수", "판당킬", "판당딜", "개인점수", "경쟁전보정", "산정근거", "갱신시각",
+]);
 const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
 const DONGJU_SPREADSHEET_ID = "1YZDX1TH7MjMYu0WMM3t_LpyTdzuDiJQ47I97KHmA9JE";
 
@@ -252,13 +257,67 @@ function buildHallOfFameRows(awards, { updatedAt } = {}) {
   return sanitizeRows([header, ...rows]);
 }
 
-// 5) GMI티어표 (동주 시트 v4.2 · 정본 개인점수 1~9T + <10판 경쟁전 보정 + 첫참가)
-function buildGmiTierTableRows(players, { updatedAt } = {}) {
-  const header = [
-    "순위", "티어", "티어명", "인게임닉", "디코닉", "판수", "판당킬", "판당딜",
-    "개인점수", "경쟁전티어", "경쟁전평딜", "경쟁전점수", "최종점수", "백분위(%)",
-    "산정구분", "갱신시각(KST)",
-  ];
+// 동주 시트 v4.2 GMI티어표 A1:C500 스캔 → 헤더 행(B열 '티어') · 데이터 시작 행 · 기존 데이터 행수 · '신규추가' 템플릿 행 추출
+function detectGmiTierLayout(existingRows, { defaultHeaderRow = GMI_TIER_DEFAULT_HEADER_ROW } = {}) {
+  const rows = Array.isArray(existingRows) ? existingRows : [];
+  let headerRow = Number.isInteger(defaultHeaderRow) && defaultHeaderRow >= 1 ? defaultHeaderRow : GMI_TIER_DEFAULT_HEADER_ROW;
+  let detected = false;
+  const scanLimit = Math.min(10, rows.length);
+  for (let i = 0; i < scanLimit; i++) {
+    const colB = String((rows[i] && rows[i][1]) || "").trim();
+    if (colB.includes("티어")) {
+      headerRow = i + 1;
+      detected = true;
+      break;
+    }
+  }
+  const dataStartRow = headerRow + 1;
+  const templateRows = [];
+  let lastNonEmptyDataIdx = -1;
+  for (let i = dataStartRow - 1; i < rows.length; i++) {
+    const r = Array.isArray(rows[i]) ? rows[i] : [];
+    const a = r[0] != null ? String(r[0]).trim() : "";
+    const b = r[1] != null ? String(r[1]).trim() : "";
+    const c = r[2] != null ? String(r[2]).trim() : "";
+    if (a || b || c) lastNonEmptyDataIdx = i;
+    if (c === "신규추가") {
+      templateRows.push([a, b === "" ? "" : (Number.isFinite(Number(b)) ? Number(b) : b), "신규추가"]);
+    }
+  }
+  const prevDataRowCount = lastNonEmptyDataIdx >= dataStartRow - 1 ? (lastNonEmptyDataIdx - (dataStartRow - 1) + 1) : 0;
+  return { headerRow, dataStartRow, detected, prevDataRowCount, templateRows };
+}
+
+function formatRankedBlendSummary(p) {
+  const rk = p && p.rankedStats && typeof p.rankedStats === "object" ? p.rankedStats : null;
+  if (!rk) return "";
+  const isUsed = p.rankedBlended === true || p.blendMode === "blended" || p.blendMode === "ranked_only";
+  if (!isUsed) return "";
+  const parts = [];
+  if (rk.tierLabel) parts.push(String(rk.tierLabel));
+  if (rk.avgDamage != null) parts.push(`${Number(rk.avgDamage)}딜`);
+  if (p.rankedScore != null) parts.push(`(${Number(p.rankedScore)})`);
+  return parts.join(" ");
+}
+
+// 5) GMI티어표 (동주 시트 v4.2 VLOOKUP 호환 · D/E열 수식 100% 보존 · 양방향 배그닉/디코닉 · F:M 산정근거 · 잔여행 클리어)
+//   - A:C (데이터 시작행~끝행): [닉네임, 숫자티어(1~9 또는 ""), "배그닉"|"디코닉"] + 보존된 "신규추가" 행 + 빈 행 패딩
+//   - D:E: 절대 건드리지 않음 (사망감점 · 목표할당 기존 시트 수식 보존)
+//   - F:M (헤더행~끝행): [티어라벨, 판수, 판당킬, 판당딜, 개인점수, 경쟁전보정, 산정근거, 갱신시각]
+function buildGmiTierTableRows(players, {
+  updatedAt,
+  existingGmiRows = null,
+  gmiHeaderRow = null,
+  gmiDataStartRow = null,
+  gmiTierMinRows = null,
+} = {}) {
+  const hasExisting = Array.isArray(existingGmiRows);
+  const layout = detectGmiTierLayout(existingGmiRows, {
+    defaultHeaderRow: gmiHeaderRow != null ? gmiHeaderRow : GMI_TIER_DEFAULT_HEADER_ROW,
+  });
+  const headerRow = Number.isInteger(gmiHeaderRow) && gmiHeaderRow >= 1 ? gmiHeaderRow : layout.headerRow;
+  const dataStartRow = Number.isInteger(gmiDataStartRow) && gmiDataStartRow > headerRow ? gmiDataStartRow : headerRow + 1;
+
   const rawList = Array.isArray(players) ? players : [];
   const alreadyComputed = rawList.length > 0 && rawList.every(
     (p) => p && typeof p === "object" && typeof p.blendMode === "string" && "isFirstParticipation" in p && "finalScore" in p
@@ -266,29 +325,79 @@ function buildGmiTierTableRows(players, { updatedAt } = {}) {
   const table = alreadyComputed ? rawList : computeOfficialTierTable(rawList);
   const stamp = formatKstIso(updatedAt || Date.now());
 
-  const rows = table.map((p) => {
+  const acRaw = [];
+  const fmDataRaw = [];
+  const seenColA = new Set();
+
+  for (const p of table) {
     const isFirst = !!(p.isFirstParticipation || p.tier == null);
-    const rk = p.rankedStats && typeof p.rankedStats === "object" ? p.rankedStats : null;
-    return [
-      !isFirst && p.rank != null ? Number(p.rank) : "",
-      isFirst ? FIRST_PARTICIPATION_LABEL : `${Number(p.tier)}T`,
+    const ign = String(p.ign || "").trim();
+    const discordName = String(p.discordName || p.nick || "").trim();
+    const tierCell = isFirst ? "" : Number(p.tier);
+    const reasonKo = BLEND_MODE_KO[p.blendMode] || (isFirst ? FIRST_PARTICIPATION_LABEL : "킬내기");
+    const evidence = [
       String(p.tierLabel || FIRST_PARTICIPATION_LABEL),
-      String(p.ign || ""),
-      String(p.discordName || p.nick || ""),
       Number(p.games) || 0,
       p.killsPerGame != null ? Number(p.killsPerGame) : 0,
       p.avgDmg != null ? Number(p.avgDmg) : 0,
       p.personalScore != null ? Number(p.personalScore) : "",
-      rk && rk.tierLabel ? String(rk.tierLabel) : "",
-      rk && rk.avgDamage != null ? Number(rk.avgDamage) : "",
-      p.rankedScore != null ? Number(p.rankedScore) : "",
-      p.finalScore != null ? Number(p.finalScore) : "",
-      !isFirst && p.percentile != null ? Number(p.percentile) : "",
-      BLEND_MODE_KO[p.blendMode] || (isFirst ? FIRST_PARTICIPATION_LABEL : "킬내기"),
+      formatRankedBlendSummary(p),
+      reasonKo,
       stamp,
     ];
-  });
-  return sanitizeRows([header, ...rows]);
+
+    if (ign && !seenColA.has(ign.toLowerCase())) {
+      seenColA.add(ign.toLowerCase());
+      acRaw.push([ign, tierCell, "배그닉"]);
+      fmDataRaw.push(evidence);
+    }
+    if (discordName && discordName.toLowerCase() !== ign.toLowerCase() && !seenColA.has(discordName.toLowerCase())) {
+      seenColA.add(discordName.toLowerCase());
+      acRaw.push([discordName, tierCell, "디코닉"]);
+      fmDataRaw.push(evidence);
+    }
+  }
+
+  const playerRowCount = acRaw.length;
+  let templateRowCount = 0;
+  for (const tpl of layout.templateRows) {
+    const key = String(tpl[0] || "").trim().toLowerCase();
+    if (key && seenColA.has(key)) continue;
+    acRaw.push([tpl[0] || "", tpl[1] === "" ? "" : tpl[1], "신규추가"]);
+    fmDataRaw.push(Array(GMI_TIER_EVIDENCE_HEADER.length).fill(""));
+    templateRowCount += 1;
+  }
+
+  // 선수 수 감소 시 이전 행 잔존 방지: 기존 행수 또는 최소 행수까지 빈 셀 패딩 (D:E 열은 건드리지 않음)
+  const fallbackMin = hasExisting ? 0 : GMI_TIER_MIN_ROWS;
+  const minTarget = Number.isInteger(gmiTierMinRows) && gmiTierMinRows >= 0 ? gmiTierMinRows : fallbackMin;
+  const padTarget = Math.max(acRaw.length, layout.prevDataRowCount, minTarget);
+  while (acRaw.length < padTarget) {
+    acRaw.push(["", "", ""]);
+    fmDataRaw.push(Array(GMI_TIER_EVIDENCE_HEADER.length).fill(""));
+  }
+
+  const totalDataRows = Math.max(1, acRaw.length);
+  if (acRaw.length === 0) {
+    acRaw.push(["", "", ""]);
+    fmDataRaw.push(Array(GMI_TIER_EVIDENCE_HEADER.length).fill(""));
+  }
+  const endRow = dataStartRow + totalDataRows - 1;
+  const acRange = sheetRange(TABS.GMI_TIER_TABLE, `A${dataStartRow}:C${endRow}`);
+  const fmRange = sheetRange(TABS.GMI_TIER_TABLE, `F${headerRow}:M${endRow}`);
+
+  return {
+    headerRow,
+    dataStartRow,
+    endRow,
+    playerRowCount,
+    templateRowCount,
+    clearedRowCount: Math.max(0, totalDataRows - playerRowCount - templateRowCount),
+    acRange,
+    fmRange,
+    acValues: sanitizeRows(acRaw),
+    fmValues: sanitizeRows([[...GMI_TIER_EVIDENCE_HEADER], ...fmDataRaw]),
+  };
 }
 
 // 스냅샷 → Google Sheets API v4 spreadsheets.values.batchUpdate 요청 객체 생성
@@ -299,6 +408,10 @@ function buildBatchUpdateRequest({
   careerTiers = null,
   hallOfFame = null,
   gmiTierTable = null,
+  existingGmiRows = null,
+  gmiHeaderRow = null,
+  gmiDataStartRow = null,
+  gmiTierMinRows = null,
   valueInputOption = DEFAULT_VALUE_INPUT_OPTION,
   liveBoardMinRows = LIVE_BOARD_MIN_ROWS,
   updatedAt = null,
@@ -333,10 +446,23 @@ function buildBatchUpdateRequest({
     });
   }
   if (gmiTierTable != null) {
+    const gmi = buildGmiTierTableRows(gmiTierTable, {
+      updatedAt,
+      existingGmiRows,
+      gmiHeaderRow,
+      gmiDataStartRow,
+      gmiTierMinRows,
+    });
+    // D열(사망감점) · E열(목표할당) 수식 및 헤더 1~headerRow(A:E) 절대 덮어쓰기 금지
     data.push({
-      range: sheetRange(TABS.GMI_TIER_TABLE),
+      range: gmi.acRange,
       majorDimension: "ROWS",
-      values: buildGmiTierTableRows(gmiTierTable, { updatedAt }),
+      values: gmi.acValues,
+    });
+    data.push({
+      range: gmi.fmRange,
+      majorDimension: "ROWS",
+      values: gmi.fmValues,
     });
   }
   const id = String(spreadsheetId || "").trim();
@@ -388,8 +514,39 @@ function createSheetsSync({ env = process.env, fetchImpl = globalThis.fetch, now
     return cachedToken;
   }
 
+  async function readExistingGmiRows(targetSheetId, tok) {
+    try {
+      const range = encodeURIComponent(sheetRange(TABS.GMI_TIER_TABLE, "A1:C500"));
+      const r = await fetchImpl(`${SHEETS_API_BASE}/${encodeURIComponent(targetSheetId)}/values/${range}`, {
+        method: "GET",
+        headers: { Authorization: `Bearer ${tok}` },
+      });
+      if (!r.ok) return null;
+      const j = await r.json();
+      return Array.isArray(j && j.values) ? j.values : [];
+    } catch (_) {
+      return null;
+    }
+  }
+
   async function sync(snapshot = {}, opts = {}) {
     const targetSheetId = String(opts.spreadsheetId || spreadsheetId || "").trim();
+    const canSend = !!(targetSheetId && sa && !dryRun && opts.dryRun !== true);
+    const hasAnyData = snapshot.liveBoard != null || snapshot.matchLedger != null || snapshot.careerTiers != null || snapshot.hallOfFame != null || snapshot.gmiTierTable != null;
+    if (!hasAnyData) {
+      const emptyReq = buildBatchUpdateRequest({ spreadsheetId: targetSheetId, valueInputOption: opts.valueInputOption || DEFAULT_VALUE_INPUT_OPTION });
+      return { ok: true, dryRun: !canSend, skipped: true, reason: "empty_snapshot", tabs: [], request: emptyReq };
+    }
+
+    let tok = null;
+    let existingGmiRows = opts.existingGmiRows !== undefined ? opts.existingGmiRows : null;
+    if (canSend) {
+      tok = await accessToken();
+      if (snapshot.gmiTierTable != null && existingGmiRows == null) {
+        existingGmiRows = await readExistingGmiRows(targetSheetId, tok);
+      }
+    }
+
     const req = buildBatchUpdateRequest({
       spreadsheetId: targetSheetId,
       liveBoard: snapshot.liveBoard,
@@ -397,15 +554,15 @@ function createSheetsSync({ env = process.env, fetchImpl = globalThis.fetch, now
       careerTiers: snapshot.careerTiers,
       hallOfFame: snapshot.hallOfFame,
       gmiTierTable: snapshot.gmiTierTable,
+      existingGmiRows,
+      gmiHeaderRow: opts.gmiHeaderRow != null ? opts.gmiHeaderRow : null,
+      gmiDataStartRow: opts.gmiDataStartRow != null ? opts.gmiDataStartRow : null,
+      gmiTierMinRows: opts.gmiTierMinRows != null ? opts.gmiTierMinRows : null,
       valueInputOption: opts.valueInputOption || DEFAULT_VALUE_INPUT_OPTION,
       liveBoardMinRows: opts.liveBoardMinRows != null ? opts.liveBoardMinRows : LIVE_BOARD_MIN_ROWS,
       updatedAt: opts.updatedAt || now(),
     });
     const tabs = req.body.data.map((d) => d.range);
-    const canSend = !!(targetSheetId && sa && !dryRun && opts.dryRun !== true);
-    if (!req.body.data.length) {
-      return { ok: true, dryRun: !canSend, skipped: true, reason: "empty_snapshot", tabs: [], request: req };
-    }
     if (!canSend) {
       return {
         ok: true,
@@ -417,7 +574,6 @@ function createSheetsSync({ env = process.env, fetchImpl = globalThis.fetch, now
       };
     }
 
-    const tok = await accessToken();
     const res = await fetchImpl(req.url, {
       method: "POST",
       headers: {
@@ -455,6 +611,9 @@ module.exports = {
   SHEETS_API_BASE,
   DEFAULT_VALUE_INPUT_OPTION,
   LIVE_BOARD_MIN_ROWS,
+  GMI_TIER_DEFAULT_HEADER_ROW,
+  GMI_TIER_MIN_ROWS,
+  GMI_TIER_EVIDENCE_HEADER,
   DONGJU_SPREADSHEET_ID,
   TABS,
   BLEND_MODE_KO,
@@ -463,6 +622,7 @@ module.exports = {
   sheetRange,
   signedAssertion,
   readSa,
+  detectGmiTierLayout,
   buildLiveBoardRows,
   buildMatchLedgerRows,
   buildCareerTierRows,

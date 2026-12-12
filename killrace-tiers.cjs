@@ -18,6 +18,7 @@ const {
   FIRST_PARTICIPATION_LABEL,
   normalizeRankedStats,
   computeOfficialTierTable,
+  tierSourceForBlendMode,
   summarizeTierCounts,
 } = require("./killrace-tier.cjs");
 const { DONGJU_SPREADSHEET_ID } = require("./killrace-sheets-sync.cjs");
@@ -47,9 +48,24 @@ function sanitizePublicRankedStats(rk) {
   };
 }
 
+function isValidNumericTier(tier) {
+  if (tier === null || tier === undefined || tier === "" || typeof tier === "boolean") return false;
+  const n = Number(tier);
+  return Number.isFinite(n) && n > 0;
+}
+
 function sanitizeOfficialRow(r) {
-  const isFirst = !!(r.isFirstParticipation || r.tier == null);
+  const validTier = !r.isFirstParticipation && isValidNumericTier(r.tier);
+  const isFirst = !validTier;
   const discordName = r.discordName || r.nick || null;
+  const blendMode = String(r.blendMode || (isFirst ? "first_participation" : "killrace_only"));
+  const tierSource = String(r.tierSource || tierSourceForBlendMode(blendMode));
+  const rankedBlended = typeof r.rankedBlended === "boolean"
+    ? r.rankedBlended
+    : (!isFirst && (blendMode === "blended" || blendMode === "ranked_only"));
+  const personalScore = r.personalScore != null && Number.isFinite(Number(r.personalScore)) ? Number(r.personalScore) : null;
+  const finalScore = !isFirst && r.finalScore != null && Number.isFinite(Number(r.finalScore)) ? Number(r.finalScore) : null;
+  const ptsPerGame = finalScore != null ? finalScore : (personalScore != null ? personalScore : 0);
   return {
     ign: String(r.ign || ""),
     discordName,
@@ -63,13 +79,16 @@ function sanitizeOfficialRow(r) {
     damage: Number(r.damage) || 0,
     avgDmg: Number(r.avgDmg) || 0,
     killsPerGame: Number(r.killsPerGame) || 0,
-    personalScore: r.personalScore != null ? Number(r.personalScore) : null,
+    personalScore,
+    ptsPerGame,
     rankedStats: sanitizePublicRankedStats(r.rankedStats),
-    rankedScore: r.rankedScore != null ? Number(r.rankedScore) : null,
-    finalScore: r.finalScore != null ? Number(r.finalScore) : null,
+    rankedScore: r.rankedScore != null && Number.isFinite(Number(r.rankedScore)) ? Number(r.rankedScore) : null,
+    finalScore,
     killraceWeight: Number(r.killraceWeight) || 0,
     rankedWeight: Number(r.rankedWeight) || 0,
-    blendMode: String(r.blendMode || (isFirst ? "first_participation" : "killrace_only")),
+    blendMode,
+    tierSource,
+    rankedBlended,
     percentile: !isFirst && r.percentile != null ? Number(r.percentile) : null,
     rank: !isFirst && r.rank != null ? Number(r.rank) : null,
     ...(Array.isArray(r.aka) && r.aka.length ? { aka: r.aka.map(String) } : {}),
@@ -89,8 +108,35 @@ function publicList(v) {
     .sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || a.tier - b.tier || a.ign.localeCompare(b.ign));
 }
 
+function formatFirstParticipationLookup(q, r = null) {
+  const discordName = r ? (r.discordName || r.nick || null) : null;
+  return {
+    ign: q,
+    found: false,
+    tier: null,
+    relativeTier: null,
+    tierLabel: FIRST_PARTICIPATION_LABEL,
+    isFirstParticipation: true,
+    rankedBlended: false,
+    tierSource: "first_participation",
+    blendMode: "first_participation",
+    rank: null,
+    percentile: null,
+    ...(discordName ? { discordName, nick: discordName } : {}),
+    games: 0,
+    avgDmg: 0,
+    killsPerGame: 0,
+    personalScore: null,
+    ptsPerGame: 0,
+    rankedStats: null,
+    rankedScore: null,
+    finalScore: null,
+  };
+}
+
 function formatLookupHit(q, r, via, isCanonical = false) {
   if (!isCanonical) {
+    if (!r || !isValidNumericTier(r.tier)) return { ign: q, found: false };
     return {
       ign: q,
       found: true,
@@ -101,13 +147,20 @@ function formatLookupHit(q, r, via, isCanonical = false) {
     };
   }
   const clean = sanitizeOfficialRow(r);
+  // BLOCKER 2 방지: 유효한 1~9 숫자 티어가 없는 첫참가 선수는 found: false 를 반환해
+  // killrace-casual.cjs (Number(null) === 0 <= 2) 가 roleIdsOf 를 건너뛰는 오동작을 원천 차단한다.
+  if (clean.isFirstParticipation || !isValidNumericTier(clean.tier)) {
+    return formatFirstParticipationLookup(q, clean);
+  }
   return {
     ign: q,
     found: true,
     tier: clean.tier,
     relativeTier: clean.relativeTier,
     tierLabel: clean.tierLabel,
-    isFirstParticipation: clean.isFirstParticipation,
+    isFirstParticipation: false,
+    rankedBlended: clean.rankedBlended,
+    tierSource: clean.tierSource,
     rank: clean.rank,
     percentile: clean.percentile,
     tierIgn: clean.ign || q,
@@ -118,6 +171,7 @@ function formatLookupHit(q, r, via, isCanonical = false) {
     avgDmg: clean.avgDmg,
     killsPerGame: clean.killsPerGame,
     personalScore: clean.personalScore,
+    ptsPerGame: clean.ptsPerGame,
     rankedStats: clean.rankedStats,
     rankedScore: clean.rankedScore,
     finalScore: clean.finalScore,
@@ -127,7 +181,7 @@ function formatLookupHit(q, r, via, isCanonical = false) {
 
 // 닉 하나 찾기 — 표에 그 닉이 있으면 그 줄, 없으면 그 닉을 쓴 계정들의 같은 사람 묶음에서(본계 우선 · §1.26)
 // ignRows = 그 닉을 쓴 계정 줄 + 묶음 계정들의 최근 닉 줄(event_match_players · 최신순)
-function lookup({ ign, list, merge, accountsOfIgn, ignRows, isCanonical = false }) {
+function lookup({ ign, list, firstMap = null, merge, accountsOfIgn, ignRows, isCanonical = false }) {
   const q = String(ign || "").trim();
   const row = list[q.toLowerCase()];
   if (row) return formatLookupHit(q, row, "self", isCanonical);
@@ -135,18 +189,26 @@ function lookup({ ign, list, merge, accountsOfIgn, ignRows, isCanonical = false 
   for (const acc of accountsOfIgn || []) {
     if (by[acc]) return formatLookupHit(q, by[acc], "merge", isCanonical);
   }
-  return isCanonical
-    ? { ign: q, found: false, tier: null, tierLabel: FIRST_PARTICIPATION_LABEL, isFirstParticipation: true }
-    : { ign: q, found: false };
+  if (isCanonical) {
+    const firstRow = firstMap && firstMap[q.toLowerCase()] ? firstMap[q.toLowerCase()] : null;
+    return formatFirstParticipationLookup(q, firstRow);
+  }
+  return { ign: q, found: false };
 }
 
 // 정본 테이블 배열 → ops_state 'killrace:tiers' v3 저장 포맷 (killrace.cjs loadTiers 하위호환 유지)
+// BLOCKER 1 방지: stored.list 에는 반드시 숫자 티어(1~9) 보유자만 넣고, 첫참가(tier: null)는 firstParticipationList 로 분리한다.
 function toStoredTierState(rows, { season = "all", updatedAt } = {}) {
   const cleanRows = (Array.isArray(rows) ? rows : []).map(sanitizeOfficialRow);
   const list = {};
+  const firstParticipationList = {};
   for (const r of cleanRows) {
     const low = r.ign.toLowerCase();
     if (!low) continue;
+    if (r.isFirstParticipation || !isValidNumericTier(r.tier)) {
+      firstParticipationList[low] = r;
+      continue;
+    }
     list[low] = r;
     for (const alias of Array.isArray(r.aka) ? r.aka : []) {
       const aLow = String(alias || "").trim().toLowerCase();
@@ -165,6 +227,7 @@ function toStoredTierState(rows, { season = "all", updatedAt } = {}) {
     firstParticipationCount: summary.firstParticipationCount,
     tierCounts: summary.tierCounts,
     list,
+    firstParticipationList,
     rows: cleanRows,
   };
 }
@@ -212,7 +275,7 @@ function createTiers({
       safeSelect("clan_registry", "select=pubg_name,discord_name,account_id,platform,updated_at&order=updated_at.desc&limit=1000"),
       safeSelect("killrace_members", "select=ign,display_name,account_id,platform,updated_at&order=updated_at.desc&limit=1000"),
       safeSelect("student_snapshots", "select=player_name,account_id,tier,sub_tier,rank_point,best_rank_point,avg_damage,avg_kills,rounds_played,season_id,created_at&order=created_at.desc&limit=1000"),
-      safeSelect("role_event_entries", "select=pubg_name,account_id,tier,sub_tier,final_rp,best_rp,rounds_played,verified_at&order=verified_at.desc&limit=500"),
+      safeSelect("role_event_entries", "select=pubg_name,account_id,tier,sub_tier,final_rp,best_rp,rounds_played,verified_at&verified_at=not.is.null&order=verified_at.desc&limit=500"),
       readOpsValue(RANKED_CACHE_KEY),
       readOpsValue("killrace:auto:current"),
     ]);
@@ -381,9 +444,15 @@ function createTiers({
     const computed = computeOfficialTierTable(input, { minGames: MIN_KILLRACE_GAMES_FULL });
     const pub = computed.map(sanitizeOfficialRow);
     const listMap = {};
+    const firstMap = {};
     for (const r of pub) {
       const low = r.ign.toLowerCase();
-      if (low) listMap[low] = r;
+      if (!low) continue;
+      if (r.isFirstParticipation || !isValidNumericTier(r.tier)) {
+        firstMap[low] = r;
+        continue;
+      }
+      listMap[low] = r;
       for (const alias of Array.isArray(r.aka) ? r.aka : []) {
         const aLow = String(alias || "").trim().toLowerCase();
         if (aLow && !listMap[aLow]) listMap[aLow] = r;
@@ -398,6 +467,7 @@ function createTiers({
       season: mode,
       minGames: MIN_KILLRACE_GAMES_FULL,
       list: listMap,
+      firstMap,
       pub,
       count: pub.length,
       tieredCount: summary.tieredCount,
@@ -419,7 +489,15 @@ function createTiers({
     const v = rows[0] && rows[0].value;
     const isCanonicalStored = !!(v && v.v >= 3);
     const pub = publicList(v);
-    const list = v && v.list && typeof v.list === "object" ? v.list : {};
+    const rawList = v && v.list && typeof v.list === "object" ? v.list : {};
+    const list = {};
+    const firstMap = v && v.firstParticipationList && typeof v.firstParticipationList === "object"
+      ? { ...v.firstParticipationList }
+      : {};
+    for (const [k, r] of Object.entries(rawList)) {
+      if (r && isValidNumericTier(r.tier) && !r.isFirstParticipation) list[k] = r;
+      else if (isCanonicalStored && r) firstMap[k] = r;
+    }
     const summary = isCanonicalStored ? summarizeTierCounts(pub) : null;
     legacyTableCache = {
       at: now(),
@@ -428,6 +506,7 @@ function createTiers({
       season: isCanonicalStored ? (v.season || "all") : null,
       minGames: MIN_KILLRACE_GAMES_FULL,
       list,
+      firstMap,
       pub,
       count: pub.length,
       tieredCount: summary ? summary.tieredCount : pub.length,
@@ -446,7 +525,7 @@ function createTiers({
   async function lookupIgn(ign, opts = {}) {
     const t = await readTable(opts);
     const q = String(ign).trim();
-    if (t.list[q.toLowerCase()]) return lookup({ ign: q, list: t.list, isCanonical: t.canonical });
+    if (t.list[q.toLowerCase()]) return lookup({ ign: q, list: t.list, firstMap: t.firstMap, isCanonical: t.canonical });
     // 그 닉을 쓴 계정(대소문자 무시) → 합치기 표에서 같은 사람 계정들 → 그 계정들의 최근 닉
     const pat = encodeURIComponent(q.replace(/[\\%_*]/g, (c) => "\\" + c));
     const [hits, people] = await Promise.all([
@@ -457,7 +536,7 @@ function createTiers({
     const merge = (people[0] && people[0].value && people[0].value.merge) || {};
     if (!accountsOfIgn.length) {
       return t.canonical
-        ? { ign: q, found: false, tier: null, tierLabel: FIRST_PARTICIPATION_LABEL, isFirstParticipation: true }
+        ? formatFirstParticipationLookup(q, t.firstMap && t.firstMap[q.toLowerCase()])
         : { ign: q, found: false };
     }
     const group = new Set(accountsOfIgn);
@@ -470,7 +549,7 @@ function createTiers({
     }
     const accs = [...group].filter((a) => /^account\.[0-9a-f]{32}$/.test(a));
     const ignRows = accs.length ? await sbSelect("event_match_players", `select=account_id,ign,started_at&account_id=in.(${accs.join(",")})&order=started_at.desc&limit=2000`) : [];
-    return lookup({ ign: q, list: t.list, merge, accountsOfIgn, ignRows, isCanonical: t.canonical });
+    return lookup({ ign: q, list: t.list, firstMap: t.firstMap, merge, accountsOfIgn, ignRows, isCanonical: t.canonical });
   }
 
   // 계정 하나로 찾기 — 「내 티어」(앱 계약 §19). 앱 회원의 연결 계정 + 지금 스팀 닉.
@@ -478,10 +557,10 @@ function createTiers({
   async function lookupAccount(accountId, ign) {
     const t = await readTable();
     const q = String(ign || "").trim();
-    if (q && t.list[q.toLowerCase()]) return lookup({ ign: q, list: t.list, isCanonical: t.canonical });
+    if (q && t.list[q.toLowerCase()]) return lookup({ ign: q, list: t.list, firstMap: t.firstMap, isCanonical: t.canonical });
     if (!/^account\.[0-9a-f]{32}$/.test(String(accountId || ""))) {
       return t.canonical
-        ? { ign: q || null, found: false, tier: null, tierLabel: FIRST_PARTICIPATION_LABEL, isFirstParticipation: true }
+        ? formatFirstParticipationLookup(q || null, q && t.firstMap ? t.firstMap[q.toLowerCase()] : null)
         : { ign: q || null, found: false };
     }
     const people = await sbSelect("ops_state", "select=value&key=eq.killrace%3Apeople&limit=1").catch(() => []);
@@ -501,7 +580,7 @@ function createTiers({
     const own = ignRows.find((r) => r.account_id === accountId && r.ign && t.list[String(r.ign).toLowerCase()]);
     if (own) return formatLookupHit(q || null, t.list[String(own.ign).toLowerCase()], "self", t.canonical);
     return t.canonical
-      ? { ign: q || null, found: false, tier: null, tierLabel: FIRST_PARTICIPATION_LABEL, isFirstParticipation: true }
+      ? formatFirstParticipationLookup(q || null, q && t.firstMap ? t.firstMap[q.toLowerCase()] : null)
       : { ign: q || null, found: false };
   }
 
@@ -569,6 +648,7 @@ function createTiers({
     let rankedRefreshed = 0;
     let rankedSkipped = 0;
     let rankedFailed = 0;
+    let rateLimited = false;
 
     if (refreshRanked && typeof fetchRankedStats === "function") {
       const enrich = t._enrich;
@@ -592,6 +672,15 @@ function createTiers({
             accountId: (accMeta && accMeta.accountId) || null,
             ign: p.ign,
           });
+          // 일시 장애(429/5xx) 응답 객체가 들어오면 기존 캐시를 절대 덮어쓰지 않고 보존한다
+          if (fetched && typeof fetched === "object" && fetched.transientError === true) {
+            rankedFailed += 1;
+            if (Number(fetched.status) === 429) {
+              rateLimited = true;
+              break;
+            }
+            continue;
+          }
           const norm = normalizeRankedStats(fetched);
           byIgn[low] = {
             ign: p.ign,
@@ -600,8 +689,14 @@ function createTiers({
             fetchedAt: new Date(now()).toISOString(),
           };
           rankedRefreshed += 1;
-        } catch (_) {
+        } catch (e) {
+          // BLOCKER 4 방지: 429/5xx/네트워크 일시 장애 시 기존 정상 캐시를 보존하고 6시간 null 음수 캐시를 쓰지 않는다.
           rankedFailed += 1;
+          const st = Number(e && (e.status || e.statusCode));
+          if (st === 429 || /429|rate.?limit/i.test(String((e && e.message) || ""))) {
+            rateLimited = true;
+            break;
+          }
         }
       }
 
@@ -647,6 +742,7 @@ function createTiers({
       rankedRefreshed,
       rankedSkipped,
       rankedFailed,
+      rateLimited,
       ...(sheetResult ? { sheet: sheetResult } : {}),
       table: formatTableResponse(t),
     };

@@ -828,16 +828,31 @@ function normalizeOfficialCareer(json) {
     const rk = parseOfficialRankedScore(p);
     let finalScore = null;
     let isFirst = false;
+    let blendMode = "first_participation";
+    let tierSource = "first_participation";
+    let rankedBlended = false;
     if (games >= minGames && personalScore != null) {
       finalScore = personalScore;
+      blendMode = "killrace_only";
+      tierSource = "killrace";
+      rankedBlended = false;
     } else if (games > 0 && personalScore != null && rk) {
       const wKr = round2Num(games / minGames);
       const wRk = round2Num((minGames - games) / minGames);
       finalScore = round2Num(personalScore * wKr + rk.rankedScore * wRk);
+      blendMode = "blended";
+      tierSource = "blended";
+      rankedBlended = true;
     } else if (games > 0 && personalScore != null) {
       finalScore = personalScore;
+      blendMode = "killrace_low_sample";
+      tierSource = "killrace";
+      rankedBlended = false;
     } else if (rk) {
       finalScore = rk.rankedScore;
+      blendMode = "ranked_only";
+      tierSource = "ranked_only";
+      rankedBlended = true;
     } else {
       isFirst = true;
     }
@@ -850,9 +865,12 @@ function normalizeOfficialCareer(json) {
       damage: damage,
       killsPerGame: killsPerGame,
       damagePerGame: damagePerGame,
-      ptsPerGame: personalScore != null ? personalScore : (finalScore != null ? finalScore : 0),
+      ptsPerGame: finalScore != null ? finalScore : (personalScore != null ? personalScore : 0),
       personalScore: personalScore,
       finalScore: finalScore,
+      blendMode: blendMode,
+      tierSource: tierSource,
+      rankedBlended: rankedBlended,
       tieDmg: games > 0 ? damagePerGame : (rk ? rk.avgDamage : 0),
       tieKpg: games > 0 ? killsPerGame : (rk ? rk.avgKills : 0),
       teamTopKills: bombInt(p.teamTopKills, 0, 9999),
@@ -904,6 +922,9 @@ function normalizeOfficialCareer(json) {
       ptsPerGame: item.ptsPerGame,
       personalScore: item.personalScore,
       finalScore: item.finalScore,
+      blendMode: item.blendMode,
+      tierSource: item.tierSource,
+      rankedBlended: item.rankedBlended,
       teamTopKills: item.teamTopKills,
       sample: item.sample,
       isFirstParticipation: false,
@@ -928,6 +949,9 @@ function normalizeOfficialCareer(json) {
       ptsPerGame: 0,
       personalScore: null,
       finalScore: null,
+      blendMode: "first_participation",
+      tierSource: "first_participation",
+      rankedBlended: false,
       teamTopKills: 0,
       sample: "low",
       isFirstParticipation: true,

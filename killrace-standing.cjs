@@ -30,6 +30,10 @@ function createStanding(deps) {
           via: t.via,
           ...(t.tierLabel != null ? { tierLabel: t.tierLabel } : {}),
           ...(t.isFirstParticipation != null ? { isFirstParticipation: !!t.isFirstParticipation } : {}),
+          ...(t.rankedBlended != null ? { rankedBlended: !!t.rankedBlended } : {}),
+          ...(t.tierSource != null ? { tierSource: t.tierSource } : {}),
+          ...(t.blendMode != null ? { blendMode: t.blendMode } : {}),
+          ...(t.ptsPerGame !== undefined ? { ptsPerGame: t.ptsPerGame } : {}),
           ...(t.personalScore !== undefined ? { personalScore: t.personalScore } : {}),
           ...(t.finalScore !== undefined ? { finalScore: t.finalScore } : {}),
         }
