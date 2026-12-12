@@ -1526,7 +1526,7 @@ test("v4.1 HTTP 통합: 45기 텟생 안전 기본 티어(7 / CPS 3.2) · 음성
   assert.equal(ln.body.teams[0].voiceRoom, "1팀 음성방");
   assert.equal(ln.body.teams[0].voiceChannelId, "9876543210");
   assert.equal(ln.body.teams[0].voiceUrl, "https://discord.com/channels/1234567890/9876543210");
-  assert.equal(ln.body.teams[1].voiceRoom, "SQUAD 2");
+  assert.equal(ln.body.teams[1].voiceRoom, "🔫│킬내기 2팀");
   assert.equal(ln.body.teams[1].voiceChannelId, "9876543211");
   assert.equal(ln.body.teams[1].voiceUrl, "https://discord.com/channels/1234567890/9876543211");
 

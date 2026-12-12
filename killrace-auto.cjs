@@ -174,7 +174,7 @@ function isRookiePlayer(p, careerHit = null) {
 // 팀별 음성방 이름 · 채널 ID · 딥링크 URL 정규화
 function resolveTeamVoice({ idx, dbTeamName, label, voiceRooms, voiceLinks, guildId }) {
   const teamIndex = idx + 1;
-  const defaultRoom = voiceRooms[idx] ? String(voiceRooms[idx]).trim().slice(0, 40) : `SQUAD ${teamIndex}`;
+  const defaultRoom = voiceRooms[idx] ? String(voiceRooms[idx]).trim().slice(0, 40) : `🔫│킬내기 ${teamIndex}팀`;
   let link = null;
   if (Array.isArray(voiceLinks)) {
     link = voiceLinks.find((item) => item && typeof item === "object" && Number(item.teamIndex) === teamIndex) || null;
