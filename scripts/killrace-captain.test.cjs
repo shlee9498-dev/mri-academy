@@ -82,8 +82,9 @@ test("computePrizeSplit: 동주 v3 정밀 공식 · 치킨 생존자 균등분�
     prizeSplitMode: "attainment",
   });
   assert.equal(att.mode, "attainment");
-  assert.equal(att.prizePoolKrw, 100_000);
+  assert.equal(att.prizePoolKrw, 0);
   assert.equal(att.legalCapKrw, 50_000);
+  assert.equal(att.hasOverLegalCap, false);
   assert.equal(att.teamGoal, 125);
   assert.equal(att.members[0].contrib, 36.2);
   assert.equal(att.members[0].attainment, 0.724);
@@ -91,12 +92,10 @@ test("computePrizeSplit: 동주 v3 정밀 공식 · 치킨 생존자 균등분�
   assert.equal(att.members[3].chickenShare, 0);
   assert.equal(att.members[3].contrib, 10.5);
   assert.equal(att.members[3].attainment, 0.7);
-  // 총합 === 상금 풀 100% 일치
-  assert.equal(att.members.reduce((s, m) => s + m.prizeKrw, 0), 100_000);
-  // 1000원 단위 배분 검증
-  for (const m of att.members) assert.equal(m.prizeKrw % 1000, 0);
+  // 상금 0원 · 벌칙만 유지(q_1797159) — 어떤 풀이 들어와도 전원 prizeKrw === 0
+  assert.equal(att.members.reduce((s, m) => s + m.prizeKrw, 0), 0);
 
-  // quota 모드: 할당량(50:35:25:15 = 125) 비율 그대로
+  // quota 모드: 기여 지분(sharePct)은 할당 비율 유지 · 상금은 0원
   const qta = capMod.computePrizeSplit({
     players,
     games,
@@ -105,10 +104,11 @@ test("computePrizeSplit: 동주 v3 정밀 공식 · 치킨 생존자 균등분�
     prizeSplitMode: "quota",
   });
   assert.equal(qta.mode, "quota");
-  assert.deepEqual(qta.members.map((m) => m.prizeKrw), [50_000, 35_000, 25_000, 15_000]);
+  assert.deepEqual(qta.members.map((m) => m.prizeKrw), [0, 0, 0, 0]);
+  assert.equal(qta.members[0].sharePct, 40);
   assert.equal(qta.hasOverLegalCap, false);
 
-  // hybrid 모드: 0.5*quotaShare + 0.5*attShare, 합계 정확히 100_000
+  // hybrid 모드: 기여 지분은 quota+attainment 반영 · 상금은 0원
   const hyb = capMod.computePrizeSplit({
     players,
     games,
@@ -117,9 +117,8 @@ test("computePrizeSplit: 동주 v3 정밀 공식 · 치킨 생존자 균등분�
     prizeSplitMode: "hybrid",
   });
   assert.equal(hyb.mode, "hybrid");
-  assert.equal(hyb.members.reduce((s, m) => s + m.prizeKrw, 0), 100_000);
-  // Ace 의 quota 비중이 가장 크므로 hybrid 상금이 Low 보다 확실히 크다
-  assert.ok(hyb.members[0].prizeKrw > hyb.members[3].prizeKrw);
+  assert.equal(hyb.members.reduce((s, m) => s + m.prizeKrw, 0), 0);
+  assert.ok(hyb.members[0].sharePct > hyb.members[3].sharePct);
 });
 
 test("computePrizeSplit: 음수 기여 클램프 · 0판 균등분배 · 3인팀 · 동률 잔액 단일 1위 · 비-1000원 풀 · 5만원 초과 경고", () => {
@@ -135,11 +134,13 @@ test("computePrizeSplit: 음수 기여 클램프 · 0판 균등분배 · 3인팀
   });
   assert.equal(neg.members[0].contrib, -20);
   assert.equal(neg.members[0].prizeKrw, 0);
-  assert.equal(neg.members[1].prizeKrw, 60_000);
-  assert.equal(neg.members[1].overLegalCap, true);
-  assert.equal(neg.hasOverLegalCap, true);
+  assert.equal(neg.members[0].sharePct, 0);
+  assert.equal(neg.members[1].prizeKrw, 0);
+  assert.equal(neg.members[1].sharePct, 100);
+  assert.equal(neg.members[1].overLegalCap, false);
+  assert.equal(neg.hasOverLegalCap, false);
 
-  // 2) 0판 / 전원 기여 <= 0 → 전원 균등분배 1/N + 동률 시 ign asc -> slot asc 단일 1위가 잔액 수령
+  // 2) 0판 / 전원 기여 <= 0 → 전원 균등 지분(33.3%) · 상금 0원
   const zero = capMod.computePrizeSplit({
     players: [
       { slot: 1, ign: "Bravo", quotaPts: 30 },
@@ -150,13 +151,10 @@ test("computePrizeSplit: 음수 기여 클램프 · 0판 균등분배 · 3인팀
     prizePoolKrw: 10_000,
     prizeSplitMode: "attainment",
   });
-  assert.equal(zero.members.reduce((s, m) => s + m.prizeKrw, 0), 10_000);
-  // unit=1000 → 각 3000원 + 잔액 1000원은 ign 오름차순 "Alpha" 에게 단독 귀속
-  assert.equal(zero.members.find((m) => m.ign === "Alpha").prizeKrw, 4_000);
-  assert.equal(zero.members.find((m) => m.ign === "Bravo").prizeKrw, 3_000);
-  assert.equal(zero.members.find((m) => m.ign === "Charlie").prizeKrw, 3_000);
+  assert.equal(zero.members.reduce((s, m) => s + m.prizeKrw, 0), 0);
+  assert.equal(zero.members[0].sharePct, 33.3);
 
-  // 3) 3인 팀 치킨(dead 미상 → 8/3 균등) + 100원 단위 / 1원 단위 풀
+  // 3) 3인 팀 치킨(dead 미상 → 8/3 균등) · 상금 0원
   const odd100 = capMod.computePrizeSplit({
     team: { slotPenalties: [4, 3, 2] },
     players: [
@@ -168,7 +166,7 @@ test("computePrizeSplit: 음수 기여 클램프 · 0판 균등분배 · 3인팀
     prizePoolKrw: 12_500,
     prizeSplitMode: "attainment",
   });
-  assert.equal(odd100.members.reduce((s, m) => s + m.prizeKrw, 0), 12_500);
+  assert.equal(odd100.members.reduce((s, m) => s + m.prizeKrw, 0), 0);
   assert.equal(odd100.members[0].chickenShare, 2.67);
 
   const odd1 = capMod.computePrizeSplit({
@@ -180,7 +178,7 @@ test("computePrizeSplit: 음수 기여 클램프 · 0판 균등분배 · 3인팀
     prizePoolKrw: 12_345,
     prizeSplitMode: "attainment",
   });
-  assert.equal(odd1.members.reduce((s, m) => s + m.prizeKrw, 0), 12_345);
+  assert.equal(odd1.members.reduce((s, m) => s + m.prizeKrw, 0), 0);
 
   // 4) 상금 0원
   const free = capMod.computePrizeSplit({
@@ -191,59 +189,50 @@ test("computePrizeSplit: 음수 기여 클램프 · 0판 균등분배 · 3인팀
   assert.equal(free.hasOverLegalCap, false);
 });
 
-test("computePrizeSplit: 자동 7티어 텟생(isRookieStarter) 150% 달성률 캡(부계/스머핑 방지) · 비스타터 250% 비캡 · decorate 연동", async () => {
-  assert.equal(capMod.ROOKIE_STARTER_ATTAINMENT_CAP, 1.5);
+test("computePrizeSplit: 상금 0원 · 150% 상금 캡 폐지(q_1797159) · 정직 달성률 유지 · decorate 연동", async () => {
+  assert.equal(capMod.ROOKIE_STARTER_ATTAINMENT_CAP, null);
 
-  // 동일하게 250% 달성(contrib=50, quotaPts=20)한 자동 7T 텟생 vs 일반 클랜원 비교
   const players = [
-    { slot: 1, ign: "Vet250", tier: 4, quotaPts: 20, kills: 30, damage: 2000 },                        // 50/20 = 2.5 (비캡)
-    { slot: 2, ign: "RookieStarter250", tier: 7, quotaPts: 20, kills: 30, damage: 2000, isRookieStarter: true }, // 50/20 = 2.5 -> 가중치 1.5 캡
-    { slot: 3, ign: "RookieStarter150", tier: 7, quotaPts: 20, kills: 15, damage: 1500, isRookieStarter: true }, // 30/20 = 1.5 (경계값, 미캡)
-    { slot: 4, ign: "Normal100", tier: 5, quotaPts: 20, kills: 10, damage: 1000 },                     // 20/20 = 1.0
+    { slot: 1, ign: "Vet250", tier: 4, quotaPts: 20, kills: 30, damage: 2000 },
+    { slot: 2, ign: "RookieStarter250", tier: 7, quotaPts: 20, kills: 30, damage: 2000, isRookieStarter: true },
+    { slot: 3, ign: "RookieStarter150", tier: 7, quotaPts: 20, kills: 15, damage: 1500, isRookieStarter: true },
+    { slot: 4, ign: "Normal100", tier: 5, quotaPts: 20, kills: 10, damage: 1000 },
   ];
 
-  // 1) attainment 모드: 가중치 2.5 : 1.5 : 1.5 : 1.0 (합 6.5)
+  // 1) attainment 모드: 150% 캡 폐지 · 상금 전원 0원
   const att = capMod.computePrizeSplit({
     players,
     prizePoolKrw: 65_000,
     prizeSplitMode: "attainment",
   });
-  assert.equal(att.members.reduce((s, m) => s + m.prizeKrw, 0), 65_000);
+  assert.equal(att.prizePoolKrw, 0);
+  assert.equal(att.members.reduce((s, m) => s + m.prizeKrw, 0), 0);
   const vet = att.members.find((m) => m.ign === "Vet250");
   const rk250 = att.members.find((m) => m.ign === "RookieStarter250");
   const rk150 = att.members.find((m) => m.ign === "RookieStarter150");
   const norm = att.members.find((m) => m.ign === "Normal100");
 
-  // 실제 달성률 표시(attainment / attainmentPct)는 정직하게 250% 유지!
   assert.equal(rk250.attainment, 2.5);
   assert.equal(rk250.attainmentPct, 250);
   assert.equal(rk250.isRookieStarter, true);
-  assert.equal(rk250.attainmentCapped, true);
+  assert.equal(rk250.attainmentCapped, undefined);
+  assert.equal(vet.sharePct, rk250.sharePct);
+  assert.equal(vet.prizeKrw, 0);
+  assert.equal(rk250.prizeKrw, 0);
+  assert.equal(rk150.prizeKrw, 0);
+  assert.equal(norm.prizeKrw, 0);
 
-  // 비스타터 250%는 캡 미적용 → 25,000원, 스타터 250%는 150% 캡 → 15,000원(150% 경계 스타터와 동일 가중치)
-  assert.equal(vet.isRookieStarter, undefined);
-  assert.equal(vet.attainmentCapped, undefined);
-  assert.equal(vet.prizeKrw, 25_000);
-  assert.equal(rk250.prizeKrw, 15_000);
-  assert.equal(rk150.isRookieStarter, true);
-  assert.equal(rk150.attainmentCapped, undefined);
-  assert.equal(rk150.prizeKrw, 15_000);
-  assert.equal(norm.prizeKrw, 10_000);
-
-  // 2) hybrid 모드에서도 effectiveAttainment(1.5 캡) 반영 · 총합 100% 일치
+  // 2) hybrid 모드에서도 상금 0원 · 캡 미적용
   const hyb = capMod.computePrizeSplit({
     players,
     prizePoolKrw: 100_000,
     prizeSplitMode: "hybrid",
   });
-  assert.equal(hyb.members.reduce((s, m) => s + m.prizeKrw, 0), 100_000);
-  const hybVet = hyb.members.find((m) => m.ign === "Vet250");
+  assert.equal(hyb.members.reduce((s, m) => s + m.prizeKrw, 0), 0);
   const hybRk250 = hyb.members.find((m) => m.ign === "RookieStarter250");
-  assert.equal(hybRk250.attainmentCapped, true);
-  assert.equal(hybRk250.isRookieStarter, true);
-  assert.ok(hybVet.prizeKrw > hybRk250.prizeKrw, `hybrid vet(${hybVet.prizeKrw}) should exceed capped rookie(${hybRk250.prizeKrw})`);
+  assert.equal(hybRk250.attainmentCapped, undefined);
 
-  // 3) normEventConfig + computeEventDecorations 라운드트립: teamQuotas.isRookieStarter 보존 및 자동 캡 적용
+  // 3) normEventConfig + computeEventDecorations 라운드트립: prizePoolKrw=0 정규화 · isRookieStarter 보존
   const normCfg = KT.normEventConfig({
     scoring: "race",
     prizePoolKrw: 40_000,
@@ -255,10 +244,11 @@ test("computePrizeSplit: 자동 7티어 텟생(isRookieStarter) 150% 달성률 �
       ],
     },
   }, 99);
+  assert.equal(normCfg.prizePoolKrw, 0);
   assert.equal(normCfg.teamQuotas["1팀"][0].isRookieStarter, undefined);
   assert.equal(normCfg.teamQuotas["1팀"][1].isRookieStarter, true);
 
-  const ev = { id: 99, name: "99회 캡 검증", start: Date.parse("2026-12-11T11:30:00Z"), end: Date.parse("2026-12-11T13:30:00Z") };
+  const ev = { id: 99, name: "99회 상금0 검증", start: Date.parse("2026-12-11T11:30:00Z"), end: Date.parse("2026-12-11T13:30:00Z") };
   const cap = capMod.createCaptain({
     killrace: {
       loadConfig: async () => normCfg,
@@ -291,13 +281,12 @@ test("computePrizeSplit: 자동 7티어 텟생(isRookieStarter) 150% 달성률 �
   };
   await cap.decorate(board, ev);
   const split = board.teams[0].prizeSplit;
-  assert.equal(split.members.reduce((s, m) => s + m.prizeKrw, 0), 40_000);
-  // 가중치 2.5 : 1.5 = 25,000 : 15,000
-  assert.equal(split.members[0].prizeKrw, 25_000);
-  assert.equal(split.members[0].attainmentCapped, undefined);
-  assert.equal(split.members[1].prizeKrw, 15_000);
+  assert.equal(board.prizePoolKrw, 0);
+  assert.equal(split.members.reduce((s, m) => s + m.prizeKrw, 0), 0);
+  assert.equal(split.members[0].prizeKrw, 0);
+  assert.equal(split.members[1].prizeKrw, 0);
   assert.equal(split.members[1].isRookieStarter, true);
-  assert.equal(split.members[1].attainmentCapped, true);
+  assert.equal(split.members[1].attainmentCapped, undefined);
 });
 
 // ═══════════════ 2. reconcileTeamReports — 팀장 보고 ↔ API 자동 대조 ═══════════════
@@ -491,7 +480,7 @@ test("captain HTTP: 팀 토큰 격리(IDOR 403 · 쿼리토큰 무시 401) · JW
   assert.equal(board.teams[0].liveProgress, Math.round((72 / 130) * 1000) / 1000);
   assert.equal(board.teams[0].verification.verified, 1);
   assert.equal(board.teams[0].verification.pending, 1);
-  assert.equal(board.teams[0].prizeSplit.members.reduce((s, m) => s + m.prizeKrw, 0), 100_000);
+  assert.equal(board.teams[0].prizeSplit.members.reduce((s, m) => s + m.prizeKrw, 0), 0);
   assert.equal(board.verificationSummary.verified, 1);
   assert.equal(board.verificationSummary.pending, 1);
   assert.equal(board.verificationSummary.apiOnly, 1);
@@ -585,20 +574,20 @@ test("auto postLaunch: isOpener 자율 런치 200 · 중복 런치 409 · 스푸
     return res;
   };
 
-  // 1) 오프너가 세션 오픈 (prizePoolKrw, timeCutMode, sheetUrl 포함)
+  // 1) 오프너가 세션 오픈 (상금 0원 · timeCutMode · sheetUrl 포함)
   const op = await call(api.postOpen, {
     user: { id: "opener_dc", name: "팀장오프너" },
     body: {
       title: "매일 2시간 v4",
       timeCutMode: "hard",
-      prizePoolKrw: 80_000,
+      prizePoolKrw: 0,
       prizeSplitMode: "attainment",
       sheetUrl: "https://docs.google.com/spreadsheets/d/abc/edit",
     },
   });
   assert.equal(op.code, 200);
   assert.equal(op.body.session.timeCutMode, "hard");
-  assert.equal(op.body.session.prizePoolKrw, 80_000);
+  assert.equal(op.body.session.prizePoolKrw, 0);
   assert.equal(op.body.session.sheetUrl, "https://docs.google.com/spreadsheets/d/abc/edit");
   // openedByDiscordId 비노출 검증
   assert.equal(op.body.session.openedByDiscordId, undefined);
@@ -629,7 +618,7 @@ test("auto postLaunch: isOpener 자율 런치 200 · 중복 런치 409 · 스푸
   assert.equal(ln.body.teams.length, 2); // 8명 기본 4:4 2팀
   assert.equal(ln.body.teams[0].members.length, 4);
   assert.equal(ln.body.timeCutMode, "hard");
-  assert.equal(ln.body.prizePoolKrw, 80_000);
+  assert.equal(ln.body.prizePoolKrw, 0);
   // quota & targetKills 호환 별칭 존재 확인
   const m0 = ln.body.teams[0].members[0];
   assert.equal(m0.quota, m0.quotaPts);
@@ -665,8 +654,8 @@ test("auto postLaunch: isOpener 자율 런치 200 · 중복 런치 409 · 스푸
   const sum = await call(api.getPlayersSummary, { params: { eventId: "100" } });
   assert.equal(sum.code, 200);
   assert.equal(sum.body.timeCutMode, "hard");
-  assert.equal(sum.body.prizePoolKrw, 80_000);
-  assert.equal(sum.body.rankings[0].prizeSplit.members.reduce((s, m) => s + m.prizeKrw, 0), 80_000);
+  assert.equal(sum.body.prizePoolKrw, 0);
+  assert.equal(sum.body.rankings[0].prizeSplit.members.reduce((s, m) => s + m.prizeKrw, 0), 0);
   assert.ok(sum.body.verificationSummary);
 });
 
@@ -763,20 +752,21 @@ test("2시간 하드 컷오프: inHardWindow(+30초 허용 / +120초 제외) · 
   assert.equal(LT.skipReason({ ev, cfg: { auto: true, timeCutMode: "hard" }, run: {}, teamCount: 2, at: ev.end + 16 * MIN }), "after_end");
   assert.equal(LT.skipReason({ ev, cfg: { auto: true }, run: {}, teamCount: 2, at: ev.end + 30 * MIN }), null);
 
-  // killrace-live v4Config 액션 (camelCase + snake_case 폴백)
+  // killrace-live v4Config 액션 (camelCase + snake_case 폴백 · 상금 0만 허용)
   const v4Parsed = LT.parseV4ConfigInput({
     time_cut_mode: "hard",
-    prize_pool_krw: 50000,
+    prize_pool_krw: 0,
     prize_split_mode: "hybrid",
     sheet_url: "https://docs.google.com/spreadsheets/d/xyz/edit",
   });
   assert.equal(v4Parsed.ok, true);
   assert.deepEqual(v4Parsed.patch, {
     timeCutMode: "hard",
-    prizePoolKrw: 50000,
+    prizePoolKrw: 0,
     prizeSplitMode: "hybrid",
     sheetUrl: "https://docs.google.com/spreadsheets/d/xyz/edit",
   });
+  assert.equal(LT.parseV4ConfigInput({ prize_pool_krw: 50000 }).ok, false);
   assert.equal(LT.parseV4ConfigInput({ sheetUrl: "https://evil.com/spreadsheets/1" }).ok, false);
 });
 
@@ -868,8 +858,8 @@ test("sheet-import(동주 TSV 파서) + sheet-export(수식 주입 '=SUM' 방어
   await cap.getSheetExport({ headers: {}, query: { event: "91", format: "json" } }, rJson);
   assert.equal(rJson.code, 200);
   assert.equal(rJson.body.timeCutMode, "hard");
-  assert.equal(rJson.body.prizePoolKrw, 40_000);
-  assert.equal(rJson.body.teams[0].prizeSplit.members[0].prizeKrw, 40_000);
+  assert.equal(rJson.body.prizePoolKrw, 0);
+  assert.equal(rJson.body.teams[0].prizeSplit.members[0].prizeKrw, 0);
 
   // 4) sanitizeCell 직접 단위 검증
   assert.equal(capMod.sanitizeCell("=SUM(1,2)"), `"'=SUM(1,2)"`);
