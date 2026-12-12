@@ -54,6 +54,7 @@ const killraceCasual = require("./killrace-casual.cjs");
 const killracePreset = require("./killrace-preset.cjs");
 // 킬내기 무인 자동화 엔진 · 앱↔디스코드 양방향 동기화(DDL 0건 · ops_state 저장) — 시험 scripts/killrace-auto.test.cjs
 const killraceAuto = require("./killrace-auto.cjs");
+const killAutoSync = require("./killrace-auto-sync.cjs");
 // 킬내기 v4 팀장 실시간 입력 · PUBG API 대조 · 차등 상금 분배(ops_state 저장 · DDL §120 선택) — 시험 scripts/killrace-captain.test.cjs
 const killraceCaptain = require("./killrace-captain.cjs");
 // 킬내기 판별 상세 기록 채우기(§1.12 · DDL §67) — 대회 시간 밖에 1분에 매치 하나. 시험 scripts/killrace-detail.test.cjs
@@ -7257,6 +7258,9 @@ async function gmiGuildMember(discordId) {
     userOf: (req) => getUser(req) || killMembers.userOf(req),
     memberOf: killMembers.memberOf,
     clanMemberCheck: gmiGuildMember,
+    lookupTier: killTiers.lookupAccount,
+    onSessionMutated: killAutoSync.notifyBotSync,
+    guildId: process.env.DISCORD_GUILD_ID || "1404377122914701332",
     checkRecentActivity: async (platform, pubgName) => {
       if (!process.env.PUBG_API_KEY || !pubgName) return null;
       try {
