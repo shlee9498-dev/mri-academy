@@ -11,11 +11,13 @@ const { OFFICIAL_SINCE_EVENT_ID, buildCareer, keyMaker, statsExcludeOf, STATS_EX
 const { humanRows } = require("./killrace-detail.cjs");
 const { normSheetUrl, VALID_TIME_CUT_MODES, VALID_PRIZE_SPLIT_MODES, PRIZE_POOL_MAX_KRW } = require("./killrace.cjs");
 const { computePrizeSplit, reconcileTeamReports, captainKey } = require("./killrace-captain.cjs");
+const { enrichEntryTier, isValidSnowflake, buildDiscordThreadUrl } = require("./killrace-auto-sync.cjs");
 
 const AUTO_CURRENT_KEY = "killrace:auto:current";
 const AUTO_SCHEDULE_KEY = "killrace:auto:schedule";
 const AUTO_HISTORY_KEY = "killrace:auto:history";
 const TIERS_KEY = "killrace:tiers";
+const DEFAULT_DISCORD_GUILD_ID = "1404377122914701332";
 const KST_MS = 9 * 3600 * 1000;
 const CLANCUP_BASE_DEFAULT = "https://kill.mriacademy.gg";
 const HISTORY_KEEP = 20;
@@ -483,7 +485,9 @@ function sanitizeEntry(e, includeDiscordId = false) {
     registeredAt: Number.isFinite(e.registeredAt) ? e.registeredAt : null,
     source: e.source === "app" ? "app" : "discord",
     grade: e.grade ? String(e.grade).slice(0, 12) : null,
-    tier: Number.isFinite(Number(e.tier)) && e.tier !== null && e.tier !== "" ? Number(e.tier) : null,
+    tier: Number.isFinite(Number(e.tier)) && e.tier !== null && e.tier !== "" && typeof e.tier !== "boolean"
+      ? Number(e.tier)
+      : (typeof e.tier === "string" && e.tier.trim() ? e.tier.trim().slice(0, 16) : null),
     platform: e.platform === "kakao" ? "kakao" : "steam",
     clanVerified: e.clanVerified === true,
     ...(e.isRookie ? { isRookie: true } : {}),
@@ -558,10 +562,13 @@ function sanitizeSixman(m) {
   };
 }
 
-function sanitizeSession(s, opts = {}) {
+function sanitizeSession(s, optsOrInclude = {}) {
   if (!s || typeof s !== "object") return null;
-  const includeDiscordId = !!(opts && opts.includeDiscordId);
-  const viewerDiscordId = opts && opts.viewerDiscordId ? String(opts.viewerDiscordId) : null;
+  const opts = typeof optsOrInclude === "boolean"
+    ? { includeDiscordId: optsOrInclude }
+    : (optsOrInclude && typeof optsOrInclude === "object" ? optsOrInclude : {});
+  const includeDiscordId = !!opts.includeDiscordId;
+  const viewerDiscordId = opts.viewerDiscordId ? String(opts.viewerDiscordId) : null;
   const rawEntries = Array.isArray(s.entries) ? s.entries : [];
   const entries = rawEntries.map((e) => sanitizeEntry(e, includeDiscordId)).filter(Boolean);
   let me = null;
@@ -591,8 +598,19 @@ function sanitizeSession(s, opts = {}) {
       }
     }
   }
+  const rev = s.rev != null && s.rev !== "" && Number.isInteger(Number(s.rev)) && Number(s.rev) >= 0 ? Number(s.rev) : 0;
+  const updatedAt = typeof s.updatedAt === "string" && s.updatedAt.trim() ? s.updatedAt.trim() : null;
+  const discordForumId = isValidSnowflake(s.discordForumId) ? String(s.discordForumId).trim() : null;
+  const discordThreadId = isValidSnowflake(s.discordThreadId) ? String(s.discordThreadId).trim() : null;
+  const discordMessageId = isValidSnowflake(s.discordMessageId) ? String(s.discordMessageId).trim() : null;
+  const resolvedGuildId = (opts.guildId && isValidSnowflake(opts.guildId) ? String(opts.guildId).trim() : null)
+    || (s.discordGuildId && isValidSnowflake(s.discordGuildId) ? String(s.discordGuildId).trim() : null)
+    || DEFAULT_DISCORD_GUILD_ID;
+  const discordThreadUrl = discordThreadId ? buildDiscordThreadUrl(resolvedGuildId, discordThreadId) : null;
   return {
     sessionId: s.sessionId || null,
+    rev,
+    updatedAt,
     title: s.title || "",
     kstDate: s.kstDate || null,
     status: s.status || "open",
@@ -615,6 +633,8 @@ function sanitizeSession(s, opts = {}) {
     eventId: s.eventId != null ? Number(s.eventId) : null,
     boardUrl: s.boardUrl || null,
     obsUrl: s.obsUrl || null,
+    ...(discordThreadUrl ? { discordThreadUrl } : {}),
+    ...(includeDiscordId ? { discordForumId, discordThreadId, discordMessageId } : {}),
     entries,
     counts: computeCounts(entries),
     teams: (Array.isArray(s.teams) ? s.teams : []).map(sanitizeTeam).filter(Boolean),
@@ -664,11 +684,51 @@ function createAuto(deps) {
   const isOpener = deps.isOpener || (async () => false);
   const clanMemberCheck = typeof deps.clanMemberCheck === "function" ? deps.clanMemberCheck : null;
   const checkRecentActivity = typeof deps.checkRecentActivity === "function" ? deps.checkRecentActivity : null;
+  const lookupTier = typeof deps.lookupTier === "function" ? deps.lookupTier : null;
+  const onSessionMutated = typeof deps.onSessionMutated === "function" ? deps.onSessionMutated : null;
+  const defaultGuildId = isValidSnowflake(deps.guildId) ? String(deps.guildId).trim() : DEFAULT_DISCORD_GUILD_ID;
   const sbUpsert = typeof deps.sbUpsert === "function" ? deps.sbUpsert : null;
   const careerApi = deps.career && typeof deps.career.career === "function" ? deps.career : null;
   const clancupBase = String(deps.clancupBase || CLANCUP_BASE_DEFAULT).replace(/\/+$/, "");
   const now = deps.now || (() => Date.now());
   const log = deps.log || console;
+
+  function touchSession(session, at = now()) {
+    if (!session || typeof session !== "object") return session;
+    session.rev = (Number(session.rev) || 0) + 1;
+    session.updatedAt = new Date(at).toISOString();
+    return session;
+  }
+  function viewSession(s, optsOrInclude = {}) {
+    const o = typeof optsOrInclude === "boolean"
+      ? { includeDiscordId: optsOrInclude }
+      : (optsOrInclude && typeof optsOrInclude === "object" ? optsOrInclude : {});
+    return sanitizeSession(s, { guildId: defaultGuildId, ...o });
+  }
+  function emitSessionMutated(event, session, { actorDiscordId = null, promotedDiscordId = null } = {}) {
+    if (!onSessionMutated || !session) return;
+    const snap = viewSession(session, true);
+    const payload = {
+      event,
+      sessionId: snap.sessionId,
+      rev: snap.rev,
+      actorDiscordId: actorDiscordId ? String(actorDiscordId) : null,
+      promotedDiscordId: promotedDiscordId ? String(promotedDiscordId) : null,
+      counts: snap.counts,
+      session: snap,
+    };
+    Promise.resolve()
+      .then(() => onSessionMutated(payload))
+      .catch(() => {});
+  }
+  async function enrichSessionEntriesTiers(session) {
+    if (!lookupTier || !session || !Array.isArray(session.entries) || !session.entries.length) return session;
+    if (!session.entries.some((e) => e && (e.tier == null || e.tier === ""))) return session;
+    const nextEntries = await Promise.all(
+      session.entries.map((e) => (e && (e.tier == null || e.tier === "") ? enrichEntryTier(e, lookupTier) : e))
+    );
+    return { ...session, entries: nextEntries };
+  }
 
   let chain = Promise.resolve();
   const serial = (fn) => {
@@ -759,12 +819,12 @@ function createAuto(deps) {
     if (!sbSelect) return null;
     try {
       if (discordId) {
-        const rows = await sbSelect("clan_registry", `select=discord_id,pubg_name,account_id&discord_id=eq.${encodeURIComponent(String(discordId))}&limit=1`);
+        const rows = await sbSelect("clan_registry", `select=discord_id,discord_name,pubg_name,account_id&discord_id=eq.${encodeURIComponent(String(discordId))}&limit=1`);
         if (rows && rows.length) return rows[0];
       }
       if (pubgName) {
         const pat = encodeURIComponent(String(pubgName).replace(/[\\%_*]/g, (c) => "\\" + c));
-        const rows = await sbSelect("clan_registry", `select=discord_id,pubg_name,account_id&pubg_name=ilike.${pat}&limit=5`);
+        const rows = await sbSelect("clan_registry", `select=discord_id,discord_name,pubg_name,account_id&pubg_name=ilike.${pat}&limit=5`);
         const hit = (rows || []).find((r) => String(r.pubg_name || "").toLowerCase() === String(pubgName).toLowerCase());
         if (hit) return hit;
       }
@@ -896,6 +956,8 @@ function createAuto(deps) {
     const session = {
       v: 1,
       sessionId,
+      rev: 1,
+      updatedAt: new Date(at).toISOString(),
       title: titleRaw,
       kstDate,
       status: "open",
@@ -914,6 +976,9 @@ function createAuto(deps) {
       sheetUrl,
       openedByDiscordId,
       discordChannelId,
+      discordForumId: isValidSnowflake(b.discordForumId) ? String(b.discordForumId).trim() : null,
+      discordThreadId: isValidSnowflake(b.discordThreadId) ? String(b.discordThreadId).trim() : null,
+      discordMessageId: isValidSnowflake(b.discordMessageId) ? String(b.discordMessageId).trim() : null,
       autoOpened: !!b.autoOpened,
       openedAt: at,
       launchedAt: null,
@@ -927,6 +992,7 @@ function createAuto(deps) {
     };
     await saveCurrent(session);
     log.log(`[killrace-auto] session_opened id=${sessionId} kst=${kstDate} auto=${!!b.autoOpened}`);
+    emitSessionMutated("open", session, { actorDiscordId: openedByDiscordId || null, promotedDiscordId: null });
     return { ok: true, session };
   }
 
@@ -941,13 +1007,14 @@ function createAuto(deps) {
       const cfg = await killrace.loadConfig(session.eventId).catch(() => null);
       if (cfg && cfg.liveTokens) liveTokens = cfg.liveTokens;
     }
+    const displaySession = session ? await enrichSessionEntriesTiers(session) : null;
     if ((viewer || host) && typeof res.setHeader === "function") {
       res.setHeader("Cache-Control", "private, no-store");
     }
     return res.json({
       ok: true,
       canOpen,
-      session: sanitizeSession(session, { includeDiscordId: host, viewerDiscordId: viewer && viewer.id ? viewer.id : null, liveTokens }),
+      session: viewSession(displaySession, { includeDiscordId: host, viewerDiscordId: viewer && viewer.id ? viewer.id : null, liveTokens }),
       schedule: sanitizeSchedulePublic(schedule),
     });
   });
@@ -970,13 +1037,13 @@ function createAuto(deps) {
     if (!r.ok) {
       return res.status(r.status || 400).json({
         error: { code: r.code, ...(r.limit != null ? { limit: r.limit } : {}) },
-        ...(r.session ? { session: sanitizeSession(r.session) } : {}),
+        ...(r.session ? { session: viewSession(r.session) } : {}),
       });
     }
     return res.json({
       ok: true,
       ...(r.idempotent ? { idempotent: true } : {}),
-      session: sanitizeSession(r.session, { viewerDiscordId: viewer && viewer.id ? viewer.id : null }),
+      session: viewSession(r.session, { includeDiscordId: !!isHost(req), viewerDiscordId: viewer && viewer.id ? viewer.id : null }),
     });
   });
 
@@ -994,9 +1061,10 @@ function createAuto(deps) {
     const role = b.role === "sixman_wait" ? "sixman_wait" : "confirmed";
     const platform = b.platform === "kakao" ? "kakao" : "steam";
     const grade = b.grade != null ? String(b.grade).trim().slice(0, 12) : null;
-    const tier = b.tier != null && b.tier !== "" && Number.isFinite(Number(b.tier)) ? Number(b.tier) : null;
+    let tier = b.tier != null && b.tier !== "" && Number.isFinite(Number(b.tier)) ? Number(b.tier) : null;
 
     let clanRec = null;
+    let memberRec = null;
     let inactiveWarning = null;
     if (!host) {
       if (clanMemberCheck) {
@@ -1013,18 +1081,50 @@ function createAuto(deps) {
         Promise.resolve(memberOf(discordId)).catch(() => null),
         lookupClanRegistry({ discordId }),
       ]);
+      memberRec = m;
       clanRec = regByDc;
       const verifiedIgn = (clanRec && clanRec.pubg_name ? String(clanRec.pubg_name).trim() : "")
         || (m && m.ign ? String(m.ign).trim() : "");
       if (!verifiedIgn) {
-        return res.status(403).json({ error: { code: "no_registered_steam" } });
+        return res.status(403).json({ error: { code: "no_registered_steam", message: "등록계에 스팀 닉네임이 없어요. 디스코드에서 /등록계 로 먼저 등록해 주세요." } });
       }
       pubgName = verifiedIgn;
     } else {
-      clanRec = await lookupClanRegistry({ discordId, pubgName });
-      if (!pubgName && clanRec && clanRec.pubg_name) pubgName = String(clanRec.pubg_name).trim();
+      const requireRegistered = b.requireRegistered === true || (!pubgName && !!discordId);
+      const [m, reg] = await Promise.all([
+        discordId ? Promise.resolve(memberOf(discordId)).catch(() => null) : Promise.resolve(null),
+        lookupClanRegistry({ discordId, pubgName: b.requireRegistered === true && discordId ? null : pubgName }),
+      ]);
+      memberRec = m;
+      clanRec = reg;
+      const verifiedIgn = (clanRec && clanRec.pubg_name ? String(clanRec.pubg_name).trim() : "")
+        || (m && m.ign ? String(m.ign).trim() : "");
+      if (requireRegistered) {
+        if (!verifiedIgn) {
+          return res.status(403).json({ error: { code: "no_registered_steam", message: "등록계에 스팀 닉네임이 없어요. 디스코드에서 /등록계 로 먼저 등록해 주세요." } });
+        }
+        pubgName = verifiedIgn;
+      } else if (!pubgName && verifiedIgn) {
+        pubgName = verifiedIgn;
+      }
     }
     if (!pubgName || pubgName.length > 40) return res.status(400).json({ error: { code: "bad_pubg_name" } });
+
+    if (!discordName) {
+      const regDcName = (clanRec && clanRec.discord_name ? String(clanRec.discord_name).trim() : "")
+        || (memberRec && memberRec.discord_name ? String(memberRec.discord_name).trim() : "");
+      if (regDcName) discordName = regDcName;
+    }
+
+    const accountId = (clanRec && clanRec.account_id ? String(clanRec.account_id).trim() : null)
+      || (memberRec && memberRec.account_id ? String(memberRec.account_id).trim() : null)
+      || (b.accountId != null && String(b.accountId).trim() ? String(b.accountId).trim() : null);
+
+    if (tier == null && lookupTier) {
+      const enriched = await enrichEntryTier({ accountId, pubgName, tier: null }, lookupTier);
+      if (enriched && enriched.tier != null) tier = enriched.tier;
+    }
+
     // 웹앱 JWT · 디코 1-Tap(host=true) 공통 경로에서 최근 전적 활성 검사 (휴면/부계 경고)
     if (checkRecentActivity) {
       const act = await Promise.resolve(checkRecentActivity(platform, pubgName)).catch(() => null);
@@ -1064,6 +1164,7 @@ function createAuto(deps) {
           discordId: discordId || prev.discordId || null,
           discordName: discordName || prev.discordName || null,
           pubgName,
+          ...(accountId || prev.accountId ? { accountId: accountId || prev.accountId } : {}),
           role,
           checkedIn,
           checkedInAt: checkedIn ? (prev.checkedInAt || at) : null,
@@ -1087,6 +1188,7 @@ function createAuto(deps) {
           discordId: discordId || null,
           discordName: discordName || null,
           pubgName,
+          ...(accountId ? { accountId } : {}),
           role,
           checkedIn,
           checkedInAt: checkedIn ? at : null,
@@ -1106,13 +1208,15 @@ function createAuto(deps) {
 
       session.entries = entries;
       session.counts = computeCounts(entries);
+      touchSession(session, at);
       await saveCurrent(session);
+      emitSessionMutated("signup", session, { actorDiscordId: entry.discordId || discordId || null, promotedDiscordId: null });
       return res.json({
         ok: true,
         ...(updated ? { updated: true } : {}),
         ...(inactiveWarning ? { inactiveWarning } : {}),
         entry: sanitizeEntry(entry),
-        session: sanitizeSession(session),
+        session: viewSession(session, { includeDiscordId: host, viewerDiscordId: user && user.id ? user.id : null }),
       });
     });
   });
@@ -1140,8 +1244,14 @@ function createAuto(deps) {
       entries[idx] = { ...entries[idx], checkedIn: true, checkedInAt: entries[idx].checkedInAt || at };
       session.entries = entries;
       session.counts = computeCounts(entries);
+      touchSession(session, at);
       await saveCurrent(session);
-      return res.json({ ok: true, entry: sanitizeEntry(entries[idx]), session: sanitizeSession(session) });
+      emitSessionMutated("checkin", session, { actorDiscordId: entries[idx].discordId || discordId || null, promotedDiscordId: null });
+      return res.json({
+        ok: true,
+        entry: sanitizeEntry(entries[idx]),
+        session: viewSession(session, { includeDiscordId: host, viewerDiscordId: user && user.id ? user.id : null }),
+      });
     });
   });
 
@@ -1167,6 +1277,8 @@ function createAuto(deps) {
 
       const [removed] = entries.splice(idx, 1);
       let promoted = null;
+      let promotedDiscordId = null;
+      const at = now();
       if (removed.role === "confirmed") {
         // 가장 먼저 대기 신청한 sixman_wait 를 확정으로 자동 승격
         let bestWaitIdx = -1;
@@ -1177,19 +1289,48 @@ function createAuto(deps) {
           }
         }
         if (bestWaitIdx !== -1) {
-          entries[bestWaitIdx] = { ...entries[bestWaitIdx], role: "confirmed", promotedAt: now() };
+          entries[bestWaitIdx] = { ...entries[bestWaitIdx], role: "confirmed", promotedAt: at };
           promoted = sanitizeEntry(entries[bestWaitIdx]);
+          promotedDiscordId = entries[bestWaitIdx].discordId ? String(entries[bestWaitIdx].discordId) : null;
         }
       }
       session.entries = entries;
       session.counts = computeCounts(entries);
+      touchSession(session, at);
       await saveCurrent(session);
+      emitSessionMutated("cancel", session, { actorDiscordId: removed.discordId || discordId || null, promotedDiscordId });
       return res.json({
         ok: true,
         removed: sanitizeEntry(removed),
         ...(promoted ? { promoted } : {}),
-        session: sanitizeSession(session),
+        session: viewSession(session, { includeDiscordId: host, viewerDiscordId: user && user.id ? user.id : null }),
       });
+    });
+  });
+
+  // POST /api/killrace/auto/bind-thread (봇 전용 x-admin-key) — 디코 포럼 모집 스레드 ID 바인딩
+  const postBindThread = guard(async (req, res) => {
+    if (!isHost(req)) {
+      return res.status(403).json({ error: { code: "forbidden" } });
+    }
+    const b = req.body && typeof req.body === "object" ? req.body : {};
+    const sessionId = typeof b.sessionId === "string" && b.sessionId.trim() ? b.sessionId.trim() : null;
+    if (!sessionId) return res.status(400).json({ error: { code: "bad_session_id" } });
+    if (!isValidSnowflake(b.discordForumId)) return res.status(400).json({ error: { code: "bad_discord_forum_id" } });
+    if (!isValidSnowflake(b.discordThreadId)) return res.status(400).json({ error: { code: "bad_discord_thread_id" } });
+    if (!isValidSnowflake(b.discordMessageId)) return res.status(400).json({ error: { code: "bad_discord_message_id" } });
+
+    return serial(async () => {
+      const cur = await loadCurrent();
+      if (!cur || cur.sessionId !== sessionId) {
+        return res.status(409).json({ error: { code: "session_mismatch" } });
+      }
+      cur.discordForumId = String(b.discordForumId).trim();
+      cur.discordThreadId = String(b.discordThreadId).trim();
+      cur.discordMessageId = String(b.discordMessageId).trim();
+      touchSession(cur, now());
+      await saveCurrent(cur);
+      return res.json({ ok: true, session: viewSession(cur, true) });
     });
   });
 
@@ -1475,7 +1616,12 @@ function createAuto(deps) {
           entries: [],
           autoOpened: false,
           openedAt: at,
+          discordForumId: null,
+          discordThreadId: null,
+          discordMessageId: null,
         }),
+        rev: session ? (Number(session.rev) || 0) + 1 : 1,
+        updatedAt: new Date(at).toISOString(),
         title,
         kstDate: kstDateStr(startMs),
         status: "live",
@@ -1515,6 +1661,7 @@ function createAuto(deps) {
       });
 
       log.log(`[killrace-auto] launched event#${ev.id} teams=${launchedTeams.length} sixmen=${sixmen.length}`);
+      emitSessionMutated("launch", nextSession, { actorDiscordId: (viewer && viewer.id) ? String(viewer.id) : null, promotedDiscordId: null });
       return res.json({
         ok: true,
         eventId: ev.id,
@@ -1528,7 +1675,7 @@ function createAuto(deps) {
         sixmen,
         warnings,
         diagnostics: balanced.diagnostics,
-        session: sanitizeSession(nextSession, { viewerDiscordId: viewer && viewer.id ? viewer.id : null, liveTokens }),
+        session: viewSession(nextSession, { includeDiscordId: !!isHost(req), viewerDiscordId: viewer && viewer.id ? viewer.id : null, liveTokens }),
       });
     });
   });
@@ -1887,6 +2034,7 @@ function createAuto(deps) {
           if (Array.isArray(session.sixmen)) {
             session.sixmen = session.sixmen.filter((s) => String(s.ign || "").toLowerCase() !== resolvedIgn.toLowerCase());
           }
+          touchSession(session, now());
           await saveCurrent(session);
         }
 
@@ -1911,6 +2059,7 @@ function createAuto(deps) {
       if (session && sessTeam) {
         sessTeam.fallback3Man = true;
         sessTeam.override = override;
+        touchSession(session, now());
         await saveCurrent(session);
       }
 
@@ -1960,6 +2109,7 @@ function createAuto(deps) {
     app.post("/api/killrace/auto/signup", ...mw, postSignup);
     app.post("/api/killrace/auto/checkin", ...mw, postCheckin);
     app.post("/api/killrace/auto/cancel", ...mw, postCancel);
+    app.post("/api/killrace/auto/bind-thread", ...mw, postBindThread);
     app.post("/api/killrace/auto/launch", ...mw, postLaunch);
     app.post("/api/killrace/auto/dropout", ...mw, postDropout);
     app.get("/api/killrace/auto/schedule", ...mw, getSchedule);
@@ -1975,6 +2125,7 @@ function createAuto(deps) {
     postSignup,
     postCheckin,
     postCancel,
+    postBindThread,
     postLaunch,
     postDropout,
     getSchedule,
