@@ -231,7 +231,40 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:64p
 .pl .per{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;border-top:1px dashed var(--line);padding-top:8px;font-size:13.5px;font-weight:700;color:var(--sub)}
 .pl .per em{font-style:normal;color:var(--mint-dk)}
 .pl .badge{grid-column:1/-1;justify-self:start;font-size:12.5px;font-weight:800;color:#fff;background:var(--pri);border-radius:999px;padding:3px 10px}
-.pl .mem{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--pri)}
+.pl .mem{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--pri-dk);background:var(--lav);border-radius:10px;padding:6px 10px;line-height:1.4}
+.pl .mem.off{background:var(--bg);color:var(--mute);font-weight:600;font-size:12.5px}
+.mem-bar{margin:0 0 14px;background:var(--lav);border:1.5px solid var(--lav-2);border-radius:18px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.mem-bar-txt{min-width:0;flex:1 1 260px}
+.mem-bar-txt b{display:block;color:var(--pri-dk);font-size:16px;font-weight:800;margin-bottom:2px}
+.mem-bar-txt span{display:block;font-size:13.5px;color:var(--ink);line-height:1.5}
+.mem-join{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 16px;border-radius:999px;background:var(--pri);color:#fff;font-weight:800;font-size:13.5px;white-space:nowrap;flex:none;box-shadow:0 3px 0 var(--pri-dk);transition:transform .15s ease,box-shadow .15s ease}
+.mem-join:active{transform:translateY(2px);box-shadow:0 1px 0 var(--pri-dk)}
+.mem-join:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.cmp-wrap{margin:0 0 22px}
+.cmp-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;margin-bottom:12px}
+.cmp-head b{font-family:var(--disp);font-weight:400;font-size:21px;color:var(--ink)}
+.cmp-head span{font-size:13.5px;color:var(--mute);font-weight:600}
+.cmp-grid{display:grid;grid-template-columns:1fr;gap:12px}
+.cmp-card{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.cmp-card.hi{border-color:var(--pri);box-shadow:0 5px 0 var(--lav-2)}
+.cmp-top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px 12px}
+.cmp-top .eyebrow{margin-bottom:6px}
+.cmp-card h3{font-size:24px;margin:0}
+.cmp-price{text-align:right}
+.cmp-price b{display:block;font:800 24px/1.15 var(--sans);color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
+.cmp-price span{display:block;font-size:12.5px;font-weight:700;color:var(--pri);margin-top:3px}
+.cmp-fit{margin:0;padding:10px 12px;border-radius:14px;background:var(--bg);font-size:14px;line-height:1.5;color:var(--ink)}
+.cmp-fit strong{display:block;font-size:12px;font-weight:800;color:var(--pri);margin-bottom:2px}
+.cmp-card.hi .cmp-fit{background:var(--lav)}
+.cmp-list{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.cmp-list li{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding-top:6px;border-top:1px dashed var(--line);color:var(--sub)}
+.cmp-list li:first-child{border-top:0;padding-top:0}
+.cmp-list b{color:var(--ink);font-weight:700;flex:none}
+.cmp-list span{text-align:right;min-width:0}
+.cmp-cta{margin-top:auto;padding-top:6px;display:flex;flex-wrap:wrap;gap:8px}
+.cmp-cta .btn{flex:1 1 140px;min-height:46px;font-size:14.5px;padding:0 14px}
+.btn.soft{background:var(--lav);color:var(--pri-dk);box-shadow:none}
+@media(max-width:440px){.cmp-price{text-align:left}.cmp-list li{flex-direction:column;gap:2px}.cmp-list span{text-align:left}}
 .again{margin:10px 0 0;font-size:14px;color:var(--sub)}
 .side{display:grid;gap:10px;margin-top:12px}
 .ptabs{display:inline-flex;gap:4px;background:var(--lav);border-radius:999px;padding:4px;margin-bottom:18px}
@@ -349,7 +382,7 @@ footer p{margin:10px 0 0}
 .vr-btn.sub{border:1px solid var(--line-2);color:var(--ink);background:var(--card)}
 .vr-sign{margin-top:auto;padding-top:56px;font-size:12px;color:var(--vr-mute);letter-spacing:.04em}
 html.vr-lock{overflow:hidden}
-@media (prefers-reduced-motion:reduce){.vroom[open]{animation:none}html{scroll-behavior:auto}.btn,.pick,.tr{transition:none}}
+@media (prefers-reduced-motion:reduce){.vroom[open]{animation:none}html{scroll-behavior:auto}.btn,.pick,.tr,.mem-join{transition:none}}
 @media (max-width:899px){.shot .rec{position:static;margin:12px 0 0;display:inline-flex}.shot .yb{position:static;margin:12px 0 0}.hero-cap{margin-top:12px}.badges{grid-template-columns:1fr}.bd .emb{width:48px;height:48px}
  .vr-wrap{padding:76px 16px 72px}.vr-item{grid-template-columns:1fr}.vr-desc{grid-column:1}.vr-no{padding-top:0}}
 @media (min-width:900px){
@@ -369,6 +402,7 @@ html.vr-lock{overflow:hidden}
  .pl{grid-template-columns:1fr;gap:6px;padding:22px;align-content:start}
  .pl .p{font-size:52px}.pl .won{text-align:left;font-size:24px}
  .side{grid-template-columns:repeat(2,1fr)}
+ .cmp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
  .dplans{grid-template-columns:repeat(4,1fr)}
  .dside{grid-template-columns:1fr 1fr}
  .recs{grid-template-columns:repeat(3,1fr)}
@@ -514,11 +548,15 @@ html.vr-lock{overflow:hidden}
 <div class="rule">개인 레슨 1시간 = <b>5P</b><span>1시간 30분 8P · 2시간 10P</span></div>
 </div>
 <p class="free-lt"><b>바로 레슨 시작 OK</b>레벨 테스트 없이 정규 레슨 P를 처음부터 입금하면, 1회차 첫날 수업에서 진단과 1:1 코칭을 바로 함께 진행해요</p>
+<div class="mem-bar" id="membershipDiscount">
+<div class="mem-bar-txt"><b>30P부터 멤버십 첫 결제 할인</b><span>이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 30P · 100P 첫 결제 1회 10% 할인 · 10P · 20P 할인 없음</span></div>
+<a class="mem-join" href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a>
+</div>
 <div class="plans">
-<div class="pl first"><span class="badge">입문 추천 · 첫날 진단 포함</span><span class="p">10<small>P</small></span><span class="h"><b>그룹 레슨 4시간</b>2시간 × 2번</span><span class="won">55,000원</span><div class="per"><span>1P당</span><em>5,500원</em></div></div>
-<div class="pl"><span class="p">20<small>P</small></span><span class="h"><b>그룹 레슨 8시간</b>2시간 연강 5P 기준</span><span class="won">105,000원</span><div class="per"><span>1P당</span><em>5,250원</em></div></div>
-<div class="pl"><span class="p">30<small>P</small></span><span class="h"><b>그룹 레슨 12시간</b>2시간 연강 5P 기준</span><span class="won">150,000원</span><span class="mem">유튜브 MRI회원 첫 결제 135,000원</span><div class="per"><span>1P당</span><em>5,000원</em></div></div>
-<div class="pl"><span class="p">100<small>P</small></span><span class="h"><b>그룹 레슨 40시간</b>2시간 연강 5P 기준</span><span class="won">480,000원</span><span class="mem">유튜브 MRI회원 첫 결제 432,000원</span><div class="per"><span>1P당</span><em>4,800원</em></div></div>
+<div class="pl first"><span class="badge">입문 추천 · 첫날 진단 포함</span><span class="p">10<small>P</small></span><span class="h"><b>그룹 레슨 4시간</b>2시간 × 2번</span><span class="won">55,000원</span><span class="mem off">멤버십 할인 없음 · 30P부터 적용</span><div class="per"><span>1P당</span><em>5,500원</em></div></div>
+<div class="pl"><span class="p">20<small>P</small></span><span class="h"><b>그룹 레슨 8시간</b>2시간 연강 5P 기준</span><span class="won">105,000원</span><span class="mem off">멤버십 할인 없음 · 30P부터 적용</span><div class="per"><span>1P당</span><em>5,250원</em></div></div>
+<div class="pl"><span class="p">30<small>P</small></span><span class="h"><b>그룹 레슨 12시간</b>2시간 연강 5P 기준</span><span class="won">150,000원</span><span class="mem">이무리 유튜브 멤버십 가입 시 첫 결제 135,000원</span><div class="per"><span>1P당</span><em>5,000원</em></div></div>
+<div class="pl"><span class="p">100<small>P</small></span><span class="h"><b>그룹 레슨 40시간</b>2시간 연강 5P 기준</span><span class="won">480,000원</span><span class="mem">이무리 유튜브 멤버십 가입 시 첫 결제 432,000원</span><div class="per"><span>1P당</span><em>4,800원</em></div></div>
 </div>
 <p class="again"><b>추가 구매</b>도 같은 가격이에요. 이미 듣고 있는 분은 수강생 앱에서 레슨 수강권(P)을 바로 추가 구매해요</p>
 <div class="side">
@@ -527,7 +565,7 @@ html.vr-lock{overflow:hidden}
 </div>
 <div class="pnotes">
 <p>핵이나 버그로 터진 게임은 무효로 처리해요</p>
-<p><b>유튜브 MRI회원은 첫 결제 1회 30P · 100P 10% 할인</b>이에요. 이미 회원 할인을 받았다면 다시 받을 수 없어요. 신청·상담 때 유튜브 회원 화면을 보여 주면 돼요</p>
+<p><b>30P부터 멤버십 첫 결제 할인</b> — 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30P(135,000원) · 100P(432,000원) 10% 할인이에요. 10P · 20P는 멤버십 할인이 없고, 이미 회원 할인을 받았다면 다시 받을 수 없어요. 신청·상담 때 유튜브 멤버십 가입 화면을 보여 주면 돼요 (<a href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a>)</p>
 <p>새 가격은 11월 27일 결제분부터예요. 이미 산 판은 1판 = 1P로 이어 쓰고, 기존 수강생은 12월 31일까지 옛 가격으로 한 번 더 결제할 수 있어요</p>
 <p>환불은 남은 P × 1P당 단가(그 묶음에 실제로 낸 금액 기준)이고 위약금은 없어요. 강의는 남은 회차 × 회당 단가예요. 자세한 기준은 <a href="terms.html">이용약관 제7조</a>에 있어요</p>
 <!-- 서비스 제공 기간 — 이용약관 제6조의2 정본 그대로(토스 PG 심사 요건 · 오너 12/4 통화) -->
@@ -541,6 +579,31 @@ html.vr-lock{overflow:hidden}
 <div class="price-top">
 <div><span class="eyebrow">원장 직강</span><h2 class="sec-t">이무리 원장과 같은 팀으로 경쟁전</h2><p class="sec-s" style="margin:0">원장이 직접 오더하고 그 판 안에서 바로 짚어요. 같은 실력대로 팀을 꾸려요</p></div>
 <div class="rule">직강 시간<span>주말 07~12시 또는 18시 이후 · 평일 저녁</span></div>
+</div>
+<div class="cmp-wrap" id="directCompare" aria-label="배린이반과 이무리 직강 비교">
+<div class="cmp-head"><b>배린이반 vs 이무리 직강 한눈에 비교</b><span>지금 실력에 맞는 원장 수업부터 고르세요</span></div>
+<div class="cmp-grid">
+<article class="cmp-card">
+<div class="cmp-top"><div><span class="eyebrow">이무리 원장 관리 · 월 구독</span><h3>배린이반</h3></div><div class="cmp-price"><b>월 99,000원</b><span>선착순 10명 · 레벨 테스트 없음</span></div></div>
+<p class="cmp-fit"><strong>이런 분께 맞아요</strong>경쟁전을 막 시작한 골드 ~ 플래티넘, 키 설정 · 리플레이 · 훈련법 숙제를 원장에게 직접 검사받을 분</p>
+<ul class="cmp-list">
+<li><b>수업 방식</b><span>숙제 출제 · 그룹 채널과 개인 DM 직접 검사</span></li>
+<li><b>특전</b><span>2달 들으면 GmI 클랜 테스트생 기회</span></li>
+<li><b>참고</b><span>같이 게임하는 수업은 아니에요</span></li>
+</ul>
+<div class="cmp-cta"><a class="btn sm ghost" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드로 신청</a><a class="btn sm soft" href="https://groble.im/products/saMB9R" target="_blank" rel="noopener">카드로 결제하기</a></div>
+</article>
+<article class="cmp-card hi">
+<div class="cmp-top"><div><span class="eyebrow">원장 직접 오더 · 1회 3시간</span><h3>이무리 직강</h3></div><div class="cmp-price"><b>290,000원</b><span>8회 기준 · 16회 550,000원</span></div></div>
+<p class="cmp-fit"><strong>이런 분께 맞아요</strong>최근 2시즌 크리스탈 · 평균 220딜 · 50판 이상(또는 레벨 테스트 합격), 원장과 같은 팀으로 경쟁전 오더를 배울 분</p>
+<ul class="cmp-list">
+<li><b>수업 방식</b><span>원장과 같은 팀 실전 경쟁전 · 실시간 피드백</span></li>
+<li><b>편성 · 시간</b><span>같은 실력대 3명 · 주말 07~12시/18시 이후 · 평일 저녁</span></li>
+<li><b>확장 구성</b><span>16회 550,000원 · 주말 자유반 · 통합반 선택</span></li>
+</ul>
+<div class="cmp-cta"><a class="btn sm" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">원장에게 디스코드로 신청</a></div>
+</article>
+</div>
 </div>
 <div class="plans dplans">
 <div class="pl first"><span class="p">8<small>회</small></span><span class="h"><b>원장 직강 8회</b>1회 3시간</span><span class="won">290,000원</span></div>
