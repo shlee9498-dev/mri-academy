@@ -713,13 +713,13 @@ function normalizeTierConfig(raw) {
 // - 승급(rawTier < prevTier): oneTierStepLimit ON 이면 최대 1칸(prevTier - 1)까지만 승급 (stepCapped: true)
 // - 강등(rawTier > prevTier): 거품 티어 즉시 보정 원칙 — 제한 없이 rawTier 바로 적용 (stepCapped: false)
 function applyOneTierStepLimit({ rawTier, prevTier = null, oneTierStepLimit = true } = {}) {
-  const rt = toFiniteNum(rawTier);
-  if (rt == null || rt < 1 || rt > 9) {
-    return { tier: null, rawTier: null, prevTier: toFiniteNum(prevTier), stepCapped: false, stepDelta: 0 };
-  }
-  const cleanRaw = Math.max(1, Math.min(9, Math.round(rt)));
   const ptRaw = toFiniteNum(prevTier);
   const cleanPrev = ptRaw != null && ptRaw >= 1 && ptRaw <= 9 ? Math.round(ptRaw) : null;
+  const rt = toFiniteNum(rawTier);
+  if (rt == null || rt < 1 || rt > 9) {
+    return { tier: null, rawTier: null, prevTier: cleanPrev, stepCapped: false, stepDelta: 0 };
+  }
+  const cleanRaw = Math.max(1, Math.min(9, Math.round(rt)));
   if (oneTierStepLimit === true && cleanPrev != null && cleanRaw < cleanPrev - 1) {
     const capped = cleanPrev - 1;
     return {

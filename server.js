@@ -7207,13 +7207,18 @@ async function gmiGuildMember(discordId) {
     }
     return null;
   } : null;
+  // 오너 판별(TDZ 방지: 아래 모든 킬내기 모듈에서 공용) — 사이트 토큰 · 킬내기 앱 토큰 모두 수용
+  let killMembers = null;
+  const krOwner = (req) => { const oid = process.env.MRI_OWNER_ID; if (!oid) return false; const u = getUser(req) || (killMembers ? killMembers.userOf(req) : null); return !!(u && u.id === oid); };
+  const krAdminOrOwner = (req) => gdcupAdmin(req) || krOwner(req);
+
   // 12/12 깐부전 92점 컷 시각 특정 & 비파괴 제외 (GET /api/killrace/events/1212-cut · PII 0)
   const kill1212Cut = killrace1212Cut.create1212CutResolver({
     sbSelect,
     sbUpsert,
     findPlayer: process.env.PUBG_API_KEY ? findPlayer : null,
     pubgMatch: process.env.PUBG_API_KEY ? pubgMatch : null,
-    isAdmin: (req) => gdcupAdmin(req) || krOwner(req),
+    isAdmin: krAdminOrOwner,
   });
   kill1212Cut.mount(app);
 
@@ -7224,7 +7229,7 @@ async function gmiGuildMember(discordId) {
     career: killCareer,
     cut1212Resolver: kill1212Cut,
     onTiersRefreshed: async (payload) => (killSeason ? killSeason.accumulateSeasonMetrics(payload) : null),
-    isAdmin: (req) => gdcupAdmin(req) || krOwner(req),
+    isAdmin: krAdminOrOwner,
     fetchRankedStats: fetchRankedForTier,
     sheetsSync: killSheetsSync,
     defaultSheetsId: process.env.KILLRACE_TIERS_SHEETS_ID || killraceSheetsSync.DONGJU_SPREADSHEET_ID,
@@ -7233,13 +7238,23 @@ async function gmiGuildMember(discordId) {
 
   // 첫 참가자 자동 배치표 & 45기 100명+ 일괄 배치 (GET /api/killrace/placement/table · POST /api/killrace/placement/batch)
   const fetchRankedHistoryForPlacement = process.env.PUBG_API_KEY ? async ({ platform = "steam", ign }) => {
-    const pl = await findPlayer(platform, ign, 600_000).catch(() => null);
+    const plat = platform === "kakao" ? "kakao" : "steam";
+    let pl;
+    try {
+      pl = await findPlayer(plat, ign, 600_000);
+    } catch (e) {
+      if (e && Number(e.status) === 404) return []; // 확정 미존재 계정만 빈 배열 반환
+      throw e; // 429/5xx/네트워크 장애는 상위로 전파해 빈 캐시 오염 차단
+    }
     if (!pl || !pl.id) return [];
-    const seasons = await recentSeasonIds(platform).catch(() => []);
+    const seasons = await recentSeasonIds(plat);
+    if (!Array.isArray(seasons) || !seasons.length) {
+      throw Object.assign(new Error("pubg_seasons_unavailable"), { status: 503 });
+    }
     const out = [];
-    for (const sid of (seasons || []).slice(0, 8)) {
+    for (const sid of seasons.slice(0, 8)) {
       try {
-        const rd = await pubgGet(`/shards/${platform}/players/${pl.id}/seasons/${sid}/ranked`, 1800_000);
+        const rd = await pubgGet(`/shards/${plat}/players/${pl.id}/seasons/${sid}/ranked`, 1800_000);
         const m = (rd && rd.data && rd.data.attributes && rd.data.attributes.rankedGameModeStats) || {};
         const sq = (m["squad"] && (m["squad"].roundsPlayed || 0) > 0) ? m["squad"] : (m["squad-fpp"] && (m["squad-fpp"].roundsPlayed || 0) > 0 ? m["squad-fpp"] : null);
         if (sq && (sq.roundsPlayed || 0) > 0) {
@@ -7252,13 +7267,17 @@ async function gmiGuildMember(discordId) {
             avgKills: sq.kills != null ? +(sq.kills / sq.roundsPlayed).toFixed(2) : null,
           });
         }
-      } catch (_) { /* 시즌 미참여 404 등 무시 */ }
+      } catch (e) {
+        if (e && Number(e.status) === 404) continue; // 해당 시즌 미참여(404)만 스킵
+        throw e; // 429/5xx 일시 장애는 상위로 전파
+      }
     }
     return out;
   } : null;
   const killPlacement = killracePlacement.createPlacement({
     tiersApi: killTiers,
     fetchRankedHistory: fetchRankedHistoryForPlacement,
+    isAdmin: krAdminOrOwner,
   });
   killPlacement.mount(app, { limiter: limit("krPlacement", 30, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
 
@@ -7267,7 +7286,7 @@ async function gmiGuildMember(discordId) {
     sbSelect,
     sbUpsert,
     tiersApi: killTiers,
-    isAdmin: (req) => gdcupAdmin(req) || krOwner(req),
+    isAdmin: krAdminOrOwner,
   });
   killSeason.mount(app, { limiter: limit("krSeason", 60, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
   // 방송용 경쟁전 현황(docs/ranked-live-api.md §1) — GET /api/ranked/live?ign=&since= · 읽기만 · 허용 닉만(기본 GmI_mriacademy · ops_state 'ranked:live' { igns })
@@ -7286,7 +7305,7 @@ async function gmiGuildMember(discordId) {
     reqOwner, limit,
   }).mount(app);
   // 킬내기 앱 회원(앱 계약 §2 ~ §5) — /api/killrace/me · consent · link · leave · app/admin(unlink). 키는 개인 기록과 같은 불투명 키
-  const killMembers = killraceMembers.createMembers({
+  killMembers = killraceMembers.createMembers({
     sbSelect, sbInsert, sbPatch, sbDelete, verify: verifyJWT, isAdmin: gdcupAdmin,
     findPlayer: (platform, ign) => findPlayer(platform, ign, 600_000),
     // 닉 → 우리 기록의 표기들(대소문자 무시 찾기 · 앱 계약 §4.2) — 클랜 등록계 · 지난 킬내기 판 · 앱 회원 · 수강생 계정.
@@ -7304,7 +7323,6 @@ async function gmiGuildMember(discordId) {
   killMembers.mount(app, { limiter: limit("krMe", 30, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
   // 킬내기 상금(docs/killrace-api.md §1.20 · 원장 §1.19 · DDL §73) — 내 상금 · 지급 요청 · 오너 지급 완료. 돈은 움직이지 않는다(원장 줄과 알림만).
   //   오너 = MRI_OWNER_ID(사이트 토큰이든 킬내기 앱 토큰이든). 알림 = 봇 DM(기존 env 만 · 새 env 없음) — 봇이 없으면 알림만 빠지고 기록은 남는다
-  const krOwner = (req) => { const oid = process.env.MRI_OWNER_ID; if (!oid) return false; const u = getUser(req) || killMembers.userOf(req); return !!(u && u.id === oid); };
   const krDm = async (discordId, text) => {
     if (!botClient || !discordId) return false;
     try { const u = await botClient.users.fetch(String(discordId)); await u.send(text); return true; } catch (_) { return false; }

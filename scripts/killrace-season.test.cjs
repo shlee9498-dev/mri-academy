@@ -208,3 +208,213 @@ test("운영정책(ops-policy) · 시즌 종합지표(40/40/20 · 상금 0 · 5�
   assert.equal(rUseNone.code, 404);
   assert.equal(rUseNone.body.error.code, "no_active_shield");
 });
+
+test("BLOCK-2 회귀: DB 읽기 장애 시 벌칙 방어권 초기화 방지(503) + 비인증 GET /season/metrics 쓰기 및 ?refresh=1 차단", async () => {
+  const makeRes = () => ({ code: 200, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } });
+  const upserts = [];
+  let dbDown = true;
+
+  const api = seasonMod.createSeason({
+    sbSelect: async () => {
+      if (dbDown) throw new Error("supabase_timeout");
+      return [];
+    },
+    sbUpsert: async (t, row) => { upserts.push({ t, row }); return row; },
+    tiersApi: {
+      readTable: async () => ({
+        pub: [{ ign: "P1", discordName: "유저1", games: 6, tier: 3, tierLabel: "마스터", avgDmg: 300, killsPerGame: 2.0, provisional: false }],
+        _careerPlayers: [{ ign: "P1", events: [10], matchSeries: [] }],
+        events: [10],
+        updatedAt: "2026-12-12T15:00:00Z",
+      }),
+    },
+    isAdmin: (req) => req.headers && req.headers["x-admin-key"] === "ok",
+    now: () => Date.parse("2026-12-12T15:00:00Z"),
+    log: { warn() {} },
+  });
+
+  // 1) DB 읽기 실패 시 postGrantShield / postUseShield → 503 storage_unavailable, sbUpsert 0회 (기존 방어권 삭제 원천 차단!)
+  const rG = makeRes();
+  await api.postGrantShield({ headers: { "x-admin-key": "ok" }, body: { ign: "Gmi_brw" } }, rG);
+  assert.equal(rG.code, 503);
+  assert.equal(rG.body.error.code, "storage_unavailable");
+
+  const rU = makeRes();
+  await api.postUseShield({ headers: { "x-admin-key": "ok" }, body: { ign: "Gmi_brw" } }, rU);
+  assert.equal(rU.code, 503);
+  assert.equal(rU.body.error.code, "storage_unavailable");
+  assert.equal(upserts.length, 0);
+
+  // 2) 비인증 GET /season/metrics?refresh=1 → 401 차단
+  dbDown = false;
+  const rRefUnauth = makeRes();
+  await api.getSeasonMetrics({ headers: {}, query: { refresh: "1" } }, rRefUnauth);
+  assert.equal(rRefUnauth.code, 401);
+  assert.equal(upserts.length, 0);
+
+  // 3) 비인증 GET /season/metrics (미저장 상태) → 읽기 전용 계산만 반환, ops_state 쓰기 0회
+  const rPubGet = makeRes();
+  await api.getSeasonMetrics({ headers: {}, query: {} }, rPubGet);
+  assert.equal(rPubGet.code, 200);
+  assert.equal(rPubGet.body.source, "live_computed_readonly");
+  assert.equal(rPubGet.body.persisted, false);
+  assert.equal(upserts.length, 0);
+
+  // 4) 어드민 GET /season/metrics?refresh=1 → 정상 적재
+  const rRefAdmin = makeRes();
+  await api.getSeasonMetrics({ headers: { "x-admin-key": "ok" }, query: { refresh: "1" } }, rRefAdmin);
+  assert.equal(rRefAdmin.code, 200);
+  assert.equal(rRefAdmin.body.source, "admin_refreshed");
+  assert.equal(rRefAdmin.body.persisted, true);
+  assert.equal(upserts.length, 1);
+});
+
+test("BLOCK-3 회귀: killrace-auto tier_config(timeCutMode) 연동 + 1인1일1판 teams/history 매칭 + 비권한 allowSecondRound 우회 차단", async () => {
+  const ops = new Map();
+  const savedConfigs = [];
+  const makeRes = () => ({ code: 200, body: null, headers: {}, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, setHeader(k, v) { this.headers[k] = v; } });
+
+  // 기본 tier_config 미설정 시 DEFAULT_SCHEDULE.timeCutMode === "start_only" (karaoke)
+  assert.equal(autoMod.DEFAULT_SCHEDULE.timeCutMode, "start_only");
+
+  // tier_config 를 hard_cut 으로 설정해두면 openSession/postLaunch 에 "hard" 로 자동 반영
+  ops.set("killrace:tier_config", { oneTierStepLimit: true, timeCutMode: "hard_cut" });
+  // 오늘(2026-12-13) 이전 세션에 "PlayerA" 가 teams 2차원 배열로 이미 참가한 이력
+  ops.set("killrace:auto:history", {
+    v: 1,
+    rounds: [{
+      sessionId: "auto-2026-12-13-prev",
+      kstDate: "2026-12-13",
+      teams: [["PlayerA", "PlayerB", "PlayerC", "PlayerD"]],
+      participantDiscordIds: ["11111"],
+    }],
+  });
+
+  let nextEvId = 20;
+  const fakeKr = {
+    createEvent: async ({ name, start, end }) => ({ id: nextEvId++, name, start, end }),
+    registerTeam: async () => ({ ok: true }),
+    saveConfig: async (id, cfg) => { savedConfigs.push({ id, cfg }); },
+  };
+  const auto = autoMod.createAuto({
+    killrace: fakeKr,
+    opsGet: async (k) => ops.get(k) || null,
+    opsSet: async (k, v) => { ops.set(k, v); },
+    isHost: (req) => req.headers && req.headers["x-admin-key"] === "host-ok",
+    isOwner: () => false,
+    userOf: (req) => (req.headers && req.headers["x-user"] ? JSON.parse(req.headers["x-user"]) : null),
+    memberOf: async (id) => (id === "11111" ? { ign: "PlayerA", account_id: "account." + "a".repeat(32) } : { ign: "PlayerZ", account_id: "account." + "z".repeat(32) }),
+    now: () => Date.parse("2026-12-13T10:00:00Z"),
+    log: { log() {}, warn() {} },
+  });
+
+  // 1) openSession 시 명시 timeCutMode 없으면 tier_config('hard_cut') -> 'hard' 적용
+  const rOpen = makeRes();
+  await auto.postOpen({
+    headers: { "x-admin-key": "host-ok" },
+    body: { startAt: "2026-12-13T20:00:00+09:00", title: "2회차" },
+  }, rOpen);
+  assert.equal(rOpen.code, 200);
+  assert.equal(rOpen.body.session.timeCutMode, "hard");
+
+  // 2) 일반 JWT 유저가 오늘 이미 참가한 상태에서 allowSecondRound:true 를 보내도 우회 불가 → sixman_wait 강제!
+  const rJwtBypass = makeRes();
+  await auto.postSignup({
+    headers: { "x-user": JSON.stringify({ id: "11111", name: "유저A" }) },
+    body: { role: "confirmed", allowSecondRound: true },
+  }, rJwtBypass);
+  assert.equal(rJwtBypass.code, 200);
+  assert.equal(rJwtBypass.body.dailyLimitWaitlisted, true);
+  assert.equal(rJwtBypass.body.entry.role, "sixman_wait");
+
+  // 3) 같은 팀 이력에 IGN(PlayerB)만 있어도 host 신청(allowSecondRound 미지정) 시 sixman_wait 강제
+  const rHostIgn = makeRes();
+  await auto.postSignup({
+    headers: { "x-admin-key": "host-ok" },
+    body: { pubgName: "PlayerB", role: "confirmed" },
+  }, rHostIgn);
+  assert.equal(rHostIgn.code, 200);
+  assert.equal(rHostIgn.body.dailyLimitWaitlisted, true);
+  assert.equal(rHostIgn.body.entry.role, "sixman_wait");
+
+  // 4) host 의 allowSecondRound:true 는 정상 허용 (관리자 예외)
+  const rHostOverride = makeRes();
+  await auto.postSignup({
+    headers: { "x-admin-key": "host-ok" },
+    body: { pubgName: "PlayerC", role: "confirmed", allowSecondRound: true },
+  }, rHostOverride);
+  assert.equal(rHostOverride.code, 200);
+  assert.equal(rHostOverride.body.entry.role, "confirmed");
+});
+
+test("BLOCK-4 회귀: 12/12 eventId 동적 반영 · seq==null 제외 · 봇 스탯 이중 차감 금지 · PUBG API 전체 로스터 탐색 및 미완성 결과 비저장", async () => {
+  // 1) compute92PtCut eventId 동적 반영 (eventId: 12)
+  const cutCustom = cutMod.compute92PtCut([
+    { eventId: 12, teamName: "동주팀", alliance: "A", seq: 1, matchId: "m1", score: 95, startedAt: "2026-12-12T11:36:00Z", endedAt: "2026-12-12T11:55:00Z", members: [{ ign: "wuslrhdwb", kills: 10, damage: 1000, dead: false }] },
+  ]);
+  assert.equal(cutCustom.eventId, 12);
+
+  // 2) Supabase 경로: seq==null 무효 판 제외 + 봇 킬/딜 이중 차감 금지 (10K-2bot=8K, 1000D-200bot=800D 가 toCareerInputsFrom1212 후에도 8K/800D 유지!)
+  const sbSelect = async (table) => {
+    if (table === "event_defs") return [{ id: 15, name: "12/12 깐부전", start_at: "2026-12-12T11:35:00Z" }];
+    if (table === "event_matches") {
+      return [
+        { event_id: 15, team_name: "현태팀", match_id: "m_ok", seq: 1, created_at: "2026-12-12T11:36:00Z", score: 95, leave_flag: false, win_place: 1 },
+        { event_id: 15, team_name: "현태팀", match_id: "m_void", seq: null, created_at: "2026-12-12T11:40:00Z", score: 10, leave_flag: false, win_place: 5 },
+      ];
+    }
+    if (table === "event_match_players") {
+      return [
+        { event_id: 15, team_name: "현태팀", match_id: "m_ok", ign: "GmI_HYE0N", kills: 10, damage: 1000, bot_kills: 2, bot_dmg: 200, dead: false },
+      ];
+    }
+    if (table === "event_match_player_detail") {
+      return [{ team_name: "현태팀", match_id: "m_ok", time_survived_s: 1200 }];
+    }
+    return [];
+  };
+  const upserts = [];
+  const resSb = cutMod.create1212CutResolver({
+    sbSelect,
+    sbUpsert: async (_t, row) => { upserts.push(row); return row; },
+    now: () => Date.parse("2026-12-12T15:00:00Z"),
+  });
+  const cutSb = await resSb.resolve();
+  assert.equal(cutSb.eventId, 15);
+  assert.equal(cutSb.totalMatches, 1); // seq==null 인 m_void 제외됨
+  const careerIn = cutMod.toCareerInputsFrom1212(cutSb);
+  assert.equal(careerIn.rows[0].kills, 8);    // 이중 차감(6)이 아닌 정확히 8!
+  assert.equal(careerIn.rows[0].damage, 800); // 이중 차감(600)이 아닌 정확히 800!
+
+  // 3) PUBG API 경로: 팀장 미참여 판(현태팀 5R: 제라스+1n98) 포착 + 에러/팀 누락 시 persistCut 절대 미호출
+  const apiUpserts = [];
+  const queriedPlayers = [];
+  const resApi = cutMod.create1212CutResolver({
+    sbUpsert: async (_t, row) => { apiUpserts.push(row); return row; },
+    findPlayer: async (_plat, ign) => {
+      queriedPlayers.push(ign);
+      if (ign === "GmI_Xerath") {
+        return { id: "p-xer", relationships: { matches: { data: [{ id: "m-ht-5-only-xerath" }] } } };
+      }
+      if (ign === "GmI_Hyun") {
+        throw Object.assign(new Error("pubg_502"), { status: 502 }); // 일시 장애
+      }
+      return { id: `p-${ign}`, relationships: { matches: { data: [] } } };
+    },
+    pubgMatch: async (_plat, mid) => ({
+      data: { id: mid, attributes: { createdAt: "2026-12-12T12:35:00Z", duration: 600, gameMode: "squad", mapName: "Erangel" } },
+      included: [
+        { type: "participant", id: "p1", attributes: { stats: { playerId: "account.1", name: "GmI_Xerath", kills: 1, damageDealt: 213, deathType: "byplayer", timeSurvived: 500 } } },
+        { type: "participant", id: "p2", attributes: { stats: { playerId: "account.2", name: "1n98", kills: 3, damageDealt: 162, deathType: "byplayer", timeSurvived: 520 } } },
+        { type: "roster", id: "r1", attributes: { stats: { rank: 10 } }, relationships: { participants: { data: [{ id: "p1" }, { id: "p2" }] } } },
+      ],
+    }),
+    now: () => Date.parse("2026-12-12T15:00:00Z"),
+  });
+  const cutApi = await resApi.resolve();
+  assert.ok(queriedPlayers.includes("GmI_Xerath"), "비팀장 로스터(GmI_Xerath)도 반드시 탐색해야 함");
+  assert.ok(cutApi.matches.some((m) => m.matchId === "m-ht-5-only-xerath"), "팀장 불참 5R 판도 포착되어야 함");
+  assert.equal(cutApi.hadError, true);
+  assert.equal(cutApi.complete, false);
+  assert.equal(apiUpserts.length, 0, "불완전/에러 결과는 절대 ops_state 에 영구 저장하면 안 됨");
+});

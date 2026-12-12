@@ -26,6 +26,7 @@ const AUTO_CURRENT_KEY = "killrace:auto:current";
 const AUTO_SCHEDULE_KEY = "killrace:auto:schedule";
 const AUTO_HISTORY_KEY = "killrace:auto:history";
 const TIERS_KEY = "killrace:tiers";
+const TIER_CONFIG_KEY = "killrace:tier_config";
 const DEFAULT_DISCORD_GUILD_ID = "1404377122914701332";
 const KST_MS = 9 * 3600 * 1000;
 const CLANCUP_BASE_DEFAULT = "https://kill.mriacademy.gg";
@@ -109,7 +110,7 @@ const DEFAULT_SCHEDULE = Object.freeze({
   boostSeqs: Object.freeze([5, 7]),
   boostMul: 1.5,
   discordChannelId: null,
-  timeCutMode: "hard",
+  timeCutMode: "start_only",
   prizePoolKrw: 0,
   prizeSplitMode: "attainment",
 });
@@ -560,7 +561,7 @@ function sanitizeSession(s, optsOrInclude = {}) {
     boostSeqs: Array.isArray(s.boostSeqs) ? s.boostSeqs : [5, 7],
     boostMul: Number.isFinite(Number(s.boostMul)) ? Number(s.boostMul) : 1.5,
     lateRevive: s.lateRevive || "penalty",
-    timeCutMode: s.timeCutMode === "start_only" ? "start_only" : "hard",
+    timeCutMode: s.timeCutMode === "hard" ? "hard" : "start_only",
     prizePoolKrw: Number.isInteger(Number(s.prizePoolKrw)) && Number(s.prizePoolKrw) >= 0 ? Number(s.prizePoolKrw) : 0,
     prizeSplitMode: VALID_PRIZE_SPLIT_MODES.has(s.prizeSplitMode) ? s.prizeSplitMode : "attainment",
     sheetUrl: normSheetUrl(s.sheetUrl),
@@ -710,6 +711,19 @@ function createAuto(deps) {
     }
     const v = await opsGet(TIERS_KEY).catch(() => null);
     return v && v.list && typeof v.list === "object" ? v.list : {};
+  }
+
+  async function loadTierConfigTimeCutMode() {
+    let raw = null;
+    if (tiersApi && typeof tiersApi.loadTierConfig === "function") {
+      try { raw = await tiersApi.loadTierConfig(); } catch (_) { raw = null; }
+    }
+    if (!raw) {
+      raw = await opsGet(TIER_CONFIG_KEY).catch(() => null);
+    }
+    if (!raw || typeof raw !== "object") return null;
+    const modeRaw = raw.timeCutMode !== undefined ? raw.timeCutMode : raw.time_cut_mode;
+    return resolveEngineTimeCutMode(modeRaw);
   }
 
   // 공식 시즌(event_id >= 10) 전적 우선 · 공식 기록이 아직 없는 선수만 베타 시즌(1~8회) 참고 폴백
@@ -866,7 +880,8 @@ function createAuto(deps) {
       if (!mapped) return { ok: false, status: 400, code: "bad_time_cut_mode" };
       timeCutMode = mapped;
     } else {
-      timeCutMode = sch.timeCutMode || "hard";
+      const tierCfgMode = await loadTierConfigTimeCutMode();
+      timeCutMode = tierCfgMode || sch.timeCutMode || DEFAULT_SCHEDULE.timeCutMode;
     }
 
     const rawPrizePool = b.prizePoolKrw !== undefined ? b.prizePoolKrw : b.prize_pool_krw;
@@ -889,6 +904,15 @@ function createAuto(deps) {
     if (titleRaw.length > 40) return { ok: false, status: 400, code: "bad_title" };
 
     if (cur) {
+      const teamIgns = (cur.teams || []).map((t) => (t.members || []).map((m) => m.ign));
+      const participantIgns = [...new Set([
+        ...teamIgns.flat(),
+        ...((cur.entries || []).map((e) => e && e.pubgName)),
+      ].filter(Boolean).map(String))];
+      const participantDiscordIds = [...new Set([
+        ...(cur.teams || []).flatMap((t) => (t.members || []).map((m) => m && m.discordId)),
+        ...((cur.entries || []).map((e) => e && e.discordId)),
+      ].filter(Boolean).map(String))];
       await appendHistory({
         sessionId: cur.sessionId,
         title: cur.title,
@@ -897,7 +921,9 @@ function createAuto(deps) {
         eventId: cur.eventId || null,
         openedAt: Number.isFinite(cur.openedAt) ? cur.openedAt : null,
         archivedAt: at,
-        teams: (cur.teams || []).map((t) => (t.members || []).map((m) => m.ign)),
+        teams: teamIgns,
+        participantIgns,
+        participantDiscordIds,
       });
     }
 
@@ -1100,18 +1126,27 @@ function createAuto(deps) {
       const at = now();
       const existingIdx = byDcIdx !== -1 ? byDcIdx : byIgnIdx;
       // 1인 1일 1판 신청 원칙 (동시 2파티 대처안 · 하위호환): 같은 KST 날짜 다른 세션에 이미 참여/신청한 경우 2번째 신청은 식스맨 대기만 허용
+      // ⚠️ allowSecondRound 예외는 오직 host(x-admin-key) 에게만 허용 (일반 JWT 호출자 우회 차단)
       let effectiveRole = role;
       let dailyLimitWaitlisted = false;
-      if (existingIdx === -1 && effectiveRole !== "sixman_wait" && b.allowSecondRound !== true) {
-        let alreadyToday = b.alreadyPlayedToday === true;
+      const allowSecondRound = host && b.allowSecondRound === true;
+      if (existingIdx === -1 && effectiveRole !== "sixman_wait" && !allowSecondRound) {
+        let alreadyToday = host && b.alreadyPlayedToday === true;
         if (!alreadyToday && session.kstDate) {
           const hist = await loadHistory().catch(() => []);
           alreadyToday = hist.some((h) => {
             if (!h || h.kstDate !== session.kstDate || h.sessionId === session.sessionId) return false;
+            const hIds = Array.isArray(h.participantDiscordIds) ? h.participantDiscordIds.map(String) : [];
+            if (discordId && hIds.includes(String(discordId))) return true;
+            const hTeamIgns = Array.isArray(h.teams)
+              ? h.teams.flatMap((t) => (Array.isArray(t) ? t : (t && Array.isArray(t.members) ? t.members.map((m) => m && m.ign) : [])))
+              : [];
+            const hPartIgns = Array.isArray(h.participantIgns) ? h.participantIgns : [];
+            if ([...hTeamIgns, ...hPartIgns].some((n) => n && String(n).trim().toLowerCase() === lowIgn)) return true;
             const hEntries = Array.isArray(h.entries) ? h.entries : [];
             return hEntries.some((he) =>
               (discordId && he && he.discordId && String(he.discordId) === String(discordId)) ||
-              (he && String(he.pubgName || "").toLowerCase() === lowIgn)
+              (he && String(he.pubgName || "").trim().toLowerCase() === lowIgn)
             );
           });
         }
@@ -1430,7 +1465,8 @@ function createAuto(deps) {
         if (!mapped) return res.status(400).json({ error: { code: "bad_time_cut_mode" } });
         timeCutMode = mapped;
       } else {
-        timeCutMode = (session && session.timeCutMode) || sch.timeCutMode || "hard";
+        const tierCfgMode = await loadTierConfigTimeCutMode();
+        timeCutMode = (session && session.timeCutMode) || tierCfgMode || sch.timeCutMode || DEFAULT_SCHEDULE.timeCutMode;
       }
 
       const rawPool = b.prizePoolKrw !== undefined ? b.prizePoolKrw : b.prize_pool_krw;
@@ -1628,6 +1664,15 @@ function createAuto(deps) {
       };
       nextSession.counts = computeCounts(nextSession.entries);
       await saveCurrent(nextSession);
+      const launchedTeamIgns = launchedTeams.map((t) => t.members.map((m) => m.ign));
+      const launchedParticipantIgns = [...new Set([
+        ...launchedTeamIgns.flat(),
+        ...((nextSession.entries || []).map((e) => e && e.pubgName)),
+      ].filter(Boolean).map(String))];
+      const launchedParticipantDiscordIds = [...new Set([
+        ...launchedTeams.flatMap((t) => t.members.map((m) => m && m.discordId)),
+        ...((nextSession.entries || []).map((e) => e && e.discordId)),
+      ].filter(Boolean).map(String))];
       await appendHistory({
         sessionId: nextSession.sessionId,
         eventId: ev.id,
@@ -1635,7 +1680,9 @@ function createAuto(deps) {
         kstDate: nextSession.kstDate,
         openedAt: Number.isFinite(nextSession.openedAt) ? nextSession.openedAt : at,
         launchedAt: at,
-        teams: launchedTeams.map((t) => t.members.map((m) => m.ign)),
+        teams: launchedTeamIgns,
+        participantIgns: launchedParticipantIgns,
+        participantDiscordIds: launchedParticipantDiscordIds,
       });
 
       log.log(`[killrace-auto] launched event#${ev.id} teams=${launchedTeams.length} sixmen=${sixmen.length}`);

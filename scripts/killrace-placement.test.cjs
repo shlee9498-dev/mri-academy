@@ -151,3 +151,85 @@ test("HTTP GET /placement/table & POST /placement/batch: 45기 120명 일괄 배
   await api.postBatch({ body: {} }, rEmpty);
   assert.equal(rEmpty.code, 400);
 });
+
+test("BLOCK-1 회귀: fetchMissing 어드민 게이트(fail-closed) · 외부조회 상한 · 플랫폼 화이트리스트 · 429/5xx 비캐시 · TTL/크기 제한 · TSV 수식 이스케이프", async () => {
+  const makeRes = () => ({ code: 200, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } });
+
+  // 1) isAdmin 미설정 시 fetchMissing:true → 403 fail-closed
+  const apiNoAdmin = P.createPlacement({ fetchRankedHistory: async () => [] });
+  const rForb = makeRes();
+  await apiNoAdmin.postBatch({ body: { fetchMissing: true, players: [{ steamName: "A" }] } }, rForb);
+  assert.equal(rForb.code, 403);
+
+  // 2) isAdmin 존재 + 비인증 → 401
+  const fetched = [];
+  let nowMs = Date.parse("2026-12-12T15:00:00Z");
+  let failOnce = true;
+  const apiAdmin = P.createPlacement({
+    isAdmin: (req) => req.headers && req.headers["x-admin-key"] === "ok",
+    maxExternalFetch: 3,
+    historyCacheTtlMs: 60_000,
+    historyCacheMax: 2,
+    now: () => nowMs,
+    fetchRankedHistory: async ({ ign, platform }) => {
+      fetched.push({ ign, platform });
+      if (ign === "TransientErr" && failOnce) {
+        failOnce = false;
+        throw Object.assign(new Error("pubg_502"), { status: 502 });
+      }
+      return [{ seasonId: "S44", tier: "Diamond 1", roundsPlayed: 40, avgDamage: 360 }];
+    },
+  });
+
+  const rUnauth = makeRes();
+  await apiAdmin.postBatch({ headers: {}, body: { fetchMissing: true, players: [{ steamName: "P1" }] } }, rUnauth);
+  assert.equal(rUnauth.code, 401);
+  assert.equal(fetched.length, 0);
+
+  // 3) 어드민 fetchMissing:true → 외부조회 상한(maxExternalFetch=3) 준수 + 플랫폼 화이트리스트(악성 문자열 → steam)
+  const rCap = makeRes();
+  await apiAdmin.postBatch({
+    headers: { "x-admin-key": "ok" },
+    body: {
+      fetchMissing: true,
+      players: [
+        { steamName: "P1", platform: "../evil/shard" },
+        { steamName: "P2", platform: "kakao" },
+        { steamName: "TransientErr", platform: "steam" },
+        { steamName: "P4", platform: "steam" }, // 상한 3 초과 → 조회 안 됨
+      ],
+    },
+  }, rCap);
+  assert.equal(rCap.code, 200);
+  assert.equal(rCap.body.summary.externalFetchCount, 3);
+  assert.equal(rCap.body.summary.externalFetchFailed, 1);
+  assert.deepEqual(fetched.map((x) => x.platform), ["steam", "kakao", "steam"]);
+  assert.equal(fetched.some((x) => x.ign === "P4"), false);
+
+  // 4) 502 실패한 TransientErr 는 빈 배열로 캐시되지 않아 다음 요청에서 재시도 성공!
+  const rRetry = makeRes();
+  await apiAdmin.postBatch({
+    headers: { "x-admin-key": "ok" },
+    body: { fetchMissing: true, players: [{ steamName: "TransientErr" }] },
+  }, rRetry);
+  assert.equal(rRetry.code, 200);
+  assert.equal(rRetry.body.rows[0].tier1to9, 3); // Diamond 1 + 360 -> 370 -> 3T
+
+  // 5) 캐시 TTL 만료 검증 (60초 경과 후 P2 재조회)
+  const beforeTtl = fetched.length;
+  nowMs += 61_000;
+  await apiAdmin.postBatch({
+    headers: { "x-admin-key": "ok" },
+    body: { fetchMissing: true, players: [{ steamName: "P2", platform: "kakao" }] },
+  }, makeRes());
+  assert.equal(fetched.length, beforeTtl + 1);
+
+  // 6) buildBatchPlacementTsv 수식 주입(=, +, -, @) 이스케이프 검증
+  const tsv = P.buildBatchPlacementTsv([
+    { discordName: "=CMD()", steamName: "+1+1", tier1to8: 5, tier1to9: 5, provisional: true, basis: "@SUM(A1)" },
+    { discordName: "-evil", steamName: "Normal", tier1to8: 6, tier1to9: 6, provisional: false, basis: "ok" },
+  ]);
+  assert.match(tsv, /'=CMD\(\)\t'\+1\+1/);
+  assert.match(tsv, /'@SUM\(A1\)/);
+  assert.match(tsv, /'-evil\tNormal/);
+});

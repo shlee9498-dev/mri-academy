@@ -438,6 +438,13 @@ test("1:9 공식(team1_personal9_v1) · 봇 킬/딜 엄격 제외 · 한 칸 승
   assert.equal(demoImmediate.rawTier, 8);
   assert.equal(demoImmediate.stepCapped, false);
 
+  // Nit: rawTier 가 유효하지 않을 때도 prevTier 는 1~9 범위 검증된 cleanPrev 만 반환
+  const invalidRaw = tierMod.applyOneTierStepLimit({ rawTier: null, prevTier: 99, oneTierStepLimit: true });
+  assert.equal(invalidRaw.tier, null);
+  assert.equal(invalidRaw.prevTier, null);
+  const invalidRawValidPrev = tierMod.applyOneTierStepLimit({ rawTier: null, prevTier: 4, oneTierStepLimit: true });
+  assert.equal(invalidRawValidPrev.prevTier, 4);
+
   // 4) 스위치 정규화 (기본값: oneTierStepLimit=true, timeCutMode='karaoke')
   assert.deepEqual(tierMod.normalizeTierConfig(null), { oneTierStepLimit: true, timeCutMode: "karaoke" });
   assert.deepEqual(tierMod.normalizeTierConfig({ oneTierStepLimit: false, time_cut_mode: "hard_cut" }), { oneTierStepLimit: false, timeCutMode: "hard_cut" });

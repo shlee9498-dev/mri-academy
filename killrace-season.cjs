@@ -388,11 +388,15 @@ function createSeason({
     return run;
   };
 
-  async function readOps(key) {
+  async function readOpsStrict(key) {
     if (typeof sbSelect !== "function") return null;
+    const rows = await sbSelect("ops_state", `select=value,updated_at&key=eq.${encodeURIComponent(key)}&limit=1`);
+    return rows && rows.length ? rows[0].value : null;
+  }
+
+  async function readOps(key) {
     try {
-      const rows = await sbSelect("ops_state", `select=value,updated_at&key=eq.${encodeURIComponent(key)}&limit=1`);
-      return rows && rows.length ? rows[0].value : null;
+      return await readOpsStrict(key);
     } catch (_) {
       return null;
     }
@@ -416,7 +420,7 @@ function createSeason({
     return true;
   }
 
-  async function accumulateSeasonMetrics({ rows = null, careerPlayers = null, events = null, updatedAt = null } = {}) {
+  async function accumulateSeasonMetrics({ rows = null, careerPlayers = null, events = null, updatedAt = null, persist = true } = {}) {
     let tierRows = rows;
     let cPlayers = careerPlayers;
     let evs = events;
@@ -435,7 +439,7 @@ function createSeason({
       events: evs || [],
       updatedAt: stamp,
     });
-    const persisted = await writeOps(SEASON_METRICS_KEY, metrics);
+    const persisted = persist ? await writeOps(SEASON_METRICS_KEY, metrics) : false;
     return { ...metrics, persisted };
   }
 
@@ -450,14 +454,18 @@ function createSeason({
   async function getSeasonMetrics(req, res) {
     try {
       const fresh = req.query && (req.query.refresh === "1" || req.query.refresh === "true");
-      if (!fresh) {
-        const stored = await readOps(SEASON_METRICS_KEY);
-        if (stored && Array.isArray(stored.players)) {
-          return res.json({ ...stored, source: "persisted" });
-        }
+      if (fresh) {
+        if (!requireAdmin(req, res)) return;
+        const computed = await accumulateSeasonMetrics({ persist: true });
+        return res.json({ ...computed, source: "admin_refreshed" });
       }
-      const computed = await accumulateSeasonMetrics();
-      return res.json({ ...computed, source: "live_computed" });
+      const stored = await readOps(SEASON_METRICS_KEY);
+      if (stored && Array.isArray(stored.players)) {
+        return res.json({ ...stored, source: "persisted" });
+      }
+      // 비인증 GET 경로에서는 절대 ops_state 에 쓰지 않는다 (읽기 전용 메모리 계산만 반환)
+      const computed = await accumulateSeasonMetrics({ persist: false });
+      return res.json({ ...computed, source: "live_computed_readonly" });
     } catch (e) {
       log.warn("[killrace-season] metrics failed", String((e && e.message) || e).slice(0, 80));
       return res.status(500).json({ error: { code: "error" } });
@@ -516,7 +524,13 @@ function createSeason({
     try {
       const b = req.body && typeof req.body === "object" ? req.body : {};
       const out = await serial(async () => {
-        const cur = normShieldState(await readOps(PENALTY_SHIELDS_KEY));
+        let rawState;
+        try {
+          rawState = await readOpsStrict(PENALTY_SHIELDS_KEY);
+        } catch (dbErr) {
+          throw Object.assign(new Error("storage_read_failed"), { status: 503, code: "storage_unavailable", cause: dbErr });
+        }
+        const cur = normShieldState(rawState);
         const resGrant = grantShieldInState(cur, {
           ign: b.ign || b.steamName || b.pubgName,
           discordName: b.discordName || null,
@@ -541,7 +555,9 @@ function createSeason({
       });
     } catch (e) {
       log.warn("[killrace-season] grantShield failed", String((e && e.message) || e).slice(0, 80));
-      return res.status(500).json({ error: { code: "error" } });
+      const status = Number(e && e.status) === 503 ? 503 : 500;
+      const code = status === 503 ? "storage_unavailable" : "error";
+      return res.status(status).json({ error: { code } });
     }
   }
 
@@ -550,7 +566,13 @@ function createSeason({
     try {
       const b = req.body && typeof req.body === "object" ? req.body : {};
       const out = await serial(async () => {
-        const cur = normShieldState(await readOps(PENALTY_SHIELDS_KEY));
+        let rawState;
+        try {
+          rawState = await readOpsStrict(PENALTY_SHIELDS_KEY);
+        } catch (dbErr) {
+          throw Object.assign(new Error("storage_read_failed"), { status: 503, code: "storage_unavailable", cause: dbErr });
+        }
+        const cur = normShieldState(rawState);
         const resUse = useShieldInState(cur, {
           ign: b.ign || b.steamName || b.pubgName,
           seasonId: b.seasonId || b.season || seasonId,
@@ -577,7 +599,9 @@ function createSeason({
       });
     } catch (e) {
       log.warn("[killrace-season] useShield failed", String((e && e.message) || e).slice(0, 80));
-      return res.status(500).json({ error: { code: "error" } });
+      const status = Number(e && e.status) === 503 ? 503 : 500;
+      const code = status === 503 ? "storage_unavailable" : "error";
+      return res.status(status).json({ error: { code } });
     }
   }
 

@@ -350,11 +350,41 @@ function createTiers({
 
   function mergeCareerWith1212(careerPlayers, cutResult) {
     if (!cutResult || !Array.isArray(cutResult.matches)) return careerPlayers;
+    const cutEventId = Number(cutResult.eventId) || EVENT_1212_VIRTUAL_ID;
     const { rows, matches } = toCareerInputsFrom1212(cutResult);
+    const includedMatches = matches.filter((m) => !m.excluded);
     const includedMatchKeys = new Set(
-      matches.filter((m) => !m.excluded).map((m) => `${m.event_id}|${m.team_name}|${m.match_id}`)
+      includedMatches.map((m) => `${m.event_id}|${m.team_name}|${m.match_id}`)
     );
     const matchByKey = new Map(matches.map((m) => [`${m.event_id}|${m.team_name}|${m.match_id}`, m]));
+
+    // 팀별 연승(치킨 연속) 보너스 계산 (killrace-career.cjs 와 동일 공식)
+    const teamGroups = new Map();
+    for (const m of includedMatches) {
+      const tg = `${m.event_id}|${m.team_name}`;
+      if (!teamGroups.has(tg)) teamGroups.set(tg, []);
+      teamGroups.get(tg).push({
+        g: `${m.event_id}|${m.team_name}|${m.match_id}`,
+        seq: Number(m.seq) || 0,
+        at: Date.parse(m.created_at) || 0,
+        winPlace: Number(m.win_place) || null,
+      });
+    }
+    const streakBonusByGame = new Map();
+    for (const arr of teamGroups.values()) {
+      arr.sort((a, b) => a.seq - b.seq || a.at - b.at);
+      let streak = 0;
+      for (const item of arr) {
+        if (item.winPlace === 1) {
+          streak += 1;
+          streakBonusByGame.set(item.g, streak >= 2 ? 0.5 * (streak - 1) : 0);
+        } else {
+          streak = 0;
+          streakBonusByGame.set(item.g, 0);
+        }
+      }
+    }
+
     const byMatch = new Map();
     for (const r of rows) {
       const g = `${r.event_id}|${r.team_name}|${r.match_id}`;
@@ -384,6 +414,7 @@ function createTiers({
       const teamDmg = list.reduce((s, r) => s + Math.max(0, Number(r.damage) || 0), 0);
       const teamSize = Math.max(1, list.length);
       const isChicken = Number(meta.win_place) === 1 ? 1 : 0;
+      const streakBonus = streakBonusByGame.get(g) || 0;
       for (const r of list) {
         const rawLow = String(r.ign || "").trim().toLowerCase();
         if (!rawLow) continue;
@@ -401,6 +432,7 @@ function createTiers({
             teamSizeSum: 0,
             teamChickens: 0,
             teamWinStreakBonus: 0,
+            teamWinStreakPerGame: 0,
             matchSeries: [],
             events: [],
             aka: [],
@@ -415,6 +447,9 @@ function createTiers({
         const prevTeamSizeSum = p.teamSizeSum != null
           ? Number(p.teamSizeSum)
           : ((Number(p.teamSizeAvg) || 4) * prevGames);
+        const prevStreakBonus = p.teamWinStreakBonus != null
+          ? Number(p.teamWinStreakBonus)
+          : ((Number(p.teamWinStreakPerGame) || 0) * prevGames);
         p.games = prevGames + 1;
         p.kills = (Number(p.kills) || 0) + (Number(r.kills) || 0);
         p.damage = (Number(p.damage) || 0) + (Number(r.damage) || 0);
@@ -422,19 +457,31 @@ function createTiers({
         p.teamDamage = prevTeamDmg + teamDmg;
         p.teamSizeSum = prevTeamSizeSum + teamSize;
         p.teamChickens = (Number(p.teamChickens) || 0) + isChicken;
+        p.teamWinStreakBonus = Math.round((prevStreakBonus + streakBonus) * 100) / 100;
+        p.teamWinStreakPerGame = Math.round((p.teamWinStreakBonus / p.games) * 1000) / 1000;
         p.teamDamagePerGame = Math.round(p.teamDamage / p.games);
         p.teamSizeAvg = Math.round((p.teamSizeSum / p.games) * 100) / 100;
         p.teamChickenRate = Math.round((p.teamChickens / p.games) * 10000) / 10000;
         p.killsPerGame = Math.round((p.kills / p.games) * 100) / 100;
         p.damagePerGame = Math.round(p.damage / p.games);
         if (!p.discordName && r.discordName) p.discordName = r.discordName;
-        if (!p.events.includes(EVENT_1212_VIRTUAL_ID)) p.events.push(EVENT_1212_VIRTUAL_ID);
+        if (!p.events.includes(cutEventId)) p.events.push(cutEventId);
         p.matchSeries.push({
-          eventId: EVENT_1212_VIRTUAL_ID,
+          eventId: cutEventId,
           startedAt: r.started_at || meta.created_at || null,
           kills: Number(r.kills) || 0,
           damage: Math.round(Number(r.damage) || 0),
           personalScore: Math.round(((Number(r.kills) || 0) + (Number(r.damage) || 0) / 100) * 100) / 100,
+        });
+      }
+    }
+    // 병합 후 matchSeries 시간순 정렬 보장 (시즌 성장 첫 3판→마지막 3판 정확도)
+    for (const p of merged.values()) {
+      if (Array.isArray(p.matchSeries) && p.matchSeries.length > 1) {
+        p.matchSeries.sort((a, b) => {
+          const ta = Date.parse(a && a.startedAt) || 0;
+          const tb = Date.parse(b && b.startedAt) || 0;
+          return ta - tb || (Number(a && a.eventId) || 0) - (Number(b && b.eventId) || 0);
         });
       }
     }

@@ -15,6 +15,10 @@ const { parseRankedTierKey, PROVISIONAL_MAX_GAMES, PROVISIONAL_LABEL, OFFICIAL_T
 const MIN_RANKED_GAMES = 20;
 const MAX_BATCH_PLAYERS = 500;
 const SAFE_FETCH_CONCURRENCY = 4;
+const MAX_EXTERNAL_FETCH = 15;
+const HISTORY_CACHE_TTL_MS = 6 * 3600_000;
+const HISTORY_CACHE_MAX = 1000;
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
 
 const RANKED_TIER_ORDER = Object.freeze({
   survivor: 8,
@@ -480,27 +484,35 @@ function parseBulkText(text) {
   return out;
 }
 
+function sanitizeTsvCell(v, { allowBareDash = false } = {}) {
+  if (v == null) return "";
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  const raw = String(v);
+  if (allowBareDash && raw === "-") return "-";
+  const cleaned = raw.replace(/[\t\r\n]+/g, " ");
+  return FORMULA_PREFIX_RE.test(cleaned) ? `'${cleaned}` : cleaned;
+}
+
 function buildBatchPlacementTsv(results) {
-  const esc = (v) => String(v == null ? "" : v).replace(/[\t\r\n]+/g, " ");
   const header = [
     "번호", "디코닉", "배그닉", "배치(1~8T)", "배치(1~9T)", "잠정여부",
     "기준시즌티어", "기준판수", "기준평딜", "보정평딜", "지난시즌(1~8회)참고", "산정근거",
   ];
   const rows = (Array.isArray(results) ? results : []).map((r, i) => [
-    i + 1,
-    r.discordName || "-",
-    r.steamName || "-",
-    r.tier1to8 != null ? `${r.tier1to8}T` : (r.tier1to8Label || "첫참가"),
-    r.tier1to9 != null ? `${r.tier1to9}T` : "첫참가",
-    r.provisional ? PROVISIONAL_LABEL : "확정",
-    r.selectedSeason ? r.selectedSeason.tierKo : "-",
-    r.selectedSeason ? r.selectedSeason.roundsPlayed : 0,
-    r.selectedSeason ? r.selectedSeason.avgDamage : "-",
-    r.effectiveAdr != null ? r.effectiveAdr : "-",
-    r.archiveRef ? `${r.archiveRef.tier}T(${r.archiveRef.games}판/${r.archiveRef.avgDmg}딜)` : "-",
-    r.basis || "",
+    String(i + 1),
+    r.discordName ? sanitizeTsvCell(r.discordName) : "-",
+    r.steamName ? sanitizeTsvCell(r.steamName) : "-",
+    sanitizeTsvCell(r.tier1to8 != null ? `${r.tier1to8}T` : (r.tier1to8Label || "첫참가")),
+    sanitizeTsvCell(r.tier1to9 != null ? `${r.tier1to9}T` : "첫참가"),
+    sanitizeTsvCell(r.provisional ? PROVISIONAL_LABEL : "확정"),
+    r.selectedSeason ? sanitizeTsvCell(r.selectedSeason.tierKo) : "-",
+    String(r.selectedSeason ? r.selectedSeason.roundsPlayed : 0),
+    r.selectedSeason ? String(r.selectedSeason.avgDamage) : "-",
+    r.effectiveAdr != null ? String(r.effectiveAdr) : "-",
+    r.archiveRef ? sanitizeTsvCell(`${r.archiveRef.tier}T(${r.archiveRef.games}판/${r.archiveRef.avgDmg}딜)`) : "-",
+    sanitizeTsvCell(r.basis || "", { allowBareDash: true }),
   ]);
-  return [header, ...rows].map((row) => row.map(esc).join("\t")).join("\n");
+  return [header, ...rows].map((row) => row.join("\t")).join("\n");
 }
 
 async function runWithConcurrency(items, concurrency, fn) {
@@ -520,10 +532,34 @@ async function runWithConcurrency(items, concurrency, fn) {
 function createPlacement({
   tiersApi = null,
   fetchRankedHistory = null,
+  isAdmin = null,
+  maxExternalFetch = MAX_EXTERNAL_FETCH,
+  historyCacheTtlMs = HISTORY_CACHE_TTL_MS,
+  historyCacheMax = HISTORY_CACHE_MAX,
   now = () => Date.now(),
   log = console,
 } = {}) {
-  const historyCache = new Map();
+  const historyCache = new Map(); // `${platform}:${ignLow}` -> { at, hist }
+
+  function getCachedHistory(cacheKey) {
+    const entry = historyCache.get(cacheKey);
+    if (!entry) return null;
+    if (now() - entry.at >= historyCacheTtlMs) {
+      historyCache.delete(cacheKey);
+      return null;
+    }
+    return entry.hist;
+  }
+
+  function setCachedHistory(cacheKey, hist) {
+    if (historyCache.has(cacheKey)) historyCache.delete(cacheKey);
+    while (historyCache.size >= historyCacheMax) {
+      const oldestKey = historyCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      historyCache.delete(oldestKey);
+    }
+    historyCache.set(cacheKey, { at: now(), hist });
+  }
 
   async function loadArchiveMap() {
     const map = new Map();
@@ -578,11 +614,26 @@ function createPlacement({
         return res.status(400).json({ error: { code: "empty_players" } });
       }
 
+      const wantFetch = b.fetchMissing === true;
+      if (wantFetch) {
+        if (typeof isAdmin !== "function") {
+          return res.status(403).json({ error: { code: "forbidden" } });
+        }
+        if (!isAdmin(req)) {
+          return res.status(401).json({ error: { code: "unauthorized" } });
+        }
+      }
+
       const archiveMap = await loadArchiveMap();
-      const allowFetch = b.fetchMissing === true && typeof fetchRankedHistory === "function";
+      const allowFetch = wantFetch && typeof fetchRankedHistory === "function";
+      const fetchCap = Math.max(0, Math.min(maxExternalFetch, b.maxFetch != null ? Math.floor(Number(b.maxFetch) || 0) : maxExternalFetch));
+      let externalFetchStarted = 0;
+      let externalFetchFailed = 0;
+      let rateLimited = false;
 
       const placed = await runWithConcurrency(players, SAFE_FETCH_CONCURRENCY, async (raw) => {
         let item = raw && typeof raw === "object" ? { ...raw } : { steamName: String(raw || "") };
+        const platform = item.platform === "kakao" ? "kakao" : "steam";
         const hasRankedInput = (
           (Array.isArray(item.seasonHistory) && item.seasonHistory.length > 0) ||
           item.rankedAvgDmg != null ||
@@ -590,18 +641,27 @@ function createPlacement({
           item.rankedTier != null
         );
         const ign = String(item.steamName || item.ign || item.pubgName || "").trim();
-        if (!hasRankedInput && allowFetch && ign) {
-          const low = ign.toLowerCase();
-          if (historyCache.has(low)) {
-            item.seasonHistory = historyCache.get(low);
-          } else {
+        if (!hasRankedInput && allowFetch && ign && !rateLimited) {
+          const cacheKey = `${platform}:${ign.toLowerCase()}`;
+          const cached = getCachedHistory(cacheKey);
+          if (cached !== null) {
+            item.seasonHistory = cached;
+          } else if (externalFetchStarted < fetchCap) {
+            externalFetchStarted += 1;
             try {
-              const hist = await fetchRankedHistory({ ign, platform: item.platform || "steam" });
+              const hist = await fetchRankedHistory({ ign, platform });
               if (Array.isArray(hist)) {
-                historyCache.set(low, hist);
+                setCachedHistory(cacheKey, hist);
                 item.seasonHistory = hist;
               }
-            } catch (_) { /* 개별 조회 실패 시 안전 폴백 */ }
+            } catch (err) {
+              // 일시 장애(429/5xx/네트워크) 시 절대 빈 배열을 캐시하지 않는다
+              externalFetchFailed += 1;
+              const st = Number(err && (err.status || err.statusCode));
+              if (st === 429 || /429|rate.?limit/i.test(String((err && err.message) || ""))) {
+                rateLimited = true;
+              }
+            }
           }
         }
         return placePlayer(item, { archiveMap });
@@ -632,6 +692,10 @@ function createPlacement({
           insufficientCount,
           fallbackSeasonCount,
           archiveRefCount,
+          externalFetchCount: externalFetchStarted,
+          externalFetchCap: fetchCap,
+          externalFetchFailed,
+          rateLimited,
           distribution1to8: counts1to8,
           distribution1to9: counts1to9,
         },
@@ -659,11 +723,15 @@ module.exports = {
   MIN_RANKED_GAMES,
   MAX_BATCH_PLAYERS,
   SAFE_FETCH_CONCURRENCY,
+  MAX_EXTERNAL_FETCH,
+  HISTORY_CACHE_TTL_MS,
+  HISTORY_CACHE_MAX,
   RANKED_TIER_ORDER,
   RANKED_TIER_KO,
   RANKED_TIER_ADR_BONUS,
   CALIBRATION_SAMPLE_STATS,
   PLACEMENT_BANDS,
+  sanitizeTsvCell,
   buildConversionMatrix,
   selectPeakQualifiedSeason,
   mapEffectiveAdrToBand,

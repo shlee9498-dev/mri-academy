@@ -324,7 +324,22 @@ function resolveEndedAtMs(m) {
 // - A 깐부(현태팀 + 동주팀) 판을 종료시각(endedAt) 오름차순으로 누적 합산 → 최초 >= targetScore(92) 달성 판 특정
 // - cutAt = 해당 판의 endedAt
 // - 4팀 전체에서 startedAt > cutAt 인 모든 판에 excluded: true, excludeReason: 'post_92pt_cut', cutAt 부여 (행 삭제 0)
-function compute92PtCut(matches, { targetScore = DEFAULT_TARGET_SCORE_A, source = "live", nowMs = Date.now() } = {}) {
+function compute92PtCut(matches, {
+  eventId = null,
+  targetScore = DEFAULT_TARGET_SCORE_A,
+  source = "live",
+  hadError = false,
+  complete = null,
+  missingTeams = null,
+  nowMs = Date.now(),
+} = {}) {
+  const firstEv = Array.isArray(matches) && matches.length && matches[0] && matches[0].eventId != null
+    ? Number(matches[0].eventId)
+    : null;
+  const resolvedEventId = eventId != null && Number.isFinite(Number(eventId))
+    ? Number(eventId)
+    : (Number.isFinite(firstEv) ? firstEv : EVENT_1212_VIRTUAL_ID);
+
   const list = Array.isArray(matches) ? matches.map((m, idx) => {
     const startMs = m && m.startedAt != null ? Date.parse(m.startedAt) : NaN;
     const endMs = resolveEndedAtMs(m);
@@ -338,7 +353,7 @@ function compute92PtCut(matches, { targetScore = DEFAULT_TARGET_SCORE_A, source 
     return {
       ...m,
       _idx: idx,
-      eventId: m && m.eventId != null ? Number(m.eventId) : EVENT_1212_VIRTUAL_ID,
+      eventId: m && m.eventId != null ? Number(m.eventId) : resolvedEventId,
       alliance,
       score,
       kills: m && m.kills != null ? Number(m.kills) : totalKills,
@@ -433,13 +448,21 @@ function compute92PtCut(matches, { targetScore = DEFAULT_TARGET_SCORE_A, source 
     if (m.excluded) excludedByTeam[m.teamName] = (excludedByTeam[m.teamName] || 0) + 1;
   }
 
+  const computedMissing = Array.isArray(missingTeams)
+    ? missingTeams
+    : KKANBU_1212_TEAMS.map((t) => t.teamName).filter((name) => !(totalByTeam[name] > 0));
+  const isComplete = typeof complete === "boolean" ? complete : (!hadError && computedMissing.length === 0);
+
   return {
     ok: true,
     eventName: "12/12 깐부 킬내기",
     eventDateKst: KKANBU_1212_WINDOW.dateKst,
-    eventId: EVENT_1212_VIRTUAL_ID,
+    eventId: resolvedEventId,
     source,
     timestampsResolved,
+    complete: isComplete,
+    hadError: !!hadError,
+    missingTeams: computedMissing,
     targetScore,
     cutAtUtc,
     cutAtKst,
@@ -521,8 +544,14 @@ function toCareerInputsFrom1212(cutResult) {
     for (const p of members) {
       const rawIgn = String(p.ign || "").trim();
       const canon = aliasToCanonical.get(rawIgn.toLowerCase()) || { ign: rawIgn, discordName: p.discordName || null };
-      const humanKills = Math.max(0, (Number(p.kills) || 0) - (Number(p.botKills) || 0));
-      const humanDmg = Math.max(0, (Number(p.damage) || 0) - (Number(p.botDmg) || 0));
+      // 이미 인간 스탯으로 차감된 경우(humanAdjusted: true) 이중 차감 방지
+      const alreadyAdjusted = p.humanAdjusted === true;
+      const humanKills = alreadyAdjusted
+        ? Math.max(0, Number(p.kills) || 0)
+        : Math.max(0, (Number(p.kills) || 0) - (Number(p.botKills) || 0));
+      const humanDmg = alreadyAdjusted
+        ? Math.max(0, Number(p.damage) || 0)
+        : Math.max(0, (Number(p.damage) || 0) - (Number(p.botDmg) || 0));
       playerRows.push({
         event_id: evId,
         team_name: m.teamName,
@@ -532,8 +561,8 @@ function toCareerInputsFrom1212(cutResult) {
         discordName: canon.discordName,
         kills: humanKills,
         damage: Math.round(humanDmg),
-        bot_kills: Number(p.botKills) || 0,
-        bot_dmg: Number(p.botDmg) || 0,
+        bot_kills: Number(p.rawBotKills ?? p.botKills) || 0,
+        bot_dmg: Number(p.rawBotDmg ?? p.botDmg) || 0,
         dead: p.dead === true,
         started_at: m.startedAtUtc || `${KKANBU_1212_WINDOW.dateKst}T11:35:00.000Z`,
       });
@@ -769,8 +798,11 @@ function create1212CutResolver({
         ign: p.ign,
         kills: Math.max(0, (Number(p.kills) || 0) - (Number(p.bot_kills) || 0)),
         damage: Math.max(0, (Number(p.damage) || 0) - (Number(p.bot_dmg) || 0)),
-        botKills: Number(p.bot_kills) || 0,
-        botDmg: Number(p.bot_dmg) || 0,
+        humanAdjusted: true,
+        rawBotKills: Number(p.bot_kills) || 0,
+        rawBotDmg: Number(p.bot_dmg) || 0,
+        botKills: 0,
+        botDmg: 0,
         dead: !!p.dead,
       });
     }
@@ -780,7 +812,8 @@ function create1212CutResolver({
       maxSurvByMatch.set(k, Math.max(maxSurvByMatch.get(k) || 0, Number(d.time_survived_s) || 0));
     }
 
-    const assembled = mRows.filter((m) => !m.leave_flag).map((m) => {
+    // 무효 판(seq == null) 및 이탈 판(leave_flag) 엄격 제외
+    const assembled = mRows.filter((m) => m && m.seq != null && !m.leave_flag).map((m) => {
       const k = `${m.team_name}|${m.match_id}`;
       const startMs = Date.parse(m.created_at);
       const surv = maxSurvByMatch.get(k) || 0;
@@ -789,7 +822,7 @@ function create1212CutResolver({
         eventId: Number(targetEv.id),
         teamName: m.team_name,
         alliance: (m.team_name === "현태팀" || m.team_name === "동주팀") ? "A" : "B",
-        seq: m.seq != null ? Number(m.seq) : null,
+        seq: Number(m.seq),
         matchId: m.match_id,
         map: m.map || null,
         place: m.win_place != null ? Number(m.win_place) : null,
@@ -801,49 +834,79 @@ function create1212CutResolver({
         members: playersByMatch.get(k) || [],
       };
     });
-    return compute92PtCut(assembled, { source: "supabase", nowMs: now() });
+    if (!assembled.length) return null;
+    return compute92PtCut(assembled, { eventId: Number(targetEv.id), source: "supabase", nowMs: now() });
   }
 
-  // 2순위: PUBG API 로 4팀 팀장 최근 매치 조회 → 2026-12-12 저녁 창 매치 타임스탬프 정확 특정
+  // 2순위: PUBG API 로 4팀 전체 로스터(팀장 별칭 전부 + 비팀장 팀원 포함, 예: 현태팀 5R 제라스/1n98) 최근 매치 조회
+  //        → 2026-12-12 저녁 창 매치 타임스탬프 정확 특정 · 에러/팀 누락 시 complete:false 로 표시해 영구 캐시 오염 차단
   async function tryResolveFromPubgApi() {
     if (typeof findPlayer !== "function" || typeof pubgMatch !== "function") return null;
     const allMatches = [];
     const seenTeamMatch = new Set();
+    const matchJsonCache = new Map();
+    const teamsWithMatches = new Set();
+    let hadError = false;
 
     for (const teamDef of KKANBU_1212_TEAMS) {
+      const candidateIgns = [...new Set([
+        ...(Array.isArray(teamDef.captainIgns) ? teamDef.captainIgns : []),
+        ...(Array.isArray(teamDef.members) ? teamDef.members.flatMap((m) => [m.ign, ...(Array.isArray(m.aliases) ? m.aliases : [])]) : []),
+      ].filter(Boolean).map(String))];
+
       const matchIds = new Set();
-      for (const capIgn of teamDef.captainIgns) {
+      for (const ign of candidateIgns) {
         try {
-          const player = await findPlayer("steam", capIgn, 600_000);
+          const player = await findPlayer("steam", ign, 600_000);
           const rel = player && player.relationships && player.relationships.matches && player.relationships.matches.data;
           if (Array.isArray(rel)) {
             for (const item of rel.slice(0, 25)) {
               if (item && item.id) matchIds.add(String(item.id));
             }
           }
-          if (matchIds.size > 0) break;
-        } catch (_) { /* 다음 별칭 시도 */ }
+        } catch (e) {
+          if (!e || Number(e.status) !== 404) hadError = true;
+        }
       }
+
       const teamFound = [];
       for (const mid of matchIds) {
         const dedupKey = `${teamDef.teamName}|${mid}`;
         if (seenTeamMatch.has(dedupKey)) continue;
         try {
-          const mJson = await pubgMatch("steam", mid, 3600_000);
+          let mJson;
+          if (matchJsonCache.has(mid)) {
+            mJson = matchJsonCache.get(mid);
+          } else {
+            mJson = await pubgMatch("steam", mid, 3600_000);
+            matchJsonCache.set(mid, mJson);
+          }
           const parsed = extractTeamMatchFromPubg(mJson, teamDef);
           if (parsed) {
             seenTeamMatch.add(dedupKey);
             teamFound.push(parsed);
           }
-        } catch (_) { /* 단건 매치 조회 실패 무시 */ }
+        } catch (e) {
+          if (!e || Number(e.status) !== 404) hadError = true;
+        }
       }
+      if (teamFound.length > 0) teamsWithMatches.add(teamDef.teamName);
       teamFound.sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
       teamFound.forEach((m, i) => { m.seq = i + 1; });
       allMatches.push(...teamFound);
     }
 
     if (!allMatches.length) return null;
-    return compute92PtCut(allMatches, { source: "pubg_api", nowMs: now() });
+    const missingTeams = KKANBU_1212_TEAMS.map((t) => t.teamName).filter((name) => !teamsWithMatches.has(name));
+    const complete = !hadError && missingTeams.length === 0;
+    return compute92PtCut(allMatches, {
+      eventId: EVENT_1212_VIRTUAL_ID,
+      source: "pubg_api",
+      hadError,
+      complete,
+      missingTeams,
+      nowMs: now(),
+    });
   }
 
   async function resolve({ forceRefresh = false } = {}) {
@@ -854,14 +917,14 @@ function create1212CutResolver({
 
     if (!forceRefresh) {
       const stored = await loadPersisted();
-      if (stored && stored.timestampsResolved === true && stored.cutAtUtc) {
+      if (stored && stored.timestampsResolved === true && stored.cutAtUtc && stored.complete !== false && !stored.hadError) {
         memCache = { at: t, cut: stored };
         return stored;
       }
     }
 
     let cut = await tryResolveFromSupabase();
-    if (!cut || !cut.timestampsResolved) {
+    if (!cut || !cut.timestampsResolved || cut.complete === false) {
       const apiCut = await tryResolveFromPubgApi();
       if (apiCut && apiCut.totalMatches > 0) cut = apiCut;
     }
@@ -869,10 +932,14 @@ function create1212CutResolver({
       cut = compute92PtCut(DONGJU_SHEET_1212_MATCHES, { source: "dongju_sheet_fallback", nowMs: t });
     }
 
-    if (cut.timestampsResolved) {
+    const canPersistAndCache = !!(cut.timestampsResolved && cut.complete !== false && !cut.hadError);
+    if (canPersistAndCache) {
       await persistCut(cut);
+      memCache = { at: t, cut };
+    } else if (cut.source === "dongju_sheet_fallback" && !cut.hadError) {
+      // 로컬/PUBG 미설정 폴백은 정상적으로 짧은 캐시
+      memCache = { at: t, cut };
     }
-    memCache = { at: t, cut };
     return cut;
   }
 

@@ -485,4 +485,30 @@ test("시즌 분리(current/archive/all) · 스위치(GET/POST /config) · 12/12
   assert.equal(rRef.code, 200);
   assert.ok(refreshedHookPayload && refreshedHookPayload.rows.length > 0);
   assert.equal(rRef.body.seasonMetrics.ok, true);
+
+  // Nit: mergeCareerWith1212 연승 보너스 재계산 및 matchSeries 시간순 정렬 확인
+  const streakCut = cutMod.compute92PtCut([
+    { eventId: 11, teamName: "동주팀", alliance: "A", seq: 2, matchId: "s2", score: 50, chicken: true, place: 1, startedAt: "2026-12-12T12:10:00Z", endedAt: "2026-12-12T12:25:00Z", members: [{ ign: "wuslrhdwb", kills: 5, damage: 500, dead: false }] },
+    { eventId: 11, teamName: "동주팀", alliance: "A", seq: 1, matchId: "s1", score: 50, chicken: true, place: 1, startedAt: "2026-12-12T11:40:00Z", endedAt: "2026-12-12T12:00:00Z", members: [{ ign: "wuslrhdwb", kills: 5, damage: 500, dead: false }] },
+  ]);
+  let capturedCareer = null;
+  const apiStreak = K.createTiers({
+    sbSelect: async () => [],
+    career: { career: async (_i, { season }) => ({ season, events: [10], updatedAt: "2026-12-12T15:00:00Z", players: [{ ign: "wuslrhdwb", games: 1, kills: 3, damage: 300, teamDamage: 1200, teamChickens: 0, teamWinStreakBonus: 0, matchSeries: [{ eventId: 10, startedAt: "2026-12-10T11:40:00Z", kills: 3, damage: 300, personalScore: 6.0 }], events: [10], aka: [] }] }) },
+    cut1212Resolver: { resolve: async () => streakCut },
+    onTiersRefreshed: async (p) => { capturedCareer = p.careerPlayers; return { ok: true }; },
+    isAdmin: () => true,
+    now: () => Date.parse("2026-12-12T15:00:00Z"),
+    log: { warn() {} },
+  });
+  await apiStreak.refreshTable({ refreshRanked: false });
+  const dj = capturedCareer.find((p) => p.ign === "wuslrhdwb");
+  assert.equal(dj.games, 3);
+  assert.equal(dj.teamWinStreakBonus, 0.5);
+  assert.ok(dj.teamWinStreakPerGame > 0);
+  assert.deepEqual(dj.matchSeries.map((m) => m.startedAt), [
+    "2026-12-10T11:40:00Z",
+    "2026-12-12T11:40:00.000Z",
+    "2026-12-12T12:10:00.000Z",
+  ]);
 });
