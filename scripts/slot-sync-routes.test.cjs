@@ -220,8 +220,8 @@ function seed() {
       { id: 2, student_id: 12, paid_at: "2026-12-01", amount: 100000, games: 10, kind: "lesson" },
     ],
     consults: [
-      { id: 1, student_name: "상담생", student_id: null, kind: "consult", consult_type: "level_test", status: "scheduled", scheduled_at: ISO("2026-12-05T11:00"), duration_min: 90, handler_id: 1, trainer_id: null },
-      { id: 2, student_name: "취소생", student_id: null, kind: "consult", consult_type: "level_test", status: "cancelled", scheduled_at: ISO("2026-12-04T14:00"), duration_min: 90, handler_id: 1, trainer_id: null },
+      { id: 1, student_name: "상담생", student_id: null, kind: "consult", consult_type: "level_test", status: "scheduled", scheduled_at: ISO("2026-12-05T11:00"), duration_min: 90, handler_id: 1, trainer_id: null, charge_type: "paid", paid_status: "paid", payment_id: 10, intake_state: "confirmed" },
+      { id: 2, student_name: "취소생", student_id: null, kind: "consult", consult_type: "level_test", status: "cancelled", scheduled_at: ISO("2026-12-04T14:00"), duration_min: 90, handler_id: 1, trainer_id: null, charge_type: "paid", paid_status: "paid", payment_id: 11, intake_state: "confirmed" },
     ],
     slot_open_requests: [],
   };

@@ -28,6 +28,7 @@
 
 // 잔여 판수 공식 — §23 portal_remaining_games() · student-portal.cjs lessonAggregate() 와 **같은 식**이다.
 // 세 곳이 같이 움직여야 한다. 한쪽만 고치면 "트레이너 화면엔 5판인데 예약은 insufficient_games" 가 난다.
+const { filterConfirmedConsultBookings } = require("./level-test-intake.cjs");
 const HELD_STATUSES = ["booked", "pending_review", "no_show"];
 const ENROLL_STATUSES = ["active", "done", "paused"];
 // 담당 밖 수강생을 범위에 넣는 창. booking-api 의 isMyTrainer(MY_TRAINER_WINDOW_DAYS)와 같은 90일이다.
@@ -831,7 +832,7 @@ module.exports = function mountTrainerPortal(app, deps) {
   // 예약(칸 시각으로 묶어 읽는다 — 칸이 수백 개면 in.() 주소가 길어진다) · 직강 출석 · 그 강의
   async function lessonsTail(slots, courseSessions, start, end) {
     const csIds = courseSessions.map((c) => c.id);
-    const [bookings, attendance] = await Promise.all([
+    const [rawBookings, attendance] = await Promise.all([
       slots.length
         ? selectAll(sbSelect, "slot_bookings", "select=id,slot_id,student_id,status,span_head_id,duration_min,trainer_slots!inner(slot_start)"
             + `&status=neq.cancelled&trainer_slots.slot_start=gte.${start}&trainer_slots.slot_start=lt.${end}`)
@@ -839,6 +840,8 @@ module.exports = function mountTrainerPortal(app, deps) {
       // status · units — 취소된 출석(§59d 회차 정정)은 수업 명단 · 출석 수에서 뺀다
       csIds.length ? sbSelect("course_attendance", `select=session_id,course_id,status,units&session_id=in.(${csIds.join(",")})`) : [],
     ]);
+    const consultSlotIds = new Set(slots.filter((s) => s.lesson_type === "consult").map((s) => Number(s.id)));
+    const bookings = await filterConfirmedConsultBookings(sbSelect, rawBookings, consultSlotIds);
     const cids = [...new Set(attendance.map((a) => a.course_id))];
     const courses = cids.length
       ? await sbSelect("courses", `select=id,student_id,trainer_id,level&id=in.(${cids.join(",")})`)

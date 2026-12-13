@@ -49,14 +49,19 @@ test("상담 기록 입력 정리 — 알려진 키만 · 병합 · null 지움 
   assert.deepEqual(c.WRITE_UP_FIELDS.map(([k]) => k), ["background", "physical", "game_sense", "core_issue", "homework", "intent", "followup", "result", "note"]);
 });
 
-test("올릴까 · 30분 전 — 손글 표식 · 오래된 일정 · 취소는 안 올림", () => {
-  assert.equal(c.shouldPost(base(), null, NOW), true);
-  assert.equal(c.shouldPost(base({ channel_msg_id: "manual:101" }), null, NOW), false);
-  assert.equal(c.shouldPost(base({ scheduled_at: "2026-11-02T20:00:00Z" }), null, NOW), false, "3시간 넘게 지남");
-  assert.equal(c.shouldPost(base({ status: "cancelled" }), null, NOW), false);
-  assert.equal(c.reminderDue(base({ scheduled_at: "2026-11-03T06:20:00Z" }), null, NOW), true);
-  assert.equal(c.reminderDue(base({ scheduled_at: "2026-11-03T06:40:00Z" }), null, NOW), false);
-  assert.equal(c.reminderDue(base({ scheduled_at: "2026-11-03T06:20:00Z" }), { reminded_at: "x" }, NOW), false);
+test("올릴까 · 30분 전 — 손글 표식 · 오래된 일정 · 취소 · 미입금 유료 레벨테스트는 안 올림", () => {
+  const paid = (o = {}) => base({ paid_status: "paid", ...o });
+  assert.equal(c.shouldPost(paid(), null, NOW), true);
+  assert.equal(c.shouldPost(base(), null, NOW), false, "미입금 유료 레벨테스트는 차단");
+  assert.equal(c.shouldPost(paid({ intake_state: "awaiting_deposit" }), null, NOW), false, "awaiting_deposit 은 차단");
+  assert.equal(c.shouldPost(base({ charge_type: "free" }), null, NOW), true, "무료는 허용");
+  assert.equal(c.shouldPost(paid({ channel_msg_id: "manual:101" }), null, NOW), false);
+  assert.equal(c.shouldPost(paid({ scheduled_at: "2026-11-02T20:00:00Z" }), null, NOW), false, "3시간 넘게 지남");
+  assert.equal(c.shouldPost(paid({ status: "cancelled" }), null, NOW), false);
+  assert.equal(c.reminderDue(paid({ scheduled_at: "2026-11-03T06:20:00Z" }), null, NOW), true);
+  assert.equal(c.reminderDue(base({ scheduled_at: "2026-11-03T06:20:00Z" }), null, NOW), false, "미입금 30분 전 알림 차단");
+  assert.equal(c.reminderDue(paid({ scheduled_at: "2026-11-03T06:40:00Z" }), null, NOW), false);
+  assert.equal(c.reminderDue(paid({ scheduled_at: "2026-11-03T06:20:00Z" }), { reminded_at: "x" }, NOW), false);
 });
 
 // 가짜 DB · 가짜 디스코드 채널
@@ -101,7 +106,7 @@ function harness(rows, { cards = [], alerts = [], now = NOW, calendar = null } =
 }
 
 test("끝까지 — 시간 넣으면 글 1개 · 상태 「완료」면 같은 글 수정(새 글 없음) · 상담 기록은 덮어쓰지 않고 남음", async () => {
-  const row = base();
+  const row = base({ paid_status: "paid" });
   const h = harness([row]);
   await h.cards.tick();
   assert.equal(h.sent.length, 1);
@@ -120,15 +125,15 @@ test("끝까지 — 시간 넣으면 글 1개 · 상태 「완료」면 같은 �
 });
 
 test("손글 표식 상담은 안 올림 · 글이 지워졌으면 다시 올림 · 시험 상담 취소면 글 지움", async () => {
-  const manual = base({ id: 23, channel_msg_id: "manual:23" });
+  const manual = base({ id: 23, paid_status: "paid", channel_msg_id: "manual:23" });
   const h = harness([manual]);
   await h.cards.tick();
   assert.equal(h.sent.length, 0);
-  const gone = base({ id: 30, channel_msg_id: "m999" });
+  const gone = base({ id: 30, paid_status: "paid", channel_msg_id: "m999" });
   const h2 = harness([gone], { cards: [{ consult_id: 30, message_id: "m999", rendered_hash: "old" }] });
   await h2.cards.tick();
   assert.equal(h2.sent.length, 1); assert.equal(gone.channel_msg_id, "m1");
-  const t = base({ id: 31, student_name: "시험 손님" });
+  const t = base({ id: 31, paid_status: "paid", student_name: "시험 손님" });
   const h3 = harness([t]);
   await h3.cards.tick();
   t.status = "cancelled";
@@ -139,20 +144,27 @@ test("손글 표식 상담은 안 올림 · 글이 지워졌으면 다시 올림
 });
 
 test("입금 후보 줄 · 30분 전 DM 한 번(담당에게) · 09시 요약 하루 한 번", async () => {
-  const soon = base({ id: 40, handler_id: 7, scheduled_at: "2026-11-03T06:20:00Z" });
+  const soon = base({ id: 40, handler_id: 7, scheduled_at: "2026-11-03T06:20:00Z", paid_status: "paid" });
   const h = harness([soon], { alerts: [{ match_ref: 40, amount: 20000, occurred_at: "2026-11-03T05:47:00Z" }] });
   await h.cards.tick();
-  assert.ok(h.sent[0].content.includes("입금 확인 후보 · 통장 11/3 14시 47분"));
+  assert.ok(h.sent[0].content.includes("입금 확인"));
+  assert.ok(c.render(base({ id: 40 }), { deposit: { amount: 20000, occurred_at: "2026-11-03T05:47:00Z" } }).includes("입금 확인 후보 · 통장 11/3 14시 47분"));
   assert.equal(h.dms.filter((d) => d.text.startsWith("⏰")).length, 1);
   assert.equal(h.dms[0].to, "900000000000000007");
   await h.cards.tick();
   assert.equal(h.dms.filter((d) => d.text.startsWith("⏰")).length, 1, "다시 안 보냄");
   const morning = Date.parse("2026-11-03T00:05:00Z");    // 09시 5분 KST
-  const h2 = harness([base({ id: 41 }), base({ id: 42, handler_id: 7, scheduled_at: "2026-11-03T12:00:00Z" }), base({ id: 43, status: "cancelled" })], { now: morning });
+  const h2 = harness([
+    base({ id: 41, paid_status: "paid" }),
+    base({ id: 42, handler_id: 7, scheduled_at: "2026-11-03T12:00:00Z", payment_id: 77 }),
+    base({ id: 43, status: "cancelled", paid_status: "paid" }),
+    base({ id: 44, paid_status: "unpaid" }),
+  ], { now: morning });
   await h2.cards.tick();
   const dig = h2.dms.filter((d) => d.text.startsWith("🗓️"));
   assert.equal(dig.length, 2, "오너 전체 1 · 트레이너 자기 것 1");
   assert.ok(dig[0].text.startsWith("🗓️ 오늘 상담 2건"));
+  assert.ok(!dig[0].text.includes("#44"), "미입금 유료 레벨테스트는 09시 요약 제외");
   await h2.cards.tick();
   assert.equal(h2.dms.filter((d) => d.text.startsWith("🗓️")).length, 2, "하루 한 번");
 });
@@ -160,8 +172,8 @@ test("입금 후보 줄 · 30분 전 DM 한 번(담당에게) · 09시 요약 �
 test("캘린더 — 새 상담은 만들고 바뀌면 같은 일정 고침 · 손글 표식은 안 건드림 · 설명란 consult #번호", async () => {
   const calls = [];
   const calendar = { upsert: async (id, body) => { calls.push({ id, body }); return id || "ev1"; } };
-  const row = base();
-  const h = harness([row, base({ id: 23, channel_msg_id: "manual:23" })], { calendar, cards: [{ consult_id: 23, calendar_event_id: "manual" }] });
+  const row = base({ paid_status: "paid" });
+  const h = harness([row, base({ id: 23, paid_status: "paid", channel_msg_id: "manual:23" }), base({ id: 24, paid_status: "unpaid" })], { calendar, cards: [{ consult_id: 23, calendar_event_id: "manual" }] });
   await h.cards.tick();
   assert.equal(calls.length, 1); assert.equal(calls[0].id, null);
   assert.ok(calls[0].body.description.startsWith("consult #101"));

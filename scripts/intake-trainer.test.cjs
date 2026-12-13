@@ -293,10 +293,16 @@ test("맡기 — 먼저 누른 한 명 · 다시 누르면 200 · 남이 맡았�
 });
 
 // ════════ POST /assign ════════
-test("레벨 테스트 넣기 — 내 상담 칸만 · 3시간 마감 · 안내 DM(계좌) · 이미 칸이면 409 · 안 맡은 신청은 이 호출로 맡는다", async () => {
+test("레벨 테스트 넣기 — 입금 확인 전 409 payment_required · 내 상담 칸만 · 3시간 마감 · 안내 DM(계좌) · 이미 칸이면 409 · 안 맡은 신청은 이 호출로 맡는다", async () => {
   fresh();
   await call(2, `/applications/${A(102)}/claim`, "POST");
   const bad = (slotId) => call(2, `/applications/${A(102)}/assign`, "POST", { slotId });
+  const unpaid = await bad(S(700));
+  assert.equal(unpaid.status, 409);
+  assert.equal(unpaid.json.error.code, "payment_required");
+  assert.equal(db.slot_bookings.length, 2, "미입금 assign 은 slot_bookings 를 만들지 않는다");
+  db.intake_applications.find((x) => x.id === 102).deposit_confirmed_at = new Date().toISOString();
+  db.intake_applications.find((x) => x.id === 103).deposit_confirmed_at = new Date().toISOString();
   assert.equal((await bad(S(701))).json.error.code, "not_consult_slot");
   assert.equal((await bad(S(702))).json.error.code, "not_my_slot");
   assert.equal((await bad(S(703))).json.error.code, "booking_closed");
@@ -308,7 +314,7 @@ test("레벨 테스트 넣기 — 내 상담 칸만 · 3시간 마감 · 안내 
   assert.equal(ok.json.status, "booked");
   assert.equal(ok.json.dmSent, true);
   assert.equal(ok.json.levelTest.durationMin, 60);
-  assert.equal(ok.json.levelTest.deposit, "waiting");
+  assert.equal(ok.json.levelTest.deposit, "confirmed");
   assert.ok(ok.json.levelTest.bookingId);
   const dm = sent.find((m) => m.to === APPLICANT_B);
   assert.ok(dm && dm.payload.content.includes("000-00-000000"), "안내 DM 에 계좌가 없다");
@@ -328,6 +334,7 @@ test("레벨 테스트 넣기 — 내 상담 칸만 · 3시간 마감 · 안내 
 // ════════ 칸 목록의 신청자 이름(§9.20.8) ════════
 test("칸 목록 — 신청자 예약은 디스코드 표시 이름 · 일반 수강생 · 신청 없는 prospect 는 명부 이름 · 신청을 못 읽으면 prospect 전부 「신청자」", async () => {
   fresh();
+  db.intake_applications.find((x) => x.id === 102).deposit_confirmed_at = new Date().toISOString();
   await call(2, `/applications/${A(102)}/claim`, "POST");
   await call(2, `/applications/${A(102)}/assign`, "POST", { slotId: S(700) });
   const r = await call(2, "/slots");
@@ -345,6 +352,7 @@ test("칸 목록 — 신청자 예약은 디스코드 표시 이름 · 일반 �
 // ════════ POST /enroll ════════
 test("등록 — 마침 전 409 · 맡은 사람만 · 미성년은 보호자 확인 뒤 · 레벨 필수 · 명부 active + 담당 · 등록 DM", async () => {
   fresh();
+  db.intake_applications.find((x) => x.id === 102).deposit_confirmed_at = new Date().toISOString();
   await call(2, `/applications/${A(102)}/claim`, "POST");
   const booked = await call(2, `/applications/${A(102)}/assign`, "POST", { slotId: S(700) });
   const bookingId = portal.readOpaqueId("booking", booked.json.levelTest.bookingId);
@@ -372,6 +380,7 @@ test("등록 — 마침 전 409 · 맡은 사람만 · 미성년은 보호자 �
 // ════════ POST /close ════════
 test("닫기 — 맡은 사람 · 원장만 · 앞으로 남은 칸은 취소 + 신청자 DM · 사유 · 메모 200자 · 두 번이면 409 closed", async () => {
   fresh();
+  db.intake_applications.find((x) => x.id === 103).deposit_confirmed_at = new Date().toISOString();
   await call(5, `/applications/${A(103)}/assign`, "POST", { slotId: S(702) });
   assert.equal((await call(2, `/applications/${A(103)}/close`, "POST", { reason: "declined" })).json.error.code, "not_assignee");
   assert.equal((await call(5, `/applications/${A(103)}/close`, "POST", { reason: "bogus" })).json.error.code, "invalid_body");

@@ -20,6 +20,7 @@
 // (게이트와 표시가 갈리면 "화면엔 5판인데 예약은 거부"가 난다). 2026-09-30 오너: 150 · 180분(13 · 15판) 추가.
 const { PERSONAL_LENGTHS, PERSONAL_DURATIONS, GROUP_LENGTHS, LEVEL_TEST_LENGTHS, GROUP_HOURLY_FROM, groupGamesForMinutes, isHourlyGroupSlot, usesNewGroupRule } = require("./lesson-lengths.cjs");
 const { computeAutoConfirmAt } = require("./trainer-automation.cjs");
+const { isConsultPaymentConfirmed, filterConfirmedConsultBookings } = require("./level-test-intake.cjs");
 const DURATION_MIN = PERSONAL_DURATIONS;
 const SLOT_MIN = 30;                 // 슬롯 단위. §23 trainer_slots 의 전개 간격과 같다.
 // 슬롯 한 덩어리의 길이(§40 · 계약 §9.3). 그룹·레벨 테스트는 **1행이 이 길이를 통째로** 차지한다 —
@@ -435,6 +436,17 @@ module.exports = function mountBookingApi(app, deps) {
         return send(res, { bookingId: opaqueId("booking", out.bookingId), gamesHeld: 0, unitsLeft: unitsOf(out.unitsLeft) });
       }
 
+      // 상담(레벨 테스트) 칸 — 입금 확인된(또는 무료) 상담 · 입금 확인된 신청이 없으면 예약 차단
+      if (slot?.lesson_type === "consult") {
+        const [cRows, aRows] = await Promise.all([
+          sbSelect("consults", `select=id,kind,consult_type,charge_type,paid_status,payment_id,intake_state,status&student_id=eq.${Number(req.portal.sub)}&status=in.(pending,scheduled,confirmed)&limit=20`).catch(() => []),
+          sbSelect("intake_applications", `select=id,status,deposit_confirmed_at&student_id=eq.${Number(req.portal.sub)}&status=in.(new,claimed,booked,paid)&limit=10`).catch(() => []),
+        ]);
+        const hasConfirmedConsult = (cRows || []).some(isConsultPaymentConfirmed);
+        const hasConfirmedApp = (aRows || []).some((a) => !!a.deposit_confirmed_at);
+        if (!hasConfirmedConsult && !hasConfirmedApp) return fail(res, 409, "payment_required");
+      }
+
       // 정원·선차감·연속칸 점유는 전부 여기 안에서 잠금과 함께 처리된다(§23 book_slot).
       const out = await sbRpc("book_slot", {
         p_student_id: req.portal.sub, p_slot_id: slotId, p_duration_min: d ?? null,
@@ -718,10 +730,12 @@ module.exports = function mountBookingApi(app, deps) {
     const courseSlotIds = new Set(courseSlots.map((s) => s.id));
     // booked 만 보면 「확인 필요」(pending_review)가 목록에서 사라진다. done 도 가져온다 —
     // 아래 등록 누락 감지의 대상이다. no_show 는 **직강 칸만** 싣는다(결석 표시 · 레슨 칸은 종전 그대로).
-    const books = (await sbSelect("slot_bookings",
+    const consultSlotIds = new Set(slots.filter((s) => s.lesson_type === "consult").map((s) => Number(s.id)));
+    const rawBooks = (await sbSelect("slot_bookings",
       `select=id,slot_id,student_id,status,duration_min,span_head_id,booked_at,course_id`
       + `&status=in.(booked,pending_review,done,no_show)&span_head_id=is.null&slot_id=in.(${ids.join(",")})`))
       .filter((b) => b.status !== "no_show" || courseSlotIds.has(b.slot_id));
+    const books = await filterConfirmedConsultBookings(sbSelect, rawBooks, consultSlotIds);
     const sids = [...new Set(books.map((b) => b.student_id))];
 
     // 등록 누락 감지(오너 판정 2026-09-04): done 인데 같은 날(트레이너+날짜+수강생)

@@ -32,6 +32,7 @@
 //   DDL: §113 slot_open_requests(더하기만). 미실행이면 요청 큐 라우트만 503 schema_missing — 칸 열기 · 닫기 · 동기화 · 명단 · 유비서 조회는 그대로 돈다.
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
+const { isConsultPaymentConfirmed, filterConfirmedConsultBookings } = require("./level-test-intake.cjs");
 const KST_MS = 9 * 3600_000;
 const SLOT_MIN = 30;                       // 칸 격자 — §23 trainer_slots 와 같다
 const BOOK_LEAD_MIN = 180;                 // 예약 마감 = 수업 3시간 전(오너 확정 2026-09-27 · booking-api.cjs BOOK_LEAD_MIN 과 같은 값)
@@ -810,16 +811,18 @@ module.exports = function mountSlotSync(app, deps) {
     const dayS = dayStartMs(today), dayE = dayStartMs(addDays(today, 2));
     const since7 = addDays(today, -6);
     const cal = getCalendar();
-    const [bookings, consults, pays, roster, pending, calRaw] = await Promise.all([
-      selectAll("slot_bookings", `select=id,student_id,status,duration_min,trainer_slots!inner(trainer_id,slot_start,lesson_type,duration_min)`
+    const [rawBookings, consults, pays, roster, pending, calRaw] = await Promise.all([
+      selectAll("slot_bookings", `select=id,slot_id,student_id,status,duration_min,trainer_slots!inner(trainer_id,slot_start,lesson_type,duration_min)`
         + `&status=in.(${LIVE_BOOKING.join(",")})&span_head_id=is.null&trainer_slots.slot_start=gte.${enc(iso(dayS))}&trainer_slots.slot_start=lt.${enc(iso(dayE))}`).catch(() => []),
-      sbSelect("consults", `select=id,student_name,student_id,kind,consult_type,status,scheduled_at,duration_min,handler_id,trainer_id`
+      sbSelect("consults", `select=id,student_name,student_id,kind,consult_type,status,scheduled_at,duration_min,handler_id,trainer_id,charge_type,paid_status,payment_id,intake_state`
         + `&scheduled_at=gte.${enc(iso(dayS))}&scheduled_at=lt.${enc(iso(dayE))}&status=in.(pending,scheduled,confirmed)&order=scheduled_at.asc`).catch(() => null),
       sbSelect("payments", `select=id,student_id,paid_at,amount,games,kind&paid_at=gte.${since7}&order=paid_at.desc&limit=500`).catch(() => []),
       rosterRows(),
       sbSelect("slot_open_requests", "select=id,student_id,requested_start,created_at&status=eq.pending&order=created_at.asc&limit=100").catch(() => null),
       cal && typeof cal.list === "function" ? cal.list(iso(dayS), iso(dayE)).catch(() => null) : Promise.resolve(null),
     ]);
+    const consultSlotIds = new Set(rawBookings.filter((b) => b.trainer_slots?.lesson_type === "consult").map((b) => Number(b.slot_id)));
+    const bookings = await filterConfirmedConsultBookings(sbSelect, rawBookings, consultSlotIds);
     const nameOf = Object.fromEntries(roster.staff.map((r) => [r.id, r.name]));
     const sids = [...new Set([...bookings.map((b) => b.student_id), ...pays.map((p) => p.student_id), ...(pending || []).map((p) => p.student_id)])].filter(Boolean);
     const stuName = sids.length ? Object.fromEntries((await sbSelect("students", `select=id,name&id=in.(${sids.join(",")})`)).map((s) => [s.id, s.name])) : {};
@@ -827,7 +830,7 @@ module.exports = function mountSlotSync(app, deps) {
       kind: "lesson", bookingId: b.id, startAt: s.slot_start, endAt: iso(t + dur * 60_000), label: kstLabel(t), date: kstDate(t), lessonType: s.lesson_type,
       durationMin: dur, studentId: b.student_id, studentName: stuName[b.student_id] || null,
       trainerId: s.trainer_id, trainerName: nameOf[s.trainer_id] || null, status: b.status }; });
-    const talks = (consults || []).map((c) => { const t = Date.parse(c.scheduled_at); const tid = c.handler_id ?? c.trainer_id; const dur = c.duration_min ?? 90; return {
+    const talks = (consults || []).filter(isConsultPaymentConfirmed).map((c) => { const t = Date.parse(c.scheduled_at); const tid = c.handler_id ?? c.trainer_id; const dur = c.duration_min ?? 90; return {
       kind: "consult", consultId: c.id, startAt: c.scheduled_at, endAt: iso(t + dur * 60_000), label: kstLabel(t), date: kstDate(t), consultType: c.consult_type || c.kind,
       durationMin: dur, studentName: c.student_name || null, trainerId: tid ?? null, trainerName: nameOf[tid] || null, status: c.status }; });
     const dbEvents = [...lessons, ...talks];

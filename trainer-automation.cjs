@@ -26,6 +26,7 @@
 "use strict";
 
 const { gamesForMinutes, groupGamesForMinutes } = require("./lesson-lengths.cjs");
+const { filterConfirmedConsultBookings } = require("./level-test-intake.cjs");
 
 const MIN_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -793,10 +794,12 @@ function mountTrainerAutomation(app, deps) {
     const slots = await sbSelect("trainer_slots",
       `select=id,trainer_id,slot_start,duration_min,lesson_type&id=in.(${slotIds.join(",")})&trainer_id=eq.${Number(req.staff.id)}&status=neq.cancelled`);
     const slotById = new Map(slots.map((s) => [s.id, s]));
-    const mine = pendingRows.filter((b) => {
+    const consultSlotIds = new Set(slots.filter((s) => s.lesson_type === "consult").map((s) => Number(s.id)));
+    const mineRaw = pendingRows.filter((b) => {
       const s = slotById.get(b.slot_id);
       return s && Date.parse(s.slot_start) >= Date.parse(nowIso) - DAY_MS;
     });
+    const mine = await filterConfirmedConsultBookings(sbSelect, mineRaw, consultSlotIds);
     if (!mine.length) return sendTrainer(res, []);
 
     const mineSlotIds = [...new Set(mine.map((b) => b.slot_id))];

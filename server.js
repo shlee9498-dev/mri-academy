@@ -5849,8 +5849,10 @@ app.post("/api/apply", async (req, res) => {
       // UTM(index.html 트레이너 CTA → apply.html 진입 시 캡처 → 제출 payload). 종전에는 디스코드 embed 에만 실리고
       // 어디에도 저장되지 않아 집계가 성립하지 않았다. §22f 컬럼이 있으면 컬럼에, 없으면 memo 에 `utm: a/b/c` 로 남긴다.
       const utm = { utm_source: clip(b.utm_source, 40), utm_medium: clip(b.utm_medium, 40), utm_content: clip(b.utm_content, 60) };
+      const applyTypeText = String(b.applyType || "");
+      const isCourseApply = levelTestIntakeMod.isCourseApplyType(applyTypeText);
       const row = {
-        kind: /직강|강의/.test(String(b.applyType || "")) ? "direct_lecture" : "consult",
+        kind: isCourseApply ? "direct_lecture" : "consult",
         student_name: clip(b.name, 30),
         trainer_name: clip(b.trainer, 30) || null,
         status: "pending",
@@ -5874,6 +5876,7 @@ app.post("/api/apply", async (req, res) => {
       if (has("utm_source")) Object.assign(row, { utm_source: utm.utm_source || null, utm_medium: utm.utm_medium || null, utm_content: utm.utm_content || null });
       else if (utmVals.length) memoParts.push(`utm: ${[utm.utm_source, utm.utm_medium, utm.utm_content].map((v) => v || "-").join("/")}`);
       if (!has("game_nick")) memoParts.push(`${clip(b.platform, 10)}/${clip(b.nickname, 40)}`);
+      if (isCourseApply) memoParts.push(`신청: ${clip(applyTypeText, 40)}`);
       if (effectiveMemo) memoParts.push(effectiveMemo);
       // v2 — 입금 대기로 저장(칸이 없는 배포면 그 칸만 빠지고 memo 에 일정 한 줄)
       if (v2p) {
@@ -5915,7 +5918,8 @@ app.post("/api/apply", async (req, res) => {
     }
     const card = await wr.json().catch(() => null);
     // 웹 신청 첫 연락 — 봇 맞춤 DM(§9.57 · 스위치 ops_state 'intake_dm:on'). 기다리지 않는다(신청 응답을 늦추지 않음 · 실패는 로그 한 줄).
-    if (intakeDm && savedConsultId) {
+    // v2(입금 먼저 · awaiting_deposit)는 입금 확인 전 일정 조율 DM 을 보내지 않고, 입금 확인 뒤 level-test-intake.cjs 에서 보낸다.
+    if (intakeDm && savedConsultId && !v2p) {
       intakeDm.onApply({
         consultId: savedConsultId, handle: String(b.discord || ""), card, bpiText,
         fields: { nick: String(b.discord || "").trim().replace(/^@/, "").replace(/#\d{4}$/, ""), tier: b.tier, focus: b.focus, memo: b.memo, playtime: b.playtime },
@@ -8841,8 +8845,8 @@ const siteIntakeMod = require("./site-intake.cjs");
       const runIntake = () => siteIntake.tick().catch((e) => console.error("[site-intake] tick", e?.status || e?.message));
       run(); setInterval(run, 60_000).unref?.();
       runIntake(); setInterval(runIntake, 60_000).unref?.();
-      // 레벨 테스트 v2(§9.64) — 입금 확인된 「입금 대기」 → 「신청 완료」 + 원장 DM 한 장 · 48시간 지난 것 → 「기한 지남」
-      const ltIntake = levelTestIntakeMod.createLevelTestIntake({ sbSelect, sbPatch, sbInsert, dm: discordDM, ownerDiscordId: process.env.MRI_OWNER_ID });
+      // 레벨 테스트 v2(§9.64) — 입금 확인된 「입금 대기」 → 「신청 완료」 + 원장 DM 한 장 + 맞춤 DM(입금 확인 뒤) · 48시간 지난 것 → 「기한 지남」
+      const ltIntake = levelTestIntakeMod.createLevelTestIntake({ sbSelect, sbPatch, sbInsert, dm: discordDM, ownerDiscordId: process.env.MRI_OWNER_ID, intakeDm });
       const runLt = () => ltIntake.tick().catch((e) => console.error("[level-test] tick", e?.status || e?.message));
       setInterval(runLt, 60_000).unref?.();
       const runDm = () => intakeDm.tick().catch((e) => console.error("[intake-dm] tick", e?.status || e?.message));

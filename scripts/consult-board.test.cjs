@@ -124,7 +124,7 @@ const CONSULT_BLANK = Object.freeze({
   free_reason: null, payment_id: null, scheduled_at: null, done_at: null, duration_min: null, memo: null, source: null,
   registered_by: null, registered_at: null, created_at: null, updated_at: null, booking_id: null, application_id: null,
   outcome: null, outcome_note: null, outcome_at: null, outcome_by: null, thinking_reminded_at: null, game_nick: null, alias: null,
-  channel_msg_id: null,
+  channel_msg_id: null, intake_state: null,
 });
 
 // ── 가짜 디스코드 · 시계 ──
@@ -561,6 +561,10 @@ test("고치기 — 기록 카드: 유형은 consult_type 만(kind 그대로) ·
   assert.equal(consultRow(4).kind, "clan");
   assert.equal(consultRow(4).charge_type, "paid");
   assert.equal(consultRow(4).updated_at != null, true);
+  const unpaidSched = await call(5, `/consults/${C(4)}`, "PATCH", { scheduledAt: new Date(clock + DAY).toISOString(), durationMin: 90 });
+  assert.equal(unpaidSched.status, 409);
+  assert.equal(unpaidSched.json.error.code, "payment_required");
+  consultRow(4).paid_status = "paid";
   const s = await call(5, `/consults/${C(4)}`, "PATCH", { scheduledAt: new Date(clock + DAY).toISOString(), durationMin: 90 });
   assert.equal(s.json.consult.stage, "scheduled");
   assert.equal(s.json.consult.durationMin, 90);

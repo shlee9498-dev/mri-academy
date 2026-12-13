@@ -114,14 +114,15 @@ test("흐름 — 칸 목록 → 고르기(명부 · 상담 · 예약) → 입금
   assert.equal(h.db.students.length, 1); assert.equal(h.db.students[0].status, "prospect");
   assert.equal(h.db.consults.length, 1);
   const c = h.db.consults[0];
-  assert.equal(c.booking_id, h.db.slot_bookings[0].id, "상담은 예약과 이어짐(트레이너 완료가 이 행을 채움)");
-  assert.equal((await h.call("GET /api/go/slots", { auth: false })).body.slots.length, 0, "잡힌 칸은 목록에서 빠짐");
-  assert.equal(c.consult_type, "level_test"); assert.equal(c.handler_id, 2); assert.equal(c.paid_status, "unpaid"); assert.equal(c.status, "scheduled"); assert.equal(c.duration_min, 90);
+  assert.equal(h.db.slot_bookings.length, 0, "입금 확정 전에는 slot_bookings(booked) 를 만들지 않는다");
+  assert.equal(c.booking_id, null);
+  assert.equal(c.consult_type, "level_test"); assert.equal(c.handler_id, 2); assert.equal(c.paid_status, "unpaid"); assert.equal(c.status, "pending"); assert.equal(c.intake_state, "awaiting_deposit"); assert.equal(c.duration_min, 90);
   assert.equal((await h.call("POST /api/go/book", { body: { slotKey: key, payMethod: "transfer" } })).body.error, "already_booked");
 
   assert.equal((await h.call("POST /api/go/paid", { body: {} })).body.error, "depositor_required");
   const p = await h.call("POST /api/go/paid", { body: { depositorName: "홍길동" } });
   assert.equal(p.body.state, "claimed");
+  assert.equal(h.db.slot_bookings.length, 0, "가확정 단계에서도 승인 전 slot_bookings 를 만들지 않는다");
   assert.equal(h.db.payment_requests.length, 1);
   const q = h.db.payment_requests[0];
   assert.equal(q.status, "pending"); assert.equal(q.kind, "상담"); assert.equal(q.amount, 20000); assert.equal(q.requested_by, "go:7"); assert.equal(q.trainer_id, 2);
@@ -132,8 +133,13 @@ test("흐름 — 칸 목록 → 고르기(명부 · 상담 · 예약) → 입금
   q.status = "approved"; q.payment_id = 555;                     // 오너 승인 → §18d payments
   const s = await h.api.sweep();
   assert.equal(s.confirmed, 1);
+  assert.equal(h.db.slot_bookings.length, 1, "승인 확정 시 slot_bookings 생성");
   assert.equal(h.db.go_applications[0].lt_state, "confirmed");
-  assert.equal(h.db.consults[0].paid_status, "paid"); assert.equal(h.db.consults[0].payment_id, 555);
+  assert.equal(h.db.go_applications[0].booking_id, h.db.slot_bookings[0].id);
+  assert.equal((await h.call("GET /api/go/slots", { auth: false })).body.slots.length, 0, "확정된 칸은 목록에서 빠짐");
+  assert.equal(h.db.consults[0].booking_id, h.db.slot_bookings[0].id);
+  assert.equal(h.db.consults[0].status, "scheduled");
+  assert.equal(h.db.consults[0].paid_status, "paid"); assert.equal(h.db.consults[0].payment_id, 555); assert.equal(h.db.consults[0].intake_state, "confirmed");
   assert.match(h.dms[1].text, /확정/);
 });
 
@@ -158,7 +164,7 @@ test("취소 · 기한 · 거절 — 3시간 안 취소 막음 · 24시간 지�
   const s = await h.api.sweep();
   assert.equal(s.expired, 1);
   assert.equal(h.db.go_applications[0].lt_state, "expired");
-  assert.equal(h.db.slot_bookings[0].status, "cancelled", "예약 풀림 → 칸 목록에 다시 나옴");
+  assert.equal(h.db.slot_bookings.length, 0, "입금 전 만료는 slot_bookings 를 점유하지 않았다");
   assert.equal((await h.call("GET /api/go/slots", { auth: false })).body.slots.length, 1);
   assert.equal(h.db.consults[0].status, "cancelled");
 
@@ -193,7 +199,7 @@ test("트레이너가 칸을 닫으면 — 손님 쪽도 닫힘 · 가확정이�
   const key = (await h.call("GET /api/go/slots", { auth: false })).body.slots[0].slotKey;
   await h.call("POST /api/go/book", { body: { slotKey: key, payMethod: "transfer" } });
   await h.call("POST /api/go/paid", { body: { depositorName: "홍길동" } });
-  h.db.slot_bookings[0].status = "cancelled"; h.db.trainer_slots[0].status = "cancelled";      // cancel_slot(§23d)
+  h.db.trainer_slots[0].status = "cancelled";      // cancel_slot(§23d)
   assert.equal((await h.api.sweep()).slotGone, 1);
   assert.equal(h.db.go_applications[0].lt_state, "cancelled");
   assert.equal(h.db.payment_requests[0].status, "rejected");
