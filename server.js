@@ -37,6 +37,7 @@ const killracePoster = require("./killrace-poster.cjs");
 const killraceCareer = require("./killrace-career.cjs");
 const killraceTiers = require("./killrace-tiers.cjs");       // 공개 티어 읽기 · 정본 1:9 1~9T 티어표(§1.29)
 const killraceSheetsSync = require("./killrace-sheets-sync.cjs"); // 동주 시트 GMI티어표 · 킬내기 4탭 단방향 미러링
+const killraceV5Sheet = require("./killrace-v5-sheet.cjs");  // 동주 시트 킬내기 v5 실시간 읽기 · 봇 자동 덮어쓰기(🟡→🟢) · 9회 시연 · 관리자 시트 관리
 const killrace1212Cut = require("./killrace-1212-cut.cjs");  // 12/12 깐부전 92점 컷 시각 특정 & 비파괴 제외 (q_1797132 §1)
 const killracePlacement = require("./killrace-placement.cjs"); // 첫 참가자 자동 배치표 & 45기 100명+ 일괄 배치 (q_1797129 §2)
 const killraceSeason = require("./killrace-season.cjs");     // 동시 2파티 대처안 · 시즌 종합지표(40/40/20) · 보상 · 벌칙 방어권 (q_1797135/1797137)
@@ -7134,11 +7135,26 @@ async function gmiGuildMember(discordId) {
     } catch (_) { return false; }
   };
   let killCaptain = null;
+  let killV5Sheet = null;
+  let killTiersRef = null;
+  const v5SyncedMatches = new Set();
   const live = killraceLive.createLive({
     killrace: kr, isAdmin: gdcupAdmin,
     decorate: async (body, ev) => {
       await killShot.decorate(body, ev);
       if (killCaptain) await killCaptain.decorate(body, ev);
+    },
+    onAfterRun: async ({ ev, cfg, agg }) => {
+      if (!killV5Sheet || !killSheetsSync || !killSheetsSync.enabled || !agg || !Array.isArray(agg.teams)) return;
+      const tierMap = killTiersRef ? await killTiersRef.getTierMap().catch(() => ({})) : {};
+      await killraceV5Sheet.syncAggregatedMatchesToV5({
+        ev,
+        cfg,
+        agg,
+        v5Sheet: killV5Sheet,
+        tierMap,
+        syncedKeys: v5SyncedMatches,
+      });
     },
     notifyDiscord: krNotifyDiscord,
     opsGet: krOpsGet,
@@ -7234,7 +7250,16 @@ async function gmiGuildMember(discordId) {
     sheetsSync: killSheetsSync,
     defaultSheetsId: process.env.KILLRACE_TIERS_SHEETS_ID || killraceSheetsSync.DONGJU_SPREADSHEET_ID,
   });
+  killTiersRef = killTiers;
   killTiers.mount(app);
+
+  // 동주 시트 킬내기 v5 실시간 읽기(공개 15초 캐시) · 9회 시연 · 관리자 시트 점검/배치수정/4탭시험/v5생성(fail-closed admin-only)
+  killV5Sheet = killraceV5Sheet.createV5SheetApi({
+    sheetsSync: killSheetsSync,
+    allowedSpreadsheetId: process.env.KILLRACE_SHEETS_ID || process.env.KILLRACE_TIERS_SHEETS_ID || killraceSheetsSync.DONGJU_SPREADSHEET_ID,
+    isAdmin: krAdminOrOwner,
+  });
+  killV5Sheet.mount(app, { limiter: limit("krV5Sheet", 60, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
 
   // 첫 참가자 자동 배치표 & 45기 100명+ 일괄 배치 (GET /api/killrace/placement/table · POST /api/killrace/placement/batch)
   const fetchRankedHistoryForPlacement = process.env.PUBG_API_KEY ? async ({ platform = "steam", ign }) => {

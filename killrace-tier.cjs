@@ -26,6 +26,42 @@ const TEAM_CHICKEN_SCALE_FACTOR = 2.5;
 const DEFAULT_TEAM_SIZE = 4;
 const PROVISIONAL_MAX_GAMES = 5;
 const PROVISIONAL_LABEL = "잠정";
+const PLACEMENT_PROVISIONAL_LABEL = "배치(잠정)";
+const PLACEMENT_MIN_RANKED_GAMES = 20;
+const PLACEMENT_ARCHIVE_MAX_WEIGHT = 0.7;
+const PLACEMENT_TIER_ORDER = Object.freeze({
+  survivor: 8,
+  master: 7,
+  diamond: 6,
+  crystal: 5,
+  platinum: 4,
+  gold: 3,
+  silver: 2,
+  bronze: 1,
+  unranked: 0,
+});
+const PLACEMENT_TIER_ADR_BONUS = Object.freeze({
+  survivor: 45,
+  master: 20,
+  diamond: 10,
+  crystal: 0,
+  platinum: -10,
+  gold: -20,
+  silver: -30,
+  bronze: -40,
+  unranked: -50,
+});
+const PLACEMENT_ADR_BANDS = Object.freeze([
+  Object.freeze([490, 1]),
+  Object.freeze([395, 2]),
+  Object.freeze([355, 3]),
+  Object.freeze([305, 4]),
+  Object.freeze([225, 5]),
+  Object.freeze([180, 6]),
+  Object.freeze([140, 7]),
+  Object.freeze([100, 8]),
+  Object.freeze([0, 9]),
+]);
 const STEP_LIMIT_POLICY = "promotion_only_max_1";
 const VALID_TIER_TIME_CUT_MODES = Object.freeze(new Set(["karaoke", "hard_cut"]));
 const DEFAULT_TIER_CONFIG = Object.freeze({
@@ -747,8 +783,138 @@ function tierMetaByNumber(tierNum) {
 function tierSourceForBlendMode(blendMode) {
   if (blendMode === "blended") return "blended";
   if (blendMode === "ranked_only") return "ranked_only";
+  if (blendMode === "placement_provisional") return "placement_provisional";
   if (blendMode === "first_participation") return "first_participation";
   return "killrace";
+}
+
+function mapEffectiveAdrToTier1to9(effectiveAdr) {
+  const val = Number(effectiveAdr);
+  if (!Number.isFinite(val)) return 9;
+  for (const [minAdr, tier] of PLACEMENT_ADR_BANDS) {
+    if (val >= minAdr) return tier;
+  }
+  return 9;
+}
+
+// 이번 주(이번 시즌) 0판 대상자 배치(잠정) 산정 (q_1797158 · Part B 정본)
+// 우선순위:
+//   1) 예전 킬내기(1~8회) 기록 + 최고 시즌 20판+ 경쟁전 평딜 → 둘 다 있으면 판수 가중(최대 7:3), 한쪽만 있으면 보유 데이터로 1~9T 산출
+//   2) 둘 다 조회 불가한 기존 클랜원만 동주 기준선(baselineTier) 최후 폴백으로 1~9T 배치(잠정)
+//   3) 모두 없는 완전 신규는 null 반환 → 호출부에서 '첫참가' (임시 7T 기준 사망 -2 / 할당 17 / 목표 14) 유지
+function computePlacementProvisional({
+  archiveRef = null,
+  rankedStats = null,
+  seasonHistory = null,
+  baselineTier = null,
+  minRankedGames = PLACEMENT_MIN_RANKED_GAMES,
+} = {}) {
+  const arcTierRaw = archiveRef && typeof archiveRef === "object" ? toFiniteNum(archiveRef.tier) : null;
+  const arcGamesRaw = archiveRef && typeof archiveRef === "object" ? Math.max(0, Math.floor(toNum(archiveRef.games, 0))) : 0;
+  const hasArchive = arcTierRaw != null && arcTierRaw >= 1 && arcTierRaw <= 9 && arcGamesRaw > 0;
+  const archiveTier = hasArchive ? Math.max(1, Math.min(9, Math.round(arcTierRaw))) : null;
+  const archiveScore = archiveRef && typeof archiveRef === "object"
+    ? (toFiniteNum(archiveRef.finalScore) ?? toFiniteNum(archiveRef.combinedScore) ?? toFiniteNum(archiveRef.personalScore))
+    : null;
+
+  // 경쟁전 20판+ 최고 티어 시즌 선택 (seasonHistory 우선, 없으면 단건 rankedStats)
+  const normSingleRk = normalizeRankedStats(rankedStats);
+  const rawSeasons = Array.isArray(seasonHistory) && seasonHistory.length
+    ? seasonHistory
+    : (normSingleRk ? [normSingleRk] : []);
+  const qualifiedSeasons = [];
+  for (const s of rawSeasons) {
+    if (!s || typeof s !== "object") continue;
+    const rounds = Math.max(0, Math.floor(toNum(s.roundsPlayed ?? s.rounds ?? s.rounds_played ?? s.games, 0)));
+    const avgDmg = toFiniteNum(s.avgDamage ?? s.avgDmg ?? s.avg_damage ?? s.adr);
+    if (rounds < minRankedGames || avgDmg == null) continue;
+    const rp = toFiniteNum(s.bestRp ?? s.bestRankPoint ?? s.best_rank_point ?? s.rp ?? s.rankPoint ?? s.rank_point);
+    const tierRaw = s.tier ?? s.peakTier ?? s.tierLabel ?? null;
+    const tierKey = s.tierKey || parseRankedTierKey(tierRaw, rp) || "unranked";
+    qualifiedSeasons.push({
+      seasonId: s.seasonId || s.season_id || null,
+      tier: tierRaw ? String(tierRaw).trim() : null,
+      tierKey,
+      tierRank: PLACEMENT_TIER_ORDER[tierKey] ?? 0,
+      tierLabel: s.tierLabel || formatRankedTierLabel(tierRaw, s.subTier || s.sub_tier, tierKey),
+      bestRp: rp != null ? Math.round(rp) : null,
+      roundsPlayed: rounds,
+      avgDamage: Math.round(Math.max(0, avgDmg)),
+      avgKills: toFiniteNum(s.avgKills ?? s.avg_kills ?? s.killsPerGame),
+      rankedScore: toFiniteNum(s.rankedScore) ?? computeRankedScore(s),
+    });
+  }
+  qualifiedSeasons.sort(
+    (a, b) =>
+      b.tierRank - a.tierRank ||
+      (b.bestRp ?? -1) - (a.bestRp ?? -1) ||
+      (b.avgDamage ?? -1) - (a.avgDamage ?? -1) ||
+      b.roundsPlayed - a.roundsPlayed
+  );
+
+  const selectedSeason = qualifiedSeasons.length ? qualifiedSeasons[0] : null;
+  const hasRanked = !!selectedSeason;
+  let rankedPlacementTier = null;
+  let effectiveAdr = null;
+  let effectiveRankedStats = normSingleRk;
+  if (hasRanked) {
+    const bonus = PLACEMENT_TIER_ADR_BONUS[selectedSeason.tierKey] ?? 0;
+    effectiveAdr = Math.round((selectedSeason.avgDamage + bonus) * 10) / 10;
+    rankedPlacementTier = mapEffectiveAdrToTier1to9(effectiveAdr);
+    effectiveRankedStats = normalizeRankedStats(selectedSeason) || normSingleRk;
+  }
+
+  let tier = null;
+  let placementBasis = null;
+  let archiveWeight = 0;
+  let rankedWeight = 0;
+  let finalScore = null;
+
+  if (hasArchive && hasRanked) {
+    archiveWeight = round2((Math.min(arcGamesRaw, MIN_KILLRACE_GAMES_FULL) / MIN_KILLRACE_GAMES_FULL) * PLACEMENT_ARCHIVE_MAX_WEIGHT);
+    rankedWeight = round2(1 - archiveWeight);
+    tier = Math.max(1, Math.min(9, Math.round(archiveWeight * archiveTier + rankedWeight * rankedPlacementTier)));
+    placementBasis = "archive_and_ranked";
+    const rkSc = selectedSeason.rankedScore;
+    if (archiveScore != null && rkSc != null) finalScore = round2(archiveWeight * archiveScore + rankedWeight * rkSc);
+    else finalScore = archiveScore ?? rkSc ?? null;
+  } else if (hasArchive) {
+    archiveWeight = 1;
+    rankedWeight = 0;
+    tier = archiveTier;
+    placementBasis = "archive_only";
+    finalScore = archiveScore;
+  } else if (hasRanked) {
+    archiveWeight = 0;
+    rankedWeight = 1;
+    tier = rankedPlacementTier;
+    placementBasis = "ranked_only";
+    finalScore = selectedSeason.rankedScore;
+  } else {
+    const baseNum = toFiniteNum(baselineTier);
+    if (baseNum != null && baseNum >= 1 && baseNum <= 9) {
+      tier = Math.max(1, Math.min(9, Math.round(baseNum)));
+      placementBasis = "dongju_baseline";
+      finalScore = null;
+    } else {
+      return null;
+    }
+  }
+
+  return {
+    tier,
+    placementBasis,
+    archiveTier,
+    archiveGames: hasArchive ? arcGamesRaw : 0,
+    rankedPlacementTier,
+    effectiveAdr,
+    selectedSeason,
+    rankedStats: effectiveRankedStats,
+    rankedScore: effectiveRankedStats ? effectiveRankedStats.rankedScore : null,
+    archiveWeight,
+    rankedWeight,
+    finalScore,
+  };
 }
 
 // 10판 미만 경쟁전 시즌 전적 가중 블렌딩 + 기록 전무 시 첫참가 판정
@@ -850,23 +1016,42 @@ function computeOfficialTierTable(players, opts = {}) {
   const provisionalMaxGames = Math.max(0, Math.floor(toNum(opts.provisionalMaxGames, PROVISIONAL_MAX_GAMES)));
   const oneTierStepLimit = typeof opts.oneTierStepLimit === "boolean" ? opts.oneTierStepLimit : DEFAULT_TIER_CONFIG.oneTierStepLimit;
   const prevTierMap = opts.prevTierMap && typeof opts.prevTierMap === "object" ? opts.prevTierMap : null;
+  const enablePlacementFallback = opts.enablePlacementFallback === true;
+  const baselineTierMap = opts.baselineTierMap && typeof opts.baselineTierMap === "object" ? opts.baselineTierMap : null;
+  const minRankedGames = Math.max(1, Math.floor(toNum(opts.minRankedGames, PLACEMENT_MIN_RANKED_GAMES)));
 
-  const resolvePrevTier = (p, ign) => {
-    const direct = toFiniteNum(p && p.prevTier);
-    if (direct != null && direct >= 1 && direct <= 9) return Math.round(direct);
-    if (!prevTierMap) return null;
-    const keys = [ign, p && p.discordName, p && p.nick, ...(Array.isArray(p && p.aka) ? p.aka : [])]
+  const lookupTierMap = (map, p, ign) => {
+    if (!map) return null;
+    const baseKeys = [ign, p && p.discordName, p && p.nick, ...(Array.isArray(p && p.aka) ? p.aka : [])]
       .map((k) => String(k || "").trim().toLowerCase())
       .filter(Boolean);
-    for (const k of keys) {
-      const hit = prevTierMap instanceof Map ? prevTierMap.get(k) : prevTierMap[k];
+    const expanded = [...baseKeys];
+    for (const k of baseKeys) {
+      if (k.startsWith("gmi_")) expanded.push(k.slice(4));
+      else expanded.push(`gmi_${k}`);
+    }
+    for (const k of expanded) {
+      const hit = map instanceof Map ? map.get(k) : map[k];
       const n = toFiniteNum(hit && typeof hit === "object" ? hit.tier : hit);
       if (n != null && n >= 1 && n <= 9) return Math.round(n);
     }
     return null;
   };
 
+  const resolvePrevTier = (p, ign) => {
+    const direct = toFiniteNum(p && p.prevTier);
+    if (direct != null && direct >= 1 && direct <= 9) return Math.round(direct);
+    return lookupTierMap(prevTierMap, p, ign);
+  };
+
+  const resolveBaselineTier = (p, ign) => {
+    const direct = toFiniteNum(p && p.baselineTier);
+    if (direct != null && direct >= 1 && direct <= 9) return Math.round(direct);
+    return lookupTierMap(baselineTierMap, p, ign);
+  };
+
   const rankedPool = [];
+  const placementPool = [];
   const firstPool = [];
 
   for (let idx = 0; idx < list.length; idx++) {
@@ -880,6 +1065,37 @@ function computeOfficialTierTable(players, opts = {}) {
 
     const combined = computeCombinedKillraceScore(p);
     const rankedInput = p.rankedStats || p.ranked || p;
+
+    // 이번 주(이번 시즌) 0판 대상자 → 배치(잠정) 폴백 (enablePlacementFallback=true 시)
+    if (enablePlacementFallback && combined.games === 0) {
+      const placement = computePlacementProvisional({
+        archiveRef: p.archiveRef || p.placementRef || null,
+        rankedStats: rankedInput,
+        seasonHistory: Array.isArray(p.seasonHistory) ? p.seasonHistory : null,
+        baselineTier: resolveBaselineTier(p, ign),
+        minRankedGames,
+      });
+      if (placement) {
+        placementPool.push({
+          src: p,
+          idx,
+          ign,
+          discordName,
+          prevTier: resolvePrevTier(p, ign),
+          placement,
+        });
+        continue;
+      }
+      firstPool.push({
+        src: p,
+        idx,
+        ign,
+        discordName,
+        prevTier: resolvePrevTier(p, ign),
+      });
+      continue;
+    }
+
     const blend = computeBlendedScore({
       games: combined.games,
       personalScore: combined.combinedScore,
@@ -983,8 +1199,10 @@ function computeOfficialTierTable(players, opts = {}) {
       tierSource: item.blend.tierSource,
       rankedBlended: item.blend.rankedBlended,
       isFirstParticipation: false,
+      isPlacementProvisional: false,
       provisional,
       provisionalLabel: provisional ? PROVISIONAL_LABEL : null,
+      statusLabel: provisional ? PROVISIONAL_LABEL : "확정",
       sample: item.games >= minGames ? "ok" : "low",
       rank: rankIdx + 1,
       rawTier: stepped.rawTier,
@@ -998,6 +1216,76 @@ function computeOfficialTierTable(players, opts = {}) {
       percentile,
     };
   });
+
+  placementPool.sort(
+    (a, b) =>
+      a.placement.tier - b.placement.tier ||
+      (b.placement.finalScore ?? -1) - (a.placement.finalScore ?? -1) ||
+      a.ign.localeCompare(b.ign) ||
+      a.idx - b.idx
+  );
+  for (const item of placementPool) {
+    const pl = item.placement;
+    const meta = tierMetaByNumber(pl.tier);
+    const rankedBlended = pl.placementBasis === "archive_and_ranked" || pl.placementBasis === "ranked_only";
+    out.push({
+      ...item.src,
+      formula: FORMULA_VERSION,
+      ign: item.ign,
+      discordName: item.discordName,
+      nick: item.discordName,
+      games: 0,
+      kills: 0,
+      damage: 0,
+      avgDmg: 0,
+      damagePerGame: 0,
+      killsPerGame: 0,
+      personalScore: null,
+      teamScore: null,
+      teamDamagePerGame: null,
+      teamChickenRate: 0,
+      teamWinStreakPerGame: 0,
+      combinedScore: null,
+      personalWeight: 0,
+      teamWeight: 0,
+      ptsPerGame: pl.finalScore != null ? pl.finalScore : 0,
+      rankedStats: pl.rankedStats,
+      rankedScore: pl.rankedScore,
+      finalScore: pl.finalScore,
+      killraceWeight: pl.archiveWeight,
+      rankedWeight: pl.rankedWeight,
+      blendMode: "placement_provisional",
+      tierSource: "placement_provisional",
+      placementBasis: pl.placementBasis,
+      placementDetail: {
+        basis: pl.placementBasis,
+        archiveTier: pl.archiveTier,
+        archiveGames: pl.archiveGames,
+        rankedPlacementTier: pl.rankedPlacementTier,
+        effectiveAdr: pl.effectiveAdr,
+        selectedSeason: pl.selectedSeason,
+        archiveWeight: pl.archiveWeight,
+        rankedWeight: pl.rankedWeight,
+      },
+      rankedBlended,
+      isFirstParticipation: false,
+      isPlacementProvisional: true,
+      provisional: true,
+      provisionalLabel: PLACEMENT_PROVISIONAL_LABEL,
+      statusLabel: PLACEMENT_PROVISIONAL_LABEL,
+      sample: "low",
+      rank: null,
+      rawTier: meta.tier,
+      prevTier: item.prevTier,
+      stepCapped: false,
+      tier: meta.tier,
+      relativeTier: meta.tier,
+      tierLabel: meta.label,
+      tierShort: meta.short,
+      tierBand: meta.band,
+      percentile: null,
+    });
+  }
 
   firstPool.sort((a, b) => a.ign.localeCompare(b.ign) || a.idx - b.idx);
   for (const item of firstPool) {
@@ -1031,8 +1319,10 @@ function computeOfficialTierTable(players, opts = {}) {
       tierSource: "first_participation",
       rankedBlended: false,
       isFirstParticipation: true,
+      isPlacementProvisional: false,
       provisional: true,
       provisionalLabel: PROVISIONAL_LABEL,
+      statusLabel: FIRST_PARTICIPATION_LABEL,
       sample: "low",
       rank: null,
       rawTier: null,
@@ -1065,6 +1355,7 @@ function summarizeTierCounts(rows) {
   }));
   let firstParticipationCount = 0;
   let tieredCount = 0;
+  let placementProvisionalCount = 0;
   for (const r of Array.isArray(rows) ? rows : []) {
     if (!r || r.isFirstParticipation || r.tier == null) {
       firstParticipationCount += 1;
@@ -1074,9 +1365,12 @@ function summarizeTierCounts(rows) {
     if (idx >= 0 && idx < counts.length) {
       counts[idx].count += 1;
       tieredCount += 1;
+      if (r.isPlacementProvisional === true || r.tierSource === "placement_provisional") {
+        placementProvisionalCount += 1;
+      }
     }
   }
-  return { tierCounts: counts, tieredCount, firstParticipationCount };
+  return { tierCounts: counts, tieredCount, firstParticipationCount, placementProvisionalCount };
 }
 
 module.exports = {
@@ -1089,6 +1383,11 @@ module.exports = {
   DEFAULT_TEAM_SIZE,
   PROVISIONAL_MAX_GAMES,
   PROVISIONAL_LABEL,
+  PLACEMENT_PROVISIONAL_LABEL,
+  PLACEMENT_MIN_RANKED_GAMES,
+  PLACEMENT_ARCHIVE_MAX_WEIGHT,
+  PLACEMENT_TIER_ADR_BONUS,
+  PLACEMENT_ADR_BANDS,
   STEP_LIMIT_POLICY,
   VALID_TIER_TIME_CUT_MODES,
   DEFAULT_TIER_CONFIG,
@@ -1112,6 +1411,8 @@ module.exports = {
   tierMetaByNumber,
   computeRankedScore,
   computeBlendedScore,
+  computePlacementProvisional,
+  mapEffectiveAdrToTier1to9,
   tierSourceForBlendMode,
   tierMetaForPercentile,
   computeOfficialTierTable,
