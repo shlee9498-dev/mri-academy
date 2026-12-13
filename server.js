@@ -5006,15 +5006,17 @@ function cacheSet(k, data, ttlMs) { pubgCache.set(k, { data, exp: Date.now() + t
 // (본선 match-pull의 선수 조회가 여기 걸렸다: 레슨·전적 경로가 1시간으로 캐시해 둔 최근
 //  매치 목록을 그대로 받아, 이전 라운드 매치를 최신으로 착각했다.)
 // ttlMs 생략 시 종전대로 1시간.
-async function pubgGet(path, ttlMs) {
+async function pubgGet(path, ttlMs, opts) {
   const key = "pubg:" + path;
   const noCache = ttlMs === 0;
   if (!noCache) { const c = cacheGet(key); if (c) return c; }
   const KEY = process.env.PUBG_API_KEY;
   if (!KEY) { const e = new Error("PUBG_API_KEY 미설정"); e.status = 503; throw e; }
-  const r = await fetch(PUBG_API_BASE + path, {
+  const fetchOpts = {
     headers: { "Authorization": "Bearer " + KEY, "Accept": "application/vnd.api+json" },
-  });
+  };
+  if (opts && opts.signal) fetchOpts.signal = opts.signal;
+  const r = await fetch(PUBG_API_BASE + path, fetchOpts);
   if (r.status === 404) { const e = new Error(`PUBG 404: ${path}`); e.status = 404; throw e; }
   if (r.status === 429) { const e = new Error("PUBG rate limit"); e.status = 429; throw e; }
   if (!r.ok) { const e = new Error(`PUBG ${r.status}`); e.status = 502; throw e; }
@@ -9229,31 +9231,50 @@ require("./clan-verify.cjs").mountClanVerify(app, {
       }
     : null;
   const pubgAppRecentMatches = process.env.PUBG_API_KEY
-    ? async ({ platform, nickname, count = 10 }) => {
+    ? async ({ platform, nickname, count = 10, signal } = {}) => {
         const nowMs = Date.now();
         while (pubgAppLookupTimes.length && nowMs - pubgAppLookupTimes[0] > 60_000) pubgAppLookupTimes.shift();
         if (pubgAppLookupTimes.length >= PUBG_APP_LOOKUPS_PER_MIN) { const e = new Error("pubg_app_lookup_cap"); e.status = 429; throw e; }
         pubgAppLookupTimes.push(nowMs);
-        const player = await findPlayer(platform, nickname, 60_000);
-        const refs = (player?.relationships?.matches?.data || []).slice(0, Math.max(1, Math.min(10, Number(count) || 10)));
-        if (!refs.length) return [];
-        const out = [];
-        for (const ref of refs) {
-          if (!ref?.id) continue;
-          try {
-            const match = await pubgGet(`/shards/${platform}/matches/${encodeURIComponent(ref.id)}`, 3600_000);
-            const me = (match.included || []).find((x) => x.type === "participant" && x.attributes?.stats?.playerId === player.id);
-            if (!me) continue;
-            const st = me.attributes.stats || {};
-            out.push({
-              kills: Number(st.kills) || 0,
-              damageDealt: Number(st.damageDealt) || 0,
-              timeSurvived: Number(st.timeSurvived) || 0,
-              winPlace: Number(st.winPlace) || 50,
-            });
-          } catch { /* 개별 매치 조회 실패 시 나머지 매치로 집계 */ }
+        const ctrl = new AbortController();
+        const onOuterAbort = () => ctrl.abort();
+        if (signal) {
+          if (signal.aborted) ctrl.abort();
+          else signal.addEventListener("abort", onOuterAbort, { once: true });
         }
-        return out;
+        const abortTimer = setTimeout(() => ctrl.abort(), 6500);
+        try {
+          if (ctrl.signal.aborted) return [];
+          const player = await findPlayer(platform, nickname, 60_000);
+          if (ctrl.signal.aborted) return [];
+          const refs = (player?.relationships?.matches?.data || []).slice(0, Math.max(1, Math.min(10, Number(count) || 10)));
+          if (!refs.length) return [];
+          const out = [];
+          for (const ref of refs) {
+            if (ctrl.signal.aborted) break;
+            if (!ref?.id) continue;
+            try {
+              const match = await pubgGet(`/shards/${platform}/matches/${encodeURIComponent(ref.id)}`, 3600_000, { signal: ctrl.signal });
+              if (ctrl.signal.aborted) break;
+              const me = (match.included || []).find((x) => x.type === "participant" && x.attributes?.stats?.playerId === player.id);
+              if (!me) continue;
+              const st = me.attributes.stats || {};
+              out.push({
+                kills: Number(st.kills) || 0,
+                damageDealt: Number(st.damageDealt) || 0,
+                timeSurvived: Number(st.timeSurvived) || 0,
+                winPlace: Number(st.winPlace) || 50,
+              });
+            } catch {
+              if (ctrl.signal.aborted) break;
+              /* 개별 매치 조회 실패 시 나머지 매치로 집계 */
+            }
+          }
+          return out;
+        } finally {
+          clearTimeout(abortTimer);
+          if (signal) signal.removeEventListener("abort", onOuterAbort);
+        }
       }
     : null;
   require("./pubg-app.cjs").mountPubgApp(app, {

@@ -583,11 +583,13 @@ function mountPubgApp(app, deps = {}) {
       return buildFallback("pubg_api_unavailable");
     }
     let timer = null;
+    const ctrl = new AbortController();
     try {
       const matches = await Promise.race([
-        Promise.resolve().then(() => deps.recentMatches({ platform, nickname: nick, count: 10 })),
+        Promise.resolve().then(() => deps.recentMatches({ platform, nickname: nick, count: 10, signal: ctrl.signal })),
         new Promise((_, reject) => {
           timer = setTimeout(() => {
+            ctrl.abort();
             const err = new Error("stats_diagnosis_timeout");
             err.code = "TIMEOUT";
             reject(err);

@@ -171,12 +171,22 @@ test("GET /api/pubg-app/stats-diagnosis: 입력 검증 · 실시간 API · 타�
     off.server.close();
   }
 
-  // 2) 실시간 PUBG API 연동 성공 + 타임아웃/429/404 안전 폴백
+  // 2) 실시간 PUBG API 연동 성공 + 타임아웃(AbortController 중단 포함)/429/404 안전 폴백
+  let slowSignalAborted = false;
   const on = await startServer({
     statsDiagnosisTimeoutMs: 600,
-    recentMatches: async ({ nickname }) => {
+    recentMatches: async ({ nickname, signal }) => {
       if (nickname === "Slow_User") {
-        await new Promise((r) => setTimeout(r, 900));
+        await new Promise((r) => {
+          const t = setTimeout(r, 900);
+          if (signal) {
+            signal.addEventListener("abort", () => {
+              slowSignalAborted = true;
+              clearTimeout(t);
+              r();
+            }, { once: true });
+          }
+        });
         return [];
       }
       if (nickname === "Rate_Limit") {
@@ -207,6 +217,7 @@ test("GET /api/pubg-app/stats-diagnosis: 입력 검증 · 실시간 API · 타�
     assert.equal(to.status, 200);
     assert.equal(to.data.diagnosis.mode, "demo_fallback");
     assert.equal(to.data.diagnosis.fallbackReason, "upstream_timeout");
+    assert.equal(slowSignalAborted, true, "타임아웃 시 AbortController signal 즉시 중단");
 
     const rl = await getJson(on.base, "/api/pubg-app/stats-diagnosis?platform=steam&nickname=Rate_Limit");
     assert.equal(rl.status, 200);
@@ -245,7 +256,13 @@ test("브리핑 단어장 공유 커뮤니티: 팩 필터/초성 검색 · 커�
 
   const packShare = DATA.formatGlossaryPackShare(DATA.GLOSSARY_COMMUNITY_PACKS[0]);
   assert.ok(packShare.includes("[MRI 스쿼드 브리핑 단어장]"));
-  assert.ok(packShare.includes("https://mriacademy.gg/pubg-app#glossary"));
+  const packLinkLine = packShare.split("\n").find((l) => l.startsWith("공유 링크: "));
+  assert.ok(packLinkLine, "공유 링크 줄 존재");
+  const packUrl = new URL(packLinkLine.slice("공유 링크: ".length).trim());
+  assert.equal(packUrl.protocol, "https:");
+  assert.equal(packUrl.hostname, "mriacademy.gg");
+  assert.equal(packUrl.pathname, "/pubg-app");
+  assert.equal(packUrl.hash, "#glossary");
 
   const deck = DATA.normalizeGlossaryDeck([sanitized, sanitized]);
   assert.equal(deck.length, 1, "중복 항목 제거");
@@ -282,7 +299,13 @@ test("깐부 매칭 4중 동시 필터(서버·티어·마이크·플레이 성�
     assert.ok(res.data.items.length >= 1);
     assert.ok(res.data.items.every((k) => k.server === "kakao" && k.conceptTierLevel >= 4 && k.micMode === "optional" && k.playStyle === "macro"));
     assert.equal(res.data.voiceInviteUrl, "https://discord.gg/YfZD8d22wJ");
-    assert.ok(res.data.items[0].inviteCardCopy.includes("https://discord.gg/YfZD8d22wJ"));
+    const inviteLine = res.data.items[0].inviteCardCopy.split("\n").find((l) => l.startsWith("디코 라운지: "));
+    assert.ok(inviteLine, "디코 라운지 초대 줄 존재");
+    const inviteUrlToken = inviteLine.slice("디코 라운지: ".length).split(" · ")[0].trim();
+    const parsedInvite = new URL(inviteUrlToken);
+    assert.equal(parsedInvite.protocol, "https:");
+    assert.equal(parsedInvite.hostname, "discord.gg");
+    assert.equal(parsedInvite.pathname, "/YfZD8d22wJ");
     assert.equal(res.data.items[0].inviteCardCopy.includes("Circle_Safe7"), false, "수락 전 인게임 ID 미노출");
     DATA.assertNoForbiddenKeys(res.data);
   } finally {
