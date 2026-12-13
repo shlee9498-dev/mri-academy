@@ -25,6 +25,7 @@ lesson-feedback.html
 lesson-feedback-graph-demo.html
 graphics-guide.html
 sound-guide.html
+settings.html
 trainer-apply.html
 trainer-recruit.html
 pubg-app.html
