@@ -358,10 +358,17 @@ test("이무리 유튜브 멤버십 첫 결제 10% 할인 안내 — 30회 · 10
 test("index.html 레슨 수강권 멤버십 문구 통일 · 금액 불변 · 30회부터 구분 · 이무리 직강 비교 카드", () => {
   const INDEX = read("index.html");
   const YT_JOIN = "https://www.youtube.com/@mriacademy-w6v/join";
-  // 금액 숫자 불변 검증 (1원도 변경 금지)
-  for (const price of ["55,000원", "105,000원", "150,000원", "135,000원", "480,000원", "432,000원", "99,000원", "290,000원", "550,000원", "249,000원", "199,000원", "39,000원", "449,000원", "20,000원"]) {
+  // 금액 숫자 검증 (2026-12-13 주말 자유반 199,000 · 직강생 149,000 · 체험 39,000 · 통합반 429,000 인하 반영)
+  for (const price of ["55,000원", "105,000원", "150,000원", "135,000원", "480,000원", "432,000원", "99,000원", "290,000원", "550,000원", "199,000원", "149,000원", "39,000원", "429,000원", "20,000원"]) {
     assert.ok(INDEX.includes(price), "금액 유지: " + price);
   }
+  // 주말 자유반 · 통합반 구 가격 제거 및 신규 설명 문구(시간 계산 금지) 검증 (2026-12-13 · q_1797181)
+  assert.ok(!INDEX.includes("249,000원") && !INDEX.includes('"249000"'), "구 주말 자유반 가격(249,000) 제거");
+  assert.ok(!INDEX.includes("449,000원") && !INDEX.includes('"449000"'), "구 통합반 가격(449,000) 제거");
+  assert.ok(!INDEX.includes("직강생 199,000원"), "구 직강생가(199,000) 제거");
+  assert.ok(INDEX.includes('"price": "199000"') && INDEX.includes('"price": "429000"'), "JSON-LD 주말 자유반 199000 · 통합반 429000");
+  assert.ok(INDEX.includes("토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요"), "주말 자유반 신규 정본 설명 문구");
+  assert.ok(INDEX.includes("체험 39,000원(등록하면 차감) · 직강생 149,000원"), "주말 자유반 체험 39,000 유지 · 직강생 149,000");
   // 레슨 수강권 문구 통일 + 등급 + 링크 + 30회부터 명확 구분
   assert.ok(INDEX.includes("이무리 유튜브 멤버십 가입 시 첫 결제 135,000원"), "30회 통일 문구");
   assert.ok(INDEX.includes("이무리 유튜브 멤버십 가입 시 첫 결제 432,000원"), "100회 통일 문구");
@@ -383,6 +390,18 @@ test("index.html 레슨 수강권 멤버십 문구 통일 · 금액 불변 · 30
   assert.equal((directHtml.match(/class="cmp-fit"/g) || []).length, 2, "카드별 누구에게 맞는지 한 줄 설명 2건");
   assert.ok(directHtml.includes('href="https://discord.gg/szFa7teEJs"'), "디스코드 신청 CTA 유지");
   assert.ok(directHtml.includes('href="https://groble.im/products/saMB9R"'), "배린이반 그로블 카드 결제 CTA 유지");
+  for (const banned of ["월 40시간", "주 10시간", "시간당"]) {
+    assert.ok(!directHtml.includes(banned), "#direct 시간 계산 문구 금지: " + banned);
+  }
+
+  // terms.html 제7조 · 부칙 주말 자유반 · 통합반 정합 검증
+  const TERMS = read("terms.html");
+  for (const want of ["월 199,000원", "직강생 149,000원", "체험 39,000원", "통합반(429,000원", "290,000 : 199,000", "소급 적용하지 않고"]) {
+    assert.ok(TERMS.includes(want), "terms.html 주말 자유반·통합반 문구: " + want);
+  }
+  for (const banned of ["249,000", "449,000", "월 40시간", "주 10시간", "시간당"]) {
+    assert.ok(!TERMS.includes(banned), "terms.html 구 가격·시간 계산 문구 금지: " + banned);
+  }
 });
 
 test("payment-fail — 새 빈 신청서로 보내지 않는다(중복 방지) · 뒤로 가기 우선 · 이어서 진행 안내", () => {

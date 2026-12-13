@@ -51,13 +51,18 @@ test("챗봇 가격 — 정본(config/payments.js)에서 만든다 · 옛 금액
     "그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회",
     "레벨 테스트: 20,000원 · 60~90분",
     "원장 직강 8회: 290,000원(1회 3시간 × 8번 = 총 24시간)", "세트 상품은 없습니다",
+    "주말 자유반 월 199,000원(직강생 149,000원 · 체험 39,000원, 등록하면 차감)",
+    "토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요",
+    "통합반(지정 8회 + 주말 자유반 4주) 429,000원",
     "99판 420,000원(33판 × 3)", "VIP 룸(https://mriacademy.gg/#vip)", "최소 레슨 10회 수강권 45,000원"]) assert.ok(t.includes(want), want);
   assert.equal(t.includes("6개월"), false, "유효기간 null 시 6개월 미노출");
   assert.ok(priceBook.chatbotPriceFacts(PRICES, 6).includes("구매일부터 6개월"), "유효기간 값 주입 시 구매일부터 N개월 표시");
   // 원장 1:1 · VIP DAY PASS 는 가격 미확정 · 판매 0건(2026-10-02 사이트 개편 · VIP 룸 #481) — 금액을 싣지 않는다
   // 직강 단계 가격 · 세트 가격은 2026-10-19 폐지(docs/direct-price-unify.md §4) — 숫자가 남으면 안 된다
+  // 주말 자유반 구 가격(249,000 · 통합반 449,000) 및 시간 계산 문구(40시간 · 10시간 · 시간당) 금지 (2026-12-13)
   for (const gone of [/(?<![0-9,])50,000원/, /(?<![0-9,])70,000원/, /(?<![0-9,])150,000원/, /첫 체험/,
-                      /250,000/, /270,000/, /280,000/, /340,000/, /405,000/, /초급 세트|중급 세트|심화 세트/]) assert.equal(gone.test(t), false, String(gone));
+                      /250,000/, /270,000/, /280,000/, /340,000/, /405,000/, /초급 세트|중급 세트|심화 세트/,
+                      /249,000/, /449,000/, /40시간/, /10시간/, /시간당/]) assert.equal(gone.test(t), false, String(gone));
   // server.js 안내문 본문에도 손으로 적은 옛 금액이 없어야 한다(가격 줄은 {{PRICE_FACTS}} 자리로만 들어간다)
   const src = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   const tpl = src.slice(src.indexOf("const SYSTEM_TEMPLATE"), src.indexOf("const priceBook = require"));

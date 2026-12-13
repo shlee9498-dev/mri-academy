@@ -105,6 +105,19 @@ export const PRODUCT_LABELS = {
 };
 
 /**
+ * 주말 자유반 · 통합반 정본 가격 및 설명 문구 (2026-12-13 오너 OK 「낮춰서 많이」 · q_1797181).
+ * 새 신청분부터 적용하며, 기존 결제 건에는 소급하지 않는다.
+ * 시간 계산 문구(월 40시간 · 시간당 ○○원 · 주 10시간 등)는 넣지 않는다.
+ */
+export const WEEKEND_BUNDLE_PRICES = Object.freeze({
+  weekend: 199000,       // 주말 자유반 월 199,000원 (2026-12-13 인하 · 종전 249,000원)
+  weekendDirect: 149000, // 주말 자유반 직강생가 월 149,000원 (2026-12-13 인하 · 종전 199,000원)
+  weekendTrial: 39000,   // 주말 자유반 체험 39,000원 (유지 · 등록하면 차감)
+  combo: 429000,         // 통합반(지정 8회 + 주말 자유반 4주) 429,000원 (2026-12-13 인하 · 종전 449,000원)
+});
+export const WEEKEND_FREE_DESC = "토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요";
+
+/**
  * 통장 입금 금액 → 상품 추정표 (2026-12-02 · 계약 §9.45.7 · `bank-match.cjs` 전용 · 읽기만).
  *
  * 토스뱅크 입금 알림에 금액만 있을 때 「이 금액이면 무슨 상품인가」를 알아보는 표다. **금액이 정확히 같을 때만** 쓴다.
@@ -115,7 +128,7 @@ export const PRODUCT_LABELS = {
  *   · 이무리 직강 — 현행은 8회 290,000 단일가(2026-10-19 오너 결정 · 종전 심화 8회 가격) · 16회 550,000(사이트 11/27).
  *     종전 초급 250,000 · 중급 270,000 과 옛 세트(입문 280,000 · 도약 340,000 · 마스터 405,000 · §18d 가 분해하는 금액과 같다)는
  *     판매 종료지만 **옛 계약 · 합의 건이 그 금액으로 들어올 수 있어** 「옛 가격」 후보로만 알아본다(단정하지 않는다).
- *   · 통합반 · 주말 자유반 · 배린이반(사이트 가격 11/27 · §9.86 · §9.87)은 금액만 알아본다.
+ *   · 통합반(429,000) · 주말 자유반(199,000 / 직강생 149,000 / 체험 39,000 · 2026-12-13 인하 · §9.86.7) · 배린이반(99,000 · §9.87)은 금액만 알아본다.
  *   kind 가 「강의」 · 「기타」인 상품은 승인해도 §18d 가 본표에 넣지 않는다(수동 편입 — 지금 /결제신청 과 같다). 「세트」는 §18d 가 분해해 넣는다.
  * ⚠️ 같은 금액이 두 상품에 걸리면 bank-match 는 **둘 다 후보로 적고 버튼을 달지 않는다**(틀린 상품으로 단정 금지 · 오너 정정 12/2).
  *    옛 가격 · 직강 · 세트 금액은 합의된 예외(예: 레슨 금액을 직강 회차로 전환)가 있을 수 있으니 DM 은 언제나 「후보」로 적고 「직접 처리」 길을 남긴다.
@@ -139,10 +152,10 @@ export const DEPOSIT_PRODUCTS = Object.freeze([
   Object.freeze({ key: "setBasic", label: "옛 세트 입문(직강 초급 8회 + 10P)",  amount: 280000, kind: "세트", games: 10, legacyUntil: "2026-10-18" }),
   Object.freeze({ key: "setMid",   label: "옛 세트 도약(직강 중급 8회 + 21P)",  amount: 340000, kind: "세트", games: 21, legacyUntil: "2026-10-18" }),
   Object.freeze({ key: "setAdv",   label: "옛 세트 마스터(직강 심화 8회 + 33P)", amount: 405000, kind: "세트", games: 33, legacyUntil: "2026-10-18" }),
-  Object.freeze({ key: "combo",    label: "통합반(직강 8회 + 주말 자유반 4주)", amount: 449000, kind: "강의", games: 0 }),
-  Object.freeze({ key: "weekend",  label: "주말 자유반 1달", amount: 249000, kind: "기타", games: 0 }),
-  Object.freeze({ key: "weekendDirect", label: "주말 자유반 1달(직강생)", amount: 199000, kind: "기타", games: 0 }),
-  Object.freeze({ key: "weekendTrial", label: "주말 자유반 체험", amount: 39000, kind: "기타", games: 0 }),
+  Object.freeze({ key: "combo",    label: "통합반(직강 8회 + 주말 자유반 4주)", amount: WEEKEND_BUNDLE_PRICES.combo, kind: "강의", games: 0 }),
+  Object.freeze({ key: "weekend",  label: "주말 자유반 1달", amount: WEEKEND_BUNDLE_PRICES.weekend, kind: "기타", games: 0 }),
+  Object.freeze({ key: "weekendDirect", label: "주말 자유반 1달(직강생)", amount: WEEKEND_BUNDLE_PRICES.weekendDirect, kind: "기타", games: 0 }),
+  Object.freeze({ key: "weekendTrial", label: "주말 자유반 체험", amount: WEEKEND_BUNDLE_PRICES.weekendTrial, kind: "기타", games: 0 }),
   Object.freeze({ key: "beginnerClub", label: "배린이반 1달", amount: 99000, kind: "기타", games: 0 }),
 ]);
 

@@ -63,3 +63,25 @@ test("지운 키(consultLesson · consultCourse · oneOnOneTrial · oneOnOne · 
   walk(ROOT);
   assert.deepEqual(hits, []);
 });
+
+test("주말 자유반 · 통합반 정본 가격 및 DEPOSIT_PRODUCTS 금액 충돌 0건 (2026-12-13 · q_1797181)", async () => {
+  const m = await loadConfig();
+  assert.deepEqual(m.WEEKEND_BUNDLE_PRICES, {
+    weekend: 199000,
+    weekendDirect: 149000,
+    weekendTrial: 39000,
+    combo: 429000,
+  });
+  assert.equal(m.WEEKEND_FREE_DESC, "토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요");
+  for (const banned of ["40시간", "10시간", "시간당"]) {
+    assert.equal(m.WEEKEND_FREE_DESC.includes(banned), false, banned);
+  }
+  const byKey = Object.fromEntries(m.DEPOSIT_PRODUCTS.map((p) => [p.key, p]));
+  assert.equal(byKey.weekend.amount, 199000);
+  assert.equal(byKey.weekendDirect.amount, 149000);
+  assert.equal(byKey.weekendTrial.amount, 39000);
+  assert.equal(byKey.combo.amount, 429000);
+  // 통장 입금 추정표 금액 유일성 검증 (199,000 등 중복 시 bank-match 오매칭/버튼 숨김 방지)
+  const amounts = m.DEPOSIT_PRODUCTS.map((p) => p.amount);
+  assert.equal(new Set(amounts).size, amounts.length, "DEPOSIT_PRODUCTS 금액 중복 없음");
+});
