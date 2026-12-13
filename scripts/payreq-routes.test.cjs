@@ -43,8 +43,9 @@ const deps = {
 const app = express();
 app.use(express.json());
 const portal = require("../student-portal.cjs")(app, deps);
-let base, server;
-test.before(async () => { server = app.listen(0); await new Promise((r) => server.once("listening", r)); base = `http://127.0.0.1:${server.address().port}/api/student-portal`; });
+app.get("/api/payments/weekend-links", require("../payreq-intake.cjs").createWeekendLinksHandler());
+let base, originBase, server;
+test.before(async () => { server = app.listen(0); await new Promise((r) => server.once("listening", r)); originBase = `http://127.0.0.1:${server.address().port}`; base = `${originBase}/api/student-portal`; });
 test.after(() => server.close());
 // pid = 명부 연결(가짜 students 의 discord_id) — 세션마다 지금 연결과 같은지 본다(2026-10-01)
 const sid = portal.issueSession({ provider: "discord", pid: "stu-d", sub: 7, scope: "student" }, 3600);
@@ -208,4 +209,35 @@ test("GET /payment-requests — 수량 · 방법 · 현금영수증 뒤 4자리 
   assert.equal(/memo|student_name|select=\*/.test(st.lastListQ), false);
   const body = JSON.stringify(r.json);
   for (const leak of ["01000001111", "G0001", "memo", "student_name", "amount"]) assert.equal(body.includes(leak), false, leak);
+});
+
+test("GET /api/payments/weekend-links — 주말 자유반 · 통합반 4종 그로블 링크 슬롯(https:// 만 반환)", async () => {
+  const keys = ["GROBLE_LINK_WEEKEND", "GROBLE_LINK_WEEKEND_DIRECT", "GROBLE_LINK_WEEKEND_TRIAL", "GROBLE_LINK_COMBO"];
+  const prev = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  try {
+    for (const k of keys) delete process.env[k];
+    let r = await fetch(originBase + "/api/payments/weekend-links");
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), { ok: true, links: {} });
+
+    process.env.GROBLE_LINK_WEEKEND = "https://groble.im/products/wk-main";
+    process.env.GROBLE_LINK_WEEKEND_DIRECT = "https://groble.im/products/wk-direct";
+    process.env.GROBLE_LINK_WEEKEND_TRIAL = "http://not-https.test/bad";
+    process.env.GROBLE_LINK_COMBO = "https://groble.im/products/wk-combo";
+    r = await fetch(originBase + "/api/payments/weekend-links");
+    assert.equal(r.status, 200);
+    assert.deepEqual(await r.json(), {
+      ok: true,
+      links: {
+        weekend: "https://groble.im/products/wk-main",
+        weekendDirect: "https://groble.im/products/wk-direct",
+        combo: "https://groble.im/products/wk-combo",
+      },
+    });
+  } finally {
+    for (const k of keys) {
+      if (prev[k] === undefined) delete process.env[k];
+      else process.env[k] = prev[k];
+    }
+  }
 });

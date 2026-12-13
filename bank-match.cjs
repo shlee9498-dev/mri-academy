@@ -29,6 +29,12 @@ const MAX_BUTTONS = 4;               // 한 줄 5개 한도 − 「다른 상품
 const NAME_MAX = 20;
 const KIND_LABEL = Object.freeze({ payment_request: "결제 신청", intake: "레벨 테스트 신청", consult: "상담 신청" });
 const AUTO_AMOUNT = 20000;   // 자동 입금 완료는 이 금액(레벨 테스트비)만 — 오너 규칙 2026-11-14
+// 사이트 트레이너 페이지 유입 utm_content → 활성 트레이너 표시명(public-metrics.cjs TRAINER_KEYS 와 같은 축 · Item #261)
+const TRAINER_UTM_NAME = Object.freeze({ hyuntae: "현태", jungu: "준구" });
+function trainerNameFromUtm(utmContent) {
+  const slug = String(utmContent || "").trim().toLowerCase();
+  return TRAINER_UTM_NAME[slug] || null;
+}
 
 // 자동 입금 완료 대상인가 — 짝 하나 · 상담 신청 · 번호 + 이름 일치(점수 3) · 금액 20,000원
 function autoConfirmable(alert, d) {
@@ -393,11 +399,44 @@ function createBankMatch(deps) {
     return infer(alert, d, ctx);
   }
 
-  // 판수가 들어갈 트레이너 — 수강생 담당(살아 있는 staff) · 없으면 원장(§9.40 과 같은 규칙)
-  async function trainerFor(student) {
-    if (student && student.trainer_id) {
-      const t = (await safe(sbSelect("staff", `select=id,name,active&id=eq.${Number(student.trainer_id)}&limit=1`), "staff(trainer)"))[0];
-      if (t && t.active !== false) return { id: Number(t.id), name: t.name };
+  // 판수가 들어갈 트레이너 — ① 수강생 담당(살아 있는 staff) ② 판수 상품이고 담당 미지정이면 최근 14일 상담(trainer_id · utm_content) ·
+  //   레벨 테스트 신청(preferred_trainer_id)의 활성 트레이너 ③ 없으면 원장(직강은 늘 ③ · Item #261 재발 방지)
+  async function activeStaffById(id) {
+    if (!Number(id)) return null;
+    const t = (await safe(sbSelect("staff", `select=id,name,active&id=eq.${Number(id)}&limit=1`), "staff(trainer)"))[0];
+    return t && t.active !== false ? { id: Number(t.id), name: t.name } : null;
+  }
+  async function trainerFromApplication(student, alert) {
+    const names = [...new Set([...nameVariants(alert && alert.counterparty), ...nameVariants(student && student.name)])].slice(0, 3);
+    if (!names.length) return null;
+    const since = new Date(alertAt(alert || {}, now()) - WIDE_MS).toISOString();
+    for (const n of names) {
+      const rows = await safe(sbSelect("consults", `select=id,trainer_id,utm_content,created_at&student_name=eq.${enc(n)}&created_at=gte.${since}&order=created_at.desc&limit=3`), "consults(trainer)");
+      for (const r of rows) {
+        const direct = await activeStaffById(r.trainer_id);
+        if (direct) return direct;
+        const uname = trainerNameFromUtm(r.utm_content);
+        if (uname) {
+          const hit = (await safe(sbSelect("staff", `select=id,name,active&role=eq.trainer&active=eq.true&name=eq.${enc(uname)}&limit=1`), "staff(utm)"))[0];
+          if (hit && hit.active !== false) return { id: Number(hit.id), name: hit.name };
+        }
+      }
+    }
+    for (const n of names) {
+      const rows = await safe(sbSelect("intake_applications", `select=id,preferred_trainer_id,created_at&real_name=eq.${enc(n)}&created_at=gte.${since}&order=created_at.desc&limit=3`), "intake(trainer)");
+      for (const r of rows) {
+        const pref = await activeStaffById(r.preferred_trainer_id);
+        if (pref) return pref;
+      }
+    }
+    return null;
+  }
+  async function trainerFor(student, { product = null, alert = null } = {}) {
+    const assigned = await activeStaffById(student && student.trainer_id);
+    if (assigned) return assigned;
+    if (product && product.kind === "판수") {
+      const hinted = await trainerFromApplication(student, alert);
+      if (hinted) return hinted;
     }
     const o = (await safe(sbSelect("staff", `select=id,name&role=eq.owner&active=eq.true&order=id.asc&limit=1`), "staff(owner)"))[0];
     return o ? { id: Number(o.id), name: o.name } : { id: null, name: "원장" };
@@ -456,7 +495,7 @@ function createBankMatch(deps) {
     const dupRows = await safe(sbSelect("payment_requests", `select=id,status,amount,created_at&student_id=eq.${student.id}&status=in.(pending,approved)&amount=eq.${Number(alert.amount)}&order=id.desc&limit=5`), "payment_requests(dup)");
     const dup = dupRows.find((r) => r.status === "pending" || now() - Date.parse(r.created_at) <= WIDE_MS);
     if (dup) return { ok: false, code: "duplicate", why: `같은 금액 결제 신청 #${dup.id}(${dup.status === "pending" ? "대기" : "14일 안 승인"})이 이미 있어요`, requestId: dup.id };
-    const tr = await trainerFor(student);
+    const tr = await trainerFor(student, { product, alert });
     let req;
     try {
       req = await sbInsert("payment_requests", {
@@ -577,4 +616,4 @@ function createBankMatch(deps) {
 }
 
 module.exports = { codeScore, consultCode, depositorName, WINDOW_MS, WIDE_MS, RECENT_MS, LOW_REMAIN, KIND_LABEL, AUTO_AMOUNT, autoConfirmable, nameParts, nameScore, nameVariants,
-  productsFor, productFor, prodLabel, isLegacyExpired, decide, infer, inferLines, buttonsFor, appliedLine, dmText, kstDate, createBankMatch };
+  TRAINER_UTM_NAME, trainerNameFromUtm, productsFor, productFor, prodLabel, isLegacyExpired, decide, infer, inferLines, buttonsFor, appliedLine, dmText, kstDate, createBankMatch };

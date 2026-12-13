@@ -228,7 +228,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
   <div class="top">
     <div class="kick">Level Test</div>
     <h1>레벨 테스트 신청</h1>
-    <p class="sub">문항은 모두 고르기 위주라 1분이면 끝나요. 레벨 테스트(20,000원 단품) 또는 레슨 수강권 중 골라 신청해요</p>
+    <p class="sub">문항은 모두 고르기 위주라 1분이면 끝나요. 레벨 테스트(20,000원 단품) · 레슨 수강권 · 주말 자유반 · 통합반 중 골라 신청해요</p>
   </div>
 
   <!-- 유비서 AI 초진 차트 자동 첨부 배지 (?diag=YUBI_xxx 진입 시에만 표시 · 일반 진입 시 숨김) -->
@@ -292,10 +292,15 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
           <label><input type="radio" name="applyType" value="레슨 20회 수강권">레슨 20회 수강권 (105,000원)</label>
           <label><input type="radio" name="applyType" value="레슨 30회 수강권">레슨 30회 수강권 (150,000원)</label>
           <label><input type="radio" name="applyType" value="레슨 100회 수강권">레슨 100회 수강권 (480,000원)</label>
+          <label><input type="radio" name="applyType" value="주말 자유반">주말 자유반 (월 · 199,000원)</label>
+          <label><input type="radio" name="applyType" value="주말 자유반 직강생가">주말 자유반 직강생가 (월 · 149,000원)</label>
+          <label><input type="radio" name="applyType" value="주말 자유반 체험">주말 자유반 체험 (1일 · 39,000원)</label>
+          <label><input type="radio" name="applyType" value="통합반">통합반 (지정 8회 + 주말 자유반 4주 · 429,000원)</label>
         </div>
         <div class="hint">트레이너 레슨 수강권은 양도·현금화가 불가한 온라인 1:1·그룹 교육 수강권이며, 정해진 상품 버튼으로만 구매할 수 있어요(임의 금액 입력 불가). 쓰는 규칙: 그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회. 레벨 테스트 없이 수강권을 고르면 1회차 첫날 수업에서 진단과 코칭을 함께 진행해요</div>
         <div class="hint"><b>30회 수강권부터 멤버십 첫 결제 할인</b> · 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30회 135,000원 · 100회 432,000원 (10회 · 20회 할인 없음) · <a href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a></div>
         <div class="hint" data-legacy-repurchase-until="2027-01-01T00:00:00+09:00">기존 수강생(11월 30일 이전 레슨 결제)은 12월 31일까지 <a href="https://app.mriacademy.gg/" target="_blank" rel="noopener">수강생 앱</a>에서 기존 가격(레슨 10회 45,000원 · 21회 90,000원 · 33회 140,000원)으로 1회 재결제할 수 있어요</div>
+        <div class="hint"><b>주말 자유반 · 통합반</b> · 토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요 · 직강생가(149,000원)는 이무리 직강 수강생 전용가 · 확인 후 적용 · 체험(39,000원)은 정규 등록 시 39,000원 차감돼요</div>
       </div>
     </div>
 
@@ -470,7 +475,8 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <div id="agreement" style="margin-top:10px"></div>
     <button class="submit" id="payBtn" type="button" disabled style="margin-top:14px">결제하기</button>
     <div class="msg" id="payMsg"></div>
-    <p class="pay-terms">레슨 수강권은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이에요(그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회). <span data-voucher-validity="수강권 유효기간은 구매일부터 {N}개월이에요. " hidden></span>레벨 테스트(단품)는 예약한 날 진행해요. 미사용 분은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불하며, 자세한 기준은 <a href="terms.html">이용약관 제6조의2 · 제7조(환불 규정)</a>를 따라요</p>
+    <p class="pay-terms">레슨 수강권은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이에요(그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회). <span data-voucher-validity="수강권 유효기간은 구매일부터 {N}개월이에요. " hidden></span>레벨 테스트(단품)는 예약한 날 진행해요. 미사용 분은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불하며, 주말 자유반은 시작 후 남은 주말 수 비례 환불 · 통합반은 정가 비(290,000 : 199,000)로 나눠 각각 비례 환불해요. 자세한 기준은 <a href="terms.html">이용약관 제6조의2 · 제7조(환불 규정)</a>를 따라요</p>
+    <a class="pay-switch" id="groblePayLink" href="#" target="_blank" rel="noopener" hidden style="text-align:center;text-decoration:none">그로블 카드로 결제하기</a>
     <button class="pay-switch" id="toDeposit" type="button" hidden>계좌이체(무통장 입금)로 신청하기</button>
   </div>
 
@@ -809,6 +815,11 @@ function consultFee(applyType){
   // member = 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 첫 결제 10% 할인가(index.html 가격표 · 1회) — 카드 결제창은 정가, 할인은 멤버십 화면 확인 뒤 적용
   if (applyType === "레슨 30회 수강권" || applyType === "레슨 바로 시작 (30P)")  return { amount: 150000, name: "레슨 30회 수강권 (첫날 진단 포함)", member: 135000 };
   if (applyType === "레슨 100회 수강권" || applyType === "레슨 바로 시작 (100P)") return { amount: 480000, name: "레슨 100회 수강권 (첫날 진단 포함)", member: 432000 };
+  // 2026-12-13 주말 자유반 · 통합반 4종 카드결제 상품 (Item #266 후속 · 오너 승인)
+  if (applyType === "주말 자유반" || applyType === "weekend")                return { amount: 199000, name: "주말 자유반 (월)", grobleKey: "weekend", note: "토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요" };
+  if (applyType === "주말 자유반 직강생가" || applyType === "weekendDirect") return { amount: 149000, name: "주말 자유반 직강생가 (월)", grobleKey: "weekendDirect", note: "이무리 직강 수강생 전용가 · 확인 후 적용 · 토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요" };
+  if (applyType === "주말 자유반 체험" || applyType === "weekendTrial")      return { amount: 39000,  name: "주말 자유반 체험 (1일)", grobleKey: "weekendTrial", note: "정규 등록 시 39,000원 차감 · 토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요" };
+  if (applyType === "통합반" || applyType === "combo")                       return { amount: 429000, name: "통합반 (지정 8회 + 주말 자유반 4주)", grobleKey: "combo", note: "원장 지정 8회 + 주말 자유반 4주 통합 과정 · 토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요" };
   return { amount: 20000, name: "1:1 정밀 레벨 테스트 (단품)" };
 }
 document.querySelectorAll('input[name="applyType"]').forEach((el) => {
@@ -829,25 +840,59 @@ function setMemberNote(id, f){
   if (!el) return;
   const t = memberNoteText(f);
   el.textContent = "";
-  if (!t) { el.hidden = true; return; }
-  el.appendChild(document.createTextNode(t + " · "));
-  const a = document.createElement("a");
-  a.href = YT_MEMBERSHIP_URL;
-  a.target = "_blank";
-  a.rel = "noopener";
-  a.textContent = "이무리 유튜브 멤버십 가입";
-  el.appendChild(a);
-  el.hidden = false;
+  if (t) {
+    el.appendChild(document.createTextNode(t + " · "));
+    const a = document.createElement("a");
+    a.href = YT_MEMBERSHIP_URL;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.textContent = "이무리 유튜브 멤버십 가입";
+    el.appendChild(a);
+    el.hidden = false;
+    return;
+  }
+  if (f && f.note) {
+    el.textContent = f.note;
+    el.hidden = false;
+    return;
+  }
+  el.hidden = true;
+}
+
+// 주말 자유반 · 통합반 그로블 카드 결제 링크 슬롯 조회(env 설정 시에만 노출 · https:// 만 허용)
+let weekendGrobleLinksPromise = null;
+function loadWeekendGrobleLinks(){
+  if (!weekendGrobleLinksPromise) {
+    weekendGrobleLinksPromise = fetch(`${API_BASE}/api/payments/weekend-links`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => (d && d.ok && d.links && typeof d.links === "object" ? d.links : {}))
+      .catch(() => ({}));
+  }
+  return weekendGrobleLinksPromise;
+}
+function syncGroblePayLink(grobleKey){
+  const el = document.getElementById("groblePayLink");
+  if (!el) return;
+  el.hidden = true;
+  el.removeAttribute("href");
+  if (!grobleKey) return;
+  loadWeekendGrobleLinks().then((links) => {
+    const safe = AI.safeHttps(links && links[grobleKey]);
+    if (!safe || !currentFee || currentFee.grobleKey !== grobleKey) return;
+    el.href = safe;
+    el.hidden = false;
+  });
 }
 
 async function startPayment(applyType, customerName, phone, consultNo){
   // 상담비는 할인 대상 아님(원가 유지). 할인은 '수강료 할인 자격'이며,
   // 추후 수강료 결제(PAYMENT_LIVE) 붙을 때 applyDiscount()로 수강료에 적용.
   const fee = consultFee(applyType);
-  currentFee = { name: fee.name, amount: fee.amount, applyType, consultNo: /^\d+$/.test(String(consultNo ?? "")) ? String(consultNo) : "" };
+  currentFee = { name: fee.name, amount: fee.amount, applyType, grobleKey: fee.grobleKey || "", consultNo: /^\d+$/.test(String(consultNo ?? "")) ? String(consultNo) : "" };
   document.getElementById("payName").textContent = fee.name;
   document.getElementById("payAmount").textContent = fee.amount.toLocaleString() + "원";
   setMemberNote("payMemberNote", fee);
+  syncGroblePayLink(fee.grobleKey);
   document.getElementById("testGuard").hidden = !isTestMode;
   const payStep = document.getElementById("payStep");
   payStep.style.display = "block";
@@ -982,7 +1027,7 @@ document.getElementById("toDeposit").addEventListener("click", () => {
 });
 // 결제창 맨 위 「계좌이체로 바로 접수」 — 신청은 이미 접수돼 있어 다시 보내지 않고 입금 안내로 바뀐다
 document.getElementById("toDepositTop").addEventListener("click", () => {
-  if (!depositReady) { location.href = "apply.html"; return; }   // 결제 직행(?pay=) 화면 — 신청서부터
+  if (!depositReady) { form.hidden = false; document.getElementById("payStep").style.display = "none"; form.scrollIntoView({ behavior:"smooth", block:"start" }); return; }   // 결제 직행(?pay=) 화면 — 신청서부터
   showPayStep("depositStep"); depositChosen();
   if (window.umami) umami.track("apply_pay_switch", { to: "deposit", from: "test_guard" });
 });
@@ -1010,19 +1055,35 @@ document.getElementById("copyAcct").addEventListener("click", (e) => copyText(e.
 document.getElementById("copyWho").addEventListener("click", (e) => copyText(e.currentTarget.dataset.copy, e.currentTarget));
 document.getElementById("copyOwner").addEventListener("click", (e) => copyText(e.currentTarget.dataset.copy, e.currentTarget));
 
-// ── 결제 직행 모드 (?pay=1 | 10 | 20 | 30 | 100 | 10p | 20p | 30p | 100p) ──
-// 신청서 제출 없이 결제창 바로 노출 — PG 심사 확인용. 상품은 신청서 5가지와 같은 이름 · 금액(consultFee)
+// ── 결제 직행 모드 (?pay=1 | 10 | 20 | 30 | 100 | 10p | 20p | 30p | 100p | weekend | weekendDirect | weekendTrial | combo) ──
+// 신청서 제출 없이 결제창 바로 노출 — PG 심사 확인 및 주말 자유반 · 통합반 카드결제 바로가기용. 상품은 신청서 9가지와 같은 이름 · 금액(consultFee)
 (function(){
-  const p = String(new URLSearchParams(location.search).get("pay") || "").toLowerCase();
-  if (!p) return;
+  const qs = new URLSearchParams(location.search);
+  const p = String(qs.get("pay") || "").toLowerCase();
   const PAY_PICK = {
     "10": "레슨 10회 수강권", "10p": "레슨 10회 수강권",
     "20": "레슨 20회 수강권", "20p": "레슨 20회 수강권",
     "30": "레슨 30회 수강권", "30p": "레슨 30회 수강권",
     "100": "레슨 100회 수강권", "100p": "레슨 100회 수강권",
+    "weekend": "주말 자유반",
+    "weekenddirect": "주말 자유반 직강생가", "weekend_direct": "주말 자유반 직강생가", "weekend-direct": "주말 자유반 직강생가",
+    "weekendtrial": "주말 자유반 체험", "weekend_trial": "주말 자유반 체험", "weekend-trial": "주말 자유반 체험",
+    "combo": "통합반",
   };
-  startPayment(PAY_PICK[p] || "레벨 테스트", "", "");
-  showPayStep("payStep");
+  if (p) {
+    const chosen = PAY_PICK[p] || "레벨 테스트";
+    const radio = document.querySelector(`input[name="applyType"][value="${chosen}"]`);
+    if (radio) { radio.checked = true; radio.dispatchEvent(new Event("change", { bubbles: true })); }
+    form.hidden = true;
+    startPayment(chosen, "", "");
+    showPayStep("payStep");
+    return;
+  }
+  const t = String(qs.get("track") || qs.get("product") || "").toLowerCase();
+  if (t && PAY_PICK[t]) {
+    const radio = document.querySelector(`input[name="applyType"][value="${PAY_PICK[t]}"]`);
+    if (radio) { radio.checked = true; radio.dispatchEvent(new Event("change", { bubbles: true })); }
+  }
 })();
 
 // 수강권 유효기간(개월) — 무리 결정 대기(null = 표시 보류). 확정 시 숫자 1곳만 채우면 「구매일부터 N개월」 자동 노출

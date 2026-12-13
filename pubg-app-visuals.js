@@ -1008,6 +1008,317 @@ function officialCareerSummary(state) {
     + "명 · 배치 중 " + state.placementCount + "명) · 킬·딜 기준 1~9 상대 티어";
 }
 
+// ── 7) Item #61 Phase 8: 4대 경쟁전 맵 1분 전술 보드 기하학 SVG + 주간 성장 PNG 공유 카드 ──
+const TBOARD_W = 360;
+const TBOARD_H = 220;
+const TBOARD_MAP_PALETTES = Object.freeze({
+  erangel: Object.freeze({ label: "에란겔", bg: "#F4F7F2", tint: "#E4EFE0", contour: "#94A3B8" }),
+  miramar: Object.freeze({ label: "미라마", bg: "#FAF6EE", tint: "#F1E6D2", contour: "#B45309" }),
+  taego: Object.freeze({ label: "태이고", bg: "#F4F7F5", tint: "#E2EDE8", contour: "#64748B" }),
+  rondo: Object.freeze({ label: "론도", bg: "#F4F6FA", tint: "#E5EAF5", contour: "#475569" }),
+});
+
+function renderTacticalBoardSvg(scenario, opts) {
+  const sc = scenario && typeof scenario === "object" ? scenario : null;
+  const b = sc && sc.board && typeof sc.board === "object" ? sc.board : null;
+  const o = opts && typeof opts === "object" ? opts : {};
+  const mapKey = sc && TBOARD_MAP_PALETTES[sc.mapKey] ? sc.mapKey : "erangel";
+  const pal = TBOARD_MAP_PALETTES[mapKey];
+  const uid = "tb-" + String((sc && sc.id) || "map").replace(/[^A-Za-z0-9_-]/g, "");
+  const parts = [];
+  const aria = pal.label + " 실제 위성 지형 전술 오버레이" + (sc && sc.title ? " · " + sc.title : "");
+
+  // Phase 9: 흰 배경/가짜 격자 영구 퇴출 — 실제 HD 위성 지형 이미지 위에 투명 PGC 2026 WWCD ROUTE 스타일 핀·서클·동선만 오버레이
+  parts.push("<svg class=\"tb-svg tb-svg-overlay\" viewBox=\"0 0 " + TBOARD_W + " " + TBOARD_H + "\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"" + escapeXml(aria) + "\" data-map=\"" + mapKey + "\" data-overlay=\"satellite\">");
+  parts.push("<defs>"
+    + "<marker id=\"" + uid + "-arr-ind\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M0 1 L9 5 L0 9 Z\" fill=\"#6366F1\"/></marker>"
+    + "<marker id=\"" + uid + "-arr-ok\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M0 1 L9 5 L0 9 Z\" fill=\"#10B981\"/></marker>"
+    + "<marker id=\"" + uid + "-arr-mute\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"5.5\" markerHeight=\"5.5\" orient=\"auto\"><path d=\"M0 1 L9 5 L0 9 Z\" fill=\"#F8FAFC\"/></marker>"
+    + "</defs>");
+
+  // 실제 위성 사진 가독성을 높이는 아주 옅은 가장자리 비네트(흰 격자 0)
+  parts.push("<rect x=\"0\" y=\"0\" width=\"" + TBOARD_W + "\" height=\"" + TBOARD_H + "\" rx=\"10\" fill=\"#0F172A\" fill-opacity=\"0.14\"/>");
+
+  if (b) {
+    // 1) 능선 · 주요 지형선 (반투명 하이라이트)
+    (Array.isArray(b.ridges) ? b.ridges : []).forEach(function (rg) {
+      parts.push("<path class=\"tb-ridge\" d=\"" + escapeXml(rg.d) + "\" fill=\"none\" stroke=\"#FDE68A\" stroke-width=\"2.2\" stroke-dasharray=\"5 3\" stroke-opacity=\"0.86\" stroke-linecap=\"round\"/>");
+    });
+
+    // 2) 현재 자기장(블루존) & 다음 안전구역(화이트존) 서클
+    if (b.outerCircle) {
+      parts.push("<circle class=\"tb-zone-cur\" cx=\"" + b.outerCircle.cx + "\" cy=\"" + b.outerCircle.cy + "\" r=\"" + b.outerCircle.r + "\" fill=\"none\" stroke=\"#60A5FA\" stroke-width=\"2\" stroke-opacity=\"0.92\"/>");
+    }
+    if (b.nextCircle) {
+      parts.push("<circle class=\"tb-zone-next\" cx=\"" + b.nextCircle.cx + "\" cy=\"" + b.nextCircle.cy + "\" r=\"" + b.nextCircle.r + "\" fill=\"#FFFFFF\" fill-opacity=\"0.10\" stroke=\"#FFFFFF\" stroke-width=\"2.2\" stroke-dasharray=\"6 4\" stroke-opacity=\"0.96\"/>");
+    }
+
+    // 3) 적 위협 시야각 콘
+    (Array.isArray(b.enemies) ? b.enemies : []).forEach(function (en) {
+      const ang = Number(en.angle) || 0;
+      const sp = Math.max(20, Math.min(80, Number(en.spread) || 40));
+      const len = Math.max(30, Math.min(90, Number(en.range) || 58));
+      const a1 = (ang - sp / 2) * Math.PI / 180;
+      const a2 = (ang + sp / 2) * Math.PI / 180;
+      const x1 = round1(en.x + Math.cos(a1) * len);
+      const y1 = round1(en.y + Math.sin(a1) * len);
+      const x2 = round1(en.x + Math.cos(a2) * len);
+      const y2 = round1(en.y + Math.sin(a2) * len);
+      parts.push("<path class=\"tb-threat-cone\" d=\"M" + en.x + " " + en.y + " L" + x1 + " " + y1 + " A" + len + " " + len + " 0 0 1 " + x2 + " " + y2 + " Z\" fill=\"#EF4444\" fill-opacity=\"0.24\" stroke=\"#FCA5A5\" stroke-opacity=\"0.78\" stroke-width=\"1.2\" stroke-dasharray=\"3 3\"/>");
+    });
+
+    // 4) 중앙 거점 / 건물 핀
+    (Array.isArray(b.compounds) ? b.compounds : []).forEach(function (cp) {
+      const isCenter = cp.kind === "center";
+      const fill = isCenter ? "#F59E0B" : "#E2E8F0";
+      const stroke = isCenter ? "#FFFBEB" : "#0F172A";
+      parts.push("<g class=\"tb-compound\">"
+        + "<rect x=\"" + cp.x + "\" y=\"" + cp.y + "\" width=\"" + cp.w + "\" height=\"" + cp.h + "\" rx=\"3\" fill=\"" + fill + "\" fill-opacity=\"0.38\" stroke=\"" + stroke + "\" stroke-width=\"1.6\"/>"
+        + "<text x=\"" + round1(cp.x + cp.w / 2) + "\" y=\"" + (cp.y - 4) + "\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"800\" fill=\"#FEF3C7\" paint-order=\"stroke\" stroke=\"#0F172A\" stroke-width=\"3\">" + escapeXml(cp.label) + "</text>"
+        + "</g>");
+    });
+
+    // 5) 외곽 고지대 · 능선 핀 (삼각형)
+    (Array.isArray(b.highGrounds) ? b.highGrounds : []).forEach(function (hg) {
+      const r = Math.max(8, Math.min(20, Number(hg.r) || 14));
+      parts.push("<g class=\"tb-highground\">"
+        + "<circle cx=\"" + hg.x + "\" cy=\"" + hg.y + "\" r=\"" + r + "\" fill=\"#4F46E5\" fill-opacity=\"0.22\" stroke=\"#C7D2FE\" stroke-width=\"1.4\" stroke-dasharray=\"3 2\"/>"
+        + "<polygon points=\"" + hg.x + "," + (hg.y - 6) + " " + (hg.x - 6) + "," + (hg.y + 5) + " " + (hg.x + 6) + "," + (hg.y + 5) + "\" fill=\"#6366F1\" stroke=\"#FFFFFF\" stroke-width=\"1.1\"/>"
+        + "<text x=\"" + hg.x + "\" y=\"" + (hg.y + r + 9) + "\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"800\" fill=\"#E0E7FF\" paint-order=\"stroke\" stroke=\"#0F172A\" stroke-width=\"3\">" + escapeXml(hg.label) + "</text>"
+        + "</g>");
+    });
+
+    // 6) 전술 선택지 경로 A / B / C (WWCD ROUTE 스타일)
+    const routes = Array.isArray(b.routes) ? b.routes : [];
+    routes.forEach(function (rt) {
+      const isRevealedCorrect = o.revealCorrectKey && rt.optionKey === o.revealCorrectKey;
+      const isSelected = o.selectedKey && rt.optionKey === o.selectedKey;
+      const stroke = isRevealedCorrect ? "#10B981" : isSelected ? "#6366F1" : "#F8FAFC";
+      const badgeFill = isRevealedCorrect ? "#047857" : isSelected ? "#4F46E5" : "#1E293B";
+      const width = isRevealedCorrect || isSelected ? 2.6 : 1.7;
+      const opacity = isRevealedCorrect || isSelected ? "0.98" : "0.82";
+      const markerId = isRevealedCorrect ? uid + "-arr-ok" : isSelected ? uid + "-arr-ind" : uid + "-arr-mute";
+      parts.push("<path class=\"tb-route\" data-option=\"" + escapeXml(rt.optionKey) + "\" d=\"M" + rt.x1 + " " + rt.y1 + " Q" + rt.cx + " " + rt.cy + " " + rt.x2 + " " + rt.y2 + "\" fill=\"none\" stroke=\"" + stroke + "\" stroke-width=\"" + width + "\" stroke-opacity=\"" + opacity + "\" stroke-dasharray=\"5 3\" marker-end=\"url(#" + markerId + ")\"/>");
+      parts.push("<g class=\"tb-opt-badge\">"
+        + "<circle cx=\"" + rt.x2 + "\" cy=\"" + rt.y2 + "\" r=\"9\" fill=\"" + badgeFill + "\" stroke=\"#FFFFFF\" stroke-width=\"1.8\"/>"
+        + "<text x=\"" + rt.x2 + "\" y=\"" + (rt.y2 + 3.2) + "\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"800\" fill=\"#FFFFFF\">" + escapeXml(rt.optionKey) + "</text>"
+        + "</g>");
+    });
+
+    // 7) 적 핀
+    (Array.isArray(b.enemies) ? b.enemies : []).forEach(function (en) {
+      parts.push("<g class=\"tb-enemy\">"
+        + "<circle cx=\"" + en.x + "\" cy=\"" + en.y + "\" r=\"5.5\" fill=\"#EF4444\" stroke=\"#FFFFFF\" stroke-width=\"1.8\"/>"
+        + "<text x=\"" + en.x + "\" y=\"" + (en.y - 8) + "\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"800\" fill=\"#FEE2E2\" paint-order=\"stroke\" stroke=\"#0F172A\" stroke-width=\"3\">" + escapeXml(en.label) + "</text>"
+        + "</g>");
+    });
+
+    // 8) 우리 스쿼드 핀
+    if (b.squad) {
+      parts.push("<g class=\"tb-squad\">"
+        + "<circle cx=\"" + b.squad.x + "\" cy=\"" + b.squad.y + "\" r=\"7\" fill=\"#4F46E5\" stroke=\"#FFFFFF\" stroke-width=\"2.2\"/>"
+        + "<text x=\"" + b.squad.x + "\" y=\"" + (b.squad.y - 10) + "\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"800\" fill=\"#FFFFFF\" paint-order=\"stroke\" stroke=\"#0F172A\" stroke-width=\"3.2\">" + escapeXml(b.squad.label) + "</text>"
+        + "</g>");
+    }
+  }
+
+  // 9) 상단 위성 배지 & 하단 범례 (어두운 반투명 필 — 위성 지형 위 선명한 대비)
+  parts.push("<g class=\"tb-map-pill\">"
+    + "<rect x=\"12\" y=\"12\" width=\"104\" height=\"20\" rx=\"10\" fill=\"#0F172A\" fill-opacity=\"0.78\" stroke=\"#FFFFFF\" stroke-opacity=\"0.28\" stroke-width=\"1\"/>"
+    + "<text x=\"64\" y=\"25.5\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"800\" fill=\"#FFFFFF\">" + escapeXml(pal.label + " 실제 위성") + "</text>"
+    + "</g>");
+  parts.push("<g class=\"tb-legend\">"
+    + "<rect x=\"12\" y=\"" + (TBOARD_H - 28) + "\" width=\"246\" height=\"18\" rx=\"9\" fill=\"#0F172A\" fill-opacity=\"0.78\" stroke=\"#FFFFFF\" stroke-opacity=\"0.22\" stroke-width=\"1\"/>"
+    + "<circle cx=\"24\" cy=\"" + (TBOARD_H - 19) + "\" r=\"3.5\" fill=\"#6366F1\" stroke=\"#FFFFFF\" stroke-width=\"0.9\"/>"
+    + "<text x=\"31\" y=\"" + (TBOARD_H - 16) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#F8FAFC\">아군</text>"
+    + "<circle cx=\"58\" cy=\"" + (TBOARD_H - 19) + "\" r=\"3.5\" fill=\"#EF4444\" stroke=\"#FFFFFF\" stroke-width=\"0.9\"/>"
+    + "<text x=\"65\" y=\"" + (TBOARD_H - 16) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#F8FAFC\">적 위협각</text>"
+    + "<polygon points=\"114," + (TBOARD_H - 23) + " 110," + (TBOARD_H - 16) + " 118," + (TBOARD_H - 16) + "\" fill=\"#6366F1\" stroke=\"#FFFFFF\" stroke-width=\"0.7\"/>"
+    + "<text x=\"122\" y=\"" + (TBOARD_H - 16) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#F8FAFC\">외곽 고지</text>"
+    + "<rect x=\"168\" y=\"" + (TBOARD_H - 22.5) + "\" width=\"7\" height=\"7\" rx=\"1.5\" fill=\"#F59E0B\" stroke=\"#FFFFFF\" stroke-width=\"0.9\"/>"
+    + "<text x=\"179\" y=\"" + (TBOARD_H - 16) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#F8FAFC\">중앙 거점</text>"
+    + "</g>");
+
+  parts.push("</svg>");
+  return parts.join("");
+}
+
+// ── 주간 성장 PNG 공유 카드 명세 (Toss / Apple 클린 화이트 · 1080×1350 · 이모지/유튜브 링크 0건) ──
+const WEEKLY_CARD_COLORS = Object.freeze({
+  page: "#F7F8FA",
+  card: "#FFFFFF",
+  header: "#4F46E5",
+  accent: "#4F46E5",
+  accentSoft: "#EEF2FF",
+  line: "#E5E8EB",
+  ink: "#191F28",
+  sub: "#4E5968",
+  mute: "#6B7684",
+  track: "#EEF2F6",
+  ok: "#0F766E",
+  okSoft: "#ECFDF5",
+});
+
+function weeklyRatingForScore(score) {
+  const n = Math.max(0, Math.min(100, Math.round(Number(score) || 0)));
+  if (n >= 90) return { letter: "S", label: "서바이버 운영 감각" };
+  if (n >= 75) return { letter: "A", label: "스쿼드 중심 오더" };
+  if (n >= 60) return { letter: "B", label: "안정적 상승 궤도" };
+  if (n >= 40) return { letter: "C", label: "기초 루틴 정착 중" };
+  return { letter: "D", label: "첫 주간 기록 시작" };
+}
+
+function cleanCardLine(raw, max) {
+  return String(raw == null ? "" : raw)
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
+    .replace(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\S*/gi, "")
+    .replace(/[<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max || 48);
+}
+
+function buildWeeklyGrowthCardSpec(data) {
+  const d = data && typeof data === "object" ? data : {};
+  const W = 1080;
+  const H = 1350;
+  const pad = 64;
+  const cardX = pad;
+  const cardY = pad;
+  const cardW = W - pad * 2;
+  const cardH = H - pad * 2;
+  const inner = cardX + 56;
+  const innerW = cardW - 112;
+  const ops = [];
+
+  const tierLevel = clampLevel(d.tierLevel);
+  const tierLabel = cleanCardLine(d.tierLabel || "개념 측정 전", 16) || "개념 측정 전";
+  const conceptScore = Math.max(0, Math.min(100, Math.round(Number(d.conceptScore) || 0)));
+  const tacticalPct = Math.max(0, Math.min(100, Math.round(Number(d.tacticalPct) || 0)));
+  const tacticalSolved = Math.max(0, Math.min(12, Math.trunc(Number(d.tacticalSolved) || 0)));
+  const briefingPct = Math.max(0, Math.min(100, Math.round(Number(d.briefingPct) || 0)));
+  const briefingGradeLetter = cleanCardLine(d.briefingGrade || "-", 4) || "-";
+  const weeklyScore = Math.round((conceptScore * 0.4) + (tacticalPct * 0.35) + (briefingPct * 0.25));
+  const rating = weeklyRatingForScore(weeklyScore);
+  const weekLabel = cleanCardLine(d.weekLabel || "이번 주 성장 기록", 24);
+  const nickname = cleanCardLine(d.nickname || "MRI 스쿼드 플레이어", 18) || "MRI 스쿼드 플레이어";
+  const weaknessLabel = cleanCardLine(d.weaknessLabel || "최근 10판 진단 전 · 기본 3분 루틴", 34);
+  const routineSummary = cleanCardLine(d.routineSummary || "5~15초 브리핑 -> 4맵 전술 보드 -> 콜아웃 복습", 46);
+  const weeklyAttendedDays = Math.max(0, Math.min(7, Math.trunc(Number(d.weeklyAttendedDays) || 0)));
+  const weeklyTargetDays = Math.max(1, Math.min(7, Math.trunc(Number(d.weeklyTargetDays) || 5)));
+  const weeklyGoalPct = Math.max(0, Math.min(100, Math.round(Number(d.weeklyGoalPct) || 0)));
+  const weeklyGoalText = cleanCardLine(d.weeklyGoalText || ("주 " + weeklyTargetDays + "일 출석 · 평균 85점"), 32);
+
+  // 배경 & 본 카드
+  ops.push({ type: "rect", x: 0, y: 0, w: W, h: H, r: 0, fill: WEEKLY_CARD_COLORS.page });
+  ops.push({ type: "rect", x: cardX, y: cardY, w: cardW, h: cardH, r: 44, fill: WEEKLY_CARD_COLORS.card, stroke: WEEKLY_CARD_COLORS.line, lineWidth: 2 });
+
+  // 상단 인디고 헤더 배너
+  ops.push({ type: "rect", x: cardX, y: cardY, w: cardW, h: 196, r: 44, fill: WEEKLY_CARD_COLORS.header });
+  ops.push({ type: "rect", x: cardX, y: cardY + 148, w: cardW, h: 48, r: 0, fill: WEEKLY_CARD_COLORS.header });
+  ops.push({ type: "text", x: inner, y: cardY + 76, text: "MRI PUBG COACH · 주간 성장 리포트", size: 28, weight: 700, color: "#E0E7FF", align: "left" });
+  ops.push({ type: "text", x: inner, y: cardY + 146, text: nickname, size: 52, weight: 800, color: "#FFFFFF", align: "left", maxWidth: innerW - 260 });
+  ops.push({ type: "pill", x: cardX + cardW - 56 - 246, y: cardY + 94, w: 246, h: 52, fill: "#3730A3", text: weekLabel, size: 22, weight: 700, color: "#FFFFFF" });
+
+  // 섹션 1: 개념티어 & 주간 레이팅
+  let y = cardY + 258;
+  ops.push({ type: "text", x: inner, y: y, text: "개념티어 · 주간 레이팅", size: 26, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "left" });
+  y += 70;
+  ops.push({ type: "text", x: inner, y: y, text: tierLabel, size: 62, weight: 800, color: WEEKLY_CARD_COLORS.ink, align: "left", maxWidth: innerW - 220 });
+  ops.push({ type: "text", x: inner + innerW, y: y - 4, text: rating.letter + " · " + weeklyScore + "점", size: 50, weight: 900, color: WEEKLY_CARD_COLORS.accent, align: "right" });
+  y += 36;
+  ops.push({ type: "text", x: inner, y: y, text: "개념 진단 " + conceptScore + "점 · " + rating.label, size: 24, weight: 600, color: WEEKLY_CARD_COLORS.sub, align: "left" });
+
+  // 7단계 티어 바
+  y += 30;
+  const gap = 10;
+  const stepW = (innerW - gap * 6) / 7;
+  for (let i = 0; i < 7; i++) {
+    const on = tierLevel > 0 && i + 1 <= tierLevel;
+    const cur = tierLevel === i + 1;
+    ops.push({ type: "rect", x: round1(inner + i * (stepW + gap)), y: y, w: round1(stepW), h: 16, r: 8, fill: cur ? WEEKLY_CARD_COLORS.accent : on ? "#A5B4FC" : WEEKLY_CARD_COLORS.track });
+  }
+
+  // 섹션 2: 최근 전적 약점 진단 & 3분 맞춤 루틴
+  y += 44;
+  ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 184, r: 28, fill: WEEKLY_CARD_COLORS.page, stroke: WEEKLY_CARD_COLORS.line, lineWidth: 2 });
+  ops.push({ type: "text", x: inner + 32, y: y + 48, text: "최근 전적 약점 진단 · 3분 맞춤 루틴", size: 23, weight: 700, color: WEEKLY_CARD_COLORS.accent, align: "left" });
+  ops.push({ type: "text", x: inner + 32, y: y + 100, text: weaknessLabel, size: 34, weight: 800, color: WEEKLY_CARD_COLORS.ink, align: "left", maxWidth: innerW - 64 });
+  ops.push({ type: "text", x: inner + 32, y: y + 148, text: routineSummary, size: 23, weight: 600, color: WEEKLY_CARD_COLORS.sub, align: "left", maxWidth: innerW - 64 });
+
+  // 섹션 3: 4맵 전술 보드 & 실전 브리핑 2열 카드
+  y += 208;
+  const boxGap = 24;
+  const boxW = (innerW - boxGap) / 2;
+  const box2X = inner + boxW + boxGap;
+
+  // 좌측: 4맵 1분 전술 보드
+  ops.push({ type: "rect", x: inner, y: y, w: boxW, h: 226, r: 28, fill: WEEKLY_CARD_COLORS.card, stroke: WEEKLY_CARD_COLORS.line, lineWidth: 2 });
+  ops.push({ type: "text", x: inner + 28, y: y + 48, text: "4맵 1분 전술 보드", size: 24, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "left" });
+  ops.push({ type: "text", x: inner + 28, y: y + 116, text: tacticalPct + "%", size: 62, weight: 900, color: WEEKLY_CARD_COLORS.accent, align: "left" });
+  ops.push({ type: "text", x: inner + 28, y: y + 158, text: "완료 " + tacticalSolved + " / 12 상황", size: 23, weight: 700, color: WEEKLY_CARD_COLORS.sub, align: "left" });
+  ops.push({ type: "rect", x: inner + 28, y: y + 184, w: boxW - 56, h: 14, r: 7, fill: WEEKLY_CARD_COLORS.track });
+  if (tacticalPct > 0) {
+    ops.push({ type: "rect", x: inner + 28, y: y + 184, w: round1(Math.max(14, (boxW - 56) * tacticalPct / 100)), h: 14, r: 7, fill: WEEKLY_CARD_COLORS.accent });
+  }
+
+  // 우측: 1분 실전 브리핑
+  ops.push({ type: "rect", x: box2X, y: y, w: boxW, h: 226, r: 28, fill: WEEKLY_CARD_COLORS.card, stroke: WEEKLY_CARD_COLORS.line, lineWidth: 2 });
+  ops.push({ type: "text", x: box2X + 28, y: y + 48, text: "1분 실전 브리핑", size: 24, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "left" });
+  ops.push({ type: "text", x: box2X + 28, y: y + 116, text: briefingGradeLetter + " · " + briefingPct + "%", size: 54, weight: 900, color: WEEKLY_CARD_COLORS.ink, align: "left", maxWidth: boxW - 56 });
+  ops.push({ type: "text", x: box2X + 28, y: y + 158, text: "4맵 포지션 · 콜아웃 훈련", size: 23, weight: 700, color: WEEKLY_CARD_COLORS.sub, align: "left" });
+  ops.push({ type: "rect", x: box2X + 28, y: y + 184, w: boxW - 56, h: 14, r: 7, fill: WEEKLY_CARD_COLORS.track });
+  if (briefingPct > 0) {
+    ops.push({ type: "rect", x: box2X + 28, y: y + 184, w: round1(Math.max(14, (boxW - 56) * briefingPct / 100)), h: 14, r: 7, fill: WEEKLY_CARD_COLORS.ok });
+  }
+
+  // 섹션 4 (Phase 9 연동): 이번 주 3분 루틴 출석 & 주간 목표 달성률
+  y += 248;
+  ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 122, r: 24, fill: WEEKLY_CARD_COLORS.accentSoft, stroke: "#C7D2FE", lineWidth: 2 });
+  ops.push({ type: "text", x: inner + 30, y: y + 44, text: "3분 루틴 주간 출석 " + weeklyAttendedDays + " / " + weeklyTargetDays + "일 · 목표 " + weeklyGoalText, size: 23, weight: 800, color: WEEKLY_CARD_COLORS.ink, align: "left", maxWidth: innerW - 180 });
+  ops.push({ type: "text", x: inner + innerW - 30, y: y + 44, text: weeklyGoalPct + "%", size: 30, weight: 900, color: WEEKLY_CARD_COLORS.accent, align: "right" });
+  ops.push({ type: "rect", x: inner + 30, y: y + 74, w: innerW - 60, h: 18, r: 9, fill: "#FFFFFF" });
+  if (weeklyGoalPct > 0) {
+    ops.push({ type: "rect", x: inner + 30, y: y + 74, w: round1(Math.max(18, (innerW - 60) * weeklyGoalPct / 100)), h: 18, r: 9, fill: WEEKLY_CARD_COLORS.accent });
+  }
+
+  // 하단 구분선 & 워터마크 (유튜브 링크 0건 · 이모지 0건)
+  const footLineY = cardY + cardH - 104;
+  ops.push({ type: "rect", x: inner, y: footLineY, w: innerW, h: 2, r: 0, fill: WEEKLY_CARD_COLORS.line });
+  ops.push({ type: "text", x: inner, y: footLineY + 56, text: SHARE_WATERMARK, size: 30, weight: 800, color: WEEKLY_CARD_COLORS.ink, align: "left", watermark: true });
+  ops.push({ type: "text", x: inner + innerW, y: footLineY + 56, text: "주간 출석 · 스쿼드 챌린지 카드", size: 24, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "right" });
+
+  return {
+    format: "weekly",
+    width: W,
+    height: H,
+    fileName: "mri-pubg-weekly-card.png",
+    rating: rating,
+    weeklyScore: weeklyScore,
+    weeklyAttendedDays: weeklyAttendedDays,
+    weeklyTargetDays: weeklyTargetDays,
+    weeklyGoalPct: weeklyGoalPct,
+    ops: ops,
+  };
+}
+
+function weeklyGrowthCardText(data) {
+  const spec = buildWeeklyGrowthCardSpec(data);
+  const d = data && typeof data === "object" ? data : {};
+  const tierLabel = cleanCardLine(d.tierLabel || "개념 측정 전", 16) || "개념 측정 전";
+  const weaknessLabel = cleanCardLine(d.weaknessLabel || "최근 10판 진단 전", 34);
+  const tacticalPct = Math.max(0, Math.min(100, Math.round(Number(d.tacticalPct) || 0)));
+  const briefingPct = Math.max(0, Math.min(100, Math.round(Number(d.briefingPct) || 0)));
+  return [
+    "[MRI 배그코치 주간 성장 리포트]",
+    "개념티어: " + tierLabel + " · 주간 레이팅 " + spec.rating.letter + " (" + spec.weeklyScore + "점)",
+    "주간 출석: " + spec.weeklyAttendedDays + "/" + spec.weeklyTargetDays + "일 · 목표 달성 " + spec.weeklyGoalPct + "%",
+    "약점 루틴: " + weaknessLabel,
+    "4맵 전술 보드 " + tacticalPct + "% · 실전 브리핑 " + briefingPct + "%",
+    "https://" + SHARE_WATERMARK + "#weekly-card",
+  ].join("\n");
+}
+
 const VISUALS = {
   escapeXml: escapeXml,
   seededRandom: seededRandom,
@@ -1038,6 +1349,12 @@ const VISUALS = {
   GMI_OFFICIAL_TIER_META: GMI_OFFICIAL_TIER_META,
   normalizeOfficialCareer: normalizeOfficialCareer,
   officialCareerSummary: officialCareerSummary,
+  TBOARD_MAP_PALETTES: TBOARD_MAP_PALETTES,
+  renderTacticalBoardSvg: renderTacticalBoardSvg,
+  WEEKLY_CARD_COLORS: WEEKLY_CARD_COLORS,
+  weeklyRatingForScore: weeklyRatingForScore,
+  buildWeeklyGrowthCardSpec: buildWeeklyGrowthCardSpec,
+  weeklyGrowthCardText: weeklyGrowthCardText,
 };
 
 if (typeof module === "object" && module.exports) module.exports = VISUALS;

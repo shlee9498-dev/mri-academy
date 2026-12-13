@@ -73,6 +73,10 @@ test("(a) 정본 신규 가격표 & 30/100 멤버십 첫 결제 할인 전용(10
     lesson100: 480000,
     levelTest: 20000,
     direct8: 290000,
+    weekend: 199000,
+    weekendDirect: 149000,
+    weekendTrial: 39000,
+    combo: 429000,
   });
   assert.deepEqual(m.MEMBERSHIP_FIRST_PRICES, { lesson30: 135000, lesson100: 432000 });
   assert.equal("lesson10" in m.MEMBERSHIP_FIRST_PRICES, false, "10회 멤버십 할인 없음");

@@ -34,6 +34,14 @@ const GROBLE_LINK_ENV = Object.freeze({
 const GROBLE_LINK_ENV_INTAKE = Object.freeze({
   levelTest: "GROBLE_LINK_LEVELTEST",
 });
+// 주말 자유반 · 통합반 4종 그로블 카드 결제 링크 슬롯(2026-12-13 · Item #266 후속 · 오너 승인).
+//   env 에 https:// 링크가 있으면 노출하고, 비어 있으면 토스 결제창 / 문의 동선만 사용한다.
+const GROBLE_LINK_ENV_WEEKEND = Object.freeze({
+  weekend: "GROBLE_LINK_WEEKEND",
+  weekendDirect: "GROBLE_LINK_WEEKEND_DIRECT",
+  weekendTrial: "GROBLE_LINK_WEEKEND_TRIAL",
+  combo: "GROBLE_LINK_COMBO",
+});
 const PURPOSES = Object.freeze({ deduction: "소득공제", proof: "지출증빙" });
 const PAYREQ_KEYS = Object.freeze(["productKey", "quantity", "method", "depositorName", "orderNo",
                                    "cashReceipt", "trainerId", "confirmDuplicate"]);
@@ -139,6 +147,14 @@ function cardLinksFromEnv(env = {}, map = GROBLE_LINK_ENV) {
     else links[key] = v;
   }
   return { links, missing, bad };
+}
+
+// 공개 그로블 카드 결제 링크 응답기 — GET /api/payments/weekend-links (https:// 만 반환 · 미설정 시 빈 객체)
+function createWeekendLinksHandler(envOf = () => process.env) {
+  return function weekendLinks(_req, res) {
+    const { links } = cardLinksFromEnv(envOf() || {}, GROBLE_LINK_ENV_WEEKEND);
+    return res.json({ ok: true, links });
+  };
 }
 
 // 현금영수증 번호 — 하이픈 · 띄어쓰기를 지우고 용도별 자리수를 본다. 번호가 없으면 null(선택 항목).
@@ -278,10 +294,10 @@ function overdueReceipts(rows, today) {
 }
 
 module.exports = {
-  QUANTITY_MAX, quantityMaxOf, CR_RECOMMEND_FROM_WON, RECENT_DUP_MS, CR_OVERDUE_DAYS, CR_ALERT_FROM, GROBLE_LINK_ENV, GROBLE_LINK_ENV_INTAKE,
+  QUANTITY_MAX, quantityMaxOf, CR_RECOMMEND_FROM_WON, RECENT_DUP_MS, CR_OVERDUE_DAYS, CR_ALERT_FROM, GROBLE_LINK_ENV, GROBLE_LINK_ENV_INTAKE, GROBLE_LINK_ENV_WEEKEND,
   PURPOSES, PAYREQ_KEYS,
   LEGACY_REPURCHASE_CUTOFF_ISO, LEGACY_REPURCHASE_CUTOFF_MS, LEGACY_REPURCHASE_ELIGIBLE_THROUGH, LEGACY_OFFER_NOTICE,
   isLegacyRepurchaseActive, isLegacyProductKey, checkLegacyEligibility,
-  PORTAL_PRODUCTS, loadProducts, loadLegacyProducts, loadHistoryProducts, cardLinksFromEnv, normalizeCashReceipt, parsePayreqBody, recentDuplicate, methodOf, unitOf, productText,
+  PORTAL_PRODUCTS, loadProducts, loadLegacyProducts, loadHistoryProducts, cardLinksFromEnv, createWeekendLinksHandler, normalizeCashReceipt, parsePayreqBody, recentDuplicate, methodOf, unitOf, productText,
   receiptApplies, formatReceiptNumber, last4, receiptOwnerLine, receiptForStudent, overdueReceipts, addDays,
 };

@@ -88,6 +88,32 @@ test("카드 링크 env — 레벨 테스트(GROBLE_LINK_LEVELTEST)는 신청 �
     for (const [key, name] of Object.entries(map)) assert.equal(name, `GROBLE_LINK_${key.toUpperCase()}`);
 });
 
+test("카드 링크 env — 주말 자유반 · 통합반 4종 슬롯(GROBLE_LINK_ENV_WEEKEND) 및 공개 응답기", () => {
+  assert.deepEqual(P.GROBLE_LINK_ENV_WEEKEND, {
+    weekend: "GROBLE_LINK_WEEKEND",
+    weekendDirect: "GROBLE_LINK_WEEKEND_DIRECT",
+    weekendTrial: "GROBLE_LINK_WEEKEND_TRIAL",
+    combo: "GROBLE_LINK_COMBO",
+  });
+  const env = {
+    GROBLE_LINK_WEEKEND: "https://groble.im/products/wk1",
+    GROBLE_LINK_WEEKEND_DIRECT: "http://invalid-not-https.test/wk2",
+    GROBLE_LINK_WEEKEND_TRIAL: "   ",
+    GROBLE_LINK_COMBO: "https://groble.im/products/cb4",
+  };
+  const r = P.cardLinksFromEnv(env, P.GROBLE_LINK_ENV_WEEKEND);
+  assert.deepEqual(r.links, { weekend: "https://groble.im/products/wk1", combo: "https://groble.im/products/cb4" });
+  assert.deepEqual(r.bad, ["GROBLE_LINK_WEEKEND_DIRECT"]);
+  assert.deepEqual(r.missing, ["GROBLE_LINK_WEEKEND_TRIAL"]);
+  // 수강생 앱 표(GROBLE_LINK_ENV)와 신청 창구 표(GROBLE_LINK_ENV_INTAKE)는 오염되지 않는다
+  assert.deepEqual(P.cardLinksFromEnv(env).links, {});
+  assert.deepEqual(P.cardLinksFromEnv(env, P.GROBLE_LINK_ENV_INTAKE).links, {});
+  // 공개 응답기 createWeekendLinksHandler
+  let out = null;
+  P.createWeekendLinksHandler(() => env)({}, { json: (b) => { out = b; return b; } });
+  assert.deepEqual(out, { ok: true, links: { weekend: "https://groble.im/products/wk1", combo: "https://groble.im/products/cb4" } });
+});
+
 test("방금 같은 신청 — 같은 종류 · 판수 · 금액 · 10분 안 · 대기 또는 승인만", () => {
   const now = Date.parse("2026-10-01T03:00:00Z");
   const at = (min) => new Date(now - min * 60000).toISOString();

@@ -408,7 +408,12 @@ test("시드 30건 무중단 교체 + 비공개 베타 제약 + 기존 페이지
   assert.match(applyHtml, /1:1 정밀 레벨 테스트 \(20,000원 · 단품\)/);
   assert.ok(!/병명|임상/.test(applyHtml), "apply.html에 '병명'·'임상' 표현 금지");
 
-  // 5) server.js & yubi-leveltest.cjs 구문 검사
+  // 5) server.js & yubi-leveltest.cjs 구문 검사 + 주말 자유반 199,000원 정합 검증 (2026-12-13)
+  assert.ok(yubiHtml.includes("290,000원 / 월 199,000원"), "yubi-test.html 주말 자유반 월 199,000원");
+  assert.ok(!yubiHtml.includes("249,000"), "yubi-test.html 구 주말 자유반 가격(249,000) 제거");
+  const yubiSrv = fs.readFileSync(path.join(ROOT, "yubi-leveltest.cjs"), "utf8");
+  assert.ok(yubiSrv.includes("주말 자유반 월 199,000원") && yubiSrv.includes("주말 자유반은 월 199,000원이야"), "yubi-leveltest.cjs 주말 자유반 199,000원");
+  assert.ok(!yubiSrv.includes("249,000"), "yubi-leveltest.cjs 구 주말 자유반 가격(249,000) 제거");
   execFileSync(process.execPath, ["--check", path.join(ROOT, "server.js")]);
   execFileSync(process.execPath, ["--check", path.join(ROOT, "yubi-leveltest.cjs")]);
 });

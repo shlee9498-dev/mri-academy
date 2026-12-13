@@ -81,8 +81,8 @@
       "offers": [
         { "@type": "Offer", "name": "원장 직강 8회", "price": "290000", "priceCurrency": "KRW" },
         { "@type": "Offer", "name": "원장 직강 16회", "price": "550000", "priceCurrency": "KRW" },
-        { "@type": "Offer", "name": "주말 자유반 (월)", "price": "249000", "priceCurrency": "KRW" },
-        { "@type": "Offer", "name": "통합반", "price": "449000", "priceCurrency": "KRW" }
+        { "@type": "Offer", "name": "주말 자유반 (월)", "price": "199000", "priceCurrency": "KRW" },
+        { "@type": "Offer", "name": "통합반", "price": "429000", "priceCurrency": "KRW" }
       ],
       "educationalLevel": "고급",
       "inLanguage": "ko"
@@ -101,13 +101,14 @@
 --bg:#FFF9F3;--card:#FFFFFF;--lav:#EEE8FF;--lav-2:#DCD2FF;--mint:#D3F6EA;--butter:#FFF0B3;
 --ink:#211A36;--sub:#4D4566;--mute:#665E7E;--line:#EAE3F3;--line-2:#D9D0E8;
 --pri:#6847E8;--pri-dk:#4C2FC4;--mint-dk:#0E6E53;--game:#1E1B2B;--foot:#F3EEF9;
+--xmas-red:#C81E3A;--xmas-red-dk:#9E142B;--xmas-gold:#D4A853;--xmas-gold-lt:#F6E5B8;
 --cta-bg:var(--pri);--cta-ink:#fff;--kick:var(--pri);
 --r:24px;
 --sans:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;
 --disp:"Jua","Pretendard Variable",Pretendard,sans-serif;--head:var(--disp);--num:var(--sans)}
 *{box-sizing:border-box}html,body{margin:0}
 html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--sub);font-family:var(--sans);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;word-break:keep-all}
+body{background:var(--bg);color:var(--sub);font-family:var(--sans);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-x:clip}
 a{color:inherit;text-decoration:none}
 img{max-width:100%;display:block}
 button{font:inherit;color:inherit}
@@ -123,50 +124,104 @@ section{padding-block:44px;scroll-margin-top:72px}
 .btn:focus-visible,.link:focus-visible,summary:focus-visible,.tier:focus-visible,.nl a:focus-visible,.tr:focus-visible,.th:focus-visible,.legal a:focus-visible,.fl a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .link{display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:var(--pri)}
 .link::after{content:"›";margin-left:6px;font-size:20px}
+/* 2026 크리스마스 눈 내림 캔버스 · 상단 홀리데이 리본 */
+#snowCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:25;transition:opacity .3s ease}
+#snowCanvas.snow-off{opacity:0}
+.holiday-ribbon{position:relative;z-index:26;background:linear-gradient(90deg,#240910 0%,#46111F 45%,#2A1710 100%);color:#FFF8EB;border-bottom:1.5px solid rgba(212,168,83,.55);font-size:13px}
+.holiday-ribbon .wrap{padding-top:7px;padding-bottom:7px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+.hr-left{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+.hr-badge{display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,var(--xmas-red),var(--xmas-red-dk));border:1px solid rgba(212,168,83,.65);color:#FFF8EB;font-weight:800;font-size:11px;letter-spacing:.03em;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.hr-text{color:#F9EDD3;font-weight:700;line-height:1.4}
+.hr-text b{color:var(--xmas-gold-lt);font-weight:800}
+.snow-toggle{display:inline-flex;align-items:center;gap:6px;background:rgba(15,10,16,.7);border:1px solid rgba(212,168,83,.6);color:#FFF5DE;border-radius:999px;padding:4px 11px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s}
+.snow-toggle:hover{background:rgba(46,24,18,.92);border-color:var(--xmas-gold-lt)}
+.snow-toggle:focus-visible{outline:2px solid var(--xmas-gold-lt);outline-offset:2px}
+.snow-toggle .dot{width:6px;height:6px;border-radius:50%;background:#34D399;box-shadow:0 0 6px #34D399}
+.snow-toggle[aria-pressed="false"] .dot{background:#8B849E;box-shadow:none}
 /* 유비서 */
 .yb{display:flex;align-items:flex-end;gap:10px}
-.yb img{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:50% 8%;background:var(--lav-2);flex:none;border:3px solid #fff;box-shadow:0 4px 12px rgba(60,30,120,.14)}
+.yb img{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:50% 10%;background:linear-gradient(145deg,#FFF4E0,#FCE3E8);flex:none;border:2.5px solid var(--xmas-gold);box-shadow:0 4px 12px rgba(158,20,43,.16)}
 .yb p{margin:0;background:#fff;border-radius:18px 18px 18px 6px;padding:10px 14px;font-weight:600;color:var(--ink);font-size:14.5px;box-shadow:0 6px 18px rgba(60,30,120,.08)}
-.yb b{display:block;font-size:12px;color:var(--pri);font-weight:800;margin-bottom:2px}
+.yb b{display:block;font-size:12px;color:var(--xmas-red);font-weight:800;margin-bottom:2px}
 /* nav */
-.top{position:sticky;top:0;z-index:20;background:rgba(255,249,243,.94);backdrop-filter:blur(8px)}
+.top{position:sticky;top:0;z-index:20;background:rgba(255,249,243,.94);backdrop-filter:blur(8px);border-bottom:1px solid rgba(212,168,83,.32)}
 nav{display:flex;align-items:center;justify-content:space-between;min-height:64px}
 .logo{display:flex;align-items:center;gap:8px;font:400 21px var(--disp);color:var(--ink)}
 .logo i{width:32px;height:32px;border-radius:10px;background:var(--pri);display:grid;place-items:center;color:#fff;font:400 17px var(--disp);font-style:normal}
+.logo-emb{width:26px;height:26px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 4px rgba(158,20,43,.22))}
 .nl{display:flex;align-items:center;gap:4px}
 .nl a{display:none;padding:10px 12px;border-radius:12px;font-weight:600;color:var(--ink)}
 .nl a:hover{background:var(--lav)}
 .nl a.cta{display:inline-flex;min-height:44px;align-items:center;background:var(--ink);color:#fff;font-size:14px}
 /* hero */
-.hero{display:grid;gap:22px;padding:10px 0 8px}
+.hero{display:grid;gap:22px;padding:14px 0 8px}
+.hero-badges{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.eyebrow-xmas{display:inline-flex;align-items:center;gap:5px;font-weight:800;font-size:12.5px;color:#FFF8EB;background:linear-gradient(135deg,var(--xmas-red),var(--xmas-red-dk));border:1px solid rgba(212,168,83,.65);border-radius:999px;padding:4px 11px}
 .hero h1{font-size:38px;margin-top:12px}
 .hero h1 em{font-style:normal;background:linear-gradient(transparent 60%,var(--butter) 60%);padding:0 3px}
 .hero .lead{margin:12px 0 18px;font-size:16.5px}
-.cta-col{display:grid;gap:6px;max-width:420px}
-.cta-col .note{font-size:13.5px;color:var(--mute);text-align:center;margin:4px 0 0}
+.cta-col{display:grid;gap:8px;max-width:420px}
+.cta-col .note{font-size:13.5px;color:var(--mute);text-align:center;margin:2px 0 0}
 .cta-col .link{justify-self:center}
-.shot{position:relative;border-radius:28px;background:var(--lav);padding:12px}
-.shot .ph{border-radius:20px;overflow:hidden;position:relative;aspect-ratio:16/10;background:var(--game)}
+.btn-disc{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 20px;border-radius:16px;font:800 15.5px var(--sans);background:#fff;color:var(--ink);border:2px solid var(--xmas-gold);box-shadow:0 3px 0 rgba(212,168,83,.42);transition:transform .15s ease,border-color .15s ease}
+.btn-disc:hover{border-color:var(--xmas-red);color:var(--xmas-red-dk)}
+.btn-disc:active{transform:translateY(2px)}
+.btn-disc:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.shot{position:relative;border-radius:28px;background:linear-gradient(155deg,#2B131B 0%,#1E1B2B 55%,#251B14 100%);padding:12px;border:1.5px solid rgba(212,168,83,.55);box-shadow:0 14px 36px rgba(33,26,54,.16)}
+.shot .ph{border-radius:20px;overflow:hidden;position:relative;aspect-ratio:16/9;background:var(--game)}
 .shot .ph img,.shot .ph video{width:100%;height:100%;object-fit:cover;display:block}
-.shot .tag{position:absolute;left:24px;top:24px;background:rgba(30,27,43,.82);color:#fff;font-weight:700;font-size:12.5px;border-radius:999px;padding:5px 11px}
-.rec{position:absolute;right:22px;bottom:-18px;display:flex;align-items:center;gap:8px;background:#fff;border-radius:18px;padding:10px 14px;box-shadow:0 10px 26px rgba(60,30,120,.16)}
-.rec .n{font:800 26px var(--sans);color:var(--ink);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.rec .n.a{color:var(--mute)}
-.rec .n.b{color:var(--mint-dk)}
-.rec span{font-size:11.5px;color:var(--mute);font-weight:700;display:block;line-height:1.2}
-.rec svg{width:20px;height:20px;fill:none;stroke:var(--pri);stroke-width:2.4;stroke-linecap:round}
-.shot .yb{position:absolute;left:-6px;bottom:-26px}
-.shot .yb img{width:70px;height:70px}
-.hero-cap{font-size:12.5px;color:var(--mute);margin:30px 0 0}
+.shot .tag{position:absolute;left:14px;top:14px;z-index:3;background:rgba(24,11,16,.84);border:1px solid rgba(212,168,83,.55);color:#FFF7E6;font-weight:700;font-size:12px;border-radius:999px;padding:5px 11px;backdrop-filter:blur(6px)}
+.hero-vid-ctrl{position:absolute;right:12px;bottom:12px;z-index:4;display:inline-flex;align-items:center;gap:6px;background:rgba(16,13,22,.86);border:1px solid rgba(212,168,83,.6);color:#FFF6E0;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px);transition:background .15s,border-color .15s}
+.hero-vid-ctrl:hover{background:rgba(46,16,24,.94);border-color:var(--xmas-gold-lt)}
+.hero-vid-ctrl:focus-visible{outline:2px solid var(--xmas-gold-lt);outline-offset:2px}
+.hero-vid-ctrl .v-ico{font-size:11px;color:var(--xmas-gold-lt)}
+.hero-santa{margin-top:10px;display:grid;grid-template-columns:86px 1fr;align-items:center;gap:12px;background:rgba(255,249,243,.97);border:1.5px solid rgba(212,168,83,.55);border-radius:18px;padding:8px 14px 8px 10px}
+.hero-santa-stage{position:relative;width:86px;height:86px;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 65%,rgba(212,168,83,.28),rgba(200,30,58,.12) 60%,rgba(30,27,43,.06) 100%)}
+.santa-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom;transition:opacity .6s ease;pointer-events:none}
+.santa-layer.hidden-layer{opacity:0}
+.hero-santa-copy{min-width:0}
+.hero-santa-tag{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;color:var(--xmas-red);letter-spacing:.03em}
+.hero-santa-tag i{width:6px;height:6px;border-radius:50%;background:var(--xmas-red);display:inline-block}
+.hero-santa-copy b{display:block;font-size:15px;font-weight:800;color:var(--ink);line-height:1.35;margin-top:2px}
+.hero-santa-copy p{margin:2px 0 0;font-size:13px;color:var(--sub);line-height:1.45}
+.hero-cap{font-size:12.5px;color:var(--mute);margin:10px 0 0}
 /* 원장 전적 띠 */
-.proof{background:var(--game);color:#fff;border-radius:var(--r);padding:20px;display:grid;gap:14px}
+.proof{background:var(--game);color:#fff;border-radius:var(--r);padding:20px;display:grid;gap:14px;border:1.5px solid rgba(212,168,83,.42)}
 .proof h2{font-family:var(--sans);font-weight:800;font-size:18px;color:#fff}
 .proof h2 small{display:block;font-weight:600;font-size:13px;color:#C9C3DD;margin-top:2px}
 .badges{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .bd{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.08);border-radius:16px;padding:10px 12px;min-width:0}
 .gem{width:34px;height:34px;flex:none}
 .emb{width:54px;height:54px;flex:none;filter:drop-shadow(0 4px 8px rgba(0,0,0,.35))}
+.emb-img{width:54px;height:54px;flex:none;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(212,168,83,.32))}
 .tr .emb{width:48px;height:48px;filter:drop-shadow(0 3px 6px rgba(60,30,120,.25))}
+.tr-portrait{width:64px;height:64px;flex:none;border-radius:16px;object-fit:cover;object-position:50% 15%;background:#0B0D14;border:2px solid rgba(212,168,83,.65);box-shadow:0 4px 12px rgba(33,26,54,.16)}
+/* 플로팅 라이브 산타 유비서 위젯 (우하단 · 모바일 접기 지원) */
+.santa-widget{position:fixed;right:16px;bottom:16px;z-index:35;display:flex;flex-direction:column;align-items:flex-end;gap:10px;max-width:calc(100vw - 24px)}
+.santa-bubble{width:280px;max-width:calc(100vw - 28px);background:#FFFDF9;border:2px solid var(--xmas-gold);border-radius:18px;padding:14px;box-shadow:0 16px 38px rgba(33,26,54,.24);color:var(--ink)}
+.santa-bubble[hidden]{display:none}
+.sb-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:10px}
+.sb-head-title{font-size:14px;font-weight:800;color:var(--ink);line-height:1.4}
+.sb-head-close{flex:none;width:28px;height:28px;border-radius:8px;border:1px solid var(--line-2);background:var(--bg);color:var(--sub);font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.sb-head-close:hover{border-color:var(--xmas-red);color:var(--xmas-red)}
+.sb-actions{display:grid;gap:7px}
+.sb-act{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;font-size:13.5px;font-weight:800;background:var(--bg);border:1.5px solid var(--line);color:var(--ink);transition:border-color .15s,background .15s}
+.sb-act:hover{border-color:var(--xmas-gold);background:#FFF4E0}
+.sb-act.act-pri{background:var(--pri);border-color:var(--pri-dk);color:#fff}
+.sb-act.act-pri:hover{opacity:.93}
+.sb-act.act-disc{background:linear-gradient(135deg,var(--xmas-red),var(--xmas-red-dk));border-color:var(--xmas-gold);color:#FFF8EB}
+.santa-dock{position:relative;display:flex;align-items:flex-end}
+.santa-dock[hidden]{display:none}
+.santa-trigger{position:relative;width:104px;height:104px;padding:0;border:0;background:transparent;cursor:pointer;display:block;filter:drop-shadow(0 8px 18px rgba(33,26,54,.28));transition:transform .18s ease}
+.santa-trigger:hover{transform:translateY(-2px) scale(1.03)}
+.santa-trigger:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:18px}
+.santa-trigger-stage{position:relative;width:100%;height:100%;border-radius:20px;overflow:hidden;background:radial-gradient(circle at 50% 72%,rgba(212,168,83,.3),rgba(200,30,58,.14) 58%,rgba(255,249,243,.85) 100%);border:2px solid var(--xmas-gold)}
+.santa-hint-pill{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);white-space:nowrap;background:linear-gradient(135deg,var(--xmas-red),var(--xmas-red-dk));border:1px solid var(--xmas-gold-lt);color:#FFF8EB;font-size:10.5px;font-weight:800;padding:2px 9px;border-radius:999px;box-shadow:0 4px 10px rgba(33,26,54,.26)}
+.santa-min-btn{position:absolute;top:-6px;right:-6px;z-index:3;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--xmas-gold);background:#1E1B2B;color:#FFF8EB;font-size:14px;font-weight:800;line-height:1;cursor:pointer;display:grid;place-items:center}
+.santa-min-btn:hover{background:var(--xmas-red)}
+.santa-restore-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 6px;border-radius:999px;background:#1E1B2B;border:1.5px solid var(--xmas-gold);color:#FFF8EB;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 8px 20px rgba(33,26,54,.24)}
+.santa-restore-btn img{width:26px;height:26px;border-radius:50%;object-fit:cover;object-position:50% 10%;border:1px solid var(--xmas-gold)}
+.santa-restore-btn[hidden]{display:none}
 .bd b{display:block;font-weight:800;font-size:15px;color:#fff;font-variant-numeric:tabular-nums}
 .bd span{font-size:12px;color:#C9C3DD;line-height:1.3;display:block}
 .nums{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;border-top:1px solid rgba(255,255,255,.12);padding-top:12px}
@@ -233,6 +288,14 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:64p
 .pl .badge{grid-column:1/-1;justify-self:start;font-size:12.5px;font-weight:800;color:#fff;background:var(--pri);border-radius:999px;padding:3px 10px}
 .pl .mem{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--pri-dk);background:var(--lav);border-radius:10px;padding:6px 10px;line-height:1.4}
 .pl .mem.off{background:var(--bg);color:var(--mute);font-weight:600;font-size:12.5px}
+.pl-acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pl-pay{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:36px;padding:6px 11px;border-radius:10px;background:var(--pri);color:#fff;font-size:12.5px;font-weight:800;text-decoration:none;transition:opacity .15s}
+.pl-pay:hover{opacity:.9}
+.pl-pay:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.pl-pay.sub{background:var(--bg);color:var(--ink);border:1.5px solid var(--line)}
+.pl-pay.sub:hover{border-color:var(--pri);color:var(--pri-dk)}
+.pl-pay.groble{background:var(--lav);color:var(--pri-dk);border:1.5px solid var(--pri)}
+@media(max-width:520px){.pl.weekend{grid-template-columns:auto 1fr;gap:8px 14px}.pl.weekend .p{order:1}.pl.weekend .won{order:2;white-space:nowrap}.pl.weekend .h{grid-column:1/-1;order:3}.pl.weekend .mem{order:4}.pl.weekend .pl-acts{order:5}}
 .mem-bar{margin:0 0 14px;background:var(--lav);border:1.5px solid var(--lav-2);border-radius:18px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
 .mem-bar-txt{min-width:0;flex:1 1 260px}
 .mem-bar-txt b{display:block;color:var(--pri-dk);font-size:16px;font-weight:800;margin-bottom:2px}
@@ -383,8 +446,9 @@ footer p{margin:10px 0 0}
 .vr-sign{margin-top:auto;padding-top:56px;font-size:12px;color:var(--vr-mute);letter-spacing:.04em}
 html.vr-lock{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.vroom[open]{animation:none}html{scroll-behavior:auto}.btn,.pick,.tr,.mem-join{transition:none}}
-@media (max-width:899px){.shot .rec{position:static;margin:12px 0 0;display:inline-flex}.shot .yb{position:static;margin:12px 0 0}.hero-cap{margin-top:12px}.badges{grid-template-columns:1fr}.bd .emb{width:48px;height:48px}
+@media (max-width:899px){.hero-cap{margin-top:10px}.badges{grid-template-columns:1fr}.bd .emb,.bd .emb-img{width:48px;height:48px}
  .vr-wrap{padding:76px 16px 72px}.vr-item{grid-template-columns:1fr}.vr-desc{grid-column:1}.vr-no{padding-top:0}}
+@media (max-width:640px){.holiday-ribbon{font-size:12px}.hero-santa{grid-template-columns:72px 1fr;padding:7px 10px 7px 8px;gap:10px}.hero-santa-stage{width:72px;height:72px}.hero-vid-ctrl{right:8px;bottom:8px;padding:5px 10px;font-size:11px}.santa-widget{right:10px;bottom:12px}.santa-trigger{width:80px;height:80px}.santa-hint-pill{font-size:10px;padding:2px 7px}}
 @media (min-width:900px){
  section{padding-block:72px}
  .nl a{display:inline-flex}
@@ -450,40 +514,48 @@ html.vr-lock{overflow:hidden}
 </defs>
 </svg>
 
+<canvas id="snowCanvas" aria-hidden="true"></canvas>
+<div class="holiday-ribbon" role="region" aria-label="2026 크리스마스 에디션 인사">
+<div class="wrap">
+<div class="hr-left"><span class="hr-badge">2026 CHRISTMAS</span><span class="hr-text">🎄 <b>2026 크리스마스 에디션</b> · 산타 유비서와 함께하는 연말 배그 코칭</span></div>
+<button type="button" class="snow-toggle" id="snowToggle" aria-pressed="true" aria-label="눈 내림 효과 켜기 또는 끄기"><span class="dot" aria-hidden="true"></span><span id="snowToggleLabel">❄️ 눈 내림 ON</span></button>
+</div>
+</div>
 <header class="top"><div class="wrap">
-<nav aria-label="주 메뉴"><a class="logo" href="#top" aria-label="MRI ACADEMY 처음으로"><i aria-hidden="true">M</i>MRI ACADEMY</a><div class="nl"><a href="#lead">원장 · 트레이너</a><a href="#plans">가격</a><a href="#videos">강의 영상</a><a href="#faq">자주 묻는 질문</a><a class="cta" href="apply.html?utm_source=site&amp;utm_medium=top">레벨 테스트</a></div></nav>
+<nav aria-label="주 메뉴"><a class="logo" href="#top" aria-label="MRI ACADEMY 처음으로"><i aria-hidden="true">M</i><img class="logo-emb" src="img/hero/survivor_emblem.png" alt="" width="26" height="26">MRI ACADEMY</a><div class="nl"><a href="#lead">원장 · 트레이너</a><a href="#plans">가격</a><a href="#videos">강의 영상</a><a href="#faq">자주 묻는 질문</a><a class="cta" href="apply.html?utm_source=site&amp;utm_medium=top">레벨 테스트</a></div></nav>
 </div></header>
 
 <main id="top">
 <div class="wrap">
-<!-- 1 첫 화면 — 수강생 과녁 기록(소개 영상 속 화면 · 실내 사격장 50m · 3/10 → 22분 뒤 7/7 · 오너 11/14 「이대로 반영」 기록 그대로) -->
+<!-- 1 첫 화면 — 2026 크리스마스 1080p60 실전 경쟁전 히어로 영상 + 라이브 산타 유비서 -->
 <div class="hero">
 <div>
-<span class="eyebrow">배틀그라운드 경쟁전 코칭</span>
+<div class="hero-badges"><span class="eyebrow">배틀그라운드 경쟁전 코칭</span><span class="eyebrow-xmas">🎄 2026 크리스마스 에디션</span></div>
 <h1>배그 실력,<br><em>레벨 테스트</em>부터<br>같이 봐요</h1>
 <p class="lead">내 판 다시보기로 어디서 막혔는지 60~90분 동안 같이 찾아요. 시작점은 트레이너가 정해요</p>
-<div class="cta-col"><a class="btn" href="apply.html?utm_source=site&amp;utm_medium=hero">레벨 테스트 신청 <small>20,000원</small></a><p class="note">단품 유료 진단(수강료 차감·진행 후 환불 없음) · 테스트 없이 정규 레슨 바로 시작도 가능해요</p><a class="link" href="#plans">가격 먼저 볼래요</a></div>
+<div class="cta-col"><a class="btn" href="apply.html?utm_source=site&amp;utm_medium=hero">레벨 테스트 신청 <small>20,000원</small></a><a class="btn-disc" href="https://discord.gg/YfZD8d22wJ?utm_source=site&amp;utm_medium=hero_discord" target="_blank" rel="noopener" data-discord-pos="hero">💬 디스코드 바로 들어가기</a><p class="note">단품 유료 진단(수강료 차감·진행 후 환불 없음) · 테스트 없이 정규 레슨 바로 시작도 가능해요</p><a class="link" href="#plans">가격 먼저 볼래요</a></div>
 </div>
 <div>
 <div class="shot">
-<div class="ph"><video id="rangeVid" muted loop playsinline preload="metadata" poster="img/a/range_target.jpg" width="648" height="614" aria-label="실내 사격장 50m 표적 화면 · 처음 3/10에서 22분 뒤 7/7"><source src="img/a/range_target.webm" type="video/webm"><source src="img/a/range_target.mp4" type="video/mp4"></video></div>
-<span class="tag">수강생 기록 · 실내 사격장 50m</span>
-<div class="rec"><div><span>처음 상담</span><b class="n a">3/10</b></div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-5-5 5 5-5 5"/></svg><div><span>22분 뒤</span><b class="n b">7/7</b></div></div>
-<div class="yb"><img src="img/a/yb_face.png" alt="" width="70" height="70"><p><b>유비서</b>처음이면 여기부터 봐요</p></div>
+<div class="ph"><video id="heroVid" autoplay muted loop playsinline preload="auto" poster="img/hero/mri_hero_1080p_christmas_poster.webp" width="1920" height="1080" aria-label="MRI ACADEMY 배틀그라운드 경쟁전 1080p60 실전 하이라이트"><source src="img/hero/mri_hero_1080p_christmas.webm" type="video/webm"><source src="img/hero/mri_hero_1080p_christmas.mp4" type="video/mp4"></video><span class="tag">실전 경쟁전 1080p60 · 크리스마스 에디션</span><button type="button" class="hero-vid-ctrl" id="heroPlayToggle" aria-pressed="true" aria-label="히어로 영상 재생 또는 일시정지"><span class="v-ico" id="heroPlayIco" aria-hidden="true">⏸</span><span id="heroPlayTxt">영상 일시정지</span></button></div>
+<div class="hero-santa">
+<div class="hero-santa-stage"><video class="santa-layer" id="heroSantaVid" autoplay muted loop playsinline preload="auto" poster="img/yubiseo/mri_site_santa_avatar.webp" aria-label="산타 유비서 라이브 캐릭터"><source src="img/yubiseo/mri_site_santa_alive_wave.webm" type="video/webm"></video><video class="santa-layer hidden-layer" id="heroSantaVidAlt" autoplay muted loop playsinline preload="auto" poster="img/yubiseo/mri_site_santa_avatar.webp" aria-hidden="true"><source src="img/yubiseo/mri_site_santa_alive_blanket.webm" type="video/webm"></video></div>
+<div class="hero-santa-copy"><span class="hero-santa-tag"><i aria-hidden="true"></i>LIVE SANTA YUBISEO</span><b>산타 유비서가 처음부터 안내해요</b><p>처음이면 레벨 테스트부터 같이 봐요 · 궁금한 건 디스코드로 바로 물어봐요</p></div>
 </div>
-<p class="hero-cap">감도는 그대로 두고 초탄 반동만 잡은 기록이에요 · 이름은 밝히지 않아요</p>
+</div>
+<p class="hero-cap">서바이버 트레이너 · 원장 직강 실제 경쟁전 플레이 · 우측 하단 버튼으로 영상을 언제든 재생·일시정지할 수 있어요</p>
 </div>
 </div>
 </div>
 
-<!-- 2 원장 · 트레이너 — 휘장 = 디자인-6(무리 11/27 「1위 육각형 퀄리티 · 서바이버 마크」 · 공식 티어 마크 대신 자체 SVG) · S38 줄 = 무리 dak.gg 캡처 「두 계정 모두 · 평균 583 / 664딜」 · 전적 · 숫자는 지금 사이트 정본 그대로(원장 기록 = 오너 11/11 · 누적 = 회계 11/13 · 신청 = 11/14 조회 · 유튜브 = 11/12 스튜디오) -->
+<!-- 2 원장 · 트레이너 — 공식 서바이버 엠블럼 · 공식 트레이너 포트레이트 적용 · 전적 · 숫자는 기존 정본 그대로 -->
 <section id="lead" aria-labelledby="leadH"><div class="wrap">
 <div class="proof">
 <h2 id="leadH">원장 이무리 전적<small>2023년 10월부터 직강 · 이무리 유튜브 운영</small></h2>
 <div class="badges">
 <div class="bd"><svg class="emb" aria-hidden="true"><use href="#medal"/></svg><div><b>S29 카카오 1위</b><span>5,000 RP · 평균 딜량 684</span></div></div>
-<!-- S36 카드 대체 = 무리 원문 11/27 「5천점 및 서바이버 다수 이렇게하자 29~38시즌」 --><div class="bd"><svg class="emb" aria-hidden="true"><use href="#crest"/></svg><div><b>S29~S38 5,000점</b><span>서바이버 다수</span></div></div>
-<div class="bd"><svg class="emb" aria-hidden="true"><use href="#crest"/></svg><div><b>S38 스팀 서바이버</b><span>두 계정 모두 · 평균 583 / 664딜</span></div></div>
+<!-- S36 카드 대체 = 무리 원문 11/27 「5천점 및 서바이버 다수 이렇게하자 29~38시즌」 --><div class="bd"><img class="emb-img" src="img/hero/survivor_emblem.png" alt="배틀그라운드 서바이버 공식 엠블럼" width="54" height="54" loading="lazy"><div><b>S29~S38 5,000점</b><span>서바이버 다수</span></div></div>
+<div class="bd"><img class="emb-img" src="img/hero/survivor_emblem.png" alt="" width="54" height="54" loading="lazy"><div><b>S38 스팀 서바이버</b><span>두 계정 모두 · 평균 583 / 664딜</span></div></div>
 <div class="bd"><svg class="emb" aria-hidden="true"><use href="#mic"/></svg><div><b>직강 1,200회 이상</b><span>원장 직강 105명</span></div></div>
 </div>
 <div class="nums"><div><b>170명 이상</b><span>누적 수강생</span></div><div><b>30명</b><span>최근 30일 신청</span><span>레벨 테스트 23 · 사이트 신청 7</span></div></div>
@@ -491,9 +563,9 @@ html.vr-lock{overflow:hidden}
 <a class="link yt-go" href="https://www.youtube.com/@mriacademy-w6v" target="_blank" rel="noopener">이무리 유튜브</a>
 </div>
 <div class="trs" id="trainers" style="margin-top:12px">
-<a class="tr" href="#direct" data-tab-open="direct"><svg class="emb" aria-hidden="true"><use href="#medal"/></svg><div><b>이무리 · 원장</b><span>직강 8회 · 16회 · 주말 자유반</span><em>원장 직강 보기</em></div></a>
-<a class="tr" href="apply.html?utm_source=site&amp;utm_medium=trainers&amp;utm_content=hyuntae"><svg class="emb" aria-hidden="true"><use href="#crest"/></svg><div><b>현태 · 트레이너</b><span>S41 스팀 서바이버 4,527 RP · 레슨 2,496판</span><em>현태에게 신청</em></div></a>
-<a class="tr" href="apply.html?utm_source=site&amp;utm_medium=trainers&amp;utm_content=jungu"><svg class="emb" aria-hidden="true"><use href="#crest"/></svg><div><b>준구 · 트레이너</b><span>S38 서바이버 · 레슨 1,425판</span><em>준구에게 신청</em></div></a>
+<a class="tr" href="#direct" data-tab-open="direct"><img class="tr-portrait" src="img/trainers/portrait_muri.webp" alt="이무리 원장" width="64" height="64" loading="lazy"><div><b>이무리 · 원장</b><span>직강 8회 · 16회 · 주말 자유반</span><em>원장 직강 보기</em></div></a>
+<a class="tr" href="apply.html?utm_source=site&amp;utm_medium=trainers&amp;utm_content=hyuntae"><img class="tr-portrait" src="img/trainers/portrait_hyuntae.webp" alt="현태 트레이너" width="64" height="64" loading="lazy"><div><b>현태 · 트레이너</b><span>S41 스팀 서바이버 4,527 RP · 레슨 2,496판</span><em>현태에게 신청</em></div></a>
+<a class="tr" href="apply.html?utm_source=site&amp;utm_medium=trainers&amp;utm_content=jungu"><img class="tr-portrait" src="img/trainers/portrait_jungu.webp" alt="준구 트레이너" width="64" height="64" loading="lazy"><div><b>준구 · 트레이너</b><span>S38 서바이버 · 레슨 1,425판</span><em>준구에게 신청</em></div></a>
 </div>
 <!-- 원장에게 바로 신청 — 오너 10/3 지정 창구 그대로 -->
 <div class="direct" id="ask"><b>원장에게 바로 신청</b><span>디스코드 e_muri(친구 추가 후 메시지)</span><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">MRI ACADEMY 디스코드</a><a href="mailto:shlee9498@gmail.com">shlee9498@gmail.com</a></div>
@@ -527,10 +599,10 @@ html.vr-lock{overflow:hidden}
 <div class="st"><span class="no">B</span><div><h3>레벨 테스트 없이 레슨 바로 시작</h3><p>처음부터 레슨 수강권을 바로 신청하면 테스트비 없이 1회차 첫날 수업에서 진단과 코칭을 함께 시작해요</p><span class="won">테스트비 0원</span></div></div>
 <div class="st"><span class="no">→</span><div><h3>디스코드 일정 · 트레이너 배정</h3><p>신청 후 디스코드(e_muri)로 일정과 담당 트레이너를 맞춰 바로 수업에 들어가요</p></div></div>
 </div>
-<div class="yb flow-yb"><img src="img/a/yb_face.png" alt="" width="64" height="64" loading="lazy"><p><b>유비서</b>다시보기는 파일로 보내도 되고, 게임 안에서 잠가 두면 수업 때 같이 봐요</p></div>
+<div class="yb flow-yb"><img src="img/yubiseo/mri_site_santa_avatar.webp" alt="산타 유비서" width="64" height="64" loading="lazy"><p><b>산타 유비서</b>다시보기는 파일로 보내도 되고, 게임 안에서 잠가 두면 수업 때 같이 봐요</p></div>
 </div></section>
 
-<!-- 5 가격 — 오너 OK 11/27 · #715 · 계약 §9.82 그대로(11/27 결제분부터 · 총무 11/27 「12/1 예약 취소 → 오늘 반영」 · 토스 심사 대상) · 원장 직강 = 오너 OK 11/27(8회 29만 · 16회 55만 · 주말 자유반 · 통합반 · 세트는 화면에서 내림). 숫자 · 조건을 다듬지 않는다 -->
+<!-- 5 가격 — 오너 OK 11/27 · #715 · 계약 §9.82 그대로(11/27 결제분부터 · 총무 11/27 「12/1 예약 취소 → 오늘 반영」 · 토스 심사 대상) · 원장 직강 = 오너 OK 11/27(8회 29만 · 16회 55만 · 세트는 화면에서 내림) + 2026-12-13 오너 OK 「낮춰서 많이」(주말 자유반 199k · 직강생 149k · 체험 39k · 통합반 429k · q_1797181). 숫자 · 조건을 다듬지 않는다 -->
 <section id="plans" style="padding-top:8px" aria-label="가격"><div class="wrap">
 <div class="ptabs" role="tablist" aria-label="가격 종류"><button type="button" role="tab" id="tabLesson" aria-controls="lesson" aria-selected="true" data-tab="lesson">트레이너 레슨</button><button type="button" role="tab" id="tabDirect" aria-controls="direct" aria-selected="false" data-tab="direct" tabindex="-1">이무리 직강</button></div>
 <div class="tpanel" id="lesson" role="tabpanel" aria-labelledby="tabLesson">
@@ -608,8 +680,8 @@ html.vr-lock{overflow:hidden}
 <div class="plans dplans">
 <div class="pl first"><span class="p">8<small>회</small></span><span class="h"><b>원장 직강 8회</b>1회 3시간</span><span class="won">290,000원</span></div>
 <div class="pl"><span class="p">16<small>회</small></span><span class="h"><b>원장 직강 16회</b>16회 과정</span><span class="won">550,000원</span></div>
-<div class="pl"><span class="badge">첫 달 6명 한정</span><span class="p">주말<small>반</small></span><span class="h"><b>주말 자유반</b>토 · 일 13~18시 · 경쟁전으로 수업</span><span class="won">월 249,000원</span><span class="mem">체험 39,000원(등록하면 차감) · 직강생 199,000원</span></div>
-<div class="pl"><span class="p">통합<small>반</small></span><span class="h"><b>통합반</b>지정 8회 + 주말 자유반 4주</span><span class="won">449,000원</span></div>
+<div class="pl weekend"><span class="badge">첫 달 6명 한정</span><span class="p">주말<small>반</small></span><span class="h"><b>주말 자유반</b>토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요</span><span class="won">월 199,000원</span><span class="mem">체험 39,000원(등록하면 차감) · 직강생 149,000원</span><div class="pl-acts"><a class="pl-pay" data-groble-slot="weekend" href="apply.html?pay=weekend&amp;utm_source=site&amp;utm_medium=direct_card">카드 결제</a><a class="pl-pay sub" data-groble-slot="weekendDirect" href="apply.html?pay=weekendDirect&amp;utm_source=site&amp;utm_medium=direct_card">직강생가 결제</a><a class="pl-pay sub" data-groble-slot="weekendTrial" href="apply.html?pay=weekendTrial&amp;utm_source=site&amp;utm_medium=direct_card">1일 체험 결제</a></div></div>
+<div class="pl"><span class="p">통합<small>반</small></span><span class="h"><b>통합반</b>지정 8회 + 주말 자유반 4주</span><span class="won">429,000원</span><div class="pl-acts"><a class="pl-pay" data-groble-slot="combo" href="apply.html?pay=combo&amp;utm_source=site&amp;utm_medium=direct_card">카드 결제</a></div></div>
 </div>
 <p class="again">주말 자유반은 실력대 상관없이 모두 같은 시간에 경쟁전으로 수업해요</p>
 <div class="side dside">
@@ -619,7 +691,7 @@ html.vr-lock{overflow:hidden}
 <div class="dcta"><a class="btn" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">원장에게 디스코드로 신청</a></div>
 <div class="pnotes">
 <p>예전에 세트(직강 + 레슨)를 산 분은 산 그대로 이용할 수 있어요</p>
-<p>환불은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불해요. 자세한 기준은 <a href="terms.html">이용약관 제7조</a>에 있어요</p>
+<p>환불은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불해요. 주말 자유반은 시작 후 남은 주말 수 비례 환불이며, 통합반은 지정 8회와 주말 자유반 4주를 정가 비(290,000 : 199,000)로 나눠 각각 비례 환불해요. 자세한 기준은 <a href="terms.html">이용약관 제7조</a>에 있어요</p>
 </div>
 <a class="vip-door link" href="#vip" data-vip-open>정해진 구성 말고 원장과 1:1로 맞추고 싶다면<span>VIP 룸</span></a>
 </div>
@@ -660,7 +732,7 @@ html.vr-lock{overflow:hidden}
 <details><summary>기존 수강생인데 가격이 바뀌었어요. 저도 새 가격인가요?</summary><div class="a">새 가격은 <b>11월 27일 결제분부터</b>예요. 이미 구매한 수강권은 <b>같은 회차로 그대로 이어 쓰고</b><span data-legacy-repurchase-until="2027-01-01T00:00:00+09:00">, 11월 30일까지 레슨을 결제한 적이 있으면 <b>12월 31일까지 기존 가격으로 한 번</b> 더 결제할 수 있어요. <b>레슨 10회 수강권 45,000원 · 21회 90,000원 · 33회 140,000원</b> 중에서 고르면 남은 수업 회차에 그대로 반영돼요</span><span data-legacy-repurchase-after="2027-01-01T00:00:00+09:00" hidden>, 추가 결제는 새 가격표 기준으로 진행해요</span>.</div></details>
 </div>
 <div class="ask">
-<div class="yb"><img src="img/a/yb_face.png" alt="" width="64" height="64" loading="lazy"><p><b>유비서</b>여기 없는 건 MRI ACADEMY 디스코드에서 물어봐요</p></div>
+<div class="yb"><img src="img/yubiseo/mri_site_santa_avatar.webp" alt="산타 유비서" width="64" height="64" loading="lazy"><p><b>산타 유비서</b>여기 없는 건 MRI ACADEMY 디스코드에서 물어봐요</p></div>
 <a class="btn" href="apply.html?utm_source=site&amp;utm_medium=end">레벨 테스트 신청 <small>20,000원</small></a>
 <a class="link" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">간단한 질문은 디스코드로</a>
 </div>
@@ -694,16 +766,202 @@ html.vr-lock{overflow:hidden}
 <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
 </div></footer>
 
+<!-- 플로팅 라이브 산타 유비서 위젯 (우하단 · 클릭 시 빠른 안내 말풍선 · 최소화 가능) -->
+<aside class="santa-widget" id="santaWidget" aria-label="산타 유비서 빠른 도우미">
+  <div class="santa-bubble" id="santaBubble" role="dialog" aria-label="산타 유비서 빠른 메뉴" hidden>
+    <div class="sb-head">
+      <div class="sb-head-title">🎄 산타 유비서가 빠르게 안내해 드릴게요!</div>
+      <button type="button" class="sb-head-close" id="santaBubbleClose" aria-label="말풍선 닫기">×</button>
+    </div>
+    <div class="sb-actions">
+      <a class="sb-act act-pri" href="apply.html?utm_source=site&amp;utm_medium=santa_widget"><span>🎯 레벨테스트 신청</span><span>이동 ›</span></a>
+      <a class="sb-act act-disc" href="https://discord.gg/YfZD8d22wJ?utm_source=site&amp;utm_medium=santa_widget" target="_blank" rel="noopener" data-discord-pos="santa_widget"><span>💬 디스코드 바로가기</span><span>입장 ›</span></a>
+      <a class="sb-act" href="#plans" id="santaJumpPlans"><span>📋 수업 · 가격 보기</span><span>보기 ›</span></a>
+    </div>
+  </div>
+  <div class="santa-dock" id="santaDock">
+    <button type="button" class="santa-min-btn" id="santaMinBtn" aria-label="산타 유비서 위젯 접기" title="위젯 접기">−</button>
+    <button type="button" class="santa-trigger" id="santaTrigger" aria-expanded="false" aria-controls="santaBubble" aria-label="산타 유비서 메뉴 열기">
+      <div class="santa-trigger-stage">
+        <video class="santa-layer" id="floatSantaVid" autoplay muted loop playsinline preload="auto" poster="img/yubiseo/mri_site_santa_avatar.webp" aria-label="라이브 산타 유비서 플로팅 캐릭터"><source src="img/yubiseo/mri_site_santa_alive_blanket.webm" type="video/webm"></video>
+        <video class="santa-layer hidden-layer" id="floatSantaVidAlt" autoplay muted loop playsinline preload="auto" poster="img/yubiseo/mri_site_santa_avatar.webp" aria-hidden="true"><source src="img/yubiseo/mri_site_santa_alive_wave.webm" type="video/webm"></video>
+      </div>
+      <span class="santa-hint-pill">🎄 산타 유비서</span>
+    </button>
+  </div>
+  <button type="button" class="santa-restore-btn" id="santaRestoreBtn" hidden aria-label="산타 유비서 다시 열기"><img src="img/yubiseo/mri_site_santa_avatar.webp" alt="" width="26" height="26"><span>🎄 산타 유비서</span></button>
+</aside>
+
 <script>
-// 첫 화면 수강생 기록 영상 — 소리 없이 반복. 움직임 줄이기 설정이면 재생하지 않고 포스터 사진만 둔다
+// 첫 화면 1080p60 히어로 영상 + 라이브 산타 유비서 자동재생(prefers-reduced-motion 차단 제거 · 재시도 + 재생/일시정지 버튼) + 눈 내림 + 디스코드 클릭 기록
 (function(){
-  var v = document.getElementById("rangeVid");
-  if (!v) return;
-  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce) return;
-  v.muted = true;
-  var p = v.play();
-  if (p && p.catch) p.catch(function(){});
+  function attachResilientAutoplay(v){
+    if (!v) return { isUserPaused: function(){ return false; }, setUserPaused: function(){} };
+    var userPaused = false;
+    v.muted = true;
+    v.defaultMuted = true;
+    v.playsInline = true;
+    v.loop = true;
+    v.setAttribute("muted", "");
+    v.setAttribute("playsinline", "");
+    v.setAttribute("autoplay", "");
+    function tryPlay(){
+      if (userPaused) return;
+      v.muted = true;
+      var p = v.play();
+      if (p && typeof p.catch === "function") p.catch(function(){});
+    }
+    tryPlay();
+    ["loadedmetadata", "loadeddata", "canplay", "canplaythrough"].forEach(function(ev){
+      v.addEventListener(ev, tryPlay);
+    });
+    document.addEventListener("visibilitychange", function(){
+      if (!document.hidden && !userPaused && v.paused) tryPlay();
+    });
+    setTimeout(function(){ if (!userPaused && v.paused) tryPlay(); }, 250);
+    setTimeout(function(){ if (!userPaused && v.paused) tryPlay(); }, 900);
+    return {
+      isUserPaused: function(){ return userPaused; },
+      setUserPaused: function(val){
+        userPaused = !!val;
+        if (userPaused) v.pause();
+        else tryPlay();
+      }
+    };
+  }
+  var heroVid = document.getElementById("heroVid");
+  var heroCtrl = attachResilientAutoplay(heroVid);
+  var heroBtn = document.getElementById("heroPlayToggle");
+  var heroIco = document.getElementById("heroPlayIco");
+  var heroTxt = document.getElementById("heroPlayTxt");
+  function syncHeroBtn(){
+    if (!heroVid || !heroBtn) return;
+    var playing = !heroVid.paused && !heroCtrl.isUserPaused();
+    heroBtn.setAttribute("aria-pressed", playing ? "true" : "false");
+    if (heroIco) heroIco.textContent = playing ? "⏸" : "▶";
+    if (heroTxt) heroTxt.textContent = playing ? "영상 일시정지" : "영상 재생";
+  }
+  if (heroBtn && heroVid) {
+    heroBtn.addEventListener("click", function(){
+      heroCtrl.setUserPaused(!heroCtrl.isUserPaused());
+      syncHeroBtn();
+    });
+    heroVid.addEventListener("playing", syncHeroBtn);
+    heroVid.addEventListener("pause", syncHeroBtn);
+  }
+  function initCrossfade(id1, id2, ms){
+    var v1 = document.getElementById(id1), v2 = document.getElementById(id2);
+    if (!v1) return;
+    attachResilientAutoplay(v1);
+    if (!v2) return;
+    attachResilientAutoplay(v2);
+    var first = true;
+    setInterval(function(){
+      if (document.hidden || v2.readyState < 2) return;
+      first = !first;
+      v1.classList.toggle("hidden-layer", !first);
+      v2.classList.toggle("hidden-layer", first);
+    }, ms);
+  }
+  initCrossfade("heroSantaVid", "heroSantaVidAlt", 6500);
+  initCrossfade("floatSantaVid", "floatSantaVidAlt", 7200);
+  var trigger = document.getElementById("santaTrigger");
+  var bubble = document.getElementById("santaBubble");
+  var closeBtn = document.getElementById("santaBubbleClose");
+  var minBtn = document.getElementById("santaMinBtn");
+  var dock = document.getElementById("santaDock");
+  var restoreBtn = document.getElementById("santaRestoreBtn");
+  var jumpPlans = document.getElementById("santaJumpPlans");
+  function setBubble(open){
+    if (!bubble || !trigger) return;
+    bubble.hidden = !open;
+    trigger.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  if (trigger) trigger.addEventListener("click", function(){ setBubble(bubble.hidden); });
+  if (closeBtn) closeBtn.addEventListener("click", function(){ setBubble(false); });
+  if (jumpPlans) jumpPlans.addEventListener("click", function(){ setBubble(false); });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape" && bubble && !bubble.hidden) setBubble(false); });
+  if (minBtn && dock && restoreBtn) {
+    minBtn.addEventListener("click", function(e){
+      e.stopPropagation();
+      setBubble(false);
+      dock.hidden = true;
+      restoreBtn.hidden = false;
+    });
+    restoreBtn.addEventListener("click", function(){
+      restoreBtn.hidden = true;
+      dock.hidden = false;
+    });
+  }
+  document.querySelectorAll("[data-discord-pos]").forEach(function(a){
+    a.addEventListener("click", function(){
+      if (window.mriTrack) mriTrack("discord_click", { page: location.pathname, position: a.getAttribute("data-discord-pos") || "etc" });
+    });
+  });
+  var snowCanvas = document.getElementById("snowCanvas");
+  var snowToggle = document.getElementById("snowToggle");
+  var snowLabel = document.getElementById("snowToggleLabel");
+  var snowOn = true, snowRaf = 0;
+  if (snowCanvas && snowCanvas.getContext) {
+    var ctx = snowCanvas.getContext("2d");
+    var sw = 0, sh = 0, sdpr = 1, flakes = [];
+    function resizeSnow(){
+      sdpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      sw = window.innerWidth; sh = window.innerHeight;
+      snowCanvas.width = Math.floor(sw * sdpr);
+      snowCanvas.height = Math.floor(sh * sdpr);
+      ctx.setTransform(sdpr, 0, 0, sdpr, 0, 0);
+      var cnt = sw < 640 ? 20 : 34;
+      if (flakes.length !== cnt) {
+        flakes = [];
+        for (var i = 0; i < cnt; i++) {
+          flakes.push({
+            x: Math.random() * sw, y: Math.random() * sh,
+            r: 1.4 + Math.random() * 2.1,
+            vy: 0.35 + Math.random() * 0.6, vx: -0.22 + Math.random() * 0.44,
+            phase: Math.random() * Math.PI * 2,
+            alpha: 0.16 + Math.random() * 0.2,
+            gold: (i % 3 === 0)
+          });
+        }
+      }
+    }
+    function drawSnow(){
+      if (!snowOn || document.hidden) return;
+      ctx.clearRect(0, 0, sw, sh);
+      for (var i = 0; i < flakes.length; i++) {
+        var f = flakes[i];
+        f.phase += 0.012;
+        f.y += f.vy;
+        f.x += f.vx + Math.sin(f.phase) * 0.25;
+        if (f.y > sh + 8) { f.y = -8; f.x = Math.random() * sw; }
+        if (f.x > sw + 8) f.x = -8;
+        if (f.x < -8) f.x = sw + 8;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = f.gold ? ("rgba(212,168,83," + f.alpha.toFixed(2) + ")") : ("rgba(165,180,210," + f.alpha.toFixed(2) + ")");
+        ctx.fill();
+      }
+      snowRaf = requestAnimationFrame(drawSnow);
+    }
+    resizeSnow();
+    window.addEventListener("resize", resizeSnow, { passive: true });
+    document.addEventListener("visibilitychange", function(){
+      if (!document.hidden && snowOn) { cancelAnimationFrame(snowRaf); snowRaf = requestAnimationFrame(drawSnow); }
+    });
+    snowRaf = requestAnimationFrame(drawSnow);
+    if (snowToggle) {
+      snowToggle.addEventListener("click", function(){
+        snowOn = !snowOn;
+        snowToggle.setAttribute("aria-pressed", snowOn ? "true" : "false");
+        if (snowLabel) snowLabel.textContent = snowOn ? "❄️ 눈 내림 ON" : "❄️ 눈 내림 OFF";
+        snowCanvas.classList.toggle("snow-off", !snowOn);
+        cancelAnimationFrame(snowRaf);
+        if (snowOn) snowRaf = requestAnimationFrame(drawSnow);
+        else ctx.clearRect(0, 0, sw, sh);
+      });
+    }
+  }
 })();
 // 가격 탭 — 트레이너 레슨 / 이무리 직강. 하나를 열면 다른 쪽 패널은 통째로 숨긴다. data-tab-open 링크는 해당 탭을 열고 가격 칸으로 간다. 
 (function(){
@@ -932,6 +1190,37 @@ function applyLegacyRepurchaseCutoff(nowMs){
   return active;
 }
 applyLegacyRepurchaseCutoff(Date.now());
+// 주말 자유반 · 통합반 그로블 카드 결제 링크 슬롯 — env(GROBLE_LINK_WEEKEND* · GROBLE_LINK_COMBO) 설정 시에만 보조 버튼 노출(https:// 만 허용)
+(function(){
+  var slots = document.querySelectorAll("[data-groble-slot]");
+  if (!slots.length) return;
+  var LABELS = {
+    weekend: "그로블 결제(199,000원)",
+    weekendDirect: "그로블 직강생가(149,000원)",
+    weekendTrial: "그로블 체험(39,000원)",
+    combo: "그로블 결제(429,000원)",
+  };
+  function safeHttps(u){ var t = String(u || "").trim(); return /^https:\/\/[A-Za-z0-9.-]+(\/[^\s"'<>]*)?$/.test(t) ? t : ""; }
+  fetch("https://mri-academy-production.up.railway.app/api/payments/weekend-links")
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(d){
+      var links = d && d.ok && d.links && typeof d.links === "object" ? d.links : null;
+      if (!links) return;
+      slots.forEach(function(anchor){
+        var key = anchor.getAttribute("data-groble-slot");
+        var url = safeHttps(links[key]);
+        if (!url || !anchor.parentElement) return;
+        var a = document.createElement("a");
+        a.className = "pl-pay groble";
+        a.href = url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = LABELS[key] || "그로블 결제";
+        anchor.parentElement.appendChild(a);
+      });
+    })
+    .catch(function(){});
+})();
 </script>
 </body>
 </html>

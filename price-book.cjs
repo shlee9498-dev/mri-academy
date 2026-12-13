@@ -7,18 +7,28 @@
 // ============================================================
 "use strict";
 
+const DEFAULT_WEEKEND_PRICES = Object.freeze({ weekend: 199000, weekendDirect: 149000, weekendTrial: 39000, combo: 429000 });
+const DEFAULT_WEEKEND_DESC = "토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요";
+let loadedWeekendPrices = DEFAULT_WEEKEND_PRICES;
+let loadedWeekendDesc = DEFAULT_WEEKEND_DESC;
+
 let cache = null;
 // config/payments.js 는 ES 모듈이라 동적 import 로 읽는다(한 번만).
 function loadPrices() {
-  if (!cache) cache = import("./config/payments.js").then((m) => ({
-    PRICES: m.PRICES,
-    MEMBERSHIP_FIRST_PRICES: m.MEMBERSHIP_FIRST_PRICES || { lesson30: 135000, lesson100: 432000 },
-    VOUCHER_VALIDITY_MONTHS: m.VOUCHER_VALIDITY_MONTHS ?? null,
-    LEGACY_REPURCHASE_CUTOFF_ISO: m.LEGACY_REPURCHASE_CUTOFF_ISO || "2027-01-01T00:00:00+09:00",
-    LEGACY_REPURCHASE_PRODUCTS: m.LEGACY_REPURCHASE_PRODUCTS || [],
-    isLegacyRepurchaseActive: m.isLegacyRepurchaseActive || ((ms = Date.now()) => Number(ms) < Date.parse("2027-01-01T00:00:00+09:00")),
-  }))
-    .catch((e) => { cache = null; throw e; });
+  if (!cache) cache = import("./config/payments.js").then((m) => {
+    if (m.WEEKEND_BUNDLE_PRICES) loadedWeekendPrices = m.WEEKEND_BUNDLE_PRICES;
+    if (m.WEEKEND_FREE_DESC) loadedWeekendDesc = m.WEEKEND_FREE_DESC;
+    return {
+      PRICES: m.PRICES,
+      MEMBERSHIP_FIRST_PRICES: m.MEMBERSHIP_FIRST_PRICES || { lesson30: 135000, lesson100: 432000 },
+      VOUCHER_VALIDITY_MONTHS: m.VOUCHER_VALIDITY_MONTHS ?? null,
+      WEEKEND_BUNDLE_PRICES: loadedWeekendPrices,
+      WEEKEND_FREE_DESC: loadedWeekendDesc,
+      LEGACY_REPURCHASE_CUTOFF_ISO: m.LEGACY_REPURCHASE_CUTOFF_ISO || "2027-01-01T00:00:00+09:00",
+      LEGACY_REPURCHASE_PRODUCTS: m.LEGACY_REPURCHASE_PRODUCTS || [],
+      isLegacyRepurchaseActive: m.isLegacyRepurchaseActive || ((ms = Date.now()) => Number(ms) < Date.parse("2027-01-01T00:00:00+09:00")),
+    };
+  }).catch((e) => { cache = null; throw e; });
   return cache;
 }
 
@@ -27,11 +37,16 @@ const LEGACY_CUTOFF_MS = Date.parse("2027-01-01T00:00:00+09:00");
 
 // 챗봇 [핵심 사실]의 가격 줄 — 전부 config/payments.js 정본에서 온다.
 //   2026-12-13 정본 신규 가격 통일: 레슨 10회 55,000 / 20회 105,000 / 30회 150,000(멤버십 첫 결제 135,000) / 100회 480,000(멤버십 첫 결제 432,000).
+//   2026-12-13 주말 자유반(199,000 · 직강생 149,000 · 체험 39,000) · 통합반(429,000) 가격 인하 반영 (PR #812).
 //   기존 수강생 12/31 1회 한정 옛 가격(10회 45,000 · 21회 90,000 · 33회 140,000) 안내는 2027-01-01 00:00:00 KST 이후 자동 제거.
-function chatbotPriceFacts(P, validityMonths = null, opts = {}) {
-  const M = opts.membershipPrices || { lesson30: 135000, lesson100: 432000 };
-  const nowMs = opts.nowMs !== undefined ? Number(opts.nowMs) : Date.now();
+function chatbotPriceFacts(P, validityMonths = null, opts = {}, weekendDescArg = null) {
+  const isPositionalWeekend = opts && typeof opts === "object" && ("weekend" in opts || "combo" in opts);
+  const o = isPositionalWeekend ? {} : (opts || {});
+  const M = o.membershipPrices || { lesson30: 135000, lesson100: 432000 };
+  const nowMs = o.nowMs !== undefined ? Number(o.nowMs) : Date.now();
   const legacyActive = Number.isFinite(nowMs) && nowMs < LEGACY_CUTOFF_MS;
+  const W = (isPositionalWeekend ? opts : o.weekendPrices) || loadedWeekendPrices || DEFAULT_WEEKEND_PRICES;
+  const desc = weekendDescArg || o.weekendDesc || loadedWeekendDesc || DEFAULT_WEEKEND_DESC;
   const validityTail = Number.isInteger(validityMonths) && validityMonths > 0
     ? ` 레슨 수강권은 구매일부터 ${validityMonths}개월 동안 이용할 수 있습니다.`
     : "";
@@ -48,6 +63,7 @@ function chatbotPriceFacts(P, validityMonths = null, opts = {}) {
   lines.push(
     `- 원장 1:1 직강 · VIP DAY PASS: 가격을 공개하지 않습니다. **금액을 말하지 말고**, 홈페이지 VIP 룸(https://mriacademy.gg/#vip)에서 카카오나 디스코드로 문의하면 목표와 쓸 수 있는 시간에 맞춰 구성과 금액을 안내한다고만 답하세요.`,
     `- 원장 직강 8회: ${won(P.direct8)}(1회 3시간 × 8번 = 총 24시간). 초급 · 중급 · 심화 반 모두 같은 가격이고, 초급 반은 레벨 테스트 직후 바로 들어올 수 있습니다. 시간 예약제.`,
+    `- 주말 자유반 · 통합반(2026-12-13 개정): 주말 자유반 월 ${won(W.weekend)}(직강생 ${won(W.weekendDirect)} · 체험 ${won(W.weekendTrial)}, 등록하면 차감) — ${desc}. 통합반(지정 8회 + 주말 자유반 4주) ${won(W.combo)}.`,
     `- 이용 기간: 원장 직강 8회는 첫 수업일부터 3개월입니다.${validityTail} 기간이 지난 뒤 처리는 상담에서 안내합니다.`,
     `- 세트 상품은 없습니다. 직강과 레슨을 같이 하려면 따로 신청합니다(직강 ${won(P.direct8)} + 원하는 레슨 수강권). 예전 세트 가격이나 직강 단계별 가격을 말하지 마세요.`,
     `- 레벨 테스트: ${won(P.levelTest)} · 60~90분(단품 유료 진단 · 수강료 차감 없음). 레벨 테스트 없이 레슨 수강권을 바로 신청하면 1회차 첫날 수업에서 진단과 코칭을 함께 진행합니다.`,

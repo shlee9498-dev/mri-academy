@@ -55,6 +55,9 @@ test("챗봇 가격 — 정본(config/payments.js)에서 만든다 · 신규 가
     "그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회",
     "레벨 테스트: 20,000원 · 60~90분",
     "원장 직강 8회: 290,000원(1회 3시간 × 8번 = 총 24시간)", "세트 상품은 없습니다",
+    "주말 자유반 월 199,000원(직강생 149,000원 · 체험 39,000원, 등록하면 차감)",
+    "토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요",
+    "통합반(지정 8회 + 주말 자유반 4주) 429,000원",
     "VIP 룸(https://mriacademy.gg/#vip)", "최소 레슨 10회 수강권 55,000원",
     "2026년 12월 31일까지 기존 가격(레슨 10회 수강권 45,000원 · 21회 90,000원 · 33회 140,000원)으로 1회 재결제",
   ]) assert.ok(t.includes(want), want);
@@ -66,9 +69,10 @@ test("챗봇 가격 — 정본(config/payments.js)에서 만든다 · 신규 가
   assert.equal(/(?<![0-9,])90,000원/.test(tAfter), false);
   assert.equal(/(?<![0-9,])140,000원/.test(tAfter), false);
   assert.ok(tAfter.includes("레슨 10회 수강권 55,000원"));
-  // 원장 1:1 · VIP DAY PASS · 직강 단계 가격 · 세트 가격은 남지 않는다
+  // 원장 1:1 · VIP DAY PASS · 직강 단계 가격 · 세트 가격 · 주말 자유반 구 가격(249,000 · 통합반 449,000) 및 시간 계산 문구는 남지 않는다
   for (const gone of [/(?<![0-9,])50,000원/, /(?<![0-9,])70,000원/, /첫 체험/, /420,000/,
-                      /250,000/, /270,000/, /280,000/, /340,000/, /405,000/, /초급 세트|중급 세트|심화 세트/]) assert.equal(gone.test(t), false, String(gone));
+                      /250,000/, /270,000/, /280,000/, /340,000/, /405,000/, /초급 세트|중급 세트|심화 세트/,
+                      /249,000/, /449,000/, /40시간/, /10시간/, /시간당/]) assert.equal(gone.test(t), false, String(gone));
   // server.js 안내문 본문에도 손으로 적은 옛 금액이 없어야 한다(가격 줄은 {{PRICE_FACTS}} 자리로만 들어간다)
   const src = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   const tpl = src.slice(src.indexOf("const SYSTEM_TEMPLATE"), src.indexOf("const priceBook = require"));

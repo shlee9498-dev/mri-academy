@@ -201,8 +201,11 @@ test("pubg-app.html Phase 6 감사 — 스쿼드 기본 · 데일리 3문제 · 
   assert.ok(HTML.includes("let kFilterPartyMode = BANK.DEFAULT_KKANBU_PARTY_MODE;"));
   assert.ok(HTML.includes("data-copy-recruit-id"));
 
-  // 3) 순수 Web Audio API (외부 오디오 파일 0 · 사용자 제스처 내부 지연 생성)
-  assert.ok(!/<audio\b|\.mp3|\.wav|\.ogg/i.test(HTML), "외부 오디오 파일 미사용");
+  // 3) UI 효과음은 순수 Web Audio API · 외부 오디오 URL 0건 (Phase 9 사운드 퀴즈는 1st-party /assets/pubg-app/sound/sq_01..06.mp3 전용)
+  assert.ok(!/https?:\/\/[^\s"'<>]+\.(?:mp3|wav|ogg)/i.test(HTML), "외부 URL 오디오 파일 미사용");
+  assert.ok(!/\.(?:wav|ogg)\b/i.test(HTML), "비허용 오디오 확장자 미사용");
+  const mp3Paths = HTML.match(/\/[^\s"'<>]+\.mp3/gi) || [];
+  assert.ok(mp3Paths.every((p) => /^\/assets\/pubg-app\/sound\/sq_0[1-6]\.mp3$/.test(p)), `1st-party 사운드 퀴즈 MP3만 허용: ${mp3Paths.join(",")}`);
   assert.ok(HTML.includes("window.AudioContext || window.webkitAudioContext"));
   assert.ok(HTML.includes("function ensureAudioCtx()"));
   assert.ok(HTML.includes('daily3: "mri_pubg_app_daily3_v1"'), "데이터 초기화 대상 키 접두사");

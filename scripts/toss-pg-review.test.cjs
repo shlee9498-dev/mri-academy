@@ -56,7 +56,7 @@ function loadConsultFee() {
   return (t) => JSON.parse(JSON.stringify(box.consultFee(t)));
 }
 
-test("신청서 5개 상품 = 결제위젯 금액 · 상품명(consultFee) · 임의 금액 결제칸 0건", () => {
+test("신청서 9개 상품(기존 5종 + 주말 자유반·통합반 4종) = 결제위젯 금액 · 상품명(consultFee) · 임의 금액 결제칸 0건", () => {
   const fee = loadConsultFee();
   const PRODUCTS = [
     ["레벨 테스트", 20000, "20,000원"],
@@ -64,6 +64,10 @@ test("신청서 5개 상품 = 결제위젯 금액 · 상품명(consultFee) · �
     ["레슨 20회 수강권", 105000, "105,000원"],
     ["레슨 30회 수강권", 150000, "150,000원"],
     ["레슨 100회 수강권", 480000, "480,000원"],
+    ["주말 자유반", 199000, "199,000원"],
+    ["주말 자유반 직강생가", 149000, "149,000원"],
+    ["주말 자유반 체험", 39000, "39,000원"],
+    ["통합반", 429000, "429,000원"],
   ];
   const radios = [...APPLY.matchAll(/name="applyType" value="([^"]+)"[^>]*>([^<]+)</g)];
   assert.equal(radios.length, PRODUCTS.length, "라디오 수");
@@ -79,6 +83,23 @@ test("신청서 5개 상품 = 결제위젯 금액 · 상품명(consultFee) · �
     names.add(f.name);
   }
   assert.equal(names.size, PRODUCTS.length, "상품명이 서로 다르다");
+  // 주말 자유반 · 통합반 4종 키 직행 · 필수 안내 문구(직강생 전용가 · 체험 차감 · 정본 설명) 검증
+  assert.equal(fee("weekend").amount, 199000);
+  assert.equal(fee("weekend").grobleKey, "weekend");
+  assert.ok(fee("weekend").note.includes("토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요"), "주말 자유반 정본 설명");
+  assert.equal(fee("weekendDirect").amount, 149000);
+  assert.equal(fee("weekendDirect").grobleKey, "weekendDirect");
+  assert.ok(fee("weekendDirect").note.includes("이무리 직강 수강생 전용가 · 확인 후 적용"), "직강생가 필수 안내");
+  assert.equal(fee("weekendTrial").amount, 39000);
+  assert.equal(fee("weekendTrial").grobleKey, "weekendTrial");
+  assert.ok(fee("weekendTrial").note.includes("정규 등록 시 39,000원 차감"), "체험 차감 필수 안내");
+  assert.equal(fee("combo").amount, 429000);
+  assert.equal(fee("combo").grobleKey, "combo");
+  assert.ok(APPLY.includes('id="groblePayLink"'), "그로블 링크 슬롯 버튼");
+  assert.ok(APPLY.includes("/api/payments/weekend-links"), "그로블 링크 슬롯 조회 API");
+  for (const k of ['"weekend":', '"weekenddirect":', '"weekendtrial":', '"combo":']) {
+    assert.ok(APPLY.includes(k), "결제 직행 ?pay= 매핑: " + k);
+  }
   // 구 ?pay=10p 등 딥링크 하위호환도 동일 금액·수강권 상품명으로 연결
   assert.equal(fee("레슨 바로 시작 (10P)").name, "레슨 10회 수강권 (첫날 진단 포함)");
   assert.equal(fee("레슨 바로 시작 (30P)").amount, 150000);
@@ -231,9 +252,14 @@ function harness({ secret = "live_gsk_x", toss = {}, patchRows = [{ id: 1 }], su
 }
 const L30 = "레슨 30회 수강권 (첫날 진단 포함)";
 
-test("서버 정본 상품표 = apply.html consultFee 이름 · 금액(유튜브 회원 할인가 포함)", () => {
+test("서버 정본 상품표 = apply.html consultFee 이름 · 금액(기존 5종 + 주말 자유반·통합반 4종)", () => {
   const fee = loadConsultFee();
-  for (const t of ["레벨 테스트", "레슨 10회 수강권", "레슨 20회 수강권", "레슨 30회 수강권", "레슨 100회 수강권"]) {
+  const ALL_TYPES = [
+    "레벨 테스트", "레슨 10회 수강권", "레슨 20회 수강권", "레슨 30회 수강권", "레슨 100회 수강권",
+    "주말 자유반", "주말 자유반 직강생가", "주말 자유반 체험", "통합반",
+  ];
+  assert.equal(TC.PRODUCTS.length, ALL_TYPES.length, "서버 상품 수 9종");
+  for (const t of ALL_TYPES) {
     const f = fee(t);
     const p = TC.PRODUCTS.find((x) => x.name === f.name);
     assert.ok(p, "서버 상품표에 " + f.name);
@@ -241,8 +267,50 @@ test("서버 정본 상품표 = apply.html consultFee 이름 · 금액(유튜브
     if (f.member) assert.deepEqual([...p.amounts], [f.amount, f.member], f.name + " 회원가");
     else assert.equal(p.amounts.length, 1, f.name);
   }
-  assert.deepEqual([...TC.ALLOWED_AMOUNTS].sort((a, b) => a - b), [20000, 55000, 105000, 135000, 150000, 432000, 480000]);
+  assert.deepEqual([...TC.ALLOWED_AMOUNTS].sort((a, b) => a - b), [20000, 39000, 55000, 105000, 135000, 149000, 150000, 199000, 429000, 432000, 480000]);
   assert.ok(TC.matchProduct(L30, 135000) && !TC.matchProduct(L30, 20000) && !TC.matchProduct("아무 상품", 20000));
+});
+
+test("주말 자유반 · 통합반 4종 서버 금액 검증 — 정상 승인 4종 + 위변조/구가격 400 차단 + 짝 불일치 자동 취소 400", async () => {
+  const NEW4 = [
+    { name: "주말 자유반 (월)", amount: 199000, badMatchAmount: 149000 },
+    { name: "주말 자유반 직강생가 (월)", amount: 149000, badMatchAmount: 39000 },
+    { name: "주말 자유반 체험 (1일)", amount: 39000, badMatchAmount: 20000 },
+    { name: "통합반 (지정 8회 + 주말 자유반 4주)", amount: 429000, badMatchAmount: 199000 },
+  ];
+  // 1) 4종 정상 승인 (라이브 + 신청번호 없음/있음)
+  for (let i = 0; i < NEW4.length; i++) {
+    const item = NEW4[i];
+    const orderId = `MRI-1734000${i}-wkndtest`;
+    const h = harness({ secret: "live_gsk_wk", toss: { orderId, orderName: item.name, totalAmount: item.amount } });
+    const res = await h.run({ paymentKey: `pk_wk_${i}`, orderId, amount: item.amount });
+    assert.equal(res.code, 200, item.name + " 정상 승인");
+    assert.equal(res.body.ok, true);
+    assert.equal(res.body.orderName, item.name);
+    assert.equal(res.body.amount, item.amount);
+    assert.equal(h.calls.toss.length, 1);
+    assert.equal(h.calls.hook.length, 1);
+  }
+  // 2) 구 가격(249,000 · 449,000) 및 1원 위변조 금액은 토스 호출 없이 즉시 400 invalid_amount
+  for (const tampered of [249000, 449000, 198999, 148999, 38999, 428999, 199001, 429001]) {
+    const h = harness({ toss: { orderId: "MRI-1734-tamper", orderName: "주말 자유반 (월)", totalAmount: tampered } });
+    const res = await h.run({ paymentKey: "pk_tamper", orderId: "MRI-1734-tamper", amount: tampered });
+    assert.equal(res.code, 400, "위변조 금액 차단: " + tampered);
+    assert.equal(res.body.error, "invalid_amount");
+    assert.equal(h.calls.toss.length, 0, "토스 승인 API 미호출: " + tampered);
+    assert.equal(h.calls.patch.length, 0);
+  }
+  // 3) 허용 금액이지만 상품명 · 금액 짝 불일치(예: 주말 자유반 199k 이름에 직강생가 149k 결제) → 승인 직후 자동 취소 + 400
+  for (const item of NEW4) {
+    const h = harness({ toss: { orderId: "MRI-A88-1-mismatch", orderName: item.name, totalAmount: item.badMatchAmount } });
+    const res = await h.run({ paymentKey: "pk_mis", orderId: "MRI-A88-1-mismatch", amount: item.badMatchAmount });
+    assert.equal(res.code, 400, item.name + " 짝 불일치 400");
+    assert.equal(res.body.error, "amount_mismatch");
+    assert.equal(res.body.cancelled, true);
+    assert.ok(h.calls.toss.some((c) => c.url.endsWith("/pk_mis/cancel")), item.name + " 자동 취소 호출");
+    assert.equal(h.calls.patch.length, 0, "신청 상태 미변경");
+    assert.equal(h.calls.hook.length, 0, "결제 완료 알림 미발송");
+  }
 });
 
 test("금액 위변조 — 정본에 없는 금액은 토스 승인 요청 없이 400", async () => {
@@ -303,9 +371,10 @@ test("라이브 결제 — orderId 신청 번호의 consult 를 paid 로(48시�
   assert.equal(TC.consultNoFromOrderId("XMRI-A9-1-x"), null);
 });
 
-test("server.js 는 toss-confirm.cjs 하나로 승인한다 · npm run check 에 실린다", () => {
+test("server.js 는 toss-confirm.cjs 하나로 승인한다 · weekend-links 라우트 · npm run check 에 실린다", () => {
   const srv = read("server.js");
   assert.ok(srv.includes('app.post("/api/payments/confirm", require("./toss-confirm.cjs").createTossConfirm('), "라우트");
+  assert.ok(srv.includes('app.get("/api/payments/weekend-links", payreqIntake.createWeekendLinksHandler())'), "주말 자유반 그로블 링크 슬롯 라우트");
   assert.equal((srv.match(/api\.tosspayments\.com\/v1\/payments\/confirm/g) || []).length, 0, "옛 인라인 승인 없음");
   assert.ok(read("package.json").includes("node --check toss-confirm.cjs"), "check");
 });
@@ -358,10 +427,17 @@ test("이무리 유튜브 멤버십 첫 결제 10% 할인 안내 — 30회 · 10
 test("index.html 레슨 수강권 멤버십 문구 통일 · 금액 불변 · 30회부터 구분 · 이무리 직강 비교 카드", () => {
   const INDEX = read("index.html");
   const YT_JOIN = "https://www.youtube.com/@mriacademy-w6v/join";
-  // 금액 숫자 불변 검증 (1원도 변경 금지)
-  for (const price of ["55,000원", "105,000원", "150,000원", "135,000원", "480,000원", "432,000원", "99,000원", "290,000원", "550,000원", "249,000원", "199,000원", "39,000원", "449,000원", "20,000원"]) {
+  // 금액 숫자 검증 (2026-12-13 주말 자유반 199,000 · 직강생 149,000 · 체험 39,000 · 통합반 429,000 인하 반영)
+  for (const price of ["55,000원", "105,000원", "150,000원", "135,000원", "480,000원", "432,000원", "99,000원", "290,000원", "550,000원", "199,000원", "149,000원", "39,000원", "429,000원", "20,000원"]) {
     assert.ok(INDEX.includes(price), "금액 유지: " + price);
   }
+  // 주말 자유반 · 통합반 구 가격 제거 및 신규 설명 문구(시간 계산 금지) 검증 (2026-12-13 · q_1797181)
+  assert.ok(!INDEX.includes("249,000원") && !INDEX.includes('"249000"'), "구 주말 자유반 가격(249,000) 제거");
+  assert.ok(!INDEX.includes("449,000원") && !INDEX.includes('"449000"'), "구 통합반 가격(449,000) 제거");
+  assert.ok(!INDEX.includes("직강생 199,000원"), "구 직강생가(199,000) 제거");
+  assert.ok(INDEX.includes('"price": "199000"') && INDEX.includes('"price": "429000"'), "JSON-LD 주말 자유반 199000 · 통합반 429000");
+  assert.ok(INDEX.includes("토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요"), "주말 자유반 신규 정본 설명 문구");
+  assert.ok(INDEX.includes("체험 39,000원(등록하면 차감) · 직강생 149,000원"), "주말 자유반 체험 39,000 유지 · 직강생 149,000");
   // 레슨 수강권 문구 통일 + 등급 + 링크 + 30회부터 명확 구분
   assert.ok(INDEX.includes("이무리 유튜브 멤버십 가입 시 첫 결제 135,000원"), "30회 통일 문구");
   assert.ok(INDEX.includes("이무리 유튜브 멤버십 가입 시 첫 결제 432,000원"), "100회 통일 문구");
@@ -383,6 +459,23 @@ test("index.html 레슨 수강권 멤버십 문구 통일 · 금액 불변 · 30
   assert.equal((directHtml.match(/class="cmp-fit"/g) || []).length, 2, "카드별 누구에게 맞는지 한 줄 설명 2건");
   assert.ok(directHtml.includes('href="https://discord.gg/szFa7teEJs"'), "디스코드 신청 CTA 유지");
   assert.ok(directHtml.includes('href="https://groble.im/products/saMB9R"'), "배린이반 그로블 카드 결제 CTA 유지");
+  // 주말 자유반 · 통합반 4종 카드 결제 버튼(토스 직행 + 그로블 슬롯 속성)
+  for (const key of ["weekend", "weekendDirect", "weekendTrial", "combo"]) {
+    assert.ok(directHtml.includes(`href="apply.html?pay=${key}&amp;utm_source=site&amp;utm_medium=direct_card"`), `#direct ${key} 카드결제 버튼`);
+    assert.ok(directHtml.includes(`data-groble-slot="${key}"`), `#direct ${key} 그로블 슬롯`);
+  }
+  for (const banned of ["월 40시간", "주 10시간", "시간당"]) {
+    assert.ok(!directHtml.includes(banned), "#direct 시간 계산 문구 금지: " + banned);
+  }
+
+  // terms.html 제7조 · 부칙 주말 자유반 · 통합반 정합 검증
+  const TERMS = read("terms.html");
+  for (const want of ["월 199,000원", "직강생 149,000원", "체험 39,000원", "통합반(429,000원", "290,000 : 199,000", "소급 적용하지 않고"]) {
+    assert.ok(TERMS.includes(want), "terms.html 주말 자유반·통합반 문구: " + want);
+  }
+  for (const banned of ["249,000", "449,000", "월 40시간", "주 10시간", "시간당"]) {
+    assert.ok(!TERMS.includes(banned), "terms.html 구 가격·시간 계산 문구 금지: " + banned);
+  }
 });
 
 test("payment-fail — 새 빈 신청서로 보내지 않는다(중복 방지) · 뒤로 가기 우선 · 이어서 진행 안내", () => {
