@@ -927,11 +927,11 @@ html.vr-lock { overflow: hidden; }
       </div>
 
       <div class="proof-grid">
-        <button type="button" class="proof-btn" data-lb-src="img/records/s29-kakao-rank1.webp" data-lb-title="S29 카카오 순위표 #1 · 5,000 RP" data-lb-desc="공식 인게임 순위표 · #1 TCN_MRIacademy · 5,000 RP · 평균 피해량 684 · KDA 10.37 · 356매치">
+        <button type="button" class="proof-btn" data-lb-key="s29">
           <div class="proof-img"><img src="img/records/s29-kakao-rank1.webp" alt="시즌 29 카카오 순위표 1위 5,000 RP 공식 캡처" width="600" height="280" loading="lazy"></div>
           <div class="proof-cap"><span>S29 카카오 순위표 #1 · 5,000 RP</span><em>크게 보기</em></div>
         </button>
-        <button type="button" class="proof-btn" data-lb-src="img/records/s36-kakao-survivor.webp" data-lb-title="S36 경쟁전 통계 · 서바이버 5,002 RP" data-lb-desc="공식 인게임 통계 · 시즌 36 서바이버 5,002 RP · 평균 피해량 614.1 · KDA 10.02 · 승률 55% · 205매치">
+        <button type="button" class="proof-btn" data-lb-key="s36">
           <div class="proof-img"><img src="img/records/s36-kakao-survivor.webp" alt="시즌 36 서바이버 5,002 RP 공식 캡처" width="600" height="280" loading="lazy"></div>
           <div class="proof-cap"><span>S36 서바이버 5,002 RP · 승률 55%</span><em>크게 보기</em></div>
         </button>
@@ -1434,7 +1434,7 @@ html.vr-lock { overflow: hidden; }
   });
 })();
 
-// 공식 전적 캡처 라이트박스
+// 공식 전적 캡처 라이트박스 (정적 허용 목록만 사용 — DOM 속성 직접 대입 차단)
 (function(){
   var lb = document.getElementById("proofLb");
   var lbImg = document.getElementById("lbImg");
@@ -1442,11 +1442,26 @@ html.vr-lock { overflow: hidden; }
   var lbDesc = document.getElementById("lbDesc");
   var lbClose = document.getElementById("lbClose");
   if (!lb || typeof lb.showModal !== "function") return;
-  document.querySelectorAll("[data-lb-src]").forEach(function(btn){
+  var PROOF_ITEMS = {
+    s29: {
+      src: "img/records/s29-kakao-rank1.webp",
+      title: "S29 카카오 순위표 #1 · 5,000 RP",
+      desc: "공식 인게임 순위표 · #1 TCN_MRIacademy · 5,000 RP · 평균 피해량 684 · KDA 10.37 · 356매치"
+    },
+    s36: {
+      src: "img/records/s36-kakao-survivor.webp",
+      title: "S36 경쟁전 통계 · 서바이버 5,002 RP",
+      desc: "공식 인게임 통계 · 시즌 36 서바이버 5,002 RP · 평균 피해량 614.1 · KDA 10.02 · 승률 55% · 205매치"
+    }
+  };
+  document.querySelectorAll("[data-lb-key]").forEach(function(btn){
     btn.addEventListener("click", function(){
-      lbImg.src = btn.getAttribute("data-lb-src") || "";
-      lbTitle.textContent = btn.getAttribute("data-lb-title") || "공식 전적 캡처";
-      lbDesc.textContent = btn.getAttribute("data-lb-desc") || "";
+      var key = btn.getAttribute("data-lb-key");
+      var item = key && Object.prototype.hasOwnProperty.call(PROOF_ITEMS, key) ? PROOF_ITEMS[key] : null;
+      if (!item) return;
+      lbImg.setAttribute("src", item.src);
+      lbTitle.textContent = item.title;
+      lbDesc.textContent = item.desc;
       lb.showModal();
     });
   });
