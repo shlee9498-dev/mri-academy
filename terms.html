@@ -4,146 +4,472 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-GP1RBE148D"></script>
 <script src="/ga.js"></script>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>이용약관 · MRI ACADEMY</title>
 <meta name="robots" content="all">
+<meta name="theme-color" content="#F7F8FA">
 <link rel="canonical" href="https://mriacademy.gg/terms.html">
 <meta property="og:url" content="https://mriacademy.gg/terms.html">
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
+<link rel="icon" href="favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-:root{--bg:#FBF6EF;--bg-card:#FFFFFF;--ink:#1A1714;--ink-dim:#5A5047;--ink-faint:#776B60;--gold:#A4551C;--line:#E6DACB;--display:'Archivo Black',sans-serif;--body:'Pretendard Variable',sans-serif}
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.75}
-.wrap{max-width:760px;margin:0 auto;padding:40px 20px 70px}
-h1{font-family:var(--display);font-size:26px;margin-bottom:6px}
-.upd{color:var(--ink-faint);font-size:12.5px;margin-bottom:28px}
-h2{font-size:16px;color:var(--gold);margin:28px 0 10px;font-weight:800}
-p,li{font-size:13.5px;color:var(--ink-dim);margin-bottom:8px}
-ul,ol{padding-left:20px}
-.box{background:var(--bg-card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin:14px 0}
-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13px}
-th,td{border:1px solid var(--line);padding:9px 11px;text-align:center;color:var(--ink-dim)}
-th{background:var(--bg-card);color:var(--ink)}
-.back{display:inline-block;margin-top:30px;color:var(--gold);text-decoration:none;font-weight:700;font-size:14px}
-b{color:var(--ink)}
-.ph{color:var(--gold)}
-/* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
-:root{color-scheme:light}
-h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
-.krafton-footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:12px;line-height:1.6;color:var(--ink-dim)}
+:root {
+  color-scheme: light;
+  --bg: #F7F8FA;
+  --card: #FFFFFF;
+  --soft: #F2F4F6;
+  --ink: #191F28;
+  --body: #333D4B;
+  --sub: #4E5968;
+  --mute: #6B7684;
+  --line: #E5E8EB;
+  --line-soft: #F2F4F6;
+  --pri: #6847E8;
+  --pri-dk: #4F32C8;
+  --pri-soft: #F2EEFF;
+  --sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--body);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.8;
+  -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
+  overflow-x: clip;
+}
+a { color: inherit; text-decoration: none; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; border-radius: 6px; }
+
+/* 상단 바 */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+.top-in {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0 max(20px, env(safe-area-inset-left, 0px));
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.brand i {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--pri);
+  color: #FFFFFF;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+}
+.top-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--sub);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.top-home:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+
+/* 본문 컨테이너 */
+.wrap {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 36px max(20px, env(safe-area-inset-left, 0px)) 72px;
+}
+.doc {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 48px 52px;
+  box-shadow: 0 2px 12px rgba(25, 31, 40, 0.03);
+}
+.doc-head {
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+h1 {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.upd {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--mute);
+}
+
+/* 조항 타이포그래피 */
+h2 {
+  margin: 36px 0 12px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.doc-head + h2 {
+  margin-top: 24px;
+  padding-top: 0;
+  border-top: 0;
+}
+p {
+  margin: 0 0 12px;
+  font-size: 15px;
+  color: var(--body);
+}
+p:last-child { margin-bottom: 0; }
+b, strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+ul, ol {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+li {
+  margin-bottom: 8px;
+  font-size: 15px;
+  color: var(--body);
+}
+li:last-child { margin-bottom: 0; }
+li::marker { color: var(--mute); }
+
+/* 환불 규정 표 · 안내 영역 */
+.table-wrap {
+  margin: 18px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--card);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+  line-height: 1.72;
+}
+thead th {
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 13.5px;
+  text-align: left;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--line);
+}
+tbody td {
+  padding: 15px 18px;
+  vertical-align: top;
+  color: var(--body);
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+}
+tbody tr:last-child td { border-bottom: 0; }
+tbody td:first-child {
+  width: 26%;
+  min-width: 136px;
+  font-weight: 700;
+  color: var(--ink);
+  background: #FCFCFD;
+}
+.table-note {
+  padding: 13px 18px;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  color: var(--sub);
+  line-height: 1.65;
+  margin: 0;
+}
+.refund-summary {
+  margin: 16px 0 0;
+  padding: 15px 18px;
+  background: var(--pri-soft);
+  border-radius: 14px;
+  font-size: 14.5px;
+  color: var(--ink);
+  line-height: 1.65;
+}
+.refund-summary b { color: var(--pri-dk); }
+
+/* 보조 정보 상자 */
+.box {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 22px;
+  margin: 16px 0;
+}
+.box ol {
+  margin: 0;
+  padding-left: 20px;
+}
+.box li {
+  font-size: 14.5px;
+  margin-bottom: 6px;
+}
+.box li:last-child { margin-bottom: 0; }
+
+/* 부칙 목록 */
+.addendum p {
+  font-size: 14.5px;
+  line-height: 1.78;
+  color: var(--sub);
+  margin-bottom: 10px;
+}
+
+/* 사업자 정보 */
+.biz-box {
+  margin-top: 36px;
+  padding: 22px 24px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  font-size: 13.5px;
+  line-height: 1.85;
+  color: var(--sub);
+}
+.biz-box b {
+  display: block;
+  font-size: 14.5px;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+/* 하단 네비게이션 및 푸터 */
+.back-wrap {
+  margin-top: 28px;
+  text-align: center;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 14.5px;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.back:hover {
+  border-color: var(--pri);
+  color: var(--pri);
+  background: var(--pri-soft);
+}
+.krafton-footer {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--mute);
+}
+
+@media (max-width: 640px) {
+  .wrap { padding: 18px 14px 56px; }
+  .doc { padding: 26px 20px; border-radius: 20px; }
+  h1 { font-size: 25px; }
+  h2 { font-size: 16.5px; margin-top: 28px; padding-top: 22px; }
+  p, li { font-size: 14.5px; }
+  .table-wrap { border-radius: 14px; }
+  thead { display: none; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  tbody tr {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  tbody tr:last-child { border-bottom: 0; }
+  tbody td {
+    padding: 0;
+    border: 0;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  tbody td:first-child {
+    width: auto;
+    min-width: 0;
+    background: transparent;
+    font-size: 14.5px;
+    color: var(--ink);
+    margin-bottom: 6px;
+  }
+  .table-note { padding: 12px 16px; font-size: 13px; }
+  .refund-summary { padding: 14px 16px; font-size: 14px; }
+  .box { padding: 16px; }
+  .biz-box { padding: 18px 16px; }
+}
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
 </head>
 <body>
-<div class="wrap">
-  <h1>이용약관</h1>
-  <p class="upd">최초 시행 2026년 6월 1일 · 개정 · 시행 2026년 12월 13일 · MRI ACADEMY(무리아카데미)</p>
-
-  <h2>제1조 (목적)</h2>
-  <p>본 약관은 무리아카데미(이하 "회사")가 운영하는 MRI ACADEMY 웹사이트 및 배틀그라운드(PUBG) 코칭 서비스(이하 "서비스")의 이용과 관련하여 회사와 이용자 간의 권리·의무 및 책임사항을 규정함을 목적으로 합니다.</p>
-
-  <h2>제2조 (용어의 정의)</h2>
-  <ul>
-    <li><b>레슨</b>: 서바이버 티어 트레이너진이 진행하는 레슨 수강권(수업 회차 단위 패키지) 기준의 온라인 실전 교육 과정. 쓰는 규칙은 그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회로 차감됩니다.</li>
-    <li><b>강의</b>: 클랜장 '이무리'가 직접 진행하는 시간(3시간 집중) 기준의 전략 심화 과정. 레벨 테스트에 합격했거나 레슨을 마친 분이 들을 수 있습니다.</li>
-    <li><b>레벨 테스트</b>: 서비스 신청 전 진행되는 유료 사전 진단.</li>
-  </ul>
-
-  <h2>제3조 (약관의 명시와 개정)</h2>
-  <p>회사는 본 약관을 이용자가 쉽게 확인할 수 있도록 웹사이트에 게시합니다. 회사는 관련 법령을 위배하지 않는 범위에서 약관을 개정할 수 있으며, 개정 시 적용일자 및 개정 사유를 명시하여 시행일 7일 전부터 공지합니다.</p>
-
-  <h2>제4조 (서비스의 제공)</h2>
-  <p>회사는 다음의 서비스를 제공합니다: 레슨(트레이너 레슨 수강권), 강의(이무리 직강 회차제 · 1회 3시간), 레벨 테스트(사전 진단). 서비스 내용·가격은 웹사이트에 게시된 바에 따릅니다.</p>
-
-  <h2>제5조 (이용계약의 성립)</h2>
-  <p>이용계약은 이용자가 신청서를 작성·제출하고, 레벨 테스트 및 결제를 완료한 뒤 회사가 이를 확인함으로써 성립합니다.</p>
-
-  <h2>제5조의2 (미성년자의 이용계약)</h2>
-  <p>이용자가 만 19세 미만인 경우, 이용계약은 법정대리인(보호자)의 동의를 받아 성립합니다.
-  회사는 보호자 동의서를 통해 동의를 확인하며, 동의가 확인되지 않으면 수업을 시작하지 않습니다.
-  법정대리인의 동의 없이 체결된 이용계약은 이용자 본인 또는 법정대리인이 취소할 수 있습니다.</p>
-  <p>만 14세 미만인 이용자의 개인정보는 개인정보보호법에 따라 법정대리인의 동의를 받아
-  수집·이용하며, 회사는 동의 확인을 위해 보호자에게 연락할 수 있습니다.</p>
-  <p>보호자가 동의를 철회한 경우 회사는 그 이후의 수업 진행을 보호자와 협의하며,
-  환불이 필요한 경우 제7조(환불 규정)를 따릅니다.</p>
-
-  <h2>제6조 (결제)</h2>
-  <p>이용요금은 웹사이트에 고지된 결제 수단을 통해 납부합니다.</p>
-
-  <h2>제6조의2 (레슨 수강권의 성격 · 이용 규칙 및 유의사항)</h2>
-  <ol>
-    <li>트레이너 레슨 수강권(수업 회차 단위 패키지)은 비환금성 <b>온라인 1:1·그룹 교육 수강권</b>이며, 웹사이트에 정해진 고정 상품 버튼으로만 구매할 수 있습니다(임의 금액 입력 불가).</li>
-    <li>레슨 수강권 쓰는 규칙은 <b>그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회</b>이며, 남은 수업 회차는 수강생 앱에서 확인할 수 있습니다.</li>
-    <li data-voucher-validity="구매한 레슨 수강권의 사용 및 취소/환불 기한은 구매일부터 {N}개월입니다." hidden></li>
-    <li>원장 직강 8회는 첫 수업일부터 3개월 동안 이용할 수 있습니다.</li>
-    <li>구매한 레슨 수강권은 <b>회원 간 양도 및 현금화가 불가</b>합니다.</li>
-    <li>레슨 수강권 구매 이후 취소 및 환불은 제7조에 따라 미사용 분에 대하여 <b>남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불</b>합니다(부분 취소 포함).</li>
-  </ol>
-
-  <h2>제7조 (환불 규정)</h2>
-  <p>회사는 방문판매 등에 관한 법률(계속거래) 및 전자상거래 등에서의 소비자보호에 관한 법률에 따라 다음 기준으로 환불합니다. 환불에 위약금은 없습니다.</p>
-  <div class="box">
-    <table>
-      <tr><th>구분</th><th>환불 금액</th></tr>
-      <tr><td>수강 시작 전</td><td>전액 환불</td></tr>
-      <tr><td>레슨(수강권)</td><td><b>남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불</b><br>회당 단가 = 그 수강권의 결제 금액 ÷ 결제한 회차(할인을 받았으면 실제로 낸 금액 기준)<br>무료로 제공된 회차가 있으면 먼저 쓴 것으로 보고, 환불은 결제한 회차 중 남은 만큼만 계산합니다<br>회원 할인을 받은 결제는 실제로 낸 금액으로 단가를 계산합니다</td></tr>
-      <tr><td>강의(이무리 직강)</td><td>남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불<br>회당 단가 = 결제 금액 ÷ 결제 회차</td></tr>
-      <tr><td>주말 자유반 · 통합반</td><td>주말 자유반(월 199,000원 · 직강생 149,000원 · 체험 39,000원 등록 시 차감): 시작 전 전액 환불, 시작 후 남은 주말 수 비례 환불 · 위약금 없음<br>통합반(429,000원 · 지정 8회 + 주말 자유반 4주): 지정 8회분과 주말 자유반 4주분을 정가 비(290,000 : 199,000)로 나눠 각각 남은 회차 · 남은 주말 수 비례 환불 · 위약금 없음</td></tr>
-      <tr><td>배린이반</td><td>배린이반(월 이용권 · 결제일로부터 4주)은 시작 전 전액 환불, 시작 후 남은 주만큼 비례 환불해요 · 위약금 없음</td></tr>
-      <tr><td>레벨 테스트</td><td>예약한 테스트 시작 3시간 전까지 취소하면 전액 환불<br>그 뒤 취소와 불참(노쇼) 및 진행 완료 건은 환불하지 않음<br>단품 유료 진단으로, 이후 레슨·강의 등록 시 수강료에서 차감되지 않음(레벨 테스트 없이 레슨 수강권 바로 시작 선택 가능)</td></tr>
-      <tr><td>미성년 수강생의 보호자가 동의를 철회한 경우</td><td>미사용 회차 전액 환불</td></tr>
-    </table>
-    <p style="margin:0">※ 핵·버그 등 정상 진행이 불가했던 게임(판)은 회사 판단에 따라 무효 처리되어 수강 횟수에 산입되지 않습니다. 환불 신청은 고객센터를 통해 접수합니다.</p>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="index.html"><i aria-hidden="true">M</i>MRI ACADEMY</a>
+    <a class="top-home" href="index.html">홈으로 돌아가기 ›</a>
   </div>
-  <p><b>환불은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불합니다(부분 취소 포함).</b></p>
+</header>
 
-  <h2>제7조의2 (담당 트레이너의 변경·중단 시 처리)</h2>
-  <p>담당 트레이너의 군 입대 등 부득이한 사유로 레슨·강의의 정상 진행이 어려운 경우, 회사는 수강생에게 사전 통지하고 수강생의 선택에 따라 남은 수업 회차를 다음 중 하나로 처리합니다.</p>
-  <div class="box">
-    <ol style="margin:0;padding-left:18px">
-      <li>다른 트레이너에게 <b>인계</b>하여 동일 과정 계속 진행</li>
-      <li>이무리 직강 강의 등 <b>동급 과정으로 전환</b></li>
-      <li>남은 수업 회차에 대한 <b>환불</b> (제7조 기준 적용)</li>
+<main class="wrap">
+  <article class="doc">
+    <div class="doc-head">
+      <h1>이용약관</h1>
+      <p class="upd">최초 시행 2026년 6월 1일 · 개정 · 시행 2026년 12월 13일 · MRI ACADEMY(무리아카데미)</p>
+    </div>
+
+    <h2>제1조 (목적)</h2>
+    <p>본 약관은 무리아카데미(이하 "회사")가 운영하는 MRI ACADEMY 웹사이트 및 배틀그라운드(PUBG) 코칭 서비스(이하 "서비스")의 이용과 관련하여 회사와 이용자 간의 권리·의무 및 책임사항을 규정함을 목적으로 합니다.</p>
+
+    <h2>제2조 (용어의 정의)</h2>
+    <ul>
+      <li><b>레슨</b>: 서바이버 티어 트레이너진이 진행하는 레슨 수강권(수업 회차 단위 패키지) 기준의 온라인 실전 교육 과정. 쓰는 규칙은 그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회로 차감됩니다.</li>
+      <li><b>강의</b>: 클랜장 '이무리'가 직접 진행하는 시간(3시간 집중) 기준의 전략 심화 과정. 레벨 테스트에 합격했거나 레슨을 마친 분이 들을 수 있습니다.</li>
+      <li><b>레벨 테스트</b>: 서비스 신청 전 진행되는 유료 사전 진단.</li>
+    </ul>
+
+    <h2>제3조 (약관의 명시와 개정)</h2>
+    <p>회사는 본 약관을 이용자가 쉽게 확인할 수 있도록 웹사이트에 게시합니다. 회사는 관련 법령을 위배하지 않는 범위에서 약관을 개정할 수 있으며, 개정 시 적용일자 및 개정 사유를 명시하여 시행일 7일 전부터 공지합니다.</p>
+
+    <h2>제4조 (서비스의 제공)</h2>
+    <p>회사는 다음의 서비스를 제공합니다: 레슨(트레이너 레슨 수강권), 강의(이무리 직강 회차제 · 1회 3시간), 레벨 테스트(사전 진단). 서비스 내용·가격은 웹사이트에 게시된 바에 따릅니다.</p>
+
+    <h2>제5조 (이용계약의 성립)</h2>
+    <p>이용계약은 이용자가 신청서를 작성·제출하고, 레벨 테스트 및 결제를 완료한 뒤 회사가 이를 확인함으로써 성립합니다.</p>
+
+    <h2>제5조의2 (미성년자의 이용계약)</h2>
+    <p>이용자가 만 19세 미만인 경우, 이용계약은 법정대리인(보호자)의 동의를 받아 성립합니다. 회사는 보호자 동의서를 통해 동의를 확인하며, 동의가 확인되지 않으면 수업을 시작하지 않습니다. 법정대리인의 동의 없이 체결된 이용계약은 이용자 본인 또는 법정대리인이 취소할 수 있습니다.</p>
+    <p>만 14세 미만인 이용자의 개인정보는 개인정보보호법에 따라 법정대리인의 동의를 받아 수집·이용하며, 회사는 동의 확인을 위해 보호자에게 연락할 수 있습니다.</p>
+    <p>보호자가 동의를 철회한 경우 회사는 그 이후의 수업 진행을 보호자와 협의하며, 환불이 필요한 경우 제7조(환불 규정)를 따릅니다.</p>
+
+    <h2>제6조 (결제)</h2>
+    <p>이용요금은 웹사이트에 고지된 결제 수단을 통해 납부합니다.</p>
+
+    <h2>제6조의2 (레슨 수강권의 성격 · 이용 규칙 및 유의사항)</h2>
+    <ol>
+      <li>트레이너 레슨 수강권(수업 회차 단위 패키지)은 비환금성 <b>온라인 1:1·그룹 교육 수강권</b>이며, 웹사이트에 정해진 고정 상품 버튼으로만 구매할 수 있습니다(임의 금액 입력 불가).</li>
+      <li>레슨 수강권 쓰는 규칙은 <b>그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회</b>이며, 남은 수업 회차는 수강생 앱에서 확인할 수 있습니다.</li>
+      <li data-voucher-validity="구매한 레슨 수강권의 사용 및 취소/환불 기한은 구매일부터 {N}개월입니다." hidden></li>
+      <li>원장 직강 8회는 첫 수업일부터 3개월 동안 이용할 수 있습니다.</li>
+      <li>구매한 레슨 수강권은 <b>회원 간 양도 및 현금화가 불가</b>합니다.</li>
+      <li>레슨 수강권 구매 이후 취소 및 환불은 제7조에 따라 미사용 분에 대하여 <b>남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불</b>합니다(부분 취소 포함).</li>
     </ol>
-  </div>
-  <p>전환·인계 시 남은 수업 회차와 단가는 기존 결제 기준으로 정산하며, 이미 정상 제공된 수업 회차를 초과하여 수강생에게 불리하게 처리되지 않습니다.</p>
 
-  <h2>제8조 (이용자의 의무)</h2>
-  <ul>
-    <li>이용자는 신청 시 정확한 정보를 제공해야 합니다.</li>
-    <li>이용자는 교육 콘텐츠를 무단 복제·배포·재판매할 수 없습니다.</li>
-    <li>타인의 권리를 침해하거나 서비스 운영을 방해하는 행위를 해서는 안 됩니다.</li>
-  </ul>
+    <h2>제7조 (환불 규정)</h2>
+    <p>회사는 방문판매 등에 관한 법률(계속거래) 및 전자상거래 등에서의 소비자보호에 관한 법률에 따라 다음 기준으로 환불합니다. 환불에 위약금은 없습니다.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>구분</th><th>환불 금액</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>수강 시작 전</td><td>전액 환불</td></tr>
+          <tr><td>레슨(수강권)</td><td><b>남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불</b><br>회당 단가 = 그 수강권의 결제 금액 ÷ 결제한 회차(할인을 받았으면 실제로 낸 금액 기준)<br>무료로 제공된 회차가 있으면 먼저 쓴 것으로 보고, 환불은 결제한 회차 중 남은 만큼만 계산합니다<br>회원 할인을 받은 결제는 실제로 낸 금액으로 단가를 계산합니다</td></tr>
+          <tr><td>강의(이무리 직강)</td><td>남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불<br>회당 단가 = 결제 금액 ÷ 결제 회차</td></tr>
+          <tr><td>주말 자유반 · 통합반</td><td>주말 자유반(월 199,000원 · 직강생 149,000원 · 체험 39,000원 등록 시 차감): 시작 전 전액 환불, 시작 후 남은 주말 수 비례 환불 · 위약금 없음<br>통합반(429,000원 · 지정 8회 + 주말 자유반 4주): 지정 8회분과 주말 자유반 4주분을 정가 비(290,000 : 199,000)로 나눠 각각 남은 회차 · 남은 주말 수 비례 환불 · 위약금 없음</td></tr>
+          <tr><td>배린이반</td><td>배린이반(월 이용권 · 결제일로부터 4주)은 시작 전 전액 환불, 시작 후 남은 주만큼 비례 환불해요 · 위약금 없음</td></tr>
+          <tr><td>레벨 테스트</td><td>예약한 테스트 시작 3시간 전까지 취소하면 전액 환불<br>그 뒤 취소와 불참(노쇼) 및 진행 완료 건은 환불하지 않음<br>단품 유료 진단으로, 이후 레슨·강의 등록 시 수강료에서 차감되지 않음(레벨 테스트 없이 레슨 수강권 바로 시작 선택 가능)</td></tr>
+          <tr><td>미성년 수강생의 보호자가 동의를 철회한 경우</td><td>미사용 회차 전액 환불</td></tr>
+        </tbody>
+      </table>
+      <p class="table-note">※ 핵·버그 등 정상 진행이 불가했던 게임(판)은 회사 판단에 따라 무효 처리되어 수강 횟수에 산입되지 않습니다. 환불 신청은 고객센터를 통해 접수합니다.</p>
+    </div>
+    <p class="refund-summary"><b>환불은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불합니다(부분 취소 포함).</b></p>
 
-  <h2>제9조 (회사의 의무)</h2>
-  <p>회사는 관련 법령을 준수하며, 이용자의 개인정보를 개인정보처리방침에 따라 보호합니다. 회사는 지속적이고 안정적인 서비스 제공을 위해 노력합니다.</p>
+    <h2>제7조의2 (담당 트레이너의 변경·중단 시 처리)</h2>
+    <p>담당 트레이너의 군 입대 등 부득이한 사유로 레슨·강의의 정상 진행이 어려운 경우, 회사는 수강생에게 사전 통지하고 수강생의 선택에 따라 남은 수업 회차를 다음 중 하나로 처리합니다.</p>
+    <div class="box">
+      <ol>
+        <li>다른 트레이너에게 <b>인계</b>하여 동일 과정 계속 진행</li>
+        <li>이무리 직강 강의 등 <b>동급 과정으로 전환</b></li>
+        <li>남은 수업 회차에 대한 <b>환불</b> (제7조 기준 적용)</li>
+      </ol>
+    </div>
+    <p>전환·인계 시 남은 수업 회차와 단가는 기존 결제 기준으로 정산하며, 이미 정상 제공된 수업 회차를 초과하여 수강생에게 불리하게 처리되지 않습니다.</p>
 
-  <h2>제10조 (면책 및 분쟁 해결)</h2>
-  <p>천재지변, 게임사(크래프톤)의 서비스 변경·점검 등 회사의 통제를 벗어난 사유로 인한 서비스 제공 불가에 대해 회사는 책임을 지지 않습니다. 본 약관과 관련한 분쟁은 대한민국 법률을 준거법으로 하며, 분쟁 발생 시 회사 소재지를 관할하는 법원을 관할법원으로 합니다.</p>
+    <h2>제8조 (이용자의 의무)</h2>
+    <ul>
+      <li>이용자는 신청 시 정확한 정보를 제공해야 합니다.</li>
+      <li>이용자는 교육 콘텐츠를 무단 복제·배포·재판매할 수 없습니다.</li>
+      <li>타인의 권리를 침해하거나 서비스 운영을 방해하는 행위를 해서는 안 됩니다.</li>
+    </ul>
 
-  <h2>부칙</h2>
-  <p>1. 이 약관은 2026년 11월 2일부터 시행합니다.</p>
-  <p>2. 2026년 11월 2일 이전에 세트 상품을 결제하신 분의 환불은 레슨분과 강의분을 나눠 제7조 기준으로 계산합니다. 레슨분은 같은 회차 레슨 정가, 강의분은 세트 금액에서 레슨분을 뺀 금액입니다.</p>
-  <p>3. 제6조의2는 2026년 11월 2일 이후 결제분부터 적용합니다.</p>
-  <p>4. 제7조의 레슨 수강권 기준과 레벨 테스트비 운영 기준은 2026년 11월 27일 이후 결제분부터 적용합니다. 그 전에 결제한 레슨 수강권은 같은 회차로 이어 쓰며, 환불은 결제 당시 기준(남은 회차 × 회당 단가)으로 계산합니다.</p>
-  <p>5. 2026년 11월 30일 이전에 레슨을 1건 이상 결제한 수강생은 2026년 12월 31일까지 기존 가격(레슨 10회 수강권 45,000원 · 21회 90,000원 · 33회 140,000원)으로 1회 재결제할 수 있으며, 결제한 회차는 그대로 남은 수업 회차에 반영됩니다.</p>
-  <p>6. 2026년 12월 1일 이후 신청분부터 레벨 테스트(20,000원)는 단품 유료 진단으로 운영하며(수강료 차감·진행 후 환불 없음), 레벨 테스트 없이 처음부터 레슨 수강권을 결제해 1회차 첫날 수업에서 진단과 코칭을 함께 시작할 수 있습니다. (2026년 11월 27일~30일 기존 레벨 테스트 결제분은 종전 48시간 차감 조건을 유지합니다.)</p>
-  <p>7. 2026년 12월 13일 개정은 레슨 수강권의 비환금성 온라인 교육 수강권 성격, 쓰는 규칙(그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회), 회원 간 양도·현금화 불가 및 원결제수단 환불 원칙(남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불)을 명확히 한 것으로, 게시 즉시 시행합니다.</p>
-  <p>8. 2026년 12월 13일 개정 주말 자유반(월 199,000원 · 직강생 149,000원 · 체험 39,000원 등록 시 차감) 및 통합반(429,000원) 가격과 환불 기준은 신규 신청분부터 적용되며, 개정 이전 결제 건에는 소급 적용하지 않고 기존 결제 금액 기준으로 이용 및 환불합니다.</p>
+    <h2>제9조 (회사의 의무)</h2>
+    <p>회사는 관련 법령을 준수하며, 이용자의 개인정보를 개인정보처리방침에 따라 보호합니다. 회사는 지속적이고 안정적인 서비스 제공을 위해 노력합니다.</p>
 
-  <div class="box" style="margin-top:24px">
-    <p style="margin:0"><b>사업자 정보</b><br>
-    상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
-    통신판매업신고번호: 2026-화도수동-0325<br>
-    사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
-    고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com</p>
-  </div>
+    <h2>제10조 (면책 및 분쟁 해결)</h2>
+    <p>천재지변, 게임사(크래프톤)의 서비스 변경·점검 등 회사의 통제를 벗어난 사유로 인한 서비스 제공 불가에 대해 회사는 책임을 지지 않습니다. 본 약관과 관련한 분쟁은 대한민국 법률을 준거법으로 하며, 분쟁 발생 시 회사 소재지를 관할하는 법원을 관할법원으로 합니다.</p>
 
-  <div style="text-align:center"><a class="back" href="index.html">← MRI ACADEMY 홈으로</a></div>
+    <h2>부칙</h2>
+    <div class="addendum">
+      <p>1. 이 약관은 2026년 11월 2일부터 시행합니다.</p>
+      <p>2. 2026년 11월 2일 이전에 세트 상품을 결제하신 분의 환불은 레슨분과 강의분을 나눠 제7조 기준으로 계산합니다. 레슨분은 같은 회차 레슨 정가, 강의분은 세트 금액에서 레슨분을 뺀 금액입니다.</p>
+      <p>3. 제6조의2는 2026년 11월 2일 이후 결제분부터 적용합니다.</p>
+      <p>4. 제7조의 레슨 수강권 기준과 레벨 테스트비 운영 기준은 2026년 11월 27일 이후 결제분부터 적용합니다. 그 전에 결제한 레슨 수강권은 같은 회차로 이어 쓰며, 환불은 결제 당시 기준(남은 회차 × 회당 단가)으로 계산합니다.</p>
+      <p>5. 2026년 11월 30일 이전에 레슨을 1건 이상 결제한 수강생은 2026년 12월 31일까지 기존 가격(레슨 10회 수강권 45,000원 · 21회 90,000원 · 33회 140,000원)으로 1회 재결제할 수 있으며, 결제한 회차는 그대로 남은 수업 회차에 반영됩니다.</p>
+      <p>6. 2026년 12월 1일 이후 신청분부터 레벨 테스트(20,000원)는 단품 유료 진단으로 운영하며(수강료 차감·진행 후 환불 없음), 레벨 테스트 없이 처음부터 레슨 수강권을 결제해 1회차 첫날 수업에서 진단과 코칭을 함께 시작할 수 있습니다. (2026년 11월 27일~30일 기존 레벨 테스트 결제분은 종전 48시간 차감 조건을 유지합니다.)</p>
+      <p>7. 2026년 12월 13일 개정은 레슨 수강권의 비환금성 온라인 교육 수강권 성격, 쓰는 규칙(그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회), 회원 간 양도·현금화 불가 및 원결제수단 환불 원칙(남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불)을 명확히 한 것으로, 게시 즉시 시행합니다.</p>
+      <p>8. 2026년 12월 13일 개정 주말 자유반(월 199,000원 · 직강생 149,000원 · 체험 39,000원 등록 시 차감) 및 통합반(429,000원) 가격과 환불 기준은 신규 신청분부터 적용되며, 개정 이전 결제 건에는 소급 적용하지 않고 기존 결제 금액 기준으로 이용 및 환불합니다.</p>
+    </div>
+
+    <div class="biz-box">
+      <b>사업자 정보</b>
+      상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+      통신판매업신고번호: 2026-화도수동-0325<br>
+      사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+      고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
+    </div>
+  </article>
+
+  <div class="back-wrap"><a class="back" href="index.html">← MRI ACADEMY 홈으로</a></div>
   <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
-</div>
+</main>
+
 <script>
 // 수강권 유효기간(개월) — 무리 결정 대기(null = 표시 보류). 확정 시 숫자 1곳만 채우면 「구매일부터 N개월」 자동 노출
 const VOUCHER_VALIDITY_MONTHS = null;
