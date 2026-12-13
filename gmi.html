@@ -1,0 +1,2150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GmI CLAN PORTAL · gmi.mriacademy.gg</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="same-origin">
+<meta name="theme-color" content="#111214">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #111214;
+  --surface: #1A1C21;
+  --surface-2: #15171B;
+  --surface-hover: #22252C;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --ink: #F3F4F6;
+  --ink-sub: #A1A7B3;
+  --ink-mute: #6E7582;
+  --crimson: #E11D48;
+  --crimson-hover: #BE123C;
+  --crimson-soft: rgba(225, 29, 72, 0.12);
+  --crimson-line: rgba(225, 29, 72, 0.34);
+  --violet: #8B5CF6;
+  --violet-soft: rgba(139, 92, 246, 0.13);
+  --violet-line: rgba(139, 92, 246, 0.34);
+  --ok: #10B981;
+  --ok-soft: rgba(16, 185, 129, 0.12);
+  --ok-line: rgba(16, 185, 129, 0.32);
+  --warn: #F59E0B;
+  --warn-soft: rgba(245, 158, 11, 0.12);
+  --warn-line: rgba(245, 158, 11, 0.32);
+  --discord: #5865F2;
+  --discord-hover: #4752C4;
+  --radius: 10px;
+  --radius-sm: 7px;
+  --font: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'Consolas', monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  min-height: 100vh;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ── Top Navigation Header (VLR / Esports Tactical Bar) ── */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(17, 18, 20, 0.94);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  background: var(--crimson);
+  color: #FFFFFF;
+  font-weight: 900;
+  font-size: 14px;
+  letter-spacing: -0.04em;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.brand-text {
+  min-width: 0;
+}
+
+.brand-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.brand-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--violet-soft);
+  color: #C4B5FD;
+  border: 1px solid var(--violet-line);
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 440px) {
+  .brand-title { font-size: 13.5px; }
+  .brand-tag { display: none; }
+  .user-pill { max-width: 132px; padding: 4px 8px; font-size: 11.5px; }
+}
+
+.brand-host {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-mute);
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 190px;
+}
+
+.user-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  flex-shrink: 0;
+}
+
+.user-pill-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Tabs Bar ── */
+.tabbar-wrap {
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.tabbar {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabbar::-webkit-scrollbar {
+  display: none;
+}
+
+.tab-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-sub);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.tab-btn:hover {
+  color: var(--ink);
+}
+
+.tab-btn[aria-selected="true"] {
+  color: #FFFFFF;
+}
+
+.tab-btn[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  background: var(--crimson);
+  border-radius: 2px 2px 0 0;
+}
+
+.tab-btn.tab-admin[aria-selected="true"]::after {
+  background: var(--violet);
+}
+
+.tab-badge {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--violet-soft);
+  color: #C4B5FD;
+  border: 1px solid var(--violet-line);
+}
+
+/* ── Main Shell ── */
+.shell {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 16px 64px;
+}
+
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.section-kicker {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--crimson);
+  margin-bottom: 4px;
+}
+
+.section-title {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+}
+
+.section-sub {
+  font-size: 13px;
+  color: var(--ink-sub);
+  margin-top: 4px;
+}
+
+/* ── Cards & Layout Grid ── */
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+@media (min-width: 860px) {
+  .grid-2 {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+    align-items: start;
+  }
+}
+
+.grid-cards {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 680px) {
+  .grid-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 760px) {
+  .grid-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+}
+
+.card + .card {
+  margin-top: 14px;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.card-title {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+}
+
+.card-meta {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-mute);
+}
+
+/* ── Status Badges ── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.badge-ok {
+  background: var(--ok-soft);
+  color: #34D399;
+  border-color: var(--ok-line);
+}
+
+.badge-warn {
+  background: var(--warn-soft);
+  color: #FBBF24;
+  border-color: var(--warn-line);
+}
+
+.badge-danger {
+  background: var(--crimson-soft);
+  color: #FB7185;
+  border-color: var(--crimson-line);
+}
+
+.badge-violet {
+  background: var(--violet-soft);
+  color: #C4B5FD;
+  border-color: var(--violet-line);
+}
+
+.badge-mute {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink-sub);
+  border-color: var(--border);
+}
+
+/* ── Buttons ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+  white-space: nowrap;
+}
+
+.btn:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--violet);
+  outline-offset: 2px;
+}
+
+.btn[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn-full {
+  width: 100%;
+  min-height: 44px;
+}
+
+.btn-sm {
+  min-height: 30px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+.btn-primary {
+  background: var(--crimson);
+  color: #FFFFFF;
+}
+
+.btn-primary:hover:not([disabled]) {
+  background: var(--crimson-hover);
+}
+
+.btn-discord {
+  background: var(--discord);
+  color: #FFFFFF;
+}
+
+.btn-discord:hover:not([disabled]) {
+  background: var(--discord-hover);
+}
+
+.btn-ghost {
+  background: var(--surface-2);
+  color: var(--ink);
+  border-color: var(--border-strong);
+}
+
+.btn-ghost:hover:not([disabled]) {
+  background: var(--surface-hover);
+}
+
+.btn-ok {
+  background: var(--ok-soft);
+  color: #34D399;
+  border-color: var(--ok-line);
+}
+
+.btn-ok:hover:not([disabled]) {
+  background: rgba(16, 185, 129, 0.22);
+}
+
+.btn-violet {
+  background: var(--violet-soft);
+  color: #C4B5FD;
+  border-color: var(--violet-line);
+}
+
+.btn-violet:hover:not([disabled]) {
+  background: rgba(139, 92, 246, 0.24);
+}
+
+.btn-danger-ghost {
+  background: var(--crimson-soft);
+  color: #FB7185;
+  border-color: var(--crimson-line);
+}
+
+.btn-danger-ghost:hover:not([disabled]) {
+  background: rgba(225, 29, 72, 0.22);
+}
+
+/* ── Discord Login Banner ── */
+.auth-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--discord);
+  margin-bottom: 14px;
+}
+
+@media (min-width: 680px) {
+  .auth-banner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.auth-banner-title {
+  font-size: 15px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.auth-banner-desc {
+  font-size: 13px;
+  color: var(--ink-sub);
+}
+
+/* ── Status Summary Box (Masked) ── */
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+@media (min-width: 560px) {
+  .summary-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.summary-cell {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.summary-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-mute);
+  margin-bottom: 3px;
+}
+
+.summary-val {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Form Controls ── */
+.field {
+  margin-bottom: 14px;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 540px) {
+  .field-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.field label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.req {
+  color: var(--crimson);
+  margin-left: 3px;
+}
+
+.input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 14px;
+  transition: border-color 0.14s ease;
+}
+
+.input::placeholder {
+  color: var(--ink-mute);
+}
+
+.input:focus {
+  border-color: var(--crimson);
+  outline: none;
+}
+
+.field-hint {
+  margin-top: 5px;
+  font-size: 11.5px;
+  color: var(--ink-mute);
+}
+
+/* Segmented Toggle */
+.seg-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.seg-btn {
+  min-height: 36px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-sub);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.seg-btn[aria-pressed="true"] {
+  background: var(--surface-hover);
+  color: #FFFFFF;
+  border-color: var(--border-strong);
+}
+
+.seg-btn[data-tone="crimson"][aria-pressed="true"] {
+  background: var(--crimson-soft);
+  color: #FDA4AF;
+  border-color: var(--crimson-line);
+}
+
+.seg-btn[data-tone="violet"][aria-pressed="true"] {
+  background: var(--violet-soft);
+  color: #DDD6FE;
+  border-color: var(--violet-line);
+}
+
+/* Consent Box */
+.consent-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 12px 13px;
+  margin-bottom: 10px;
+}
+
+.consent-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.consent-label input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  accent-color: var(--crimson);
+  flex-shrink: 0;
+}
+
+.consent-details {
+  margin-bottom: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--ink-sub);
+}
+
+.consent-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--ink-sub);
+}
+
+.consent-details p {
+  margin-top: 7px;
+  line-height: 1.6;
+}
+
+/* Alerts */
+.alert {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.alert-ok {
+  background: var(--ok-soft);
+  color: #6EE7B7;
+  border-color: var(--ok-line);
+}
+
+.alert-err {
+  background: var(--crimson-soft);
+  color: #FDA4AF;
+  border-color: var(--crimson-line);
+}
+
+.alert-warn {
+  background: var(--warn-soft);
+  color: #FDE68A;
+  border-color: var(--warn-line);
+}
+
+/* ── Steps List (45기 온보딩) ── */
+.step-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.step-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.step-num {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--crimson-soft);
+  color: #FB7185;
+  border: 1px solid var(--crimson-line);
+  flex-shrink: 0;
+}
+
+.step-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.step-desc {
+  font-size: 12px;
+  color: var(--ink-sub);
+  margin-top: 2px;
+}
+
+/* ── Hub Link Cards (Tab 2) ── */
+.hub-featured {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--crimson-line);
+  margin-bottom: 14px;
+}
+
+@media (min-width: 720px) {
+  .hub-featured {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.hub-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.hub-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.hub-card-kicker {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--violet);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.hub-card-title {
+  font-size: 15px;
+  font-weight: 800;
+  margin-top: 4px;
+}
+
+.hub-card-desc {
+  font-size: 12.5px;
+  color: var(--ink-sub);
+  margin-top: 4px;
+}
+
+.hub-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-sub);
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+/* ── Tier Cards (Tab 3) ── */
+.tier-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+
+.tier-card.tier-g {
+  border-top: 2px solid var(--crimson);
+}
+
+.tier-card.tier-m {
+  border-top: 2px solid var(--violet);
+}
+
+.tier-card.tier-i {
+  border-top: 2px solid var(--ok);
+}
+
+.tier-mark {
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.tier-list {
+  margin-top: 10px;
+  padding-left: 16px;
+  font-size: 12.5px;
+  color: var(--ink-sub);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* ── Admin Dashboard (Tab 4 · Admin Only) ── */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+@media (min-width: 720px) {
+  .kpi-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+.kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+}
+
+.kpi-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-mute);
+}
+
+.kpi-val {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 800;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.select {
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+table.roster-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 780px;
+  font-size: 12.5px;
+}
+
+table.roster-table th {
+  text-align: left;
+  padding: 10px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-mute);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+
+table.roster-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+table.roster-table tr:last-child td {
+  border-bottom: 0;
+}
+
+table.roster-table tr:hover td {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.action-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* ── Modal (Audited Reveal) ── */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.72);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 460px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+
+.reveal-box {
+  background: var(--surface-2);
+  border: 1px solid var(--crimson-line);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  margin-top: 12px;
+}
+
+.footer {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 18px 16px 36px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--ink-mute);
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">GmI</div>
+      <div class="brand-text">
+        <div class="brand-title">
+          <span>GmI CLAN PORTAL</span>
+          <span class="brand-tag">PHASE 1</span>
+        </div>
+        <div class="brand-host">gmi.mriacademy.gg</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div id="topUserPill" class="user-pill hidden">
+        <span class="user-pill-dot" aria-hidden="true"></span>
+        <span id="topUserName" class="user-pill-name">-</span>
+      </div>
+      <button type="button" id="topLoginBtn" class="btn btn-discord btn-sm">Discord 로그인</button>
+      <button type="button" id="topLogoutBtn" class="btn btn-ghost btn-sm hidden">로그아웃</button>
+    </div>
+  </div>
+</header>
+
+<nav class="tabbar-wrap" aria-label="포털 섹션">
+  <div class="tabbar" role="tablist">
+    <button type="button" class="tab-btn" role="tab" id="tabBtnRegister" data-tab="register" aria-selected="true" aria-controls="panelRegister">
+      입단·신상정보 등록
+    </button>
+    <button type="button" class="tab-btn" role="tab" id="tabBtnKillrace" data-tab="killrace" aria-selected="false" aria-controls="panelKillrace">
+      킬내기 · 명예의 전당
+    </button>
+    <button type="button" class="tab-btn" role="tab" id="tabBtnRules" data-tab="rules" aria-selected="false" aria-controls="panelRules">
+      승급심사 · /등록계 · 클랜 규칙
+    </button>
+    <button type="button" class="tab-btn tab-admin hidden" role="tab" id="tabBtnAdmin" data-tab="admin" aria-selected="false" aria-controls="panelAdmin">
+      관리자 현황 <span class="tab-badge">ADMIN</span>
+    </button>
+  </div>
+</nav>
+
+<main class="shell">
+  <div id="globalAlert" class="alert alert-err hidden" role="alert"></div>
+
+  <!-- ═══ TAB 1: 입단·신상정보 등록 ═══ -->
+  <section id="panelRegister" role="tabpanel" aria-labelledby="tabBtnRegister">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">ONBOARDING · ENCRYPTED REGISTRY</div>
+        <h1 class="section-title">입단 · 신상정보 등록</h1>
+        <p class="section-sub">기존 GmI 클랜원 및 45기 합격자 전용 암호화 등록 창구입니다. 실명·연락처는 AES-256-GCM 으로 암호화 보관됩니다.</p>
+      </div>
+      <div id="headerStatusBadgeWrap"></div>
+    </div>
+
+    <!-- 비로그인 배너 -->
+    <div id="loginBanner" class="auth-banner">
+      <div>
+        <div class="auth-banner-title">Discord 계정 로그인 후 1분 등록을 진행하세요</div>
+        <div class="auth-banner-desc">본인 Discord ID 와 자동 연동되며 타인의 등록 정보는 절대 조회할 수 없습니다.</div>
+      </div>
+      <button type="button" id="bannerLoginBtn" class="btn btn-discord">Discord 로 계속하기</button>
+    </div>
+
+    <div class="grid-2">
+      <div>
+        <!-- 로그인 후 본인 마스킹 요약 카드 -->
+        <div id="mySummaryCard" class="card hidden">
+          <div class="card-head">
+            <div>
+              <div class="card-title">내 등록 현황 (마스킹 보호)</div>
+              <div id="myUpdatedMeta" class="card-meta">-</div>
+            </div>
+            <div id="myStatusBadge"></div>
+          </div>
+
+          <div class="summary-grid">
+            <div class="summary-cell">
+              <div class="summary-label">회원 구분</div>
+              <div id="sumMemberType" class="summary-val">-</div>
+            </div>
+            <div class="summary-cell">
+              <div class="summary-label">실명 (마스킹)</div>
+              <div id="sumRealName" class="summary-val">-</div>
+            </div>
+            <div class="summary-cell">
+              <div class="summary-label">휴대폰 (마스킹)</div>
+              <div id="sumPhone" class="summary-val mono">-</div>
+            </div>
+            <div class="summary-cell">
+              <div class="summary-label">출생연도</div>
+              <div id="sumBirthYear" class="summary-val mono">-</div>
+            </div>
+            <div class="summary-cell">
+              <div class="summary-label">배그 본계 닉네임</div>
+              <div id="sumPubgNick" class="summary-val">-</div>
+            </div>
+            <div class="summary-cell">
+              <div class="summary-label">플랫폼</div>
+              <div id="sumPlatform" class="summary-val">-</div>
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button type="button" id="toggleEditBtn" class="btn btn-ghost btn-sm">정보 수정하기</button>
+            <span class="card-meta">화면 보호를 위해 실명·번호 원문은 표시되지 않습니다.</span>
+          </div>
+        </div>
+
+        <!-- 1분 등록 폼 -->
+        <div id="registerFormCard" class="card">
+          <div class="card-head">
+            <div>
+              <div id="formCardTitle" class="card-title">신상정보 1분 등록</div>
+              <div class="card-meta">AES-256-GCM · ZERO PLAINTEXT EXPOSURE</div>
+            </div>
+            <span class="badge badge-mute">필수 6항목</span>
+          </div>
+
+          <form id="registerForm" novalidate>
+            <div class="field">
+              <label>회원 구분<span class="req">*</span></label>
+              <div class="seg-toggle" role="group" aria-label="회원 구분">
+                <button type="button" class="seg-btn" data-member-type="existing_clan" data-tone="crimson" aria-pressed="true">기존 클랜원</button>
+                <button type="button" class="seg-btn" data-member-type="batch_45_pass" data-tone="violet" aria-pressed="false">45기 합격자</button>
+              </div>
+              <input type="hidden" id="memberTypeInput" value="existing_clan">
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="realNameInput">실명<span class="req">*</span></label>
+                <input id="realNameInput" class="input" type="text" maxlength="20" autocomplete="name" placeholder="홍길동" required>
+                <p class="field-hint">본인 명의 실명 2~20자</p>
+              </div>
+              <div class="field">
+                <label for="birthYearInput">출생연도<span class="req">*</span></label>
+                <input id="birthYearInput" class="input mono" type="number" inputmode="numeric" min="1940" max="2015" placeholder="1999" required>
+                <p class="field-hint">4자리 연도 (1940~2015)</p>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="phoneInput">휴대폰 번호<span class="req">*</span></label>
+              <input id="phoneInput" class="input mono" type="tel" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="010-1234-5678" required>
+              <p class="field-hint">숫자만 입력해도 010-XXXX-XXXX 형식으로 자동 정리됩니다.</p>
+            </div>
+
+            <div class="field-row">
+              <div class="field">
+                <label for="pubgNickInput">배그 본계 닉네임<span class="req">*</span></label>
+                <input id="pubgNickInput" class="input" type="text" maxlength="32" placeholder="GmI_Player" required>
+                <p class="field-hint">대소문자 구분 정확히 입력</p>
+              </div>
+              <div class="field">
+                <label>배그 플랫폼<span class="req">*</span></label>
+                <div class="seg-toggle" role="group" aria-label="배그 플랫폼">
+                  <button type="button" class="seg-btn" data-platform="steam" data-tone="crimson" aria-pressed="true">Steam</button>
+                  <button type="button" class="seg-btn" data-platform="kakao" data-tone="violet" aria-pressed="false">Kakao</button>
+                </div>
+                <input type="hidden" id="pubgPlatformInput" value="steam">
+              </div>
+            </div>
+
+            <div class="consent-box">
+              <label class="consent-label" for="privacyAgreedInput">
+                <input id="privacyAgreedInput" type="checkbox" required>
+                <span>개인정보 수집·이용 및 사기·재가입 방지 목적 암호화 보관에 동의합니다 (필수)</span>
+              </label>
+            </div>
+
+            <details class="consent-details">
+              <summary>암호화 보관 및 열람 감사 기준 보기</summary>
+              <p><strong>수집 항목:</strong> Discord ID·닉네임, 회원 구분, 실명, 휴대폰 번호, 출생연도, 배그 본계 닉네임 및 플랫폼</p>
+              <p><strong>보안 방식:</strong> 실명과 휴대폰 번호는 AES-256-GCM 암호문으로만 DB에 저장되며, 중복·영구 제명자 재가입 차단을 위해 복원 불가능한 HMAC-SHA256 해시만 교차 대조합니다.</p>
+              <p><strong>열람 통제:</strong> 원장(이무리) 및 승인 임원 외 열람 불가하며, 사유를 명시한 평문 열람 시 모든 이력이 감사 로그에 영구 기록됩니다.</p>
+            </details>
+
+            <button type="submit" id="registerSubmitBtn" class="btn btn-primary btn-full">신상정보 안전 등록</button>
+            <div id="formAlert" class="alert hidden" role="status" aria-live="polite"></div>
+          </form>
+        </div>
+      </div>
+
+      <!-- 우측: 45기 합격자 정식 입단 절차 & 보안 안내 -->
+      <div>
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">45기 합격자 정식 입단 절차</div>
+              <div class="card-meta">BATCH 45 ONBOARDING</div>
+            </div>
+            <span class="badge badge-violet">필독</span>
+          </div>
+          <ol class="step-list">
+            <li class="step-item">
+              <span class="step-num">01</span>
+              <div>
+                <div class="step-title">합격자 Discord 계정 로그인</div>
+                <div class="step-desc">지원·합격한 본인 Discord 계정으로 포털에 로그인합니다.</div>
+              </div>
+            </li>
+            <li class="step-item">
+              <span class="step-num">02</span>
+              <div>
+                <div class="step-title">「45기 합격자」 선택 후 1분 제출</div>
+                <div class="step-desc">실명·010 연락처·출생연도·배그 본계 닉네임을 정확히 제출합니다.</div>
+              </div>
+            </li>
+            <li class="step-item">
+              <span class="step-num">03</span>
+              <div>
+                <div class="step-title">원장 / 임원진 승인 완료 (Verified)</div>
+                <div class="step-desc">중복·사기 이력 자동 점검 후 관리자 확인을 거쳐 승인 상태로 전환됩니다.</div>
+              </div>
+            </li>
+            <li class="step-item">
+              <span class="step-num">04</span>
+              <div>
+                <div class="step-title">클랜 인게임 초대 · /등록계 등록</div>
+                <div class="step-desc">정식 역할 부여 후 디스코드에서 <code>/등록계</code>로 시즌 계정을 등록하면 완료!</div>
+              </div>
+            </li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title">클랜 보안 · 개인정보 보호 원칙</div>
+            <span class="badge badge-ok">AES-256-GCM</span>
+          </div>
+          <p class="section-sub" style="margin-top:0;">
+            방송 화면 노출이나 무단 유출을 막기 위해 본인 페이지와 관리자 기본 목록 모두 마스킹된 정보(<code>홍*동</code> · <code>010-****-5678</code>)만 표시합니다.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ TAB 2: 킬내기 · 명예의 전당 ═══ -->
+  <section id="panelKillrace" class="hidden" role="tabpanel" aria-labelledby="tabBtnKillrace">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">KILLRACE · HALL OF FAME</div>
+        <h2 class="section-title">킬내기 · 명예의 전당</h2>
+        <p class="section-sub">GmI 공식 킬내기 앱과 클랜 전적·명예의 전당 허브로 바로 이동할 수 있습니다.</p>
+      </div>
+    </div>
+
+    <div class="hub-featured">
+      <div>
+        <div class="section-kicker">OFFICIAL KILLRACE APP</div>
+        <div class="section-title" style="font-size:18px;">GmI 킬내기 실시간 앱 · 명예의 전당</div>
+        <p class="section-sub">실시간 스쿼드 대진표, 킬 포인트 자동 집계, 킬내기 코인 매점, 역대 MVP 명예의 전당을 한곳에서 확인하세요.</p>
+      </div>
+      <a href="https://kill.mriacademy.gg/" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+        kill.mriacademy.gg 열기 ↗
+      </a>
+    </div>
+
+    <div class="grid-cards">
+      <a class="hub-card" href="https://kill.mriacademy.gg/" target="_blank" rel="noopener noreferrer">
+        <div>
+          <div class="hub-card-kicker">KILLRACE LIVE</div>
+          <div class="hub-card-title">킬내기 참가 신청 · 코인 매점</div>
+          <div class="hub-card-desc">회차별 킬내기 신청, 팀 밸런싱 결과, 개인 누적 킬·딜량 리더보드 및 코인 교환을 지원합니다.</div>
+        </div>
+        <div class="hub-card-foot">
+          <span class="mono">kill.mriacademy.gg</span>
+          <span>바로가기 ↗</span>
+        </div>
+      </a>
+
+      <a class="hub-card" href="/gmi-stats.html">
+        <div>
+          <div class="hub-card-kicker">CLAN TELEMETRY</div>
+          <div class="hub-card-title">GmI 시즌 전적 · 티어 현황</div>
+          <div class="hub-card-desc">등록계 기반 GmI 클랜원 시즌 성적과 랭크 분포를 확인합니다.</div>
+        </div>
+        <div class="hub-card-foot">
+          <span class="mono">/gmi-stats.html</span>
+          <span>열기 →</span>
+        </div>
+      </a>
+
+      <a class="hub-card" href="/gdcup-history.html">
+        <div>
+          <div class="hub-card-kicker">TOURNAMENT ARCHIVE</div>
+          <div class="hub-card-title">G드컵 역대 명예의 전당</div>
+          <div class="hub-card-desc">GmI 내부 토너먼트 G드컵 역대 우승 스쿼드와 MVP 기록을 확인합니다.</div>
+        </div>
+        <div class="hub-card-foot">
+          <span class="mono">/gdcup-history.html</span>
+          <span>열기 →</span>
+        </div>
+      </a>
+
+      <a class="hub-card" href="/pubg-app">
+        <div>
+          <div class="hub-card-kicker">TRAINING HUB</div>
+          <div class="hub-card-title">MRI 배그 3분 성장 · 브리핑 앱</div>
+          <div class="hub-card-desc">3초 상황 브리핑, 사운드 판별, 개념티어 진단 및 깐부 매칭을 모바일로 이용하세요.</div>
+        </div>
+        <div class="hub-card-foot">
+          <span class="mono">/pubg-app</span>
+          <span>열기 →</span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <!-- ═══ TAB 3: 승급심사 · /등록계 · 클랜 규칙 ═══ -->
+  <section id="panelRules" class="hidden" role="tabpanel" aria-labelledby="tabBtnRules">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">PROMOTION · REGISTRY · CLAN POLICY</div>
+        <h2 class="section-title">승급심사 · /등록계 · 클랜 규칙</h2>
+        <p class="section-sub">GmI 클랜 G / m / I 직급 체계와 시즌 <code>/등록계</code> 핵심 운영 규정 요약입니다.</p>
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:14px;">
+      <div class="tier-card tier-g">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span class="tier-mark" style="color:#FB7185;">G</span>
+          <span class="badge badge-danger">최상위 정예</span>
+        </div>
+        <ul class="tier-list">
+          <li>GmI 대표 최상위 전투력·브리핑 검증 멤버</li>
+          <li>등록계 기준 시즌 최고 성적 자동 산정</li>
+          <li>내전·대회 시드 및 핵심 로스터 우선 배정</li>
+        </ul>
+      </div>
+
+      <div class="tier-card tier-m">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span class="tier-mark" style="color:#C4B5FD;">m</span>
+          <span class="badge badge-violet">핵심 주력</span>
+        </div>
+        <ul class="tier-list">
+          <li>안정적인 시즌 경쟁전 지표 + 적극적 클랜 참여</li>
+          <li>정기 승급심사 기간 자동 스탯 대조 통과</li>
+          <li>스쿼드·킬내기 주력 티어 및 팀장 자격</li>
+        </ul>
+      </div>
+
+      <div class="tier-card tier-i">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span class="tier-mark" style="color:#34D399;">I</span>
+          <span class="badge badge-ok">정식 입단</span>
+        </div>
+        <ul class="tier-list">
+          <li>45기 합격 + 신상등록 승인 완료 시 부여</li>
+          <li>클랜 투표·내전·킬내기 전 활동 정상 참여</li>
+          <li>활동 및 스탯 충족 시 차기 심사에서 승급</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">/등록계 1인 최대 2계정(MAX 2) 규칙</div>
+          <span class="badge badge-violet">MAX 2</span>
+        </div>
+        <ul class="tier-list" style="margin-top:0;">
+          <li><strong>1인 최대 2개:</strong> 디스코드 <code>/등록계 플랫폼:스팀 인게임닉:닉네임</code> 명령으로 본인 명의 계정을 최대 2개까지 등록할 수 있습니다.</li>
+          <li><strong>최고 성적 자동 반영:</strong> 2개 계정을 등록하면 승급심사·시즌 스탯 인증 시 두 계정 중 최고 성적이 자동 적용됩니다.</li>
+          <li><strong>교체 절차:</strong> 2/2개가 모두 찬 상태에서 새 계정을 등록하려면 먼저 <code>/등록계 작업:등록 해제</code>로 기존 계정을 해제해야 합니다.</li>
+          <li><strong>본인 명의 필수:</strong> 가족 명의(실사용자가 본인이어도 불가)·계정거래·양도 계정은 대회 및 클랜 규정상 등록이 엄격히 금지됩니다.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">45기 온보딩 · 사기방지 규정</div>
+          <span class="badge badge-danger">ZERO TOLERANCE</span>
+        </div>
+        <ul class="tier-list" style="margin-top:0;">
+          <li><strong>승인 게이트:</strong> 45기 합격자는 포털 신상정보 제출 및 임원 승인(<code>verified</code>) 완료 후 정식 클랜원 권한이 활성화됩니다.</li>
+          <li><strong>중복·블랙리스트 자동 차단:</strong> 동일 번호 중복 등록 및 영구 제명 이력자는 시스템이 자동 플래그·차단 처리합니다.</li>
+          <li><strong>매너·활동 기준:</strong> 월간 클랜 투표 참여, 핵·부정 프로그램·대리·계정공유 적발 시 즉시 영구 제명됩니다.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ TAB 4: 관리자 현황 (원장/임원 전용 · is_admin === true 일 때만 노출) ═══ -->
+  <section id="panelAdmin" class="hidden" role="tabpanel" aria-labelledby="tabBtnAdmin">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker" style="color:#C4B5FD;">ADMIN CONSOLE · AUDIT ENFORCED</div>
+        <h2 class="section-title">관리자 등록 현황</h2>
+        <p class="section-sub">기본 표시는 마스킹 상태이며, 원문 확인은 사유 입력 + 감사 로그 기록 후 1건씩만 열람됩니다.</p>
+      </div>
+      <button type="button" id="adminRefreshBtn" class="btn btn-ghost btn-sm">새로고침</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">전체 등록</div>
+        <div id="kpiTotal" class="kpi-val">-</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">기존 클랜원</div>
+        <div id="kpiExisting" class="kpi-val">-</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">45기 합격자</div>
+        <div id="kpiBatch45" class="kpi-val" style="color:#C4B5FD;">-</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">승인 완료</div>
+        <div id="kpiVerified" class="kpi-val" style="color:#34D399;">-</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">검토 대기</div>
+        <div id="kpiSubmitted" class="kpi-val" style="color:#FBBF24;">-</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">차단 / 플래그</div>
+        <div id="kpiFlagged" class="kpi-val" style="color:#FB7185;">-</div>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <select id="filterType" class="select" aria-label="회원 구분 필터">
+        <option value="">회원 구분: 전체</option>
+        <option value="existing_clan">기존 클랜원</option>
+        <option value="batch_45_pass">45기 합격자</option>
+      </select>
+      <select id="filterStatus" class="select" aria-label="상태 필터">
+        <option value="">상태: 전체</option>
+        <option value="submitted">검토 대기 (submitted)</option>
+        <option value="verified">승인 완료 (verified)</option>
+        <option value="blocked">차단 (blocked)</option>
+      </select>
+      <label class="consent-label" style="font-size:12.5px;gap:6px;padding:6px 10px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);">
+        <input id="filterFlagged" type="checkbox">
+        <span>중복·블랙리스트 플래그만</span>
+      </label>
+    </div>
+
+    <div id="adminAlert" class="alert hidden" role="status"></div>
+
+    <div class="table-wrap">
+      <table class="roster-table">
+        <thead>
+          <tr>
+            <th>구분</th>
+            <th>Discord</th>
+            <th>실명 / 휴대폰 (마스킹)</th>
+            <th>배그 본계</th>
+            <th>출생</th>
+            <th>상태 / 플래그</th>
+            <th>관리 액션</th>
+          </tr>
+        </thead>
+        <tbody id="adminTableBody">
+          <tr><td colspan="7" style="text-align:center;color:var(--ink-mute);padding:24px;">데이터를 불러오는 중...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<!-- 관리자 사유 기반 1건 평문 열람 모달 -->
+<div id="revealModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="revealModalTitle">
+  <div class="modal-card">
+    <div class="card-head" style="margin-bottom:12px;">
+      <div>
+        <div id="revealModalTitle" class="card-title">신상 원문 열람 (감사 로그 기록)</div>
+        <div id="revealTargetMeta" class="card-meta">-</div>
+      </div>
+      <button type="button" id="revealCloseBtn" class="btn btn-ghost btn-sm">닫기</button>
+    </div>
+
+    <form id="revealForm">
+      <input type="hidden" id="revealTargetId">
+      <div class="field">
+        <label for="revealReasonInput">열람 사유 (필수 · 감사 로그 영구 저장)<span class="req">*</span></label>
+        <input id="revealReasonInput" class="input" type="text" maxlength="200" placeholder="예: 45기 합격자 본인 확인 및 긴급 연락" required>
+      </div>
+      <button type="submit" id="revealSubmitBtn" class="btn btn-danger-ghost btn-full">사유 기록 후 1건 복호화 열람</button>
+    </form>
+
+    <div id="revealErr" class="alert alert-err hidden"></div>
+
+    <div id="revealResultBox" class="reveal-box hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <span class="badge badge-danger">열람됨 · AUDIT LOGGED</span>
+        <span id="revealAtText" class="card-meta mono">-</span>
+      </div>
+      <div class="summary-grid" style="margin-bottom:0;">
+        <div class="summary-cell">
+          <div class="summary-label">실명 (원문)</div>
+          <div id="revealRealName" class="summary-val">-</div>
+        </div>
+        <div class="summary-cell">
+          <div class="summary-label">휴대폰 (원문)</div>
+          <div id="revealPhone" class="summary-val mono">-</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer class="footer">
+  <span>MRI ACADEMY · GmI CLAN MEMBER PORTAL</span>
+  <span class="mono">AES-256-GCM · NO-STORE · AUDIT LOGGED</span>
+</footer>
+
+<script>
+"use strict";
+
+const API = "https://mri-academy-production.up.railway.app";
+const TOKEN_KEY = "mri_token";
+
+// OAuth 콜백 #token= 수신 → localStorage 저장 후 주소창 해시 즉시 제거
+(function captureOAuthToken() {
+  if (location.hash && location.hash.startsWith("#token=")) {
+    const raw = location.hash.slice(7).split("&")[0];
+    if (raw) {
+      try { localStorage.setItem(TOKEN_KEY, decodeURIComponent(raw)); } catch (_) {}
+    }
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (_) {}
+  }
+})();
+
+const getToken = () => {
+  try { return localStorage.getItem(TOKEN_KEY); } catch (_) { return null; }
+};
+const clearToken = () => {
+  try { localStorage.removeItem(TOKEN_KEY); } catch (_) {}
+};
+
+const el = (id) => document.getElementById(id);
+
+const state = {
+  me: null,
+  activeTab: "register",
+  adminLoaded: false,
+  adminData: null,
+};
+
+const TAB_MAP = {
+  register: { btn: "tabBtnRegister", panel: "panelRegister" },
+  killrace: { btn: "tabBtnKillrace", panel: "panelKillrace" },
+  rules: { btn: "tabBtnRules", panel: "panelRules" },
+  admin: { btn: "tabBtnAdmin", panel: "panelAdmin" },
+};
+
+function formatPhoneDigits(raw) {
+  const d = String(raw || "").replace(/\D/g, "").slice(0, 11);
+  if (d.length <= 3) return d;
+  if (d.length <= 7) return d.slice(0, 3) + "-" + d.slice(3);
+  return d.slice(0, 3) + "-" + d.slice(3, 7) + "-" + d.slice(7);
+}
+
+function memberTypeLabel(t) {
+  return t === "batch_45_pass" ? "45기 합격자" : "기존 클랜원";
+}
+
+function platformLabel(p) {
+  return p === "kakao" ? "Kakao" : "Steam";
+}
+
+function statusBadgeInfo(status, submitted) {
+  if (!submitted) return { cls: "badge badge-mute", text: "미제출" };
+  if (status === "verified") return { cls: "badge badge-ok", text: "승인 완료" };
+  if (status === "blocked") return { cls: "badge badge-danger", text: "보류 · 차단" };
+  return { cls: "badge badge-warn", text: "등록 완료 (검토 대기)" };
+}
+
+function makeBadge(cls, text) {
+  const span = document.createElement("span");
+  span.className = cls;
+  span.textContent = text;
+  return span;
+}
+
+function showAlert(targetEl, kind, text) {
+  if (!text) {
+    targetEl.textContent = "";
+    targetEl.className = "alert hidden";
+    return;
+  }
+  targetEl.textContent = text;
+  targetEl.className = "alert " + (kind === "ok" ? "alert-ok" : kind === "warn" ? "alert-warn" : "alert-err");
+}
+
+function switchTab(tabKey) {
+  if (tabKey === "admin" && !(state.me && state.me.is_admin === true)) {
+    tabKey = "register";
+  }
+  state.activeTab = tabKey;
+  for (const [k, cfg] of Object.entries(TAB_MAP)) {
+    const btn = el(cfg.btn);
+    const panel = el(cfg.panel);
+    const active = k === tabKey;
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+    panel.classList.toggle("hidden", !active);
+  }
+  if (tabKey === "admin" && !state.adminLoaded) {
+    loadAdminSummary();
+  }
+}
+
+for (const [k, cfg] of Object.entries(TAB_MAP)) {
+  el(cfg.btn).addEventListener("click", () => switchTab(k));
+}
+
+// Segmented toggle wiring
+document.querySelectorAll("[data-member-type]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const val = btn.getAttribute("data-member-type");
+    el("memberTypeInput").value = val;
+    document.querySelectorAll("[data-member-type]").forEach((b) => {
+      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+    });
+  });
+});
+
+document.querySelectorAll("[data-platform]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const val = btn.getAttribute("data-platform");
+    el("pubgPlatformInput").value = val;
+    document.querySelectorAll("[data-platform]").forEach((b) => {
+      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+    });
+  });
+});
+
+el("phoneInput").addEventListener("input", () => {
+  const formatted = formatPhoneDigits(el("phoneInput").value);
+  if (el("phoneInput").value !== formatted) el("phoneInput").value = formatted;
+});
+
+function startDiscordLogin() {
+  const ret = location.origin + location.pathname;
+  location.href = API + "/api/auth/login?return=" + encodeURIComponent(ret);
+}
+
+el("topLoginBtn").addEventListener("click", startDiscordLogin);
+el("bannerLoginBtn").addEventListener("click", startDiscordLogin);
+
+el("topLogoutBtn").addEventListener("click", () => {
+  clearToken();
+  state.me = null;
+  state.adminLoaded = false;
+  state.adminData = null;
+  renderUnauthenticated();
+  if (state.activeTab === "admin") switchTab("register");
+});
+
+el("toggleEditBtn").addEventListener("click", () => {
+  const formCard = el("registerFormCard");
+  const open = formCard.classList.contains("hidden");
+  formCard.classList.toggle("hidden", !open);
+  el("toggleEditBtn").textContent = open ? "수정 닫기" : "정보 수정하기";
+  if (open) el("realNameInput").focus();
+});
+
+function renderUnauthenticated() {
+  el("topUserPill").classList.add("hidden");
+  el("topLoginBtn").classList.remove("hidden");
+  el("topLogoutBtn").classList.add("hidden");
+  el("loginBanner").classList.remove("hidden");
+  el("mySummaryCard").classList.add("hidden");
+  el("registerFormCard").classList.remove("hidden");
+  el("tabBtnAdmin").classList.add("hidden");
+  el("headerStatusBadgeWrap").replaceChildren(makeBadge("badge badge-mute", "로그인 필요"));
+  el("formCardTitle").textContent = "신상정보 1분 등록";
+  el("registerSubmitBtn").textContent = "Discord 로그인 후 등록";
+}
+
+function renderAuthenticated(data) {
+  state.me = data;
+  el("topUserPill").classList.remove("hidden");
+  el("topUserName").textContent = data.discord_nick || data.discord_username || "클랜원";
+  el("topLoginBtn").classList.add("hidden");
+  el("topLogoutBtn").classList.remove("hidden");
+  el("loginBanner").classList.add("hidden");
+
+  // 관리자 전용 4번째 탭: is_admin === true 일 때만 렌더링 노출
+  const isAdmin = data.is_admin === true;
+  el("tabBtnAdmin").classList.toggle("hidden", !isAdmin);
+
+  const badge = statusBadgeInfo(data.onboarding_status, data.submitted);
+  el("headerStatusBadgeWrap").replaceChildren(makeBadge(badge.cls, badge.text));
+
+  if (data.submitted) {
+    el("mySummaryCard").classList.remove("hidden");
+    el("registerFormCard").classList.add("hidden");
+    el("myStatusBadge").replaceChildren(makeBadge(badge.cls, badge.text));
+    el("myUpdatedMeta").textContent = data.updated_at ? "최근 업데이트: " + String(data.updated_at).slice(0, 16).replace("T", " ") + " UTC" : "";
+    el("sumMemberType").textContent = memberTypeLabel(data.member_type);
+    el("sumRealName").textContent = data.real_name_masked || "-";
+    el("sumPhone").textContent = data.phone_masked || "-";
+    el("sumBirthYear").textContent = data.birth_year ? String(data.birth_year) : "-";
+    el("sumPubgNick").textContent = data.pubg_nick || "-";
+    el("sumPlatform").textContent = platformLabel(data.pubg_platform);
+    el("formCardTitle").textContent = "신상정보 수정 등록";
+    el("registerSubmitBtn").textContent = "새 정보로 안전 수정";
+    el("toggleEditBtn").textContent = "정보 수정하기";
+  } else {
+    el("mySummaryCard").classList.add("hidden");
+    el("registerFormCard").classList.remove("hidden");
+    el("formCardTitle").textContent = "신상정보 1분 등록";
+    el("registerSubmitBtn").textContent = "신상정보 안전 등록";
+  }
+}
+
+async function boot() {
+  showAlert(el("globalAlert"), "err", "");
+  const tok = getToken();
+  if (!tok) {
+    renderUnauthenticated();
+    return;
+  }
+  try {
+    const res = await fetch(API + "/api/gmi/me", {
+      headers: { Authorization: "Bearer " + tok },
+    });
+    if (res.status === 401) {
+      clearToken();
+      renderUnauthenticated();
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      renderUnauthenticated();
+      showAlert(
+        el("globalAlert"),
+        "err",
+        data.error === "schema_missing"
+          ? "GmI 포털 DB 준비 중입니다. 잠시 후 다시 시도해 주세요."
+          : "인증 상태를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요."
+      );
+      return;
+    }
+    renderAuthenticated(data);
+  } catch (_) {
+    renderUnauthenticated();
+    showAlert(el("globalAlert"), "err", "네트워크 연결을 확인한 뒤 새로고침해 주세요.");
+  }
+}
+
+el("registerForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  showAlert(el("formAlert"), "err", "");
+  const tok = getToken();
+  if (!tok) {
+    startDiscordLogin();
+    return;
+  }
+
+  const memberType = el("memberTypeInput").value;
+  const realName = el("realNameInput").value.trim();
+  const birthYear = Number(el("birthYearInput").value);
+  const phone = formatPhoneDigits(el("phoneInput").value);
+  el("phoneInput").value = phone;
+  const pubgNick = el("pubgNickInput").value.trim();
+  const pubgPlatform = el("pubgPlatformInput").value;
+  const privacyAgreed = el("privacyAgreedInput").checked;
+
+  if (Array.from(realName).length < 2 || Array.from(realName).length > 20) {
+    showAlert(el("formAlert"), "err", "실명은 2~20자로 입력해 주세요.");
+    el("realNameInput").focus();
+    return;
+  }
+  if (!Number.isInteger(birthYear) || birthYear < 1940 || birthYear > 2015) {
+    showAlert(el("formAlert"), "err", "출생연도는 1940~2015 사이 4자리 숫자로 입력해 주세요.");
+    el("birthYearInput").focus();
+    return;
+  }
+  if (!/^010-\d{4}-\d{4}$/.test(phone)) {
+    showAlert(el("formAlert"), "err", "휴대폰 번호는 010-XXXX-XXXX 형식으로 입력해 주세요.");
+    el("phoneInput").focus();
+    return;
+  }
+  if (Array.from(pubgNick).length < 2 || Array.from(pubgNick).length > 32) {
+    showAlert(el("formAlert"), "err", "배그 본계 닉네임을 정확히 입력해 주세요.");
+    el("pubgNickInput").focus();
+    return;
+  }
+  if (!privacyAgreed) {
+    showAlert(el("formAlert"), "err", "개인정보 수집·이용 및 사기방지 보관 동의에 체크해 주세요.");
+    el("privacyAgreedInput").focus();
+    return;
+  }
+
+  const btn = el("registerSubmitBtn");
+  const prevText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "암호화 저장 중…";
+
+  try {
+    const res = await fetch(API + "/api/gmi/register", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + tok,
+      },
+      body: JSON.stringify({
+        member_type: memberType,
+        real_name: realName,
+        phone,
+        birth_year: birthYear,
+        pubg_nick: pubgNick,
+        pubg_platform: pubgPlatform,
+        privacy_agreed: true,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      clearToken();
+      renderUnauthenticated();
+      showAlert(el("globalAlert"), "err", "로그인이 만료되었습니다. Discord 로 다시 로그인해 주세요.");
+      return;
+    }
+    if (!res.ok) {
+      showAlert(el("formAlert"), "err", data.message || "등록에 실패했습니다. 입력 내용을 확인해 주세요.");
+      return;
+    }
+
+    // 제출 완료 즉시 평문 입력값 비우기 (화면 잔류 PII 방지)
+    el("registerForm").reset();
+    el("memberTypeInput").value = data.member_type || "existing_clan";
+    el("pubgPlatformInput").value = data.pubg_platform || "steam";
+    renderAuthenticated({
+      ...(state.me || {}),
+      ...data,
+      submitted: true,
+    });
+    showAlert(el("formAlert"), "ok", "암호화 등록이 완료되었습니다.");
+  } catch (_) {
+    showAlert(el("formAlert"), "err", "네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = prevText;
+  }
+});
+
+// ── Admin Console (is_admin === true ONLY) ──
+async function loadAdminSummary() {
+  const tok = getToken();
+  if (!tok || !(state.me && state.me.is_admin === true)) return;
+  showAlert(el("adminAlert"), "err", "");
+
+  const params = new URLSearchParams();
+  if (el("filterType").value) params.set("member_type", el("filterType").value);
+  if (el("filterStatus").value) params.set("onboarding_status", el("filterStatus").value);
+  if (el("filterFlagged").checked) params.set("flagged", "1");
+
+  try {
+    const res = await fetch(API + "/api/gmi/admin/summary" + (params.toString() ? "?" + params.toString() : ""), {
+      headers: { Authorization: "Bearer " + tok },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showAlert(el("adminAlert"), "err", res.status === 403 ? "관리자 권한이 없습니다." : "관리자 현황을 불러오지 못했습니다.");
+      return;
+    }
+    state.adminLoaded = true;
+    state.adminData = data;
+    renderAdminSummary(data);
+  } catch (_) {
+    showAlert(el("adminAlert"), "err", "네트워크 오류로 현황을 불러오지 못했습니다.");
+  }
+}
+
+function renderAdminSummary(data) {
+  const c = data.counters || {};
+  el("kpiTotal").textContent = String(c.total ?? 0);
+  el("kpiExisting").textContent = String(c.existing_clan ?? 0);
+  el("kpiBatch45").textContent = String(c.batch_45_pass ?? 0);
+  el("kpiVerified").textContent = String(c.verified ?? 0);
+  el("kpiSubmitted").textContent = String(c.submitted ?? 0);
+  el("kpiFlagged").textContent = String((c.blocked ?? 0) + " / " + (c.flagged ?? 0));
+
+  const tbody = el("adminTableBody");
+  tbody.replaceChildren();
+  const rows = Array.isArray(data.members) ? data.members : [];
+  if (!rows.length) {
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 7;
+    td.style.textAlign = "center";
+    td.style.padding = "24px";
+    td.style.color = "var(--ink-mute)";
+    td.textContent = "조건에 맞는 등록 회원이 없습니다.";
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+
+  for (const m of rows) {
+    const tr = document.createElement("tr");
+
+    // 1) 구분
+    const tdType = document.createElement("td");
+    tdType.appendChild(makeBadge(m.member_type === "batch_45_pass" ? "badge badge-violet" : "badge badge-mute", memberTypeLabel(m.member_type)));
+    tr.appendChild(tdType);
+
+    // 2) Discord
+    const tdDisc = document.createElement("td");
+    const discName = document.createElement("div");
+    discName.style.fontWeight = "700";
+    discName.textContent = m.discord_username || "-";
+    const discId = document.createElement("div");
+    discId.className = "card-meta mono";
+    discId.textContent = m.discord_id;
+    tdDisc.append(discName, discId);
+    tr.appendChild(tdDisc);
+
+    // 3) 마스킹 실명/연락처
+    const tdMask = document.createElement("td");
+    const nm = document.createElement("div");
+    nm.style.fontWeight = "700";
+    nm.textContent = m.real_name_masked || "***";
+    const ph = document.createElement("div");
+    ph.className = "card-meta mono";
+    ph.textContent = m.phone_masked || "010-****-****";
+    tdMask.append(nm, ph);
+    tr.appendChild(tdMask);
+
+    // 4) 배그 본계
+    const tdPubg = document.createElement("td");
+    const pn = document.createElement("div");
+    pn.style.fontWeight = "700";
+    pn.textContent = m.pubg_nick || "-";
+    const pp = document.createElement("div");
+    pp.className = "card-meta";
+    pp.textContent = platformLabel(m.pubg_platform);
+    tdPubg.append(pn, pp);
+    tr.appendChild(tdPubg);
+
+    // 5) 출생연도
+    const tdBirth = document.createElement("td");
+    tdBirth.className = "mono";
+    tdBirth.textContent = String(m.birth_year || "-");
+    tr.appendChild(tdBirth);
+
+    // 6) 상태 / 플래그
+    const tdSt = document.createElement("td");
+    const wrapSt = document.createElement("div");
+    wrapSt.className = "action-row";
+    const sb = statusBadgeInfo(m.onboarding_status, true);
+    wrapSt.appendChild(makeBadge(sb.cls, sb.text));
+    if (m.blacklist_flag) wrapSt.appendChild(makeBadge("badge badge-danger", "블랙리스트"));
+    if (m.duplicate_flag) wrapSt.appendChild(makeBadge("badge badge-warn", "중복번호"));
+    tdSt.appendChild(wrapSt);
+    tr.appendChild(tdSt);
+
+    // 7) 액션
+    const tdAct = document.createElement("td");
+    const act = document.createElement("div");
+    act.className = "action-row";
+
+    if (m.onboarding_status !== "verified") {
+      const btnVer = document.createElement("button");
+      btnVer.type = "button";
+      btnVer.className = "btn btn-ok btn-sm";
+      btnVer.textContent = "승인";
+      btnVer.addEventListener("click", () => updateMemberStatus(m.discord_id, "verified"));
+      act.appendChild(btnVer);
+    }
+
+    if (m.onboarding_status !== "blocked") {
+      const btnBlk = document.createElement("button");
+      btnBlk.type = "button";
+      btnBlk.className = "btn btn-danger-ghost btn-sm";
+      btnBlk.textContent = "차단";
+      btnBlk.addEventListener("click", () => updateMemberStatus(m.discord_id, "blocked"));
+      act.appendChild(btnBlk);
+    }
+
+    const btnRev = document.createElement("button");
+    btnRev.type = "button";
+    btnRev.className = "btn btn-violet btn-sm";
+    btnRev.textContent = "열람";
+    btnRev.addEventListener("click", () => openRevealModal(m));
+    act.appendChild(btnRev);
+
+    tdAct.appendChild(act);
+    tr.appendChild(tdAct);
+
+    tbody.appendChild(tr);
+  }
+}
+
+async function updateMemberStatus(targetDiscordId, nextStatus) {
+  const tok = getToken();
+  if (!tok) return;
+  showAlert(el("adminAlert"), "ok", "");
+  try {
+    const res = await fetch(API + "/api/gmi/admin/status", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + tok,
+      },
+      body: JSON.stringify({
+        target_discord_id: targetDiscordId,
+        onboarding_status: nextStatus,
+        reason: nextStatus === "verified" ? "포털 원클릭 승인" : "포털 관리자 차단",
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showAlert(el("adminAlert"), "err", data.error || "상태 변경에 실패했습니다.");
+      return;
+    }
+    showAlert(el("adminAlert"), "ok", "상태가 업데이트되었습니다 (감사 로그 기록 완료).");
+    await loadAdminSummary();
+  } catch (_) {
+    showAlert(el("adminAlert"), "err", "상태 변경 요청 중 네트워크 오류가 발생했습니다.");
+  }
+}
+
+function openRevealModal(member) {
+  el("revealTargetId").value = member.discord_id;
+  el("revealTargetMeta").textContent = (member.discord_username || "회원") + " · " + member.discord_id;
+  el("revealReasonInput").value = "";
+  el("revealRealName").textContent = "-";
+  el("revealPhone").textContent = "-";
+  el("revealAtText").textContent = "-";
+  el("revealResultBox").classList.add("hidden");
+  showAlert(el("revealErr"), "err", "");
+  el("revealModal").classList.remove("hidden");
+  el("revealReasonInput").focus();
+}
+
+function closeRevealModal() {
+  el("revealModal").classList.add("hidden");
+  el("revealRealName").textContent = "-";
+  el("revealPhone").textContent = "-";
+  el("revealResultBox").classList.add("hidden");
+  el("revealReasonInput").value = "";
+}
+
+el("revealCloseBtn").addEventListener("click", closeRevealModal);
+el("revealModal").addEventListener("click", (e) => {
+  if (e.target === el("revealModal")) closeRevealModal();
+});
+
+el("revealForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  showAlert(el("revealErr"), "err", "");
+  const tok = getToken();
+  if (!tok) return;
+  const targetId = el("revealTargetId").value;
+  const reason = el("revealReasonInput").value.trim();
+  if (Array.from(reason).length < 3) {
+    showAlert(el("revealErr"), "err", "열람 사유를 3자 이상 입력해 주세요.");
+    return;
+  }
+  const btn = el("revealSubmitBtn");
+  btn.disabled = true;
+  try {
+    const res = await fetch(API + "/api/gmi/admin/reveal", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + tok,
+      },
+      body: JSON.stringify({ target_discord_id: targetId, reason }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showAlert(el("revealErr"), "err", data.message || data.error || "열람에 실패했습니다.");
+      return;
+    }
+    el("revealRealName").textContent = data.real_name || "-";
+    el("revealPhone").textContent = data.phone || "-";
+    el("revealAtText").textContent = data.revealed_at ? String(data.revealed_at).slice(0, 19).replace("T", " ") : "";
+    el("revealResultBox").classList.remove("hidden");
+  } catch (_) {
+    showAlert(el("revealErr"), "err", "네트워크 오류로 열람하지 못했습니다.");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+el("adminRefreshBtn").addEventListener("click", loadAdminSummary);
+el("filterType").addEventListener("change", loadAdminSummary);
+el("filterStatus").addEventListener("change", loadAdminSummary);
+el("filterFlagged").addEventListener("change", loadAdminSummary);
+
+boot();
+</script>
+</body>
+</html>

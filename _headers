@@ -23,6 +23,8 @@
   X-Robots-Tag: noindex, nofollow
 /clan-verify*
   X-Robots-Tag: noindex, nofollow
+/gmi*
+  X-Robots-Tag: noindex, nofollow
 
 # Google Play TWA Digital Asset Links & Web App Manifest
 /.well-known/assetlinks.json

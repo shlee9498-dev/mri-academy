@@ -111,6 +111,7 @@ const ALLOWED = [
   "https://shlee9498-dev.github.io",
   "https://mriacademy.gg",
   "https://kill.mriacademy.gg",      // 킬내기 앱 새 도메인(gmi-clancup Pages · 10/12) — 옛 github.io 와 함께 둔다
+  "https://gmi.mriacademy.gg",       // GmI 클랜 통합 포털(Item #284 · Phase 1)
   "https://www.mriacademy.gg",
 ];
 app.use((req, res, next) => {
@@ -9201,6 +9202,49 @@ require("./clan-verify.cjs").mountClanVerify(app, {
   app.get("/clan-verify.html", pageLimit, sendClanVerify);
 }
 
+// ── GmI 클랜 통합 포털 Phase 1 API + 정적 페이지(/gmi · gmi.mriacademy.gg · Item #284 · DDL §119) ──
+//   AES-256-GCM 암호화 저장 · 마스킹 기본 반환 · 영구 블랙리스트/중복 자동 탐지 · 관리자 열람 감사 로그 강제.
+require("./gmi-portal.cjs").mountGmiPortal(app, {
+  getUser,
+  reqOwner,
+  adminDiscordIds: () => [
+    process.env.MRI_OWNER_ID || "",
+    ...OWNER_IDS_T,
+    ...(process.env.GMI_OFFICER_DISCORD_IDS || "").split(","),
+    ...(process.env.GMI_ADMIN_DISCORD_IDS || "").split(","),
+  ],
+  sbSelect,
+  sbInsert,
+  sbUpsert,
+  sbPatch,
+  limit,
+  resolveGuildNick: async (discordId) => {
+    if (!botClient) return null;
+    for (const gid of [process.env.LESSON_GUILD_ID, process.env.GUILD_ID].filter(Boolean)) {
+      try {
+        const g = botClient.guilds.cache.get(gid) || await botClient.guilds.fetch(gid);
+        const m = g && (g.members.cache.get(discordId) || await g.members.fetch(discordId));
+        if (m && (m.nickname || m.displayName)) return m.nickname || m.displayName;
+      } catch (_) { /* 길드 미가입 시 OAuth 표시명으로 폴백 */ }
+    }
+    return null;
+  },
+});
+{
+  let gmiPortalHtml = null;
+  try { gmiPortalHtml = require("node:fs").readFileSync(nodePath.join(__dirname, "gmi.html"), "utf8"); }
+  catch (e) { console.error("gmi_portal_html_load", e?.message); }
+  const sendGmiPortal = (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    if (!gmiPortalHtml) return res.status(503).send("page_unavailable");
+    res.type("html").send(gmiPortalHtml);
+  };
+  const pageLimit = limit("gmi_portal_page", 60, 60_000);
+  app.get("/gmi", pageLimit, sendGmiPortal);
+  app.get("/gmi.html", pageLimit, sendGmiPortal);
+}
+
 // ── MRI 배그 성장·브리핑퀴즈·개념티어·BG-TI·깐부매칭 모바일 앱 MVP(/pubg-app · Item #61 · DDL §116) ──
 //   portal/guard.ts 금지 필드 가드 준수 · 기존 유료 상담 상품명과 완전 독립 · 안티치트 안전 읽기전용 상태 UI
 //   Phase 3: SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY 가 있으면 pubg_app_* (§117) 에 영속, 없거나 실패하면 메모리로 폴백
@@ -9844,6 +9888,9 @@ const SCHEMA_OPTIONAL = {
     "status", "slot_id", "reject_reason", "requested_by", "decided_by", "decided_at", "created_at"],
   // §115 GmI 정식 클랜원 비상연락망(clan-verify.cjs · Item #57 · 2026-12-03) — 미실행이면 /api/clan-verify/* 만 503 schema_missing
   clan_member_contacts: ["discord_id", "discord_nick", "real_name", "region", "phone", "consent_at", "updated_at", "synced_to_google_at"],
+  // §119 GmI 클랜 통합 포털 Phase 1(gmi-portal.cjs · Item #284 · 2026-12-13) — 미실행이면 /api/gmi/* 만 503 schema_missing
+  gmi_member_registry: ["discord_id", "discord_username", "member_type", "real_name_enc", "phone_enc", "phone_hash", "birth_year", "pubg_nick", "pubg_platform", "privacy_agreed_at", "onboarding_status", "duplicate_flag", "blacklist_flag", "flag_reason", "created_at", "updated_at"],
+  gmi_registry_audit_logs: ["id", "actor_discord_id", "target_discord_id", "action", "created_at", "meta_json"],
   // §116 MRI 배그 성장·브리핑퀴즈·개념티어·BG-TI·깐부매칭 모바일 앱 MVP(Item #61 · 2026-12-03) — 미실행 시 /pubg-app 은 시드/로컬 모드로 정상 동작
   app_profiles: ["discord_id", "public_handle", "nickname_display", "concept_tier", "concept_tier_label", "bgti_code", "away_status", "ign_visibility", "streak_days", "created_at", "updated_at"],
   app_private_identities: ["discord_id", "pubg_platform", "pubg_ign", "verified_at", "updated_at"],
