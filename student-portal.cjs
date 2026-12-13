@@ -354,9 +354,30 @@ module.exports = function mountStudentPortal(app, deps) {
   //    읽기만 한다. 숫자를 여기 베끼면 인상할 때 화면마다 다른 값이 보인다(그 파일이 있는 이유).
   //    ESM 이라 동적 import 로 한 번만 읽어 캐시한다(server.js 는 CJS).
   //
-  // 앱에서 팔 수 있는 상품(판수 3종)과 가격 읽기는 payreq-intake.cjs 한 벌이다 — server.js 오너 카드도 같은 목록을 본다.
+  // 앱에서 팔 수 있는 정본 신규 상품(10 · 20 · 30 · 100회)과 기존 수강생 12/31 1회 한정 상품 읽기는 payreq-intake.cjs 한 벌이다.
   //   레벨 테스트(levelTest)는 뺐다(오너 2026-09-30). 목록 밖 키라 POST /payment-requests 도 400 이다.
   const products = () => payreqIntake.loadProducts();
+  const legacyProducts = () => payreqIntake.loadLegacyProducts();
+  const historyProducts = () => payreqIntake.loadHistoryProducts();
+  const nowMs = typeof deps.now === "function" ? deps.now : () => Date.now();
+
+  // 기존 수강생(2026-11-30 이전 레슨 결제 이력) 12/31 1회 한정 옛 가격 재결제 자격 확인(2027-01-01 00:00 KST 자동 종료)
+  async function legacyEligibilityFor(studentId, { strict = false } = {}) {
+    const t = nowMs();
+    if (!payreqIntake.isLegacyRepurchaseActive(t)) {
+      return { eligible: false, reason: "expired", expiresAt: payreqIntake.LEGACY_REPURCHASE_CUTOFF_ISO };
+    }
+    try {
+      const [pays, reqs] = await Promise.all([
+        sbSelect("payments", `select=id,kind,games,amount,paid_at,voided_at&student_id=eq.${studentId}&kind=in.(lesson,set)&limit=200`),
+        sbSelect("payment_requests", `select=id,status,kind,games,amount,paid_on,memo&student_id=eq.${studentId}&status=in.(pending,approved)&paid_on=gte.2026-12-01&limit=50`),
+      ]);
+      return payreqIntake.checkLegacyEligibility({ payments: pays, paymentRequests: reqs, nowMs: t });
+    } catch (e) {
+      if (strict) throw e;
+      return { eligible: false, reason: "unavailable", expiresAt: payreqIntake.LEGACY_REPURCHASE_CUTOFF_ISO };
+    }
+  }
 
   // 계좌는 **env 로만** 온다. 코드·저장소에 계좌번호를 두지 않는다(저장소 규칙).
   // 미설정이면 bank 키 자체가 없다 — 앱은 계좌 안내를 감추고 신청은 그대로 받는다.
@@ -387,13 +408,15 @@ module.exports = function mountStudentPortal(app, deps) {
       + (bad.length ? ` · 형식 틀림(https:// 아님): ${bad.join(", ")}` : ""));
   }
 
-  const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+  const kstToday = () => new Date(nowMs() + 9 * 3600_000).toISOString().slice(0, 10);
 
   // GET /pay-info — 계좌 · 상품 목록. 신청 전에 화면이 읽는다.
   app.get(`${PREFIX}/pay-info`, requireStudent, wrap(async (req, res) => {
-    const [list, stu] = await Promise.all([
+    const [list, stu, legElig, legList] = await Promise.all([
       products(),
       sbSelect("students", `select=name,trainer_id&id=eq.${req.portal.sub}`),
+      legacyEligibilityFor(req.portal.sub, { strict: false }),
+      payreqIntake.isLegacyRepurchaseActive(nowMs()) ? legacyProducts() : Promise.resolve([]),
     ]);
     const bank = bankInfo();
     // 담당 트레이너(계약 §9.5 · 반장 요청 9/30) — 입금 신청에서 「담당 트레이너」를 고르면 이 trainerId 를 싣는다.
@@ -406,11 +429,19 @@ module.exports = function mountStudentPortal(app, deps) {
     }
     const links = cardLinks();
     const cardFor = Object.fromEntries(list.filter((p) => links[p.key]).map((p) => [p.key, links[p.key]]));
+    const legacyOffer = legElig.eligible && legList.length ? {
+      active: true,
+      expiresAt: legElig.expiresAt,
+      limit: 1,
+      notice: payreqIntake.LEGACY_OFFER_NOTICE,
+      products: legList.map((p) => ({ key: p.key, label: p.label, won: p.amount, games: p.games, quantityMax: 1 })),
+    } : null;
     send(res, {
       ...(bank ? { bank } : {}),
       // won · games 는 1개(단가) 값이다. 합계는 서버가 신청 때 단가 × 수량으로 정한다.
-      //   quantityMax = 그 상품 수량 한도(99판 1 · 나머지 5 · 2026-10-02). 맨 위 quantityMax 는 공통 한도(종전 키 · 그대로 둔다).
+      //   quantityMax = 그 상품 수량 한도(100회 1 · 나머지 5). 맨 위 quantityMax 는 공통 한도(종전 키 · 그대로 둔다).
       products: list.map((p) => ({ key: p.key, label: p.label, won: p.amount, games: p.games, quantityMax: payreqIntake.quantityMaxOf(p) })),
+      ...(legacyOffer ? { legacyOffer } : {}),
       quantityMax: payreqIntake.QUANTITY_MAX,
       // 계좌이체 합계가 이 금액 이상이면 앱이 현금영수증 번호 입력을 권한다(필수 아님).
       cashReceipt: { recommendFromWon: payreqIntake.CR_RECOMMEND_FROM_WON },
@@ -426,7 +457,22 @@ module.exports = function mountStudentPortal(app, deps) {
   //   계약 §9.5(2026-09-30 묶음) — 판정은 payreq-intake.cjs 한 벌. 금액 · 판수는 본문에 없다(bodyOnly 가 400).
   app.post(`${PREFIX}/payment-requests`, rateLimit("portalPayreq", 10, 60_000),
     bodyOnly([...payreqIntake.PAYREQ_KEYS]), requireStudent, wrap(async (req, res) => {
-      const list = await products();
+      const isLegacyReq = payreqIntake.isLegacyProductKey(req.body?.productKey);
+      let list;
+      if (isLegacyReq) {
+        if (!payreqIntake.isLegacyRepurchaseActive(nowMs())) return fail(res, 400, "legacy_offer_expired");
+        let elig;
+        try { elig = await legacyEligibilityFor(req.portal.sub, { strict: true }); }
+        catch (e) { console.error("portal_legacy_elig", e?.message); return fail(res, 503, "portal_unavailable"); }
+        if (!elig.eligible) {
+          if (elig.reason === "expired") return fail(res, 400, "legacy_offer_expired");
+          if (elig.reason === "already_used") return fail(res, 409, "legacy_already_used");
+          return fail(res, 403, "legacy_not_eligible");
+        }
+        list = await legacyProducts();
+      } else {
+        list = await products();
+      }
       const parsed = payreqIntake.parsePayreqBody(req.body, { products: list, links: cardLinks() });
       if (!parsed.ok) return fail(res, 400, parsed.code);
       const p = parsed.product;
@@ -440,11 +486,11 @@ module.exports = function mountStudentPortal(app, deps) {
       // 대기 중 신청이 있어도 새 신청은 받는다(오너 지시 2026-09-30 · 종전 409 request_pending 폐지).
       // 막는 건 **방금 같은 신청** 하나 — 같은 상품 · 같은 금액이 10분 안에 또 오면 앱이 한 번 확인받는다.
       if (!parsed.confirmDuplicate) {
-        const since = new Date(Date.now() - payreqIntake.RECENT_DUP_MS).toISOString();
+        const since = new Date(nowMs() - payreqIntake.RECENT_DUP_MS).toISOString();
         const recent = await sbSelect("payment_requests",
           `select=id,status,kind,games,amount,created_at&student_id=eq.${req.portal.sub}`
           + `&created_at=gte.${encodeURIComponent(since)}&status=in.(pending,approved)&order=id.desc&limit=10`);
-        const dup = payreqIntake.recentDuplicate(recent, { kind: p.kind, games: parsed.games, won: parsed.won });
+        const dup = payreqIntake.recentDuplicate(recent, { kind: p.kind, games: parsed.games, won: parsed.won }, nowMs());
         if (dup) return failWith(res, 409, "recent_duplicate",
           { requestId: opaqueId("payreq", dup.id), requestedAt: dup.created_at });
       }
@@ -479,6 +525,7 @@ module.exports = function mountStudentPortal(app, deps) {
       }
 
       const isCard = parsed.method === "card";
+      const legacyTag = isLegacyReq ? " · 기존 수강생 1회 재결제" : "";
       let row;
       try {
         row = await sbInsert("payment_requests", {
@@ -490,7 +537,7 @@ module.exports = function mountStudentPortal(app, deps) {
           pay_channel: isCard ? "groble" : "transfer",
           deposit_ref: isCard ? parsed.orderNo : null,
           // 입금자명은 memo 로 간다 — 전용 칸을 만들지 않는다(§18 표를 그대로 쓴다). 카드는 주문번호가 deposit_ref 에 있다.
-          memo: isCard ? "앱 카드 결제 신청" : `앱 입금 신청 · 입금자 ${parsed.depositor}`,
+          memo: isCard ? `앱 카드 결제 신청${legacyTag}` : `앱 입금 신청${legacyTag} · 입금자 ${parsed.depositor}`,
           // 현금영수증 번호 원문은 이 칸 한 곳에만 둔다(계약 §9.5 — 오너 카드만 원문 · 나머지 뒤 4자리).
           cash_receipt_purpose: parsed.cashReceipt?.purpose ?? null,
           cash_receipt_number: parsed.cashReceipt?.number ?? null,
@@ -521,7 +568,7 @@ module.exports = function mountStudentPortal(app, deps) {
         status: "pending",
         quantity: parsed.quantity,
         games: parsed.games,
-        unitGames: p.games,               // 1개(단가) 판수 — 「33판 × 3」을 앱이 나눗셈으로 만들지 않게(계약 §9.27 · 2026-10-02)
+        unitGames: p.games,               // 1개(단가) 회차 — 「30회 × 2」를 앱이 나눗셈으로 만들지 않게(계약 §9.27)
         won: parsed.won,
         method: parsed.method,
         ownerNotified: notified === true,
@@ -536,7 +583,7 @@ module.exports = function mountStudentPortal(app, deps) {
         "select=id,status,kind,amount,games,quantity,pay_channel,paid_on,created_at,"
         + "cash_receipt_purpose,cash_receipt_number,cash_receipt_issued_at"   // 번호는 뒤 4자리를 만들 때만 읽는다
         + `&student_id=eq.${req.portal.sub}&order=id.desc&limit=20`),
-      products(),
+      historyProducts(),
     ]);
     send(res, {
       requests: rows.map((r) => {

@@ -295,6 +295,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
         </div>
         <div class="hint">트레이너 레슨 수강권은 양도·현금화가 불가한 온라인 1:1·그룹 교육 수강권이며, 정해진 상품 버튼으로만 구매할 수 있어요(임의 금액 입력 불가). 쓰는 규칙: 그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회. 레벨 테스트 없이 수강권을 고르면 1회차 첫날 수업에서 진단과 코칭을 함께 진행해요</div>
         <div class="hint"><b>30회 수강권부터 멤버십 첫 결제 할인</b> · 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30회 135,000원 · 100회 432,000원 (10회 · 20회 할인 없음) · <a href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a></div>
+        <div class="hint" data-legacy-repurchase-until="2027-01-01T00:00:00+09:00">기존 수강생(11월 30일 이전 레슨 결제)은 12월 31일까지 <a href="https://app.mriacademy.gg/" target="_blank" rel="noopener">수강생 앱</a>에서 기존 가격(레슨 10회 45,000원 · 21회 90,000원 · 33회 140,000원)으로 1회 재결제할 수 있어요</div>
       </div>
     </div>
 
@@ -1039,6 +1040,19 @@ function applyVoucherValidity(months){
   });
 }
 applyVoucherValidity(VOUCHER_VALIDITY_MONTHS);
+// 기존 수강생 12/31 1회 한정 기존 가격 재결제 안내 — 2027-01-01 00:00:00 KST 자동 종료
+const LEGACY_REPURCHASE_CUTOFF_ISO = "2027-01-01T00:00:00+09:00";
+function applyLegacyRepurchaseCutoff(nowMs){
+  var t = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  var cutoff = Date.parse(LEGACY_REPURCHASE_CUTOFF_ISO);
+  var active = t < cutoff;
+  document.querySelectorAll("[data-legacy-repurchase-until]").forEach(function(el){
+    var c = Date.parse(el.getAttribute("data-legacy-repurchase-until") || LEGACY_REPURCHASE_CUTOFF_ISO);
+    el.hidden = !(t < (Number.isFinite(c) ? c : cutoff));
+  });
+  return active;
+}
+applyLegacyRepurchaseCutoff(Date.now());
 </script>
 </body>
 </html>

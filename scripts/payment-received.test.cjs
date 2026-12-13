@@ -17,10 +17,16 @@ const PRODUCTS = [
 ];
 const NOW = Date.parse("2026-10-19T03:00:00Z");          // KST 10/19 12:00
 
-test("loadReceivedProducts — 정가는 config/payments.js 에서만 · 레벨 테스트 = 상담 0판", async () => {
+test("loadReceivedProducts — 정가는 config/payments.js 에서만 · 정본 신규 가격표(10·20·30·100회) + 레벨 테스트", async () => {
   const list = await R.loadReceivedProducts();
   assert.deepEqual(list.map((p) => [p.key, p.kind, p.games, p.amount]),
-    [["lesson10", "판수", 10, 45000], ["lesson21", "판수", 21, 90000], ["lesson33", "판수", 33, 140000], ["lesson99", "판수", 99, 420000], ["levelTest", "상담", 0, 20000]]);
+    [["lesson10", "판수", 10, 55000], ["lesson20", "판수", 20, 105000], ["lesson30", "판수", 30, 150000], ["lesson100", "판수", 100, 480000], ["levelTest", "상담", 0, 20000]]);
+  // includeLegacy: true — 2026-12-31T23:59:59+09:00 까지 기존 수강생 1회 한정 상품 포함 · 2027-01-01T00:00:00+09:00 자동 제거
+  const before = await R.loadReceivedProducts(undefined, { includeLegacy: true, nowMs: Date.parse("2026-12-31T23:59:59+09:00") });
+  assert.deepEqual(before.filter((p) => p.legacyOnly).map((p) => [p.key, p.games, p.amount]),
+    [["legacy_lesson10", 10, 45000], ["legacy_lesson21", 21, 90000], ["legacy_lesson33", 33, 140000]]);
+  const after = await R.loadReceivedProducts(undefined, { includeLegacy: true, nowMs: Date.parse("2027-01-01T00:00:00+09:00") });
+  assert.equal(after.filter((p) => p.legacyOnly).length, 0);
 });
 
 test("parseReceivedBody — 상품 키만 · 입금일 기본 오늘(KST) · 미래 · 31일 넘은 날 · 형식", () => {

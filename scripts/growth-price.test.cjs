@@ -43,28 +43,40 @@ test("티어 표기 — server.js tierLabel 과 같은 식(best RP 3,700 이상 
   assert.equal(tierLabel("Crystal", "3", 2100), "Crystal 3");
 });
 
-test("챗봇 가격 — 정본(config/payments.js)에서 만든다 · 옛 금액이 안 남는다 · 유효기간 보류 슬롯", async () => {
-  const { PRICES, VOUCHER_VALIDITY_MONTHS } = await priceBook.loadPrices();
+test("챗봇 가격 — 정본(config/payments.js)에서 만든다 · 신규 가격 통일 · 기존 수강생 12/31 안내 자동 종료 · 유효기간 보류 슬롯", async () => {
+  const { PRICES, MEMBERSHIP_FIRST_PRICES, VOUCHER_VALIDITY_MONTHS } = await priceBook.loadPrices();
   assert.equal(VOUCHER_VALIDITY_MONTHS, null);
-  const t = priceBook.chatbotPriceFacts(PRICES, VOUCHER_VALIDITY_MONTHS);
-  for (const want of ["레슨 10회 수강권 45,000원", "21회 90,000원", "33회 140,000원",
+  const beforeCutoff = Date.parse("2026-12-31T23:59:59+09:00");
+  const afterCutoff = Date.parse("2027-01-01T00:00:00+09:00");
+  const t = priceBook.chatbotPriceFacts(PRICES, VOUCHER_VALIDITY_MONTHS, { membershipPrices: MEMBERSHIP_FIRST_PRICES, nowMs: beforeCutoff });
+  for (const want of [
+    "레슨 10회 수강권 55,000원", "20회 105,000원", "30회 150,000원", "100회 480,000원",
+    "30회 수강권 135,000원", "100회 수강권 432,000원", "10회 · 20회 수강권은 멤버십 할인이 없습니다",
     "그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회",
     "레벨 테스트: 20,000원 · 60~90분",
     "원장 직강 8회: 290,000원(1회 3시간 × 8번 = 총 24시간)", "세트 상품은 없습니다",
-    "99판 420,000원(33판 × 3)", "VIP 룸(https://mriacademy.gg/#vip)", "최소 레슨 10회 수강권 45,000원"]) assert.ok(t.includes(want), want);
+    "VIP 룸(https://mriacademy.gg/#vip)", "최소 레슨 10회 수강권 55,000원",
+    "2026년 12월 31일까지 기존 가격(레슨 10회 수강권 45,000원 · 21회 90,000원 · 33회 140,000원)으로 1회 재결제",
+  ]) assert.ok(t.includes(want), want);
   assert.equal(t.includes("6개월"), false, "유효기간 null 시 6개월 미노출");
-  assert.ok(priceBook.chatbotPriceFacts(PRICES, 6).includes("구매일부터 6개월"), "유효기간 값 주입 시 구매일부터 N개월 표시");
-  // 원장 1:1 · VIP DAY PASS 는 가격 미확정 · 판매 0건(2026-10-02 사이트 개편 · VIP 룸 #481) — 금액을 싣지 않는다
-  // 직강 단계 가격 · 세트 가격은 2026-10-19 폐지(docs/direct-price-unify.md §4) — 숫자가 남으면 안 된다
-  for (const gone of [/(?<![0-9,])50,000원/, /(?<![0-9,])70,000원/, /(?<![0-9,])150,000원/, /첫 체험/,
+  assert.ok(priceBook.chatbotPriceFacts(PRICES, 6, { membershipPrices: MEMBERSHIP_FIRST_PRICES, nowMs: beforeCutoff }).includes("구매일부터 6개월"), "유효기간 값 주입 시 구매일부터 N개월 표시");
+  // 2027-01-01 00:00:00 KST 이후에는 기존 수강생 12/31 한시 안내 자동 제거
+  const tAfter = priceBook.chatbotPriceFacts(PRICES, VOUCHER_VALIDITY_MONTHS, { membershipPrices: MEMBERSHIP_FIRST_PRICES, nowMs: afterCutoff });
+  assert.equal(/(?<![0-9,])45,000원/.test(tAfter), false, "2027-01-01 이후 옛 가격 안내 제거");
+  assert.equal(/(?<![0-9,])90,000원/.test(tAfter), false);
+  assert.equal(/(?<![0-9,])140,000원/.test(tAfter), false);
+  assert.ok(tAfter.includes("레슨 10회 수강권 55,000원"));
+  // 원장 1:1 · VIP DAY PASS · 직강 단계 가격 · 세트 가격은 남지 않는다
+  for (const gone of [/(?<![0-9,])50,000원/, /(?<![0-9,])70,000원/, /첫 체험/, /420,000/,
                       /250,000/, /270,000/, /280,000/, /340,000/, /405,000/, /초급 세트|중급 세트|심화 세트/]) assert.equal(gone.test(t), false, String(gone));
   // server.js 안내문 본문에도 손으로 적은 옛 금액이 없어야 한다(가격 줄은 {{PRICE_FACTS}} 자리로만 들어간다)
   const src = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   const tpl = src.slice(src.indexOf("const SYSTEM_TEMPLATE"), src.indexOf("const priceBook = require"));
   assert.ok(tpl.includes("{{PRICE_FACTS}}"));
+  assert.ok(tpl.includes("10회·20회·30회·100회"));
   for (const stale of ["40,000", "80,000", "120,000", "15,000", "390,000", "480,000", "판당 4,000", "레벨테스트 무관",
                        "학원법", "해당 상담 금액", "입문 세트", "도약 세트", "마스터 세트",
-                       "250,000", "270,000", "280,000", "340,000", "405,000", "레벨테스트 80%"]) {
+                       "250,000", "270,000", "280,000", "340,000", "405,000", "레벨테스트 80%", "99판"]) {
     assert.equal(tpl.includes(stale), false, stale);
   }
 });

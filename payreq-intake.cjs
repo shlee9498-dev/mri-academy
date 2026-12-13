@@ -26,9 +26,9 @@ const CR_ALERT_FROM = "2026-09-30";             // 이 날(KST)부터 들어온 
 // env 이름 규칙 = GROBLE_LINK_ + 상품 키(config/payments.js) 대문자.
 const GROBLE_LINK_ENV = Object.freeze({
   lesson10: "GROBLE_LINK_LESSON10",
-  lesson21: "GROBLE_LINK_LESSON21",
-  lesson33: "GROBLE_LINK_LESSON33",
-  lesson99: "GROBLE_LINK_LESSON99",   // 2026-10-02 정식 상품 · 그로블 상품이 없으면 env 를 비워 두면 된다(카드만 숨는다)
+  lesson20: "GROBLE_LINK_LESSON20",
+  lesson30: "GROBLE_LINK_LESSON30",
+  lesson100: "GROBLE_LINK_LESSON100",
 });
 // 신청 창구(아직 수강생이 아닌 사람)가 파는 상품 — 수강생 앱 목록에는 넣지 않는다(결제 트랙 결정 2026-10-02).
 const GROBLE_LINK_ENV_INTAKE = Object.freeze({
@@ -40,23 +40,66 @@ const PAYREQ_KEYS = Object.freeze(["productKey", "quantity", "method", "deposito
 
 const ORDER_NO = /^[A-Za-z0-9_-]{4,40}$/;
 
-// 앱에서 팔 수 있는 상품 — 승인 시 본표 편입이 **자동인 것**(판수)뿐이다(계약 §9.5).
-//   강의 · 세트 · 직강은 §18d 에서 수동이라 자동 입구를 열면 승인 뒤 아무 일도 안 일어난 것처럼 보인다.
-//   레벨 테스트(levelTest)는 뺐다(오너 2026-09-30 — 수강생 앱은 기존 수강생 전용 · 카드 결제는 신청 창구 쪽 · 결제 트랙 10/2).
+// 기존 수강생(2026-11-30 이전 레슨 1건+ 결제) 1회 한정 옛 가격 재결제 자동 종료 시각(KST 2027-01-01 00:00:00)
+const LEGACY_REPURCHASE_CUTOFF_ISO = "2027-01-01T00:00:00+09:00";
+const LEGACY_REPURCHASE_CUTOFF_MS = Date.parse(LEGACY_REPURCHASE_CUTOFF_ISO);
+const LEGACY_REPURCHASE_ELIGIBLE_THROUGH = "2026-11-30";
+const LEGACY_REPURCHASE_WINDOW_FROM = "2026-12-01";
+const LEGACY_PAIR_KEYS = new Set(["10:45000", "21:90000", "33:140000"]);
+const LEGACY_PRODUCT_KEYS = new Set(["legacy_lesson10", "legacy_lesson21", "legacy_lesson33"]);
+const LEGACY_OFFER_NOTICE = "기존 수강생은 12월 31일까지 기존 가격(10회 45,000원 · 21회 90,000원 · 33회 140,000원)으로 한 번 더 결제할 수 있어요";
+
+function isLegacyRepurchaseActive(nowMs = Date.now()) {
+  return Number.isFinite(Number(nowMs)) && Number(nowMs) < LEGACY_REPURCHASE_CUTOFF_MS;
+}
+
+function isLegacyProductKey(key) {
+  return LEGACY_PRODUCT_KEYS.has(String(key || ""));
+}
+
+// 기존 수강생 1회 한정 옛 가격 재결제 자격 판정(순수)
+//   ① 2027-01-01 00:00:00 KST 이후 → expired (자동 종료)
+//   ② 2026-11-30 이전(포함) 레슨/세트(games > 0 · 무효 제외) 1건 이상 결제 이력 필수
+//   ③ 2026-12-01 이후 기존 가격(10회 45,000 · 21회 90,000 · 33회 140,000) 또는 기존 수강생 1회 재결제 신청/결제가 이미 있으면 already_used
+function checkLegacyEligibility({ payments = [], paymentRequests = [], nowMs = Date.now() } = {}) {
+  if (!isLegacyRepurchaseActive(nowMs)) {
+    return { eligible: false, reason: "expired", expiresAt: LEGACY_REPURCHASE_CUTOFF_ISO };
+  }
+  const hasPriorLesson = (payments || []).some((p) =>
+    p && !p.voided_at && ["lesson", "set"].includes(p.kind) && Number(p.games || 0) > 0
+    && String(p.paid_at || "").slice(0, 10) !== "" && String(p.paid_at || "").slice(0, 10) <= LEGACY_REPURCHASE_ELIGIBLE_THROUGH);
+  if (!hasPriorLesson) {
+    return { eligible: false, reason: "not_existing_student", expiresAt: LEGACY_REPURCHASE_CUTOFF_ISO };
+  }
+  const isLegacyPair = (games, amount) => LEGACY_PAIR_KEYS.has(`${Number(games || 0)}:${Number(amount || 0)}`);
+  const usedInReqs = (paymentRequests || []).some((r) =>
+    r && ["pending", "approved"].includes(r.status)
+    && String(r.paid_on || "").slice(0, 10) >= LEGACY_REPURCHASE_WINDOW_FROM
+    && (isLegacyPair(r.games, r.amount) || String(r.memo || "").includes("기존 수강생 1회")));
+  const usedInPays = (payments || []).some((p) =>
+    p && !p.voided_at && ["lesson", "set"].includes(p.kind)
+    && String(p.paid_at || "").slice(0, 10) >= LEGACY_REPURCHASE_WINDOW_FROM
+    && isLegacyPair(p.games, p.amount));
+  if (usedInReqs || usedInPays) {
+    return { eligible: false, reason: "already_used", expiresAt: LEGACY_REPURCHASE_CUTOFF_ISO };
+  }
+  return { eligible: true, reason: "ok", expiresAt: LEGACY_REPURCHASE_CUTOFF_ISO };
+}
+
+// 앱에서 팔 수 있는 정본 신규 상품 — 승인 시 본표 편입이 **자동인 것**(수강권)뿐이다(계약 §9.5).
+//   100회 수강권은 한 번에 1개까지(quantityMax 1) — 더 필요하면 신청을 한 번 더 한다.
 const PORTAL_PRODUCTS = Object.freeze([
-  Object.freeze({ key: "lesson10", kind: "판수", games: 10 }),
-  Object.freeze({ key: "lesson21", kind: "판수", games: 21 }),
-  Object.freeze({ key: "lesson33", kind: "판수", games: 33 }),
-  // 99판(33판 × 3 · 2026-10-02 정식 상품 · 오너 「정식상품처리해도돼」) — 종전에도 33판 수량 3 으로 살 수 있었다.
-  //   목록에 따로 두는 건 사이트 · 챗봇과 같은 이름으로 보이게 하려는 것이다. 판수 · 금액 식은 같다(99판 · 420,000).
-  //   한 번에 1개까지(quantityMax 1 · 오너 결정 2026-10-02) — 더 필요하면 신청을 한 번 더 한다.
-  Object.freeze({ key: "lesson99", kind: "판수", games: 99, quantityMax: 1 }),
+  Object.freeze({ key: "lesson10",  kind: "판수", games: 10 }),
+  Object.freeze({ key: "lesson20",  kind: "판수", games: 20 }),
+  Object.freeze({ key: "lesson30",  kind: "판수", games: 30 }),
+  Object.freeze({ key: "lesson100", kind: "판수", games: 100, quantityMax: 1 }),
 ]);
 // 상품별 수량 한도 — 상품에 quantityMax 가 없으면 공통 한도(QUANTITY_MAX).
 const quantityMaxOf = (p) => (Number.isInteger(p?.quantityMax) && p.quantityMax >= 1 ? p.quantityMax : QUANTITY_MAX);
 // ⚠️ 가격은 여기에 적지 않는다. `config/payments.js` 가 정본이고 **결제 트랙 소관**이라 읽기만 한다.
 //    ESM 이라 동적 import 로 한 번만 읽어 캐시한다(이 파일 · server.js 는 CJS). 못 읽으면 빈 목록(추측하지 않는다).
 let productsCache = null;
+let legacyProductsCache = null;
 async function loadProducts() {
   if (productsCache) return productsCache;
   try {
@@ -66,6 +109,23 @@ async function loadProducts() {
       .map((p) => ({ ...p, label: m.PRODUCT_LABELS?.[p.key] || p.key, amount: m.PRICES[p.key] }));
   } catch (e) { console.error("payinfo_prices", e?.message); productsCache = []; }
   return productsCache;
+}
+async function loadLegacyProducts() {
+  if (legacyProductsCache) return legacyProductsCache;
+  try {
+    const m = await import("./config/payments.js");
+    legacyProductsCache = (m.LEGACY_REPURCHASE_PRODUCTS || []).map((p) => ({ ...p }));
+  } catch (e) { console.error("payinfo_legacy_prices", e?.message); legacyProductsCache = []; }
+  return legacyProductsCache;
+}
+// 과거 신청 이력 풀이(GET /payment-requests)용 — 정본 신규 + 기존 10/21/33/99회 포함
+async function loadHistoryProducts() {
+  const [cur, leg] = await Promise.all([loadProducts(), loadLegacyProducts()]);
+  return [
+    ...cur,
+    ...leg.map((p) => ({ ...p, label: `레슨 ${p.games}회 수강권` })),
+    { key: "legacy_lesson99", kind: "판수", games: 99, amount: 420000, label: "레슨 99회 수강권", quantityMax: 1 },
+  ];
 }
 
 // 그로블 링크 — env 값이 https:// 로 시작할 때만 켠다. 형식이 틀린 값은 켜지 않고 이름만 알린다(값은 로그에 안 남긴다).
@@ -166,11 +226,11 @@ function unitOf(row, products = []) {
   return { quantity: 1, label: row?.kind || "", unitGames: games || null };
 }
 
-// 오너 카드 · 트레이너 DM 에 쓰는 상품 한 줄 — 「33판 × 3 = 99판」 · 「33판」 · 「상담」
+// 오너 카드 · 트레이너 DM 에 쓰는 상품 한 줄 — 「30회 × 2 = 60회」 · 「30회」 · 「상담」
 function productText(row, products = []) {
   const u = unitOf(row, products);
   if (!row?.games) return String(row?.kind || "");
-  return u.quantity > 1 && u.unitGames ? `${u.unitGames}판 × ${u.quantity} = ${row.games}판` : `${row.games}판`;
+  return u.quantity > 1 && u.unitGames ? `${u.unitGames}회 × ${u.quantity} = ${row.games}회` : `${row.games}회`;
 }
 
 // 현금영수증이 필요한 신청인가 — 계좌이체이고(카드 · 숨고 제외) 번호를 받았거나 합계 10만원 이상(자진발급).
@@ -220,6 +280,8 @@ function overdueReceipts(rows, today) {
 module.exports = {
   QUANTITY_MAX, quantityMaxOf, CR_RECOMMEND_FROM_WON, RECENT_DUP_MS, CR_OVERDUE_DAYS, CR_ALERT_FROM, GROBLE_LINK_ENV, GROBLE_LINK_ENV_INTAKE,
   PURPOSES, PAYREQ_KEYS,
-  PORTAL_PRODUCTS, loadProducts, cardLinksFromEnv, normalizeCashReceipt, parsePayreqBody, recentDuplicate, methodOf, unitOf, productText,
+  LEGACY_REPURCHASE_CUTOFF_ISO, LEGACY_REPURCHASE_CUTOFF_MS, LEGACY_REPURCHASE_ELIGIBLE_THROUGH, LEGACY_OFFER_NOTICE,
+  isLegacyRepurchaseActive, isLegacyProductKey, checkLegacyEligibility,
+  PORTAL_PRODUCTS, loadProducts, loadLegacyProducts, loadHistoryProducts, cardLinksFromEnv, normalizeCashReceipt, parsePayreqBody, recentDuplicate, methodOf, unitOf, productText,
   receiptApplies, formatReceiptNumber, last4, receiptOwnerLine, receiptForStudent, overdueReceipts, addDays,
 };
