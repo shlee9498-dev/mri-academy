@@ -56,7 +56,7 @@ function loadConsultFee() {
   return (t) => JSON.parse(JSON.stringify(box.consultFee(t)));
 }
 
-test("신청서 5개 상품 = 결제위젯 금액 · 상품명(consultFee) · 임의 금액 결제칸 0건", () => {
+test("신청서 9개 상품 = 결제위젯 금액 · 상품명(consultFee) · 임의 금액 결제칸 0건", () => {
   const fee = loadConsultFee();
   const PRODUCTS = [
     ["레벨 테스트", 20000, "20,000원"],
@@ -64,6 +64,10 @@ test("신청서 5개 상품 = 결제위젯 금액 · 상품명(consultFee) · �
     ["레슨 20회 수강권", 105000, "105,000원"],
     ["레슨 30회 수강권", 150000, "150,000원"],
     ["레슨 100회 수강권", 480000, "480,000원"],
+    ["주말 자유반", 199000, "199,000원"],
+    ["주말 자유반 (직강생가)", 149000, "149,000원"],
+    ["주말 자유반 체험", 39000, "39,000원"],
+    ["통합반", 429000, "429,000원"],
   ];
   const radios = [...APPLY.matchAll(/name="applyType" value="([^"]+)"[^>]*>([^<]+)</g)];
   assert.equal(radios.length, PRODUCTS.length, "라디오 수");
@@ -231,9 +235,9 @@ function harness({ secret = "live_gsk_x", toss = {}, patchRows = [{ id: 1 }], su
 }
 const L30 = "레슨 30회 수강권 (첫날 진단 포함)";
 
-test("서버 정본 상품표 = apply.html consultFee 이름 · 금액(유튜브 회원 할인가 포함)", () => {
+test("서버 정본 상품표 = apply.html consultFee 이름 · 금액(유튜브 회원 할인가 · 주말 자유반 · 통합반 포함)", () => {
   const fee = loadConsultFee();
-  for (const t of ["레벨 테스트", "레슨 10회 수강권", "레슨 20회 수강권", "레슨 30회 수강권", "레슨 100회 수강권"]) {
+  for (const t of ["레벨 테스트", "레슨 10회 수강권", "레슨 20회 수강권", "레슨 30회 수강권", "레슨 100회 수강권", "주말 자유반", "주말 자유반 (직강생가)", "주말 자유반 체험", "통합반"]) {
     const f = fee(t);
     const p = TC.PRODUCTS.find((x) => x.name === f.name);
     assert.ok(p, "서버 상품표에 " + f.name);
@@ -241,8 +245,12 @@ test("서버 정본 상품표 = apply.html consultFee 이름 · 금액(유튜브
     if (f.member) assert.deepEqual([...p.amounts], [f.amount, f.member], f.name + " 회원가");
     else assert.equal(p.amounts.length, 1, f.name);
   }
-  assert.deepEqual([...TC.ALLOWED_AMOUNTS].sort((a, b) => a - b), [20000, 55000, 105000, 135000, 150000, 432000, 480000]);
+  assert.deepEqual([...TC.ALLOWED_AMOUNTS].sort((a, b) => a - b), [20000, 39000, 55000, 105000, 135000, 149000, 150000, 199000, 429000, 432000, 480000]);
   assert.ok(TC.matchProduct(L30, 135000) && !TC.matchProduct(L30, 20000) && !TC.matchProduct("아무 상품", 20000));
+  assert.ok(TC.matchProduct("주말 자유반 (월 · 4주)", 199000) && !TC.matchProduct("주말 자유반 (월 · 4주)", 249000));
+  assert.ok(TC.matchProduct("주말 자유반 (직강생가 · 월 4주)", 149000) && !TC.matchProduct("주말 자유반 (직강생가 · 월 4주)", 199000));
+  assert.ok(TC.matchProduct("주말 자유반 체험 (1일 · 등록 시 차감)", 39000));
+  assert.ok(TC.matchProduct("통합반 (지정 8회 + 주말 자유반 4주)", 429000) && !TC.matchProduct("통합반 (지정 8회 + 주말 자유반 4주)", 449000));
 });
 
 test("금액 위변조 — 정본에 없는 금액은 토스 승인 요청 없이 400", async () => {
@@ -358,8 +366,8 @@ test("이무리 유튜브 멤버십 첫 결제 10% 할인 안내 — 30회 · 10
 test("index.html 레슨 수강권 멤버십 문구 통일 · 금액 불변 · 30회부터 구분 · 이무리 직강 비교 카드", () => {
   const INDEX = read("index.html");
   const YT_JOIN = "https://www.youtube.com/@mriacademy-w6v/join";
-  // 금액 숫자 불변 검증 (1원도 변경 금지)
-  for (const price of ["55,000원", "105,000원", "150,000원", "135,000원", "480,000원", "432,000원", "99,000원", "290,000원", "550,000원", "249,000원", "199,000원", "39,000원", "449,000원", "20,000원"]) {
+  // 금액 숫자 검증 (2026-12-13 주말 자유반 199,000 / 직강생가 149,000 / 체험 39,000 / 통합반 429,000 반영)
+  for (const price of ["55,000원", "105,000원", "150,000원", "135,000원", "480,000원", "432,000원", "99,000원", "290,000원", "550,000원", "199,000원", "149,000원", "39,000원", "429,000원", "20,000원"]) {
     assert.ok(INDEX.includes(price), "금액 유지: " + price);
   }
   // 레슨 수강권 문구 통일 + 등급 + 링크 + 30회부터 명확 구분

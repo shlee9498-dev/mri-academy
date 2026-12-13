@@ -437,10 +437,10 @@ function pickRecommendedTrack(player, top3) {
   if (isCrystalPlus && (player.avgDmg || 0) >= 220 && (player.rounds || 0) >= 50) {
     return {
       code: "DIRECTOR_LECTURE_8",
-      title: "이무리 원장 직강 (8회 290,000원 / 주말 자유반 월 249,000원)",
+      title: "이무리 원장 직강 (8회 290,000원 / 주말 자유반 월 199,000원)",
       applyType: "레벨 테스트",
       reason: "크리스탈 이상 · 평딜 220+ · 50판+ 직강 자격 조건에 가까워 후반 오더·강제 심화가 가장 빠릅니다.",
-      yubiLine: "이 정도면 트레이너 수업은 좀 아까워. 원장 직강 자격이 되네. 8회 290,000원, 주말 자유반은 월 249,000원이야.",
+      yubiLine: "이 정도면 트레이너 수업은 좀 아까워. 원장 직강 자격이 되네. 8회 290,000원, 주말 자유반은 월 199,000원이야.",
     };
   }
   if (topCodes[0] === "SYN-06" || topCodes[0] === "SYN-07" || (player.avgDmg || 0) < 145) {

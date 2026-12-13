@@ -34,11 +34,15 @@
  * 직강 단계 3키(direct8_beginner · _inter · _advanced)와 세트 3키(setEntry · setLeap · setMaster)를 지우고
  * direct8(290,000 · 1회 3시간 × 8회 = 24시간) 하나를 둔다. SET_COMPONENTS · setListPrice 도 지웠다(읽는 곳 0).
  * 이미 결제한 사람(옛 단계 가격 · 12회 · 세트)의 결제 행은 그대로다 — 이 표는 새 신청 가격만 정한다.
+ * 2026-12-13 주말 자유반 · 통합반 가격 인하 및 정본 키 반영(오너 OK · 새 신청분부터 · 기존 결제자 소급 없음):
+ * weekend(199,000) · weekendDirect(149,000) · weekendTrial(39,000 · 등록하면 차감) ·
+ * combo(429,000 · 지정 8회 + 주말 자유반 4주).
  */
 export const PRODUCT_KEYS = /** @type {const} */ ([
   "lesson10", "lesson21", "lesson33", "lesson99",
   "levelTest",
   "direct8",
+  "weekend", "weekendDirect", "weekendTrial", "combo",
 ]);
 
 /**
@@ -65,7 +69,11 @@ export const PRICES = {
 
   levelTest: 20000,
 
-  direct8: 290000,   // 원장 직강 8회 · 단계 구분 없음(2026-10-19 · 종전 250,000 · 270,000 · 290,000 + 세트 3종 폐지)
+  direct8: 290000,        // 원장 직강 8회 · 단계 구분 없음(2026-10-19 · 종전 250,000 · 270,000 · 290,000 + 세트 3종 폐지)
+  weekend: 199000,        // 주말 자유반 월(4주) · 2026-12-13 개정(새 신청분부터 · 기존 결제자 소급 없음)
+  weekendDirect: 149000,  // 주말 자유반 직강생가 월(4주) · 2026-12-13 개정
+  weekendTrial: 39000,    // 주말 자유반 체험(1일 · 등록하면 차감) · 유지
+  combo: 429000,          // 통합반(지정 8회 + 주말 자유반 4주) · 2026-12-13 개정
 };
 
 /**
@@ -87,6 +95,10 @@ export const GROBLE_LINKS = {
   levelTest: "",
 
   direct8: "",
+  weekend: "",
+  weekendDirect: "",
+  weekendTrial: "",
+  combo: "",
 };
 
 /** 수강권 유효기간(개월) — 무리 결정 대기(null = 표시 보류). 확정 시 숫자 1곳만 채운다. */
@@ -102,6 +114,10 @@ export const PRODUCT_LABELS = {
   levelTest: "레벨 테스트",
 
   direct8: "원장 직강 8회",
+  weekend: "주말 자유반 (월 · 4주)",
+  weekendDirect: "주말 자유반 (직강생가 · 월 4주)",
+  weekendTrial: "주말 자유반 체험 (1일)",
+  combo: "통합반 (지정 8회 + 주말 자유반 4주)",
 };
 
 /**
@@ -115,7 +131,7 @@ export const PRODUCT_LABELS = {
  *   · 이무리 직강 — 현행은 8회 290,000 단일가(2026-10-19 오너 결정 · 종전 심화 8회 가격) · 16회 550,000(사이트 11/27).
  *     종전 초급 250,000 · 중급 270,000 과 옛 세트(입문 280,000 · 도약 340,000 · 마스터 405,000 · §18d 가 분해하는 금액과 같다)는
  *     판매 종료지만 **옛 계약 · 합의 건이 그 금액으로 들어올 수 있어** 「옛 가격」 후보로만 알아본다(단정하지 않는다).
- *   · 통합반 · 주말 자유반 · 배린이반(사이트 가격 11/27 · §9.86 · §9.87)은 금액만 알아본다.
+ *   · 통합반 · 주말 자유반 · 배린이반(사이트 가격 11/27 · 2026-12-13 주말 자유반·통합반 가격 인하 반영 · §9.86 · §9.87)은 금액만 알아본다.
  *   kind 가 「강의」 · 「기타」인 상품은 승인해도 §18d 가 본표에 넣지 않는다(수동 편입 — 지금 /결제신청 과 같다). 「세트」는 §18d 가 분해해 넣는다.
  * ⚠️ 같은 금액이 두 상품에 걸리면 bank-match 는 **둘 다 후보로 적고 버튼을 달지 않는다**(틀린 상품으로 단정 금지 · 오너 정정 12/2).
  *    옛 가격 · 직강 · 세트 금액은 합의된 예외(예: 레슨 금액을 직강 회차로 전환)가 있을 수 있으니 DM 은 언제나 「후보」로 적고 「직접 처리」 길을 남긴다.
@@ -139,10 +155,10 @@ export const DEPOSIT_PRODUCTS = Object.freeze([
   Object.freeze({ key: "setBasic", label: "옛 세트 입문(직강 초급 8회 + 10P)",  amount: 280000, kind: "세트", games: 10, legacyUntil: "2026-10-18" }),
   Object.freeze({ key: "setMid",   label: "옛 세트 도약(직강 중급 8회 + 21P)",  amount: 340000, kind: "세트", games: 21, legacyUntil: "2026-10-18" }),
   Object.freeze({ key: "setAdv",   label: "옛 세트 마스터(직강 심화 8회 + 33P)", amount: 405000, kind: "세트", games: 33, legacyUntil: "2026-10-18" }),
-  Object.freeze({ key: "combo",    label: "통합반(직강 8회 + 주말 자유반 4주)", amount: 449000, kind: "강의", games: 0 }),
-  Object.freeze({ key: "weekend",  label: "주말 자유반 1달", amount: 249000, kind: "기타", games: 0 }),
-  Object.freeze({ key: "weekendDirect", label: "주말 자유반 1달(직강생)", amount: 199000, kind: "기타", games: 0 }),
-  Object.freeze({ key: "weekendTrial", label: "주말 자유반 체험", amount: 39000, kind: "기타", games: 0 }),
+  Object.freeze({ key: "combo",    label: "통합반(지정 8회 + 주말 자유반 4주)", amount: PRICES.combo, kind: "강의", games: 0 }),
+  Object.freeze({ key: "weekend",  label: "주말 자유반 1달", amount: PRICES.weekend, kind: "기타", games: 0 }),
+  Object.freeze({ key: "weekendDirect", label: "주말 자유반 1달(직강생)", amount: PRICES.weekendDirect, kind: "기타", games: 0 }),
+  Object.freeze({ key: "weekendTrial", label: "주말 자유반 체험", amount: PRICES.weekendTrial, kind: "기타", games: 0 }),
   Object.freeze({ key: "beginnerClub", label: "배린이반 1달", amount: 99000, kind: "기타", games: 0 }),
 ]);
 

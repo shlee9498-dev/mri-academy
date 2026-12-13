@@ -5850,7 +5850,7 @@ app.post("/api/apply", async (req, res) => {
       // 어디에도 저장되지 않아 집계가 성립하지 않았다. §22f 컬럼이 있으면 컬럼에, 없으면 memo 에 `utm: a/b/c` 로 남긴다.
       const utm = { utm_source: clip(b.utm_source, 40), utm_medium: clip(b.utm_medium, 40), utm_content: clip(b.utm_content, 60) };
       const row = {
-        kind: /직강|강의/.test(String(b.applyType || "")) ? "direct_lecture" : "consult",
+        kind: /직강|강의|주말|통합반/.test(String(b.applyType || "")) ? "direct_lecture" : "consult",
         student_name: clip(b.name, 30),
         trainer_name: clip(b.trainer, 30) || null,
         status: "pending",

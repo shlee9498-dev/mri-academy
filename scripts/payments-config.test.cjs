@@ -36,6 +36,11 @@ test("99판 = 33판 × 3 · 세트 이름 초급 · 중급 · 심화(2026-10-02 
   // 2026-10-19 원장 직강 290,000 하나 · 세트 폐지(docs/direct-price-unify.md §3)
   assert.equal(m.PRICES.direct8, 290000);
   assert.equal(m.PRODUCT_LABELS.direct8, "원장 직강 8회");
+  // 2026-12-13 주말 자유반 · 통합반 가격 인하(새 신청분부터 · 소급 없음)
+  assert.equal(m.PRICES.weekend, 199000);
+  assert.equal(m.PRICES.weekendDirect, 149000);
+  assert.equal(m.PRICES.weekendTrial, 39000);
+  assert.equal(m.PRICES.combo, 429000);
   for (const gone of ["direct8_beginner", "direct8_inter", "direct8_advanced", "setEntry", "setLeap", "setMaster"])
     assert.equal(m.PRODUCT_KEYS.includes(gone), false, gone);
   assert.equal(m.SET_COMPONENTS, undefined);

@@ -16,6 +16,10 @@ const PRODUCTS = Object.freeze([
   Object.freeze({ name: "레슨 20회 수강권 (첫날 진단 포함)", amounts: Object.freeze([105000]) }),
   Object.freeze({ name: "레슨 30회 수강권 (첫날 진단 포함)", amounts: Object.freeze([150000, 135000]) }),
   Object.freeze({ name: "레슨 100회 수강권 (첫날 진단 포함)", amounts: Object.freeze([480000, 432000]) }),
+  Object.freeze({ name: "주말 자유반 (월 · 4주)", amounts: Object.freeze([199000]) }),
+  Object.freeze({ name: "주말 자유반 (직강생가 · 월 4주)", amounts: Object.freeze([149000]) }),
+  Object.freeze({ name: "주말 자유반 체험 (1일 · 등록 시 차감)", amounts: Object.freeze([39000]) }),
+  Object.freeze({ name: "통합반 (지정 8회 + 주말 자유반 4주)", amounts: Object.freeze([429000]) }),
 ]);
 const ALLOWED_AMOUNTS = Object.freeze([...new Set(PRODUCTS.flatMap((p) => p.amounts))]);
 const TEST_LABEL = "[PG 심사 테스트 결제 — 실제 입금 아님]";

@@ -292,8 +292,13 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
           <label><input type="radio" name="applyType" value="레슨 20회 수강권">레슨 20회 수강권 (105,000원)</label>
           <label><input type="radio" name="applyType" value="레슨 30회 수강권">레슨 30회 수강권 (150,000원)</label>
           <label><input type="radio" name="applyType" value="레슨 100회 수강권">레슨 100회 수강권 (480,000원)</label>
+          <label><input type="radio" name="applyType" value="주말 자유반">주말 자유반 (월 199,000원)</label>
+          <label><input type="radio" name="applyType" value="주말 자유반 (직강생가)">주말 자유반 · 직강생가 (월 149,000원)</label>
+          <label><input type="radio" name="applyType" value="주말 자유반 체험">주말 자유반 체험 (39,000원 · 등록 시 차감)</label>
+          <label><input type="radio" name="applyType" value="통합반">통합반 · 지정 8회 + 주말 자유반 4주 (429,000원)</label>
         </div>
         <div class="hint">트레이너 레슨 수강권은 양도·현금화가 불가한 온라인 1:1·그룹 교육 수강권이며, 정해진 상품 버튼으로만 구매할 수 있어요(임의 금액 입력 불가). 쓰는 규칙: 그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회. 레벨 테스트 없이 수강권을 고르면 1회차 첫날 수업에서 진단과 코칭을 함께 진행해요</div>
+        <div class="hint"><b>주말 자유반 · 통합반</b> · 토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요 (주말 자유반 월 199,000원 · 직강생가 149,000원 · 체험 39,000원 등록하면 차감 · 통합반 429,000원)</div>
         <div class="hint"><b>30회 수강권부터 멤버십 첫 결제 할인</b> · 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30회 135,000원 · 100회 432,000원 (10회 · 20회 할인 없음) · <a href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a></div>
       </div>
     </div>
@@ -393,6 +398,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <div class="sec pay-box">
       <h2>결제 안내</h2>
       <p class="pay-main" id="payMainLine">1:1 정밀 레벨 테스트 <b>20,000원</b></p>
+      <p class="member-note" id="formProductNote" hidden></p>
       <p class="member-note" id="formMemberNote" hidden></p>
       <!-- 결제 수단 · 이용 규칙 · 유효기간(VOUCHER_VALIDITY_MONTHS 상수 · null = 표시 보류) · 환불(제7조) -->
       <p class="pay-sub">신청하면 카드·간편결제(토스페이먼츠) 결제창이 바로 열려요. 계좌이체(무통장 입금)도 고를 수 있어요</p>
@@ -401,7 +407,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <!-- 7일 환불 — 오너 OK 11/9(「넣기」) · 문장은 계약 §9.61.5 확정본 그대로(#673 · 새로 짓지 않음 · 토스 심사 대상) -->
       <p class="pay-sub">신청 뒤 7일 안에 일정을 맞추지 못하면 20,000원을 전액 환불해요</p>
       <p class="pay-sub">레벨 테스트 없이 「레슨 수강권」을 고르면 별도 테스트비 없이 1회차 첫날 수업에서 진단과 1:1 코칭을 바로 시작해요</p>
-      <p class="pay-sub">레슨 수강권 환불은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불해요(부분 취소 포함). 자세한 기준은 <a href="terms.html" style="color:var(--gold)">이용약관 제6조의2 · 제7조(환불 규정)</a>에 있어요</p>
+      <p class="pay-sub">레슨 수강권 환불은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불해요(부분 취소 포함). 주말 자유반·통합반은 남은 주·회차 비례 환불(위약금 없음 · 원결제수단 환불)이에요. 자세한 기준은 <a href="terms.html" style="color:var(--gold)">이용약관 제6조의2 · 제7조(환불 규정)</a>에 있어요</p>
       <div class="fld" style="margin-top:14px">
         <label for="fDepositor">입금하실 분 이름<span class="opt">(신청자와 다르면 고쳐 주세요)</span></label>
         <input id="fDepositor" name="depositor" type="text" maxlength="40" placeholder="입금하실 분 성함">
@@ -463,6 +469,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <span id="payName" style="font-weight:700"></span>
       <span id="payAmount" style="color:var(--gold);font-weight:800;font-size:18px;white-space:nowrap"></span>
     </div>
+    <p class="member-note" id="payProductNote" hidden></p>
     <p class="member-note" id="payMemberNote" hidden></p>
     <p class="hint" style="margin:8px 0 16px">카드·토스페이·간편결제 중 편한 방법으로 결제해요. 결제가 끝나면 원장이 디스코드로 일정을 잡아 드려요</p>
     <div id="payment-method"></div>
@@ -490,6 +497,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <span id="depName" style="font-weight:700"></span>
       <span class="dep-final" id="depFinal"></span>
     </div>
+    <p class="member-note" id="depProductNote" hidden></p>
     <p class="member-note" id="depMemberNote" hidden></p>
     <div class="dep-line">
       <span>입금 금액 <b id="depAmountText"></b></span>
@@ -802,19 +810,32 @@ const payBtn = document.getElementById("payBtn");
 const payMsg = document.getElementById("payMsg");
 
 function consultFee(applyType){
-  // 2026-12-13 토스 비환금성 수강권 통일(가격 · 회차 숫자 불변, 구 applyType 값도 호환)
+  // 2026-12-13 토스 비환금성 수강권 통일(가격 · 회차 숫자 불변, 구 applyType 값도 호환) + 주말 자유반·통합반 가격 인하 반영
   if (applyType === "레슨 10회 수강권" || applyType === "레슨 바로 시작 (10P)")  return { amount: 55000,  name: "레슨 10회 수강권 (첫날 진단 포함)" };
   if (applyType === "레슨 20회 수강권" || applyType === "레슨 바로 시작 (20P)")  return { amount: 105000, name: "레슨 20회 수강권 (첫날 진단 포함)" };
   // member = 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 첫 결제 10% 할인가(index.html 가격표 · 1회) — 카드 결제창은 정가, 할인은 멤버십 화면 확인 뒤 적용
   if (applyType === "레슨 30회 수강권" || applyType === "레슨 바로 시작 (30P)")  return { amount: 150000, name: "레슨 30회 수강권 (첫날 진단 포함)", member: 135000 };
   if (applyType === "레슨 100회 수강권" || applyType === "레슨 바로 시작 (100P)") return { amount: 480000, name: "레슨 100회 수강권 (첫날 진단 포함)", member: 432000 };
+  if (applyType === "주말 자유반") return { amount: 199000, name: "주말 자유반 (월 · 4주)", desc: "토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요 (직강생가 149,000원 · 체험 39,000원 등록하면 차감)" };
+  if (applyType === "주말 자유반 (직강생가)") return { amount: 149000, name: "주말 자유반 (직강생가 · 월 4주)", desc: "토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요 (이무리 원장 직강 수강생 전용가)" };
+  if (applyType === "주말 자유반 체험") return { amount: 39000, name: "주말 자유반 체험 (1일 · 등록 시 차감)", desc: "토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요 (정규 등록하면 39,000원 차감)" };
+  if (applyType === "통합반") return { amount: 429000, name: "통합반 (지정 8회 + 주말 자유반 4주)", desc: "지정 8회 + 주말 자유반 4주 · 토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요" };
   return { amount: 20000, name: "1:1 정밀 레벨 테스트 (단품)" };
+}
+function setProductNote(id, f){
+  const el = document.getElementById(id);
+  if (!el) return;
+  const t = f && f.desc ? f.desc : "";
+  el.textContent = t;
+  el.hidden = !t;
 }
 document.querySelectorAll('input[name="applyType"]').forEach((el) => {
   el.addEventListener("change", () => {
     const f = consultFee(el.value);
     const line = document.getElementById("payMainLine");
     if (line) line.innerHTML = `${f.name} <b>${f.amount.toLocaleString()}원</b>`;
+    if (submit && !submit.disabled) submit.textContent = `신청하고 ${f.amount.toLocaleString()}원 결제하기`;
+    setProductNote("formProductNote", f);
     setMemberNote("formMemberNote", f);
   });
 });
@@ -846,6 +867,8 @@ async function startPayment(applyType, customerName, phone, consultNo){
   currentFee = { name: fee.name, amount: fee.amount, applyType, consultNo: /^\d+$/.test(String(consultNo ?? "")) ? String(consultNo) : "" };
   document.getElementById("payName").textContent = fee.name;
   document.getElementById("payAmount").textContent = fee.amount.toLocaleString() + "원";
+  payBtn.textContent = fee.amount.toLocaleString() + "원 결제하기";
+  setProductNote("payProductNote", fee);
   setMemberNote("payMemberNote", fee);
   document.getElementById("testGuard").hidden = !isTestMode;
   const payStep = document.getElementById("payStep");
@@ -888,7 +911,7 @@ payBtn.addEventListener("click", async () => {
       customerMobilePhone: (meta.phone || "").replace(/[^0-9]/g, "") || undefined,
     });
   } catch (e) {
-    payBtn.disabled = false; payBtn.textContent = "결제하기";
+    payBtn.disabled = false; payBtn.textContent = currentFee ? currentFee.amount.toLocaleString() + "원 결제하기" : "결제하기";
     if (window.mriFunnel) mriFunnel.cancel(e && e.code);
     if (e.code !== "USER_CANCEL") { payMsg.className = "msg err"; payMsg.textContent = "결제 요청 오류: " + (e.message || e.code || ""); }
   }
@@ -955,6 +978,7 @@ function startDeposit(applyType, depositor, consultNo, dueIso, depositorName, re
   document.getElementById("depFinal").textContent = fee.amount.toLocaleString() + "원";
   document.getElementById("depAmountText").textContent = fee.amount.toLocaleString() + "원";
   document.getElementById("copyAmount").dataset.copy = String(fee.amount);
+  setProductNote("depProductNote", fee);
   setMemberNote("depMemberNote", fee);
   depositReady = true;
   // 입금자명 = 서버가 준 값 그대로(이름 + 신청 번호 두 자리 · §9.64.3 3번) — 응답에 없을 때만 이름
@@ -1019,6 +1043,10 @@ document.getElementById("copyOwner").addEventListener("click", (e) => copyText(e
     "20": "레슨 20회 수강권", "20p": "레슨 20회 수강권",
     "30": "레슨 30회 수강권", "30p": "레슨 30회 수강권",
     "100": "레슨 100회 수강권", "100p": "레슨 100회 수강권",
+    "weekend": "주말 자유반",
+    "weekend-direct": "주말 자유반 (직강생가)",
+    "weekend-trial": "주말 자유반 체험",
+    "combo": "통합반",
   };
   startPayment(PAY_PICK[p] || "레벨 테스트", "", "");
   showPayStep("payStep");
