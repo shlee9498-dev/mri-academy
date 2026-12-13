@@ -858,7 +858,13 @@ function setMemberNote(id, f){
   el.hidden = true;
 }
 
-// 주말 자유반 · 통합반 그로블 카드 결제 링크 슬롯 조회(env 설정 시에만 노출 · https:// 만 허용)
+// 주말 자유반 · 통합반 그로블 카드 결제 링크 (config/payments.js 정본 기본값 + env 오버라이드 · https:// 만 허용)
+const GROBLE_FALLBACK_LINKS = {
+  weekend: "https://groble.im/products/6ufTWn",
+  weekendDirect: "https://groble.im/products/6ufTWn",
+  weekendTrial: "https://groble.im/products/6ufTWn",
+  combo: "https://groble.im/products/Phptqp",
+};
 let weekendGrobleLinksPromise = null;
 function loadWeekendGrobleLinks(){
   if (!weekendGrobleLinksPromise) {
@@ -876,7 +882,7 @@ function syncGroblePayLink(grobleKey){
   el.removeAttribute("href");
   if (!grobleKey) return;
   loadWeekendGrobleLinks().then((links) => {
-    const safe = AI.safeHttps(links && links[grobleKey]);
+    const safe = AI.safeHttps((links && links[grobleKey]) || GROBLE_FALLBACK_LINKS[grobleKey]);
     if (!safe || !currentFee || currentFee.grobleKey !== grobleKey) return;
     el.href = safe;
     el.hidden = false;

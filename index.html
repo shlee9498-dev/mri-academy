@@ -294,7 +294,10 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:64p
 .pl-pay.sub{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .pl-pay.sub:hover{border-color:var(--pri);color:var(--pri-dk);background:var(--lav)}
 .pl-pay.groble{background:var(--lav);color:var(--pri-dk);border:1px solid var(--lav-2)}
-@media(max-width:520px){.pl.weekend{grid-template-columns:auto 1fr;gap:8px 14px}.pl.weekend .p{order:1}.pl.weekend .won{order:2;white-space:nowrap}.pl.weekend .h{grid-column:1/-1;order:3}.pl.weekend .mem{order:4}.pl.weekend .pl-acts{order:5}}
+.pl-groble{grid-column:1/-1;display:flex;flex-direction:column;align-items:stretch;gap:6px;margin-top:8px}
+.pl-groble .btn.ghost.sm{width:100%}
+.pl-groble-note{font-size:12px;color:var(--mute);font-weight:500;line-height:1.45}
+@media(max-width:520px){.pl.weekend{grid-template-columns:auto 1fr;gap:8px 14px}.pl.weekend .p{order:1}.pl.weekend .won{order:2;white-space:nowrap}.pl.weekend .h{grid-column:1/-1;order:3}.pl.weekend .mem{order:4}.pl.weekend .pl-acts{order:5}.pl.weekend .pl-groble{order:6}}
 .mem-bar{margin:0 0 14px;background:var(--lav);border:1px solid var(--lav-2);border-radius:18px;padding:15px 18px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
 .mem-bar-txt{min-width:0;flex:1 1 260px}
 .mem-bar-txt b{display:block;color:var(--pri-dk);font-size:15.5px;font-weight:800;margin-bottom:2px}
@@ -681,8 +684,8 @@ html.vr-lock{overflow:hidden}
 <div class="plans dplans">
 <div class="pl first"><span class="p">8<small>회</small></span><span class="h"><b>원장 직강 8회</b>1회 3시간</span><span class="won">290,000원</span></div>
 <div class="pl"><span class="p">16<small>회</small></span><span class="h"><b>원장 직강 16회</b>16회 과정</span><span class="won">550,000원</span></div>
-<div class="pl weekend"><span class="badge">첫 달 6명 한정</span><span class="p">주말<small>반</small></span><span class="h"><b>주말 자유반</b>토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요</span><span class="won">월 199,000원</span><span class="mem">체험 39,000원(등록하면 차감) · 직강생 149,000원</span><div class="pl-acts"><a class="pl-pay" data-groble-slot="weekend" href="apply.html?pay=weekend&amp;utm_source=site&amp;utm_medium=direct_card">카드 결제</a><a class="pl-pay sub" data-groble-slot="weekendDirect" href="apply.html?pay=weekendDirect&amp;utm_source=site&amp;utm_medium=direct_card">직강생가 결제</a><a class="pl-pay sub" data-groble-slot="weekendTrial" href="apply.html?pay=weekendTrial&amp;utm_source=site&amp;utm_medium=direct_card">1일 체험 결제</a></div></div>
-<div class="pl"><span class="p">통합<small>반</small></span><span class="h"><b>통합반</b>지정 8회 + 주말 자유반 4주</span><span class="won">429,000원</span><div class="pl-acts"><a class="pl-pay" data-groble-slot="combo" href="apply.html?pay=combo&amp;utm_source=site&amp;utm_medium=direct_card">카드 결제</a></div></div>
+<div class="pl weekend"><span class="badge">첫 달 6명 한정</span><span class="p">주말<small>반</small></span><span class="h"><b>주말 자유반</b>토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요</span><span class="won">월 199,000원</span><span class="mem">체험 39,000원(등록하면 차감) · 직강생 149,000원</span><div class="pl-acts"><a class="pl-pay" data-groble-slot="weekend" href="apply.html?pay=weekend&amp;utm_source=site&amp;utm_medium=direct_card">카드 결제</a><a class="pl-pay sub" data-groble-slot="weekendDirect" href="apply.html?pay=weekendDirect&amp;utm_source=site&amp;utm_medium=direct_card">직강생가 결제</a><a class="pl-pay sub" data-groble-slot="weekendTrial" href="apply.html?pay=weekendTrial&amp;utm_source=site&amp;utm_medium=direct_card">1일 체험 결제</a></div><div class="pl-groble"><a class="btn ghost sm" href="https://groble.im/products/6ufTWn" target="_blank" rel="noopener">카드로 결제하기</a><span class="pl-groble-note">옵션 선택 · 1개월 199,000원 / 직강생 149,000원 / 체험 1일 39,000원</span></div></div>
+<div class="pl"><span class="p">통합<small>반</small></span><span class="h"><b>통합반</b>지정 8회 + 주말 자유반 4주</span><span class="won">429,000원</span><div class="pl-acts"><a class="pl-pay" data-groble-slot="combo" href="apply.html?pay=combo&amp;utm_source=site&amp;utm_medium=direct_card">카드 결제</a></div><div class="pl-groble"><a class="btn ghost sm" href="https://groble.im/products/Phptqp" target="_blank" rel="noopener">카드로 결제하기</a></div></div>
 </div>
 <p class="again">주말 자유반은 실력대 상관없이 모두 같은 시간에 경쟁전으로 수업해요</p>
 <div class="side dside">
@@ -1194,6 +1197,8 @@ applyVoucherValidity(VOUCHER_VALIDITY_MONTHS);
         var key = anchor.getAttribute("data-groble-slot");
         var url = safeHttps(links[key]);
         if (!url || !anchor.parentElement) return;
+        var card = anchor.closest(".pl") || anchor.parentElement;
+        if (card && Array.prototype.some.call(card.querySelectorAll("a[href]"), function(el){ return el.href === url; })) return;
         var a = document.createElement("a");
         a.className = "pl-pay groble";
         a.href = url;
