@@ -214,10 +214,11 @@ test("pubg-app.html Phase 7 감사 — 미니툴 2종 DOM · Web Audio SFX · �
     assert.ok(HTML.includes(`id="${id}"`), `요소 누락: #${id}`);
   }
 
-  // 기본 모드(눈감고 실전) 활성화 + 안전핀 표기 준수 + 외부 오디오 0
+  // 기본 모드(눈감고 실전) 활성화 + 안전핀 표기 준수 + 외부 URL 오디오 0 (Phase 9 사운드 퀴즈는 1st-party 로컬 MP3 전용)
   assert.match(HTML, /class="chip-mini on"[^>]*id="cook-mode-blind"/, "눈감고 실전 기본 활성화");
   assert.ok(HTML.includes('kind === "pin"') && HTML.includes('kind === "throw"') && HTML.includes('kind === "boom"'), "쿠킹 3종 Web Audio SFX");
-  assert.ok(!/<audio\b|\.mp3|\.wav|\.ogg/i.test(HTML), "외부 오디오 파일 0개");
+  assert.ok(!/https?:\/\/[^\s"'<>]+\.(?:mp3|wav|ogg)/i.test(HTML), "외부 URL 오디오 파일 0개");
+  assert.ok(!/\.(?:wav|ogg)\b/i.test(HTML), "비허용 오디오 확장자 0개");
   assert.ok(HTML.includes('cook: "mri_pubg_app_cook_v1"'), "쿠킹 기록 초기화 대상 키");
   assert.ok(HTML.includes('sens: "mri_pubg_app_sens_v1"'), "감도 설정 초기화 대상 키");
   assert.ok(HTML.includes("applySensState(sensState, true, true);"), "초기 렌더 시 localStorage 미기록(데이터 삭제 후 잔여 키 0건)");

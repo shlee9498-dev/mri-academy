@@ -365,13 +365,16 @@ const KKANBU_SEEDS = Object.freeze([
   {
     id: "kk-01",
     handle: "익명 #포탑장인_4K",
+    server: "steam",
     conceptTierLevel: 6,
     conceptTierLabel: "개념 다이아",
     rankedBand: "다이아 구간",
     bgtiCode: "FSIR",
     styleTag: "포탑·연막 서폿",
+    playStyle: "macro",
     playTime: "평일 밤 21~01시",
     micOn: true,
+    micMode: "required",
     partyMode: "squad",
     squadFill: "2/4",
     needRoles: ["igl", "entry"],
@@ -385,13 +388,16 @@ const KKANBU_SEEDS = Object.freeze([
   {
     id: "kk-02",
     handle: "익명 #능선오더_9R",
+    server: "kakao",
     conceptTierLevel: 5,
     conceptTierLabel: "개념 크리스탈",
     rankedBand: "크리스탈 구간",
     bgtiCode: "CABR",
     styleTag: "메인 오더·1선",
+    playStyle: "balanced",
     playTime: "매일 밤 22~02시",
     micOn: true,
+    micMode: "required",
     partyMode: "squad",
     squadFill: "2/4",
     needRoles: ["turret", "support"],
@@ -400,18 +406,21 @@ const KKANBU_SEEDS = Object.freeze([
     intro: "차량 보존하면서 점서클 먼저 먹는 운영 좋아합니다. 화 안 내고 깔끔하게 브리핑해요.",
     voiceRoomLabel: "🎧 깐부-#C41B (4인 스쿼드 임시방)",
     voiceServerLabel: "MRI 깐부 라운지 전용 서버",
-    revealedIgnMask: "Steam · Ridge_Order99",
+    revealedIgnMask: "Kakao · Ridge_Order99",
   },
   {
     id: "kk-03",
     handle: "익명 #노힐수류탄_2M",
+    server: "steam",
     conceptTierLevel: 7,
     conceptTierLabel: "개념 서바이버",
     rankedBand: "마스터 구간",
     bgtiCode: "CAIR",
     styleTag: "1선 엔트리·투척",
+    playStyle: "combat",
     playTime: "주말 오후·밤",
     micOn: true,
+    micMode: "required",
     partyMode: "duo",
     squadFill: "1/2",
     needRoles: ["igl"],
@@ -425,13 +434,16 @@ const KKANBU_SEEDS = Object.freeze([
   {
     id: "kk-04",
     handle: "익명 #차량보존_7P",
+    server: "kakao",
     conceptTierLevel: 4,
     conceptTierLabel: "개념 플래티넘",
     rankedBand: "플래티넘 구간",
     bgtiCode: "FSBR",
     styleTag: "서클 선점 오더",
+    playStyle: "macro",
     playTime: "평일 저녁 20~23시",
     micOn: true,
+    micMode: "optional",
     partyMode: "squad",
     squadFill: "3/4",
     needRoles: ["entry"],
@@ -440,18 +452,21 @@ const KKANBU_SEEDS = Object.freeze([
     intro: "킬 욕심보다 치킨 운영 위주! 1분 실전 브리핑 연습하면서 같이 티어 올릴 깐부 구해요.",
     voiceRoomLabel: "🎧 깐부-#P310 (4인 스쿼드 임시방)",
     voiceServerLabel: "MRI 깐부 라운지 전용 서버",
-    revealedIgnMask: "Steam · Circle_Safe7",
+    revealedIgnMask: "Kakao · Circle_Safe7",
   },
   {
     id: "kk-05",
     handle: "익명 #베릴트럭_5K",
+    server: "steam",
     conceptTierLevel: 5,
     conceptTierLabel: "개념 크리스탈",
     rankedBand: "다이아 구간",
     bgtiCode: "CABK",
     styleTag: "교전 주도·여포",
+    playStyle: "combat",
     playTime: "심야 23~03시",
     micOn: true,
+    micMode: "required",
     partyMode: "duo",
     squadFill: "1/2",
     needRoles: ["turret"],
@@ -465,13 +480,16 @@ const KKANBU_SEEDS = Object.freeze([
   {
     id: "kk-06",
     handle: "익명 #연막타이밍_3S",
+    server: "kakao",
     conceptTierLevel: 3,
     conceptTierLabel: "개념 골드",
     rankedBand: "골드 구간",
     bgtiCode: "CSIR",
     styleTag: "백업·브리핑 집중",
+    playStyle: "balanced",
     playTime: "평일 밤 21~24시",
     micOn: false,
+    micMode: "listen_only",
     partyMode: "duo",
     squadFill: "1/2",
     needRoles: ["igl", "entry"],
@@ -480,18 +498,21 @@ const KKANBU_SEEDS = Object.freeze([
     intro: "지금은 듣코(핑+채팅) 위주지만 연막·포탑 백업 성실하게 맞춰요. 매너 게임 지향!",
     voiceRoomLabel: "🎧 깐부-#G215 (2인 전용 임시방)",
     voiceServerLabel: "MRI 깐부 라운지 전용 서버",
-    revealedIgnMask: "Steam · Smoke_Sync3",
+    revealedIgnMask: "Kakao · Smoke_Sync3",
   },
   {
     id: "kk-07",
     handle: "익명 #정석진입_1F",
+    server: "steam",
     conceptTierLevel: 4,
     conceptTierLabel: "개념 플래티넘",
     rankedBand: "플래티넘 구간",
     bgtiCode: "FAIR",
     styleTag: "1선 진입·오더 수행",
+    playStyle: "combat",
     playTime: "평일 밤 22~01시",
     micOn: true,
+    micMode: "optional",
     partyMode: "squad",
     squadFill: "2/4",
     needRoles: ["igl", "turret"],
@@ -505,13 +526,16 @@ const KKANBU_SEEDS = Object.freeze([
   {
     id: "kk-08",
     handle: "익명 #연막벽_6B",
+    server: "kakao",
     conceptTierLevel: 5,
     conceptTierLabel: "개념 크리스탈",
     rankedBand: "다이아 구간",
     bgtiCode: "CSBR",
     styleTag: "백업 오더·연막벽",
+    playStyle: "balanced",
     playTime: "주말 낮·밤",
     micOn: true,
+    micMode: "required",
     partyMode: "squad",
     squadFill: "3/4",
     needRoles: ["entry", "support"],
@@ -520,7 +544,7 @@ const KKANBU_SEEDS = Object.freeze([
     intro: "잠깐 자리비움 중이에요. 연막벽·소생 커버 담당으로 같이 치킨 노리실 분 구해요.",
     voiceRoomLabel: "🎧 깐부-#B604 (4인 스쿼드 임시방)",
     voiceServerLabel: "MRI 깐부 라운지 전용 서버",
-    revealedIgnMask: "Steam · Smoke_Wall6",
+    revealedIgnMask: "Kakao · Smoke_Wall6",
   },
 ]);
 
@@ -557,6 +581,7 @@ function filterKkanbuList(list, {
   minTier = 0, axisFilter = "all", micOnly = false, blockedIds = [], myBgti = "CABR",
   myTags = [], myMicOn = true, requireTags = [], hideAway = false,
   partyMode = "all", needRole = "all",
+  server = "all", micMode = "all", playStyle = "all",
 } = {}) {
   const blocked = new Set(blockedIds);
   const mine = normalizeMannerTags(myTags);
@@ -565,20 +590,51 @@ function filterKkanbuList(list, {
   const roleKey = BANK.SQUAD_ROLE_KEYS.includes(String(needRole || "").toLowerCase())
     ? String(needRole).toLowerCase()
     : "all";
+  const srvFilter = BANK.normalizeKkanbuServer(server, "all");
+  const micFilter = BANK.normalizeKkanbuMicMode(micMode, "all");
+  const styleFilter = BANK.normalizeKkanbuPlayStyle(playStyle, "all");
   return list
     .filter((item) => !blocked.has(item.id))
     .filter((item) => item.conceptTierLevel >= Number(minTier || 0))
-    .filter((item) => (!micOnly ? true : item.micOn === true))
+    .filter((item) => {
+      const itemServer = BANK.normalizeKkanbuServer(item.server, "steam");
+      return srvFilter === "all" ? true : itemServer === srvFilter;
+    })
+    .filter((item) => {
+      const itemMicMode = BANK.normalizeKkanbuMicMode(item.micMode, item.micOn === false ? "listen_only" : "required");
+      if (micFilter !== "all" && itemMicMode !== micFilter) return false;
+      if (micOnly && item.micOn !== true) return false;
+      return true;
+    })
+    .filter((item) => {
+      const itemStyle = BANK.normalizeKkanbuPlayStyle(item.playStyle, "balanced");
+      return styleFilter === "all" ? true : itemStyle === styleFilter;
+    })
     .filter((item) => (!hideAway ? true : item.awayStatus !== "afk_smoke"))
     .filter((item) => (mode === "all" ? true : (item.partyMode || "squad") === mode))
     .filter((item) => (roleKey === "all" ? true : (item.needRoles || []).includes(roleKey)))
     .filter((item) => required.every((t) => (item.mannerTags || []).includes(t)))
     .map((item) => {
+      const itemServer = BANK.normalizeKkanbuServer(item.server, "steam");
+      const itemMicMode = BANK.normalizeKkanbuMicMode(item.micMode, item.micOn === false ? "listen_only" : "required");
+      const itemStyle = BANK.normalizeKkanbuPlayStyle(item.playStyle, "balanced");
       const match = computeKkanbuMatch({ bgti: myBgti, tags: mine, micOn: myMicOn }, item);
       const chem = describeBgtiChemistry(myBgti, item.bgtiCode);
       const recruitCopy = BANK.buildSquadRecruitCopy(item, { myBgti, compatPct: match.pct });
+      const inviteCardCopy = BANK.buildSquadInviteCard({
+        ...item,
+        server: itemServer,
+        micMode: itemMicMode,
+        playStyle: itemStyle,
+      }, { myBgti, compatPct: match.pct });
       return {
         ...item,
+        server: itemServer,
+        serverLabel: BANK.KKANBU_SERVER_LABELS[itemServer] || "스팀",
+        micMode: itemMicMode,
+        micModeLabel: BANK.KKANBU_MIC_LABELS[itemMicMode] || "마이크 필수",
+        playStyle: itemStyle,
+        playStyleLabel: BANK.KKANBU_PLAY_STYLE_LABELS[itemStyle] || "밸런스",
         partyMode: item.partyMode || "squad",
         squadFill: item.squadFill || ((item.partyMode || "squad") === "duo" ? "1/2" : "2/4"),
         needRoles: [...(item.needRoles || [])],
@@ -588,6 +644,7 @@ function filterKkanbuList(list, {
         chemistrySummary: chem.summary,
         chemistryTier: chem.tier,
         recruitCopy,
+        inviteCardCopy,
       };
     })
     .filter((item) => {
@@ -1060,4 +1117,86 @@ module.exports = {
   classifySensitivityBand: BANK.classifySensitivityBand,
   computePubgSensitivity: BANK.computePubgSensitivity,
   formatSensitivityShare: BANK.formatSensitivityShare,
+  VOICE_DRILL_CONFIG: BANK.VOICE_DRILL_CONFIG,
+  VOICE_AXIS_LABELS: BANK.VOICE_AXIS_LABELS,
+  VOICE_ELEMENT_LABELS: BANK.VOICE_ELEMENT_LABELS,
+  VOICE_DRILL_SCENARIOS: BANK.VOICE_DRILL_SCENARIOS,
+  classifyBriefingPace: BANK.classifyBriefingPace,
+  TACTICAL_60S_CONFIG: BANK.TACTICAL_60S_CONFIG,
+  TACTICAL_60S_SCENARIOS: BANK.TACTICAL_60S_SCENARIOS,
+  gradeTactical60sDecision: BANK.gradeTactical60sDecision,
+  normalizeTactical60sStats: BANK.normalizeTactical60sStats,
+  recordTactical60sAttempt: BANK.recordTactical60sAttempt,
+  buildCoachingDeepLink: BANK.buildCoachingDeepLink,
+  coachingBridgeCopy: BANK.coachingBridgeCopy,
+  matchCalloutsInTranscript: BANK.matchCalloutsInTranscript,
+  gradeVoiceBriefing: BANK.gradeVoiceBriefing,
+  normalizeVoiceStats: BANK.normalizeVoiceStats,
+  recordVoiceAttempt: BANK.recordVoiceAttempt,
+  STATS_WEAKNESS_PATTERNS: BANK.STATS_WEAKNESS_PATTERNS,
+  buildDemoStatsMatches: BANK.buildDemoStatsMatches,
+  analyzePubgStatsDiagnosis: BANK.analyzePubgStatsDiagnosis,
+  GLOSSARY_SITUATIONS: BANK.GLOSSARY_SITUATIONS,
+  GLOSSARY_COMMUNITY_PACKS: BANK.GLOSSARY_COMMUNITY_PACKS,
+  filterGlossaryPacks: BANK.filterGlossaryPacks,
+  sanitizeGlossaryEntry: BANK.sanitizeGlossaryEntry,
+  normalizeGlossaryDeck: BANK.normalizeGlossaryDeck,
+  formatGlossaryPackShare: BANK.formatGlossaryPackShare,
+  formatCustomDeckShare: BANK.formatCustomDeckShare,
+  KKANBU_VOICE_INVITE_URL: BANK.KKANBU_VOICE_INVITE_URL,
+  KKANBU_SERVERS: BANK.KKANBU_SERVERS,
+  KKANBU_SERVER_LABELS: BANK.KKANBU_SERVER_LABELS,
+  KKANBU_MIC_MODES: BANK.KKANBU_MIC_MODES,
+  KKANBU_MIC_LABELS: BANK.KKANBU_MIC_LABELS,
+  KKANBU_PLAY_STYLES: BANK.KKANBU_PLAY_STYLES,
+  KKANBU_PLAY_STYLE_LABELS: BANK.KKANBU_PLAY_STYLE_LABELS,
+  normalizeKkanbuServer: BANK.normalizeKkanbuServer,
+  normalizeKkanbuMicMode: BANK.normalizeKkanbuMicMode,
+  normalizeKkanbuPlayStyle: BANK.normalizeKkanbuPlayStyle,
+  buildSquadInviteCard: BANK.buildSquadInviteCard,
+  TACTICAL_4MAP_CONFIG: BANK.TACTICAL_4MAP_CONFIG,
+  TACTICAL_4MAP_SCENARIOS: BANK.TACTICAL_4MAP_SCENARIOS,
+  filterTactical4MapScenarios: BANK.filterTactical4MapScenarios,
+  gradeTactical4MapAnswer: BANK.gradeTactical4MapAnswer,
+  normalizeTactical4MapState: BANK.normalizeTactical4MapState,
+  recordTactical4MapAttempt: BANK.recordTactical4MapAttempt,
+  toggleTactical4MapBookmark: BANK.toggleTactical4MapBookmark,
+  SQUAD_CHALLENGE_CONFIG: BANK.SQUAD_CHALLENGE_CONFIG,
+  pickSquadChallengeQuestions: BANK.pickSquadChallengeQuestions,
+  challengeQuestionById: BANK.challengeQuestionById,
+  encodeSquadChallenge: BANK.encodeSquadChallenge,
+  decodeSquadChallenge: BANK.decodeSquadChallenge,
+  buildSquadChallengeShareUrl: BANK.buildSquadChallengeShareUrl,
+  compareSquadChallenge: BANK.compareSquadChallenge,
+  SETTINGS_DIARY_SCHEMA: BANK.SETTINGS_DIARY_SCHEMA,
+  SETTINGS_DIARY_DEFAULTS: BANK.SETTINGS_DIARY_DEFAULTS,
+  SETTINGS_DIARY_FIELD_LABELS: BANK.SETTINGS_DIARY_FIELD_LABELS,
+  formatKstDateTime: BANK.formatKstDateTime,
+  normalizeSettingsDiaryProfile: BANK.normalizeSettingsDiaryProfile,
+  computeSettingsDiff: BANK.computeSettingsDiff,
+  normalizeSettingsDiaryState: BANK.normalizeSettingsDiaryState,
+  saveSettingsDiarySnapshot: BANK.saveSettingsDiarySnapshot,
+  exportSettingsDiaryJson: BANK.exportSettingsDiaryJson,
+  importSettingsDiaryJson: BANK.importSettingsDiaryJson,
+  TACTICAL_MEDIA_VIEW_MODES: BANK.TACTICAL_MEDIA_VIEW_MODES,
+  TACTICAL_MEDIA_MANIFEST_FALLBACK: BANK.TACTICAL_MEDIA_MANIFEST_FALLBACK,
+  isSafeLocalMediaPath: BANK.isSafeLocalMediaPath,
+  resolveTacticalScenarioMedia: BANK.resolveTacticalScenarioMedia,
+  SOUND_DRILL_CONFIG: BANK.SOUND_DRILL_CONFIG,
+  SOUND_DRILL_SCENARIOS: BANK.SOUND_DRILL_SCENARIOS,
+  gradeSoundDrillAnswer: BANK.gradeSoundDrillAnswer,
+  normalizeSoundDrillState: BANK.normalizeSoundDrillState,
+  recordSoundDrillAttempt: BANK.recordSoundDrillAttempt,
+  WEEKLY_DAY_LABELS: BANK.WEEKLY_DAY_LABELS,
+  WEEKLY_GOAL_PRESETS: BANK.WEEKLY_GOAL_PRESETS,
+  WEEKLY_REPORT_DEFAULTS: BANK.WEEKLY_REPORT_DEFAULTS,
+  getKstWeekDates: BANK.getKstWeekDates,
+  normalizeWeeklyReportState: BANK.normalizeWeeklyReportState,
+  markWeeklyAttendance: BANK.markWeeklyAttendance,
+  updateWeeklyGoal: BANK.updateWeeklyGoal,
+  summarizeWeeklyReport: BANK.summarizeWeeklyReport,
+  EDPI_MURI_RECOMMENDED: BANK.EDPI_MURI_RECOMMENDED,
+  EDPI_DIAG_TIERS: BANK.EDPI_DIAG_TIERS,
+  diagnosePubgEdpi: BANK.diagnosePubgEdpi,
+  buildEdpiDiaryNote: BANK.buildEdpiDiaryNote,
 };

@@ -21,7 +21,8 @@ test("목록의 파일은 전부 있고 git 이 추적한다 · 겹치는 줄 �
 });
 
 // sw-pubg-app.js = /pubg-app 오프라인 서비스워커(Phase 4 · 브라우저 전용 앱 셸 캐시 · 서버 비밀 없음) — 이름으로만 허용
-const ALLOWED_SPECIAL_FILES = new Set(["robots.txt", ".well-known/assetlinks.json", "sw-pubg-app.js", "ga.js"]);   // ga.js = 공개 페이지 방문 기록(GA4 · 총무 12/8) · 브라우저 스크립트
+// pubg-app-media-manifest.json = /pubg-app Phase 9 실사 현장 사진·공식 HD 위성 지형 경로 매니페스트(공개 정적 경로 전용 · 비밀 없음)
+const ALLOWED_SPECIAL_FILES = new Set(["robots.txt", ".well-known/assetlinks.json", "sw-pubg-app.js", "ga.js", "pubg-app-media-manifest.json"]);   // ga.js = 공개 페이지 방문 기록(GA4 · 총무 12/8) · 브라우저 스크립트
 
 test("운영 문서 · SQL · 서버 코드 · 설정 · 점 경로는 목록에 못 들어간다", () => {
   const forbidden = LIST.filter((f) => {
@@ -92,4 +93,36 @@ test("Google Play TWA 필수 자산 — .well-known/assetlinks.json · pubg-app.
   assert.ok(manifest.icons.some((i) => i.sizes === "192x192" && i.purpose === "maskable"));
   assert.ok(manifest.icons.some((i) => i.sizes === "512x512" && i.purpose === "maskable"));
   assert.ok(Array.isArray(manifest.screenshots) && manifest.screenshots.length >= 4);
+});
+
+test("Phase 9 매니페스트 정적 자산 — build-site dist/<url> 경로에 24장 전술 WebP + 12개 사운드 에셋 전부 실재(404 회귀 차단)", () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "site-phase9-"));
+  try {
+    build({ out });
+    const manifestInDist = path.join(out, "pubg-app-media-manifest.json");
+    assert.ok(fs.existsSync(manifestInDist), "dist/pubg-app-media-manifest.json 실재");
+    const mediaManifest = JSON.parse(fs.readFileSync(manifestInDist, "utf8"));
+    const entries = Object.values(mediaManifest.scenarios || {});
+    assert.equal(entries.length, 12);
+    for (const sc of entries) {
+      for (const url of [sc.real_photo, sc.real_map]) {
+        assert.match(url, /^\/assets\/pubg-app\/tactical\/(view|map)_\d{2}\.webp$/);
+        const rel = url.replace(/^\//, "");
+        const distAbs = path.join(out, rel);
+        assert.ok(fs.existsSync(distAbs), `Cloudflare Pages dist 누락(404 위험): ${rel}`);
+        assert.ok(fs.statSync(distAbs).size > 1024, `dist 자산 크기 검증: ${rel}`);
+      }
+    }
+    for (let i = 1; i <= 6; i++) {
+      const n = String(i).padStart(2, "0");
+      for (const ext of ["webp", "mp3"]) {
+        const rel = `assets/pubg-app/sound/sq_${n}.${ext}`;
+        const distAbs = path.join(out, rel);
+        assert.ok(fs.existsSync(distAbs), `Cloudflare Pages dist 사운드 자산 누락(404 위험): ${rel}`);
+        assert.ok(fs.statSync(distAbs).size > 1024, `dist 사운드 자산 크기 검증: ${rel}`);
+      }
+    }
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
 });

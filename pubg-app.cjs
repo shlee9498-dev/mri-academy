@@ -66,13 +66,19 @@ function sanitizeKkanbuForFeed(item) {
   return {
     id: item.id,
     handle: item.handle,
+    server: item.server || "steam",
+    serverLabel: item.serverLabel || (item.server === "kakao" ? "카카오" : "스팀"),
     conceptTierLevel: item.conceptTierLevel,
     conceptTierLabel: item.conceptTierLabel,
     rankedBand: item.rankedBand,
     bgtiCode: item.bgtiCode,
     styleTag: item.styleTag,
+    playStyle: item.playStyle || "balanced",
+    playStyleLabel: item.playStyleLabel || "밸런스",
     playTime: item.playTime,
     micOn: item.micOn,
+    micMode: item.micMode || (item.micOn === false ? "listen_only" : "required"),
+    micModeLabel: item.micModeLabel || (item.micOn === false ? "듣기만" : "마이크 필수"),
     partyMode: item.partyMode || "squad",
     squadFill: item.squadFill || "2/4",
     needRoles: [...(item.needRoles || [])],
@@ -87,6 +93,7 @@ function sanitizeKkanbuForFeed(item) {
     chemistrySummary: item.chemistrySummary || "",
     chemistryTier: item.chemistryTier || "",
     recruitCopy: item.recruitCopy || "",
+    inviteCardCopy: item.inviteCardCopy || "",
     isLive: item.isLive === true,
     ignVisible: false,
   };
@@ -240,7 +247,7 @@ function mountPubgApp(app, deps = {}) {
     return res.json(guarded({ ok: true, result: evaluation }));
   });
 
-  // 4) 프라이버시 깐부 매칭 피드 (수락 전 인게임 ID 100% 비공개 · 스쿼드/포지션/매너 태그 궁합 · 자리비움 숨김 옵션)
+  // 4) 프라이버시 깐부 매칭 피드 (수락 전 인게임 ID 100% 비공개 · 서버·티어·마이크·플레이성향 4중 동시 필터)
   app.get("/api/pubg-app/kkanbu", readLimit, asyncRoute(async (req, res) => {
     const minTier = Math.max(0, Math.min(7, Number(req.query.minTier || 0) || 0));
     const axisFilter = String(req.query.axis || "all").trim();
@@ -252,6 +259,9 @@ function mountPubgApp(app, deps = {}) {
     const requireTags = normalizeMannerTags(String(req.query.require || ""));
     const partyMode = BANK.normalizePartyMode(req.query.partyMode, "all");
     const needRole = String(req.query.role || "all").trim().toLowerCase();
+    const server = BANK.normalizeKkanbuServer(req.query.server, "all");
+    const micMode = BANK.normalizeKkanbuMicMode(req.query.micMode, "all");
+    const playStyle = BANK.normalizeKkanbuPlayStyle(req.query.playStyle, "all");
     const blockedRaw = String(req.query.blocked || "").trim();
     const blockedIds = blockedRaw ? blockedRaw.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 50) : [];
 
@@ -259,12 +269,17 @@ function mountPubgApp(app, deps = {}) {
     const pool = [...(livePublic.ok ? livePublic.items : []), ...KKANBU_SEEDS];
     const filtered = filterKkanbuList(pool, {
       minTier, axisFilter, micOnly, blockedIds, myBgti, myTags, myMicOn, requireTags, hideAway, partyMode, needRole,
+      server, micMode, playStyle,
     });
     return res.json(guarded({
       ok: true,
       defaultPartyMode: BANK.DEFAULT_KKANBU_PARTY_MODE,
       squadModes: BANK.SQUAD_MODES.map((m) => ({ key: m.key, label: m.label, size: m.size })),
       squadRoles: BANK.SQUAD_ROLES.map((r) => ({ key: r.key, label: r.label })),
+      servers: BANK.KKANBU_SERVERS.map((s) => ({ key: s.key, label: s.label })),
+      micModes: BANK.KKANBU_MIC_MODES.map((m) => ({ key: m.key, label: m.label })),
+      playStyles: BANK.KKANBU_PLAY_STYLES.map((p) => ({ key: p.key, label: p.label })),
+      voiceInviteUrl: BANK.KKANBU_VOICE_INVITE_URL,
       mannerTags: BANK.MANNER_TAGS.map((t) => ({ key: t.key, label: t.label })),
       liveCount: livePublic.ok ? livePublic.items.length : 0,
       storage: livePublic.storage,
@@ -542,6 +557,61 @@ function mountPubgApp(app, deps = {}) {
     }
   }));
 
+  // 9-2-1) Phase 7 PUBG 최근 10판 자동 약점 진단 & 오늘의 3분 맞춤 루틴 (읽기 전용 · 타임아웃 보호 · 오프라인/데모 안전 폴백)
+  //   닉네임 · API 키 · 원본 accountId 는 응답에 절대 싣지 않는다
+  const statsDiagTimeoutMs = Math.max(500, Math.min(12000, Number(deps.statsDiagnosisTimeoutMs) || 6500));
+  app.get("/api/pubg-app/stats-diagnosis", recentLimit, asyncRoute(async (req, res) => {
+    const nick = String(req.query.nickname || "").trim();
+    const platform = String(req.query.platform || "kakao").toLowerCase();
+    if (!PUBG_NICK_RE.test(nick)) {
+      return res.status(400).json(guarded({ ok: false, error: "invalid_nickname" }));
+    }
+    if (!RECENT_MATCH_PLATFORMS.includes(platform)) {
+      return res.status(400).json(guarded({ ok: false, error: "invalid_platform" }));
+    }
+    const buildFallback = (reason) => {
+      const demoMatches = BANK.buildDemoStatsMatches(platform, nick);
+      const diag = BANK.analyzePubgStatsDiagnosis(demoMatches, {
+        platform,
+        mode: "demo_fallback",
+        fallbackReason: reason,
+        seedKey: nick,
+      });
+      return res.json(guarded({ ok: true, diagnosis: diag }));
+    };
+    if (typeof deps.recentMatches !== "function") {
+      return buildFallback("pubg_api_unavailable");
+    }
+    let timer = null;
+    const ctrl = new AbortController();
+    try {
+      const matches = await Promise.race([
+        Promise.resolve().then(() => deps.recentMatches({ platform, nickname: nick, count: 10, signal: ctrl.signal })),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            ctrl.abort();
+            const err = new Error("stats_diagnosis_timeout");
+            err.code = "TIMEOUT";
+            reject(err);
+          }, statsDiagTimeoutMs);
+        }),
+      ]);
+      if (!Array.isArray(matches) || !matches.length) {
+        return buildFallback("no_recent_matches");
+      }
+      const diag = BANK.analyzePubgStatsDiagnosis(matches, { platform, mode: "live_api" });
+      return res.json(guarded({ ok: true, diagnosis: diag }));
+    } catch (err) {
+      if (err && err.code === "TIMEOUT") return buildFallback("upstream_timeout");
+      const status = Number(err && err.status) || 0;
+      if (status === 404) return buildFallback("player_not_found");
+      if (status === 429) return buildFallback("rate_limited");
+      return buildFallback("upstream_error");
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }));
+
   // 9-3) 계정·데이터 삭제 (Apple 5.1.1(v) · Google Play 데이터 삭제 요구) — confirm:"DELETE" 가 있어야만 지운다
   app.post("/api/pubg-app/data/delete", eraseLimit, asyncRoute(async (req, res) => {
     const body = bodyOf(req);
@@ -560,6 +630,8 @@ function mountPubgApp(app, deps = {}) {
 //   기동 시 화이트리스트 파일만 메모리 Map 에 적재 → 요청 경로로 파일시스템에 접근하지 않는다(경로 조작 0%).
 //   MP4 는 모바일 Safari/Chrome 호환을 위해 HTTP Range (206 Partial Content) 를 지원한다.
 const SCENE_FILE_RE = /^[a-z0-9_-]{1,64}\.(webp|mp4)$/;
+const WEBP_ASSET_RE = /^[a-z0-9_-]{1,64}\.webp$/;
+const SOUND_ASSET_RE = /^[a-z0-9_-]{1,64}\.(webp|mp3)$/;
 const RANGE_RE = /^bytes=(\d+)-(\d*)$/;
 
 function loadPubgAppScenes(dir = nodePath.join(__dirname, "pubg-app-scenes")) {
@@ -576,10 +648,68 @@ function loadPubgAppScenes(dir = nodePath.join(__dirname, "pubg-app-scenes")) {
   return map;
 }
 
+function loadAssetDir(dir, allowRe) {
+  const map = new Map();
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch { return map; }
+  for (const name of names) {
+    if (!allowRe.test(name)) continue;
+    try {
+      const buf = fs.readFileSync(nodePath.join(dir, name));
+      if (buf.length > 0) map.set(name, buf);
+    } catch { /* unreadable file skipped */ }
+  }
+  return map;
+}
+
+function loadWebpDir(dir) {
+  return loadAssetDir(dir, WEBP_ASSET_RE);
+}
+
+function sendByteRangeAsset(req, res, buf, mime, allowRange) {
+  res.setHeader("Cache-Control", "public, max-age=604800");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Accept-Ranges", "bytes");
+  if (allowRange && typeof req.headers.range === "string") {
+    const m = RANGE_RE.exec(req.headers.range.trim());
+    if (m) {
+      const total = buf.length;
+      const start = Number(m[1]);
+      const end = m[2] ? Math.min(Number(m[2]), total - 1) : total - 1;
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start >= total || start > end) {
+        res.setHeader("Content-Range", `bytes */${total}`);
+        return res.status(416).end();
+      }
+      const chunk = buf.subarray(start, end + 1);
+      res.status(206);
+      res.setHeader("Content-Range", `bytes ${start}-${end}/${total}`);
+      res.setHeader("Content-Length", String(chunk.length));
+      return res.type(mime).send(chunk);
+    }
+  }
+  res.setHeader("Content-Length", String(buf.length));
+  return res.type(mime).send(buf);
+}
+
+function loadMediaManifest(filePath = nodePath.join(__dirname, "pubg-app-media-manifest.json")) {
+  try {
+    const raw = fs.readFileSync(filePath, "utf8");
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && parsed.scenarios && typeof parsed.scenarios === "object") {
+      return parsed;
+    }
+  } catch { /* fallback to BANK manifest */ }
+  return BANK.TACTICAL_MEDIA_MANIFEST_FALLBACK;
+}
+
 function mountPubgAppScenes(app, deps = {}) {
   const limitFn = typeof deps.limit === "function" ? deps.limit : () => (req, res, next) => next();
   const sceneLimit = limitFn("pubg_app_scene", 240, 60_000);
   const scenes = loadPubgAppScenes(deps.dir);
+  const tacticalAssets = loadWebpDir(deps.tacticalDir || nodePath.join(__dirname, "assets", "pubg-app", "tactical"));
+  const soundAssets = loadAssetDir(deps.soundDir || nodePath.join(__dirname, "assets", "pubg-app", "sound"), SOUND_ASSET_RE);
+  const manifestPath = deps.manifestPath || nodePath.join(__dirname, "pubg-app-media-manifest.json");
+
   app.get("/pubg-app-scenes/:sceneFile", sceneLimit, (req, res) => {
     const key = String(req.params.sceneFile || "");
     if (!SCENE_FILE_RE.test(key) || !scenes.has(key)) {
@@ -611,6 +741,41 @@ function mountPubgAppScenes(app, deps = {}) {
     res.setHeader("Content-Length", String(buf.length));
     return res.type(mime).send(buf);
   });
+
+  // Phase 9: 24장 실제 배그 현장 사진(view_01..12) + 공식 HD 위성 지형(map_01..12) 정적 서빙 (메모리 화이트리스트)
+  app.get("/assets/pubg-app/tactical/:assetFile", sceneLimit, (req, res) => {
+    const key = String(req.params.assetFile || "");
+    if (!WEBP_ASSET_RE.test(key) || !tacticalAssets.has(key)) {
+      return res.status(404).type("text/plain").send("tactical_asset_not_found");
+    }
+    const buf = tacticalAssets.get(key);
+    res.setHeader("Cache-Control", "public, max-age=604800");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Length", String(buf.length));
+    return res.type("image/webp").send(buf);
+  });
+
+  // Phase 9: 실제 배그 리플레이 순수 게임 사운드 퀴즈 에셋(sq_01..06.webp / sq_01..06.mp3) 정적 서빙 (Range 206 지원)
+  app.get("/assets/pubg-app/sound/:assetFile", sceneLimit, (req, res) => {
+    const key = String(req.params.assetFile || "");
+    if (!SOUND_ASSET_RE.test(key) || !soundAssets.has(key)) {
+      return res.status(404).type("text/plain").send("sound_asset_not_found");
+    }
+    const buf = soundAssets.get(key);
+    const isMp3 = key.endsWith(".mp3");
+    const mime = isMp3 ? "audio/mpeg" : "image/webp";
+    return sendByteRangeAsset(req, res, buf, mime, isMp3);
+  });
+
+  const sendManifest = (req, res) => {
+    const manifest = loadMediaManifest(manifestPath);
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.json(guarded(manifest));
+  };
+  app.get("/pubg-app-media-manifest.json", sceneLimit, sendManifest);
+  app.get("/api/pubg-app/media-manifest", sceneLimit, sendManifest);
+
   return scenes;
 }
 
