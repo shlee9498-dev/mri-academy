@@ -3674,6 +3674,1174 @@ function buildSquadInviteCard(item, opts) {
   ].join("\n");
 }
 
+// ── 14) Item #61 Phase 8: 4대 경쟁전 맵 1분 전술 포지션 훈련 보드 (12개 실전 상황 · 맵당 3개) ──
+const TACTICAL_4MAP_CONFIG = Object.freeze({
+  limitSec: 60,
+  limitMs: 60000,
+  maps: Object.freeze(["erangel", "miramar", "taego", "rondo"]),
+  mapLabels: Object.freeze({
+    all: "전체 12",
+    erangel: "에란겔",
+    miramar: "미라마",
+    taego: "태이고",
+    rondo: "론도",
+    wrong: "오답 복습",
+  }),
+  perMap: 3,
+  total: 12,
+});
+
+const TACTICAL_4MAP_SCENARIOS = Object.freeze([
+  // ── 에란겔 3개 ──
+  Object.freeze({
+    id: "tm-erangel-1",
+    mapKey: "erangel",
+    mapLabel: "에란겔",
+    phaseTag: "Phase 4 · 외곽 능선 vs 중앙 집",
+    title: "밀타 북쪽 서클 — 중앙 2층집 선점 vs 북동 외곽 능선",
+    situation: "4인 풀스쿼드 차량 2대 보유. 중앙 2층집은 비어 보이지만 남·서쪽 능선에서 시선이 겹치고, 북동 외곽 능선은 뒤가 자기장 벽입니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "북동 외곽 능선 턱을 먼저 잡고 등 뒤를 자기장으로 닫아 앞 각만 막는다" }),
+      Object.freeze({ key: "B", label: "중앙 2층집 마당으로 바로 박아 4면 창문을 나눠 본다" }),
+      Object.freeze({ key: "C", label: "차를 버리고 남쪽 풀숲에 엎드려 다음 서클을 기다린다" }),
+    ]),
+    correctIndex: 0,
+    analogyTitle: "야구 외야 수비 비유",
+    explain: "중앙 집은 사방에서 타구가 날아오는 자리라 창문 하나 열릴 때마다 양쪽에서 동시에 맞아요. 외곽 능선은 등 뒤가 담장이라 앞쪽 부채꼴만 막으면 훨씬 안정적으로 다음 원까지 갈 수 있어요.",
+    takeaway: "뒤가 닫히는 외곽 고지대가 사방이 뚫린 중앙 집보다 손실이 적다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 182, cy: 112, r: 84 }),
+      nextCircle: Object.freeze({ cx: 196, cy: 102, r: 46 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M204 42 Q256 64 268 118", label: "북동 능선" }),
+        Object.freeze({ d: "M96 138 Q138 164 188 158", label: "남서 언덕" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 176, y: 98, w: 26, h: 20, kind: "center", label: "중앙 2층집" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 236, y: 76, r: 16, label: "외곽 고지대" }),
+      ]),
+      squad: Object.freeze({ x: 122, y: 74, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 130, y: 146, angle: -42, spread: 42, range: 64, label: "남서 스쿼드" }),
+        Object.freeze({ x: 208, y: 152, angle: -118, spread: 40, range: 58, label: "남쪽 견제" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 122, y1: 74, cx: 184, cy: 48, x2: 232, y2: 74 }),
+        Object.freeze({ optionKey: "B", x1: 122, y1: 74, cx: 152, cy: 88, x2: 184, y2: 104 }),
+        Object.freeze({ optionKey: "C", x1: 122, y1: 74, cx: 114, cy: 114, x2: 146, y2: 132 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-erangel-2",
+    mapKey: "erangel",
+    mapLabel: "에란겔",
+    phaseTag: "Phase 3 · 다리 검문 vs 외곽 우회",
+    title: "소스노브카 섬 서클 — 서쪽 다리 돌파 vs 동쪽 해안 우회",
+    situation: "서쪽 다리 중간에 차량 2대가 세워져 검문 기척이 보이고, 동쪽 해안에는 보트와 얕은 능선 상륙 지점이 열려 있습니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "연막 없이 차 2대로 다리 중앙을 고속 돌파한다" }),
+      Object.freeze({ key: "B", label: "한 템포 빨리 동쪽 해안으로 돌아 시선이 덜한 외곽 절벽 아래로 상륙한다" }),
+      Object.freeze({ key: "C", label: "다리 입구에서 적과 끝까지 장거리 대치를 이어간다" }),
+    ]),
+    correctIndex: 1,
+    analogyTitle: "고속도로 톨게이트 비유",
+    explain: "이미 막힌 요금소에 정면으로 밀고 들어가면 통행료 대신 팀원 두 명을 먼저 잃어요. 교전 소리가 적은 외곽 우회로로 한 박자 먼저 넘어가야 후반에 싸울 인원이 그대로 남아요.",
+    takeaway: "검문이 뻔한 병목은 정면 승부보다 조기 우회로 인원 보존이 우선이다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 128, r: 80 }),
+      nextCircle: Object.freeze({ cx: 192, cy: 142, r: 44 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M96 154 Q166 132 252 146", label: "섬 북안 능선" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 136, y: 112, w: 30, h: 14, kind: "center", label: "다리 검문" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 238, y: 138, r: 16, label: "동쪽 상륙 턱" }),
+      ]),
+      squad: Object.freeze({ x: 142, y: 52, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 148, y: 118, angle: -90, spread: 44, range: 62, label: "검문 스쿼드" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 142, y1: 52, cx: 144, cy: 86, x2: 148, y2: 138 }),
+        Object.freeze({ optionKey: "B", x1: 142, y1: 52, cx: 224, cy: 66, x2: 236, y2: 134 }),
+        Object.freeze({ optionKey: "C", x1: 142, y1: 52, cx: 118, cy: 74, x2: 124, y2: 96 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-erangel-3",
+    mapKey: "erangel",
+    mapLabel: "에란겔",
+    phaseTag: "Phase 5 · 고지대 홀드 vs 창고 돌진",
+    title: "포친키 남쪽 점서클 — 고지대 능선 유지 vs 아래 창고 밀기",
+    situation: "우리 스쿼드가 다음 원 안쪽 고지대 능선을 이미 4명 온전히 잡았고, 아래 창고 팀은 자기장에 밀려 40초 뒤 반드시 나와야 합니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "고지대 각을 넓혀 창고 출구만 잠그고 상대 연막과 회복을 소모시킨다" }),
+      Object.freeze({ key: "B", label: "차 2대로 창고 양문에 동시에 박아 킬을 먼저 챙긴다" }),
+      Object.freeze({ key: "C", label: "1명이 혼자 내려가 창고 창문을 찔러 보고 나머지는 대기한다" }),
+    ]),
+    correctIndex: 0,
+    analogyTitle: "축구 수비라인 비유",
+    explain: "이미 유리한 수비라인을 짜고 있는데 공을 뺏겠다고 앞으로 뛰쳐나가면 빈 뒷공간이 그대로 열려요. 아래 팀이 자기장에 쫓겨 나올 수밖에 없을 땐 위에서 출구만 틀어막아도 승부가 기울어요.",
+    takeaway: "상대가 먼저 움직여야 하는 점서클에서는 고지대 유지가 가장 안전하다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 184, cy: 110, r: 78 }),
+      nextCircle: Object.freeze({ cx: 180, cy: 96, r: 42 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M124 72 Q180 48 238 74", label: "고지대 능선" }),
+        Object.freeze({ d: "M138 88 Q180 70 224 88", label: "2단 턱" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 170, y: 142, w: 28, h: 18, kind: "center", label: "아래 창고" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 180, y: 74, r: 16, label: "점서클 고지대" }),
+      ]),
+      squad: Object.freeze({ x: 174, y: 76, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 184, y: 150, angle: -90, spread: 50, range: 52, label: "창고 수비" }),
+        Object.freeze({ x: 242, y: 126, angle: -150, spread: 36, range: 56, label: "동쪽 제3팀" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 174, y1: 76, cx: 196, cy: 70, x2: 212, y2: 84 }),
+        Object.freeze({ optionKey: "B", x1: 174, y1: 76, cx: 176, cy: 112, x2: 182, y2: 142 }),
+        Object.freeze({ optionKey: "C", x1: 174, y1: 76, cx: 148, cy: 116, x2: 166, y2: 144 }),
+      ]),
+    }),
+  }),
+
+  // ── 미라마 3개 ──
+  Object.freeze({
+    id: "tm-miramar-1",
+    mapKey: "miramar",
+    mapLabel: "미라마",
+    phaseTag: "Phase 4 · 딥 굴곡 능선 vs 평지 창고",
+    title: "페카도 남동 사막 — 차 숨기는 굴곡 능선 vs 중앙 1층 창고",
+    situation: "사막 중앙 1층 창고는 지붕만 있고 주변이 평지입니다. 서쪽 외곽에는 차량 2대를 통째로 숨길 수 있는 깊은 능선 주름이 보입니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "중앙 1층 창고 안에 차를 붙이고 창문 틈으로 버틴다" }),
+      Object.freeze({ key: "B", label: "서쪽 딥 굴곡 능선에 차를 숨기고 위 턱에서 사막 평지를 내려다본다" }),
+      Object.freeze({ key: "C", label: "차량을 능선 꼭대기에 세워 두고 도로변 바위에서 대기한다" }),
+    ]),
+    correctIndex: 1,
+    analogyTitle: "복싱 링 중앙 비유",
+    explain: "벽 없는 링 한가운데에 서 있으면 양옆에서 펀치를 다 맞아요. 미라마는 집보다 깊은 능선 주름이 진짜 방패라서 차를 사각에 숨기고 고개만 빼는 자리가 훨씬 오래 버텨요.",
+    takeaway: "미라마에서는 평지 창고보다 차량을 숨길 수 있는 딥 능선이 우선이다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 110, r: 84 }),
+      nextCircle: Object.freeze({ cx: 172, cy: 104, r: 46 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M108 62 Q132 108 112 154", label: "서쪽 딥 능선" }),
+        Object.freeze({ d: "M124 72 Q146 110 126 146", label: "차량 사각" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 176, y: 102, w: 26, h: 18, kind: "center", label: "평지 창고" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 132, y: 102, r: 16, label: "딥 능선 턱" }),
+      ]),
+      squad: Object.freeze({ x: 96, y: 150, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 238, y: 84, angle: 162, spread: 42, range: 66, label: "북동 능선팀" }),
+        Object.freeze({ x: 224, y: 146, angle: -145, spread: 38, range: 58, label: "남동 견제" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 96, y1: 150, cx: 146, cy: 134, x2: 184, y2: 112 }),
+        Object.freeze({ optionKey: "B", x1: 96, y1: 150, cx: 114, cy: 128, x2: 132, y2: 104 }),
+        Object.freeze({ optionKey: "C", x1: 96, y1: 150, cx: 148, cy: 156, x2: 192, y2: 142 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-miramar-2",
+    mapKey: "miramar",
+    mapLabel: "미라마",
+    phaseTag: "Phase 5 · 스플릿 각 벌리기 vs 한 바위 뭉치기",
+    title: "로스 레오네스 외곽 능선 — 2:2 각 벌리기 vs 정면 집중",
+    situation: "북쪽 바위 뒤에 적 3명이 웅크려 우리 정면만 보고 있습니다. 우측 40m 옆에 작은 턱이 비어 있고 연막 3개가 남아 있습니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "포탑 2명이 정면 시선을 묶고 돌격 2명이 우측 턱으로 각을 벌려 가른다" }),
+      Object.freeze({ key: "B", label: "4명이 같은 바위 뒤에 붙어 동시에 고개를 내밀어 맞딜한다" }),
+      Object.freeze({ key: "C", label: "전원 뒤로 빠져 자기장이 줄어들 때까지 총을 아예 쏘지 않는다" }),
+    ]),
+    correctIndex: 0,
+    analogyTitle: "농구 2대2 스크린 비유",
+    explain: "한 코너에 네 명이 뭉쳐 있으면 상대 수비 한 명과 수류탄 한 개에 다 같이 묶여요. 포탑이 정면 시선을 잡아 주는 동안 옆 각을 열면 상대는 한쪽 등을 내줄 수밖에 없어요.",
+    takeaway: "정면이 잠겼을 때는 2인 포탑 고정과 2인 측면 전개로 상대 시선을 가른다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 112, r: 80 }),
+      nextCircle: Object.freeze({ cx: 184, cy: 98, r: 44 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M108 134 Q180 118 252 132", label: "아군 능선" }),
+        Object.freeze({ d: "M130 62 Q184 48 236 66", label: "적 바위 턱" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 170, y: 58, w: 22, h: 14, kind: "outer", label: "적 바위" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 236, y: 102, r: 15, label: "우측 턱" }),
+      ]),
+      squad: Object.freeze({ x: 162, y: 136, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 180, y: 66, angle: 95, spread: 44, range: 64, label: "북쪽 3명" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 162, y1: 136, cx: 210, cy: 132, x2: 234, y2: 104 }),
+        Object.freeze({ optionKey: "B", x1: 162, y1: 136, cx: 168, cy: 108, x2: 176, y2: 80 }),
+        Object.freeze({ optionKey: "C", x1: 162, y1: 136, cx: 146, cy: 158, x2: 134, y2: 172 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-miramar-3",
+    mapKey: "miramar",
+    mapLabel: "미라마",
+    phaseTag: "Phase 6 · 차량 보존 진입 vs 도보 강행",
+    title: "엘 포조 남쪽 역변 서클 — 차 살린 외곽 진입 vs 도보 직선 횡단",
+    situation: "다음 원이 반대편 능선으로 크게 꺾였고 사이에는 200m 평지가 놓여 있습니다. 픽업트럭 2대는 체력이 넉넉합니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "차 소리가 시끄러우니 차를 버리고 연막 없이 걸어 들어간다" }),
+      Object.freeze({ key: "B", label: "차 2대를 세로로 간격 두고 외곽 턱에 수평 주차해 엄폐벽을 만든다" }),
+      Object.freeze({ key: "C", label: "차 1대에 4명이 모두 타서 원 정중앙 빈 들판에 멈춘다" }),
+    ]),
+    correctIndex: 1,
+    analogyTitle: "마라톤 페이스 배분 비유",
+    explain: "신발을 벗어 던지고 맨발로 200m 모래밭을 뛰면 결승선 전에 다리가 풀려요. 사막 후반에 차량은 단순한 탈것이 아니라 움직이는 엄폐물이라 차 2대를 살려 외곽 턱에 붙여야 다음 교전이 열려요.",
+    takeaway: "개활지 역변에서는 4인 합승이나 도보보다 차량 2대 분산 수평 주차가 안전하다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 110, r: 82 }),
+      nextCircle: Object.freeze({ cx: 214, cy: 100, r: 42 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M212 64 Q248 96 236 144", label: "동쪽 외곽 턱" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 196, y: 94, w: 22, h: 16, kind: "center", label: "중앙 빈집" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 234, y: 120, r: 15, label: "수평 주차 지점" }),
+      ]),
+      squad: Object.freeze({ x: 108, y: 118, label: "우리 차량 2대" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 198, y: 66, angle: 120, spread: 42, range: 64, label: "북쪽 고지대" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 108, y1: 118, cx: 150, cy: 108, x2: 182, y2: 104 }),
+        Object.freeze({ optionKey: "B", x1: 108, y1: 118, cx: 172, cy: 146, x2: 230, y2: 122 }),
+        Object.freeze({ optionKey: "C", x1: 108, y1: 118, cx: 160, cy: 106, x2: 204, y2: 102 }),
+      ]),
+    }),
+  }),
+
+  // ── 태이고 3개 ──
+  Object.freeze({
+    id: "tm-taego-1",
+    mapKey: "taego",
+    mapLabel: "태이고",
+    phaseTag: "Phase 4 · 논두렁 선연막 브리지 vs 각개 돌진",
+    title: "태이고 논두렁 개활지 — 3단 연막길 횡단 vs 분산 전력 질주",
+    situation: "원 안쪽 농가 담장까지 70m 논두렁을 건너야 합니다. 북쪽 언덕에 DMR 2명이 시선을 두고 있고 우리 스쿼드는 연막 6개를 보유 중입니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "연막을 아끼고 1명씩 3초 간격으로 달려 북쪽 탄을 빼본다" }),
+      Object.freeze({ key: "B", label: "사선 쪽에 연막 3단을 이어 깔고 3초 뒤 꽉 차면 4명 동시 횡단한다" }),
+      Object.freeze({ key: "C", label: "논두렁 한가운데 엎드려 북쪽과 DMR 맞사격을 벌인다" }),
+    ]),
+    correctIndex: 1,
+    analogyTitle: "횡단보도 신호등 비유",
+    explain: "신호도 안 켜고 한 명씩 도로에 뛰어들면 지나가는 차에 차례대로 걸려요. 연막 3개로 시야 차단막을 먼저 세우고 꽉 찬 순간에 스쿼드가 한 박자로 건너야 인원 손실이 멈춰요.",
+    takeaway: "논두렁 개활지는 연막을 아끼는 순간 패배한다 — 3단 연막 전개 후 동시 횡단.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 112, r: 82 }),
+      nextCircle: Object.freeze({ cx: 196, cy: 114, r: 44 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M128 52 Q186 38 242 56", label: "북쪽 언덕" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 202, y: 108, w: 28, h: 20, kind: "center", label: "농가 담장" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 162, y: 120, r: 15, label: "3단 연막길" }),
+      ]),
+      squad: Object.freeze({ x: 114, y: 126, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 184, y: 50, angle: 96, spread: 48, range: 74, label: "북쪽 DMR 2명" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 114, y1: 126, cx: 156, cy: 102, x2: 200, y2: 112 }),
+        Object.freeze({ optionKey: "B", x1: 114, y1: 126, cx: 158, cy: 134, x2: 202, y2: 120 }),
+        Object.freeze({ optionKey: "C", x1: 114, y1: 126, cx: 146, cy: 104, x2: 162, y2: 96 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-taego-2",
+    mapKey: "taego",
+    mapLabel: "태이고",
+    phaseTag: "Phase 5 · 궁궐 성곽 외곽 고지대 vs 성안 저지대",
+    title: "궁궐 서쪽 서클 — 성곽 외곽 높은 턱 vs 성안 마당 건물",
+    situation: "성곽 안쪽 건물에 한 팀이 들어갔고 다음 원은 성곽 서쪽 경계에 걸쳐 있습니다. 성곽 밖 서쪽 능선 턱은 아직 비어 있습니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "성곽 밖 서쪽 고지대 턱을 선점해 성문 출구를 위에서 내려다본다" }),
+      Object.freeze({ key: "B", label: "성문을 통해 마당으로 들어가 건물 1층과 근접 난전을 건다" }),
+      Object.freeze({ key: "C", label: "성벽 바로 밑 사각에 4명이 붙어 수류탄만 계속 던진다" }),
+    ]),
+    correctIndex: 0,
+    analogyTitle: "배구 블로킹 비유",
+    explain: "네트보다 낮게 뛰면 상대 스파이크를 올려다보기만 하게 돼요. 성곽 밖 높은 턱을 먼저 잡으면 성안 팀이 다음 원으로 나오는 좁은 출구만 골라 막을 수 있어요.",
+    takeaway: "성곽이나 담장 안쪽 난전보다 출구를 내려다보는 외곽 고지대가 유리하다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 110, r: 80 }),
+      nextCircle: Object.freeze({ cx: 158, cy: 108, r: 44 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M108 72 Q128 110 112 150", label: "성곽 외곽 턱" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 186, y: 94, w: 34, h: 28, kind: "center", label: "성안 건물" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 128, y: 108, r: 16, label: "서쪽 고지대" }),
+      ]),
+      squad: Object.freeze({ x: 138, y: 160, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 196, y: 108, angle: 180, spread: 42, range: 54, label: "성안 스쿼드" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 138, y1: 160, cx: 122, cy: 136, x2: 128, y2: 110 }),
+        Object.freeze({ optionKey: "B", x1: 138, y1: 160, cx: 168, cy: 136, x2: 186, y2: 116 }),
+        Object.freeze({ optionKey: "C", x1: 138, y1: 160, cx: 162, cy: 146, x2: 174, y2: 124 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-taego-3",
+    mapKey: "taego",
+    mapLabel: "태이고",
+    phaseTag: "Phase 5 · 셀프 AED 유지 vs 무리한 2인 소생",
+    title: "교전 중 1선 기절(셀프 AED 보유) — 앞각 잠금 vs 동시 소생",
+    situation: "1선 팀원이 바위 뒤에서 기절했지만 셀프 AED를 들고 있습니다. 상대 3명이 기절 로그를 보고 정면으로 밀어붙이는 중입니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "나머지 2명이 같이 바위로 붙어 소생 속도를 올려 보려 한다" }),
+      Object.freeze({ key: "B", label: "기절 바위에 연막만 던져 자가 부활을 맡기고 남은 3명이 정면 푸시를 막는다" }),
+      Object.freeze({ key: "C", label: "기절 팀원을 포기하고 전원 반대편 개활지로 뛴다" }),
+    ]),
+    correctIndex: 1,
+    analogyTitle: "릴레이 바통 터치 비유",
+    explain: "앞 주자가 스스로 일어설 수 있는데 뒷 주자 두 명까지 멈춰 서면 상대에게 추월 길을 그대로 내줘요. 연막 한 개로 시야만 가려 주고 남은 세 명이 총구를 유지해야 밀어붙이는 상대를 받아칠 수 있어요.",
+    takeaway: "셀프 AED가 있으면 연막 지원 뒤 화력 유지가 소생 합류보다 먼저다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 110, r: 78 }),
+      nextCircle: Object.freeze({ cx: 180, cy: 110, r: 46 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M122 128 Q180 112 240 130", label: "아군 방어선" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 166, y: 108, w: 22, h: 14, kind: "outer", label: "AED 바위" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 214, y: 126, r: 15, label: "교차 사격각" }),
+      ]),
+      squad: Object.freeze({ x: 148, y: 136, label: "우리 3명" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 186, y: 66, angle: 96, spread: 48, range: 64, label: "푸시 3명" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 148, y1: 136, cx: 158, cy: 124, x2: 172, y2: 116 }),
+        Object.freeze({ optionKey: "B", x1: 148, y1: 136, cx: 182, cy: 138, x2: 212, y2: 126 }),
+        Object.freeze({ optionKey: "C", x1: 148, y1: 136, cx: 120, cy: 156, x2: 104, y2: 168 }),
+      ]),
+    }),
+  }),
+
+  // ── 론도 3개 ──
+  Object.freeze({
+    id: "tm-rondo-1",
+    mapKey: "rondo",
+    mapLabel: "론도",
+    phaseTag: "Phase 4 · 고층 시선 차단 외곽 우회 vs 중앙 대로",
+    title: "자데나 시티 외곽 — 건물 벽면 외곽 우회 vs 넓은 중앙 대로",
+    situation: "북쪽 고층 빌딩 상층부에서 중앙 대로 전체를 내려다보고 있습니다. 서쪽 저층 상가 벽면을 따라가면 고층 시야가 끊기는 길목이 있습니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "서쪽 저층 상가 벽면에 바짝 붙어 고층 시야를 끊으며 외곽으로 돌아 진입한다" }),
+      Object.freeze({ key: "B", label: "대로 한가운데서 고층 창문을 향해 4명이 동시에 맞저격을 건다" }),
+      Object.freeze({ key: "C", label: "연막 1개만 치고 중앙 횡단보도를 직선으로 달린다" }),
+    ]),
+    correctIndex: 0,
+    analogyTitle: "골목길 운전 비유",
+    explain: "큰 사거리 한가운데서 신호 대기하면 사방 건물 위에서 내려다보는 시선에 그대로 노출돼요. 낮은 건물 벽면을 지붕 삼아 외곽 골목으로 붙어야 고층 장점을 지우고 다음 원에 닿아요.",
+    takeaway: "론도 도심전은 고층 시야가 닿지 않는 건물 벽면 사각 동선이 핵심이다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 112, r: 82 }),
+      nextCircle: Object.freeze({ cx: 168, cy: 102, r: 44 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M118 68 L118 148", label: "서쪽 상가 벽" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 178, y: 54, w: 32, h: 20, kind: "center", label: "고층 빌딩" }),
+        Object.freeze({ x: 120, y: 88, w: 22, h: 36, kind: "outer", label: "저층 상가" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 134, y: 78, r: 14, label: "시야 사각" }),
+      ]),
+      squad: Object.freeze({ x: 158, y: 156, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 194, y: 66, angle: 96, spread: 54, range: 78, label: "고층 저격" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 158, y1: 156, cx: 118, cy: 126, x2: 134, y2: 78 }),
+        Object.freeze({ optionKey: "B", x1: 158, y1: 156, cx: 174, cy: 124, x2: 188, y2: 96 }),
+        Object.freeze({ optionKey: "C", x1: 158, y1: 156, cx: 196, cy: 132, x2: 214, y2: 106 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-rondo-2",
+    mapKey: "rondo",
+    mapLabel: "론도",
+    phaseTag: "Phase 5 · 킬로그 역산 서드파티 타이밍",
+    title: "네오엑스 공장 지대 — 교전 직후 빈 벽면 돌파 vs 선진입",
+    situation: "북쪽 공장 마당에서 두 스쿼드가 교전 중이며 킬로그에 기절 2줄이 떴습니다. 우리 차량 2대는 남쪽 사각에 대기 중입니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "총소리가 끝나고 두 팀이 다 회복할 때까지 1분 넘게 기다린다" }),
+      Object.freeze({ key: "B", label: "기절이 뜬 직후 교전 소리에 맞춰 차 2대로 빈 외벽에 붙여 자리를 뺏는다" }),
+      Object.freeze({ key: "C", label: "교전 한가운데 마당 정중앙으로 차를 몰아 양팀 사이에 멈춘다" }),
+    ]),
+    correctIndex: 1,
+    analogyTitle: "유도 되치기 비유",
+    explain: "두 선수가 팽팽하게 버틸 때 한가운데로 뛰어들면 양쪽 힘을 다 받아요. 킬로그로 한쪽 중심이 무너진 바로 그 5초에 빈 외벽에 붙어야 가장 적은 힘으로 거점을 넘겨받을 수 있어요.",
+    takeaway: "서드파티는 기절 로그가 뜬 직후, 한가운데가 아니라 빈 외벽으로 붙는다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 110, r: 80 }),
+      nextCircle: Object.freeze({ cx: 186, cy: 96, r: 44 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M126 154 Q182 142 238 152", label: "남쪽 사각" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 164, y: 74, w: 38, h: 24, kind: "center", label: "네오엑스 공장" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 216, y: 88, r: 15, label: "빈 동쪽 외벽" }),
+      ]),
+      squad: Object.freeze({ x: 184, y: 152, label: "우리 차량 2대" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 162, y: 84, angle: 10, spread: 42, range: 48, label: "교전 팀 A" }),
+        Object.freeze({ x: 196, y: 76, angle: 170, spread: 42, range: 48, label: "교전 팀 B" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 184, y1: 152, cx: 166, cy: 162, x2: 150, y2: 162 }),
+        Object.freeze({ optionKey: "B", x1: 184, y1: 152, cx: 222, cy: 126, x2: 216, y2: 90 }),
+        Object.freeze({ optionKey: "C", x1: 184, y1: 152, cx: 182, cy: 120, x2: 180, y2: 88 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-rondo-3",
+    mapKey: "rondo",
+    mapLabel: "론도",
+    phaseTag: "Phase 6 · 외곽 수로 턱 vs 중앙 정자 거점",
+    title: "론도 남쪽 평지 — 외곽 수로 턱 점령 vs 중앙 개방 정자",
+    situation: "다음 원 중앙에는 사방이 뚫린 작은 정자가 있고, 북서 외곽에는 머리와 하체를 함께 가릴 수 있는 수로 턱이 길게 뻗어 있습니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "중앙 정자 기둥 뒤에 4명이 모여 원 정가운데를 지킨다" }),
+      Object.freeze({ key: "B", label: "북서 수로 턱을 길게 차지해 사선을 넓히고 중앙 팀을 가둔다" }),
+      Object.freeze({ key: "C", label: "수로 밖 평지 나무 한 그루씩 나눠 서서 버틴다" }),
+    ]),
+    correctIndex: 1,
+    analogyTitle: "테니스 베이스라인 비유",
+    explain: "코트 한가운데 어정쩡하게 서 있으면 발밑으로 공이 쏟아져 대응이 안 돼요. 수로 턱처럼 하체를 숨기고 좌우로 움직일 수 있는 외곽 지형을 잡아야 후반 교전에서 숨 쉴 틈이 생겨요.",
+    takeaway: "사방이 뚫린 중앙 정자보다 좌우 이동이 가능한 외곽 수로 턱이 유리하다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 110, r: 78 }),
+      nextCircle: Object.freeze({ cx: 176, cy: 106, r: 44 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M124 78 Q154 60 198 66", label: "북서 수로 턱" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 170, y: 100, w: 20, h: 18, kind: "center", label: "개방 정자" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 150, y: 74, r: 16, label: "수로 턱 라인" }),
+      ]),
+      squad: Object.freeze({ x: 112, y: 116, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 226, y: 126, angle: -152, spread: 42, range: 62, label: "남동 스쿼드" }),
+        Object.freeze({ x: 194, y: 148, angle: -102, spread: 38, range: 54, label: "남쪽 팀" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 112, y1: 116, cx: 146, cy: 112, x2: 178, y2: 108 }),
+        Object.freeze({ optionKey: "B", x1: 112, y1: 116, cx: 126, cy: 90, x2: 150, y2: 74 }),
+        Object.freeze({ optionKey: "C", x1: 112, y1: 116, cx: 132, cy: 138, x2: 154, y2: 146 }),
+      ]),
+    }),
+  }),
+]);
+
+function filterTactical4MapScenarios(filterKey, wrongQueue) {
+  const key = String(filterKey || "all").toLowerCase();
+  if (key === "wrong") {
+    const set = {};
+    (Array.isArray(wrongQueue) ? wrongQueue : []).forEach(function (id) { set[String(id)] = true; });
+    return TACTICAL_4MAP_SCENARIOS.filter(function (s) { return Boolean(set[s.id]); });
+  }
+  if (TACTICAL_4MAP_CONFIG.maps.indexOf(key) >= 0) {
+    return TACTICAL_4MAP_SCENARIOS.filter(function (s) { return s.mapKey === key; });
+  }
+  return TACTICAL_4MAP_SCENARIOS.slice();
+}
+
+function gradeTactical4MapAnswer(input) {
+  const inp = input && typeof input === "object" ? input : {};
+  const sc = TACTICAL_4MAP_SCENARIOS.find(function (s) { return s.id === inp.scenarioId; }) || TACTICAL_4MAP_SCENARIOS[0];
+  const idx = Math.trunc(Number(inp.choiceIndex));
+  const validIdx = idx >= 0 && idx < sc.options.length ? idx : -1;
+  const rawElapsed = Number(inp.elapsedMs);
+  const elapsedMs = Number.isFinite(rawElapsed) && rawElapsed >= 0 ? Math.min(180000, Math.round(rawElapsed)) : 18000;
+  const timedOut = elapsedMs > TACTICAL_4MAP_CONFIG.limitMs;
+  const isCorrect = !timedOut && validIdx === sc.correctIndex;
+  const speedBonus = isCorrect ? Math.max(0, Math.min(20, Math.round(((TACTICAL_4MAP_CONFIG.limitMs - elapsedMs) / TACTICAL_4MAP_CONFIG.limitMs) * 20))) : 0;
+  const score = isCorrect ? Math.min(100, 80 + speedBonus) : (timedOut ? 0 : 30);
+  return {
+    ok: true,
+    scenarioId: sc.id,
+    mapKey: sc.mapKey,
+    mapLabel: sc.mapLabel,
+    isCorrect: isCorrect,
+    timedOut: timedOut,
+    selectedIndex: validIdx,
+    selectedKey: validIdx >= 0 ? sc.options[validIdx].key : "-",
+    correctIndex: sc.correctIndex,
+    correctKey: sc.options[sc.correctIndex].key,
+    correctLabel: sc.options[sc.correctIndex].label,
+    elapsedMs: elapsedMs,
+    elapsedSec: Math.round(elapsedMs / 100) / 10,
+    score: score,
+    analogyTitle: sc.analogyTitle,
+    explain: sc.explain,
+    takeaway: sc.takeaway,
+  };
+}
+
+function normalizeTactical4MapState(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const validIds = {};
+  TACTICAL_4MAP_SCENARIOS.forEach(function (s) { validIds[s.id] = true; });
+  const cleanIds = function (arr) {
+    const out = [];
+    const seen = {};
+    (Array.isArray(arr) ? arr : []).forEach(function (id) {
+      const k = String(id || "");
+      if (validIds[k] && !seen[k]) { seen[k] = true; out.push(k); }
+    });
+    return out;
+  };
+  const totalRuns = Math.max(0, Math.trunc(Number(r.totalRuns) || 0));
+  const correctRuns = Math.max(0, Math.min(totalRuns, Math.trunc(Number(r.correctRuns) || 0)));
+  const lastScore = Math.max(0, Math.min(100, Math.trunc(Number(r.lastScore) || 0)));
+  const bestScore = Math.max(0, Math.min(100, Math.trunc(Number(r.bestScore) || 0)));
+  return {
+    solvedIds: cleanIds(r.solvedIds),
+    correctIds: cleanIds(r.correctIds),
+    wrongQueue: cleanIds(r.wrongQueue),
+    totalRuns: totalRuns,
+    correctRuns: correctRuns,
+    lastScore: lastScore,
+    bestScore: bestScore,
+    accuracyPct: totalRuns > 0 ? Math.round((correctRuns / totalRuns) * 100) : 0,
+  };
+}
+
+function recordTactical4MapAttempt(prevState, result) {
+  const st = normalizeTactical4MapState(prevState);
+  if (!result || !result.scenarioId) return st;
+  const id = String(result.scenarioId);
+  const solved = st.solvedIds.indexOf(id) >= 0 ? st.solvedIds.slice() : st.solvedIds.concat([id]);
+  let correct = st.correctIds.slice();
+  let wrong = st.wrongQueue.slice();
+  if (result.isCorrect) {
+    if (correct.indexOf(id) < 0) correct.push(id);
+    wrong = wrong.filter(function (x) { return x !== id; });
+  } else {
+    if (wrong.indexOf(id) < 0) wrong.push(id);
+  }
+  const totalRuns = st.totalRuns + 1;
+  const correctRuns = st.correctRuns + (result.isCorrect ? 1 : 0);
+  const score = Math.max(0, Math.min(100, Math.trunc(Number(result.score) || 0)));
+  return {
+    solvedIds: solved,
+    correctIds: correct,
+    wrongQueue: wrong,
+    totalRuns: totalRuns,
+    correctRuns: correctRuns,
+    lastScore: score,
+    bestScore: Math.max(st.bestScore, score),
+    accuracyPct: Math.round((correctRuns / totalRuns) * 100),
+  };
+}
+
+function toggleTactical4MapBookmark(prevState, scenarioId) {
+  const st = normalizeTactical4MapState(prevState);
+  const valid = TACTICAL_4MAP_SCENARIOS.some(function (s) { return s.id === scenarioId; });
+  if (!valid) return { state: st, saved: false };
+  const exists = st.wrongQueue.indexOf(scenarioId) >= 0;
+  const nextQueue = exists
+    ? st.wrongQueue.filter(function (id) { return id !== scenarioId; })
+    : [scenarioId].concat(st.wrongQueue);
+  return {
+    state: Object.assign({}, st, { wrongQueue: nextQueue }),
+    saved: !exists,
+  };
+}
+
+// ── 15) Item #61 Phase 8: 스쿼드 챌린지 (URL 해시/코드 1클릭 공유 · 서버 DB 쓰기 0) ──
+const SQUAD_CHALLENGE_CONFIG = Object.freeze({
+  version: 1,
+  codePrefix: "MRI8-",
+  questionCount: 5,
+  maxInputLen: 512,
+  shareOrigin: "https://mriacademy.gg",
+  sharePath: "/pubg-app",
+});
+
+function utf8ToBase64Url(str) {
+  const text = String(str == null ? "" : str);
+  const bytes = [];
+  for (let i = 0; i < text.length; i++) {
+    let cp = text.charCodeAt(i);
+    if (cp >= 0xD800 && cp <= 0xDBFF && i + 1 < text.length) {
+      const lo = text.charCodeAt(++i);
+      cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+    }
+    if (cp < 0x80) bytes.push(cp);
+    else if (cp < 0x800) bytes.push(0xC0 | (cp >> 6), 0x80 | (cp & 0x3F));
+    else if (cp < 0x10000) bytes.push(0xE0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+    else bytes.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3F), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+  }
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b0 = bytes[i];
+    const has1 = i + 1 < bytes.length;
+    const has2 = i + 2 < bytes.length;
+    const b1 = has1 ? bytes[i + 1] : 0;
+    const b2 = has2 ? bytes[i + 2] : 0;
+    const n = (b0 << 16) | (b1 << 8) | b2;
+    out += alphabet[(n >>> 18) & 63];
+    out += alphabet[(n >>> 12) & 63];
+    if (has1) out += alphabet[(n >>> 6) & 63];
+    if (has2) out += alphabet[n & 63];
+  }
+  return out;
+}
+
+function base64UrlToUtf8(b64) {
+  const s = String(b64 || "");
+  if (!/^[A-Za-z0-9_-]+$/.test(s) || s.length % 4 === 1) return null;
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  const bytes = [];
+  for (let i = 0; i < s.length; i += 4) {
+    const c0 = alphabet.indexOf(s[i]);
+    const c1 = alphabet.indexOf(s[i + 1]);
+    const has2 = i + 2 < s.length;
+    const has3 = i + 3 < s.length;
+    const c2 = has2 ? alphabet.indexOf(s[i + 2]) : 0;
+    const c3 = has3 ? alphabet.indexOf(s[i + 3]) : 0;
+    if (c0 < 0 || c1 < 0 || c2 < 0 || c3 < 0) return null;
+    const n = (c0 << 18) | (c1 << 12) | (c2 << 6) | c3;
+    bytes.push((n >>> 16) & 255);
+    if (has2) bytes.push((n >>> 8) & 255);
+    if (has3) bytes.push(n & 255);
+  }
+  let out = "";
+  let i = 0;
+  while (i < bytes.length) {
+    const b0 = bytes[i++];
+    if (b0 < 0x80) {
+      out += String.fromCharCode(b0);
+    } else if ((b0 & 0xE0) === 0xC0) {
+      if (i >= bytes.length) return null;
+      const b1 = bytes[i++];
+      if ((b1 & 0xC0) !== 0x80) return null;
+      out += String.fromCharCode(((b0 & 0x1F) << 6) | (b1 & 0x3F));
+    } else if ((b0 & 0xF0) === 0xE0) {
+      if (i + 1 >= bytes.length) return null;
+      const b1 = bytes[i++];
+      const b2 = bytes[i++];
+      if ((b1 & 0xC0) !== 0x80 || (b2 & 0xC0) !== 0x80) return null;
+      out += String.fromCharCode(((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F));
+    } else if ((b0 & 0xF8) === 0xF0) {
+      if (i + 2 >= bytes.length) return null;
+      const b1 = bytes[i++];
+      const b2 = bytes[i++];
+      const b3 = bytes[i++];
+      if ((b1 & 0xC0) !== 0x80 || (b2 & 0xC0) !== 0x80 || (b3 & 0xC0) !== 0x80) return null;
+      const cp = (((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F)) - 0x10000;
+      if (cp < 0 || cp > 0xFFFFF) return null;
+      out += String.fromCharCode(0xD800 | (cp >> 10), 0xDC00 | (cp & 0x3FF));
+    } else {
+      return null;
+    }
+  }
+  return out;
+}
+
+function sanitizeChallengeNickname(raw) {
+  const cleaned = String(raw == null ? "" : raw)
+    .replace(/[\u0000-\u001F\u007F-\u009F<>'"`\\]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const chars = Array.from(cleaned).slice(0, 16).join("");
+  return chars.length >= 1 ? chars : "스쿼드 도전자";
+}
+
+function challengeQuestionPool() {
+  const out = [];
+  TACTICAL_4MAP_SCENARIOS.forEach(function (sc) {
+    out.push({
+      id: sc.id,
+      kind: "tactical4map",
+      mapKey: sc.mapKey,
+      mapLabel: sc.mapLabel,
+      title: sc.title,
+      prompt: sc.situation,
+      choices: sc.options.map(function (o) { return o.key + ". " + o.label; }),
+      correctIndex: sc.correctIndex,
+      explain: sc.explain,
+      analogyTitle: sc.analogyTitle,
+      board: sc.board,
+    });
+  });
+  BRIEFING_QUESTIONS.forEach(function (q) {
+    out.push({
+      id: q.id,
+      kind: "briefing",
+      mapKey: q.mapKey,
+      mapLabel: q.mapTag,
+      title: q.mapTag,
+      prompt: q.prompt,
+      choices: q.choices.slice(0, 3).length >= 3 && q.correctIndex < 3 ? q.choices.slice(0, 3) : q.choices.slice(),
+      correctIndex: q.correctIndex,
+      explain: q.explain,
+      analogyTitle: "실전 브리핑 원칙",
+      board: null,
+    });
+  });
+  return out;
+}
+
+function challengeQuestionById(id) {
+  const list = challengeQuestionPool();
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].id === id) return list[i];
+  }
+  return null;
+}
+
+function pickSquadChallengeQuestions(seedInput) {
+  const seedStr = String(seedInput || kstDateKey()).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24) || "mri-p8";
+  let h = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const nextInt = function (mod) {
+    h = (Math.imul(h, 1664525) + 1013904223) >>> 0;
+    return mod > 0 ? (h % mod) : 0;
+  };
+  const chosen = [];
+  // 4대 맵(에란겔·미라마·태이고·론도) 각 1문항 + 1분 실전 브리핑 1문항 = 5문항
+  TACTICAL_4MAP_CONFIG.maps.forEach(function (mapKey) {
+    const mapPool = TACTICAL_4MAP_SCENARIOS.filter(function (s) { return s.mapKey === mapKey; });
+    if (mapPool.length) chosen.push(mapPool[nextInt(mapPool.length)].id);
+  });
+  const bq = BRIEFING_QUESTIONS[nextInt(BRIEFING_QUESTIONS.length)];
+  if (bq) chosen.push(bq.id);
+  return chosen.map(challengeQuestionById).filter(Boolean);
+}
+
+function encodeSquadChallenge(input) {
+  const inp = input && typeof input === "object" ? input : {};
+  const nickname = sanitizeChallengeNickname(inp.nickname);
+  const score = Math.max(0, Math.min(SQUAD_CHALLENGE_CONFIG.questionCount, Math.trunc(Number(inp.score) || 0)));
+  const points = Math.max(0, Math.min(100, Math.trunc(Number(inp.points != null ? inp.points : Math.round((score / SQUAD_CHALLENGE_CONFIG.questionCount) * 100)) || 0)));
+  const elapsedSec = Math.max(1, Math.min(300, Math.trunc(Number(inp.elapsedSec) || 60)));
+  const rawIds = Array.isArray(inp.questionIds) ? inp.questionIds : pickSquadChallengeQuestions(inp.seed).map(function (q) { return q.id; });
+  const ids = [];
+  const seen = {};
+  for (let i = 0; i < rawIds.length && ids.length < SQUAD_CHALLENGE_CONFIG.questionCount; i++) {
+    const id = String(rawIds[i] || "");
+    if (!seen[id] && challengeQuestionById(id)) {
+      seen[id] = true;
+      ids.push(id);
+    }
+  }
+  if (ids.length < SQUAD_CHALLENGE_CONFIG.questionCount) {
+    const fill = pickSquadChallengeQuestions(inp.seed || "default");
+    for (let i = 0; i < fill.length && ids.length < SQUAD_CHALLENGE_CONFIG.questionCount; i++) {
+      if (!seen[fill[i].id]) {
+        seen[fill[i].id] = true;
+        ids.push(fill[i].id);
+      }
+    }
+  }
+  const payload = {
+    v: SQUAD_CHALLENGE_CONFIG.version,
+    n: nickname,
+    s: score,
+    p: points,
+    t: elapsedSec,
+    q: ids,
+  };
+  const token = utf8ToBase64Url(JSON.stringify(payload));
+  const code = SQUAD_CHALLENGE_CONFIG.codePrefix + token;
+  return {
+    ok: true,
+    code: code,
+    token: token,
+    hash: "#challenge=" + token,
+    shareUrl: SQUAD_CHALLENGE_CONFIG.shareOrigin + SQUAD_CHALLENGE_CONFIG.sharePath + "#challenge=" + token,
+    payload: {
+      version: payload.v,
+      nickname: payload.n,
+      score: payload.s,
+      points: payload.p,
+      elapsedSec: payload.t,
+      questionIds: payload.q,
+    },
+  };
+}
+
+function decodeSquadChallenge(rawInput) {
+  if (typeof rawInput !== "string") return { ok: false, error: "invalid_type" };
+  const trimmed = rawInput.trim();
+  if (!trimmed || trimmed.length > SQUAD_CHALLENGE_CONFIG.maxInputLen) {
+    return { ok: false, error: "invalid_length" };
+  }
+  let token = trimmed;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return { ok: false, error: "invalid_url" };
+      const h = parsed.hash.replace(/^#/, "");
+      if (!h.startsWith("challenge=")) return { ok: false, error: "missing_challenge_hash" };
+      token = h.slice("challenge=".length);
+    } catch {
+      return { ok: false, error: "invalid_url" };
+    }
+  } else if (trimmed.startsWith("#challenge=")) {
+    token = trimmed.slice("#challenge=".length);
+  } else if (trimmed.startsWith("challenge=")) {
+    token = trimmed.slice("challenge=".length);
+  } else if (trimmed.startsWith(SQUAD_CHALLENGE_CONFIG.codePrefix)) {
+    token = trimmed.slice(SQUAD_CHALLENGE_CONFIG.codePrefix.length);
+  }
+  token = token.trim();
+  if (!token || !/^[A-Za-z0-9_-]{12,420}$/.test(token)) {
+    return { ok: false, error: "invalid_token_charset" };
+  }
+  const decodedStr = base64UrlToUtf8(token);
+  if (!decodedStr) return { ok: false, error: "invalid_base64url" };
+  let obj;
+  try {
+    obj = JSON.parse(decodedStr);
+  } catch {
+    return { ok: false, error: "invalid_json" };
+  }
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return { ok: false, error: "invalid_object" };
+  if (obj.v !== SQUAD_CHALLENGE_CONFIG.version) return { ok: false, error: "unsupported_version" };
+  if (!Array.isArray(obj.q) || obj.q.length !== SQUAD_CHALLENGE_CONFIG.questionCount) {
+    return { ok: false, error: "invalid_question_count" };
+  }
+  const seen = {};
+  const questions = [];
+  for (let i = 0; i < obj.q.length; i++) {
+    const id = String(obj.q[i] || "");
+    if (seen[id]) return { ok: false, error: "duplicate_question" };
+    const q = challengeQuestionById(id);
+    if (!q) return { ok: false, error: "unknown_question" };
+    seen[id] = true;
+    questions.push(q);
+  }
+  const score = Math.trunc(Number(obj.s));
+  const points = Math.trunc(Number(obj.p));
+  const elapsedSec = Math.trunc(Number(obj.t));
+  if (!Number.isFinite(score) || score < 0 || score > SQUAD_CHALLENGE_CONFIG.questionCount) {
+    return { ok: false, error: "invalid_score" };
+  }
+  if (!Number.isFinite(points) || points < 0 || points > 100) {
+    return { ok: false, error: "invalid_points" };
+  }
+  if (!Number.isFinite(elapsedSec) || elapsedSec < 1 || elapsedSec > 300) {
+    return { ok: false, error: "invalid_time" };
+  }
+  const nickname = sanitizeChallengeNickname(obj.n);
+  return {
+    ok: true,
+    code: SQUAD_CHALLENGE_CONFIG.codePrefix + token,
+    token: token,
+    challenger: {
+      version: obj.v,
+      nickname: nickname,
+      score: score,
+      points: points,
+      elapsedSec: elapsedSec,
+      questionIds: obj.q.slice(),
+    },
+    questions: questions,
+  };
+}
+
+function buildSquadChallengeShareUrl(input) {
+  const encoded = encodeSquadChallenge(input);
+  return encoded.shareUrl;
+}
+
+function compareSquadChallenge(challenger, myResult) {
+  const ch = challenger && typeof challenger === "object" ? challenger : { nickname: "도전자", score: 0, points: 0, elapsedSec: 60 };
+  const my = myResult && typeof myResult === "object" ? myResult : { score: 0, points: 0, elapsedSec: 60 };
+  const chScore = Math.max(0, Math.min(SQUAD_CHALLENGE_CONFIG.questionCount, Math.trunc(Number(ch.score) || 0)));
+  const myScore = Math.max(0, Math.min(SQUAD_CHALLENGE_CONFIG.questionCount, Math.trunc(Number(my.score) || 0)));
+  const chPts = Math.max(0, Math.min(100, Math.trunc(Number(ch.points) || 0)));
+  const myPts = Math.max(0, Math.min(100, Math.trunc(Number(my.points) || 0)));
+  const chSec = Math.max(1, Math.min(300, Math.trunc(Number(ch.elapsedSec) || 60)));
+  const mySec = Math.max(1, Math.min(300, Math.trunc(Number(my.elapsedSec) || 60)));
+  let outcome = "draw";
+  if (myScore > chScore) outcome = "win";
+  else if (myScore < chScore) outcome = "lose";
+  else if (myPts > chPts) outcome = "win";
+  else if (myPts < chPts) outcome = "lose";
+  else if (mySec < chSec) outcome = "win";
+  else if (mySec > chSec) outcome = "lose";
+  const name = sanitizeChallengeNickname(ch.nickname);
+  const headline = outcome === "win"
+    ? (name + "님 기록을 넘겼어요")
+    : outcome === "draw"
+      ? (name + "님과 동점이에요")
+      : (name + "님 기록에 조금 모자랐어요");
+  const summary = "나 " + myScore + "/5 (" + myPts + "점 · " + mySec + "초) vs " + name + " " + chScore + "/5 (" + chPts + "점 · " + chSec + "초)";
+  return {
+    outcome: outcome,
+    headline: headline,
+    summary: summary,
+    challengerNickname: name,
+    challengerScore: chScore,
+    myScore: myScore,
+    scoreDiff: myScore - chScore,
+    challengerPoints: chPts,
+    myPoints: myPts,
+    challengerTimeSec: chSec,
+    myTimeSec: mySec,
+  };
+}
+
+// ── 16) Item #61 Phase 8: 내 배그 세팅·감도 기록장 (localStorage + JSON 내보내기/불러오기) ──
+const SETTINGS_DIARY_SCHEMA = "mri-pubg-settings-diary-v1";
+const SETTINGS_DIARY_MAX_JSON_BYTES = 65536;
+const SETTINGS_DIARY_MAX_HISTORY = 40;
+
+const SETTINGS_DIARY_DEFAULTS = Object.freeze({
+  dpi: 800,
+  general: 35,
+  vertical: 1.2,
+  ads: 35,
+  x1: 35,
+  x2: 35,
+  x3: 35,
+  x4: 35,
+  x6: 35,
+  x8: 35,
+  mouse: "",
+  pad: "",
+  monitor: "",
+  resolutionFov: "1920x1080 · FOV 95",
+});
+
+const SETTINGS_DIARY_FIELD_LABELS = Object.freeze({
+  dpi: "마우스 DPI",
+  general: "일반 감도",
+  vertical: "수직 감도 배율",
+  ads: "ADS 조준 감도",
+  x1: "1배율 감도",
+  x2: "2배율 감도",
+  x3: "3배율 감도",
+  x4: "4배율 감도",
+  x6: "6배율 감도",
+  x8: "8배율 감도",
+  mouse: "마우스",
+  pad: "마우스 패드",
+  monitor: "모니터",
+  resolutionFov: "해상도 · FOV",
+});
+
+function formatKstDateTime(dateInput) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput || Date.now());
+  const ms = Number.isFinite(d.getTime()) ? d.getTime() : Date.now();
+  const kst = new Date(ms + 9 * 3600 * 1000);
+  const pad2 = function (n) { return String(n).padStart(2, "0"); };
+  return kst.getUTCFullYear() + "-" + pad2(kst.getUTCMonth() + 1) + "-" + pad2(kst.getUTCDate())
+    + " " + pad2(kst.getUTCHours()) + ":" + pad2(kst.getUTCMinutes()) + " KST";
+}
+
+function cleanDiaryText(raw, maxLen) {
+  return String(raw == null ? "" : raw)
+    .replace(/->/g, "→")
+    .replace(/[\u0000-\u001F\u007F-\u009F<>`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen || 40);
+}
+
+function clampDiaryInt(raw, min, max, fallback) {
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function clampDiaryVert(raw, fallback) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.round(Math.max(0.5, Math.min(2.0, n)) * 100) / 100;
+}
+
+function normalizeSettingsDiaryProfile(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  return {
+    dpi: clampDiaryInt(r.dpi, 100, 6400, SETTINGS_DIARY_DEFAULTS.dpi),
+    general: clampDiaryInt(r.general, 1, 100, SETTINGS_DIARY_DEFAULTS.general),
+    vertical: clampDiaryVert(r.vertical, SETTINGS_DIARY_DEFAULTS.vertical),
+    ads: clampDiaryInt(r.ads, 1, 100, SETTINGS_DIARY_DEFAULTS.ads),
+    x1: clampDiaryInt(r.x1, 1, 100, SETTINGS_DIARY_DEFAULTS.x1),
+    x2: clampDiaryInt(r.x2, 1, 100, SETTINGS_DIARY_DEFAULTS.x2),
+    x3: clampDiaryInt(r.x3, 1, 100, SETTINGS_DIARY_DEFAULTS.x3),
+    x4: clampDiaryInt(r.x4, 1, 100, SETTINGS_DIARY_DEFAULTS.x4),
+    x6: clampDiaryInt(r.x6, 1, 100, SETTINGS_DIARY_DEFAULTS.x6),
+    x8: clampDiaryInt(r.x8, 1, 100, SETTINGS_DIARY_DEFAULTS.x8),
+    mouse: cleanDiaryText(r.mouse, 40),
+    pad: cleanDiaryText(r.pad, 40),
+    monitor: cleanDiaryText(r.monitor, 40),
+    resolutionFov: cleanDiaryText(r.resolutionFov != null ? r.resolutionFov : SETTINGS_DIARY_DEFAULTS.resolutionFov, 40),
+  };
+}
+
+function computeSettingsDiff(prevProfile, nextProfile) {
+  const prev = normalizeSettingsDiaryProfile(prevProfile);
+  const next = normalizeSettingsDiaryProfile(nextProfile);
+  const diffs = [];
+  const keys = Object.keys(SETTINGS_DIARY_FIELD_LABELS);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (prev[k] !== next[k]) {
+      const label = SETTINGS_DIARY_FIELD_LABELS[k];
+      if (k === "vertical") {
+        diffs.push(label + " " + prev[k].toFixed(2) + " → " + next[k].toFixed(2));
+      } else if (typeof next[k] === "number") {
+        diffs.push(label + " " + prev[k] + " → " + next[k]);
+      } else {
+        const before = prev[k] || "미입력";
+        const after = next[k] || "미입력";
+        diffs.push(label + " " + before + " → " + after);
+      }
+    }
+  }
+  return diffs;
+}
+
+function normalizeSettingsDiaryHistory(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const out = [];
+  for (let i = 0; i < rawList.length && out.length < SETTINGS_DIARY_MAX_HISTORY; i++) {
+    const it = rawList[i];
+    if (!it || typeof it !== "object") continue;
+    const changes = Array.isArray(it.changes)
+      ? it.changes.slice(0, 14).map(function (c) { return cleanDiaryText(c, 80); }).filter(Boolean)
+      : [];
+    const note = cleanDiaryText(it.note, 80);
+    if (!changes.length && !note) continue;
+    out.push({
+      id: typeof it.id === "string" && /^[a-z0-9_-]{3,40}$/i.test(it.id) ? it.id : ("sd-" + (i + 1)),
+      atKst: cleanDiaryText(it.atKst, 28) || formatKstDateTime(),
+      changes: changes,
+      note: note,
+    });
+  }
+  return out;
+}
+
+function normalizeSettingsDiaryState(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  return {
+    schema: SETTINGS_DIARY_SCHEMA,
+    current: normalizeSettingsDiaryProfile(r.current),
+    history: normalizeSettingsDiaryHistory(r.history),
+  };
+}
+
+function saveSettingsDiarySnapshot(prevState, nextInput, note, nowDate) {
+  const prev = normalizeSettingsDiaryState(prevState);
+  const nextProfile = normalizeSettingsDiaryProfile(nextInput);
+  const cleanNote = cleanDiaryText(note, 80);
+  const diffs = prev.history.length === 0 && JSON.stringify(prev.current) === JSON.stringify(SETTINGS_DIARY_DEFAULTS)
+    ? computeSettingsDiff(prev.current, nextProfile)
+    : computeSettingsDiff(prev.current, nextProfile);
+  const effectiveChanges = diffs.length ? diffs : ["초기 세팅 저장 (DPI " + nextProfile.dpi + " · 일반 " + nextProfile.general + " · 수직 " + nextProfile.vertical.toFixed(2) + ")"];
+  const entry = {
+    id: "sd-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1000),
+    atKst: formatKstDateTime(nowDate),
+    changes: effectiveChanges,
+    note: cleanNote,
+  };
+  return {
+    state: {
+      schema: SETTINGS_DIARY_SCHEMA,
+      current: nextProfile,
+      history: [entry].concat(prev.history).slice(0, SETTINGS_DIARY_MAX_HISTORY),
+    },
+    entry: entry,
+    diffCount: diffs.length,
+  };
+}
+
+function exportSettingsDiaryJson(state, nowDate) {
+  const clean = normalizeSettingsDiaryState(state);
+  return JSON.stringify({
+    schema: SETTINGS_DIARY_SCHEMA,
+    exportedAtKst: formatKstDateTime(nowDate),
+    current: clean.current,
+    history: clean.history,
+  }, null, 2);
+}
+
+function importSettingsDiaryJson(rawText) {
+  if (typeof rawText !== "string") return { ok: false, error: "invalid_type" };
+  const text = rawText.trim();
+  if (!text || text.length > SETTINGS_DIARY_MAX_JSON_BYTES) {
+    return { ok: false, error: "invalid_size" };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "malformed_json" };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, error: "invalid_root" };
+  }
+  if (parsed.schema !== SETTINGS_DIARY_SCHEMA) {
+    return { ok: false, error: "unsupported_schema" };
+  }
+  if (!parsed.current || typeof parsed.current !== "object" || Array.isArray(parsed.current)) {
+    return { ok: false, error: "missing_current_profile" };
+  }
+  const normalized = normalizeSettingsDiaryState(parsed);
+  return {
+    ok: true,
+    state: normalized,
+    historyCount: normalized.history.length,
+  };
+}
+
 const BANK = {
   BRIEFING_SCENES_3D: BRIEFING_SCENES_3D,
   BRIEFING_SCENE_VIDEOS: BRIEFING_SCENE_VIDEOS,
@@ -3776,6 +4944,30 @@ const BANK = {
   normalizeKkanbuMicMode: normalizeKkanbuMicMode,
   normalizeKkanbuPlayStyle: normalizeKkanbuPlayStyle,
   buildSquadInviteCard: buildSquadInviteCard,
+  TACTICAL_4MAP_CONFIG: TACTICAL_4MAP_CONFIG,
+  TACTICAL_4MAP_SCENARIOS: TACTICAL_4MAP_SCENARIOS,
+  filterTactical4MapScenarios: filterTactical4MapScenarios,
+  gradeTactical4MapAnswer: gradeTactical4MapAnswer,
+  normalizeTactical4MapState: normalizeTactical4MapState,
+  recordTactical4MapAttempt: recordTactical4MapAttempt,
+  toggleTactical4MapBookmark: toggleTactical4MapBookmark,
+  SQUAD_CHALLENGE_CONFIG: SQUAD_CHALLENGE_CONFIG,
+  pickSquadChallengeQuestions: pickSquadChallengeQuestions,
+  challengeQuestionById: challengeQuestionById,
+  encodeSquadChallenge: encodeSquadChallenge,
+  decodeSquadChallenge: decodeSquadChallenge,
+  buildSquadChallengeShareUrl: buildSquadChallengeShareUrl,
+  compareSquadChallenge: compareSquadChallenge,
+  SETTINGS_DIARY_SCHEMA: SETTINGS_DIARY_SCHEMA,
+  SETTINGS_DIARY_DEFAULTS: SETTINGS_DIARY_DEFAULTS,
+  SETTINGS_DIARY_FIELD_LABELS: SETTINGS_DIARY_FIELD_LABELS,
+  formatKstDateTime: formatKstDateTime,
+  normalizeSettingsDiaryProfile: normalizeSettingsDiaryProfile,
+  computeSettingsDiff: computeSettingsDiff,
+  normalizeSettingsDiaryState: normalizeSettingsDiaryState,
+  saveSettingsDiarySnapshot: saveSettingsDiarySnapshot,
+  exportSettingsDiaryJson: exportSettingsDiaryJson,
+  importSettingsDiaryJson: importSettingsDiaryJson,
 };
 
 if (typeof module === "object" && module.exports) module.exports = BANK;

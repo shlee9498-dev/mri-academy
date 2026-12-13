@@ -1286,6 +1286,75 @@
   .coach-bridge .cb-desc { display: block; font-size: 12px; color: var(--ink-muted); margin-top: 3px; line-height: 1.42; word-break: keep-all; }
   .coach-bridge .cb-cta { flex: none; font-size: 12px; font-weight: 800; color: var(--indigo); white-space: nowrap; }
 
+  /* Item #61 Phase 8: 4맵 1분 전술 보드 · 스쿼드 챌린지 · 주간 성장 PNG 카드 · 내 감도/세팅 기록장 */
+  .tb-stage {
+    margin-top: 10px; padding: 8px; border-radius: 14px;
+    background: var(--bg); border: 1px solid var(--line);
+  }
+  .tb-stage .tb-svg { display: block; width: 100%; height: auto; border-radius: 10px; }
+  .tb-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .tb-opt-list { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+  .tb-opt-btn {
+    width: 100%; text-align: left; display: flex; align-items: flex-start; gap: 9px;
+    padding: 10px 12px; border-radius: 12px; background: var(--card); border: 1.5px solid var(--line);
+    color: var(--ink-strong); font-family: var(--font); font-size: 12.5px; font-weight: 700; line-height: 1.44;
+    cursor: pointer; word-break: keep-all;
+  }
+  .tb-opt-btn:hover { border-color: var(--indigo-line); background: var(--indigo-soft); }
+  .tb-opt-btn.selected { border-color: var(--indigo); background: var(--indigo-soft); color: var(--indigo); }
+  .tb-opt-btn.correct { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+  .tb-opt-btn.wrong { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+  .tb-opt-key {
+    flex: none; width: 22px; height: 22px; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--bg); border: 1px solid var(--line-strong); font-size: 11.5px; font-weight: 800; color: var(--ink-strong);
+  }
+  .tb-opt-btn.correct .tb-opt-key { background: var(--ok); border-color: var(--ok); color: #FFFFFF; }
+  .tb-opt-btn.wrong .tb-opt-key { background: var(--bad); border-color: var(--bad); color: #FFFFFF; }
+  .tb-explain {
+    margin-top: 10px; padding: 12px 13px; border-radius: 14px;
+    background: var(--bg); border: 1px solid var(--indigo-line);
+  }
+  .tb-takeaway {
+    margin-top: 8px; padding: 8px 10px; border-radius: 10px;
+    background: var(--card); border: 1px solid var(--line);
+    font-size: 12px; font-weight: 800; color: var(--indigo); line-height: 1.42;
+  }
+  .sc-code-box {
+    margin-top: 8px; padding: 10px 11px; border-radius: 12px;
+    background: var(--bg); border: 1px solid var(--line);
+    font-size: 12px; font-weight: 700; color: var(--ink-strong);
+    word-break: break-all; line-height: 1.45;
+  }
+  .sc-compare {
+    margin-top: 10px; padding: 12px 13px; border-radius: 14px;
+    background: var(--indigo-soft); border: 1px solid var(--indigo-line);
+  }
+  .sc-compare.win { background: var(--ok-soft); border-color: var(--ok-line); }
+  .sc-compare.lose { background: var(--warn-soft); border-color: var(--warn-line); }
+  .weekly-canvas-wrap {
+    margin-top: 10px; padding: 8px; border-radius: 16px;
+    background: var(--bg); border: 1px solid var(--line);
+  }
+  .weekly-canvas-wrap canvas {
+    display: block; width: 100%; height: auto; border-radius: 12px;
+  }
+  .diary-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .diary-scope-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 6px; }
+  .diary-timeline { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .diary-entry {
+    padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line);
+  }
+  .diary-entry-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .diary-entry-time { font-size: 11px; font-weight: 800; color: var(--indigo); font-variant-numeric: tabular-nums; }
+  .diary-diff-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .diary-diff-pill {
+    padding: 3px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--line);
+    font-size: 11px; font-weight: 700; color: var(--ink-strong);
+  }
+  .diary-note-line { margin-top: 6px; font-size: 12px; color: var(--ink); line-height: 1.42; word-break: keep-all; }
+  .diary-import-box { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+
   /* Item #61 Phase 6: Cal AI식 7단계 온보딩 · 4주 성장 곡선 · 실전 브리핑 체험 · Pro 소프트 페이월 */
   .growth-strip {
     width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between;
@@ -2168,6 +2237,265 @@
         </div>
         <p class="sub-text">빨간 점이 적, 파란 점이 우리예요. 정답 콜을 지도랑 같이 보세요</p>
         <div class="wrong-list" id="wrong-map-list"></div>
+      </article>
+
+      <!-- Item #61 Phase 8-1: 4대 경쟁전 맵 1분 전술 포지션 훈련 보드 (12개 실전 상황 · 맵당 3개) -->
+      <article class="card" id="tactical-4map-card">
+        <div class="card-head" style="margin-bottom:4px;">
+          <div>
+            <span class="eyebrow">에란겔 · 미라마 · 태이고 · 론도 · 12개 실전 포지션</span>
+            <h2 class="sec-title">4맵 1분 전술 포지션 보드</h2>
+          </div>
+          <span class="badge badge-indigo num" id="tb-score-badge">0 / 12 완료</span>
+        </div>
+        <p class="sub-text">안전구역과 능선, 적 위협각을 보고 60초 안에 A · B · C 포지션을 골라 보세요. 틀리거나 헷갈린 상황은 오답 복습에 바로 저장돼요.</p>
+
+        <div class="filter-scroll" id="tb-map-filter-row" role="tablist" aria-label="4맵 전술 보드 필터" style="margin-top:8px;"></div>
+
+        <div class="tb-meta-row">
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <span class="badge badge-indigo" id="tb-map-pill">에란겔</span>
+            <span class="badge badge-muted" id="tb-phase-pill">Phase 4</span>
+          </div>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <span class="num" style="font-size:12px; font-weight:800; color:var(--ink-muted);" id="tb-idx-readout">1 / 12</span>
+            <button type="button" class="chip-mini" id="tb-prev-btn">이전</button>
+            <button type="button" class="chip-mini" id="tb-next-btn">다음</button>
+          </div>
+        </div>
+
+        <div class="voice-timer-row">
+          <span class="sub-text" id="tb-timer-status" style="font-size:12px;">60.0초 전술 판단 대기 중</span>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="num" id="tb-timer-readout" style="font-size:13px; font-weight:800; color:var(--indigo);">60.0s</span>
+            <button type="button" class="chip-mini" id="tb-start-btn">60초 시작</button>
+          </div>
+        </div>
+        <div class="timer-track" id="tb-timer-track" role="progressbar" aria-label="4맵 1분 전술 보드 타이머" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <div class="voice-timer-fill" id="tb-timer-fill" style="transform:scaleX(1);"></div>
+        </div>
+
+        <div class="tb-stage" id="tb-svg-stage" aria-live="polite"></div>
+
+        <div class="voice-scen-box" style="margin-top:8px;">
+          <div class="voice-scen-title" id="tb-title"></div>
+          <p class="voice-scen-desc" id="tb-situation"></p>
+        </div>
+
+        <div class="tb-opt-list" id="tb-options" role="radiogroup" aria-label="전술 포지션 선택지"></div>
+
+        <div class="tb-explain" id="tb-explain-box" hidden aria-live="polite">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+            <strong style="font-size:13.5px; color:var(--ink-strong);" id="tb-result-head">정답</strong>
+            <span class="badge badge-indigo" id="tb-analogy-badge">이무리 강의 비유 해설</span>
+          </div>
+          <p class="sub-text" id="tb-explain-body" style="margin-top:6px; color:var(--ink); line-height:1.52;"></p>
+          <div class="tb-takeaway" id="tb-takeaway"></div>
+          <div class="btn-row" style="margin-top:10px;">
+            <button type="button" class="btn-sec" id="tb-bookmark-btn">오답 복습 저장</button>
+            <button type="button" class="btn-indigo" id="tb-next-after-btn">다음 상황 보기</button>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" class="btn-sec" id="tb-to-challenge-btn">스쿼드 챌린지로 공유</button>
+          <button type="button" class="btn-sec" id="tb-to-weekly-btn">주간 성장 카드 반영</button>
+        </div>
+      </article>
+
+      <!-- Item #61 Phase 8-2A: 스쿼드 챌린지 (URL 해시/코드 1클릭 공유 · 서버 DB 쓰기 0) -->
+      <article class="card" id="squad-challenge-card">
+        <div class="card-head" style="margin-bottom:4px;">
+          <div>
+            <span class="eyebrow">URL 해시 · 코드 1클릭 공유 · 서버 저장 0</span>
+            <h2 class="sec-title">스쿼드 챌린지 대결</h2>
+          </div>
+          <span class="badge badge-indigo num" id="sc-mode-badge">5문항 세트</span>
+        </div>
+        <p class="sub-text">같은 5문항 세트를 링크나 코드로 팀원에게 바로 넘기고 점수와 풀이 시간을 맞대결해 보세요. 모든 정보는 브라우저 주소 해시에만 담겨 서버에 저장되지 않아요.</p>
+
+        <div class="diary-grid-2" style="margin-top:10px;">
+          <div>
+            <label class="field-label" for="sc-nickname-input">내 챌린지 닉네임</label>
+            <input class="field-input" id="sc-nickname-input" maxlength="16" autocomplete="off" placeholder="예: 능선오더">
+          </div>
+          <div style="display:flex; align-items:flex-end;">
+            <button type="button" class="btn-indigo" id="sc-start-btn" style="width:100%; min-height:42px;">새 5문항 챌린지 시작</button>
+          </div>
+        </div>
+
+        <div class="recent-row" style="margin-top:8px;">
+          <label class="field-label" for="sc-import-input" style="position:absolute; left:-9999px;">챌린지 코드 또는 링크 붙여넣기</label>
+          <input class="field-input" id="sc-import-input" maxlength="512" autocomplete="off" spellcheck="false" placeholder="받은 MRI8-... 코드 또는 #challenge=... 링크 붙여넣기">
+          <button type="button" class="btn-sec recent-btn" id="sc-import-btn">도전장 열기</button>
+        </div>
+
+        <div class="sc-compare" id="sc-challenger-banner" hidden>
+          <strong style="font-size:13px; color:var(--indigo);" id="sc-challenger-title">도전장이 도착했어요</strong>
+          <p class="sub-text" id="sc-challenger-meta" style="margin-top:3px; color:var(--ink);"></p>
+        </div>
+
+        <div id="sc-runner" hidden style="margin-top:10px;">
+          <div class="tb-meta-row">
+            <span class="badge badge-indigo num" id="sc-progress-pill">1 / 5</span>
+            <span class="num" style="font-size:12px; font-weight:800; color:var(--ink-muted);" id="sc-elapsed-readout">0초 경과</span>
+          </div>
+          <div class="tb-stage" id="sc-runner-svg" hidden></div>
+          <div class="voice-scen-box" style="margin-top:8px;">
+            <div class="voice-scen-title" id="sc-q-title"></div>
+            <p class="voice-scen-desc" id="sc-q-prompt"></p>
+          </div>
+          <div class="tb-opt-list" id="sc-q-options"></div>
+        </div>
+
+        <div id="sc-result-box" hidden style="margin-top:10px;">
+          <div class="sc-compare" id="sc-compare-box" hidden>
+            <strong style="font-size:14px; color:var(--ink-strong);" id="sc-compare-headline"></strong>
+            <p class="sub-text" id="sc-compare-summary" style="margin-top:4px; color:var(--ink);"></p>
+          </div>
+          <div class="sc-code-box">
+            <div style="font-size:11px; color:var(--ink-muted); margin-bottom:3px;">내 스쿼드 챌린지 코드</div>
+            <div id="sc-code-readout"></div>
+            <div style="font-size:11px; color:var(--ink-muted); margin:6px 0 3px;">1클릭 공유 링크</div>
+            <div id="sc-url-readout" style="color:var(--indigo);"></div>
+          </div>
+          <div class="btn-row" style="margin-top:8px;">
+            <button type="button" class="btn-indigo" id="sc-copy-url-btn">챌린지 링크 복사</button>
+            <button type="button" class="btn-sec" id="sc-copy-code-btn">코드만 복사</button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Item #61 Phase 8-2B: 주간 성장 PNG 공유 카드 -->
+      <article class="card" id="weekly-growth-card">
+        <div class="card-head" style="margin-bottom:4px;">
+          <div>
+            <span class="eyebrow">개념티어 · 약점 3분 루틴 · 4맵 전술 · 브리핑 통합</span>
+            <h2 class="sec-title">주간 성장 PNG 공유 카드</h2>
+          </div>
+          <span class="badge badge-indigo num" id="weekly-rating-badge">주간 리포트</span>
+        </div>
+        <p class="sub-text">내 개념티어와 최근 약점 진단, 4맵 전술 보드, 브리핑 점수를 한 장의 깔끔한 PNG 카드로 내려받아 팀방에 바로 공유하세요.</p>
+
+        <div class="weekly-canvas-wrap">
+          <canvas id="weekly-card-canvas" width="1080" height="1350" role="img" aria-label="주간 성장 PNG 공유 카드 미리보기"></canvas>
+        </div>
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" class="btn-indigo" id="weekly-download-btn">PNG 카드 저장</button>
+          <button type="button" class="btn-sec" id="weekly-refresh-btn">최신 기록 반영</button>
+        </div>
+        <button type="button" class="btn-sec" id="weekly-copy-text-btn" style="margin-top:8px;">주간 성장 요약 텍스트 복사</button>
+      </article>
+
+      <!-- Item #61 Phase 8-3: 내 배그 세팅·감도 기록장 (localStorage + JSON 내보내기/불러오기) -->
+      <article class="card" id="settings-diary-card">
+        <div class="card-head" style="margin-bottom:4px;">
+          <div>
+            <span class="eyebrow">기기 자동 저장 · 변경 이력 타임라인 · JSON 백업</span>
+            <h2 class="sec-title">내 배그 세팅 · 감도 기록장</h2>
+          </div>
+          <span class="badge badge-indigo num" id="diary-history-count">이력 0건</span>
+        </div>
+        <p class="sub-text">마우스 DPI, 수직 감도 배율, 배율별 감도와 장비 메모를 기록하면 바뀐 항목만 자동으로 타임라인에 남겨 드려요.</p>
+
+        <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+          <button type="button" class="chip-mini" id="diary-pull-sens-btn">감도 계산기 값 불러오기</button>
+        </div>
+
+        <form id="settings-diary-form" novalidate>
+          <div class="diary-grid-2">
+            <div>
+              <label class="field-label" for="diary-dpi">마우스 DPI</label>
+              <input class="field-input num" id="diary-dpi" type="number" inputmode="numeric" min="100" max="6400" step="50" value="800">
+            </div>
+            <div>
+              <label class="field-label" for="diary-general">일반 감도</label>
+              <input class="field-input num" id="diary-general" type="number" inputmode="numeric" min="1" max="100" step="1" value="35">
+            </div>
+            <div>
+              <label class="field-label" for="diary-vertical">수직 감도 배율</label>
+              <input class="field-input num" id="diary-vertical" type="number" inputmode="decimal" min="0.5" max="2.0" step="0.05" value="1.2">
+            </div>
+            <div>
+              <label class="field-label" for="diary-ads">ADS 조준 감도</label>
+              <input class="field-input num" id="diary-ads" type="number" inputmode="numeric" min="1" max="100" step="1" value="35">
+            </div>
+          </div>
+
+          <div style="margin-top:10px;">
+            <span class="field-label">스코프 배율별 감도 (1x · 2x · 3x · 4x · 6x · 8x)</span>
+            <div class="diary-scope-grid">
+              <div>
+                <label class="field-label" for="diary-x1" style="font-size:11px;">1배율</label>
+                <input class="field-input num" id="diary-x1" type="number" inputmode="numeric" min="1" max="100" value="35">
+              </div>
+              <div>
+                <label class="field-label" for="diary-x2" style="font-size:11px;">2배율</label>
+                <input class="field-input num" id="diary-x2" type="number" inputmode="numeric" min="1" max="100" value="35">
+              </div>
+              <div>
+                <label class="field-label" for="diary-x3" style="font-size:11px;">3배율</label>
+                <input class="field-input num" id="diary-x3" type="number" inputmode="numeric" min="1" max="100" value="35">
+              </div>
+              <div>
+                <label class="field-label" for="diary-x4" style="font-size:11px;">4배율</label>
+                <input class="field-input num" id="diary-x4" type="number" inputmode="numeric" min="1" max="100" value="35">
+              </div>
+              <div>
+                <label class="field-label" for="diary-x6" style="font-size:11px;">6배율</label>
+                <input class="field-input num" id="diary-x6" type="number" inputmode="numeric" min="1" max="100" value="35">
+              </div>
+              <div>
+                <label class="field-label" for="diary-x8" style="font-size:11px;">8배율</label>
+                <input class="field-input num" id="diary-x8" type="number" inputmode="numeric" min="1" max="100" value="35">
+              </div>
+            </div>
+          </div>
+
+          <div class="diary-grid-2" style="margin-top:10px;">
+            <div>
+              <label class="field-label" for="diary-mouse">마우스</label>
+              <input class="field-input" id="diary-mouse" maxlength="40" placeholder="예: Superlight 2">
+            </div>
+            <div>
+              <label class="field-label" for="diary-pad">마우스 패드</label>
+              <input class="field-input" id="diary-pad" maxlength="40" placeholder="예: Artisan Zero Soft">
+            </div>
+            <div>
+              <label class="field-label" for="diary-monitor">모니터</label>
+              <input class="field-input" id="diary-monitor" maxlength="40" placeholder="예: 24인치 240Hz">
+            </div>
+            <div>
+              <label class="field-label" for="diary-res-fov">해상도 · FOV</label>
+              <input class="field-input" id="diary-res-fov" maxlength="40" value="1920x1080 · FOV 95" placeholder="예: 1920x1080 · FOV 95">
+            </div>
+          </div>
+
+          <div style="margin-top:8px;">
+            <label class="field-label" for="diary-note">변경 메모 (선택)</label>
+            <input class="field-input" id="diary-note" maxlength="80" placeholder="예: 수직배율 1.0->1.15 올림 · 연사 반동 안정화">
+          </div>
+
+          <button type="submit" class="btn-indigo" id="diary-save-btn" style="margin-top:10px;">세팅 저장 · 변경 이력 기록</button>
+        </form>
+
+        <div class="btn-row" style="margin-top:8px;">
+          <button type="button" class="btn-sec" id="diary-export-btn">JSON 백업 내보내기</button>
+          <button type="button" class="btn-sec" id="diary-import-file-btn">JSON 파일 불러오기</button>
+          <input type="file" id="diary-import-file" accept=".json,application/json" hidden>
+        </div>
+
+        <details class="diary-import-box" id="diary-import-details">
+          <summary style="font-size:12px; font-weight:800; color:var(--ink-strong); cursor:pointer;">JSON 텍스트 직접 붙여넣기 불러오기</summary>
+          <label class="field-label" for="diary-import-text" style="margin-top:8px;">백업 JSON 내용</label>
+          <textarea class="field-textarea" id="diary-import-text" rows="3" placeholder='{"schema":"mri-pubg-settings-diary-v1",...}'></textarea>
+          <button type="button" class="btn-sec" id="diary-import-text-btn" style="margin-top:6px;">JSON 검증 후 불러오기</button>
+        </details>
+
+        <div style="margin-top:12px;">
+          <span class="field-label">변경 이력 타임라인</span>
+          <div class="diary-timeline" id="diary-history-list"></div>
+        </div>
       </article>
     </section>
 
@@ -6547,6 +6875,1174 @@ function buildSquadInviteCard(item, opts) {
   ].join("\n");
 }
 
+// ── 14) Item #61 Phase 8: 4대 경쟁전 맵 1분 전술 포지션 훈련 보드 (12개 실전 상황 · 맵당 3개) ──
+const TACTICAL_4MAP_CONFIG = Object.freeze({
+  limitSec: 60,
+  limitMs: 60000,
+  maps: Object.freeze(["erangel", "miramar", "taego", "rondo"]),
+  mapLabels: Object.freeze({
+    all: "전체 12",
+    erangel: "에란겔",
+    miramar: "미라마",
+    taego: "태이고",
+    rondo: "론도",
+    wrong: "오답 복습",
+  }),
+  perMap: 3,
+  total: 12,
+});
+
+const TACTICAL_4MAP_SCENARIOS = Object.freeze([
+  // ── 에란겔 3개 ──
+  Object.freeze({
+    id: "tm-erangel-1",
+    mapKey: "erangel",
+    mapLabel: "에란겔",
+    phaseTag: "Phase 4 · 외곽 능선 vs 중앙 집",
+    title: "밀타 북쪽 서클 — 중앙 2층집 선점 vs 북동 외곽 능선",
+    situation: "4인 풀스쿼드 차량 2대 보유. 중앙 2층집은 비어 보이지만 남·서쪽 능선에서 시선이 겹치고, 북동 외곽 능선은 뒤가 자기장 벽입니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "북동 외곽 능선 턱을 먼저 잡고 등 뒤를 자기장으로 닫아 앞 각만 막는다" }),
+      Object.freeze({ key: "B", label: "중앙 2층집 마당으로 바로 박아 4면 창문을 나눠 본다" }),
+      Object.freeze({ key: "C", label: "차를 버리고 남쪽 풀숲에 엎드려 다음 서클을 기다린다" }),
+    ]),
+    correctIndex: 0,
+    analogyTitle: "야구 외야 수비 비유",
+    explain: "중앙 집은 사방에서 타구가 날아오는 자리라 창문 하나 열릴 때마다 양쪽에서 동시에 맞아요. 외곽 능선은 등 뒤가 담장이라 앞쪽 부채꼴만 막으면 훨씬 안정적으로 다음 원까지 갈 수 있어요.",
+    takeaway: "뒤가 닫히는 외곽 고지대가 사방이 뚫린 중앙 집보다 손실이 적다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 182, cy: 112, r: 84 }),
+      nextCircle: Object.freeze({ cx: 196, cy: 102, r: 46 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M204 42 Q256 64 268 118", label: "북동 능선" }),
+        Object.freeze({ d: "M96 138 Q138 164 188 158", label: "남서 언덕" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 176, y: 98, w: 26, h: 20, kind: "center", label: "중앙 2층집" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 236, y: 76, r: 16, label: "외곽 고지대" }),
+      ]),
+      squad: Object.freeze({ x: 122, y: 74, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 130, y: 146, angle: -42, spread: 42, range: 64, label: "남서 스쿼드" }),
+        Object.freeze({ x: 208, y: 152, angle: -118, spread: 40, range: 58, label: "남쪽 견제" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 122, y1: 74, cx: 184, cy: 48, x2: 232, y2: 74 }),
+        Object.freeze({ optionKey: "B", x1: 122, y1: 74, cx: 152, cy: 88, x2: 184, y2: 104 }),
+        Object.freeze({ optionKey: "C", x1: 122, y1: 74, cx: 114, cy: 114, x2: 146, y2: 132 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-erangel-2",
+    mapKey: "erangel",
+    mapLabel: "에란겔",
+    phaseTag: "Phase 3 · 다리 검문 vs 외곽 우회",
+    title: "소스노브카 섬 서클 — 서쪽 다리 돌파 vs 동쪽 해안 우회",
+    situation: "서쪽 다리 중간에 차량 2대가 세워져 검문 기척이 보이고, 동쪽 해안에는 보트와 얕은 능선 상륙 지점이 열려 있습니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "연막 없이 차 2대로 다리 중앙을 고속 돌파한다" }),
+      Object.freeze({ key: "B", label: "한 템포 빨리 동쪽 해안으로 돌아 시선이 덜한 외곽 절벽 아래로 상륙한다" }),
+      Object.freeze({ key: "C", label: "다리 입구에서 적과 끝까지 장거리 대치를 이어간다" }),
+    ]),
+    correctIndex: 1,
+    analogyTitle: "고속도로 톨게이트 비유",
+    explain: "이미 막힌 요금소에 정면으로 밀고 들어가면 통행료 대신 팀원 두 명을 먼저 잃어요. 교전 소리가 적은 외곽 우회로로 한 박자 먼저 넘어가야 후반에 싸울 인원이 그대로 남아요.",
+    takeaway: "검문이 뻔한 병목은 정면 승부보다 조기 우회로 인원 보존이 우선이다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 128, r: 80 }),
+      nextCircle: Object.freeze({ cx: 192, cy: 142, r: 44 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M96 154 Q166 132 252 146", label: "섬 북안 능선" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 136, y: 112, w: 30, h: 14, kind: "center", label: "다리 검문" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 238, y: 138, r: 16, label: "동쪽 상륙 턱" }),
+      ]),
+      squad: Object.freeze({ x: 142, y: 52, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 148, y: 118, angle: -90, spread: 44, range: 62, label: "검문 스쿼드" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 142, y1: 52, cx: 144, cy: 86, x2: 148, y2: 138 }),
+        Object.freeze({ optionKey: "B", x1: 142, y1: 52, cx: 224, cy: 66, x2: 236, y2: 134 }),
+        Object.freeze({ optionKey: "C", x1: 142, y1: 52, cx: 118, cy: 74, x2: 124, y2: 96 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-erangel-3",
+    mapKey: "erangel",
+    mapLabel: "에란겔",
+    phaseTag: "Phase 5 · 고지대 홀드 vs 창고 돌진",
+    title: "포친키 남쪽 점서클 — 고지대 능선 유지 vs 아래 창고 밀기",
+    situation: "우리 스쿼드가 다음 원 안쪽 고지대 능선을 이미 4명 온전히 잡았고, 아래 창고 팀은 자기장에 밀려 40초 뒤 반드시 나와야 합니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "고지대 각을 넓혀 창고 출구만 잠그고 상대 연막과 회복을 소모시킨다" }),
+      Object.freeze({ key: "B", label: "차 2대로 창고 양문에 동시에 박아 킬을 먼저 챙긴다" }),
+      Object.freeze({ key: "C", label: "1명이 혼자 내려가 창고 창문을 찔러 보고 나머지는 대기한다" }),
+    ]),
+    correctIndex: 0,
+    analogyTitle: "축구 수비라인 비유",
+    explain: "이미 유리한 수비라인을 짜고 있는데 공을 뺏겠다고 앞으로 뛰쳐나가면 빈 뒷공간이 그대로 열려요. 아래 팀이 자기장에 쫓겨 나올 수밖에 없을 땐 위에서 출구만 틀어막아도 승부가 기울어요.",
+    takeaway: "상대가 먼저 움직여야 하는 점서클에서는 고지대 유지가 가장 안전하다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 184, cy: 110, r: 78 }),
+      nextCircle: Object.freeze({ cx: 180, cy: 96, r: 42 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M124 72 Q180 48 238 74", label: "고지대 능선" }),
+        Object.freeze({ d: "M138 88 Q180 70 224 88", label: "2단 턱" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 170, y: 142, w: 28, h: 18, kind: "center", label: "아래 창고" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 180, y: 74, r: 16, label: "점서클 고지대" }),
+      ]),
+      squad: Object.freeze({ x: 174, y: 76, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 184, y: 150, angle: -90, spread: 50, range: 52, label: "창고 수비" }),
+        Object.freeze({ x: 242, y: 126, angle: -150, spread: 36, range: 56, label: "동쪽 제3팀" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 174, y1: 76, cx: 196, cy: 70, x2: 212, y2: 84 }),
+        Object.freeze({ optionKey: "B", x1: 174, y1: 76, cx: 176, cy: 112, x2: 182, y2: 142 }),
+        Object.freeze({ optionKey: "C", x1: 174, y1: 76, cx: 148, cy: 116, x2: 166, y2: 144 }),
+      ]),
+    }),
+  }),
+
+  // ── 미라마 3개 ──
+  Object.freeze({
+    id: "tm-miramar-1",
+    mapKey: "miramar",
+    mapLabel: "미라마",
+    phaseTag: "Phase 4 · 딥 굴곡 능선 vs 평지 창고",
+    title: "페카도 남동 사막 — 차 숨기는 굴곡 능선 vs 중앙 1층 창고",
+    situation: "사막 중앙 1층 창고는 지붕만 있고 주변이 평지입니다. 서쪽 외곽에는 차량 2대를 통째로 숨길 수 있는 깊은 능선 주름이 보입니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "중앙 1층 창고 안에 차를 붙이고 창문 틈으로 버틴다" }),
+      Object.freeze({ key: "B", label: "서쪽 딥 굴곡 능선에 차를 숨기고 위 턱에서 사막 평지를 내려다본다" }),
+      Object.freeze({ key: "C", label: "차량을 능선 꼭대기에 세워 두고 도로변 바위에서 대기한다" }),
+    ]),
+    correctIndex: 1,
+    analogyTitle: "복싱 링 중앙 비유",
+    explain: "벽 없는 링 한가운데에 서 있으면 양옆에서 펀치를 다 맞아요. 미라마는 집보다 깊은 능선 주름이 진짜 방패라서 차를 사각에 숨기고 고개만 빼는 자리가 훨씬 오래 버텨요.",
+    takeaway: "미라마에서는 평지 창고보다 차량을 숨길 수 있는 딥 능선이 우선이다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 110, r: 84 }),
+      nextCircle: Object.freeze({ cx: 172, cy: 104, r: 46 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M108 62 Q132 108 112 154", label: "서쪽 딥 능선" }),
+        Object.freeze({ d: "M124 72 Q146 110 126 146", label: "차량 사각" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 176, y: 102, w: 26, h: 18, kind: "center", label: "평지 창고" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 132, y: 102, r: 16, label: "딥 능선 턱" }),
+      ]),
+      squad: Object.freeze({ x: 96, y: 150, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 238, y: 84, angle: 162, spread: 42, range: 66, label: "북동 능선팀" }),
+        Object.freeze({ x: 224, y: 146, angle: -145, spread: 38, range: 58, label: "남동 견제" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 96, y1: 150, cx: 146, cy: 134, x2: 184, y2: 112 }),
+        Object.freeze({ optionKey: "B", x1: 96, y1: 150, cx: 114, cy: 128, x2: 132, y2: 104 }),
+        Object.freeze({ optionKey: "C", x1: 96, y1: 150, cx: 148, cy: 156, x2: 192, y2: 142 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-miramar-2",
+    mapKey: "miramar",
+    mapLabel: "미라마",
+    phaseTag: "Phase 5 · 스플릿 각 벌리기 vs 한 바위 뭉치기",
+    title: "로스 레오네스 외곽 능선 — 2:2 각 벌리기 vs 정면 집중",
+    situation: "북쪽 바위 뒤에 적 3명이 웅크려 우리 정면만 보고 있습니다. 우측 40m 옆에 작은 턱이 비어 있고 연막 3개가 남아 있습니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "포탑 2명이 정면 시선을 묶고 돌격 2명이 우측 턱으로 각을 벌려 가른다" }),
+      Object.freeze({ key: "B", label: "4명이 같은 바위 뒤에 붙어 동시에 고개를 내밀어 맞딜한다" }),
+      Object.freeze({ key: "C", label: "전원 뒤로 빠져 자기장이 줄어들 때까지 총을 아예 쏘지 않는다" }),
+    ]),
+    correctIndex: 0,
+    analogyTitle: "농구 2대2 스크린 비유",
+    explain: "한 코너에 네 명이 뭉쳐 있으면 상대 수비 한 명과 수류탄 한 개에 다 같이 묶여요. 포탑이 정면 시선을 잡아 주는 동안 옆 각을 열면 상대는 한쪽 등을 내줄 수밖에 없어요.",
+    takeaway: "정면이 잠겼을 때는 2인 포탑 고정과 2인 측면 전개로 상대 시선을 가른다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 112, r: 80 }),
+      nextCircle: Object.freeze({ cx: 184, cy: 98, r: 44 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M108 134 Q180 118 252 132", label: "아군 능선" }),
+        Object.freeze({ d: "M130 62 Q184 48 236 66", label: "적 바위 턱" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 170, y: 58, w: 22, h: 14, kind: "outer", label: "적 바위" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 236, y: 102, r: 15, label: "우측 턱" }),
+      ]),
+      squad: Object.freeze({ x: 162, y: 136, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 180, y: 66, angle: 95, spread: 44, range: 64, label: "북쪽 3명" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 162, y1: 136, cx: 210, cy: 132, x2: 234, y2: 104 }),
+        Object.freeze({ optionKey: "B", x1: 162, y1: 136, cx: 168, cy: 108, x2: 176, y2: 80 }),
+        Object.freeze({ optionKey: "C", x1: 162, y1: 136, cx: 146, cy: 158, x2: 134, y2: 172 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-miramar-3",
+    mapKey: "miramar",
+    mapLabel: "미라마",
+    phaseTag: "Phase 6 · 차량 보존 진입 vs 도보 강행",
+    title: "엘 포조 남쪽 역변 서클 — 차 살린 외곽 진입 vs 도보 직선 횡단",
+    situation: "다음 원이 반대편 능선으로 크게 꺾였고 사이에는 200m 평지가 놓여 있습니다. 픽업트럭 2대는 체력이 넉넉합니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "차 소리가 시끄러우니 차를 버리고 연막 없이 걸어 들어간다" }),
+      Object.freeze({ key: "B", label: "차 2대를 세로로 간격 두고 외곽 턱에 수평 주차해 엄폐벽을 만든다" }),
+      Object.freeze({ key: "C", label: "차 1대에 4명이 모두 타서 원 정중앙 빈 들판에 멈춘다" }),
+    ]),
+    correctIndex: 1,
+    analogyTitle: "마라톤 페이스 배분 비유",
+    explain: "신발을 벗어 던지고 맨발로 200m 모래밭을 뛰면 결승선 전에 다리가 풀려요. 사막 후반에 차량은 단순한 탈것이 아니라 움직이는 엄폐물이라 차 2대를 살려 외곽 턱에 붙여야 다음 교전이 열려요.",
+    takeaway: "개활지 역변에서는 4인 합승이나 도보보다 차량 2대 분산 수평 주차가 안전하다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 110, r: 82 }),
+      nextCircle: Object.freeze({ cx: 214, cy: 100, r: 42 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M212 64 Q248 96 236 144", label: "동쪽 외곽 턱" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 196, y: 94, w: 22, h: 16, kind: "center", label: "중앙 빈집" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 234, y: 120, r: 15, label: "수평 주차 지점" }),
+      ]),
+      squad: Object.freeze({ x: 108, y: 118, label: "우리 차량 2대" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 198, y: 66, angle: 120, spread: 42, range: 64, label: "북쪽 고지대" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 108, y1: 118, cx: 150, cy: 108, x2: 182, y2: 104 }),
+        Object.freeze({ optionKey: "B", x1: 108, y1: 118, cx: 172, cy: 146, x2: 230, y2: 122 }),
+        Object.freeze({ optionKey: "C", x1: 108, y1: 118, cx: 160, cy: 106, x2: 204, y2: 102 }),
+      ]),
+    }),
+  }),
+
+  // ── 태이고 3개 ──
+  Object.freeze({
+    id: "tm-taego-1",
+    mapKey: "taego",
+    mapLabel: "태이고",
+    phaseTag: "Phase 4 · 논두렁 선연막 브리지 vs 각개 돌진",
+    title: "태이고 논두렁 개활지 — 3단 연막길 횡단 vs 분산 전력 질주",
+    situation: "원 안쪽 농가 담장까지 70m 논두렁을 건너야 합니다. 북쪽 언덕에 DMR 2명이 시선을 두고 있고 우리 스쿼드는 연막 6개를 보유 중입니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "연막을 아끼고 1명씩 3초 간격으로 달려 북쪽 탄을 빼본다" }),
+      Object.freeze({ key: "B", label: "사선 쪽에 연막 3단을 이어 깔고 3초 뒤 꽉 차면 4명 동시 횡단한다" }),
+      Object.freeze({ key: "C", label: "논두렁 한가운데 엎드려 북쪽과 DMR 맞사격을 벌인다" }),
+    ]),
+    correctIndex: 1,
+    analogyTitle: "횡단보도 신호등 비유",
+    explain: "신호도 안 켜고 한 명씩 도로에 뛰어들면 지나가는 차에 차례대로 걸려요. 연막 3개로 시야 차단막을 먼저 세우고 꽉 찬 순간에 스쿼드가 한 박자로 건너야 인원 손실이 멈춰요.",
+    takeaway: "논두렁 개활지는 연막을 아끼는 순간 패배한다 — 3단 연막 전개 후 동시 횡단.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 112, r: 82 }),
+      nextCircle: Object.freeze({ cx: 196, cy: 114, r: 44 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M128 52 Q186 38 242 56", label: "북쪽 언덕" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 202, y: 108, w: 28, h: 20, kind: "center", label: "농가 담장" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 162, y: 120, r: 15, label: "3단 연막길" }),
+      ]),
+      squad: Object.freeze({ x: 114, y: 126, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 184, y: 50, angle: 96, spread: 48, range: 74, label: "북쪽 DMR 2명" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 114, y1: 126, cx: 156, cy: 102, x2: 200, y2: 112 }),
+        Object.freeze({ optionKey: "B", x1: 114, y1: 126, cx: 158, cy: 134, x2: 202, y2: 120 }),
+        Object.freeze({ optionKey: "C", x1: 114, y1: 126, cx: 146, cy: 104, x2: 162, y2: 96 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-taego-2",
+    mapKey: "taego",
+    mapLabel: "태이고",
+    phaseTag: "Phase 5 · 궁궐 성곽 외곽 고지대 vs 성안 저지대",
+    title: "궁궐 서쪽 서클 — 성곽 외곽 높은 턱 vs 성안 마당 건물",
+    situation: "성곽 안쪽 건물에 한 팀이 들어갔고 다음 원은 성곽 서쪽 경계에 걸쳐 있습니다. 성곽 밖 서쪽 능선 턱은 아직 비어 있습니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "성곽 밖 서쪽 고지대 턱을 선점해 성문 출구를 위에서 내려다본다" }),
+      Object.freeze({ key: "B", label: "성문을 통해 마당으로 들어가 건물 1층과 근접 난전을 건다" }),
+      Object.freeze({ key: "C", label: "성벽 바로 밑 사각에 4명이 붙어 수류탄만 계속 던진다" }),
+    ]),
+    correctIndex: 0,
+    analogyTitle: "배구 블로킹 비유",
+    explain: "네트보다 낮게 뛰면 상대 스파이크를 올려다보기만 하게 돼요. 성곽 밖 높은 턱을 먼저 잡으면 성안 팀이 다음 원으로 나오는 좁은 출구만 골라 막을 수 있어요.",
+    takeaway: "성곽이나 담장 안쪽 난전보다 출구를 내려다보는 외곽 고지대가 유리하다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 110, r: 80 }),
+      nextCircle: Object.freeze({ cx: 158, cy: 108, r: 44 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M108 72 Q128 110 112 150", label: "성곽 외곽 턱" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 186, y: 94, w: 34, h: 28, kind: "center", label: "성안 건물" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 128, y: 108, r: 16, label: "서쪽 고지대" }),
+      ]),
+      squad: Object.freeze({ x: 138, y: 160, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 196, y: 108, angle: 180, spread: 42, range: 54, label: "성안 스쿼드" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 138, y1: 160, cx: 122, cy: 136, x2: 128, y2: 110 }),
+        Object.freeze({ optionKey: "B", x1: 138, y1: 160, cx: 168, cy: 136, x2: 186, y2: 116 }),
+        Object.freeze({ optionKey: "C", x1: 138, y1: 160, cx: 162, cy: 146, x2: 174, y2: 124 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-taego-3",
+    mapKey: "taego",
+    mapLabel: "태이고",
+    phaseTag: "Phase 5 · 셀프 AED 유지 vs 무리한 2인 소생",
+    title: "교전 중 1선 기절(셀프 AED 보유) — 앞각 잠금 vs 동시 소생",
+    situation: "1선 팀원이 바위 뒤에서 기절했지만 셀프 AED를 들고 있습니다. 상대 3명이 기절 로그를 보고 정면으로 밀어붙이는 중입니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "나머지 2명이 같이 바위로 붙어 소생 속도를 올려 보려 한다" }),
+      Object.freeze({ key: "B", label: "기절 바위에 연막만 던져 자가 부활을 맡기고 남은 3명이 정면 푸시를 막는다" }),
+      Object.freeze({ key: "C", label: "기절 팀원을 포기하고 전원 반대편 개활지로 뛴다" }),
+    ]),
+    correctIndex: 1,
+    analogyTitle: "릴레이 바통 터치 비유",
+    explain: "앞 주자가 스스로 일어설 수 있는데 뒷 주자 두 명까지 멈춰 서면 상대에게 추월 길을 그대로 내줘요. 연막 한 개로 시야만 가려 주고 남은 세 명이 총구를 유지해야 밀어붙이는 상대를 받아칠 수 있어요.",
+    takeaway: "셀프 AED가 있으면 연막 지원 뒤 화력 유지가 소생 합류보다 먼저다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 110, r: 78 }),
+      nextCircle: Object.freeze({ cx: 180, cy: 110, r: 46 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M122 128 Q180 112 240 130", label: "아군 방어선" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 166, y: 108, w: 22, h: 14, kind: "outer", label: "AED 바위" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 214, y: 126, r: 15, label: "교차 사격각" }),
+      ]),
+      squad: Object.freeze({ x: 148, y: 136, label: "우리 3명" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 186, y: 66, angle: 96, spread: 48, range: 64, label: "푸시 3명" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 148, y1: 136, cx: 158, cy: 124, x2: 172, y2: 116 }),
+        Object.freeze({ optionKey: "B", x1: 148, y1: 136, cx: 182, cy: 138, x2: 212, y2: 126 }),
+        Object.freeze({ optionKey: "C", x1: 148, y1: 136, cx: 120, cy: 156, x2: 104, y2: 168 }),
+      ]),
+    }),
+  }),
+
+  // ── 론도 3개 ──
+  Object.freeze({
+    id: "tm-rondo-1",
+    mapKey: "rondo",
+    mapLabel: "론도",
+    phaseTag: "Phase 4 · 고층 시선 차단 외곽 우회 vs 중앙 대로",
+    title: "자데나 시티 외곽 — 건물 벽면 외곽 우회 vs 넓은 중앙 대로",
+    situation: "북쪽 고층 빌딩 상층부에서 중앙 대로 전체를 내려다보고 있습니다. 서쪽 저층 상가 벽면을 따라가면 고층 시야가 끊기는 길목이 있습니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "서쪽 저층 상가 벽면에 바짝 붙어 고층 시야를 끊으며 외곽으로 돌아 진입한다" }),
+      Object.freeze({ key: "B", label: "대로 한가운데서 고층 창문을 향해 4명이 동시에 맞저격을 건다" }),
+      Object.freeze({ key: "C", label: "연막 1개만 치고 중앙 횡단보도를 직선으로 달린다" }),
+    ]),
+    correctIndex: 0,
+    analogyTitle: "골목길 운전 비유",
+    explain: "큰 사거리 한가운데서 신호 대기하면 사방 건물 위에서 내려다보는 시선에 그대로 노출돼요. 낮은 건물 벽면을 지붕 삼아 외곽 골목으로 붙어야 고층 장점을 지우고 다음 원에 닿아요.",
+    takeaway: "론도 도심전은 고층 시야가 닿지 않는 건물 벽면 사각 동선이 핵심이다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 112, r: 82 }),
+      nextCircle: Object.freeze({ cx: 168, cy: 102, r: 44 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M118 68 L118 148", label: "서쪽 상가 벽" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 178, y: 54, w: 32, h: 20, kind: "center", label: "고층 빌딩" }),
+        Object.freeze({ x: 120, y: 88, w: 22, h: 36, kind: "outer", label: "저층 상가" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 134, y: 78, r: 14, label: "시야 사각" }),
+      ]),
+      squad: Object.freeze({ x: 158, y: 156, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 194, y: 66, angle: 96, spread: 54, range: 78, label: "고층 저격" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 158, y1: 156, cx: 118, cy: 126, x2: 134, y2: 78 }),
+        Object.freeze({ optionKey: "B", x1: 158, y1: 156, cx: 174, cy: 124, x2: 188, y2: 96 }),
+        Object.freeze({ optionKey: "C", x1: 158, y1: 156, cx: 196, cy: 132, x2: 214, y2: 106 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-rondo-2",
+    mapKey: "rondo",
+    mapLabel: "론도",
+    phaseTag: "Phase 5 · 킬로그 역산 서드파티 타이밍",
+    title: "네오엑스 공장 지대 — 교전 직후 빈 벽면 돌파 vs 선진입",
+    situation: "북쪽 공장 마당에서 두 스쿼드가 교전 중이며 킬로그에 기절 2줄이 떴습니다. 우리 차량 2대는 남쪽 사각에 대기 중입니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "총소리가 끝나고 두 팀이 다 회복할 때까지 1분 넘게 기다린다" }),
+      Object.freeze({ key: "B", label: "기절이 뜬 직후 교전 소리에 맞춰 차 2대로 빈 외벽에 붙여 자리를 뺏는다" }),
+      Object.freeze({ key: "C", label: "교전 한가운데 마당 정중앙으로 차를 몰아 양팀 사이에 멈춘다" }),
+    ]),
+    correctIndex: 1,
+    analogyTitle: "유도 되치기 비유",
+    explain: "두 선수가 팽팽하게 버틸 때 한가운데로 뛰어들면 양쪽 힘을 다 받아요. 킬로그로 한쪽 중심이 무너진 바로 그 5초에 빈 외벽에 붙어야 가장 적은 힘으로 거점을 넘겨받을 수 있어요.",
+    takeaway: "서드파티는 기절 로그가 뜬 직후, 한가운데가 아니라 빈 외벽으로 붙는다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 110, r: 80 }),
+      nextCircle: Object.freeze({ cx: 186, cy: 96, r: 44 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M126 154 Q182 142 238 152", label: "남쪽 사각" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 164, y: 74, w: 38, h: 24, kind: "center", label: "네오엑스 공장" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 216, y: 88, r: 15, label: "빈 동쪽 외벽" }),
+      ]),
+      squad: Object.freeze({ x: 184, y: 152, label: "우리 차량 2대" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 162, y: 84, angle: 10, spread: 42, range: 48, label: "교전 팀 A" }),
+        Object.freeze({ x: 196, y: 76, angle: 170, spread: 42, range: 48, label: "교전 팀 B" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 184, y1: 152, cx: 166, cy: 162, x2: 150, y2: 162 }),
+        Object.freeze({ optionKey: "B", x1: 184, y1: 152, cx: 222, cy: 126, x2: 216, y2: 90 }),
+        Object.freeze({ optionKey: "C", x1: 184, y1: 152, cx: 182, cy: 120, x2: 180, y2: 88 }),
+      ]),
+    }),
+  }),
+  Object.freeze({
+    id: "tm-rondo-3",
+    mapKey: "rondo",
+    mapLabel: "론도",
+    phaseTag: "Phase 6 · 외곽 수로 턱 vs 중앙 정자 거점",
+    title: "론도 남쪽 평지 — 외곽 수로 턱 점령 vs 중앙 개방 정자",
+    situation: "다음 원 중앙에는 사방이 뚫린 작은 정자가 있고, 북서 외곽에는 머리와 하체를 함께 가릴 수 있는 수로 턱이 길게 뻗어 있습니다.",
+    options: Object.freeze([
+      Object.freeze({ key: "A", label: "중앙 정자 기둥 뒤에 4명이 모여 원 정가운데를 지킨다" }),
+      Object.freeze({ key: "B", label: "북서 수로 턱을 길게 차지해 사선을 넓히고 중앙 팀을 가둔다" }),
+      Object.freeze({ key: "C", label: "수로 밖 평지 나무 한 그루씩 나눠 서서 버틴다" }),
+    ]),
+    correctIndex: 1,
+    analogyTitle: "테니스 베이스라인 비유",
+    explain: "코트 한가운데 어정쩡하게 서 있으면 발밑으로 공이 쏟아져 대응이 안 돼요. 수로 턱처럼 하체를 숨기고 좌우로 움직일 수 있는 외곽 지형을 잡아야 후반 교전에서 숨 쉴 틈이 생겨요.",
+    takeaway: "사방이 뚫린 중앙 정자보다 좌우 이동이 가능한 외곽 수로 턱이 유리하다.",
+    board: Object.freeze({
+      outerCircle: Object.freeze({ cx: 180, cy: 110, r: 78 }),
+      nextCircle: Object.freeze({ cx: 176, cy: 106, r: 44 }),
+      ridges: Object.freeze([
+        Object.freeze({ d: "M124 78 Q154 60 198 66", label: "북서 수로 턱" }),
+      ]),
+      compounds: Object.freeze([
+        Object.freeze({ x: 170, y: 100, w: 20, h: 18, kind: "center", label: "개방 정자" }),
+      ]),
+      highGrounds: Object.freeze([
+        Object.freeze({ x: 150, y: 74, r: 16, label: "수로 턱 라인" }),
+      ]),
+      squad: Object.freeze({ x: 112, y: 116, label: "우리 스쿼드" }),
+      enemies: Object.freeze([
+        Object.freeze({ x: 226, y: 126, angle: -152, spread: 42, range: 62, label: "남동 스쿼드" }),
+        Object.freeze({ x: 194, y: 148, angle: -102, spread: 38, range: 54, label: "남쪽 팀" }),
+      ]),
+      routes: Object.freeze([
+        Object.freeze({ optionKey: "A", x1: 112, y1: 116, cx: 146, cy: 112, x2: 178, y2: 108 }),
+        Object.freeze({ optionKey: "B", x1: 112, y1: 116, cx: 126, cy: 90, x2: 150, y2: 74 }),
+        Object.freeze({ optionKey: "C", x1: 112, y1: 116, cx: 132, cy: 138, x2: 154, y2: 146 }),
+      ]),
+    }),
+  }),
+]);
+
+function filterTactical4MapScenarios(filterKey, wrongQueue) {
+  const key = String(filterKey || "all").toLowerCase();
+  if (key === "wrong") {
+    const set = {};
+    (Array.isArray(wrongQueue) ? wrongQueue : []).forEach(function (id) { set[String(id)] = true; });
+    return TACTICAL_4MAP_SCENARIOS.filter(function (s) { return Boolean(set[s.id]); });
+  }
+  if (TACTICAL_4MAP_CONFIG.maps.indexOf(key) >= 0) {
+    return TACTICAL_4MAP_SCENARIOS.filter(function (s) { return s.mapKey === key; });
+  }
+  return TACTICAL_4MAP_SCENARIOS.slice();
+}
+
+function gradeTactical4MapAnswer(input) {
+  const inp = input && typeof input === "object" ? input : {};
+  const sc = TACTICAL_4MAP_SCENARIOS.find(function (s) { return s.id === inp.scenarioId; }) || TACTICAL_4MAP_SCENARIOS[0];
+  const idx = Math.trunc(Number(inp.choiceIndex));
+  const validIdx = idx >= 0 && idx < sc.options.length ? idx : -1;
+  const rawElapsed = Number(inp.elapsedMs);
+  const elapsedMs = Number.isFinite(rawElapsed) && rawElapsed >= 0 ? Math.min(180000, Math.round(rawElapsed)) : 18000;
+  const timedOut = elapsedMs > TACTICAL_4MAP_CONFIG.limitMs;
+  const isCorrect = !timedOut && validIdx === sc.correctIndex;
+  const speedBonus = isCorrect ? Math.max(0, Math.min(20, Math.round(((TACTICAL_4MAP_CONFIG.limitMs - elapsedMs) / TACTICAL_4MAP_CONFIG.limitMs) * 20))) : 0;
+  const score = isCorrect ? Math.min(100, 80 + speedBonus) : (timedOut ? 0 : 30);
+  return {
+    ok: true,
+    scenarioId: sc.id,
+    mapKey: sc.mapKey,
+    mapLabel: sc.mapLabel,
+    isCorrect: isCorrect,
+    timedOut: timedOut,
+    selectedIndex: validIdx,
+    selectedKey: validIdx >= 0 ? sc.options[validIdx].key : "-",
+    correctIndex: sc.correctIndex,
+    correctKey: sc.options[sc.correctIndex].key,
+    correctLabel: sc.options[sc.correctIndex].label,
+    elapsedMs: elapsedMs,
+    elapsedSec: Math.round(elapsedMs / 100) / 10,
+    score: score,
+    analogyTitle: sc.analogyTitle,
+    explain: sc.explain,
+    takeaway: sc.takeaway,
+  };
+}
+
+function normalizeTactical4MapState(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const validIds = {};
+  TACTICAL_4MAP_SCENARIOS.forEach(function (s) { validIds[s.id] = true; });
+  const cleanIds = function (arr) {
+    const out = [];
+    const seen = {};
+    (Array.isArray(arr) ? arr : []).forEach(function (id) {
+      const k = String(id || "");
+      if (validIds[k] && !seen[k]) { seen[k] = true; out.push(k); }
+    });
+    return out;
+  };
+  const totalRuns = Math.max(0, Math.trunc(Number(r.totalRuns) || 0));
+  const correctRuns = Math.max(0, Math.min(totalRuns, Math.trunc(Number(r.correctRuns) || 0)));
+  const lastScore = Math.max(0, Math.min(100, Math.trunc(Number(r.lastScore) || 0)));
+  const bestScore = Math.max(0, Math.min(100, Math.trunc(Number(r.bestScore) || 0)));
+  return {
+    solvedIds: cleanIds(r.solvedIds),
+    correctIds: cleanIds(r.correctIds),
+    wrongQueue: cleanIds(r.wrongQueue),
+    totalRuns: totalRuns,
+    correctRuns: correctRuns,
+    lastScore: lastScore,
+    bestScore: bestScore,
+    accuracyPct: totalRuns > 0 ? Math.round((correctRuns / totalRuns) * 100) : 0,
+  };
+}
+
+function recordTactical4MapAttempt(prevState, result) {
+  const st = normalizeTactical4MapState(prevState);
+  if (!result || !result.scenarioId) return st;
+  const id = String(result.scenarioId);
+  const solved = st.solvedIds.indexOf(id) >= 0 ? st.solvedIds.slice() : st.solvedIds.concat([id]);
+  let correct = st.correctIds.slice();
+  let wrong = st.wrongQueue.slice();
+  if (result.isCorrect) {
+    if (correct.indexOf(id) < 0) correct.push(id);
+    wrong = wrong.filter(function (x) { return x !== id; });
+  } else {
+    if (wrong.indexOf(id) < 0) wrong.push(id);
+  }
+  const totalRuns = st.totalRuns + 1;
+  const correctRuns = st.correctRuns + (result.isCorrect ? 1 : 0);
+  const score = Math.max(0, Math.min(100, Math.trunc(Number(result.score) || 0)));
+  return {
+    solvedIds: solved,
+    correctIds: correct,
+    wrongQueue: wrong,
+    totalRuns: totalRuns,
+    correctRuns: correctRuns,
+    lastScore: score,
+    bestScore: Math.max(st.bestScore, score),
+    accuracyPct: Math.round((correctRuns / totalRuns) * 100),
+  };
+}
+
+function toggleTactical4MapBookmark(prevState, scenarioId) {
+  const st = normalizeTactical4MapState(prevState);
+  const valid = TACTICAL_4MAP_SCENARIOS.some(function (s) { return s.id === scenarioId; });
+  if (!valid) return { state: st, saved: false };
+  const exists = st.wrongQueue.indexOf(scenarioId) >= 0;
+  const nextQueue = exists
+    ? st.wrongQueue.filter(function (id) { return id !== scenarioId; })
+    : [scenarioId].concat(st.wrongQueue);
+  return {
+    state: Object.assign({}, st, { wrongQueue: nextQueue }),
+    saved: !exists,
+  };
+}
+
+// ── 15) Item #61 Phase 8: 스쿼드 챌린지 (URL 해시/코드 1클릭 공유 · 서버 DB 쓰기 0) ──
+const SQUAD_CHALLENGE_CONFIG = Object.freeze({
+  version: 1,
+  codePrefix: "MRI8-",
+  questionCount: 5,
+  maxInputLen: 512,
+  shareOrigin: "https://mriacademy.gg",
+  sharePath: "/pubg-app",
+});
+
+function utf8ToBase64Url(str) {
+  const text = String(str == null ? "" : str);
+  const bytes = [];
+  for (let i = 0; i < text.length; i++) {
+    let cp = text.charCodeAt(i);
+    if (cp >= 0xD800 && cp <= 0xDBFF && i + 1 < text.length) {
+      const lo = text.charCodeAt(++i);
+      cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
+    }
+    if (cp < 0x80) bytes.push(cp);
+    else if (cp < 0x800) bytes.push(0xC0 | (cp >> 6), 0x80 | (cp & 0x3F));
+    else if (cp < 0x10000) bytes.push(0xE0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+    else bytes.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3F), 0x80 | ((cp >> 6) & 0x3F), 0x80 | (cp & 0x3F));
+  }
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b0 = bytes[i];
+    const has1 = i + 1 < bytes.length;
+    const has2 = i + 2 < bytes.length;
+    const b1 = has1 ? bytes[i + 1] : 0;
+    const b2 = has2 ? bytes[i + 2] : 0;
+    const n = (b0 << 16) | (b1 << 8) | b2;
+    out += alphabet[(n >>> 18) & 63];
+    out += alphabet[(n >>> 12) & 63];
+    if (has1) out += alphabet[(n >>> 6) & 63];
+    if (has2) out += alphabet[n & 63];
+  }
+  return out;
+}
+
+function base64UrlToUtf8(b64) {
+  const s = String(b64 || "");
+  if (!/^[A-Za-z0-9_-]+$/.test(s) || s.length % 4 === 1) return null;
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  const bytes = [];
+  for (let i = 0; i < s.length; i += 4) {
+    const c0 = alphabet.indexOf(s[i]);
+    const c1 = alphabet.indexOf(s[i + 1]);
+    const has2 = i + 2 < s.length;
+    const has3 = i + 3 < s.length;
+    const c2 = has2 ? alphabet.indexOf(s[i + 2]) : 0;
+    const c3 = has3 ? alphabet.indexOf(s[i + 3]) : 0;
+    if (c0 < 0 || c1 < 0 || c2 < 0 || c3 < 0) return null;
+    const n = (c0 << 18) | (c1 << 12) | (c2 << 6) | c3;
+    bytes.push((n >>> 16) & 255);
+    if (has2) bytes.push((n >>> 8) & 255);
+    if (has3) bytes.push(n & 255);
+  }
+  let out = "";
+  let i = 0;
+  while (i < bytes.length) {
+    const b0 = bytes[i++];
+    if (b0 < 0x80) {
+      out += String.fromCharCode(b0);
+    } else if ((b0 & 0xE0) === 0xC0) {
+      if (i >= bytes.length) return null;
+      const b1 = bytes[i++];
+      if ((b1 & 0xC0) !== 0x80) return null;
+      out += String.fromCharCode(((b0 & 0x1F) << 6) | (b1 & 0x3F));
+    } else if ((b0 & 0xF0) === 0xE0) {
+      if (i + 1 >= bytes.length) return null;
+      const b1 = bytes[i++];
+      const b2 = bytes[i++];
+      if ((b1 & 0xC0) !== 0x80 || (b2 & 0xC0) !== 0x80) return null;
+      out += String.fromCharCode(((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F));
+    } else if ((b0 & 0xF8) === 0xF0) {
+      if (i + 2 >= bytes.length) return null;
+      const b1 = bytes[i++];
+      const b2 = bytes[i++];
+      const b3 = bytes[i++];
+      if ((b1 & 0xC0) !== 0x80 || (b2 & 0xC0) !== 0x80 || (b3 & 0xC0) !== 0x80) return null;
+      const cp = (((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F)) - 0x10000;
+      if (cp < 0 || cp > 0xFFFFF) return null;
+      out += String.fromCharCode(0xD800 | (cp >> 10), 0xDC00 | (cp & 0x3FF));
+    } else {
+      return null;
+    }
+  }
+  return out;
+}
+
+function sanitizeChallengeNickname(raw) {
+  const cleaned = String(raw == null ? "" : raw)
+    .replace(/[\u0000-\u001F\u007F-\u009F<>'"`\\]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const chars = Array.from(cleaned).slice(0, 16).join("");
+  return chars.length >= 1 ? chars : "스쿼드 도전자";
+}
+
+function challengeQuestionPool() {
+  const out = [];
+  TACTICAL_4MAP_SCENARIOS.forEach(function (sc) {
+    out.push({
+      id: sc.id,
+      kind: "tactical4map",
+      mapKey: sc.mapKey,
+      mapLabel: sc.mapLabel,
+      title: sc.title,
+      prompt: sc.situation,
+      choices: sc.options.map(function (o) { return o.key + ". " + o.label; }),
+      correctIndex: sc.correctIndex,
+      explain: sc.explain,
+      analogyTitle: sc.analogyTitle,
+      board: sc.board,
+    });
+  });
+  BRIEFING_QUESTIONS.forEach(function (q) {
+    out.push({
+      id: q.id,
+      kind: "briefing",
+      mapKey: q.mapKey,
+      mapLabel: q.mapTag,
+      title: q.mapTag,
+      prompt: q.prompt,
+      choices: q.choices.slice(0, 3).length >= 3 && q.correctIndex < 3 ? q.choices.slice(0, 3) : q.choices.slice(),
+      correctIndex: q.correctIndex,
+      explain: q.explain,
+      analogyTitle: "실전 브리핑 원칙",
+      board: null,
+    });
+  });
+  return out;
+}
+
+function challengeQuestionById(id) {
+  const list = challengeQuestionPool();
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].id === id) return list[i];
+  }
+  return null;
+}
+
+function pickSquadChallengeQuestions(seedInput) {
+  const seedStr = String(seedInput || kstDateKey()).replace(/[^A-Za-z0-9_-]/g, "").slice(0, 24) || "mri-p8";
+  let h = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) {
+    h ^= seedStr.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const nextInt = function (mod) {
+    h = (Math.imul(h, 1664525) + 1013904223) >>> 0;
+    return mod > 0 ? (h % mod) : 0;
+  };
+  const chosen = [];
+  // 4대 맵(에란겔·미라마·태이고·론도) 각 1문항 + 1분 실전 브리핑 1문항 = 5문항
+  TACTICAL_4MAP_CONFIG.maps.forEach(function (mapKey) {
+    const mapPool = TACTICAL_4MAP_SCENARIOS.filter(function (s) { return s.mapKey === mapKey; });
+    if (mapPool.length) chosen.push(mapPool[nextInt(mapPool.length)].id);
+  });
+  const bq = BRIEFING_QUESTIONS[nextInt(BRIEFING_QUESTIONS.length)];
+  if (bq) chosen.push(bq.id);
+  return chosen.map(challengeQuestionById).filter(Boolean);
+}
+
+function encodeSquadChallenge(input) {
+  const inp = input && typeof input === "object" ? input : {};
+  const nickname = sanitizeChallengeNickname(inp.nickname);
+  const score = Math.max(0, Math.min(SQUAD_CHALLENGE_CONFIG.questionCount, Math.trunc(Number(inp.score) || 0)));
+  const points = Math.max(0, Math.min(100, Math.trunc(Number(inp.points != null ? inp.points : Math.round((score / SQUAD_CHALLENGE_CONFIG.questionCount) * 100)) || 0)));
+  const elapsedSec = Math.max(1, Math.min(300, Math.trunc(Number(inp.elapsedSec) || 60)));
+  const rawIds = Array.isArray(inp.questionIds) ? inp.questionIds : pickSquadChallengeQuestions(inp.seed).map(function (q) { return q.id; });
+  const ids = [];
+  const seen = {};
+  for (let i = 0; i < rawIds.length && ids.length < SQUAD_CHALLENGE_CONFIG.questionCount; i++) {
+    const id = String(rawIds[i] || "");
+    if (!seen[id] && challengeQuestionById(id)) {
+      seen[id] = true;
+      ids.push(id);
+    }
+  }
+  if (ids.length < SQUAD_CHALLENGE_CONFIG.questionCount) {
+    const fill = pickSquadChallengeQuestions(inp.seed || "default");
+    for (let i = 0; i < fill.length && ids.length < SQUAD_CHALLENGE_CONFIG.questionCount; i++) {
+      if (!seen[fill[i].id]) {
+        seen[fill[i].id] = true;
+        ids.push(fill[i].id);
+      }
+    }
+  }
+  const payload = {
+    v: SQUAD_CHALLENGE_CONFIG.version,
+    n: nickname,
+    s: score,
+    p: points,
+    t: elapsedSec,
+    q: ids,
+  };
+  const token = utf8ToBase64Url(JSON.stringify(payload));
+  const code = SQUAD_CHALLENGE_CONFIG.codePrefix + token;
+  return {
+    ok: true,
+    code: code,
+    token: token,
+    hash: "#challenge=" + token,
+    shareUrl: SQUAD_CHALLENGE_CONFIG.shareOrigin + SQUAD_CHALLENGE_CONFIG.sharePath + "#challenge=" + token,
+    payload: {
+      version: payload.v,
+      nickname: payload.n,
+      score: payload.s,
+      points: payload.p,
+      elapsedSec: payload.t,
+      questionIds: payload.q,
+    },
+  };
+}
+
+function decodeSquadChallenge(rawInput) {
+  if (typeof rawInput !== "string") return { ok: false, error: "invalid_type" };
+  const trimmed = rawInput.trim();
+  if (!trimmed || trimmed.length > SQUAD_CHALLENGE_CONFIG.maxInputLen) {
+    return { ok: false, error: "invalid_length" };
+  }
+  let token = trimmed;
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return { ok: false, error: "invalid_url" };
+      const h = parsed.hash.replace(/^#/, "");
+      if (!h.startsWith("challenge=")) return { ok: false, error: "missing_challenge_hash" };
+      token = h.slice("challenge=".length);
+    } catch {
+      return { ok: false, error: "invalid_url" };
+    }
+  } else if (trimmed.startsWith("#challenge=")) {
+    token = trimmed.slice("#challenge=".length);
+  } else if (trimmed.startsWith("challenge=")) {
+    token = trimmed.slice("challenge=".length);
+  } else if (trimmed.startsWith(SQUAD_CHALLENGE_CONFIG.codePrefix)) {
+    token = trimmed.slice(SQUAD_CHALLENGE_CONFIG.codePrefix.length);
+  }
+  token = token.trim();
+  if (!token || !/^[A-Za-z0-9_-]{12,420}$/.test(token)) {
+    return { ok: false, error: "invalid_token_charset" };
+  }
+  const decodedStr = base64UrlToUtf8(token);
+  if (!decodedStr) return { ok: false, error: "invalid_base64url" };
+  let obj;
+  try {
+    obj = JSON.parse(decodedStr);
+  } catch {
+    return { ok: false, error: "invalid_json" };
+  }
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return { ok: false, error: "invalid_object" };
+  if (obj.v !== SQUAD_CHALLENGE_CONFIG.version) return { ok: false, error: "unsupported_version" };
+  if (!Array.isArray(obj.q) || obj.q.length !== SQUAD_CHALLENGE_CONFIG.questionCount) {
+    return { ok: false, error: "invalid_question_count" };
+  }
+  const seen = {};
+  const questions = [];
+  for (let i = 0; i < obj.q.length; i++) {
+    const id = String(obj.q[i] || "");
+    if (seen[id]) return { ok: false, error: "duplicate_question" };
+    const q = challengeQuestionById(id);
+    if (!q) return { ok: false, error: "unknown_question" };
+    seen[id] = true;
+    questions.push(q);
+  }
+  const score = Math.trunc(Number(obj.s));
+  const points = Math.trunc(Number(obj.p));
+  const elapsedSec = Math.trunc(Number(obj.t));
+  if (!Number.isFinite(score) || score < 0 || score > SQUAD_CHALLENGE_CONFIG.questionCount) {
+    return { ok: false, error: "invalid_score" };
+  }
+  if (!Number.isFinite(points) || points < 0 || points > 100) {
+    return { ok: false, error: "invalid_points" };
+  }
+  if (!Number.isFinite(elapsedSec) || elapsedSec < 1 || elapsedSec > 300) {
+    return { ok: false, error: "invalid_time" };
+  }
+  const nickname = sanitizeChallengeNickname(obj.n);
+  return {
+    ok: true,
+    code: SQUAD_CHALLENGE_CONFIG.codePrefix + token,
+    token: token,
+    challenger: {
+      version: obj.v,
+      nickname: nickname,
+      score: score,
+      points: points,
+      elapsedSec: elapsedSec,
+      questionIds: obj.q.slice(),
+    },
+    questions: questions,
+  };
+}
+
+function buildSquadChallengeShareUrl(input) {
+  const encoded = encodeSquadChallenge(input);
+  return encoded.shareUrl;
+}
+
+function compareSquadChallenge(challenger, myResult) {
+  const ch = challenger && typeof challenger === "object" ? challenger : { nickname: "도전자", score: 0, points: 0, elapsedSec: 60 };
+  const my = myResult && typeof myResult === "object" ? myResult : { score: 0, points: 0, elapsedSec: 60 };
+  const chScore = Math.max(0, Math.min(SQUAD_CHALLENGE_CONFIG.questionCount, Math.trunc(Number(ch.score) || 0)));
+  const myScore = Math.max(0, Math.min(SQUAD_CHALLENGE_CONFIG.questionCount, Math.trunc(Number(my.score) || 0)));
+  const chPts = Math.max(0, Math.min(100, Math.trunc(Number(ch.points) || 0)));
+  const myPts = Math.max(0, Math.min(100, Math.trunc(Number(my.points) || 0)));
+  const chSec = Math.max(1, Math.min(300, Math.trunc(Number(ch.elapsedSec) || 60)));
+  const mySec = Math.max(1, Math.min(300, Math.trunc(Number(my.elapsedSec) || 60)));
+  let outcome = "draw";
+  if (myScore > chScore) outcome = "win";
+  else if (myScore < chScore) outcome = "lose";
+  else if (myPts > chPts) outcome = "win";
+  else if (myPts < chPts) outcome = "lose";
+  else if (mySec < chSec) outcome = "win";
+  else if (mySec > chSec) outcome = "lose";
+  const name = sanitizeChallengeNickname(ch.nickname);
+  const headline = outcome === "win"
+    ? (name + "님 기록을 넘겼어요")
+    : outcome === "draw"
+      ? (name + "님과 동점이에요")
+      : (name + "님 기록에 조금 모자랐어요");
+  const summary = "나 " + myScore + "/5 (" + myPts + "점 · " + mySec + "초) vs " + name + " " + chScore + "/5 (" + chPts + "점 · " + chSec + "초)";
+  return {
+    outcome: outcome,
+    headline: headline,
+    summary: summary,
+    challengerNickname: name,
+    challengerScore: chScore,
+    myScore: myScore,
+    scoreDiff: myScore - chScore,
+    challengerPoints: chPts,
+    myPoints: myPts,
+    challengerTimeSec: chSec,
+    myTimeSec: mySec,
+  };
+}
+
+// ── 16) Item #61 Phase 8: 내 배그 세팅·감도 기록장 (localStorage + JSON 내보내기/불러오기) ──
+const SETTINGS_DIARY_SCHEMA = "mri-pubg-settings-diary-v1";
+const SETTINGS_DIARY_MAX_JSON_BYTES = 65536;
+const SETTINGS_DIARY_MAX_HISTORY = 40;
+
+const SETTINGS_DIARY_DEFAULTS = Object.freeze({
+  dpi: 800,
+  general: 35,
+  vertical: 1.2,
+  ads: 35,
+  x1: 35,
+  x2: 35,
+  x3: 35,
+  x4: 35,
+  x6: 35,
+  x8: 35,
+  mouse: "",
+  pad: "",
+  monitor: "",
+  resolutionFov: "1920x1080 · FOV 95",
+});
+
+const SETTINGS_DIARY_FIELD_LABELS = Object.freeze({
+  dpi: "마우스 DPI",
+  general: "일반 감도",
+  vertical: "수직 감도 배율",
+  ads: "ADS 조준 감도",
+  x1: "1배율 감도",
+  x2: "2배율 감도",
+  x3: "3배율 감도",
+  x4: "4배율 감도",
+  x6: "6배율 감도",
+  x8: "8배율 감도",
+  mouse: "마우스",
+  pad: "마우스 패드",
+  monitor: "모니터",
+  resolutionFov: "해상도 · FOV",
+});
+
+function formatKstDateTime(dateInput) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput || Date.now());
+  const ms = Number.isFinite(d.getTime()) ? d.getTime() : Date.now();
+  const kst = new Date(ms + 9 * 3600 * 1000);
+  const pad2 = function (n) { return String(n).padStart(2, "0"); };
+  return kst.getUTCFullYear() + "-" + pad2(kst.getUTCMonth() + 1) + "-" + pad2(kst.getUTCDate())
+    + " " + pad2(kst.getUTCHours()) + ":" + pad2(kst.getUTCMinutes()) + " KST";
+}
+
+function cleanDiaryText(raw, maxLen) {
+  return String(raw == null ? "" : raw)
+    .replace(/->/g, "→")
+    .replace(/[\u0000-\u001F\u007F-\u009F<>`]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen || 40);
+}
+
+function clampDiaryInt(raw, min, max, fallback) {
+  const n = Math.round(Number(raw));
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, n));
+}
+
+function clampDiaryVert(raw, fallback) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.round(Math.max(0.5, Math.min(2.0, n)) * 100) / 100;
+}
+
+function normalizeSettingsDiaryProfile(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  return {
+    dpi: clampDiaryInt(r.dpi, 100, 6400, SETTINGS_DIARY_DEFAULTS.dpi),
+    general: clampDiaryInt(r.general, 1, 100, SETTINGS_DIARY_DEFAULTS.general),
+    vertical: clampDiaryVert(r.vertical, SETTINGS_DIARY_DEFAULTS.vertical),
+    ads: clampDiaryInt(r.ads, 1, 100, SETTINGS_DIARY_DEFAULTS.ads),
+    x1: clampDiaryInt(r.x1, 1, 100, SETTINGS_DIARY_DEFAULTS.x1),
+    x2: clampDiaryInt(r.x2, 1, 100, SETTINGS_DIARY_DEFAULTS.x2),
+    x3: clampDiaryInt(r.x3, 1, 100, SETTINGS_DIARY_DEFAULTS.x3),
+    x4: clampDiaryInt(r.x4, 1, 100, SETTINGS_DIARY_DEFAULTS.x4),
+    x6: clampDiaryInt(r.x6, 1, 100, SETTINGS_DIARY_DEFAULTS.x6),
+    x8: clampDiaryInt(r.x8, 1, 100, SETTINGS_DIARY_DEFAULTS.x8),
+    mouse: cleanDiaryText(r.mouse, 40),
+    pad: cleanDiaryText(r.pad, 40),
+    monitor: cleanDiaryText(r.monitor, 40),
+    resolutionFov: cleanDiaryText(r.resolutionFov != null ? r.resolutionFov : SETTINGS_DIARY_DEFAULTS.resolutionFov, 40),
+  };
+}
+
+function computeSettingsDiff(prevProfile, nextProfile) {
+  const prev = normalizeSettingsDiaryProfile(prevProfile);
+  const next = normalizeSettingsDiaryProfile(nextProfile);
+  const diffs = [];
+  const keys = Object.keys(SETTINGS_DIARY_FIELD_LABELS);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (prev[k] !== next[k]) {
+      const label = SETTINGS_DIARY_FIELD_LABELS[k];
+      if (k === "vertical") {
+        diffs.push(label + " " + prev[k].toFixed(2) + " → " + next[k].toFixed(2));
+      } else if (typeof next[k] === "number") {
+        diffs.push(label + " " + prev[k] + " → " + next[k]);
+      } else {
+        const before = prev[k] || "미입력";
+        const after = next[k] || "미입력";
+        diffs.push(label + " " + before + " → " + after);
+      }
+    }
+  }
+  return diffs;
+}
+
+function normalizeSettingsDiaryHistory(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const out = [];
+  for (let i = 0; i < rawList.length && out.length < SETTINGS_DIARY_MAX_HISTORY; i++) {
+    const it = rawList[i];
+    if (!it || typeof it !== "object") continue;
+    const changes = Array.isArray(it.changes)
+      ? it.changes.slice(0, 14).map(function (c) { return cleanDiaryText(c, 80); }).filter(Boolean)
+      : [];
+    const note = cleanDiaryText(it.note, 80);
+    if (!changes.length && !note) continue;
+    out.push({
+      id: typeof it.id === "string" && /^[a-z0-9_-]{3,40}$/i.test(it.id) ? it.id : ("sd-" + (i + 1)),
+      atKst: cleanDiaryText(it.atKst, 28) || formatKstDateTime(),
+      changes: changes,
+      note: note,
+    });
+  }
+  return out;
+}
+
+function normalizeSettingsDiaryState(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  return {
+    schema: SETTINGS_DIARY_SCHEMA,
+    current: normalizeSettingsDiaryProfile(r.current),
+    history: normalizeSettingsDiaryHistory(r.history),
+  };
+}
+
+function saveSettingsDiarySnapshot(prevState, nextInput, note, nowDate) {
+  const prev = normalizeSettingsDiaryState(prevState);
+  const nextProfile = normalizeSettingsDiaryProfile(nextInput);
+  const cleanNote = cleanDiaryText(note, 80);
+  const diffs = prev.history.length === 0 && JSON.stringify(prev.current) === JSON.stringify(SETTINGS_DIARY_DEFAULTS)
+    ? computeSettingsDiff(prev.current, nextProfile)
+    : computeSettingsDiff(prev.current, nextProfile);
+  const effectiveChanges = diffs.length ? diffs : ["초기 세팅 저장 (DPI " + nextProfile.dpi + " · 일반 " + nextProfile.general + " · 수직 " + nextProfile.vertical.toFixed(2) + ")"];
+  const entry = {
+    id: "sd-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1000),
+    atKst: formatKstDateTime(nowDate),
+    changes: effectiveChanges,
+    note: cleanNote,
+  };
+  return {
+    state: {
+      schema: SETTINGS_DIARY_SCHEMA,
+      current: nextProfile,
+      history: [entry].concat(prev.history).slice(0, SETTINGS_DIARY_MAX_HISTORY),
+    },
+    entry: entry,
+    diffCount: diffs.length,
+  };
+}
+
+function exportSettingsDiaryJson(state, nowDate) {
+  const clean = normalizeSettingsDiaryState(state);
+  return JSON.stringify({
+    schema: SETTINGS_DIARY_SCHEMA,
+    exportedAtKst: formatKstDateTime(nowDate),
+    current: clean.current,
+    history: clean.history,
+  }, null, 2);
+}
+
+function importSettingsDiaryJson(rawText) {
+  if (typeof rawText !== "string") return { ok: false, error: "invalid_type" };
+  const text = rawText.trim();
+  if (!text || text.length > SETTINGS_DIARY_MAX_JSON_BYTES) {
+    return { ok: false, error: "invalid_size" };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, error: "malformed_json" };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, error: "invalid_root" };
+  }
+  if (parsed.schema !== SETTINGS_DIARY_SCHEMA) {
+    return { ok: false, error: "unsupported_schema" };
+  }
+  if (!parsed.current || typeof parsed.current !== "object" || Array.isArray(parsed.current)) {
+    return { ok: false, error: "missing_current_profile" };
+  }
+  const normalized = normalizeSettingsDiaryState(parsed);
+  return {
+    ok: true,
+    state: normalized,
+    historyCount: normalized.history.length,
+  };
+}
+
 const BANK = {
   BRIEFING_SCENES_3D: BRIEFING_SCENES_3D,
   BRIEFING_SCENE_VIDEOS: BRIEFING_SCENE_VIDEOS,
@@ -6649,6 +8145,30 @@ const BANK = {
   normalizeKkanbuMicMode: normalizeKkanbuMicMode,
   normalizeKkanbuPlayStyle: normalizeKkanbuPlayStyle,
   buildSquadInviteCard: buildSquadInviteCard,
+  TACTICAL_4MAP_CONFIG: TACTICAL_4MAP_CONFIG,
+  TACTICAL_4MAP_SCENARIOS: TACTICAL_4MAP_SCENARIOS,
+  filterTactical4MapScenarios: filterTactical4MapScenarios,
+  gradeTactical4MapAnswer: gradeTactical4MapAnswer,
+  normalizeTactical4MapState: normalizeTactical4MapState,
+  recordTactical4MapAttempt: recordTactical4MapAttempt,
+  toggleTactical4MapBookmark: toggleTactical4MapBookmark,
+  SQUAD_CHALLENGE_CONFIG: SQUAD_CHALLENGE_CONFIG,
+  pickSquadChallengeQuestions: pickSquadChallengeQuestions,
+  challengeQuestionById: challengeQuestionById,
+  encodeSquadChallenge: encodeSquadChallenge,
+  decodeSquadChallenge: decodeSquadChallenge,
+  buildSquadChallengeShareUrl: buildSquadChallengeShareUrl,
+  compareSquadChallenge: compareSquadChallenge,
+  SETTINGS_DIARY_SCHEMA: SETTINGS_DIARY_SCHEMA,
+  SETTINGS_DIARY_DEFAULTS: SETTINGS_DIARY_DEFAULTS,
+  SETTINGS_DIARY_FIELD_LABELS: SETTINGS_DIARY_FIELD_LABELS,
+  formatKstDateTime: formatKstDateTime,
+  normalizeSettingsDiaryProfile: normalizeSettingsDiaryProfile,
+  computeSettingsDiff: computeSettingsDiff,
+  normalizeSettingsDiaryState: normalizeSettingsDiaryState,
+  saveSettingsDiarySnapshot: saveSettingsDiarySnapshot,
+  exportSettingsDiaryJson: exportSettingsDiaryJson,
+  importSettingsDiaryJson: importSettingsDiaryJson,
 };
 
 if (typeof module === "object" && module.exports) module.exports = BANK;
@@ -7667,6 +9187,302 @@ function officialCareerSummary(state) {
     + "명 · 배치 중 " + state.placementCount + "명) · 킬·딜 기준 1~9 상대 티어";
 }
 
+// ── 7) Item #61 Phase 8: 4대 경쟁전 맵 1분 전술 보드 기하학 SVG + 주간 성장 PNG 공유 카드 ──
+const TBOARD_W = 360;
+const TBOARD_H = 220;
+const TBOARD_MAP_PALETTES = Object.freeze({
+  erangel: Object.freeze({ label: "에란겔", bg: "#F4F7F2", tint: "#E4EFE0", contour: "#94A3B8" }),
+  miramar: Object.freeze({ label: "미라마", bg: "#FAF6EE", tint: "#F1E6D2", contour: "#B45309" }),
+  taego: Object.freeze({ label: "태이고", bg: "#F4F7F5", tint: "#E2EDE8", contour: "#64748B" }),
+  rondo: Object.freeze({ label: "론도", bg: "#F4F6FA", tint: "#E5EAF5", contour: "#475569" }),
+});
+
+function renderTacticalBoardSvg(scenario, opts) {
+  const sc = scenario && typeof scenario === "object" ? scenario : null;
+  const b = sc && sc.board && typeof sc.board === "object" ? sc.board : null;
+  const o = opts && typeof opts === "object" ? opts : {};
+  const mapKey = sc && TBOARD_MAP_PALETTES[sc.mapKey] ? sc.mapKey : "erangel";
+  const pal = TBOARD_MAP_PALETTES[mapKey];
+  const uid = "tb-" + String((sc && sc.id) || "map").replace(/[^A-Za-z0-9_-]/g, "");
+  const parts = [];
+  const aria = pal.label + " 전술 포지션 보드" + (sc && sc.title ? " · " + sc.title : "");
+
+  parts.push("<svg class=\"tb-svg\" viewBox=\"0 0 " + TBOARD_W + " " + TBOARD_H + "\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"" + escapeXml(aria) + "\" data-map=\"" + mapKey + "\">");
+  parts.push("<defs>"
+    + "<marker id=\"" + uid + "-arr-ind\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M0 1 L9 5 L0 9 Z\" fill=\"#4F46E5\"/></marker>"
+    + "<marker id=\"" + uid + "-arr-ok\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M0 1 L9 5 L0 9 Z\" fill=\"#0F766E\"/></marker>"
+    + "<marker id=\"" + uid + "-arr-mute\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"5.5\" markerHeight=\"5.5\" orient=\"auto\"><path d=\"M0 1 L9 5 L0 9 Z\" fill=\"#64748B\"/></marker>"
+    + "</defs>");
+
+  // 1) 깔끔한 오프화이트 지형 배경 + 미세 격자
+  parts.push("<rect x=\"0\" y=\"0\" width=\"" + TBOARD_W + "\" height=\"" + TBOARD_H + "\" rx=\"12\" fill=\"" + pal.bg + "\"/>");
+  parts.push("<rect x=\"8\" y=\"8\" width=\"" + (TBOARD_W - 16) + "\" height=\"" + (TBOARD_H - 16) + "\" rx=\"9\" fill=\"" + pal.tint + "\" fill-opacity=\"0.42\" stroke=\"#CBD5E1\" stroke-width=\"1\"/>");
+  const gridPaths = [];
+  for (let gx = 60; gx < TBOARD_W; gx += 60) gridPaths.push("M" + gx + " 8V" + (TBOARD_H - 8));
+  for (let gy = 55; gy < TBOARD_H; gy += 55) gridPaths.push("M8 " + gy + "H" + (TBOARD_W - 8));
+  parts.push("<path class=\"tb-grid\" d=\"" + gridPaths.join(" ") + "\" stroke=\"#334155\" stroke-opacity=\"0.10\" stroke-width=\"1\"/>");
+
+  if (b) {
+    // 2) 능선 · 등고선 라인
+    (Array.isArray(b.ridges) ? b.ridges : []).forEach(function (rg) {
+      parts.push("<path class=\"tb-ridge\" d=\"" + escapeXml(rg.d) + "\" fill=\"none\" stroke=\"" + pal.contour + "\" stroke-width=\"2.2\" stroke-dasharray=\"5 3\" stroke-opacity=\"0.72\" stroke-linecap=\"round\"/>");
+    });
+
+    // 3) 현재 서클 & 다음 안전구역 서클
+    if (b.outerCircle) {
+      parts.push("<circle class=\"tb-zone-cur\" cx=\"" + b.outerCircle.cx + "\" cy=\"" + b.outerCircle.cy + "\" r=\"" + b.outerCircle.r + "\" fill=\"none\" stroke=\"#4F46E5\" stroke-width=\"1.8\" stroke-opacity=\"0.48\"/>");
+    }
+    if (b.nextCircle) {
+      parts.push("<circle class=\"tb-zone-next\" cx=\"" + b.nextCircle.cx + "\" cy=\"" + b.nextCircle.cy + "\" r=\"" + b.nextCircle.r + "\" fill=\"#FFFFFF\" fill-opacity=\"0.42\" stroke=\"#4F46E5\" stroke-width=\"2.2\" stroke-dasharray=\"6 4\"/>");
+    }
+
+    // 4) 적 위협 시야각 콘
+    (Array.isArray(b.enemies) ? b.enemies : []).forEach(function (en) {
+      const ang = Number(en.angle) || 0;
+      const sp = Math.max(20, Math.min(80, Number(en.spread) || 40));
+      const len = Math.max(30, Math.min(90, Number(en.range) || 58));
+      const a1 = (ang - sp / 2) * Math.PI / 180;
+      const a2 = (ang + sp / 2) * Math.PI / 180;
+      const x1 = round1(en.x + Math.cos(a1) * len);
+      const y1 = round1(en.y + Math.sin(a1) * len);
+      const x2 = round1(en.x + Math.cos(a2) * len);
+      const y2 = round1(en.y + Math.sin(a2) * len);
+      parts.push("<path class=\"tb-threat-cone\" d=\"M" + en.x + " " + en.y + " L" + x1 + " " + y1 + " A" + len + " " + len + " 0 0 1 " + x2 + " " + y2 + " Z\" fill=\"#DC2626\" fill-opacity=\"0.14\" stroke=\"#DC2626\" stroke-opacity=\"0.38\" stroke-width=\"1.2\" stroke-dasharray=\"3 3\"/>");
+    });
+
+    // 5) 중앙 거점 / 건물 마커
+    (Array.isArray(b.compounds) ? b.compounds : []).forEach(function (cp) {
+      const isCenter = cp.kind === "center";
+      const fill = isCenter ? "#FFFBEB" : "#F8FAFC";
+      const stroke = isCenter ? "#D97706" : "#475569";
+      parts.push("<g class=\"tb-compound\">"
+        + "<rect x=\"" + cp.x + "\" y=\"" + cp.y + "\" width=\"" + cp.w + "\" height=\"" + cp.h + "\" rx=\"3\" fill=\"" + fill + "\" stroke=\"" + stroke + "\" stroke-width=\"1.8\"/>"
+        + "<text x=\"" + round1(cp.x + cp.w / 2) + "\" y=\"" + (cp.y - 4) + "\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"800\" fill=\"" + stroke + "\" paint-order=\"stroke\" stroke=\"#FFFFFF\" stroke-width=\"3\">" + escapeXml(cp.label) + "</text>"
+        + "</g>");
+    });
+
+    // 6) 외곽 고지대 · 능선 마커 (삼각형)
+    (Array.isArray(b.highGrounds) ? b.highGrounds : []).forEach(function (hg) {
+      const r = Math.max(8, Math.min(20, Number(hg.r) || 14));
+      parts.push("<g class=\"tb-highground\">"
+        + "<circle cx=\"" + hg.x + "\" cy=\"" + hg.y + "\" r=\"" + r + "\" fill=\"#4F46E5\" fill-opacity=\"0.10\" stroke=\"#4F46E5\" stroke-width=\"1.3\" stroke-dasharray=\"3 2\"/>"
+        + "<polygon points=\"" + hg.x + "," + (hg.y - 6) + " " + (hg.x - 6) + "," + (hg.y + 5) + " " + (hg.x + 6) + "," + (hg.y + 5) + "\" fill=\"#4F46E5\"/>"
+        + "<text x=\"" + hg.x + "\" y=\"" + (hg.y + r + 9) + "\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"800\" fill=\"#312E81\" paint-order=\"stroke\" stroke=\"#FFFFFF\" stroke-width=\"3\">" + escapeXml(hg.label) + "</text>"
+        + "</g>");
+    });
+
+    // 7) 전술 선택지 경로 A / B / C
+    const routes = Array.isArray(b.routes) ? b.routes : [];
+    routes.forEach(function (rt) {
+      const isRevealedCorrect = o.revealCorrectKey && rt.optionKey === o.revealCorrectKey;
+      const isSelected = o.selectedKey && rt.optionKey === o.selectedKey;
+      const stroke = isRevealedCorrect ? "#0F766E" : isSelected ? "#4F46E5" : "#64748B";
+      const width = isRevealedCorrect || isSelected ? 2.4 : 1.5;
+      const opacity = isRevealedCorrect || isSelected ? "0.95" : "0.62";
+      const markerId = isRevealedCorrect ? uid + "-arr-ok" : isSelected ? uid + "-arr-ind" : uid + "-arr-mute";
+      parts.push("<path class=\"tb-route\" data-option=\"" + escapeXml(rt.optionKey) + "\" d=\"M" + rt.x1 + " " + rt.y1 + " Q" + rt.cx + " " + rt.cy + " " + rt.x2 + " " + rt.y2 + "\" fill=\"none\" stroke=\"" + stroke + "\" stroke-width=\"" + width + "\" stroke-opacity=\"" + opacity + "\" stroke-dasharray=\"5 3\" marker-end=\"url(#" + markerId + ")\"/>");
+      parts.push("<g class=\"tb-opt-badge\">"
+        + "<circle cx=\"" + rt.x2 + "\" cy=\"" + rt.y2 + "\" r=\"8.5\" fill=\"" + stroke + "\" stroke=\"#FFFFFF\" stroke-width=\"1.6\"/>"
+        + "<text x=\"" + rt.x2 + "\" y=\"" + (rt.y2 + 3) + "\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"800\" fill=\"#FFFFFF\">" + escapeXml(rt.optionKey) + "</text>"
+        + "</g>");
+    });
+
+    // 8) 적 마커
+    (Array.isArray(b.enemies) ? b.enemies : []).forEach(function (en) {
+      parts.push("<g class=\"tb-enemy\">"
+        + "<circle cx=\"" + en.x + "\" cy=\"" + en.y + "\" r=\"5.5\" fill=\"#DC2626\" stroke=\"#FFFFFF\" stroke-width=\"1.8\"/>"
+        + "<text x=\"" + en.x + "\" y=\"" + (en.y - 8) + "\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"800\" fill=\"#991B1B\" paint-order=\"stroke\" stroke=\"#FFFFFF\" stroke-width=\"3\">" + escapeXml(en.label) + "</text>"
+        + "</g>");
+    });
+
+    // 9) 우리 스쿼드 마커
+    if (b.squad) {
+      parts.push("<g class=\"tb-squad\">"
+        + "<circle cx=\"" + b.squad.x + "\" cy=\"" + b.squad.y + "\" r=\"7\" fill=\"#4F46E5\" stroke=\"#FFFFFF\" stroke-width=\"2.2\"/>"
+        + "<text x=\"" + b.squad.x + "\" y=\"" + (b.squad.y - 10) + "\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"800\" fill=\"#312E81\" paint-order=\"stroke\" stroke=\"#FFFFFF\" stroke-width=\"3\">" + escapeXml(b.squad.label) + "</text>"
+        + "</g>");
+    }
+  }
+
+  // 10) 상단 맵 배지 & 하단 범례
+  parts.push("<g class=\"tb-map-pill\">"
+    + "<rect x=\"14\" y=\"14\" width=\"82\" height=\"20\" rx=\"10\" fill=\"#FFFFFF\" stroke=\"#CBD5E1\" stroke-width=\"1\"/>"
+    + "<text x=\"55\" y=\"27.5\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"800\" fill=\"#1E293B\">" + escapeXml(pal.label + " 전술") + "</text>"
+    + "</g>");
+  parts.push("<g class=\"tb-legend\">"
+    + "<rect x=\"14\" y=\"" + (TBOARD_H - 30) + "\" width=\"244\" height=\"18\" rx=\"9\" fill=\"#FFFFFF\" fill-opacity=\"0.92\" stroke=\"#E2E8F0\" stroke-width=\"1\"/>"
+    + "<circle cx=\"26\" cy=\"" + (TBOARD_H - 21) + "\" r=\"3.5\" fill=\"#4F46E5\"/>"
+    + "<text x=\"33\" y=\"" + (TBOARD_H - 18) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#334155\">아군</text>"
+    + "<circle cx=\"60\" cy=\"" + (TBOARD_H - 21) + "\" r=\"3.5\" fill=\"#DC2626\"/>"
+    + "<text x=\"67\" y=\"" + (TBOARD_H - 18) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#334155\">적 위협각</text>"
+    + "<polygon points=\"116," + (TBOARD_H - 25) + " 112," + (TBOARD_H - 18) + " 120," + (TBOARD_H - 18) + "\" fill=\"#4F46E5\"/>"
+    + "<text x=\"124\" y=\"" + (TBOARD_H - 18) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#334155\">외곽 고지</text>"
+    + "<rect x=\"170\" y=\"" + (TBOARD_H - 24.5) + "\" width=\"7\" height=\"7\" rx=\"1.5\" fill=\"#FFFBEB\" stroke=\"#D97706\" stroke-width=\"1.2\"/>"
+    + "<text x=\"181\" y=\"" + (TBOARD_H - 18) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#334155\">중앙 거점</text>"
+    + "</g>");
+
+  parts.push("</svg>");
+  return parts.join("");
+}
+
+// ── 주간 성장 PNG 공유 카드 명세 (Toss / Apple 클린 화이트 · 1080×1350 · 이모지/유튜브 링크 0건) ──
+const WEEKLY_CARD_COLORS = Object.freeze({
+  page: "#F7F8FA",
+  card: "#FFFFFF",
+  header: "#4F46E5",
+  accent: "#4F46E5",
+  accentSoft: "#EEF2FF",
+  line: "#E5E8EB",
+  ink: "#191F28",
+  sub: "#4E5968",
+  mute: "#6B7684",
+  track: "#EEF2F6",
+  ok: "#0F766E",
+  okSoft: "#ECFDF5",
+});
+
+function weeklyRatingForScore(score) {
+  const n = Math.max(0, Math.min(100, Math.round(Number(score) || 0)));
+  if (n >= 90) return { letter: "S", label: "서바이버 운영 감각" };
+  if (n >= 75) return { letter: "A", label: "스쿼드 중심 오더" };
+  if (n >= 60) return { letter: "B", label: "안정적 상승 궤도" };
+  if (n >= 40) return { letter: "C", label: "기초 루틴 정착 중" };
+  return { letter: "D", label: "첫 주간 기록 시작" };
+}
+
+function cleanCardLine(raw, max) {
+  return String(raw == null ? "" : raw)
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
+    .replace(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\S*/gi, "")
+    .replace(/[<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max || 48);
+}
+
+function buildWeeklyGrowthCardSpec(data) {
+  const d = data && typeof data === "object" ? data : {};
+  const W = 1080;
+  const H = 1350;
+  const pad = 64;
+  const cardX = pad;
+  const cardY = pad;
+  const cardW = W - pad * 2;
+  const cardH = H - pad * 2;
+  const inner = cardX + 56;
+  const innerW = cardW - 112;
+  const ops = [];
+
+  const tierLevel = clampLevel(d.tierLevel);
+  const tierLabel = cleanCardLine(d.tierLabel || "개념 측정 전", 16) || "개념 측정 전";
+  const conceptScore = Math.max(0, Math.min(100, Math.round(Number(d.conceptScore) || 0)));
+  const tacticalPct = Math.max(0, Math.min(100, Math.round(Number(d.tacticalPct) || 0)));
+  const tacticalSolved = Math.max(0, Math.min(12, Math.trunc(Number(d.tacticalSolved) || 0)));
+  const briefingPct = Math.max(0, Math.min(100, Math.round(Number(d.briefingPct) || 0)));
+  const briefingGradeLetter = cleanCardLine(d.briefingGrade || "-", 4) || "-";
+  const weeklyScore = Math.round((conceptScore * 0.4) + (tacticalPct * 0.35) + (briefingPct * 0.25));
+  const rating = weeklyRatingForScore(weeklyScore);
+  const weekLabel = cleanCardLine(d.weekLabel || "이번 주 성장 기록", 24);
+  const nickname = cleanCardLine(d.nickname || "MRI 스쿼드 플레이어", 18) || "MRI 스쿼드 플레이어";
+  const weaknessLabel = cleanCardLine(d.weaknessLabel || "최근 10판 진단 전 · 기본 3분 루틴", 34);
+  const routineSummary = cleanCardLine(d.routineSummary || "5~15초 브리핑 -> 4맵 전술 보드 -> 콜아웃 복습", 46);
+
+  // 배경 & 본 카드
+  ops.push({ type: "rect", x: 0, y: 0, w: W, h: H, r: 0, fill: WEEKLY_CARD_COLORS.page });
+  ops.push({ type: "rect", x: cardX, y: cardY, w: cardW, h: cardH, r: 44, fill: WEEKLY_CARD_COLORS.card, stroke: WEEKLY_CARD_COLORS.line, lineWidth: 2 });
+
+  // 상단 인디고 헤더 배너
+  ops.push({ type: "rect", x: cardX, y: cardY, w: cardW, h: 196, r: 44, fill: WEEKLY_CARD_COLORS.header });
+  ops.push({ type: "rect", x: cardX, y: cardY + 148, w: cardW, h: 48, r: 0, fill: WEEKLY_CARD_COLORS.header });
+  ops.push({ type: "text", x: inner, y: cardY + 76, text: "MRI PUBG COACH · 주간 성장 리포트", size: 28, weight: 700, color: "#E0E7FF", align: "left" });
+  ops.push({ type: "text", x: inner, y: cardY + 146, text: nickname, size: 52, weight: 800, color: "#FFFFFF", align: "left", maxWidth: innerW - 260 });
+  ops.push({ type: "pill", x: cardX + cardW - 56 - 246, y: cardY + 94, w: 246, h: 52, fill: "#3730A3", text: weekLabel, size: 22, weight: 700, color: "#FFFFFF" });
+
+  // 섹션 1: 개념티어 & 주간 레이팅
+  let y = cardY + 266;
+  ops.push({ type: "text", x: inner, y: y, text: "개념티어 · 주간 레이팅", size: 26, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "left" });
+  y += 74;
+  ops.push({ type: "text", x: inner, y: y, text: tierLabel, size: 64, weight: 800, color: WEEKLY_CARD_COLORS.ink, align: "left", maxWidth: innerW - 220 });
+  ops.push({ type: "text", x: inner + innerW, y: y - 4, text: rating.letter + " · " + weeklyScore + "점", size: 50, weight: 900, color: WEEKLY_CARD_COLORS.accent, align: "right" });
+  y += 38;
+  ops.push({ type: "text", x: inner, y: y, text: "개념 진단 " + conceptScore + "점 · " + rating.label, size: 25, weight: 600, color: WEEKLY_CARD_COLORS.sub, align: "left" });
+
+  // 7단계 티어 바
+  y += 34;
+  const gap = 10;
+  const stepW = (innerW - gap * 6) / 7;
+  for (let i = 0; i < 7; i++) {
+    const on = tierLevel > 0 && i + 1 <= tierLevel;
+    const cur = tierLevel === i + 1;
+    ops.push({ type: "rect", x: round1(inner + i * (stepW + gap)), y: y, w: round1(stepW), h: 16, r: 8, fill: cur ? WEEKLY_CARD_COLORS.accent : on ? "#A5B4FC" : WEEKLY_CARD_COLORS.track });
+  }
+
+  // 섹션 2: 최근 전적 약점 진단 & 3분 맞춤 루틴
+  y += 54;
+  ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 214, r: 28, fill: WEEKLY_CARD_COLORS.page, stroke: WEEKLY_CARD_COLORS.line, lineWidth: 2 });
+  ops.push({ type: "text", x: inner + 34, y: y + 54, text: "최근 전적 약점 진단 · 3분 맞춤 루틴", size: 24, weight: 700, color: WEEKLY_CARD_COLORS.accent, align: "left" });
+  ops.push({ type: "text", x: inner + 34, y: y + 112, text: weaknessLabel, size: 36, weight: 800, color: WEEKLY_CARD_COLORS.ink, align: "left", maxWidth: innerW - 68 });
+  ops.push({ type: "text", x: inner + 34, y: y + 166, text: routineSummary, size: 24, weight: 600, color: WEEKLY_CARD_COLORS.sub, align: "left", maxWidth: innerW - 68 });
+
+  // 섹션 3: 4맵 전술 보드 & 실전 브리핑 2열 카드
+  y += 248;
+  const boxGap = 24;
+  const boxW = (innerW - boxGap) / 2;
+  const box2X = inner + boxW + boxGap;
+
+  // 좌측: 4맵 1분 전술 보드
+  ops.push({ type: "rect", x: inner, y: y, w: boxW, h: 266, r: 28, fill: WEEKLY_CARD_COLORS.card, stroke: WEEKLY_CARD_COLORS.line, lineWidth: 2 });
+  ops.push({ type: "text", x: inner + 30, y: y + 54, text: "4맵 1분 전술 보드", size: 25, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "left" });
+  ops.push({ type: "text", x: inner + 30, y: y + 132, text: tacticalPct + "%", size: 68, weight: 900, color: WEEKLY_CARD_COLORS.accent, align: "left" });
+  ops.push({ type: "text", x: inner + 30, y: y + 178, text: "완료 " + tacticalSolved + " / 12 상황", size: 24, weight: 700, color: WEEKLY_CARD_COLORS.sub, align: "left" });
+  ops.push({ type: "rect", x: inner + 30, y: y + 210, w: boxW - 60, h: 16, r: 8, fill: WEEKLY_CARD_COLORS.track });
+  if (tacticalPct > 0) {
+    ops.push({ type: "rect", x: inner + 30, y: y + 210, w: round1(Math.max(16, (boxW - 60) * tacticalPct / 100)), h: 16, r: 8, fill: WEEKLY_CARD_COLORS.accent });
+  }
+
+  // 우측: 1분 실전 브리핑
+  ops.push({ type: "rect", x: box2X, y: y, w: boxW, h: 266, r: 28, fill: WEEKLY_CARD_COLORS.card, stroke: WEEKLY_CARD_COLORS.line, lineWidth: 2 });
+  ops.push({ type: "text", x: box2X + 30, y: y + 54, text: "1분 실전 브리핑", size: 25, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "left" });
+  ops.push({ type: "text", x: box2X + 30, y: y + 132, text: briefingGradeLetter + " · " + briefingPct + "%", size: 58, weight: 900, color: WEEKLY_CARD_COLORS.ink, align: "left", maxWidth: boxW - 60 });
+  ops.push({ type: "text", x: box2X + 30, y: y + 178, text: "4맵 포지션 · 콜아웃 훈련", size: 24, weight: 700, color: WEEKLY_CARD_COLORS.sub, align: "left" });
+  ops.push({ type: "rect", x: box2X + 30, y: y + 210, w: boxW - 60, h: 16, r: 8, fill: WEEKLY_CARD_COLORS.track });
+  if (briefingPct > 0) {
+    ops.push({ type: "rect", x: box2X + 30, y: y + 210, w: round1(Math.max(16, (boxW - 60) * briefingPct / 100)), h: 16, r: 8, fill: WEEKLY_CARD_COLORS.ok });
+  }
+
+  // 하단 구분선 & 워터마크 (유튜브 링크 0건 · 이모지 0건)
+  const footLineY = cardY + cardH - 122;
+  ops.push({ type: "rect", x: inner, y: footLineY, w: innerW, h: 2, r: 0, fill: WEEKLY_CARD_COLORS.line });
+  ops.push({ type: "text", x: inner, y: footLineY + 62, text: SHARE_WATERMARK, size: 30, weight: 800, color: WEEKLY_CARD_COLORS.ink, align: "left", watermark: true });
+  ops.push({ type: "text", x: inner + innerW, y: footLineY + 62, text: "스쿼드 챌린지 · 주간 성장 카드", size: 24, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "right" });
+
+  return {
+    format: "weekly",
+    width: W,
+    height: H,
+    fileName: "mri-pubg-weekly-card.png",
+    rating: rating,
+    weeklyScore: weeklyScore,
+    ops: ops,
+  };
+}
+
+function weeklyGrowthCardText(data) {
+  const spec = buildWeeklyGrowthCardSpec(data);
+  const d = data && typeof data === "object" ? data : {};
+  const tierLabel = cleanCardLine(d.tierLabel || "개념 측정 전", 16) || "개념 측정 전";
+  const weaknessLabel = cleanCardLine(d.weaknessLabel || "최근 10판 진단 전", 34);
+  const tacticalPct = Math.max(0, Math.min(100, Math.round(Number(d.tacticalPct) || 0)));
+  const briefingPct = Math.max(0, Math.min(100, Math.round(Number(d.briefingPct) || 0)));
+  return [
+    "[MRI 배그코치 주간 성장 리포트]",
+    "개념티어: " + tierLabel + " · 주간 레이팅 " + spec.rating.letter + " (" + spec.weeklyScore + "점)",
+    "약점 루틴: " + weaknessLabel,
+    "4맵 전술 보드 " + tacticalPct + "% · 실전 브리핑 " + briefingPct + "%",
+    "https://" + SHARE_WATERMARK + "#weekly-card",
+  ].join("\n");
+}
+
 const VISUALS = {
   escapeXml: escapeXml,
   seededRandom: seededRandom,
@@ -7697,6 +9513,12 @@ const VISUALS = {
   GMI_OFFICIAL_TIER_META: GMI_OFFICIAL_TIER_META,
   normalizeOfficialCareer: normalizeOfficialCareer,
   officialCareerSummary: officialCareerSummary,
+  TBOARD_MAP_PALETTES: TBOARD_MAP_PALETTES,
+  renderTacticalBoardSvg: renderTacticalBoardSvg,
+  WEEKLY_CARD_COLORS: WEEKLY_CARD_COLORS,
+  weeklyRatingForScore: weeklyRatingForScore,
+  buildWeeklyGrowthCardSpec: buildWeeklyGrowthCardSpec,
+  weeklyGrowthCardText: weeklyGrowthCardText,
 };
 
 if (typeof module === "object" && module.exports) module.exports = VISUALS;
@@ -9046,6 +10868,10 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     voice: "mri_pubg_app_voice_v1",
     tactical60: "mri_pubg_app_tactical60_v1",
     glossaryDeck: "mri_pubg_app_glossary_deck_v1",
+    tactical4map: "mri_pubg_app_tactical4map_v1",
+    squadChallenge: "mri_pubg_app_squad_challenge_v1",
+    settingsDiary: "mri_pubg_app_settings_diary_v1",
+    statsDiagLast: "mri_pubg_app_stats_diag_last_v1",
   };
 
   function loadJson(key, fallback) {
@@ -14226,6 +16052,11 @@ else root.MRI_PUBG_GROWTH = GROWTH;
       document.getElementById("stats-coaching-desc").textContent = bridge.desc;
       document.getElementById("stats-coaching-cta").textContent = `${bridge.cta} ›`;
     }
+    saveJson(STORAGE_KEYS.statsDiagLast, {
+      weaknessLabel: `${diag.weakness.label} · ${diag.weakness.badge}`,
+      routineSummary: diag.routine && diag.routine.title ? diag.routine.title : "오늘의 3분 맞춤 루틴",
+    });
+    if (typeof renderWeeklyGrowthCard === "function") renderWeeklyGrowthCard();
   }
 
   async function runStatsDiagnosis(useDemoOnly) {
@@ -14522,6 +16353,693 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     copyPlainText(text, "내 단어장 전체 텍스트를 복사했어요");
   });
 
+  // ── Item #61 Phase 8-1: 4맵 1분 전술 포지션 훈련 보드 (12개 실전 상황 · 오답 복습) ──
+  function mountTrustedSvg(container, svgMarkup) {
+    if (!container) return;
+    try {
+      const doc = new DOMParser().parseFromString(String(svgMarkup || ""), "image/svg+xml");
+      const svgEl = doc && doc.documentElement;
+      if (svgEl && svgEl.nodeName.toLowerCase() === "svg") {
+        container.replaceChildren(document.importNode(svgEl, true));
+        return;
+      }
+    } catch {}
+    container.replaceChildren();
+  }
+
+  let t4mState = BANK.normalizeTactical4MapState(loadJson(STORAGE_KEYS.tactical4map, null));
+  let t4mFilter = "all";
+  let t4mIdx = 0;
+  let t4mTimerId = null;
+  let t4mStartTs = 0;
+  let t4mSelectedKey = "";
+  let t4mAnswered = false;
+
+  function currentT4mList() {
+    const list = BANK.filterTactical4MapScenarios(t4mFilter, t4mState.wrongQueue);
+    return list.length ? list : BANK.TACTICAL_4MAP_SCENARIOS.slice();
+  }
+
+  function currentT4mScenario() {
+    const list = currentT4mList();
+    t4mIdx = Math.max(0, Math.min(list.length - 1, t4mIdx));
+    return { list, sc: list[t4mIdx] };
+  }
+
+  function stopT4mTimer() {
+    if (t4mTimerId) {
+      clearInterval(t4mTimerId);
+      t4mTimerId = null;
+    }
+  }
+
+  function resetT4mTimerUi() {
+    stopT4mTimer();
+    t4mStartTs = 0;
+    const rd = document.getElementById("tb-timer-readout");
+    const st = document.getElementById("tb-timer-status");
+    const fill = document.getElementById("tb-timer-fill");
+    const trk = document.getElementById("tb-timer-track");
+    const btn = document.getElementById("tb-start-btn");
+    if (rd) rd.textContent = "60.0s";
+    if (st) st.textContent = "60.0초 전술 판단 대기 중";
+    if (fill) {
+      fill.className = "voice-timer-fill";
+      fill.style.transform = "scaleX(1)";
+    }
+    if (trk) trk.setAttribute("aria-valuenow", "100");
+    if (btn) btn.textContent = "60초 시작";
+  }
+
+  function startT4mTimer() {
+    stopT4mTimer();
+    t4mStartTs = performance.now();
+    const st = document.getElementById("tb-timer-status");
+    const btn = document.getElementById("tb-start-btn");
+    if (st) st.textContent = "60초 전술 판단 진행 중 — 안전구역과 위협각을 확인하세요";
+    if (btn) btn.textContent = "다시 60초";
+    t4mTimerId = setInterval(() => {
+      const elapsed = performance.now() - t4mStartTs;
+      const remainMs = Math.max(0, BANK.TACTICAL_4MAP_CONFIG.limitMs - elapsed);
+      const pct = Math.max(0, Math.min(100, Math.round((remainMs / BANK.TACTICAL_4MAP_CONFIG.limitMs) * 100)));
+      const rd = document.getElementById("tb-timer-readout");
+      const fill = document.getElementById("tb-timer-fill");
+      const trk = document.getElementById("tb-timer-track");
+      if (rd) rd.textContent = `${(remainMs / 1000).toFixed(1)}s`;
+      if (fill) {
+        fill.style.transform = `scaleX(${(remainMs / BANK.TACTICAL_4MAP_CONFIG.limitMs).toFixed(3)})`;
+        fill.className = "voice-timer-fill " + (remainMs <= 10000 ? "bad" : remainMs <= 20000 ? "warn" : "ok");
+      }
+      if (trk) trk.setAttribute("aria-valuenow", String(pct));
+      if (remainMs <= 0) {
+        stopT4mTimer();
+        if (st) st.textContent = "60초 시간 초과 — 선택지를 눌러 해설을 확인하세요";
+      }
+    }, 100);
+  }
+
+  function renderT4mFilters() {
+    const row = document.getElementById("tb-map-filter-row");
+    if (!row) return;
+    row.replaceChildren();
+    const tabs = [
+      { key: "all", label: `전체 ${BANK.TACTICAL_4MAP_SCENARIOS.length}` },
+      { key: "erangel", label: "에란겔 3" },
+      { key: "miramar", label: "미라마 3" },
+      { key: "taego", label: "태이고 3" },
+      { key: "rondo", label: "론도 3" },
+      { key: "wrong", label: `오답 복습 ${t4mState.wrongQueue.length}` },
+    ];
+    tabs.forEach((t) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip-mini" + (t4mFilter === t.key ? " on" : "");
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(t4mFilter === t.key));
+      b.textContent = t.label;
+      b.addEventListener("click", () => {
+        if (t.key === "wrong" && t4mState.wrongQueue.length === 0) {
+          showToast("저장된 오답 복습 상황이 아직 없어요");
+          return;
+        }
+        t4mFilter = t.key;
+        t4mIdx = 0;
+        renderT4mBoard();
+      });
+      row.appendChild(b);
+    });
+  }
+
+  function updateT4mBookmarkButton(scenarioId) {
+    const btn = document.getElementById("tb-bookmark-btn");
+    if (!btn) return;
+    const saved = t4mState.wrongQueue.indexOf(scenarioId) >= 0;
+    btn.textContent = saved ? "오답 복습 저장됨 (해제)" : "오답 복습 저장";
+  }
+
+  function renderT4mBoard() {
+    resetT4mTimerUi();
+    t4mSelectedKey = "";
+    t4mAnswered = false;
+    renderT4mFilters();
+
+    const badge = document.getElementById("tb-score-badge");
+    if (badge) {
+      badge.textContent = `${t4mState.solvedIds.length} / ${BANK.TACTICAL_4MAP_SCENARIOS.length} 완료`;
+    }
+
+    const { list, sc } = currentT4mScenario();
+    const mapPill = document.getElementById("tb-map-pill");
+    const phasePill = document.getElementById("tb-phase-pill");
+    const idxEl = document.getElementById("tb-idx-readout");
+    const titleEl = document.getElementById("tb-title");
+    const sitEl = document.getElementById("tb-situation");
+    const stageEl = document.getElementById("tb-svg-stage");
+    const optEl = document.getElementById("tb-options");
+    const expEl = document.getElementById("tb-explain-box");
+
+    if (mapPill) mapPill.textContent = sc.mapLabel;
+    if (phasePill) phasePill.textContent = sc.phaseTag;
+    if (idxEl) idxEl.textContent = `${t4mIdx + 1} / ${list.length}`;
+    if (titleEl) titleEl.textContent = sc.title;
+    if (sitEl) sitEl.textContent = sc.situation;
+    if (stageEl) mountTrustedSvg(stageEl, VIS.renderTacticalBoardSvg(sc, {}));
+    if (expEl) expEl.hidden = true;
+    updateT4mBookmarkButton(sc.id);
+
+    if (optEl) {
+      optEl.replaceChildren();
+      sc.options.forEach((opt, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "tb-opt-btn";
+        b.dataset.choiceIndex = String(i);
+        const k = document.createElement("span");
+        k.className = "tb-opt-key";
+        k.textContent = opt.key;
+        const txt = document.createElement("span");
+        txt.textContent = opt.label;
+        b.append(k, txt);
+        b.addEventListener("click", () => answerT4mOption(sc, i));
+        optEl.appendChild(b);
+      });
+    }
+  }
+
+  function answerT4mOption(sc, choiceIndex) {
+    if (t4mAnswered) return;
+    t4mAnswered = true;
+    const elapsedMs = t4mStartTs > 0 ? Math.round(performance.now() - t4mStartTs) : 16000;
+    stopT4mTimer();
+    const res = BANK.gradeTactical4MapAnswer({ scenarioId: sc.id, choiceIndex, elapsedMs });
+    t4mSelectedKey = res.selectedKey;
+    t4mState = BANK.recordTactical4MapAttempt(t4mState, res);
+    saveJson(STORAGE_KEYS.tactical4map, t4mState);
+    renderT4mFilters();
+
+    const badge = document.getElementById("tb-score-badge");
+    if (badge) badge.textContent = `${t4mState.solvedIds.length} / ${BANK.TACTICAL_4MAP_SCENARIOS.length} 완료`;
+
+    const stageEl = document.getElementById("tb-svg-stage");
+    if (stageEl) {
+      mountTrustedSvg(stageEl, VIS.renderTacticalBoardSvg(sc, {
+        selectedKey: res.selectedKey,
+        revealCorrectKey: res.correctKey,
+      }));
+    }
+
+    document.querySelectorAll("#tb-options .tb-opt-btn").forEach((btn, i) => {
+      btn.disabled = true;
+      if (i === res.correctIndex) btn.classList.add("correct");
+      else if (i === choiceIndex && !res.isCorrect) btn.classList.add("wrong");
+    });
+
+    const expEl = document.getElementById("tb-explain-box");
+    const headEl = document.getElementById("tb-result-head");
+    const anaEl = document.getElementById("tb-analogy-badge");
+    const bodyEl = document.getElementById("tb-explain-body");
+    const takeEl = document.getElementById("tb-takeaway");
+    if (headEl) {
+      headEl.textContent = res.timedOut
+        ? `시간 초과 · 정답 ${res.correctKey} (${res.score}점)`
+        : res.isCorrect
+          ? `정답 ${res.correctKey} · ${res.score}점 (${res.elapsedSec}초)`
+          : `오답 (${res.selectedKey} 선택 · 정답 ${res.correctKey}) — 오답 복습에 자동 저장됨`;
+    }
+    if (anaEl) anaEl.textContent = `이무리 강의 해설 · ${res.analogyTitle}`;
+    if (bodyEl) bodyEl.textContent = res.explain;
+    if (takeEl) takeEl.textContent = `실전 기준: ${res.takeaway}`;
+    if (expEl) expEl.hidden = false;
+    updateT4mBookmarkButton(sc.id);
+    renderWeeklyGrowthCard();
+  }
+
+  document.getElementById("tb-start-btn").addEventListener("click", startT4mTimer);
+  document.getElementById("tb-prev-btn").addEventListener("click", () => {
+    const list = currentT4mList();
+    t4mIdx = (t4mIdx - 1 + list.length) % list.length;
+    renderT4mBoard();
+  });
+  document.getElementById("tb-next-btn").addEventListener("click", () => {
+    const list = currentT4mList();
+    t4mIdx = (t4mIdx + 1) % list.length;
+    renderT4mBoard();
+  });
+  document.getElementById("tb-next-after-btn").addEventListener("click", () => {
+    const list = currentT4mList();
+    t4mIdx = (t4mIdx + 1) % list.length;
+    renderT4mBoard();
+  });
+  document.getElementById("tb-bookmark-btn").addEventListener("click", () => {
+    const { sc } = currentT4mScenario();
+    const toggled = BANK.toggleTactical4MapBookmark(t4mState, sc.id);
+    t4mState = toggled.state;
+    saveJson(STORAGE_KEYS.tactical4map, t4mState);
+    renderT4mFilters();
+    updateT4mBookmarkButton(sc.id);
+    showToast(toggled.saved ? "오답 복습 목록에 저장했어요" : "오답 복습 목록에서 뺐어요");
+  });
+  document.getElementById("tb-to-challenge-btn").addEventListener("click", () => {
+    const card = document.getElementById("squad-challenge-card");
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    startSquadChallenge(null);
+  });
+  document.getElementById("tb-to-weekly-btn").addEventListener("click", () => {
+    renderWeeklyGrowthCard();
+    const card = document.getElementById("weekly-growth-card");
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    showToast("4맵 전술 보드 점수를 주간 성장 카드에 반영했어요");
+  });
+
+  // ── Item #61 Phase 8-2A: 스쿼드 챌린지 (URL 해시/코드 1클릭 공유 · 서버 DB 쓰기 0) ──
+  const scState = {
+    challenger: null,
+    questions: [],
+    idx: 0,
+    correct: 0,
+    startTs: 0,
+    timerId: null,
+    lastEncoded: loadJson(STORAGE_KEYS.squadChallenge, null),
+  };
+
+  function stopScTimer() {
+    if (scState.timerId) {
+      clearInterval(scState.timerId);
+      scState.timerId = null;
+    }
+  }
+
+  function startSquadChallenge(decodedChallenge) {
+    stopScTimer();
+    if (decodedChallenge && decodedChallenge.ok) {
+      scState.challenger = decodedChallenge.challenger;
+      scState.questions = decodedChallenge.questions.slice();
+    } else {
+      scState.challenger = null;
+      const seed = `${BANK.kstDateKey()}-${Math.floor(Math.random() * 9000 + 1000)}`;
+      scState.questions = BANK.pickSquadChallengeQuestions(seed);
+    }
+    scState.idx = 0;
+    scState.correct = 0;
+    scState.startTs = performance.now();
+
+    const banner = document.getElementById("sc-challenger-banner");
+    const bannerTitle = document.getElementById("sc-challenger-title");
+    const bannerMeta = document.getElementById("sc-challenger-meta");
+    if (banner) {
+      if (scState.challenger) {
+        banner.hidden = false;
+        if (bannerTitle) bannerTitle.textContent = `${scState.challenger.nickname}님의 5문항 스쿼드 도전장`;
+        if (bannerMeta) bannerMeta.textContent = `목표 기록: ${scState.challenger.score}/5 (${scState.challenger.points}점 · ${scState.challenger.elapsedSec}초) — 같은 5문항으로 대결합니다`;
+      } else {
+        banner.hidden = true;
+      }
+    }
+
+    const resBox = document.getElementById("sc-result-box");
+    const runner = document.getElementById("sc-runner");
+    if (resBox) resBox.hidden = true;
+    if (runner) runner.hidden = false;
+
+    scState.timerId = setInterval(() => {
+      const sec = Math.max(1, Math.round((performance.now() - scState.startTs) / 1000));
+      const el = document.getElementById("sc-elapsed-readout");
+      if (el) el.textContent = `${sec}초 경과`;
+    }, 500);
+
+    renderSquadChallengeQuestion();
+  }
+
+  function renderSquadChallengeQuestion() {
+    const q = scState.questions[scState.idx];
+    if (!q) return;
+    const prog = document.getElementById("sc-progress-pill");
+    const svgWrap = document.getElementById("sc-runner-svg");
+    const titleEl = document.getElementById("sc-q-title");
+    const promptEl = document.getElementById("sc-q-prompt");
+    const optEl = document.getElementById("sc-q-options");
+
+    if (prog) prog.textContent = `${scState.idx + 1} / ${scState.questions.length}`;
+    if (svgWrap) {
+      if (q.board) {
+        svgWrap.hidden = false;
+        mountTrustedSvg(svgWrap, VIS.renderTacticalBoardSvg(q, {}));
+      } else {
+        svgWrap.hidden = true;
+        svgWrap.replaceChildren();
+      }
+    }
+    if (titleEl) titleEl.textContent = `${q.mapLabel} · ${q.title}`;
+    if (promptEl) promptEl.textContent = q.prompt;
+    if (optEl) {
+      optEl.replaceChildren();
+      q.choices.forEach((choiceText, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "tb-opt-btn";
+        const k = document.createElement("span");
+        k.className = "tb-opt-key";
+        k.textContent = String.fromCharCode(65 + i);
+        const txt = document.createElement("span");
+        txt.textContent = choiceText;
+        b.append(k, txt);
+        b.addEventListener("click", () => {
+          if (i === q.correctIndex) scState.correct += 1;
+          scState.idx += 1;
+          if (scState.idx >= scState.questions.length) finishSquadChallenge();
+          else renderSquadChallengeQuestion();
+        });
+        optEl.appendChild(b);
+      });
+    }
+  }
+
+  function finishSquadChallenge() {
+    stopScTimer();
+    const elapsedSec = Math.max(1, Math.min(300, Math.round((performance.now() - scState.startTs) / 1000)));
+    const nickInput = document.getElementById("sc-nickname-input");
+    const nick = nickInput && nickInput.value.trim() ? nickInput.value.trim() : "스쿼드 도전자";
+    const points = Math.round((scState.correct / scState.questions.length) * 100);
+    const encoded = BANK.encodeSquadChallenge({
+      nickname: nick,
+      score: scState.correct,
+      points,
+      elapsedSec,
+      questionIds: scState.questions.map((q) => q.id),
+    });
+    scState.lastEncoded = encoded;
+    saveJson(STORAGE_KEYS.squadChallenge, encoded);
+
+    const runner = document.getElementById("sc-runner");
+    const resBox = document.getElementById("sc-result-box");
+    const cmpBox = document.getElementById("sc-compare-box");
+    const cmpHead = document.getElementById("sc-compare-headline");
+    const cmpSum = document.getElementById("sc-compare-summary");
+    const codeEl = document.getElementById("sc-code-readout");
+    const urlEl = document.getElementById("sc-url-readout");
+
+    if (runner) runner.hidden = true;
+    if (resBox) resBox.hidden = false;
+    if (codeEl) codeEl.textContent = encoded.code;
+    if (urlEl) urlEl.textContent = encoded.shareUrl;
+
+    if (cmpBox) {
+      if (scState.challenger) {
+        const cmp = BANK.compareSquadChallenge(scState.challenger, { score: scState.correct, points, elapsedSec });
+        cmpBox.hidden = false;
+        cmpBox.className = "sc-compare " + (cmp.outcome === "win" ? "win" : cmp.outcome === "lose" ? "lose" : "");
+        if (cmpHead) cmpHead.textContent = cmp.headline;
+        if (cmpSum) cmpSum.textContent = cmp.summary;
+      } else {
+        cmpBox.hidden = false;
+        cmpBox.className = "sc-compare";
+        if (cmpHead) cmpHead.textContent = `내 챌린지 기록 완성: ${scState.correct}/5 (${points}점 · ${elapsedSec}초)`;
+        if (cmpSum) cmpSum.textContent = "아래 링크를 팀원에게 보내면 같은 5문항으로 바로 대결할 수 있어요";
+      }
+    }
+    showToast("스쿼드 챌린지 코드가 생성되었어요");
+  }
+
+  function loadSquadChallengeFromInput(raw) {
+    const decoded = BANK.decodeSquadChallenge(raw);
+    if (!decoded.ok) {
+      showToast("유효하지 않은 챌린지 코드 또는 링크예요");
+      return false;
+    }
+    startSquadChallenge(decoded);
+    const card = document.getElementById("squad-challenge-card");
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    showToast(`${decoded.challenger.nickname}님의 챌린지 5문항을 불러왔어요`);
+    return true;
+  }
+
+  document.getElementById("sc-start-btn").addEventListener("click", () => startSquadChallenge(null));
+  document.getElementById("sc-import-btn").addEventListener("click", () => {
+    const inp = document.getElementById("sc-import-input");
+    loadSquadChallengeFromInput(inp ? inp.value : "");
+  });
+  document.getElementById("sc-copy-url-btn").addEventListener("click", () => {
+    if (!scState.lastEncoded) return;
+    copyPlainText(scState.lastEncoded.shareUrl, "스쿼드 챌린지 링크를 복사했어요");
+  });
+  document.getElementById("sc-copy-code-btn").addEventListener("click", () => {
+    if (!scState.lastEncoded) return;
+    copyPlainText(scState.lastEncoded.code, "스쿼드 챌린지 코드를 복사했어요");
+  });
+
+  // ── Item #61 Phase 8-2B: 주간 성장 PNG 공유 카드 (<canvas> 라이브 미리보기 + 다운로드) ──
+  function collectWeeklyCardData() {
+    const stDiag = loadJson(STORAGE_KEYS.statsDiagLast, null);
+    const tierLevel = diagResult && diagResult.conceptTier ? diagResult.conceptTier.level : 0;
+    const tierLabel = diagResult && diagResult.conceptTier ? diagResult.conceptTier.label : "개념 측정 전";
+    const conceptScore = diagResult ? diagResult.conceptScore : 0;
+    const bGrade = VIS.briefingGrade({ solved: streak.totalSolved, correct: streak.totalCorrect });
+    const nickEl = document.getElementById("sc-nickname-input");
+    const nickname = (nickEl && nickEl.value.trim()) || "MRI 스쿼드 플레이어";
+    return {
+      nickname,
+      weekLabel: `${BANK.kstDateKey()} 주간`,
+      tierLevel,
+      tierLabel,
+      conceptScore,
+      weaknessLabel: (stDiag && stDiag.weaknessLabel) || "최근 10판 진단 전 · 기본 3분 루틴",
+      routineSummary: (stDiag && stDiag.routineSummary) || "5~15초 브리핑 -> 4맵 전술 보드 -> 콜아웃 복습",
+      tacticalPct: t4mState.accuracyPct,
+      tacticalSolved: t4mState.solvedIds.length,
+      briefingPct: bGrade.accuracyPct,
+      briefingGrade: bGrade.letter,
+    };
+  }
+
+  function renderWeeklyGrowthCard() {
+    const canvas = document.getElementById("weekly-card-canvas");
+    if (!canvas || !canvas.getContext) return null;
+    const data = collectWeeklyCardData();
+    const spec = VIS.buildWeeklyGrowthCardSpec(data);
+    canvas.width = spec.width;
+    canvas.height = spec.height;
+    const ctx = canvas.getContext("2d");
+    if (ctx) VIS.drawShareCard(ctx, spec);
+    const badge = document.getElementById("weekly-rating-badge");
+    if (badge) badge.textContent = `레이팅 ${spec.rating.letter} · ${spec.weeklyScore}점`;
+    return { spec, data };
+  }
+
+  document.getElementById("weekly-refresh-btn").addEventListener("click", () => {
+    renderWeeklyGrowthCard();
+    showToast("최신 기록으로 주간 성장 카드를 새로 그렸어요");
+  });
+  document.getElementById("weekly-download-btn").addEventListener("click", async () => {
+    try {
+      const rendered = renderWeeklyGrowthCard();
+      const canvas = document.getElementById("weekly-card-canvas");
+      if (!rendered || !canvas || !canvas.toBlob) throw new Error("no_canvas");
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("no_blob"))), "image/png");
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.download = rendered.spec.fileName;
+      a.href = url;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast("mri-pubg-weekly-card.png 카드를 저장했어요");
+    } catch {
+      showToast("PNG 카드를 저장하지 못했어요");
+    }
+  });
+  document.getElementById("weekly-copy-text-btn").addEventListener("click", () => {
+    const data = collectWeeklyCardData();
+    copyPlainText(VIS.weeklyGrowthCardText(data), "주간 성장 요약 텍스트를 복사했어요");
+  });
+
+  // ── Item #61 Phase 8-3: 내 배그 세팅·감도 기록장 (localStorage + 변경 이력 + JSON 입출력) ──
+  let diaryState = BANK.normalizeSettingsDiaryState(loadJson(STORAGE_KEYS.settingsDiary, null));
+
+  function populateDiaryForm(profile) {
+    const p = BANK.normalizeSettingsDiaryProfile(profile);
+    const map = {
+      "diary-dpi": p.dpi,
+      "diary-general": p.general,
+      "diary-vertical": p.vertical,
+      "diary-ads": p.ads,
+      "diary-x1": p.x1,
+      "diary-x2": p.x2,
+      "diary-x3": p.x3,
+      "diary-x4": p.x4,
+      "diary-x6": p.x6,
+      "diary-x8": p.x8,
+      "diary-mouse": p.mouse,
+      "diary-pad": p.pad,
+      "diary-monitor": p.monitor,
+      "diary-res-fov": p.resolutionFov,
+    };
+    Object.keys(map).forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = String(map[id]);
+    });
+  }
+
+  function readDiaryFormProfile() {
+    const val = (id) => {
+      const el = document.getElementById(id);
+      return el ? el.value : "";
+    };
+    return BANK.normalizeSettingsDiaryProfile({
+      dpi: val("diary-dpi"),
+      general: val("diary-general"),
+      vertical: val("diary-vertical"),
+      ads: val("diary-ads"),
+      x1: val("diary-x1"),
+      x2: val("diary-x2"),
+      x3: val("diary-x3"),
+      x4: val("diary-x4"),
+      x6: val("diary-x6"),
+      x8: val("diary-x8"),
+      mouse: val("diary-mouse"),
+      pad: val("diary-pad"),
+      monitor: val("diary-monitor"),
+      resolutionFov: val("diary-res-fov"),
+    });
+  }
+
+  function renderDiaryTimeline() {
+    const cnt = document.getElementById("diary-history-count");
+    if (cnt) cnt.textContent = `이력 ${diaryState.history.length}건`;
+    const listEl = document.getElementById("diary-history-list");
+    if (!listEl) return;
+    listEl.replaceChildren();
+    if (!diaryState.history.length) {
+      const empty = document.createElement("div");
+      empty.className = "dict-empty";
+      empty.textContent = "아직 저장된 감도 변경 이력이 없어요. 위 세팅을 저장하면 바뀐 항목이 타임라인에 기록돼요.";
+      listEl.appendChild(empty);
+      return;
+    }
+    diaryState.history.forEach((entry) => {
+      const card = document.createElement("div");
+      card.className = "diary-entry";
+      const head = document.createElement("div");
+      head.className = "diary-entry-head";
+      const tm = document.createElement("span");
+      tm.className = "diary-entry-time";
+      tm.textContent = entry.atKst;
+      const num = document.createElement("span");
+      num.className = "badge badge-muted num";
+      num.textContent = `변경 ${entry.changes.length}개`;
+      head.append(tm, num);
+
+      const diffs = document.createElement("div");
+      diffs.className = "diary-diff-list";
+      entry.changes.forEach((ch) => {
+        const pill = document.createElement("span");
+        pill.className = "diary-diff-pill";
+        pill.textContent = ch;
+        diffs.appendChild(pill);
+      });
+      card.append(head, diffs);
+      if (entry.note) {
+        const nt = document.createElement("div");
+        nt.className = "diary-note-line";
+        nt.textContent = `메모: ${entry.note}`;
+        card.appendChild(nt);
+      }
+      listEl.appendChild(card);
+    });
+  }
+
+  document.getElementById("diary-pull-sens-btn").addEventListener("click", () => {
+    const next = Object.assign({}, readDiaryFormProfile(), {
+      dpi: sensState.dpi,
+      general: sensState.general,
+      vertical: sensState.vertical,
+      ads: sensState.ads,
+      x1: sensState.ads,
+      x2: sensState.x2,
+      x3: sensState.x3,
+      x4: sensState.x4,
+      x6: sensState.x6,
+      x8: sensState.x8,
+    });
+    populateDiaryForm(next);
+    showToast("eDPI 감도 계산기 수치를 기록장에 채웠어요");
+  });
+
+  document.getElementById("settings-diary-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const noteEl = document.getElementById("diary-note");
+    const nextProfile = readDiaryFormProfile();
+    const saved = BANK.saveSettingsDiarySnapshot(diaryState, nextProfile, noteEl ? noteEl.value : "");
+    diaryState = saved.state;
+    saveJson(STORAGE_KEYS.settingsDiary, diaryState);
+    populateDiaryForm(diaryState.current);
+    if (noteEl) noteEl.value = "";
+    renderDiaryTimeline();
+    showToast(saved.diffCount > 0 ? `세팅 저장 완료 (변경 ${saved.diffCount}항목 기록)` : "현재 세팅 스냅샷을 저장했어요");
+  });
+
+  document.getElementById("diary-export-btn").addEventListener("click", () => {
+    try {
+      const json = BANK.exportSettingsDiaryJson(diaryState);
+      const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.download = "mri-pubg-settings-diary.json";
+      a.href = url;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast("mri-pubg-settings-diary.json 백업을 내보냈어요");
+    } catch {
+      showToast("JSON 백업을 내보내지 못했어요");
+    }
+  });
+
+  function applyImportedDiaryJson(rawText) {
+    const res = BANK.importSettingsDiaryJson(rawText);
+    if (!res.ok) {
+      showToast("JSON 형식이 올바르지 않거나 지원하지 않는 백업 파일이에요");
+      return false;
+    }
+    diaryState = res.state;
+    saveJson(STORAGE_KEYS.settingsDiary, diaryState);
+    populateDiaryForm(diaryState.current);
+    renderDiaryTimeline();
+    showToast(`세팅 백업을 불러왔어요 (이력 ${res.historyCount}건)`);
+    return true;
+  }
+
+  document.getElementById("diary-import-file-btn").addEventListener("click", () => {
+    const inp = document.getElementById("diary-import-file");
+    if (inp) inp.click();
+  });
+  document.getElementById("diary-import-file").addEventListener("change", (e) => {
+    const file = e.target && e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 65536) {
+      showToast("백업 파일 크기가 64KB를 초과해 불러올 수 없어요");
+      e.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      applyImportedDiaryJson(String(reader.result || ""));
+      e.target.value = "";
+    };
+    reader.onerror = () => {
+      showToast("파일을 읽지 못했어요");
+      e.target.value = "";
+    };
+    reader.readAsText(file, "utf-8");
+  });
+  document.getElementById("diary-import-text-btn").addEventListener("click", () => {
+    const ta = document.getElementById("diary-import-text");
+    if (applyImportedDiaryJson(ta ? ta.value : "") && ta) ta.value = "";
+  });
+
   // ── 초기 렌더 ───────────────────────────────────────────────────────────
   syncSfxButtons();
   updateStreakUI(false);
@@ -14539,6 +17057,10 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   renderT60Scenarios();
   renderT60Body();
   renderGlossCommunity();
+  renderT4mBoard();
+  populateDiaryForm(diaryState.current);
+  renderDiaryTimeline();
+  renderWeeklyGrowthCard();
   renderMyKkanbuBar();
   renderMyRoles();
   renderMyMannerTags();
@@ -14577,7 +17099,31 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     switchTab("briefing");
     const gc = document.getElementById("glossary-community-card");
     if (gc) gc.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (initialHash === "tactical-board") {
+    switchTab("briefing");
+    const tc = document.getElementById("tactical-4map-card");
+    if (tc) tc.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (initialHash === "weekly-card") {
+    switchTab("briefing");
+    renderWeeklyGrowthCard();
+    const wc = document.getElementById("weekly-growth-card");
+    if (wc) wc.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (initialHash === "settings-diary") {
+    switchTab("briefing");
+    const dc = document.getElementById("settings-diary-card");
+    if (dc) dc.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (initialHash.startsWith("challenge=")) {
+    switchTab("briefing");
+    loadSquadChallengeFromInput("#" + initialHash);
   }
+
+  window.addEventListener("hashchange", () => {
+    const h = location.hash.replace(/^#/, "");
+    if (h.startsWith("challenge=")) {
+      switchTab("briefing");
+      loadSquadChallengeFromInput("#" + h);
+    }
+  });
 
   // ── Phase 4: 오프라인 앱 셸 서비스워커 (https · localhost 에서만 · /api 요청은 가로채지 않음) ──
   function registerAppShellWorker() {
