@@ -39,6 +39,7 @@ export const PRODUCT_KEYS = /** @type {const} */ ([
   "lesson10", "lesson21", "lesson33", "lesson99",
   "levelTest",
   "direct8",
+  "weekend", "weekendDirect", "weekendTrial", "combo",
 ]);
 
 /**
@@ -66,6 +67,11 @@ export const PRICES = {
   levelTest: 20000,
 
   direct8: 290000,   // 원장 직강 8회 · 단계 구분 없음(2026-10-19 · 종전 250,000 · 270,000 · 290,000 + 세트 3종 폐지)
+
+  weekend: 199000,        // 주말 자유반 월 199,000원 (2026-12-13 인하 · q_1797181)
+  weekendDirect: 149000,  // 주말 자유반 직강생가 월 149,000원 (이무리 직강 수강생 전용가 · 확인 후 적용)
+  weekendTrial: 39000,    // 주말 자유반 체험 1일 39,000원 (정규 등록 시 39,000원 차감)
+  combo: 429000,          // 통합반 (지정 8회 + 주말 자유반 4주) 429,000원 (2026-12-13 인하)
 };
 
 /**
@@ -87,6 +93,11 @@ export const GROBLE_LINKS = {
   levelTest: "",
 
   direct8: "",
+
+  weekend: "",
+  weekendDirect: "",
+  weekendTrial: "",
+  combo: "",
 };
 
 /** 수강권 유효기간(개월) — 무리 결정 대기(null = 표시 보류). 확정 시 숫자 1곳만 채운다. */
@@ -102,6 +113,11 @@ export const PRODUCT_LABELS = {
   levelTest: "레벨 테스트",
 
   direct8: "원장 직강 8회",
+
+  weekend: "주말 자유반 (월)",
+  weekendDirect: "주말 자유반 직강생가 (월)",
+  weekendTrial: "주말 자유반 체험 (1일)",
+  combo: "통합반 (지정 8회 + 주말 자유반 4주)",
 };
 
 /**
@@ -110,10 +126,10 @@ export const PRODUCT_LABELS = {
  * 시간 계산 문구(월 40시간 · 시간당 ○○원 · 주 10시간 등)는 넣지 않는다.
  */
 export const WEEKEND_BUNDLE_PRICES = Object.freeze({
-  weekend: 199000,       // 주말 자유반 월 199,000원 (2026-12-13 인하 · 종전 249,000원)
-  weekendDirect: 149000, // 주말 자유반 직강생가 월 149,000원 (2026-12-13 인하 · 종전 199,000원)
-  weekendTrial: 39000,   // 주말 자유반 체험 39,000원 (유지 · 등록하면 차감)
-  combo: 429000,         // 통합반(지정 8회 + 주말 자유반 4주) 429,000원 (2026-12-13 인하 · 종전 449,000원)
+  weekend: PRICES.weekend,             // 주말 자유반 월 199,000원 (2026-12-13 인하 · 종전 249,000원)
+  weekendDirect: PRICES.weekendDirect, // 주말 자유반 직강생가 월 149,000원 (2026-12-13 인하 · 종전 199,000원)
+  weekendTrial: PRICES.weekendTrial,   // 주말 자유반 체험 39,000원 (유지 · 등록하면 차감)
+  combo: PRICES.combo,                 // 통합반(지정 8회 + 주말 자유반 4주) 429,000원 (2026-12-13 인하 · 종전 449,000원)
 });
 export const WEEKEND_FREE_DESC = "토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요";
 
