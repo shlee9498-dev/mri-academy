@@ -139,16 +139,16 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* 본문 스크롤 */
+  /* 본문 스크롤 — 하단 고정 5탭 바(약 64px) 위 넉넉한 여백(120px+) 확보로 마지막 선택지·팁 잘림 차단 */
   .screen-body {
     flex: 1;
-    padding: 14px 16px calc(92px + env(safe-area-inset-bottom, 0px));
+    padding: 14px 16px calc(120px + env(safe-area-inset-bottom, 0px));
     display: flex;
     flex-direction: column;
     gap: 12px;
   }
 
-  .tab-panel { display: none; flex-direction: column; gap: 12px; }
+  .tab-panel { display: none; flex-direction: column; gap: 12px; padding-bottom: 12px; }
   .tab-panel.active { display: flex; }
 
   /* 공통 카드 & 타이포 */
@@ -1355,7 +1355,7 @@
   .diary-note-line { margin-top: 6px; font-size: 12px; color: var(--ink); line-height: 1.42; word-break: keep-all; }
   .diary-import-box { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
 
-  /* Item #61 Phase 9: 실사 현장/위성 전술 토글 · WebAudio 사운드 훈련 · 주간 3분 출석 리포트 · eDPI 진단 */
+  /* Item #61 Phase 9: 실사 현장/위성 전술 토글 · 실제 인게임 사운드 퀴즈 · 주간 3분 출석 리포트 · eDPI 진단 */
   .tb-view-seg {
     display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px;
     padding: 4px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line);
@@ -1396,29 +1396,56 @@
   .tb-stage-sat .tb-sat-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .tb-stage-sat .tb-svg { position: relative; z-index: 2; display: block; width: 100%; height: 100%; }
 
-  /* Phase 9-1: WebAudio 사운드 방향/거리 훈련 */
+  /* Phase 9-1: 실제 배그 인게임 사운드 퀴즈 (16:9 현장 사진 + 1-tap 오디오 · 스포일러 0%) */
   .snd-stage {
     margin-top: 10px; padding: 12px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line);
   }
-  .snd-spatial-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
-  .snd-channel {
-    padding: 8px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); text-align: center;
+  .snd-photo-frame {
+    position: relative; border-radius: 12px; overflow: hidden;
+    background: #111827; border: 1px solid var(--line); aspect-ratio: 16 / 9;
   }
-  .snd-channel.active { border-color: var(--indigo); background: var(--indigo-soft); }
-  .snd-channel-lbl { display: block; font-size: 11px; font-weight: 800; color: var(--ink-muted); }
-  .snd-channel.active .snd-channel-lbl { color: var(--indigo); }
-  .snd-wave-bars {
-    height: 44px; display: flex; align-items: flex-end; justify-content: center; gap: 4px; margin-top: 6px;
+  .snd-photo-img {
+    display: block; width: 100%; height: 100%; object-fit: cover;
   }
-  .snd-bar {
-    width: 6px; border-radius: 999px; background: var(--line-strong);
-    transition: height 180ms ease, background-color 180ms ease;
+  .snd-player-bar {
+    margin-top: 10px; padding: 10px 12px; border-radius: 12px;
+    background: var(--card); border: 1px solid var(--line);
+    display: flex; align-items: center; gap: 10px;
   }
-  .snd-channel.active .snd-bar { background: var(--indigo); }
-  .snd-fallback-note {
-    margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--card);
-    border: 1px solid var(--line); font-size: 11.5px; color: var(--ink); line-height: 1.44;
+  .snd-play-btn {
+    flex: none; min-height: 40px; padding: 0 14px; border-radius: 10px;
+    border: 0; background: var(--indigo); color: #FFFFFF;
+    font-family: var(--font); font-size: 13px; font-weight: 800; cursor: pointer;
+    white-space: nowrap; transition: background-color 140ms ease;
   }
+  .snd-play-btn:hover { background: var(--indigo-dark); }
+  .snd-play-btn.playing { background: #3730A3; }
+  .snd-play-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px var(--indigo); }
+  .snd-progress-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  .snd-progress-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 11.5px; font-weight: 700; color: var(--ink-muted);
+  }
+  .snd-progress-head strong {
+    color: var(--ink-strong); font-weight: 800;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+  }
+  .snd-progress-head .num { flex: none; white-space: nowrap; }
+  .snd-progress-track {
+    height: 7px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); overflow: hidden;
+  }
+  .snd-progress-fill {
+    height: 100%; width: 0%; border-radius: 999px; background: var(--indigo);
+    transition: width 90ms linear;
+  }
+  .snd-question-box {
+    margin-top: 10px; padding: 11px 12px; border-radius: 12px;
+    background: var(--card); border: 1px solid var(--line);
+  }
+  .snd-question-text {
+    margin: 0; font-size: 14.5px; font-weight: 800; color: var(--ink-strong); line-height: 1.44; word-break: keep-all;
+  }
+  #sound-drill-card { scroll-margin-bottom: 120px; }
 
   /* Phase 9-2: 주간 성장 리포트 & 3분 루틴 출석 트래커 */
   .wk-stamp-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-top: 10px; }
@@ -2407,14 +2434,14 @@
 
         <div class="tb-media-frame" id="tb-media-frame">
           <div class="tb-media-layer" id="tb-photo-panel">
-            <img class="tb-photo-img" id="tb-photo-img" src="/assets/pubg-app/tactical/view_01.webp" alt="에란겔 실제 현장 시점 — 차량과 2층집 능선 수목선" loading="eager">
+            <img class="tb-photo-img" id="tb-photo-img" src="/assets/pubg-app/tactical/view_01.webp" alt="에란겔 밀타 북쪽 실제 현장 시점 — 혓바닥(쎗바닥) 2층집과 벌목장 남서 능선" loading="eager">
             <div class="tb-photo-bar">
-              <span class="tb-landmark-pill" id="tb-landmark-pill">에란겔 무HUD 리플 — 차량 + 2층집·능선 수목선 현장</span>
+              <span class="tb-landmark-pill" id="tb-landmark-pill">에란겔 밀타 북쪽 — 혓바닥(쎗바닥) 2층집·벌목장 남서 능선 무HUD 현장</span>
               <button type="button" class="tb-flip-chip" id="tb-quick-map-btn">위성 지형 + A/B/C 보기</button>
             </div>
           </div>
           <div class="tb-media-layer" id="tb-map-panel" hidden>
-            <img class="tb-map-img" id="tb-map-img" src="/assets/pubg-app/tactical/map_01.webp" alt="에란겔 밀타 북쪽 실제 HD 위성 지형" loading="eager">
+            <img class="tb-map-img" id="tb-map-img" src="/assets/pubg-app/tactical/map_01.webp" alt="에란겔 밀타 북쪽 실제 HD 위성 지형 — 혓바닥(쎗바닥)·벌목장·윗 차고" loading="eager">
             <div class="tb-overlay-host" id="tb-svg-stage" aria-live="polite"></div>
           </div>
         </div>
@@ -2445,85 +2472,63 @@
         </div>
       </article>
 
-      <!-- Item #61 Phase 9-1: 실전 전장 사운드·방향/거리 판단 훈련 (순수 WebAudio API · 외부 음원 0건) -->
+      <!-- Item #61 Phase 9-1: 실제 배그 리플레이 순수 게임 사운드 퀴즈 (6세트 · 실사 16:9 + 실제 MP3 · 스포일러 0%) -->
       <article class="card" id="sound-drill-card">
         <div class="card-head" style="margin-bottom:4px;">
           <div>
-            <span class="eyebrow">순수 WebAudio 합성 · 외부 음원 0건 · 발소리·총소리 8상황</span>
-            <h2 class="sec-title">실전 전장 사운드 · 방향/거리 판단 훈련</h2>
+            <span class="eyebrow">실제 인게임 사운드 · 현장 스냅샷 · 6문제</span>
+            <h2 class="sec-title">실전 배그 사운드 퀴즈</h2>
           </div>
-          <span class="badge badge-indigo num" id="snd-score-badge">0 / 8 완료</span>
+          <span class="badge badge-indigo num" id="snd-score-badge">0 / 6 완료</span>
         </div>
-        <p class="sub-text">좌우 스테레오 패닝과 거리별 고음 감쇠를 듣고 적의 방향과 거리를 골라 보세요. 소리가 꺼져 있거나 헤드폰이 없어도 아래 시각 파형으로 동일하게 훈련할 수 있어요.</p>
+        <p class="sub-text">실제 배그 리플레이에서 뽑은 순수 게임 사운드를 듣고 어떤 상황인지 맞혀 보세요. 이어폰이나 헤드셋으로 들으면 좌우 방향감까지 그대로 느껴져요.</p>
 
         <div class="tb-meta-row">
           <div style="display:flex; gap:5px; flex-wrap:wrap;">
-            <span class="badge badge-indigo" id="snd-cat-pill">발소리</span>
-            <span class="badge badge-muted" id="snd-cue-pill">방향·거리 청취 대기</span>
+            <span class="badge badge-indigo" id="snd-neutral-pill">실제 인게임 사운드</span>
           </div>
           <div style="display:flex; gap:5px; align-items:center;">
-            <span class="num" style="font-size:12px; font-weight:800; color:var(--ink-muted);" id="snd-idx-readout">1 / 8</span>
+            <span class="num" style="font-size:12px; font-weight:800; color:var(--ink-muted);" id="snd-idx-readout">1 / 6</span>
             <button type="button" class="chip-mini" id="snd-prev-btn">이전</button>
             <button type="button" class="chip-mini" id="snd-next-btn">다음</button>
           </div>
         </div>
 
         <div class="snd-stage" id="snd-stage">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-            <div>
-              <strong style="font-size:14px; color:var(--ink-strong);" id="snd-title">실내 나무 바닥 근접 발소리</strong>
-              <div class="sub-text" id="snd-hint" style="font-size:11.5px; margin-top:2px;">재생 버튼을 눌러 좌우 방향과 거리를 판단하세요</div>
-            </div>
-            <button type="button" class="btn-indigo" id="snd-play-btn" style="width:auto; min-height:38px; padding:0 14px; font-size:13px;">사운드 재생</button>
+          <div class="snd-photo-frame">
+            <img class="snd-photo-img" id="snd-scene-img" src="/assets/pubg-app/sound/sq_01.webp" alt="배그 실제 인게임 사운드 퀴즈 1번 현장 장면" loading="eager">
           </div>
 
-          <div class="snd-spatial-row" id="snd-spatial-row" aria-label="좌우 정면 스테레오 시각 파형">
-            <div class="snd-channel" id="snd-ch-left">
-              <span class="snd-channel-lbl">왼쪽 (L)</span>
-              <div class="snd-wave-bars" id="snd-bars-left">
-                <span class="snd-bar" style="height:10px;"></span>
-                <span class="snd-bar" style="height:14px;"></span>
-                <span class="snd-bar" style="height:12px;"></span>
-                <span class="snd-bar" style="height:10px;"></span>
+          <div class="snd-player-bar">
+            <audio id="snd-audio-el" src="/assets/pubg-app/sound/sq_01.mp3" preload="metadata"></audio>
+            <button type="button" class="snd-play-btn" id="snd-play-btn" aria-label="실제 인게임 사운드 재생">소리 듣기</button>
+            <div class="snd-progress-wrap">
+              <div class="snd-progress-head">
+                <strong id="snd-play-status">재생해서 들어보세요</strong>
+                <span class="num" id="snd-time-readout">0.0s / 4.0s</span>
               </div>
-            </div>
-            <div class="snd-channel" id="snd-ch-center">
-              <span class="snd-channel-lbl">정면 (C)</span>
-              <div class="snd-wave-bars" id="snd-bars-center">
-                <span class="snd-bar" style="height:10px;"></span>
-                <span class="snd-bar" style="height:12px;"></span>
-                <span class="snd-bar" style="height:12px;"></span>
-                <span class="snd-bar" style="height:10px;"></span>
-              </div>
-            </div>
-            <div class="snd-channel" id="snd-ch-right">
-              <span class="snd-channel-lbl">오른쪽 (R)</span>
-              <div class="snd-wave-bars" id="snd-bars-right">
-                <span class="snd-bar" style="height:10px;"></span>
-                <span class="snd-bar" style="height:14px;"></span>
-                <span class="snd-bar" style="height:12px;"></span>
-                <span class="snd-bar" style="height:10px;"></span>
+              <div class="snd-progress-track" role="progressbar" aria-label="사운드 재생 진행도" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="snd-progress-track">
+                <div class="snd-progress-fill" id="snd-progress-fill"></div>
               </div>
             </div>
           </div>
 
-          <div class="snd-fallback-note" id="snd-fallback-note" aria-live="polite">
-            무음/헤드폰 미착용 시각 파형 안내 — 사운드 재생 시 좌·정면·우 파형 막대 높이로 방향과 거리 세기를 함께 표시합니다.
+          <div class="snd-question-box">
+            <p class="snd-question-text" id="snd-question">이 발소리는 어디서 난 소리일까요?</p>
           </div>
         </div>
 
-        <div class="tb-opt-list" id="snd-options" role="radiogroup" aria-label="사운드 방향 거리 선택지"></div>
+        <div class="tb-opt-list" id="snd-options" role="radiogroup" aria-label="사운드 퀴즈 선택지"></div>
 
         <div class="tb-explain" id="snd-explain-box" hidden aria-live="polite">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
             <strong style="font-size:13.5px; color:var(--ink-strong);" id="snd-result-head">정답</strong>
-            <span class="badge badge-indigo" id="snd-result-badge">실전 사운드 플레이 팁</span>
+            <span class="badge badge-indigo" id="snd-reveal-tag">실전 사운드 팁</span>
           </div>
-          <p class="sub-text" id="snd-explain-body" style="margin-top:6px; color:var(--ink); line-height:1.52;"></p>
-          <div class="tb-takeaway" id="snd-tip-box"></div>
+          <div class="tb-takeaway" id="snd-tip-box" style="margin-top:8px;"></div>
           <div class="btn-row" style="margin-top:10px;">
             <button type="button" class="btn-sec" id="snd-replay-btn">소리 다시 듣기</button>
-            <button type="button" class="btn-indigo" id="snd-next-after-btn">다음 사운드 듣기</button>
+            <button type="button" class="btn-indigo" id="snd-next-after-btn">다음 문제</button>
           </div>
         </div>
       </article>
@@ -7254,40 +7259,40 @@ const TACTICAL_4MAP_CONFIG = Object.freeze({
 });
 
 const TACTICAL_4MAP_SCENARIOS = Object.freeze([
-  // ── 에란겔 3개 ──
+  // ── 에란겔 3개 (MRI #배그맵정보 정본 지명 반영) ──
   Object.freeze({
     id: "tm-erangel-1",
     mapKey: "erangel",
     mapLabel: "에란겔",
-    phaseTag: "Phase 4 · 외곽 능선 vs 중앙 집",
-    title: "밀타 북쪽 서클 — 중앙 2층집 선점 vs 북동 외곽 능선",
-    situation: "4인 풀스쿼드 차량 2대 보유. 중앙 2층집은 비어 보이지만 남·서쪽 능선에서 시선이 겹치고, 북동 외곽 능선은 뒤가 자기장 벽입니다.",
+    phaseTag: "Phase 4 · 벌목장 외곽 능선 vs 혓바닥(쎗바닥) 2층집",
+    title: "밀타 북쪽 서클 — 혓바닥(쎗바닥) 2층집 vs 벌목장 남서 능선",
+    situation: "4인 풀스쿼드 차량 2대 보유. 밀타 북쪽 윗 차고 옆 혓바닥(쎗바닥) 2층집은 비어 보이지만 아래 차고·미러집 쪽에서 시선이 겹치고, 벌목장 남서 외곽 능선은 뒤가 자기장 벽입니다.",
     options: Object.freeze([
-      Object.freeze({ key: "A", label: "북동 외곽 능선 턱을 먼저 잡고 등 뒤를 자기장으로 닫아 앞 각만 막는다" }),
-      Object.freeze({ key: "B", label: "중앙 2층집 마당으로 바로 박아 4면 창문을 나눠 본다" }),
-      Object.freeze({ key: "C", label: "차를 버리고 남쪽 풀숲에 엎드려 다음 서클을 기다린다" }),
+      Object.freeze({ key: "A", label: "벌목장 남서 외곽 능선 턱을 먼저 잡고 등 뒤를 자기장으로 닫아 앞 각만 막는다" }),
+      Object.freeze({ key: "B", label: "혓바닥(쎗바닥) 2층집 마당으로 바로 박아 4면 창문을 나눠 본다" }),
+      Object.freeze({ key: "C", label: "차를 버리고 아래 차고~미러집 도로변 풀숲에 엎드려 다음 서클을 기다린다" }),
     ]),
     correctIndex: 0,
     analogyTitle: "야구 외야 수비 비유",
-    explain: "중앙 집은 사방에서 타구가 날아오는 자리라 창문 하나 열릴 때마다 양쪽에서 동시에 맞아요. 외곽 능선은 등 뒤가 담장이라 앞쪽 부채꼴만 막으면 훨씬 안정적으로 다음 원까지 갈 수 있어요.",
-    takeaway: "뒤가 닫히는 외곽 고지대가 사방이 뚫린 중앙 집보다 손실이 적다.",
+    explain: "혓바닥(쎗바닥) 2층집은 사방에서 타구가 날아오는 자리라 창문 하나 열릴 때마다 양쪽에서 동시에 맞아요. 벌목장 남서 외곽 능선은 등 뒤가 담장이라 앞쪽 부채꼴만 막으면 훨씬 안정적으로 다음 원까지 갈 수 있어요.",
+    takeaway: "뒤가 닫히는 벌목장 외곽 고지대가 사방이 뚫린 혓바닥(쎗바닥) 2층집보다 손실이 적다.",
     board: Object.freeze({
       outerCircle: Object.freeze({ cx: 182, cy: 112, r: 84 }),
       nextCircle: Object.freeze({ cx: 196, cy: 102, r: 46 }),
       ridges: Object.freeze([
-        Object.freeze({ d: "M204 42 Q256 64 268 118", label: "북동 능선" }),
-        Object.freeze({ d: "M96 138 Q138 164 188 158", label: "남서 언덕" }),
+        Object.freeze({ d: "M204 42 Q256 64 268 118", label: "벌목장 능선" }),
+        Object.freeze({ d: "M96 138 Q138 164 188 158", label: "미러집 언덕" }),
       ]),
       compounds: Object.freeze([
-        Object.freeze({ x: 176, y: 98, w: 26, h: 20, kind: "center", label: "중앙 2층집" }),
+        Object.freeze({ x: 176, y: 98, w: 26, h: 20, kind: "center", label: "혓바닥(쎗바닥)" }),
       ]),
       highGrounds: Object.freeze([
-        Object.freeze({ x: 236, y: 76, r: 16, label: "외곽 고지대" }),
+        Object.freeze({ x: 236, y: 76, r: 16, label: "벌목장 남서 능선" }),
       ]),
       squad: Object.freeze({ x: 122, y: 74, label: "우리 스쿼드" }),
       enemies: Object.freeze([
-        Object.freeze({ x: 130, y: 146, angle: -42, spread: 42, range: 64, label: "남서 스쿼드" }),
-        Object.freeze({ x: 208, y: 152, angle: -118, spread: 40, range: 58, label: "남쪽 견제" }),
+        Object.freeze({ x: 130, y: 146, angle: -42, spread: 42, range: 64, label: "아래 차고·미러집" }),
+        Object.freeze({ x: 208, y: 152, angle: -118, spread: 40, range: 58, label: "밀타 북쪽 견제" }),
       ]),
       routes: Object.freeze([
         Object.freeze({ optionKey: "A", x1: 122, y1: 74, cx: 184, cy: 48, x2: 232, y2: 74 }),
@@ -7300,33 +7305,33 @@ const TACTICAL_4MAP_SCENARIOS = Object.freeze([
     id: "tm-erangel-2",
     mapKey: "erangel",
     mapLabel: "에란겔",
-    phaseTag: "Phase 3 · 다리 검문 vs 외곽 우회",
-    title: "소스노브카 섬 서클 — 서쪽 다리 돌파 vs 동쪽 해안 우회",
-    situation: "서쪽 다리 중간에 차량 2대가 세워져 검문 기척이 보이고, 동쪽 해안에는 보트와 얕은 능선 상륙 지점이 열려 있습니다.",
+    phaseTag: "Phase 3 · 단풍능 서다리 검문 vs 동다리·삼거리 우회",
+    title: "소스노브카(밀베) 섬 서클 — 단풍능 서다리 돌파 vs 동다리·삼거리 우회",
+    situation: "주유소·갈집에서 단풍능으로 넘어가는 서쪽 다리 중간에 차량 2대가 세워져 검문 기척이 보이고, 동다리(와드·삼거리·꼭대기[KBS]) 방면 해안에는 얕은 상륙 턱이 열려 있습니다.",
     options: Object.freeze([
-      Object.freeze({ key: "A", label: "연막 없이 차 2대로 다리 중앙을 고속 돌파한다" }),
-      Object.freeze({ key: "B", label: "한 템포 빨리 동쪽 해안으로 돌아 시선이 덜한 외곽 절벽 아래로 상륙한다" }),
-      Object.freeze({ key: "C", label: "다리 입구에서 적과 끝까지 장거리 대치를 이어간다" }),
+      Object.freeze({ key: "A", label: "연막 없이 차 2대로 단풍능 방면 서쪽 다리 중앙을 고속 돌파한다" }),
+      Object.freeze({ key: "B", label: "한 템포 빨리 동다리(와드·삼거리·꼭대기[KBS]) 방면 해안으로 돌아 외곽 절벽 아래로 상륙한다" }),
+      Object.freeze({ key: "C", label: "서다리 북서 해안·3판 입구에서 검문 팀과 끝까지 장거리 대치를 이어간다" }),
     ]),
     correctIndex: 1,
     analogyTitle: "고속도로 톨게이트 비유",
-    explain: "이미 막힌 요금소에 정면으로 밀고 들어가면 통행료 대신 팀원 두 명을 먼저 잃어요. 교전 소리가 적은 외곽 우회로로 한 박자 먼저 넘어가야 후반에 싸울 인원이 그대로 남아요.",
-    takeaway: "검문이 뻔한 병목은 정면 승부보다 조기 우회로 인원 보존이 우선이다.",
+    explain: "이미 막힌 단풍능 서다리 요금소에 정면으로 밀고 들어가면 통행료 대신 팀원 두 명을 먼저 잃어요. 교전 소리가 적은 동다리·삼거리 방면 외곽 우회로로 한 박자 먼저 넘어가야 후반에 싸울 인원이 그대로 남아요.",
+    takeaway: "단풍능 서다리 검문이 뻔할 때는 동다리·삼거리 방면 조기 우회로 인원 보존이 우선이다.",
     board: Object.freeze({
       outerCircle: Object.freeze({ cx: 180, cy: 128, r: 80 }),
       nextCircle: Object.freeze({ cx: 192, cy: 142, r: 44 }),
       ridges: Object.freeze([
-        Object.freeze({ d: "M96 154 Q166 132 252 146", label: "섬 북안 능선" }),
+        Object.freeze({ d: "M96 154 Q166 132 252 146", label: "단풍능~삼거리 북안" }),
       ]),
       compounds: Object.freeze([
-        Object.freeze({ x: 136, y: 112, w: 30, h: 14, kind: "center", label: "다리 검문" }),
+        Object.freeze({ x: 136, y: 112, w: 30, h: 14, kind: "center", label: "서다리(단풍능)" }),
       ]),
       highGrounds: Object.freeze([
-        Object.freeze({ x: 238, y: 138, r: 16, label: "동쪽 상륙 턱" }),
+        Object.freeze({ x: 238, y: 138, r: 16, label: "동다리·삼거리 턱" }),
       ]),
       squad: Object.freeze({ x: 142, y: 52, label: "우리 스쿼드" }),
       enemies: Object.freeze([
-        Object.freeze({ x: 148, y: 118, angle: -90, spread: 44, range: 62, label: "검문 스쿼드" }),
+        Object.freeze({ x: 148, y: 118, angle: -90, spread: 44, range: 62, label: "서다리 검문팀" }),
       ]),
       routes: Object.freeze([
         Object.freeze({ optionKey: "A", x1: 142, y1: 52, cx: 144, cy: 86, x2: 148, y2: 138 }),
@@ -7339,35 +7344,35 @@ const TACTICAL_4MAP_SCENARIOS = Object.freeze([
     id: "tm-erangel-3",
     mapKey: "erangel",
     mapLabel: "에란겔",
-    phaseTag: "Phase 5 · 고지대 홀드 vs 창고 돌진",
-    title: "포친키 남쪽 점서클 — 고지대 능선 유지 vs 아래 창고 밀기",
-    situation: "우리 스쿼드가 다음 원 안쪽 고지대 능선을 이미 4명 온전히 잡았고, 아래 창고 팀은 자기장에 밀려 40초 뒤 반드시 나와야 합니다.",
+    phaseTag: "Phase 5 · 포능 고지대 홀드 vs 투판·사능 창고 돌진",
+    title: "포친키 남쪽(포능) 점서클 — 포능 고지대 유지 vs 투판·사능 아래 창고 밀기",
+    situation: "우리 스쿼드가 다음 원 안쪽 포능(포친키 남쪽 고지대 능선)을 이미 4명 온전히 잡았고, 아래 투판·사능 앞 창고 팀은 자기장에 밀려 40초 뒤 반드시 나와야 합니다.",
     options: Object.freeze([
-      Object.freeze({ key: "A", label: "고지대 각을 넓혀 창고 출구만 잠그고 상대 연막과 회복을 소모시킨다" }),
-      Object.freeze({ key: "B", label: "차 2대로 창고 양문에 동시에 박아 킬을 먼저 챙긴다" }),
-      Object.freeze({ key: "C", label: "1명이 혼자 내려가 창고 창문을 찔러 보고 나머지는 대기한다" }),
+      Object.freeze({ key: "A", label: "포능 고지대 각을 넓혀 투판·사능 창고 출구만 잠그고 상대 연막과 회복을 소모시킨다" }),
+      Object.freeze({ key: "B", label: "차 2대로 아래 투판·사능 창고 양문에 동시에 박아 킬을 먼저 챙긴다" }),
+      Object.freeze({ key: "C", label: "1명이 혼자 청와대·주능 방면 도로변으로 내려가 창고 창문을 찔러 보고 나머지는 대기한다" }),
     ]),
     correctIndex: 0,
     analogyTitle: "축구 수비라인 비유",
-    explain: "이미 유리한 수비라인을 짜고 있는데 공을 뺏겠다고 앞으로 뛰쳐나가면 빈 뒷공간이 그대로 열려요. 아래 팀이 자기장에 쫓겨 나올 수밖에 없을 땐 위에서 출구만 틀어막아도 승부가 기울어요.",
-    takeaway: "상대가 먼저 움직여야 하는 점서클에서는 고지대 유지가 가장 안전하다.",
+    explain: "이미 유리한 포능 수비라인을 짜고 있는데 공을 뺏겠다고 아래 창고로 뛰쳐나가면 빈 뒷공간이 그대로 열려요. 투판·사능 아래 팀이 자기장에 쫓겨 나올 수밖에 없을 땐 포능 위에서 출구만 틀어막아도 승부가 기울어요.",
+    takeaway: "상대가 먼저 움직여야 하는 점서클에서는 포능 고지대 유지가 가장 안전하다.",
     board: Object.freeze({
       outerCircle: Object.freeze({ cx: 184, cy: 110, r: 78 }),
       nextCircle: Object.freeze({ cx: 180, cy: 96, r: 42 }),
       ridges: Object.freeze([
-        Object.freeze({ d: "M124 72 Q180 48 238 74", label: "고지대 능선" }),
-        Object.freeze({ d: "M138 88 Q180 70 224 88", label: "2단 턱" }),
+        Object.freeze({ d: "M124 72 Q180 48 238 74", label: "포능 고지대" }),
+        Object.freeze({ d: "M138 88 Q180 70 224 88", label: "포능 2단 턱" }),
       ]),
       compounds: Object.freeze([
-        Object.freeze({ x: 170, y: 142, w: 28, h: 18, kind: "center", label: "아래 창고" }),
+        Object.freeze({ x: 170, y: 142, w: 28, h: 18, kind: "center", label: "투판·사능 창고" }),
       ]),
       highGrounds: Object.freeze([
-        Object.freeze({ x: 180, y: 74, r: 16, label: "점서클 고지대" }),
+        Object.freeze({ x: 180, y: 74, r: 16, label: "포능 점서클" }),
       ]),
       squad: Object.freeze({ x: 174, y: 76, label: "우리 스쿼드" }),
       enemies: Object.freeze([
         Object.freeze({ x: 184, y: 150, angle: -90, spread: 50, range: 52, label: "창고 수비" }),
-        Object.freeze({ x: 242, y: 126, angle: -150, spread: 36, range: 56, label: "동쪽 제3팀" }),
+        Object.freeze({ x: 242, y: 126, angle: -150, spread: 36, range: 56, label: "초밥·카능 제3팀" }),
       ]),
       routes: Object.freeze([
         Object.freeze({ optionKey: "A", x1: 174, y1: 76, cx: 196, cy: 70, x2: 212, y2: 84 }),
@@ -7377,40 +7382,40 @@ const TACTICAL_4MAP_SCENARIOS = Object.freeze([
     }),
   }),
 
-  // ── 미라마 3개 ──
+  // ── 미라마 3개 (MRI #배그맵정보 정본 지명 반영) ──
   Object.freeze({
     id: "tm-miramar-1",
     mapKey: "miramar",
     mapLabel: "미라마",
-    phaseTag: "Phase 4 · 딥 굴곡 능선 vs 평지 창고",
-    title: "페카도 남동 사막 — 차 숨기는 굴곡 능선 vs 중앙 1층 창고",
-    situation: "사막 중앙 1층 창고는 지붕만 있고 주변이 평지입니다. 서쪽 외곽에는 차량 2대를 통째로 숨길 수 있는 깊은 능선 주름이 보입니다.",
+    phaseTag: "Phase 4 · 페카도짤 딥 능선 vs 젠골 평지 창고",
+    title: "페카도 남동(젠골·곰발) — 페카도짤 딥 능선 vs 남동 평지 창고",
+    situation: "젠골 아래 페카도 남동 평지 창고는 지붕만 있고 주변이 평지입니다. 서쪽 페카도짤~마굿간창고 동쪽에는 차량 2대를 통째로 숨길 수 있는 깊은 능선 주름이 보입니다.",
     options: Object.freeze([
-      Object.freeze({ key: "A", label: "중앙 1층 창고 안에 차를 붙이고 창문 틈으로 버틴다" }),
-      Object.freeze({ key: "B", label: "서쪽 딥 굴곡 능선에 차를 숨기고 위 턱에서 사막 평지를 내려다본다" }),
-      Object.freeze({ key: "C", label: "차량을 능선 꼭대기에 세워 두고 도로변 바위에서 대기한다" }),
+      Object.freeze({ key: "A", label: "젠골 아래 페카도 남동 평지 창고 안에 차를 붙이고 창문 틈으로 버틴다" }),
+      Object.freeze({ key: "B", label: "페카도짤~마굿간창고 동쪽 딥 굴곡 능선에 차를 숨기고 위 턱에서 평지를 내려다본다" }),
+      Object.freeze({ key: "C", label: "차량을 능선 꼭대기에 세워 두고 곰발·곰발능 북쪽 도로변 바위에서 대기한다" }),
     ]),
     correctIndex: 1,
     analogyTitle: "복싱 링 중앙 비유",
-    explain: "벽 없는 링 한가운데에 서 있으면 양옆에서 펀치를 다 맞아요. 미라마는 집보다 깊은 능선 주름이 진짜 방패라서 차를 사각에 숨기고 고개만 빼는 자리가 훨씬 오래 버텨요.",
-    takeaway: "미라마에서는 평지 창고보다 차량을 숨길 수 있는 딥 능선이 우선이다.",
+    explain: "벽 없는 링 한가운데인 젠골 아래 평지 창고에 서 있으면 양옆에서 펀치를 다 맞아요. 미라마는 집보다 페카도짤 동쪽 깊은 능선 주름이 진짜 방패라서 차를 사각에 숨기고 고개만 빼는 자리가 훨씬 오래 버텨요.",
+    takeaway: "미라마 페카도 남동은 평지 창고보다 차량을 숨기는 페카도짤 딥 능선이 우선이다.",
     board: Object.freeze({
       outerCircle: Object.freeze({ cx: 180, cy: 110, r: 84 }),
       nextCircle: Object.freeze({ cx: 172, cy: 104, r: 46 }),
       ridges: Object.freeze([
-        Object.freeze({ d: "M108 62 Q132 108 112 154", label: "서쪽 딥 능선" }),
-        Object.freeze({ d: "M124 72 Q146 110 126 146", label: "차량 사각" }),
+        Object.freeze({ d: "M108 62 Q132 108 112 154", label: "페카도짤 딥 능선" }),
+        Object.freeze({ d: "M124 72 Q146 110 126 146", label: "마굿간창고 사각" }),
       ]),
       compounds: Object.freeze([
-        Object.freeze({ x: 176, y: 102, w: 26, h: 18, kind: "center", label: "평지 창고" }),
+        Object.freeze({ x: 176, y: 102, w: 26, h: 18, kind: "center", label: "젠골 평지 창고" }),
       ]),
       highGrounds: Object.freeze([
-        Object.freeze({ x: 132, y: 102, r: 16, label: "딥 능선 턱" }),
+        Object.freeze({ x: 132, y: 102, r: 16, label: "페카도짤 딥 턱" }),
       ]),
       squad: Object.freeze({ x: 96, y: 150, label: "우리 스쿼드" }),
       enemies: Object.freeze([
         Object.freeze({ x: 238, y: 84, angle: 162, spread: 42, range: 66, label: "북동 능선팀" }),
-        Object.freeze({ x: 224, y: 146, angle: -145, spread: 38, range: 58, label: "남동 견제" }),
+        Object.freeze({ x: 224, y: 146, angle: -145, spread: 38, range: 58, label: "곰발능 견제" }),
       ]),
       routes: Object.freeze([
         Object.freeze({ optionKey: "A", x1: 96, y1: 150, cx: 146, cy: 134, x2: 184, y2: 112 }),
@@ -7423,34 +7428,34 @@ const TACTICAL_4MAP_SCENARIOS = Object.freeze([
     id: "tm-miramar-2",
     mapKey: "miramar",
     mapLabel: "미라마",
-    phaseTag: "Phase 5 · 스플릿 각 벌리기 vs 한 바위 뭉치기",
-    title: "로스 레오네스 외곽 능선 — 2:2 각 벌리기 vs 정면 집중",
-    situation: "북쪽 바위 뒤에 적 3명이 웅크려 우리 정면만 보고 있습니다. 우측 40m 옆에 작은 턱이 비어 있고 연막 3개가 남아 있습니다.",
+    phaseTag: "Phase 5 · 북로능 2:2 각 벌리기 vs 한 바위 뭉치기",
+    title: "로스 레오네스 북로능 외곽 — 3창·북쪽와드 2:2 각 벌리기 vs 정면 집중",
+    situation: "북로능 서측(북서쪽 와드·3창 민가 북쪽) 바위 뒤에 적 3명이 웅크려 우리 정면만 보고 있습니다. 북로능 동측 40m 옆(3창·북쪽와드 북쪽)에 작은 턱이 비어 있고 연막 3개가 남아 있습니다.",
     options: Object.freeze([
-      Object.freeze({ key: "A", label: "포탑 2명이 정면 시선을 묶고 돌격 2명이 우측 턱으로 각을 벌려 가른다" }),
-      Object.freeze({ key: "B", label: "4명이 같은 바위 뒤에 붙어 동시에 고개를 내밀어 맞딜한다" }),
-      Object.freeze({ key: "C", label: "전원 뒤로 빠져 자기장이 줄어들 때까지 총을 아예 쏘지 않는다" }),
+      Object.freeze({ key: "A", label: "포탑 2명이 정면 시선을 묶고 돌격 2명이 북로능 동측 턱(3창·북쪽와드 북쪽)으로 각을 벌려 가른다" }),
+      Object.freeze({ key: "B", label: "4명이 같은 바위 뒤에 붙어 북로능 서측 적 바위를 향해 동시에 고개를 내밀어 맞딜한다" }),
+      Object.freeze({ key: "C", label: "전원 남로능·북두칠성 방면으로 빠져 자기장이 줄어들 때까지 총을 아예 쏘지 않는다" }),
     ]),
     correctIndex: 0,
     analogyTitle: "농구 2대2 스크린 비유",
-    explain: "한 코너에 네 명이 뭉쳐 있으면 상대 수비 한 명과 수류탄 한 개에 다 같이 묶여요. 포탑이 정면 시선을 잡아 주는 동안 옆 각을 열면 상대는 한쪽 등을 내줄 수밖에 없어요.",
-    takeaway: "정면이 잠겼을 때는 2인 포탑 고정과 2인 측면 전개로 상대 시선을 가른다.",
+    explain: "한 코너에 네 명이 뭉쳐 있으면 상대 수비 한 명과 수류탄 한 개에 다 같이 묶여요. 포탑이 정면 시선을 잡아 주는 동안 북로능 동측 턱으로 옆 각을 열면 상대는 한쪽 등을 내줄 수밖에 없어요.",
+    takeaway: "북로능 정면이 잠겼을 때는 2인 포탑 고정과 2인 동측 턱 전개로 상대 시선을 가른다.",
     board: Object.freeze({
       outerCircle: Object.freeze({ cx: 180, cy: 112, r: 80 }),
       nextCircle: Object.freeze({ cx: 184, cy: 98, r: 44 }),
       ridges: Object.freeze([
-        Object.freeze({ d: "M108 134 Q180 118 252 132", label: "아군 능선" }),
-        Object.freeze({ d: "M130 62 Q184 48 236 66", label: "적 바위 턱" }),
+        Object.freeze({ d: "M108 134 Q180 118 252 132", label: "북로능 아군선" }),
+        Object.freeze({ d: "M130 62 Q184 48 236 66", label: "북로능 서측 바위" }),
       ]),
       compounds: Object.freeze([
-        Object.freeze({ x: 170, y: 58, w: 22, h: 14, kind: "outer", label: "적 바위" }),
+        Object.freeze({ x: 170, y: 58, w: 22, h: 14, kind: "outer", label: "서측 적 바위" }),
       ]),
       highGrounds: Object.freeze([
-        Object.freeze({ x: 236, y: 102, r: 15, label: "우측 턱" }),
+        Object.freeze({ x: 236, y: 102, r: 15, label: "북로능 동측 턱" }),
       ]),
       squad: Object.freeze({ x: 162, y: 136, label: "우리 스쿼드" }),
       enemies: Object.freeze([
-        Object.freeze({ x: 180, y: 66, angle: 95, spread: 44, range: 64, label: "북쪽 3명" }),
+        Object.freeze({ x: 180, y: 66, angle: 95, spread: 44, range: 64, label: "북서쪽 와드 3명" }),
       ]),
       routes: Object.freeze([
         Object.freeze({ optionKey: "A", x1: 162, y1: 136, cx: 210, cy: 132, x2: 234, y2: 104 }),
@@ -7463,33 +7468,33 @@ const TACTICAL_4MAP_SCENARIOS = Object.freeze([
     id: "tm-miramar-3",
     mapKey: "miramar",
     mapLabel: "미라마",
-    phaseTag: "Phase 6 · 차량 보존 진입 vs 도보 강행",
-    title: "엘 포조 남쪽 역변 서클 — 차 살린 외곽 진입 vs 도보 직선 횡단",
-    situation: "다음 원이 반대편 능선으로 크게 꺾였고 사이에는 200m 평지가 놓여 있습니다. 픽업트럭 2대는 체력이 넉넉합니다.",
+    phaseTag: "Phase 6 · 갈창 외곽 수평 주차 vs 도보 강행",
+    title: "엘 포조 남쪽(갈빗대·유령집) 역변 서클 — 갈창 외곽 수평 주차 vs 도보 횡단",
+    situation: "다음 원이 갈빗대 동쪽 갈창·창고 능선으로 크게 꺾였고 유령집~갈빗대 사이에는 200m 평지가 놓여 있습니다. 픽업트럭 2대는 체력이 넉넉합니다.",
     options: Object.freeze([
-      Object.freeze({ key: "A", label: "차 소리가 시끄러우니 차를 버리고 연막 없이 걸어 들어간다" }),
-      Object.freeze({ key: "B", label: "차 2대를 세로로 간격 두고 외곽 턱에 수평 주차해 엄폐벽을 만든다" }),
-      Object.freeze({ key: "C", label: "차 1대에 4명이 모두 타서 원 정중앙 빈 들판에 멈춘다" }),
+      Object.freeze({ key: "A", label: "차 소리가 시끄러우니 차를 버리고 유령집~갈빗대 중앙 빈집으로 연막 없이 걸어 들어간다" }),
+      Object.freeze({ key: "B", label: "차 2대를 세로로 간격 두고 갈빗대 동쪽 갈창·창고 외곽 턱에 수평 주차해 엄폐벽을 만든다" }),
+      Object.freeze({ key: "C", label: "차 1대에 4명이 모두 타서 갈빗대~엉덩이 남쪽 개활지 한가운데에 멈춘다" }),
     ]),
     correctIndex: 1,
     analogyTitle: "마라톤 페이스 배분 비유",
-    explain: "신발을 벗어 던지고 맨발로 200m 모래밭을 뛰면 결승선 전에 다리가 풀려요. 사막 후반에 차량은 단순한 탈것이 아니라 움직이는 엄폐물이라 차 2대를 살려 외곽 턱에 붙여야 다음 교전이 열려요.",
-    takeaway: "개활지 역변에서는 4인 합승이나 도보보다 차량 2대 분산 수평 주차가 안전하다.",
+    explain: "신발을 벗어 던지고 맨발로 유령집~갈빗대 200m 모래밭을 뛰면 결승선 전에 다리가 풀려요. 사막 후반에 차량은 단순한 탈것이 아니라 움직이는 엄폐물이라 차 2대를 살려 갈창·창고 외곽 턱에 붙여야 다음 교전이 열려요.",
+    takeaway: "엘 포조 남쪽 역변에서는 도보 횡단보다 갈창·창고 외곽 턱 차량 2대 수평 주차가 안전하다.",
     board: Object.freeze({
       outerCircle: Object.freeze({ cx: 180, cy: 110, r: 82 }),
       nextCircle: Object.freeze({ cx: 214, cy: 100, r: 42 }),
       ridges: Object.freeze([
-        Object.freeze({ d: "M212 64 Q248 96 236 144", label: "동쪽 외곽 턱" }),
+        Object.freeze({ d: "M212 64 Q248 96 236 144", label: "갈창·창고 외곽 턱" }),
       ]),
       compounds: Object.freeze([
-        Object.freeze({ x: 196, y: 94, w: 22, h: 16, kind: "center", label: "중앙 빈집" }),
+        Object.freeze({ x: 196, y: 94, w: 22, h: 16, kind: "center", label: "유령집~갈빗대" }),
       ]),
       highGrounds: Object.freeze([
-        Object.freeze({ x: 234, y: 120, r: 15, label: "수평 주차 지점" }),
+        Object.freeze({ x: 234, y: 120, r: 15, label: "갈창 수평 주차" }),
       ]),
       squad: Object.freeze({ x: 108, y: 118, label: "우리 차량 2대" }),
       enemies: Object.freeze([
-        Object.freeze({ x: 198, y: 66, angle: 120, spread: 42, range: 64, label: "북쪽 고지대" }),
+        Object.freeze({ x: 198, y: 66, angle: 120, spread: 42, range: 64, label: "엘포조능 고지대" }),
       ]),
       routes: Object.freeze([
         Object.freeze({ optionKey: "A", x1: 108, y1: 118, cx: 150, cy: 108, x2: 182, y2: 104 }),
@@ -7499,38 +7504,38 @@ const TACTICAL_4MAP_SCENARIOS = Object.freeze([
     }),
   }),
 
-  // ── 태이고 3개 ──
+  // ── 태이고 3개 (MRI #배그맵정보 정본 지명 반영) ──
   Object.freeze({
     id: "tm-taego-1",
     mapKey: "taego",
     mapLabel: "태이고",
-    phaseTag: "Phase 4 · 논두렁 선연막 브리지 vs 각개 돌진",
-    title: "태이고 논두렁 개활지 — 3단 연막길 횡단 vs 분산 전력 질주",
-    situation: "원 안쪽 농가 담장까지 70m 논두렁을 건너야 합니다. 북쪽 언덕에 DMR 2명이 시선을 두고 있고 우리 스쿼드는 연막 6개를 보유 중입니다.",
+    phaseTag: "Phase 4 · 시장능 견제 돌파 3단 연막길 vs 각개 돌진",
+    title: "터미널·시장 남서 논두렁(비닐집) — 시장능 견제 돌파 3단 연막길 vs 분산 질주",
+    situation: "원 안쪽 비닐집~창고집 농가 담장까지 70m 논두렁을 건너야 합니다. 북쪽 시장능 언덕에 DMR 2명이 시선을 두고 있고 우리 스쿼드는 연막 6개를 보유 중입니다.",
     options: Object.freeze([
-      Object.freeze({ key: "A", label: "연막을 아끼고 1명씩 3초 간격으로 달려 북쪽 탄을 빼본다" }),
-      Object.freeze({ key: "B", label: "사선 쪽에 연막 3단을 이어 깔고 3초 뒤 꽉 차면 4명 동시 횡단한다" }),
-      Object.freeze({ key: "C", label: "논두렁 한가운데 엎드려 북쪽과 DMR 맞사격을 벌인다" }),
+      Object.freeze({ key: "A", label: "연막을 아끼고 1명씩 3초 간격으로 비닐집 동쪽 농가 담장으로 달려 시장능 탄을 빼본다" }),
+      Object.freeze({ key: "B", label: "시장능 사선 쪽에 연막 3단을 이어 깔고 3초 뒤 꽉 차면 비닐집~창고집 담장으로 4명 동시 횡단한다" }),
+      Object.freeze({ key: "C", label: "시장~비닐집 사이 논두렁 중앙 개활지에 엎드려 시장능과 DMR 맞사격을 벌인다" }),
     ]),
     correctIndex: 1,
     analogyTitle: "횡단보도 신호등 비유",
-    explain: "신호도 안 켜고 한 명씩 도로에 뛰어들면 지나가는 차에 차례대로 걸려요. 연막 3개로 시야 차단막을 먼저 세우고 꽉 찬 순간에 스쿼드가 한 박자로 건너야 인원 손실이 멈춰요.",
-    takeaway: "논두렁 개활지는 연막을 아끼는 순간 패배한다 — 3단 연막 전개 후 동시 횡단.",
+    explain: "신호도 안 켜고 한 명씩 도로에 뛰어들면 지나가는 차에 차례대로 걸려요. 시장능 사선을 가리는 연막 3개로 차단막을 먼저 세우고 꽉 찬 순간에 비닐집~창고집 담장으로 한 박자에 건너야 인원 손실이 멈춰요.",
+    takeaway: "시장능이 내려다보는 비닐집 앞 논두렁은 연막 3단 전개 후 동시 횡단이 해답이다.",
     board: Object.freeze({
       outerCircle: Object.freeze({ cx: 180, cy: 112, r: 82 }),
       nextCircle: Object.freeze({ cx: 196, cy: 114, r: 44 }),
       ridges: Object.freeze([
-        Object.freeze({ d: "M128 52 Q186 38 242 56", label: "북쪽 언덕" }),
+        Object.freeze({ d: "M128 52 Q186 38 242 56", label: "시장능 언덕" }),
       ]),
       compounds: Object.freeze([
-        Object.freeze({ x: 202, y: 108, w: 28, h: 20, kind: "center", label: "농가 담장" }),
+        Object.freeze({ x: 202, y: 108, w: 28, h: 20, kind: "center", label: "비닐집·창고집" }),
       ]),
       highGrounds: Object.freeze([
         Object.freeze({ x: 162, y: 120, r: 15, label: "3단 연막길" }),
       ]),
       squad: Object.freeze({ x: 114, y: 126, label: "우리 스쿼드" }),
       enemies: Object.freeze([
-        Object.freeze({ x: 184, y: 50, angle: 96, spread: 48, range: 74, label: "북쪽 DMR 2명" }),
+        Object.freeze({ x: 184, y: 50, angle: 96, spread: 48, range: 74, label: "시장능 DMR 2명" }),
       ]),
       routes: Object.freeze([
         Object.freeze({ optionKey: "A", x1: 114, y1: 126, cx: 156, cy: 102, x2: 200, y2: 112 }),
@@ -7543,33 +7548,33 @@ const TACTICAL_4MAP_SCENARIOS = Object.freeze([
     id: "tm-taego-2",
     mapKey: "taego",
     mapLabel: "태이고",
-    phaseTag: "Phase 5 · 궁궐 성곽 외곽 고지대 vs 성안 저지대",
-    title: "궁궐 서쪽 서클 — 성곽 외곽 높은 턱 vs 성안 마당 건물",
-    situation: "성곽 안쪽 건물에 한 팀이 들어갔고 다음 원은 성곽 서쪽 경계에 걸쳐 있습니다. 성곽 밖 서쪽 능선 턱은 아직 비어 있습니다.",
+    phaseTag: "Phase 5 · 사과집 동쪽 외곽 턱 vs 팰리스 성안 마당",
+    title: "팰리스(궁궐) 서쪽 서클 — 사과집 동쪽 외곽 턱 vs 팰리스 성안 마당 건물",
+    situation: "팰리스(Palace) 성곽 안쪽 마당 건물에 한 팀이 들어갔고 다음 원은 성곽 서쪽 경계에 걸쳐 있습니다. 사과집 동쪽 팰리스 외곽 능선 턱은 아직 비어 있습니다.",
     options: Object.freeze([
-      Object.freeze({ key: "A", label: "성곽 밖 서쪽 고지대 턱을 선점해 성문 출구를 위에서 내려다본다" }),
-      Object.freeze({ key: "B", label: "성문을 통해 마당으로 들어가 건물 1층과 근접 난전을 건다" }),
-      Object.freeze({ key: "C", label: "성벽 바로 밑 사각에 4명이 붙어 수류탄만 계속 던진다" }),
+      Object.freeze({ key: "A", label: "사과집 동쪽 팰리스 서쪽 외곽 능선 턱을 선점해 성문 출구를 위에서 내려다본다" }),
+      Object.freeze({ key: "B", label: "성문을 통해 팰리스 마당으로 들어가 성안 건물 1층과 근접 난전을 건다" }),
+      Object.freeze({ key: "C", label: "팰리스 다리 북단 남서 성벽 사각에 4명이 붙어 수류탄만 계속 던진다" }),
     ]),
     correctIndex: 0,
     analogyTitle: "배구 블로킹 비유",
-    explain: "네트보다 낮게 뛰면 상대 스파이크를 올려다보기만 하게 돼요. 성곽 밖 높은 턱을 먼저 잡으면 성안 팀이 다음 원으로 나오는 좁은 출구만 골라 막을 수 있어요.",
-    takeaway: "성곽이나 담장 안쪽 난전보다 출구를 내려다보는 외곽 고지대가 유리하다.",
+    explain: "네트보다 낮게 뛰면 상대 스파이크를 올려다보기만 하게 돼요. 사과집 동쪽 팰리스 외곽 높은 턱을 먼저 잡으면 성안 팀이 다음 원으로 나오는 좁은 출구만 골라 막을 수 있어요.",
+    takeaway: "팰리스 성안 난전보다 출구를 내려다보는 사과집 동쪽 외곽 고지대가 유리하다.",
     board: Object.freeze({
       outerCircle: Object.freeze({ cx: 180, cy: 110, r: 80 }),
       nextCircle: Object.freeze({ cx: 158, cy: 108, r: 44 }),
       ridges: Object.freeze([
-        Object.freeze({ d: "M108 72 Q128 110 112 150", label: "성곽 외곽 턱" }),
+        Object.freeze({ d: "M108 72 Q128 110 112 150", label: "사과집 동쪽 외곽 턱" }),
       ]),
       compounds: Object.freeze([
-        Object.freeze({ x: 186, y: 94, w: 34, h: 28, kind: "center", label: "성안 건물" }),
+        Object.freeze({ x: 186, y: 94, w: 34, h: 28, kind: "center", label: "팰리스 성안 건물" }),
       ]),
       highGrounds: Object.freeze([
-        Object.freeze({ x: 128, y: 108, r: 16, label: "서쪽 고지대" }),
+        Object.freeze({ x: 128, y: 108, r: 16, label: "사과집 동쪽 고지" }),
       ]),
       squad: Object.freeze({ x: 138, y: 160, label: "우리 스쿼드" }),
       enemies: Object.freeze([
-        Object.freeze({ x: 196, y: 108, angle: 180, spread: 42, range: 54, label: "성안 스쿼드" }),
+        Object.freeze({ x: 196, y: 108, angle: 180, spread: 42, range: 54, label: "팰리스 성안팀" }),
       ]),
       routes: Object.freeze([
         Object.freeze({ optionKey: "A", x1: 138, y1: 160, cx: 122, cy: 136, x2: 128, y2: 110 }),
@@ -7582,33 +7587,33 @@ const TACTICAL_4MAP_SCENARIOS = Object.freeze([
     id: "tm-taego-3",
     mapKey: "taego",
     mapLabel: "태이고",
-    phaseTag: "Phase 5 · 셀프 AED 유지 vs 무리한 2인 소생",
-    title: "교전 중 1선 기절(셀프 AED 보유) — 앞각 잠금 vs 동시 소생",
-    situation: "1선 팀원이 바위 뒤에서 기절했지만 셀프 AED를 들고 있습니다. 상대 3명이 기절 로그를 보고 정면으로 밀어붙이는 중입니다.",
+    phaseTag: "Phase 5 · 북산사 서능 셀프 AED 유지 vs 동시 소생",
+    title: "북산사 서능 바위 교전 — 1선 셀프 AED 앞각 잠금 vs 동시 소생",
+    situation: "북산사(Buk San Sa) 서능 사찰 경계 바위 뒤에서 1선 팀원이 기절했지만 셀프 AED를 들고 있습니다. 상대 3명이 기절 로그를 보고 정면으로 밀어붙이는 중입니다.",
     options: Object.freeze([
-      Object.freeze({ key: "A", label: "나머지 2명이 같이 바위로 붙어 소생 속도를 올려 보려 한다" }),
-      Object.freeze({ key: "B", label: "기절 바위에 연막만 던져 자가 부활을 맡기고 남은 3명이 정면 푸시를 막는다" }),
-      Object.freeze({ key: "C", label: "기절 팀원을 포기하고 전원 반대편 개활지로 뛴다" }),
+      Object.freeze({ key: "A", label: "북산사 서능 방어선의 나머지 2명이 같이 바위로 붙어 소생 속도를 올려 보려 한다" }),
+      Object.freeze({ key: "B", label: "사찰 경계 AED 바위에 연막만 던져 자가 부활을 맡기고 남은 3명이 서능 정면 푸시를 막는다" }),
+      Object.freeze({ key: "C", label: "기절 팀원을 포기하고 전원 파란집·죽음의숲 방면 남서 사면으로 뛴다" }),
     ]),
     correctIndex: 1,
     analogyTitle: "릴레이 바통 터치 비유",
-    explain: "앞 주자가 스스로 일어설 수 있는데 뒷 주자 두 명까지 멈춰 서면 상대에게 추월 길을 그대로 내줘요. 연막 한 개로 시야만 가려 주고 남은 세 명이 총구를 유지해야 밀어붙이는 상대를 받아칠 수 있어요.",
-    takeaway: "셀프 AED가 있으면 연막 지원 뒤 화력 유지가 소생 합류보다 먼저다.",
+    explain: "앞 주자가 스스로 일어설 수 있는데 뒷 주자 두 명까지 멈춰 서면 상대에게 추월 길을 그대로 내줘요. 북산사 서능 바위에 연막 한 개로 시야만 가려 주고 남은 세 명이 총구를 유지해야 밀어붙이는 상대를 받아칠 수 있어요.",
+    takeaway: "북산사 서능 교전에서 셀프 AED가 있으면 연막 지원 뒤 화력 유지가 소생 합류보다 먼저다.",
     board: Object.freeze({
       outerCircle: Object.freeze({ cx: 180, cy: 110, r: 78 }),
       nextCircle: Object.freeze({ cx: 180, cy: 110, r: 46 }),
       ridges: Object.freeze([
-        Object.freeze({ d: "M122 128 Q180 112 240 130", label: "아군 방어선" }),
+        Object.freeze({ d: "M122 128 Q180 112 240 130", label: "북산사 서능 방어선" }),
       ]),
       compounds: Object.freeze([
-        Object.freeze({ x: 166, y: 108, w: 22, h: 14, kind: "outer", label: "AED 바위" }),
+        Object.freeze({ x: 166, y: 108, w: 22, h: 14, kind: "outer", label: "서능 AED 바위" }),
       ]),
       highGrounds: Object.freeze([
-        Object.freeze({ x: 214, y: 126, r: 15, label: "교차 사격각" }),
+        Object.freeze({ x: 214, y: 126, r: 15, label: "북산사 교차 사격각" }),
       ]),
       squad: Object.freeze({ x: 148, y: 136, label: "우리 3명" }),
       enemies: Object.freeze([
-        Object.freeze({ x: 186, y: 66, angle: 96, spread: 48, range: 64, label: "푸시 3명" }),
+        Object.freeze({ x: 186, y: 66, angle: 96, spread: 48, range: 64, label: "북능 푸시 3명" }),
       ]),
       routes: Object.freeze([
         Object.freeze({ optionKey: "A", x1: 148, y1: 136, cx: 158, cy: 124, x2: 172, y2: 116 }),
@@ -7618,39 +7623,39 @@ const TACTICAL_4MAP_SCENARIOS = Object.freeze([
     }),
   }),
 
-  // ── 론도 3개 ──
+  // ── 론도 3개 (MRI #배그맵정보 공식 POI + 고정차/차고 반영) ──
   Object.freeze({
     id: "tm-rondo-1",
     mapKey: "rondo",
     mapLabel: "론도",
-    phaseTag: "Phase 4 · 고층 시선 차단 외곽 우회 vs 중앙 대로",
-    title: "자데나 시티 외곽 — 건물 벽면 외곽 우회 vs 넓은 중앙 대로",
-    situation: "북쪽 고층 빌딩 상층부에서 중앙 대로 전체를 내려다보고 있습니다. 서쪽 저층 상가 벽면을 따라가면 고층 시야가 끊기는 길목이 있습니다.",
+    phaseTag: "Phase 4 · 자데나 시티 북서 상가 벽면 우회 vs 중앙 대로",
+    title: "자데나 시티(Jadena City) 북서 외곽 — 저층 상가·차고 벽면 우회 vs 중앙 대로",
+    situation: "자데나 시티 북쪽 고층 빌딩 상층부에서 중앙 대로와 고정차 구역 전체를 내려다보고 있습니다. 북서 외곽 차고 인접 저층 상가 벽면을 따라가면 고층 시야가 끊기는 길목이 있습니다.",
     options: Object.freeze([
-      Object.freeze({ key: "A", label: "서쪽 저층 상가 벽면에 바짝 붙어 고층 시야를 끊으며 외곽으로 돌아 진입한다" }),
-      Object.freeze({ key: "B", label: "대로 한가운데서 고층 창문을 향해 4명이 동시에 맞저격을 건다" }),
-      Object.freeze({ key: "C", label: "연막 1개만 치고 중앙 횡단보도를 직선으로 달린다" }),
+      Object.freeze({ key: "A", label: "자데나 시티 북서 외곽 저층 상가·차고 벽면에 바짝 붙어 고층 시야를 끊으며 외곽으로 진입한다" }),
+      Object.freeze({ key: "B", label: "자데나 시티 중앙 대로·고층 빌딩 진입부에서 창문을 향해 4명이 동시에 맞저격을 건다" }),
+      Object.freeze({ key: "C", label: "연막 1개만 치고 중앙 횡단보도·고정차 구역을 직선으로 달린다" }),
     ]),
     correctIndex: 0,
     analogyTitle: "골목길 운전 비유",
-    explain: "큰 사거리 한가운데서 신호 대기하면 사방 건물 위에서 내려다보는 시선에 그대로 노출돼요. 낮은 건물 벽면을 지붕 삼아 외곽 골목으로 붙어야 고층 장점을 지우고 다음 원에 닿아요.",
-    takeaway: "론도 도심전은 고층 시야가 닿지 않는 건물 벽면 사각 동선이 핵심이다.",
+    explain: "큰 사거리 한가운데서 신호 대기하면 사방 건물 위에서 내려다보는 시선에 그대로 노출돼요. 자데나 시티 북서 저층 상가 벽면을 지붕 삼아 외곽 골목으로 붙어야 고층 장점을 지우고 다음 원에 닿아요.",
+    takeaway: "자데나 시티 도심전은 고층 시야가 닿지 않는 북서 저층 상가·차고 벽면 사각 동선이 핵심이다.",
     board: Object.freeze({
       outerCircle: Object.freeze({ cx: 180, cy: 112, r: 82 }),
       nextCircle: Object.freeze({ cx: 168, cy: 102, r: 44 }),
       ridges: Object.freeze([
-        Object.freeze({ d: "M118 68 L118 148", label: "서쪽 상가 벽" }),
+        Object.freeze({ d: "M118 68 L118 148", label: "북서 상가·차고 벽" }),
       ]),
       compounds: Object.freeze([
-        Object.freeze({ x: 178, y: 54, w: 32, h: 20, kind: "center", label: "고층 빌딩" }),
-        Object.freeze({ x: 120, y: 88, w: 22, h: 36, kind: "outer", label: "저층 상가" }),
+        Object.freeze({ x: 178, y: 54, w: 32, h: 20, kind: "center", label: "자데나 고층 빌딩" }),
+        Object.freeze({ x: 120, y: 88, w: 22, h: 36, kind: "outer", label: "북서 저층 상가" }),
       ]),
       highGrounds: Object.freeze([
-        Object.freeze({ x: 134, y: 78, r: 14, label: "시야 사각" }),
+        Object.freeze({ x: 134, y: 78, r: 14, label: "차고 벽면 사각" }),
       ]),
       squad: Object.freeze({ x: 158, y: 156, label: "우리 스쿼드" }),
       enemies: Object.freeze([
-        Object.freeze({ x: 194, y: 66, angle: 96, spread: 54, range: 78, label: "고층 저격" }),
+        Object.freeze({ x: 194, y: 66, angle: 96, spread: 54, range: 78, label: "고층 빌딩 저격" }),
       ]),
       routes: Object.freeze([
         Object.freeze({ optionKey: "A", x1: 158, y1: 156, cx: 118, cy: 126, x2: 134, y2: 78 }),
@@ -7663,23 +7668,23 @@ const TACTICAL_4MAP_SCENARIOS = Object.freeze([
     id: "tm-rondo-2",
     mapKey: "rondo",
     mapLabel: "론도",
-    phaseTag: "Phase 5 · 킬로그 역산 서드파티 타이밍",
-    title: "네오엑스 공장 지대 — 교전 직후 빈 벽면 돌파 vs 선진입",
-    situation: "북쪽 공장 마당에서 두 스쿼드가 교전 중이며 킬로그에 기절 2줄이 떴습니다. 우리 차량 2대는 남쪽 사각에 대기 중입니다.",
+    phaseTag: "Phase 5 · 네오엑스 공장·테스트 트랙 서드파티 타이밍",
+    title: "네오엑스 공장·테스트 트랙 — 교전 직후 빈 동쪽 외벽 돌파 vs 마당 중앙",
+    situation: "테스트 트랙(Test Track)과 네오엑스 공장(Neox Factory) 사이 교전 마당에서 두 스쿼드가 싸우며 킬로그에 기절 2줄이 떴습니다. 우리 차량 2대는 테스트 트랙 남단 사각에 대기 중입니다.",
     options: Object.freeze([
-      Object.freeze({ key: "A", label: "총소리가 끝나고 두 팀이 다 회복할 때까지 1분 넘게 기다린다" }),
-      Object.freeze({ key: "B", label: "기절이 뜬 직후 교전 소리에 맞춰 차 2대로 빈 외벽에 붙여 자리를 뺏는다" }),
-      Object.freeze({ key: "C", label: "교전 한가운데 마당 정중앙으로 차를 몰아 양팀 사이에 멈춘다" }),
+      Object.freeze({ key: "A", label: "테스트 트랙 남단 사각에서 총소리가 끝나고 두 팀이 다 회복할 때까지 1분 넘게 기다린다" }),
+      Object.freeze({ key: "B", label: "기절이 뜬 직후 교전 소리에 맞춰 차 2대로 네오엑스 공장 북서 창고 빈 동쪽 외벽에 붙여 자리를 뺏는다" }),
+      Object.freeze({ key: "C", label: "테스트 트랙~네오엑스 공장 사이 교전 마당 정중앙으로 차를 몰아 양팀 사이에 멈춘다" }),
     ]),
     correctIndex: 1,
     analogyTitle: "유도 되치기 비유",
-    explain: "두 선수가 팽팽하게 버틸 때 한가운데로 뛰어들면 양쪽 힘을 다 받아요. 킬로그로 한쪽 중심이 무너진 바로 그 5초에 빈 외벽에 붙어야 가장 적은 힘으로 거점을 넘겨받을 수 있어요.",
-    takeaway: "서드파티는 기절 로그가 뜬 직후, 한가운데가 아니라 빈 외벽으로 붙는다.",
+    explain: "두 선수가 팽팽하게 버틸 때 한가운데로 뛰어들면 양쪽 힘을 다 받아요. 킬로그로 한쪽 중심이 무너진 바로 그 5초에 네오엑스 공장 빈 동쪽 외벽에 붙어야 가장 적은 힘으로 거점을 넘겨받을 수 있어요.",
+    takeaway: "네오엑스 공장 서드파티는 기절 로그 직후, 마당 중앙이 아니라 빈 동쪽 외벽으로 붙는다.",
     board: Object.freeze({
       outerCircle: Object.freeze({ cx: 180, cy: 110, r: 80 }),
       nextCircle: Object.freeze({ cx: 186, cy: 96, r: 44 }),
       ridges: Object.freeze([
-        Object.freeze({ d: "M126 154 Q182 142 238 152", label: "남쪽 사각" }),
+        Object.freeze({ d: "M126 154 Q182 142 238 152", label: "테스트 트랙 남단 사각" }),
       ]),
       compounds: Object.freeze([
         Object.freeze({ x: 164, y: 74, w: 38, h: 24, kind: "center", label: "네오엑스 공장" }),
@@ -7689,8 +7694,8 @@ const TACTICAL_4MAP_SCENARIOS = Object.freeze([
       ]),
       squad: Object.freeze({ x: 184, y: 152, label: "우리 차량 2대" }),
       enemies: Object.freeze([
-        Object.freeze({ x: 162, y: 84, angle: 10, spread: 42, range: 48, label: "교전 팀 A" }),
-        Object.freeze({ x: 196, y: 76, angle: 170, spread: 42, range: 48, label: "교전 팀 B" }),
+        Object.freeze({ x: 162, y: 84, angle: 10, spread: 42, range: 48, label: "트랙측 팀 A" }),
+        Object.freeze({ x: 196, y: 76, angle: 170, spread: 42, range: 48, label: "공장측 팀 B" }),
       ]),
       routes: Object.freeze([
         Object.freeze({ optionKey: "A", x1: 184, y1: 152, cx: 166, cy: 162, x2: 150, y2: 162 }),
@@ -7703,34 +7708,34 @@ const TACTICAL_4MAP_SCENARIOS = Object.freeze([
     id: "tm-rondo-3",
     mapKey: "rondo",
     mapLabel: "론도",
-    phaseTag: "Phase 6 · 외곽 수로 턱 vs 중앙 정자 거점",
-    title: "론도 남쪽 평지 — 외곽 수로 턱 점령 vs 중앙 개방 정자",
-    situation: "다음 원 중앙에는 사방이 뚫린 작은 정자가 있고, 북서 외곽에는 머리와 하체를 함께 가릴 수 있는 수로 턱이 길게 뻗어 있습니다.",
+    phaseTag: "Phase 6 · 틴롱 가든 외곽 수로 턱 vs 중앙 개방 정자",
+    title: "틴롱 가든(Tin Long Garden) 북서 평지 — 외곽 수로 턱 점령 vs 중앙 개방 정자",
+    situation: "틴롱 가든(Tin Long Garden) 북서 평지 중앙에는 사방이 뚫린 개방 정자가 있고, 북쪽 고정차 도로 하단 외곽에는 머리와 하체를 함께 가릴 수 있는 수로 턱이 길게 뻗어 있습니다.",
     options: Object.freeze([
-      Object.freeze({ key: "A", label: "중앙 정자 기둥 뒤에 4명이 모여 원 정가운데를 지킨다" }),
-      Object.freeze({ key: "B", label: "북서 수로 턱을 길게 차지해 사선을 넓히고 중앙 팀을 가둔다" }),
-      Object.freeze({ key: "C", label: "수로 밖 평지 나무 한 그루씩 나눠 서서 버틴다" }),
+      Object.freeze({ key: "A", label: "틴롱 가든 북서 평지 개방 정자 기둥 뒤에 4명이 모여 원 정가운데를 지킨다" }),
+      Object.freeze({ key: "B", label: "북쪽 고정차 도로 하단 틴롱 가든 북서 외곽 수로 턱을 길게 차지해 사선을 넓히고 중앙 팀을 가둔다" }),
+      Object.freeze({ key: "C", label: "틴롱 가든 서쪽 진입 도로변 평지 나무 한 그루씩 나눠 서서 버틴다" }),
     ]),
     correctIndex: 1,
     analogyTitle: "테니스 베이스라인 비유",
-    explain: "코트 한가운데 어정쩡하게 서 있으면 발밑으로 공이 쏟아져 대응이 안 돼요. 수로 턱처럼 하체를 숨기고 좌우로 움직일 수 있는 외곽 지형을 잡아야 후반 교전에서 숨 쉴 틈이 생겨요.",
-    takeaway: "사방이 뚫린 중앙 정자보다 좌우 이동이 가능한 외곽 수로 턱이 유리하다.",
+    explain: "코트 한가운데 어정쩡하게 서 있으면 발밑으로 공이 쏟아져 대응이 안 돼요. 틴롱 가든 북서 외곽 수로 턱처럼 하체를 숨기고 좌우로 움직일 수 있는 지형을 잡아야 후반 교전에서 숨 쉴 틈이 생겨요.",
+    takeaway: "틴롱 가든 평지전은 개방 정자보다 좌우 이동이 가능한 북서 외곽 수로 턱이 유리하다.",
     board: Object.freeze({
       outerCircle: Object.freeze({ cx: 180, cy: 110, r: 78 }),
       nextCircle: Object.freeze({ cx: 176, cy: 106, r: 44 }),
       ridges: Object.freeze([
-        Object.freeze({ d: "M124 78 Q154 60 198 66", label: "북서 수로 턱" }),
+        Object.freeze({ d: "M124 78 Q154 60 198 66", label: "북서 외곽 수로 턱" }),
       ]),
       compounds: Object.freeze([
-        Object.freeze({ x: 170, y: 100, w: 20, h: 18, kind: "center", label: "개방 정자" }),
+        Object.freeze({ x: 170, y: 100, w: 20, h: 18, kind: "center", label: "틴롱 개방 정자" }),
       ]),
       highGrounds: Object.freeze([
-        Object.freeze({ x: 150, y: 74, r: 16, label: "수로 턱 라인" }),
+        Object.freeze({ x: 150, y: 74, r: 16, label: "북서 수로 턱 라인" }),
       ]),
       squad: Object.freeze({ x: 112, y: 116, label: "우리 스쿼드" }),
       enemies: Object.freeze([
-        Object.freeze({ x: 226, y: 126, angle: -152, spread: 42, range: 62, label: "남동 스쿼드" }),
-        Object.freeze({ x: 194, y: 148, angle: -102, spread: 38, range: 54, label: "남쪽 팀" }),
+        Object.freeze({ x: 226, y: 126, angle: -152, spread: 42, range: 62, label: "틴롱 남동 스쿼드" }),
+        Object.freeze({ x: 194, y: 148, angle: -102, spread: 38, range: 54, label: "흥산 방면 팀" }),
       ]),
       routes: Object.freeze([
         Object.freeze({ optionKey: "A", x1: 112, y1: 116, cx: 146, cy: 112, x2: 178, y2: 108 }),
@@ -8408,121 +8413,121 @@ function importSettingsDiaryJson(rawText) {
 const TACTICAL_MEDIA_VIEW_MODES = Object.freeze(["real_photo", "real_map"]);
 
 const TACTICAL_MEDIA_MANIFEST_FALLBACK = Object.freeze({
-  version: 2,
+  version: 3,
   defaultView: "real_photo",
   scenarios: Object.freeze({
     "tm-erangel-1": Object.freeze({
       mapKey: "erangel",
-      landmark: "에란겔 무HUD 리플 — 차량 + 2층집·능선 수목선 현장",
-      view_note: "에란겔 무HUD 리플 — 차량 + 2층집·능선 수목선 현장",
+      landmark: "에란겔 밀타 북쪽 — 혓바닥(쎗바닥) 2층집·벌목장 남서 능선 무HUD 현장",
+      view_note: "에란겔 밀타 북쪽 — 혓바닥(쎗바닥) 2층집·벌목장 남서 능선 무HUD 현장",
       real_photo: "/assets/pubg-app/tactical/view_01.webp",
       real_map: "/assets/pubg-app/tactical/map_01.webp",
-      photoAlt: "에란겔 실제 현장 시점 — 차량과 2층집 능선 수목선",
-      mapAlt: "에란겔 밀타 북쪽 실제 HD 위성 지형",
+      photoAlt: "에란겔 밀타 북쪽 실제 현장 시점 — 혓바닥(쎗바닥) 2층집과 벌목장 남서 능선",
+      mapAlt: "에란겔 밀타 북쪽 실제 HD 위성 지형 — 혓바닥(쎗바닥)·벌목장·윗 차고",
     }),
     "tm-erangel-2": Object.freeze({
       mapKey: "erangel",
-      landmark: "에란겔 무HUD 리플 — 차량 외곽 능선 우회 돌파 뷰",
-      view_note: "에란겔 무HUD 리플 — 차량 외곽 능선 우회 돌파 뷰",
+      landmark: "에란겔 소스노브카 서다리(단풍능 진입로)·양안 해안선 무HUD 프리캠 직촬",
+      view_note: "에란겔 소스노브카 서다리(단풍능 진입로)·양안 해안선 무HUD 프리캠 직촬",
       real_photo: "/assets/pubg-app/tactical/view_02.webp",
       real_map: "/assets/pubg-app/tactical/map_02.webp",
-      photoAlt: "에란겔 실제 현장 시점 — 차량 외곽 능선 우회 돌파",
-      mapAlt: "에란겔 소스노브카 섬 실제 HD 위성 지형",
+      photoAlt: "에란겔 소스노브카 서다리(단풍능 진입로) 무HUD 프리캠 실제 현장 시점",
+      mapAlt: "에란겔 소스노브카 섬 실제 HD 위성 지형 — 단풍능 서다리·동다리 삼거리",
     }),
     "tm-erangel-3": Object.freeze({
       mapKey: "erangel",
-      landmark: "에란겔 포친키 남쪽(포능) 실제 무HUD 항공 프리캠 — 고지대→창고",
-      view_note: "에란겔 포친키 남쪽(포능) 실제 무HUD 항공 프리캠 — 고지대→창고",
+      landmark: "에란겔 포친키 남쪽(포능) 실제 무HUD 항공 프리캠 — 포능→투판·사능 창고",
+      view_note: "에란겔 포친키 남쪽(포능) 실제 무HUD 항공 프리캠 — 포능→투판·사능 창고",
       real_photo: "/assets/pubg-app/tactical/view_03.webp",
       real_map: "/assets/pubg-app/tactical/map_03.webp",
-      photoAlt: "에란겔 포친키 남쪽 실제 무HUD 항공 프리캠",
-      mapAlt: "에란겔 포친키 남쪽 실제 HD 위성 지형",
+      photoAlt: "에란겔 포친키 남쪽(포능) 실제 무HUD 항공 프리캠 시점",
+      mapAlt: "에란겔 포친키 남쪽(포능) 실제 HD 위성 지형 — 포능·투판·사능",
     }),
     "tm-miramar-1": Object.freeze({
       mapKey: "miramar",
-      landmark: "미라마 실전 — 사막 굴곡 능선 뒤 차량 은폐 & 개활지 시야",
-      view_note: "미라마 실전 — 사막 굴곡 능선 뒤 차량 은폐 & 개활지 시야",
+      landmark: "미라마 페카도 남동(젠골·곰발능) — 페카도짤 딥 능선 차량 은폐 현장",
+      view_note: "미라마 페카도 남동(젠골·곰발능) — 페카도짤 딥 능선 차량 은폐 현장",
       real_photo: "/assets/pubg-app/tactical/view_04.webp",
       real_map: "/assets/pubg-app/tactical/map_04.webp",
-      photoAlt: "미라마 페카도 남동 사막 굴곡 능선 실제 인게임 시점",
-      mapAlt: "미라마 페카도 남동 사막 실제 HD 위성 지형",
+      photoAlt: "미라마 페카도 남동 페카도짤 딥 굴곡 능선 실제 인게임 시점",
+      mapAlt: "미라마 페카도 남동 실제 HD 위성 지형 — 페카도짤·젠골·곰발능",
     }),
     "tm-miramar-2": Object.freeze({
       mapKey: "miramar",
-      landmark: "미라마 리플 라인전 — 바위 능선 연막 전개 & 2:2 각 벌리기",
-      view_note: "미라마 리플 라인전 — 바위 능선 연막 전개 & 2:2 각 벌리기",
+      landmark: "미라마 로스 레오네스 북로능 — 바위 능선 연막 전개 & 2:2 각 벌리기",
+      view_note: "미라마 로스 레오네스 북로능 — 바위 능선 연막 전개 & 2:2 각 벌리기",
       real_photo: "/assets/pubg-app/tactical/view_05.webp",
       real_map: "/assets/pubg-app/tactical/map_05.webp",
-      photoAlt: "미라마 로스 레오네스 외곽 바위 능선 연막 교전 시점",
-      mapAlt: "미라마 로스 레오네스 외곽 실제 HD 위성 지형",
+      photoAlt: "미라마 로스 레오네스 북로능 외곽 바위 능선 연막 교전 시점",
+      mapAlt: "미라마 로스 레오네스 북로능 실제 HD 위성 지형 — 3창·북쪽와드·남로능",
     }),
     "tm-miramar-3": Object.freeze({
       mapKey: "miramar",
-      landmark: "미라마 실전 — 픽업트럭 살린 사막 능선·평지 외곽 진입",
-      view_note: "미라마 실전 — 픽업트럭 살린 사막 능선·평지 외곽 진입",
+      landmark: "미라마 엘 포조 남쪽(갈빗대·갈창) — 픽업트럭 외곽 수평 주차 진입 현장",
+      view_note: "미라마 엘 포조 남쪽(갈빗대·갈창) — 픽업트럭 외곽 수평 주차 진입 현장",
       real_photo: "/assets/pubg-app/tactical/view_06.webp",
       real_map: "/assets/pubg-app/tactical/map_06.webp",
-      photoAlt: "미라마 엘 포조 남쪽 픽업트럭 외곽 진입 시점",
-      mapAlt: "미라마 엘 포조 남쪽 실제 HD 위성 지형",
+      photoAlt: "미라마 엘 포조 남쪽 갈빗대·갈창 픽업트럭 외곽 진입 시점",
+      mapAlt: "미라마 엘 포조 남쪽 실제 HD 위성 지형 — 갈빗대·유령집·갈창",
     }),
     "tm-taego-1": Object.freeze({
       mapKey: "taego",
-      landmark: "태이고 무HUD 항공 프리캠 — 개활지·도로·북쪽 언덕·농가",
-      view_note: "태이고 무HUD 항공 프리캠 — 개활지·도로·북쪽 언덕·농가",
+      landmark: "태이고 터미널 남서(비닐집·시장능) 무HUD 항공 프리캠 — 논두렁·농가 담장",
+      view_note: "태이고 터미널 남서(비닐집·시장능) 무HUD 항공 프리캠 — 논두렁·농가 담장",
       real_photo: "/assets/pubg-app/tactical/view_07.webp",
       real_map: "/assets/pubg-app/tactical/map_07.webp",
-      photoAlt: "태이고 논두렁 개활지 무HUD 항공 프리캠",
-      mapAlt: "태이고 논두렁 개활지 실제 HD 위성 지형",
+      photoAlt: "태이고 터미널 남서 비닐집·시장능 논두렁 무HUD 항공 프리캠",
+      mapAlt: "태이고 터미널·시장 남서 실제 HD 위성 지형 — 시장능·비닐집·창고집",
     }),
     "tm-taego-2": Object.freeze({
       mapKey: "taego",
-      landmark: "태이고 리플 — 외곽 바위 턱에서 담장·마당 건물 내려다보는 각",
-      view_note: "태이고 리플 — 외곽 바위 턱에서 담장·마당 건물 내려다보는 각",
+      landmark: "태이고 팰리스(궁궐) 기와·담장과 사과집 동쪽 서쪽 바위 능선 무HUD 프리캠 직촬",
+      view_note: "태이고 팰리스(궁궐) 기와·담장과 사과집 동쪽 서쪽 바위 능선 무HUD 프리캠 직촬",
       real_photo: "/assets/pubg-app/tactical/view_08.webp",
       real_map: "/assets/pubg-app/tactical/map_08.webp",
-      photoAlt: "태이고 궁궐 외곽 바위 턱 시점",
-      mapAlt: "태이고 궁궐 서쪽 실제 HD 위성 지형",
+      photoAlt: "태이고 팰리스(궁궐) 서쪽 성곽과 사과집 동쪽 바위 능선 무HUD 프리캠 시점",
+      mapAlt: "태이고 팰리스(궁궐) 서쪽 실제 HD 위성 지형 — 사과집·팰리스 다리",
     }),
     "tm-taego-3": Object.freeze({
       mapKey: "taego",
-      landmark: "태이고 리플 — 능선 바위 엄폐·전면 푸시 교전 현장",
-      view_note: "태이고 리플 — 능선 바위 엄폐·전면 푸시 교전 현장",
+      landmark: "태이고 북산사 서능 — 바위 엄폐·전면 푸시 교전 현장",
+      view_note: "태이고 북산사 서능 — 바위 엄폐·전면 푸시 교전 현장",
       real_photo: "/assets/pubg-app/tactical/view_09.webp",
       real_map: "/assets/pubg-app/tactical/map_09.webp",
-      photoAlt: "태이고 능선 바위 엄폐 교전 실제 시점",
-      mapAlt: "태이고 능선 바위 교전지 실제 HD 위성 지형",
+      photoAlt: "태이고 북산사 서능 바위 엄폐 교전 실제 시점",
+      mapAlt: "태이고 북산사 서능 실제 HD 위성 지형 — 북산사·파란집·죽음의숲",
     }),
     "tm-rondo-1": Object.freeze({
       mapKey: "rondo",
-      landmark: "론도 리플 — 외곽 도로·저층 상가 벽면 우회 시야",
-      view_note: "론도 리플 — 외곽 도로·저층 상가 벽면 우회 시야",
+      landmark: "론도 자데나 시티 고층 빌딩·중앙 대로·북서 저층 상가 진입로 무HUD 프리캠 직촬",
+      view_note: "론도 자데나 시티 고층 빌딩·중앙 대로·북서 저층 상가 진입로 무HUD 프리캠 직촬",
       real_photo: "/assets/pubg-app/tactical/view_10.webp",
       real_map: "/assets/pubg-app/tactical/map_10.webp",
-      photoAlt: "론도 자데나 시티 외곽 도로·상가 벽면 시야",
-      mapAlt: "론도 자데나 시티 외곽 실제 HD 위성 지형",
+      photoAlt: "론도 자데나 시티 고층 빌딩·북서 저층 상가 외곽 진입로 무HUD 프리캠 시점",
+      mapAlt: "론도 자데나 시티 북서 외곽 실제 HD 위성 지형 — 저층 상가·차고·중앙 대로",
     }),
     "tm-rondo-2": Object.freeze({
       mapKey: "rondo",
-      landmark: "론도 리플 — 전면 연막·폭파 교전 직후 사각 차량 대기 현장",
-      view_note: "론도 리플 — 전면 연막·폭파 교전 직후 사각 차량 대기 현장",
+      landmark: "론도 네오엑스 공장 본관·마당·테스트 트랙·남단 사각 능선 무HUD 프리캠 직촬",
+      view_note: "론도 네오엑스 공장 본관·마당·테스트 트랙·남단 사각 능선 무HUD 프리캠 직촬",
       real_photo: "/assets/pubg-app/tactical/view_11.webp",
       real_map: "/assets/pubg-app/tactical/map_11.webp",
-      photoAlt: "론도 네오엑스 공장 교전 직후 사각 대기 시점",
-      mapAlt: "론도 네오엑스 공장 실제 HD 위성 지형",
+      photoAlt: "론도 네오엑스 공장 본관과 테스트 트랙 무HUD 프리캠 실제 현장 시점",
+      mapAlt: "론도 네오엑스 공장·테스트 트랙 실제 HD 위성 지형",
     }),
     "tm-rondo-3": Object.freeze({
       mapKey: "rondo",
-      landmark: "론도 리플 — 남쪽 평지 개활지 & 외곽 턱 엄폐 시점",
-      view_note: "론도 리플 — 남쪽 평지 개활지 & 외곽 턱 엄폐 시점",
+      landmark: "론도 틴롱 가든 북서 평지 — 개활지 & 외곽 수로 턱 엄폐 시점",
+      view_note: "론도 틴롱 가든 북서 평지 — 개활지 & 외곽 수로 턱 엄폐 시점",
       real_photo: "/assets/pubg-app/tactical/view_12.webp",
       real_map: "/assets/pubg-app/tactical/map_12.webp",
-      photoAlt: "론도 남쪽 평지 개활지 외곽 턱 시점",
-      mapAlt: "론도 남쪽 평지 실제 HD 위성 지형",
+      photoAlt: "론도 틴롱 가든 북서 평지 개활지 외곽 수로 턱 시점",
+      mapAlt: "론도 틴롱 가든 북서 평지 실제 HD 위성 지형",
     }),
   }),
 });
 
-const SAFE_LOCAL_MEDIA_PATH_RE = /^\/(?:assets\/pubg-app\/(?:tactical|maps|photos)|pubg-app-scenes)\/[a-z0-9_-]{1,64}\.(?:webp|png|jpg)$/;
+const SAFE_LOCAL_MEDIA_PATH_RE = /^\/(?:assets\/pubg-app\/(?:tactical|sound|maps|photos)|pubg-app-scenes)\/[a-z0-9_-]{1,64}\.(?:webp|png|jpg|mp3)$/;
 
 function isSafeLocalMediaPath(rawPath) {
   return typeof rawPath === "string" && SAFE_LOCAL_MEDIA_PATH_RE.test(rawPath.trim());
@@ -8550,166 +8555,115 @@ function resolveTacticalScenarioMedia(scenarioId, runtimeManifest) {
   };
 }
 
-// ── 18) Item #61 Phase 9-1: 실전 전장 사운드·방향/거리 판단 훈련 (순수 WebAudio API · 외부 음원 0건) ──
+// ── 18) Item #61 Phase 9-1: 실제 배그 리플레이 순수 게임 사운드 퀴즈 (6세트 · 실사 16:9 + 실제 MP3 · 스포일러 0%) ──
 const SOUND_DRILL_CONFIG = Object.freeze({
-  total: 8,
-  categories: Object.freeze(["footstep", "gunshot"]),
-  directions: Object.freeze(["left", "front", "right"]),
-  distances: Object.freeze(["close", "mid", "far"]),
+  total: 6,
+  mode: "real_audio",
+  optionKeys: Object.freeze(["A", "B", "C", "D"]),
 });
 
 const SOUND_DRILL_SCENARIOS = Object.freeze([
   Object.freeze({
-    id: "snd-01",
-    category: "footstep",
-    categoryLabel: "발소리",
-    title: "실내 나무 바닥 근접 발소리",
-    cueHint: "또렷하고 높은 톤의 4연속 발자국 · 왼쪽 치우침",
-    direction: "left",
-    distance: "close",
-    synth: Object.freeze({ pan: -0.84, lowpassHz: 3200, gain: 0.92, pulseCount: 4, intervalMs: 250, burstType: "footstep_wood" }),
-    visualWave: Object.freeze({ leftPct: 92, centerPct: 24, rightPct: 14, intensityPct: 90, cueTag: "왼쪽 10m 이내 근접 발소리" }),
+    id: "sq_01",
+    image: "/assets/pubg-app/sound/sq_01.webp",
+    imageAlt: "배그 실제 인게임 사운드 퀴즈 1번 현장 장면",
+    audio: "/assets/pubg-app/sound/sq_01.mp3",
+    durationSec: 4.0,
+    question: "이 발소리는 어디서 난 소리일까요?",
     choices: Object.freeze([
-      Object.freeze({ key: "A", label: "왼쪽 바로 옆 10m 실내 진입 발소리 — 왼벽 문각 먼저 잡기" }),
-      Object.freeze({ key: "B", label: "오른쪽 30m 바깥 풀숲 이동 소리 — 창문 밖 정찰하기" }),
-      Object.freeze({ key: "C", label: "정면 멀리 지나가는 발소리 — 천천히 파밍 이어가기" }),
-    ]),
-    correctIndex: 0,
-    explain: "고음이 또렷하게 살아 있고 왼쪽 귀에 강하게 꽂히면 벽 너머 바로 옆까지 붙었다는 뜻이에요. 이때 창문 밖을 보면 문 열리는 소리에 바로 눕기 때문에 왼벽 문틀에 에임을 먼저 대고 받아쳐야 해요.",
-    tip: "고음이 선명한 근접 발소리는 문 열기 전 조준선 선점이 먼저예요.",
-  }),
-  Object.freeze({
-    id: "snd-02",
-    category: "footstep",
-    categoryLabel: "발소리",
-    title: "오른쪽 바깥 담장 중거리 이동음",
-    cueHint: "중저음이 살짝 둥글어진 4연속 발자국 · 오른쪽 치우침",
-    direction: "right",
-    distance: "mid",
-    synth: Object.freeze({ pan: 0.78, lowpassHz: 1450, gain: 0.50, pulseCount: 4, intervalMs: 290, burstType: "footstep_grass" }),
-    visualWave: Object.freeze({ leftPct: 16, centerPct: 28, rightPct: 72, intensityPct: 54, cueTag: "오른쪽 25m 중거리 이동 발소리" }),
-    choices: Object.freeze([
-      Object.freeze({ key: "A", label: "바로 등 뒤 5m 계단 돌파 — 즉시 뒤돌아 샷건 대기" }),
-      Object.freeze({ key: "B", label: "오른쪽 25m 담장 바깥 우회 발소리 — 우측 창문 각과 콜 공유" }),
-      Object.freeze({ key: "C", label: "왼쪽 원거리 총소리 잔향 — 왼쪽으로 고개 돌리기" }),
+      Object.freeze({ key: "A", label: "야외 잔디밭 50m 밖 이동" }),
+      Object.freeze({ key: "B", label: "건물 안 1층 · 문 앞 실내 바닥 진입" }),
+      Object.freeze({ key: "C", label: "옥상 철제 지붕 위 점프" }),
+      Object.freeze({ key: "D", label: "물가 얕은 수로 횡단" }),
     ]),
     correctIndex: 1,
-    explain: "날카로운 높은 음이 줄고 둥글게 울리면 바로 옆이 아니라 20~30m 바깥에서 돌아 들어오는 중이에요. 무작정 문 앞에서 기다리지 말고 오른쪽 외곽 각을 확인하면서 팀원에게 우측 우회 콜을 던져 주세요.",
-    tip: "고음이 빠진 둥근 발소리는 20~30m 우회 이동 신호예요.",
+    revealTag: "실내 발소리 · 건물 진입",
+    tip: "실내 바닥 발소리는 둔탁하고 단단한 울림이 바로 귀에 꽂혀서, 바깥 흙·잔디 발소리와 첫 두 걸음 만에 구분된다.",
   }),
   Object.freeze({
-    id: "snd-03",
-    category: "footstep",
-    categoryLabel: "발소리",
-    title: "정면 계단 아래 근접 발소리",
-    cueHint: "양쪽 귀 균형 잡힌 5연속 빠른 발소리 · 강한 울림",
-    direction: "front",
-    distance: "close",
-    synth: Object.freeze({ pan: 0.0, lowpassHz: 2700, gain: 0.88, pulseCount: 5, intervalMs: 215, burstType: "footstep_stairs" }),
-    visualWave: Object.freeze({ leftPct: 68, centerPct: 94, rightPct: 68, intensityPct: 88, cueTag: "정면 8m 계단 빠른 진입" }),
+    id: "sq_02",
+    image: "/assets/pubg-app/sound/sq_02.webp",
+    imageAlt: "배그 실제 인게임 사운드 퀴즈 2번 현장 장면",
+    audio: "/assets/pubg-app/sound/sq_02.mp3",
+    durationSec: 4.0,
+    question: "바위 뒤에 숨어 있을 때 들린 이 엔진음과 발소리는 어느 방향일까요?",
     choices: Object.freeze([
-      Object.freeze({ key: "A", label: "정면 8m 계단 바로 아래 빠른 진입 — 계단 꺾임각 프리파이어 준비" }),
-      Object.freeze({ key: "B", label: "오른쪽 150m 원거리 이동음 — 회복 아이템 천천히 감기" }),
-      Object.freeze({ key: "C", label: "왼쪽 뒤편 외곽 통과음 — 등 뒤 창문으로 뛰어내리기" }),
-    ]),
-    correctIndex: 0,
-    explain: "양쪽 귀 크기가 똑같고 발걸음 간격이 짧아지면 정면 계단으로 바로 뛰어올라오는 상황이에요. 이 타이밍에 회복을 감으면 그대로 당하니 꺾이는 모서리에 조준선을 맞추고 먼저 쏴야 이겨요.",
-    tip: "양귀 균형에 빠른 발걸음은 정면 러시 — 힐 멈추고 모서리 조준.",
-  }),
-  Object.freeze({
-    id: "snd-04",
-    category: "gunshot",
-    categoryLabel: "총소리",
-    title: "오른쪽 근접 AR 5발 연사",
-    cueHint: "날카로운 타격음과 탄피 찢는 소리 · 오른쪽 강한 볼륨",
-    direction: "right",
-    distance: "close",
-    synth: Object.freeze({ pan: 0.86, lowpassHz: 4800, gain: 0.94, pulseCount: 5, intervalMs: 110, burstType: "gunshot_ar" }),
-    visualWave: Object.freeze({ leftPct: 18, centerPct: 36, rightPct: 96, intensityPct: 95, cueTag: "오른쪽 35m 근접 AR 연사" }),
-    choices: Object.freeze([
-      Object.freeze({ key: "A", label: "왼쪽 200m 저격 견제 — 왼쪽 바위 뒤로 숨기" }),
-      Object.freeze({ key: "B", label: "정면 멀리 다른 팀 싸움 — 신경 끄고 직진하기" }),
-      Object.freeze({ key: "C", label: "오른쪽 35m 근접 AR 연사 — 즉시 오른쪽 엄폐 후 팀원 합류 콜" }),
+      Object.freeze({ key: "A", label: "왼쪽 언덕 위 도보 접근" }),
+      Object.freeze({ key: "B", label: "정면 멀리 지나가는 차량" }),
+      Object.freeze({ key: "C", label: "오른쪽 근접 차량 정차 + 바위 옆 흙 발소리" }),
+      Object.freeze({ key: "D", label: "건물 2층 나무 바닥 발소리" }),
     ]),
     correctIndex: 2,
-    explain: "고음이 찢어지듯 붙고 연사 간격이 또렷하면 바로 옆 능선이나 담장 너머에서 쏜 거예요. 총구 방향을 찾겠다고 서서 두리번거리지 말고 오른쪽을 가리는 엄폐물부터 붙은 뒤 고개를 빼야 살아요.",
-    tip: "날카로운 근접 연사는 탐색보다 해당 방향 엄폐가 1순위예요.",
+    revealTag: "우측 차량 접근 + 흙 발소리",
+    tip: "오른쪽 귀로 엔진음과 흙 밟는 소리가 동시에 커지면 차에서 내리는 타이밍 — 하차 직전 1초가 선빵 각이다.",
   }),
   Object.freeze({
-    id: "snd-05",
-    category: "gunshot",
-    categoryLabel: "총소리",
-    title: "왼쪽 원거리 SR 단발 저격",
-    cueHint: "낮고 먹먹한 단발 울림과 긴 잔향 · 왼쪽 중간 볼륨",
-    direction: "left",
-    distance: "far",
-    synth: Object.freeze({ pan: -0.76, lowpassHz: 1120, gain: 0.46, pulseCount: 1, intervalMs: 420, burstType: "gunshot_sr" }),
-    visualWave: Object.freeze({ leftPct: 64, centerPct: 24, rightPct: 14, intensityPct: 48, cueTag: "왼쪽 180m 원거리 저격 단발" }),
+    id: "sq_03",
+    image: "/assets/pubg-app/sound/sq_03.webp",
+    imageAlt: "배그 실제 인게임 사운드 퀴즈 3번 현장 장면",
+    audio: "/assets/pubg-app/sound/sq_03.mp3",
+    durationSec: 4.0,
+    question: "담장 너머에서 들린 이 '치이이익' 소리와 움직임은 무슨 상황일까요?",
     choices: Object.freeze([
-      Object.freeze({ key: "A", label: "왼쪽 180m 원거리 저격 단발 — 정지 피킹 금지하고 각 바꿔 이동" }),
-      Object.freeze({ key: "B", label: "바로 앞 10m 샷건 교전 — 근접 수류탄 바로 까기" }),
-      Object.freeze({ key: "C", label: "오른쪽 20m 발소리 — 오른쪽 문 닫고 대기하기" }),
+      Object.freeze({ key: "A", label: "근접 연막탄 전개 중 — 시야 가리고 소생·우회 시도" }),
+      Object.freeze({ key: "B", label: "수류탄 안전핀 뽑고 쿠킹 중" }),
+      Object.freeze({ key: "C", label: "보급 비행기 지나가는 소리" }),
+      Object.freeze({ key: "D", label: "원거리 저격 총성" }),
     ]),
     correctIndex: 0,
-    explain: "높은 찢어짐 없이 낮고 묵직하게 한 번 울리고 꼬리가 길게 빠지면 먼 능선에서 노리는 저격 단발이에요. 같은 자리에서 멈춰 서서 찾으면 두 번째 탄에 머리를 맞으니 왼편 능선 시선을 끊으며 움직이세요.",
-    tip: "묵직하고 긴 잔향의 단발은 원거리 저격 — 제자리 탐색 금지.",
+    revealTag: "근접 연막탄 전개 · 시야 차단",
+    tip: "연막 치익 소리가 가까우면 적 시야도 가려진 순간 — 수류탄·화염병을 연막 중심에 꽂거나 우회 각을 먼저 잠가라.",
   }),
   Object.freeze({
-    id: "snd-06",
-    category: "gunshot",
-    categoryLabel: "총소리",
-    title: "정면 중거리 DMR 2연발 견제",
-    cueHint: "단단한 중역대 2연발 · 양쪽 귀 균일한 정면 포지션",
-    direction: "front",
-    distance: "mid",
-    synth: Object.freeze({ pan: 0.04, lowpassHz: 2150, gain: 0.68, pulseCount: 2, intervalMs: 220, burstType: "gunshot_dmr" }),
-    visualWave: Object.freeze({ leftPct: 58, centerPct: 82, rightPct: 60, intensityPct: 70, cueTag: "정면 90m 중거리 DMR 2점사" }),
+    id: "sq_04",
+    image: "/assets/pubg-app/sound/sq_04.webp",
+    imageAlt: "배그 실제 인게임 사운드 퀴즈 4번 현장 장면",
+    audio: "/assets/pubg-app/sound/sq_04.mp3",
+    durationSec: 4.5,
+    question: "이 폭발음이 터진 직후 가장 먼저 대비해야 할 상황은?",
     choices: Object.freeze([
-      Object.freeze({ key: "A", label: "왼쪽 뒤편 근접 돌파 — 뒤돌아 연막 없이 뛰기" }),
-      Object.freeze({ key: "B", label: "정면 90m 중거리 DMR 2점사 — 정면 능선 엄폐 후 좌우 스플릿" }),
-      Object.freeze({ key: "C", label: "오른쪽 250m 원거리 교전 — 정면 개활지로 바로 달리기" }),
+      Object.freeze({ key: "A", label: "멀리 떨어진 레드존 폭격" }),
+      Object.freeze({ key: "B", label: "연막탄 터지는 소리" }),
+      Object.freeze({ key: "C", label: "소음기 SR 저격 사격" }),
+      Object.freeze({ key: "D", label: "근접 수류탄 폭발 — 직후 적 2선 푸시 대비 앞각 잠금" }),
+    ]),
+    correctIndex: 3,
+    revealTag: "근접 수류탄 투척 · 폭발음",
+    tip: "수류탄이 엄폐물 앞에서 터지면 상대는 피가 빠졌다고 확신하고 바로 밀어붙인다 — 힐보다 총구 먼저 들어라.",
+  }),
+  Object.freeze({
+    id: "sq_05",
+    image: "/assets/pubg-app/sound/sq_05.webp",
+    imageAlt: "배그 실제 인게임 사운드 퀴즈 5번 현장 장면",
+    audio: "/assets/pubg-app/sound/sq_05.mp3",
+    durationSec: 4.0,
+    question: "능선에서 들린 이 총소리의 무기 종류와 교전 거리는?",
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "초근접 샷건 1발 사격" }),
+      Object.freeze({ key: "B", label: "중원거리 DMR 연속 단발 견제 (100~200m 능선)" }),
+      Object.freeze({ key: "C", label: "소음기 권총 근접 사격" }),
+      Object.freeze({ key: "D", label: "건물 안 SMG 풀오토 연사" }),
     ]),
     correctIndex: 1,
-    explain: "양쪽 볼륨이 같고 단단한 중역대가 두 번 끊어지면 정면 80~110m 능선에서 DMR로 각을 잡고 있다는 신호예요. 정면으로 직진하면 연속으로 깎이니 바위나 능선 턱에 숨고 옆 각으로 넓혀야 해요.",
-    tip: "정면 중거리 DMR 견제는 직선 돌파 대신 측면 각 벌리기가 해답이에요.",
+    revealTag: "중원거리 DMR 연속 사격음",
+    tip: "탄속음('딱!') 뒤에 총구음('탕!')이 간격을 두고 들리면 중원거리 DMR — 멈추지 말고 지그재그·연막으로 사선을 끊어라.",
   }),
   Object.freeze({
-    id: "snd-07",
-    category: "footstep",
-    categoryLabel: "발소리",
-    title: "왼쪽 외벽 빠른 러시 발소리",
-    cueHint: "짧은 간격 6연속 강한 발자국 · 왼쪽 바짝 붙은 패닝",
-    direction: "left",
-    distance: "close",
-    synth: Object.freeze({ pan: -0.88, lowpassHz: 3500, gain: 0.94, pulseCount: 6, intervalMs: 185, burstType: "footstep_rush" }),
-    visualWave: Object.freeze({ leftPct: 95, centerPct: 26, rightPct: 12, intensityPct: 92, cueTag: "왼쪽 12m 빠른 러시 접근" }),
+    id: "sq_06",
+    image: "/assets/pubg-app/sound/sq_06.webp",
+    imageAlt: "배그 실제 인게임 사운드 퀴즈 6번 현장 장면",
+    audio: "/assets/pubg-app/sound/sq_06.mp3",
+    durationSec: 4.0,
+    question: "이 급박한 소리가 들렸을 때 지금 벌어지고 있는 상황은?",
     choices: Object.freeze([
-      Object.freeze({ key: "A", label: "오른쪽 멀리 차량 통과 — 신경 끄고 앞만 보기" }),
-      Object.freeze({ key: "B", label: "정면 150m 원거리 교전 — 4배율 스코프 켠 채 대기" }),
-      Object.freeze({ key: "C", label: "왼쪽 12m 빠른 러시 접근 — 배율 끄고 왼쪽 진입각에 연사 대비" }),
+      Object.freeze({ key: "A", label: "300m 원거리 볼트액션 저격전" }),
+      Object.freeze({ key: "B", label: "빈 집 혼자 파밍하는 소리" }),
+      Object.freeze({ key: "C", label: "초근접 투척물 + 잔디 발소리 직후 AR 인파이팅 돌입" }),
+      Object.freeze({ key: "D", label: "차량 타고 외곽으로 도주 중" }),
     ]),
     correctIndex: 2,
-    explain: "한쪽 귀에 바짝 붙은 빠른 템포의 발소리는 전력 질주로 들이박는 타이밍이에요. 높은 배율을 켠 채로 돌리면 화면이 느려 먼저 눕기 때문에 즉시 1배율로 바꾸고 왼편 코너에 조준선을 대세요.",
-    tip: "빠른 템포의 근접 발소리가 들리면 즉시 1배율 전환 후 코너 선점.",
-  }),
-  Object.freeze({
-    id: "snd-08",
-    category: "gunshot",
-    categoryLabel: "총소리",
-    title: "오른쪽 원거리 능선 교전 점사",
-    cueHint: "먹먹한 3발 점사와 멀리 퍼지는 메아리 · 오른쪽 편향",
-    direction: "right",
-    distance: "far",
-    synth: Object.freeze({ pan: 0.72, lowpassHz: 1250, gain: 0.44, pulseCount: 3, intervalMs: 145, burstType: "gunshot_far" }),
-    visualWave: Object.freeze({ leftPct: 14, centerPct: 26, rightPct: 62, intensityPct: 45, cueTag: "오른쪽 160m 원거리 능선 교전" }),
-    choices: Object.freeze([
-      Object.freeze({ key: "A", label: "오른쪽 160m 원거리 교전 — 킬로그 확인하며 서드파티·우회 동선 계산" }),
-      Object.freeze({ key: "B", label: "바로 앞 5m 문 앞 교전 — 즉시 섬광탄 발밑에 던지기" }),
-      Object.freeze({ key: "C", label: "왼쪽 15m 실내 발소리 — 왼쪽 계단으로 뛰어 내려가기" }),
-    ]),
-    correctIndex: 0,
-    explain: "소리가 멀고 둥글게 퍼지면 우리를 노리는 게 아니라 오른쪽 원거리에서 다른 두 팀이 싸우는 중이에요. 킬로그에 기절이 뜨는지 체크하면서 차량이나 외곽 자리 선점 기회로 활용하는 게 좋아요.",
-    tip: "원거리 교전음은 위협보다 킬로그 확인과 자리 선점 기회로 읽어요.",
+    revealTag: "초근접 투척물 + 잔디 발소리 + AR 교전",
+    tip: "투척물 소리 직후 잔디 발소리가 가까워지면 15m 이내 전면 돌진 — 조준선을 적 출현 모서리 머리 높이에 미리 고정하라.",
   }),
 ]);
 
@@ -8723,10 +8677,6 @@ function gradeSoundDrillAnswer(input) {
   return {
     ok: true,
     scenarioId: sc.id,
-    category: sc.category,
-    categoryLabel: sc.categoryLabel,
-    direction: sc.direction,
-    distance: sc.distance,
     isCorrect: isCorrect,
     selectedIndex: validIdx,
     selectedKey: validIdx >= 0 ? sc.choices[validIdx].key : "-",
@@ -8734,7 +8684,7 @@ function gradeSoundDrillAnswer(input) {
     correctKey: sc.choices[sc.correctIndex].key,
     correctLabel: sc.choices[sc.correctIndex].label,
     score: score,
-    explain: sc.explain,
+    revealTag: sc.revealTag,
     tip: sc.tip,
   };
 }
@@ -18167,154 +18117,135 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     if (applyImportedDiaryJson(ta ? ta.value : "") && ta) ta.value = "";
   });
 
-  // ── Item #61 Phase 9-1: 실전 전장 사운드·방향/거리 판단 훈련 (순수 WebAudio API · 외부 음원 0건) ──
+  // ── Item #61 Phase 9-1: 실제 배그 리플레이 순수 게임 사운드 퀴즈 (6세트 · 실제 MP3 · 스포일러 0%) ──
   let sndState = BANK.normalizeSoundDrillState(loadJson(STORAGE_KEYS.soundDrill, null));
   let sndIdx = 0;
   let sndAnswered = false;
-  let sndAudioCtx = null;
-  let sndWaveTimer = null;
+  const sndAudioEl = document.getElementById("snd-audio-el");
 
-  function ensureSoundDrillCtx() {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    try {
-      if (!sndAudioCtx) sndAudioCtx = new Ctx();
-      if (sndAudioCtx.state === "suspended") sndAudioCtx.resume().catch(() => {});
-      return sndAudioCtx;
-    } catch {
-      return null;
-    }
+  function currentSoundScenario() {
+    const list = BANK.SOUND_DRILL_SCENARIOS;
+    sndIdx = Math.max(0, Math.min(list.length - 1, sndIdx));
+    return list[sndIdx];
   }
 
-  function updateSoundWaveVisual(wave, active) {
-    const chMap = [
-      { ch: "snd-ch-left", bars: "snd-bars-left", pct: wave.leftPct, on: active && wave.leftPct >= 55 },
-      { ch: "snd-ch-center", bars: "snd-bars-center", pct: wave.centerPct, on: active && wave.centerPct >= 55 },
-      { ch: "snd-ch-right", bars: "snd-bars-right", pct: wave.rightPct, on: active && wave.rightPct >= 55 },
-    ];
-    const shape = [0.68, 1.0, 0.86, 0.62];
-    chMap.forEach((item) => {
-      const chEl = document.getElementById(item.ch);
-      const barsEl = document.getElementById(item.bars);
-      if (chEl) chEl.classList.toggle("active", item.on);
-      if (barsEl) {
-        Array.from(barsEl.children).forEach((bar, i) => {
-          const h = active ? Math.max(8, Math.round((item.pct / 100) * 40 * shape[i % shape.length])) : 10;
-          bar.style.height = `${h}px`;
+  function updateSoundPlayerUi(opts) {
+    const sc = currentSoundScenario();
+    const dur = (sndAudioEl && Number.isFinite(sndAudioEl.duration) && sndAudioEl.duration > 0)
+      ? sndAudioEl.duration
+      : (sc.durationSec || 4.0);
+    const cur = opts && typeof opts.currentTime === "number"
+      ? Math.max(0, Math.min(dur, opts.currentTime))
+      : (sndAudioEl ? Math.max(0, Math.min(dur, Number(sndAudioEl.currentTime) || 0)) : 0);
+    const pct = dur > 0 ? Math.max(0, Math.min(100, Math.round((cur / dur) * 100))) : 0;
+    const isPlaying = Boolean(opts && opts.playing);
+    const isEnded = Boolean(opts && opts.ended);
+
+    const playBtn = document.getElementById("snd-play-btn");
+    const statusEl = document.getElementById("snd-play-status");
+    const timeEl = document.getElementById("snd-time-readout");
+    const fillEl = document.getElementById("snd-progress-fill");
+    const trackEl = document.getElementById("snd-progress-track");
+
+    if (playBtn) {
+      playBtn.classList.toggle("playing", isPlaying);
+      playBtn.textContent = isPlaying ? "일시정지" : (isEnded ? "다시 듣기" : "소리 듣기");
+    }
+    if (statusEl) {
+      if (opts && opts.errorText) statusEl.textContent = opts.errorText;
+      else if (isPlaying) statusEl.textContent = "인게임 사운드 재생 중";
+      else if (isEnded) statusEl.textContent = "재생 완료 · 다시 듣기";
+      else statusEl.textContent = "재생해서 들어보세요";
+    }
+    if (timeEl) timeEl.textContent = `${cur.toFixed(1)}s / ${dur.toFixed(1)}s`;
+    if (fillEl) fillEl.style.width = `${pct}%`;
+    if (trackEl) trackEl.setAttribute("aria-valuenow", String(pct));
+  }
+
+  function stopSoundQuizAudio() {
+    if (!sndAudioEl) return;
+    try {
+      sndAudioEl.pause();
+      sndAudioEl.currentTime = 0;
+    } catch {}
+    updateSoundPlayerUi({ currentTime: 0, playing: false, ended: false });
+  }
+
+  function playSoundQuizAudio(forceRestart) {
+    if (!sndAudioEl) return;
+    const sc = currentSoundScenario();
+    if (sndAudioEl.getAttribute("src") !== sc.audio) {
+      sndAudioEl.src = sc.audio;
+      sndAudioEl.load();
+    }
+    if (!forceRestart && !sndAudioEl.paused && !sndAudioEl.ended) {
+      sndAudioEl.pause();
+      updateSoundPlayerUi({ playing: false, ended: false });
+      return;
+    }
+    try {
+      if (forceRestart || sndAudioEl.ended || sndAudioEl.currentTime >= (sndAudioEl.duration || sc.durationSec || 4.0) - 0.05) {
+        sndAudioEl.currentTime = 0;
+      }
+      const p = sndAudioEl.play();
+      updateSoundPlayerUi({ playing: true, ended: false });
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          updateSoundPlayerUi({ playing: false, ended: false, errorText: "기기 소리 설정을 확인하고 다시 눌러주세요" });
         });
       }
-    });
+    } catch {
+      updateSoundPlayerUi({ playing: false, ended: false, errorText: "기기 소리 설정을 확인하고 다시 눌러주세요" });
+    }
   }
 
-  function synthesizePubgSoundCue(sc) {
-    const synth = sc.synth;
-    const wave = sc.visualWave;
-    updateSoundWaveVisual(wave, true);
-    clearTimeout(sndWaveTimer);
-    sndWaveTimer = setTimeout(() => updateSoundWaveVisual(wave, false), Math.max(1200, synth.pulseCount * synth.intervalMs + 500));
-
-    const noteEl = document.getElementById("snd-fallback-note");
-    const cuePill = document.getElementById("snd-cue-pill");
-    if (cuePill) cuePill.textContent = sc.cueHint;
-
-    const ctx = sfxEnabled ? ensureSoundDrillCtx() : null;
-    if (!ctx) {
-      if (noteEl) {
-        noteEl.textContent = `무음/헤드폰 미착용 시각 파형 안내 — ${wave.cueTag} (좌 ${wave.leftPct}% · 정면 ${wave.centerPct}% · 우 ${wave.rightPct}%)`;
-      }
-      return false;
-    }
-    if (noteEl) {
-      noteEl.textContent = `스테레오 WebAudio 재생 중 (무음·헤드폰 미착용 시 시각 파형 동시 표시 — 좌 ${wave.leftPct}% · 정면 ${wave.centerPct}% · 우 ${wave.rightPct}%)`;
-    }
-
-    try {
-      const now = ctx.currentTime + 0.03;
-      const sampleRate = ctx.sampleRate || 44100;
-      const burstSec = sc.category === "gunshot" ? 0.16 : 0.10;
-      const bufLen = Math.max(256, Math.floor(sampleRate * burstSec));
-      const noiseBuf = ctx.createBuffer(1, bufLen, sampleRate);
-      const data = noiseBuf.getChannelData(0);
-      for (let i = 0; i < bufLen; i++) {
-        const env = Math.exp(-i / (bufLen * (sc.category === "gunshot" ? 0.24 : 0.32)));
-        data[i] = (Math.random() * 2 - 1) * env;
-      }
-
-      const master = ctx.createGain();
-      master.gain.setValueAtTime(Math.min(0.95, Math.max(0.15, synth.gain * 0.55)), now);
-
-      let outNode = master;
-      if (typeof ctx.createStereoPanner === "function") {
-        const panner = ctx.createStereoPanner();
-        panner.pan.setValueAtTime(Math.max(-1, Math.min(1, synth.pan)), now);
-        master.connect(panner);
-        outNode = panner;
-      }
-      outNode.connect(ctx.destination);
-
-      for (let p = 0; p < synth.pulseCount; p++) {
-        const t = now + (p * synth.intervalMs) / 1000;
-        const src = ctx.createBufferSource();
-        src.buffer = noiseBuf;
-
-        const filter = ctx.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.frequency.setValueAtTime(synth.lowpassHz, t);
-        filter.Q.setValueAtTime(sc.category === "footstep" ? 1.8 : 0.9, t);
-
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.exponentialRampToValueAtTime(1.0, t + 0.012);
-        g.gain.exponentialRampToValueAtTime(0.001, t + burstSec);
-
-        src.connect(filter);
-        filter.connect(g);
-        g.connect(master);
-        src.start(t);
-        src.stop(t + burstSec + 0.02);
-
-        // 저역 충격음(발구름/총성 반동)
-        const osc = ctx.createOscillator();
-        const og = ctx.createGain();
-        osc.type = sc.category === "gunshot" ? "triangle" : "sine";
-        osc.frequency.setValueAtTime(sc.category === "gunshot" ? 165 : 108, t);
-        osc.frequency.exponentialRampToValueAtTime(sc.category === "gunshot" ? 42 : 48, t + 0.09);
-        og.gain.setValueAtTime(sc.category === "gunshot" ? 0.55 : 0.34, t);
-        og.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
-        osc.connect(og);
-        og.connect(master);
-        osc.start(t);
-        osc.stop(t + 0.12);
-      }
-      return true;
-    } catch {
-      return false;
-    }
+  if (sndAudioEl) {
+    sndAudioEl.addEventListener("timeupdate", () => {
+      updateSoundPlayerUi({ playing: !sndAudioEl.paused && !sndAudioEl.ended, ended: sndAudioEl.ended });
+    });
+    sndAudioEl.addEventListener("loadedmetadata", () => {
+      updateSoundPlayerUi({ currentTime: 0, playing: !sndAudioEl.paused && !sndAudioEl.ended, ended: false });
+    });
+    sndAudioEl.addEventListener("ended", () => {
+      const sc = currentSoundScenario();
+      const dur = Number.isFinite(sndAudioEl.duration) && sndAudioEl.duration > 0 ? sndAudioEl.duration : (sc.durationSec || 4.0);
+      updateSoundPlayerUi({ currentTime: dur, playing: false, ended: true });
+    });
+    sndAudioEl.addEventListener("pause", () => {
+      if (!sndAudioEl.ended) updateSoundPlayerUi({ playing: false, ended: false });
+    });
   }
 
   function renderSoundDrill() {
     sndAnswered = false;
     const list = BANK.SOUND_DRILL_SCENARIOS;
-    sndIdx = Math.max(0, Math.min(list.length - 1, sndIdx));
-    const sc = list[sndIdx];
+    const sc = currentSoundScenario();
 
     const badge = document.getElementById("snd-score-badge");
-    const catPill = document.getElementById("snd-cat-pill");
-    const cuePill = document.getElementById("snd-cue-pill");
     const idxEl = document.getElementById("snd-idx-readout");
-    const titleEl = document.getElementById("snd-title");
-    const hintEl = document.getElementById("snd-hint");
+    const sceneImg = document.getElementById("snd-scene-img");
+    const qEl = document.getElementById("snd-question");
     const optEl = document.getElementById("snd-options");
     const expEl = document.getElementById("snd-explain-box");
 
     if (badge) badge.textContent = `${sndState.solvedIds.length} / ${list.length} 완료`;
-    if (catPill) catPill.textContent = sc.categoryLabel;
-    if (cuePill) cuePill.textContent = "방향·거리 청취 대기";
     if (idxEl) idxEl.textContent = `${sndIdx + 1} / ${list.length}`;
-    if (titleEl) titleEl.textContent = sc.title;
-    if (hintEl) hintEl.textContent = "사운드 재생 버튼을 눌러 방향과 거리를 맞혀 보세요";
+    if (sceneImg) {
+      sceneImg.src = sc.image;
+      sceneImg.alt = sc.imageAlt;
+    }
+    if (sndAudioEl) {
+      try { sndAudioEl.pause(); } catch {}
+      if (sndAudioEl.getAttribute("src") !== sc.audio) {
+        sndAudioEl.src = sc.audio;
+        sndAudioEl.load();
+      } else {
+        try { sndAudioEl.currentTime = 0; } catch {}
+      }
+    }
+    updateSoundPlayerUi({ currentTime: 0, playing: false, ended: false });
+    if (qEl) qEl.textContent = sc.question;
     if (expEl) expEl.hidden = true;
-    updateSoundWaveVisual(sc.visualWave, false);
 
     if (optEl) {
       optEl.replaceChildren();
@@ -18341,7 +18272,6 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     const res = BANK.gradeSoundDrillAnswer({ scenarioId: sc.id, choiceIndex });
     sndState = BANK.recordSoundDrillAttempt(sndState, res);
     saveJson(STORAGE_KEYS.soundDrill, sndState);
-    updateSoundWaveVisual(sc.visualWave, true);
 
     const badge = document.getElementById("snd-score-badge");
     if (badge) badge.textContent = `${sndState.solvedIds.length} / ${BANK.SOUND_DRILL_SCENARIOS.length} 완료`;
@@ -18354,15 +18284,15 @@ else root.MRI_PUBG_GROWTH = GROWTH;
 
     const expEl = document.getElementById("snd-explain-box");
     const headEl = document.getElementById("snd-result-head");
-    const bodyEl = document.getElementById("snd-explain-body");
+    const tagEl = document.getElementById("snd-reveal-tag");
     const tipEl = document.getElementById("snd-tip-box");
     if (headEl) {
       headEl.textContent = res.isCorrect
-        ? `정답 ${res.correctKey} · 실전 방향·거리 판단 적중`
+        ? `정답 ${res.correctKey}`
         : `오답 (${res.selectedKey} 선택 · 정답 ${res.correctKey})`;
     }
-    if (bodyEl) bodyEl.textContent = res.explain;
-    if (tipEl) tipEl.textContent = `사운드 팁: ${res.tip}`;
+    if (tagEl) tagEl.textContent = res.revealTag;
+    if (tipEl) tipEl.textContent = res.tip;
     if (expEl) expEl.hidden = false;
 
     autoStampWeeklyRoutine("sound");
@@ -18370,20 +18300,23 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   }
 
   document.getElementById("snd-play-btn").addEventListener("click", () => {
-    synthesizePubgSoundCue(BANK.SOUND_DRILL_SCENARIOS[sndIdx]);
+    playSoundQuizAudio(false);
   });
   document.getElementById("snd-replay-btn").addEventListener("click", () => {
-    synthesizePubgSoundCue(BANK.SOUND_DRILL_SCENARIOS[sndIdx]);
+    playSoundQuizAudio(true);
   });
   document.getElementById("snd-prev-btn").addEventListener("click", () => {
+    stopSoundQuizAudio();
     sndIdx = (sndIdx - 1 + BANK.SOUND_DRILL_SCENARIOS.length) % BANK.SOUND_DRILL_SCENARIOS.length;
     renderSoundDrill();
   });
   document.getElementById("snd-next-btn").addEventListener("click", () => {
+    stopSoundQuizAudio();
     sndIdx = (sndIdx + 1) % BANK.SOUND_DRILL_SCENARIOS.length;
     renderSoundDrill();
   });
   document.getElementById("snd-next-after-btn").addEventListener("click", () => {
+    stopSoundQuizAudio();
     sndIdx = (sndIdx + 1) % BANK.SOUND_DRILL_SCENARIOS.length;
     renderSoundDrill();
   });

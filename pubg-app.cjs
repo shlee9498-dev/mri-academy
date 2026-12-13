@@ -631,6 +631,7 @@ function mountPubgApp(app, deps = {}) {
 //   MP4 는 모바일 Safari/Chrome 호환을 위해 HTTP Range (206 Partial Content) 를 지원한다.
 const SCENE_FILE_RE = /^[a-z0-9_-]{1,64}\.(webp|mp4)$/;
 const WEBP_ASSET_RE = /^[a-z0-9_-]{1,64}\.webp$/;
+const SOUND_ASSET_RE = /^[a-z0-9_-]{1,64}\.(webp|mp3)$/;
 const RANGE_RE = /^bytes=(\d+)-(\d*)$/;
 
 function loadPubgAppScenes(dir = nodePath.join(__dirname, "pubg-app-scenes")) {
@@ -647,18 +648,47 @@ function loadPubgAppScenes(dir = nodePath.join(__dirname, "pubg-app-scenes")) {
   return map;
 }
 
-function loadWebpDir(dir) {
+function loadAssetDir(dir, allowRe) {
   const map = new Map();
   let names = [];
   try { names = fs.readdirSync(dir); } catch { return map; }
   for (const name of names) {
-    if (!WEBP_ASSET_RE.test(name)) continue;
+    if (!allowRe.test(name)) continue;
     try {
       const buf = fs.readFileSync(nodePath.join(dir, name));
       if (buf.length > 0) map.set(name, buf);
     } catch { /* unreadable file skipped */ }
   }
   return map;
+}
+
+function loadWebpDir(dir) {
+  return loadAssetDir(dir, WEBP_ASSET_RE);
+}
+
+function sendByteRangeAsset(req, res, buf, mime, allowRange) {
+  res.setHeader("Cache-Control", "public, max-age=604800");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Accept-Ranges", "bytes");
+  if (allowRange && typeof req.headers.range === "string") {
+    const m = RANGE_RE.exec(req.headers.range.trim());
+    if (m) {
+      const total = buf.length;
+      const start = Number(m[1]);
+      const end = m[2] ? Math.min(Number(m[2]), total - 1) : total - 1;
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start >= total || start > end) {
+        res.setHeader("Content-Range", `bytes */${total}`);
+        return res.status(416).end();
+      }
+      const chunk = buf.subarray(start, end + 1);
+      res.status(206);
+      res.setHeader("Content-Range", `bytes ${start}-${end}/${total}`);
+      res.setHeader("Content-Length", String(chunk.length));
+      return res.type(mime).send(chunk);
+    }
+  }
+  res.setHeader("Content-Length", String(buf.length));
+  return res.type(mime).send(buf);
 }
 
 function loadMediaManifest(filePath = nodePath.join(__dirname, "pubg-app-media-manifest.json")) {
@@ -677,6 +707,7 @@ function mountPubgAppScenes(app, deps = {}) {
   const sceneLimit = limitFn("pubg_app_scene", 240, 60_000);
   const scenes = loadPubgAppScenes(deps.dir);
   const tacticalAssets = loadWebpDir(deps.tacticalDir || nodePath.join(__dirname, "assets", "pubg-app", "tactical"));
+  const soundAssets = loadAssetDir(deps.soundDir || nodePath.join(__dirname, "assets", "pubg-app", "sound"), SOUND_ASSET_RE);
   const manifestPath = deps.manifestPath || nodePath.join(__dirname, "pubg-app-media-manifest.json");
 
   app.get("/pubg-app-scenes/:sceneFile", sceneLimit, (req, res) => {
@@ -722,6 +753,18 @@ function mountPubgAppScenes(app, deps = {}) {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Content-Length", String(buf.length));
     return res.type("image/webp").send(buf);
+  });
+
+  // Phase 9: 실제 배그 리플레이 순수 게임 사운드 퀴즈 에셋(sq_01..06.webp / sq_01..06.mp3) 정적 서빙 (Range 206 지원)
+  app.get("/assets/pubg-app/sound/:assetFile", sceneLimit, (req, res) => {
+    const key = String(req.params.assetFile || "");
+    if (!SOUND_ASSET_RE.test(key) || !soundAssets.has(key)) {
+      return res.status(404).type("text/plain").send("sound_asset_not_found");
+    }
+    const buf = soundAssets.get(key);
+    const isMp3 = key.endsWith(".mp3");
+    const mime = isMp3 ? "audio/mpeg" : "image/webp";
+    return sendByteRangeAsset(req, res, buf, mime, isMp3);
   });
 
   const sendManifest = (req, res) => {

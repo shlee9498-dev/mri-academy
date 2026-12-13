@@ -95,7 +95,7 @@ test("Google Play TWA 필수 자산 — .well-known/assetlinks.json · pubg-app.
   assert.ok(Array.isArray(manifest.screenshots) && manifest.screenshots.length >= 4);
 });
 
-test("Phase 9 매니페스트 정적 자산 — build-site dist/<url> 경로에 24장 WebP 전부 실재(404 회귀 차단)", () => {
+test("Phase 9 매니페스트 정적 자산 — build-site dist/<url> 경로에 24장 전술 WebP + 12개 사운드 에셋 전부 실재(404 회귀 차단)", () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "site-phase9-"));
   try {
     build({ out });
@@ -111,6 +111,15 @@ test("Phase 9 매니페스트 정적 자산 — build-site dist/<url> 경로에 
         const distAbs = path.join(out, rel);
         assert.ok(fs.existsSync(distAbs), `Cloudflare Pages dist 누락(404 위험): ${rel}`);
         assert.ok(fs.statSync(distAbs).size > 1024, `dist 자산 크기 검증: ${rel}`);
+      }
+    }
+    for (let i = 1; i <= 6; i++) {
+      const n = String(i).padStart(2, "0");
+      for (const ext of ["webp", "mp3"]) {
+        const rel = `assets/pubg-app/sound/sq_${n}.${ext}`;
+        const distAbs = path.join(out, rel);
+        assert.ok(fs.existsSync(distAbs), `Cloudflare Pages dist 사운드 자산 누락(404 위험): ${rel}`);
+        assert.ok(fs.statSync(distAbs).size > 1024, `dist 사운드 자산 크기 검증: ${rel}`);
       }
     }
   } finally {
