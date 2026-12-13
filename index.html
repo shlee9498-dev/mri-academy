@@ -626,19 +626,19 @@ html.vr-lock{overflow:hidden}
 <div class="proof-gallery-wrap">
 <div class="proof-gallery-head"><b>인게임 공식 순위표 · 경쟁전 전적 인증</b><span>사진을 누르면 원본 크기로 확인할 수 있어요</span></div>
 <div class="proof-gallery">
-<button type="button" class="proof-thumb" data-proof-src="img/proof/proof_s36_kakao_rank1.webp" data-proof-title="시즌 36 카카오 순위표 1위 · MRIacademy" data-proof-sub="서바이버 · 평균 피해량 674 · 평균 순위 3 · KDA 10.21">
+<button type="button" class="proof-thumb" data-proof-id="s36_rank1">
 <span class="proof-thumb-img"><img src="img/proof/proof_s36_kakao_rank1.webp" alt="시즌 36 카카오 순위표 1위 인증" width="320" height="180" loading="lazy"><span class="proof-thumb-zoom">원본 보기</span></span>
 <span class="proof-thumb-cap"><strong>S36 카카오 순위표 #1</strong><span>MRIacademy · KDA 10.21</span></span>
 </button>
-<button type="button" class="proof-thumb" data-proof-src="img/proof/proof_s36_kakao_survivor.webp" data-proof-title="시즌 36 경쟁전 서바이버 5,002 RP" data-proof-sub="평균 순위 2.8 · KDA 10.02 · 평균 피해량 614.1 · 승률 55% · TOP10 96%">
+<button type="button" class="proof-thumb" data-proof-id="s36_survivor">
 <span class="proof-thumb-img"><img src="img/proof/proof_s36_kakao_survivor.webp" alt="시즌 36 경쟁전 서바이버 5002 RP 인증" width="320" height="180" loading="lazy"><span class="proof-thumb-zoom">원본 보기</span></span>
 <span class="proof-thumb-cap"><strong>S36 서바이버 5,002 RP</strong><span>승률 55% · TOP10 96%</span></span>
 </button>
-<button type="button" class="proof-thumb" data-proof-src="img/proof/proof_s29_kakao_rank1.webp" data-proof-title="시즌 29 카카오 순위표 1위 · TCN_MRIacademy" data-proof-sub="5,000 RP · 356매치 · 평균 피해량 684 · 평균 순위 3 · KDA 10.37">
+<button type="button" class="proof-thumb" data-proof-id="s29_rank1">
 <span class="proof-thumb-img"><img src="img/proof/proof_s29_kakao_rank1.webp" alt="시즌 29 카카오 순위표 1위 인증" width="320" height="180" loading="lazy"><span class="proof-thumb-zoom">원본 보기</span></span>
 <span class="proof-thumb-cap"><strong>S29 카카오 순위표 #1</strong><span>5,000 RP · 평균 딜량 684</span></span>
 </button>
-<button type="button" class="proof-thumb" data-proof-src="img/proof/proof_s29_kakao_stats.webp" data-proof-title="시즌 29 경쟁전 스쿼드 공식 스탯" data-proof-sub="평균 순위 3.3 · KDA 10.37 · 평균 피해량 684.7 · 승률 46% · TOP10 95%">
+<button type="button" class="proof-thumb" data-proof-id="s29_stats">
 <span class="proof-thumb-img"><img src="img/proof/proof_s29_kakao_stats.webp" alt="시즌 29 경쟁전 스쿼드 공식 스탯 인증" width="320" height="180" loading="lazy"><span class="proof-thumb-zoom">원본 보기</span></span>
 <span class="proof-thumb-cap"><strong>S29 마스터 5,000 RP 스탯</strong><span>KDA 10.37 · 684.7 딜량</span></span>
 </button>
@@ -1354,12 +1354,37 @@ applyVoucherValidity(VOUCHER_VALIDITY_MONTHS);
   var sub = document.getElementById("proofLbSub");
   var closeBtn = document.getElementById("proofLbClose");
   if (!dlg || typeof dlg.showModal !== "function") return;
-  document.querySelectorAll(".proof-thumb[data-proof-src]").forEach(function(btn){
+  var PROOFS = {
+    s36_rank1: {
+      src: "img/proof/proof_s36_kakao_rank1.webp",
+      title: "시즌 36 카카오 순위표 1위 · MRIacademy",
+      sub: "서바이버 · 평균 피해량 674 · 평균 순위 3 · KDA 10.21"
+    },
+    s36_survivor: {
+      src: "img/proof/proof_s36_kakao_survivor.webp",
+      title: "시즌 36 경쟁전 서바이버 5,002 RP",
+      sub: "평균 순위 2.8 · KDA 10.02 · 평균 피해량 614.1 · 승률 55% · TOP10 96%"
+    },
+    s29_rank1: {
+      src: "img/proof/proof_s29_kakao_rank1.webp",
+      title: "시즌 29 카카오 순위표 1위 · TCN_MRIacademy",
+      sub: "5,000 RP · 356매치 · 평균 피해량 684 · 평균 순위 3 · KDA 10.37"
+    },
+    s29_stats: {
+      src: "img/proof/proof_s29_kakao_stats.webp",
+      title: "시즌 29 경쟁전 스쿼드 공식 스탯",
+      sub: "평균 순위 3.3 · KDA 10.37 · 평균 피해량 684.7 · 승률 46% · TOP10 95%"
+    }
+  };
+  document.querySelectorAll(".proof-thumb[data-proof-id]").forEach(function(btn){
     btn.addEventListener("click", function(){
-      img.src = btn.getAttribute("data-proof-src") || "";
-      img.alt = btn.getAttribute("data-proof-title") || "원장 공식 전적 인증";
-      title.textContent = btn.getAttribute("data-proof-title") || "원장 공식 전적 인증";
-      sub.textContent = btn.getAttribute("data-proof-sub") || "";
+      var key = btn.getAttribute("data-proof-id");
+      var item = Object.prototype.hasOwnProperty.call(PROOFS, key) ? PROOFS[key] : null;
+      if (!item) return;
+      img.src = item.src;
+      img.alt = item.title;
+      title.textContent = item.title;
+      sub.textContent = item.sub;
       dlg.showModal();
     });
   });
