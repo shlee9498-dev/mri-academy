@@ -53,7 +53,7 @@ function chatbotPriceFacts(P, validityMonths = null, opts = {}, weekendDescArg =
   const lines = [
     `- 레슨 수강권: 레슨 10회 수강권 ${won(P.lesson10)} / 20회 ${won(P.lesson20)} / 30회 ${won(P.lesson30)} / 100회 ${won(P.lesson100)}.`,
     `- 멤버십 첫 결제 할인: 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30회 수강권 ${won(M.lesson30)} · 100회 수강권 ${won(M.lesson100)}(10% 할인). 10회 · 20회 수강권은 멤버십 할인이 없습니다.`,
-    `- 쓰는 규칙: 그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회.`,
+    `- 쓰는 규칙: 그룹(참여형) 레슨(2시간 연강부터) 2시간 = 5회 · 3시간 = 8회 · 4시간 = 10회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회 (그룹은 같은 회차로 딱 2배 시간).`,
   ];
   if (legacyActive) {
     lines.push(

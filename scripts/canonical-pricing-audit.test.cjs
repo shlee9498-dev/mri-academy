@@ -200,3 +200,54 @@ test("(c) 환불(refundAmount) & 트레이너 지급(0.70) — 실제 낸 회당
   assert.equal(out.payable, E.floor100((5 * 4500 + 30 * 4500 + 4 * 5500) * 0.70));
   assert.equal(out.payable, 125600);
 });
+
+test("(d) 그룹(참여형) 레슨 차감 정본 문구(e3777+e3779) — 2시간=5회·3시간=8회·4시간=10회 통일 및 구 1판=1회/그룹 N판 잔존 0건", () => {
+  const CANONICAL_GROUP_RULE = "그룹(참여형) 레슨(2시간 연강부터) 2시간 = 5회 · 3시간 = 8회 · 4시간 = 10회";
+  const CANONICAL_PERSONAL_RULE = "개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회";
+  const STALE_PATTERNS = [
+    /그룹\s*·?\s*관전형\s*레슨\s*1판\s*=\s*1회/,
+    /1판\s*=\s*1회/,
+    /그룹\s*(?:10|20|30|100)판/,
+    /실제로\s*한\s*판\s*수만큼/,
+  ];
+
+  // 1) index.html: 수강권 4종 카드(10/20/30/100회) + 상단 규칙 + 하단 '수강권 쓰는 규칙' 표 + FAQ
+  const indexHtml = read("index.html");
+  for (const required of [
+    "개인 2시간 또는 그룹 4시간(2시간×2회)",
+    "개인 4시간 또는 그룹 8시간",
+    "개인 6시간 또는 그룹 12시간",
+    "개인 20시간 또는 그룹 40시간",
+    "그룹(참여형) 레슨(2시간 연강부터)",
+    "2시간 = 5회 · 3시간 = 8회 · 4시간 = 10회",
+    CANONICAL_PERSONAL_RULE,
+    "<h3>수강권 쓰는 규칙</h3>",
+    "그룹(참여형) 2시간 (2시간 연강부터)<b>5회</b>",
+    "그룹(참여형) 3시간<b>8회</b>",
+    "그룹(참여형) 4시간<b>10회</b>",
+  ]) {
+    assert.ok(indexHtml.includes(required), `index.html 누락: ${required}`);
+  }
+
+  // 2) 전 결제/약관/프리뷰/챗봇 표면 정본 일치 + 오해 소지 문구 0건
+  for (const file of ["index.html", "apply.html", "terms.html", "preview-a.html", "preview-b.html", "price-book.cjs"]) {
+    const src = read(file);
+    assert.ok(src.includes("2시간 = 5회 · 3시간 = 8회 · 4시간 = 10회"), `${file} 그룹 차감 규칙 누락`);
+    assert.ok(src.includes(CANONICAL_PERSONAL_RULE), `${file} 개인 차감 규칙 누락`);
+    if (file !== "index.html") {
+      assert.ok(src.includes(CANONICAL_GROUP_RULE), `${file} 그룹(참여형) 정본 문구 누락`);
+    }
+    for (const pat of STALE_PATTERNS) {
+      assert.equal(pat.test(src), false, `${file} 구 문구 잔존: ${pat}`);
+    }
+  }
+
+  // 3) server.js 챗봇 SYSTEM_TEMPLATE 도 정본 일치 + 1판 = 1회 0건
+  const serverSrc = read("server.js");
+  const tpl = serverSrc.slice(serverSrc.indexOf("const SYSTEM_TEMPLATE"), serverSrc.indexOf("const priceBook = require"));
+  assert.ok(tpl.includes(CANONICAL_GROUP_RULE), "server.js SYSTEM_TEMPLATE 그룹 차감 규칙 누락");
+  assert.ok(tpl.includes(CANONICAL_PERSONAL_RULE), "server.js SYSTEM_TEMPLATE 개인 차감 규칙 누락");
+  for (const pat of STALE_PATTERNS) {
+    assert.equal(pat.test(tpl), false, `server.js SYSTEM_TEMPLATE 구 문구 잔존: ${pat}`);
+  }
+});
