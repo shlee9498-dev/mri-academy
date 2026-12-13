@@ -253,10 +253,14 @@ test("BLOCKER 1 · BLOCKER 2 · BLOCKER 3 · BLOCKER 4 · Secondary 6 회귀 검
   const roleQ = queries.find((x) => x.table === "role_event_entries");
   assert.ok(roleQ && roleQ.q.includes("verified_at=not.is.null"), "role_event_entries 쿼리에 verified_at=not.is.null 필수");
 
-  // BLOCKER 3: ranked_only 선수에 ptsPerGame · rankedBlended · tierSource 정상 노출
+  // BLOCKER 3 + q_1797158 배치(잠정): 0판 + 경쟁전 20판+ 보유자 → placement_provisional (배치(잠정) · 숫자 1~9T · rankedBlended:true)
   const rkRow = tableRes.body.list.find((r) => r.ign === "GmI_RankedOnly");
   assert.equal(rkRow.rankedBlended, true);
-  assert.equal(rkRow.tierSource, "ranked_only");
+  assert.equal(rkRow.tierSource, "placement_provisional");
+  assert.equal(rkRow.placementBasis, "ranked_only");
+  assert.equal(rkRow.isPlacementProvisional, true);
+  assert.equal(rkRow.provisionalLabel, "배치(잠정)");
+  assert.equal(rkRow.tier, 2); // Master(400 + 20 = 420 -> 2T 395~489)
   assert.equal(rkRow.ptsPerGame, 7.3);
 
   // BLOCKER 2: 첫참가 회원의 lookupAccount / lookupIgn 은 found:false 이면서 isFirstParticipation:true 유지
@@ -431,10 +435,14 @@ test("시즌 분리(current/archive/all) · 스위치(GET/POST /config) · 12/12
   assert.equal(byCur.GmI_Terror.rawTier, 1);
   assert.equal(byCur.GmI_Terror.tier, 5);
   assert.equal(byCur.GmI_Terror.stepCapped, true);
-  // 1~8회만 참여(이번 시즌 0판): placementRef 로만 참고
+  // 1~8회만 참여(이번 시즌 0판): 예전 킬내기 기록 기반으로 배치(잠정) 숫자 티어 자동 부여 (첫참가 탈락 방지!)
   assert.equal(byCur.GmI_OldOnly.games, 0);
-  assert.equal(byCur.GmI_OldOnly.isFirstParticipation, true);
-  assert.ok(byCur.GmI_OldOnly.placementRef && byCur.GmI_OldOnly.placementRef.usage === "placement_reference_only");
+  assert.equal(byCur.GmI_OldOnly.isFirstParticipation, false);
+  assert.equal(byCur.GmI_OldOnly.isPlacementProvisional, true);
+  assert.equal(byCur.GmI_OldOnly.tierSource, "placement_provisional");
+  assert.equal(byCur.GmI_OldOnly.provisionalLabel, "배치(잠정)");
+  assert.ok(byCur.GmI_OldOnly.tier >= 1 && byCur.GmI_OldOnly.tier <= 9);
+  assert.ok(byCur.GmI_OldOnly.placementRef && byCur.GmI_OldOnly.placementRef.usage === "placement_provisional");
 
   // 2) ?season=archive: 1~8회 보관만 반환
   const rArc = makeRes();

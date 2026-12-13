@@ -19,6 +19,7 @@ const {
   PERSONAL_SCORE_WEIGHT,
   PROVISIONAL_MAX_GAMES,
   PROVISIONAL_LABEL,
+  PLACEMENT_PROVISIONAL_LABEL,
   STEP_LIMIT_POLICY,
   DEFAULT_TIER_CONFIG,
   MIN_KILLRACE_GAMES_FULL,
@@ -95,7 +96,14 @@ function sanitizeOfficialRow(r) {
   const finalScore = !isFirst && r.finalScore != null && Number.isFinite(Number(r.finalScore)) ? Number(r.finalScore) : null;
   const ptsPerGame = finalScore != null ? finalScore : (combinedScore != null ? combinedScore : 0);
   const games = Number(r.games) || 0;
-  const provisional = typeof r.provisional === "boolean" ? r.provisional : (games <= PROVISIONAL_MAX_GAMES);
+  const isPlacementProvisional = !isFirst && (r.isPlacementProvisional === true || blendMode === "placement_provisional" || tierSource === "placement_provisional");
+  const provisional = isPlacementProvisional ? true : (typeof r.provisional === "boolean" ? r.provisional : (games <= PROVISIONAL_MAX_GAMES));
+  const provisionalLabel = isPlacementProvisional
+    ? PLACEMENT_PROVISIONAL_LABEL
+    : (provisional ? PROVISIONAL_LABEL : null);
+  const statusLabel = isFirst
+    ? FIRST_PARTICIPATION_LABEL
+    : (isPlacementProvisional ? PLACEMENT_PROVISIONAL_LABEL : (provisional ? PROVISIONAL_LABEL : "확정"));
   const prevTier = isValidNumericTier(r.prevTier) ? Number(r.prevTier) : null;
   const rawTier = !isFirst && isValidNumericTier(r.rawTier) ? Number(r.rawTier) : (isFirst ? null : Number(r.tier));
   return {
@@ -109,8 +117,12 @@ function sanitizeOfficialRow(r) {
     relativeTier: isFirst ? null : Number(r.tier),
     tierLabel: String(r.tierLabel || (isFirst ? FIRST_PARTICIPATION_LABEL : "")),
     isFirstParticipation: isFirst,
+    isPlacementProvisional,
     provisional,
-    provisionalLabel: provisional ? PROVISIONAL_LABEL : null,
+    provisionalLabel,
+    statusLabel,
+    ...(r.placementBasis ? { placementBasis: String(r.placementBasis) } : {}),
+    ...(r.placementDetail && typeof r.placementDetail === "object" ? { placementDetail: r.placementDetail } : {}),
     games,
     kills: Number(r.kills) || 0,
     damage: Number(r.damage) || 0,
@@ -202,6 +214,11 @@ function formatLookupHit(q, r, via, isCanonical = false) {
     relativeTier: clean.relativeTier,
     tierLabel: clean.tierLabel,
     isFirstParticipation: false,
+    isPlacementProvisional: clean.isPlacementProvisional,
+    provisional: clean.provisional,
+    provisionalLabel: clean.provisionalLabel,
+    statusLabel: clean.statusLabel,
+    ...(clean.placementBasis ? { placementBasis: clean.placementBasis } : {}),
     rankedBlended: clean.rankedBlended,
     tierSource: clean.tierSource,
     rank: clean.rank,
@@ -226,14 +243,17 @@ function formatLookupHit(q, r, via, isCanonical = false) {
 // ignRows = 그 닉을 쓴 계정 줄 + 묶음 계정들의 최근 닉 줄(event_match_players · 최신순)
 function lookup({ ign, list, firstMap = null, merge, accountsOfIgn, ignRows, isCanonical = false }) {
   const q = String(ign || "").trim();
-  const row = list[q.toLowerCase()];
+  const qLow = q.toLowerCase();
+  const row = list[qLow];
   if (row) return formatLookupHit(q, row, "self", isCanonical);
+  const gmiAlt = qLow.startsWith("gmi_") ? qLow.slice(4) : `gmi_${qLow}`;
+  if (gmiAlt && list[gmiAlt]) return formatLookupHit(q, list[gmiAlt], "gmi_alias", isCanonical);
   const by = tierRowsByMerge(list, merge || {}, ignRows || []);
   for (const acc of accountsOfIgn || []) {
     if (by[acc]) return formatLookupHit(q, by[acc], "merge", isCanonical);
   }
   if (isCanonical) {
-    const firstRow = firstMap && firstMap[q.toLowerCase()] ? firstMap[q.toLowerCase()] : null;
+    const firstRow = firstMap && firstMap[qLow] ? firstMap[qLow] : null;
     return formatFirstParticipationLookup(q, firstRow);
   }
   return { ign: q, found: false };
@@ -267,6 +287,7 @@ function toStoredTierState(rows, { season = "all", updatedAt } = {}) {
     updatedAt: updatedAt || new Date().toISOString(),
     count: cleanRows.length,
     tieredCount: summary.tieredCount,
+    placementProvisionalCount: summary.placementProvisionalCount || 0,
     firstParticipationCount: summary.firstParticipationCount,
     tierCounts: summary.tierCounts,
     list,
@@ -503,8 +524,8 @@ function createTiers({
     return rows.length ? rows[0] : null;
   }
 
-  // 디코 표시명 + 경쟁전 캐시/스냅샷 + 0판 연동 회원 메타 로딩 (PII: discord_id/real_name/account_id 는 응답에 절대 싣지 않음)
-  async function loadEnrichment({ includeRoster = false } = {}) {
+  // 디코 표시명 + 경쟁전 캐시/스냅샷(전 시즌 이력 포함) + 0판 연동/클랜 로스터 메타 로딩 (PII 절대 제외)
+  async function loadEnrichment({ includeRoster = true } = {}) {
     const [regRows, memberRows, snapRows, roleRows, rankedCacheRow, autoCurRow] = await Promise.all([
       safeSelect("clan_registry", "select=pubg_name,discord_name,account_id,platform,updated_at&order=updated_at.desc&limit=1000"),
       safeSelect("killrace_members", "select=ign,display_name,account_id,platform,updated_at&order=updated_at.desc&limit=1000"),
@@ -547,8 +568,18 @@ function createTiers({
     }
 
     // 경쟁전 전적 우선순위: 1) ops_state 'killrace:ranked_cache' 2) student_snapshots 3) role_event_entries
+    // 최고 시즌 20판+ 배치(잠정) 산정을 위해 다중 시즌 이력(rankedHistoryByIgn / rankedHistoryByAcc)도 함께 수집한다.
     const rankedByIgn = new Map();
     const rankedByAcc = new Map();
+    const rankedHistoryByIgn = new Map();
+    const rankedHistoryByAcc = new Map();
+    const appendHist = (map, key, norm) => {
+      if (!key) return;
+      if (!map.has(key)) map.set(key, []);
+      const arr = map.get(key);
+      if (norm.seasonId && arr.some((x) => x.seasonId === norm.seasonId && x.roundsPlayed === norm.roundsPlayed && x.avgDamage === norm.avgDamage)) return;
+      arr.push(norm);
+    };
     const putRanked = (ign, accId, rawStats) => {
       const norm = normalizeRankedStats(rawStats);
       if (!norm) return;
@@ -556,6 +587,8 @@ function createTiers({
       const a = String(accId || "").trim();
       if (k && !rankedByIgn.has(k)) rankedByIgn.set(k, norm);
       if (a && !rankedByAcc.has(a)) rankedByAcc.set(a, norm);
+      appendHist(rankedHistoryByIgn, k, norm);
+      appendHist(rankedHistoryByAcc, a, norm);
     };
 
     const cacheEntries = rankedCacheRow && rankedCacheRow.value && rankedCacheRow.value.byIgn && typeof rankedCacheRow.value.byIgn === "object"
@@ -563,6 +596,9 @@ function createTiers({
     for (const [ignKey, entry] of Object.entries(cacheEntries)) {
       if (!entry || typeof entry !== "object") continue;
       putRanked(entry.ign || ignKey, entry.accountId, entry.rankedStats || entry);
+      if (Array.isArray(entry.seasonHistory)) {
+        for (const sh of entry.seasonHistory) putRanked(entry.ign || ignKey, entry.accountId, sh);
+      }
     }
     for (const s of snapRows) {
       putRanked(s.player_name, s.account_id, s);
@@ -577,7 +613,7 @@ function createTiers({
       });
     }
 
-    // 킬내기 0판 참가자 후보 (연동 회원 · 현재 세션 신청자 · 선택적 클랜 등록계)
+    // 킬내기 0판 참가자 후보 (현재 세션 신청자 · 연동 회원 · 클랜 등록 로스터)
     const unplayedCandidates = [];
     const seenUnplayed = new Set();
     const pushCandidate = (ign, discordName) => {
@@ -596,13 +632,27 @@ function createTiers({
       for (const r of regRows) pushCandidate(r.pubg_name, r.discord_name);
     }
 
-    return { nickByIgn, accountByIgn, rankedByIgn, rankedByAcc, unplayedCandidates, cacheEntries };
+    return { nickByIgn, accountByIgn, rankedByIgn, rankedByAcc, rankedHistoryByIgn, rankedHistoryByAcc, unplayedCandidates, cacheEntries };
+  }
+
+  function nameVariants(ign, aka) {
+    const base = [ign, ...(Array.isArray(aka) ? aka : [])]
+      .map((n) => String(n || "").trim().toLowerCase())
+      .filter(Boolean);
+    const out = [];
+    const seen = new Set();
+    for (const k of base) {
+      if (!seen.has(k)) { seen.add(k); out.push(k); }
+    }
+    for (const k of base) {
+      const alt = k.startsWith("gmi_") ? k.slice(4) : `gmi_${k}`;
+      if (alt && !seen.has(alt)) { seen.add(alt); out.push(alt); }
+    }
+    return out;
   }
 
   function resolveRankedForPlayer(ign, aka, enrich) {
-    const names = [ign, ...(Array.isArray(aka) ? aka : [])]
-      .map((n) => String(n || "").trim().toLowerCase())
-      .filter(Boolean);
+    const names = nameVariants(ign, aka);
     for (const k of names) {
       if (enrich.rankedByIgn.has(k)) return enrich.rankedByIgn.get(k);
     }
@@ -615,17 +665,32 @@ function createTiers({
     return null;
   }
 
+  function resolveRankedHistoryForPlayer(ign, aka, enrich) {
+    const names = nameVariants(ign, aka);
+    const out = [];
+    for (const k of names) {
+      if (enrich.rankedHistoryByIgn && enrich.rankedHistoryByIgn.has(k)) {
+        out.push(...enrich.rankedHistoryByIgn.get(k));
+      }
+    }
+    for (const k of names) {
+      const acc = enrich.accountByIgn.get(k);
+      if (acc && acc.accountId && enrich.rankedHistoryByAcc && enrich.rankedHistoryByAcc.has(acc.accountId)) {
+        out.push(...enrich.rankedHistoryByAcc.get(acc.accountId));
+      }
+    }
+    return out.length ? out : null;
+  }
+
   function resolveNickForPlayer(ign, aka, enrich) {
-    const names = [ign, ...(Array.isArray(aka) ? aka : [])]
-      .map((n) => String(n || "").trim().toLowerCase())
-      .filter(Boolean);
+    const names = nameVariants(ign, aka);
     for (const k of names) {
       if (enrich.nickByIgn.has(k)) return enrich.nickByIgn.get(k);
     }
     return null;
   }
 
-  async function buildCanonicalTable({ season = DEFAULT_SEASON, includeRoster = false, bypassCache = false } = {}) {
+  async function buildCanonicalTable({ season = DEFAULT_SEASON, includeRoster = true, bypassCache = false } = {}) {
     const mode = VALID_SEASONS.has(season) ? season : DEFAULT_SEASON;
     const isCurrentMode = mode === "current" || mode === "official";
     const isArchiveMode = mode === "archive" || mode === "beta";
@@ -686,6 +751,8 @@ function createTiers({
           avgDmg: ar.avgDmg,
           killsPerGame: ar.killsPerGame,
           personalScore: ar.personalScore,
+          combinedScore: ar.combinedScore,
+          finalScore: ar.finalScore,
         };
         const low = String(ar.ign || "").toLowerCase();
         if (low && !archiveByIgn.has(low)) archiveByIgn.set(low, ref);
@@ -704,9 +771,7 @@ function createTiers({
     }
 
     const resolveArchiveRef = (ign, aka) => {
-      const names = [ign, ...(Array.isArray(aka) ? aka : [])]
-        .map((n) => String(n || "").trim().toLowerCase())
-        .filter(Boolean);
+      const names = nameVariants(ign, aka);
       for (const k of names) {
         if (archiveByIgn.has(k)) return archiveByIgn.get(k);
       }
@@ -714,15 +779,20 @@ function createTiers({
     };
 
     const coveredIgns = new Set();
+    const markCovered = (ign, aka) => {
+      for (const k of [ign, ...(Array.isArray(aka) ? aka : [])].map((n) => String(n || "").trim().toLowerCase()).filter(Boolean)) {
+        coveredIgns.add(k);
+      }
+    };
+    const isCovered = (ign, aka) => {
+      const names = [ign, ...(Array.isArray(aka) ? aka : [])].map((n) => String(n || "").trim().toLowerCase()).filter(Boolean);
+      return names.some((k) => coveredIgns.has(k));
+    };
+
     const input = careerPlayers.map((p) => {
       const ign = String(p.ign || "").trim();
-      const low = ign.toLowerCase();
-      if (low) coveredIgns.add(low);
       const aka = Array.isArray(p.aka) ? p.aka : [];
-      for (const a of aka) {
-        const aLow = String(a || "").trim().toLowerCase();
-        if (aLow) coveredIgns.add(aLow);
-      }
+      markCovered(ign, aka);
       const arcRef = isCurrentMode ? resolveArchiveRef(ign, aka) : null;
       return {
         ign,
@@ -741,14 +811,37 @@ function createTiers({
         teamWinStreakBonus: p.teamWinStreakBonus,
         teamWinStreakPerGame: p.teamWinStreakPerGame,
         rankedStats: resolveRankedForPlayer(ign, aka, enrich),
+        seasonHistory: resolveRankedHistoryForPlayer(ign, aka, enrich),
         ...(arcRef ? { archiveRef: arcRef } : {}),
       };
     });
 
+    // 원인 (a) 보강: 지난 시즌(1~8회) 킬내기 참가자 중 이번 시즌 0판 인원도 누락 없이 배치(잠정) 후보로 포함
+    if (isCurrentMode && archiveCareerRes && Array.isArray(archiveCareerRes.players)) {
+      for (const ap of archiveCareerRes.players) {
+        const ign = String((ap && ap.ign) || "").trim();
+        if (!ign) continue;
+        const aka = Array.isArray(ap.aka) ? ap.aka : [];
+        if (isCovered(ign, aka)) continue;
+        markCovered(ign, aka);
+        const arcRef = resolveArchiveRef(ign, aka);
+        input.push({
+          ign,
+          aka,
+          discordName: ap.discordName || resolveNickForPlayer(ign, aka, enrich),
+          games: 0,
+          kills: 0,
+          damage: 0,
+          rankedStats: resolveRankedForPlayer(ign, aka, enrich),
+          seasonHistory: resolveRankedHistoryForPlayer(ign, aka, enrich),
+          ...(arcRef ? { archiveRef: arcRef, placementRef: { ...arcRef, usage: "placement_provisional" } } : {}),
+        });
+      }
+    }
+
     for (const cand of enrich.unplayedCandidates) {
-      const low = cand.ign.toLowerCase();
-      if (coveredIgns.has(low)) continue;
-      coveredIgns.add(low);
+      if (isCovered(cand.ign, [])) continue;
+      markCovered(cand.ign, []);
       const arcRef = isCurrentMode ? resolveArchiveRef(cand.ign, []) : null;
       input.push({
         ign: cand.ign,
@@ -758,7 +851,8 @@ function createTiers({
         kills: 0,
         damage: 0,
         rankedStats: resolveRankedForPlayer(cand.ign, [], enrich),
-        ...(arcRef ? { archiveRef: arcRef, placementRef: { ...arcRef, usage: "placement_reference_only" } } : {}),
+        seasonHistory: resolveRankedHistoryForPlayer(cand.ign, [], enrich),
+        ...(arcRef ? { archiveRef: arcRef, placementRef: { ...arcRef, usage: "placement_provisional" } } : {}),
       });
     }
 
@@ -767,6 +861,8 @@ function createTiers({
       provisionalMaxGames: PROVISIONAL_MAX_GAMES,
       oneTierStepLimit: isCurrentMode ? tierConfig.oneTierStepLimit : false,
       prevTierMap: isCurrentMode ? prevTierMap : null,
+      enablePlacementFallback: isCurrentMode,
+      baselineTierMap: isCurrentMode ? DONGJU_BASELINE_TIERS : null,
     });
     const pub = computed.map(sanitizeOfficialRow);
     const listMap = {};
@@ -809,6 +905,7 @@ function createTiers({
       pub,
       count: pub.length,
       tieredCount: summary.tieredCount,
+      placementProvisionalCount: summary.placementProvisionalCount || 0,
       firstParticipationCount: summary.firstParticipationCount,
       provisionalCount: pub.filter((r) => r.provisional).length,
       stepCappedCount: pub.filter((r) => r.stepCapped).length,
@@ -942,6 +1039,7 @@ function createTiers({
       list: t.pub,
       count: t.pub.length,
       tieredCount: t.tieredCount,
+      placementProvisionalCount: t.placementProvisionalCount ?? t.pub.filter((r) => r.isPlacementProvisional).length,
       firstParticipationCount: t.firstParticipationCount,
       provisionalCount: t.provisionalCount ?? t.pub.filter((r) => r.provisional).length,
       stepCappedCount: t.stepCappedCount ?? t.pub.filter((r) => r.stepCapped).length,
@@ -957,7 +1055,7 @@ function createTiers({
         return res.status(400).json({ error: { code: "bad_season" } });
       }
       const season = rawSeason || DEFAULT_SEASON;
-      const includeRoster = req.query && (req.query.includeRoster === "1" || req.query.includeRoster === "true");
+      const includeRoster = !(req.query && (req.query.includeRoster === "0" || req.query.includeRoster === "false"));
       const ign = req.query && req.query.ign != null ? String(req.query.ign).trim() : null;
       if (ign !== null) {
         if (!ign || ign.length > MAX_IGN) return res.status(400).json({ error: { code: "bad_ign" } });
@@ -1007,7 +1105,7 @@ function createTiers({
         return res.status(400).json({ error: { code: "bad_season" } });
       }
       const season = rawSeason || DEFAULT_SEASON;
-      const includeRoster = req.query && (req.query.includeRoster === "1" || req.query.includeRoster === "true");
+      const includeRoster = !(req.query && (req.query.includeRoster === "0" || req.query.includeRoster === "false"));
       const format = req.query && req.query.format ? String(req.query.format).trim().toLowerCase() : "json";
       const t = await readTable({ season, includeRoster });
       const exported = buildGmiTierTsv(t.pub, { updatedAt: t.updatedAt });
@@ -1031,7 +1129,7 @@ function createTiers({
   // 진행자/오너 전용: <10판 선수 경쟁전 캐시 갱신 + ops_state 'killrace:tiers' v3 저장 (+ 시즌 지표 적재 · 선택 시트 동기화)
   async function refreshTable({
     season = DEFAULT_SEASON,
-    includeRoster = false,
+    includeRoster = true,
     refreshRanked = true,
     forceRanked = false,
     maxFetch = 15,
@@ -1167,7 +1265,7 @@ function createTiers({
   async function syncGmiTierSheet({
     rows = null,
     season = DEFAULT_SEASON,
-    includeRoster = false,
+    includeRoster = true,
     updatedAt = null,
     spreadsheetId = null,
     dryRun = false,
@@ -1179,7 +1277,7 @@ function createTiers({
     const targetId = String(spreadsheetId || defaultSheetsId || DONGJU_SPREADSHEET_ID).trim();
     const res = await sheetsSync.sync(
       { gmiTierTable: dataRows },
-      { spreadsheetId: targetId, updatedAt: updatedAt || now(), dryRun: dryRun === true }
+      { spreadsheetId: targetId, updatedAt: updatedAt || now(), dryRun: dryRun === true, extendGmiFormulas: true }
     );
     return {
       ok: !!res.ok,
@@ -1213,7 +1311,7 @@ function createTiers({
       if (!VALID_SEASONS.has(season)) return res.status(400).json({ error: { code: "bad_season" } });
       const out = await refreshTable({
         season,
-        includeRoster: b.includeRoster === true,
+        includeRoster: b.includeRoster !== false,
         refreshRanked: b.refreshRanked !== false,
         forceRanked: b.forceRanked === true,
         maxFetch: b.maxFetch != null ? Number(b.maxFetch) : 15,
@@ -1236,7 +1334,7 @@ function createTiers({
       if (!VALID_SEASONS.has(season)) return res.status(400).json({ error: { code: "bad_season" } });
       const out = await syncGmiTierSheet({
         season,
-        includeRoster: b.includeRoster === true,
+        includeRoster: b.includeRoster !== false,
         spreadsheetId: b.spreadsheetId || null,
         dryRun: b.dryRun === true,
       });

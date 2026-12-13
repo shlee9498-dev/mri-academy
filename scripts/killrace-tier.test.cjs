@@ -309,7 +309,7 @@ test("회귀 보증: 팀 매치 점수식 · 상금 분배 · 3인 보정 점수
   const m3 = bal.scoreThreePlayerMatch({ kills: 10, damage: 1000, place: 1, deadSlots: [3] });
   assert.equal(m3.score, Math.round(20 * 1.18) + 8 - 2);
 
-  // 3) killrace-captain.cjs 상금 차등 분배
+  // 3) killrace-captain.cjs 기여도·달성률 유지 + 상금 0원(벌칙만 유지 · q_1797159)
   const prize = cap.computePrizeSplit({
     team: { goal: 120, members: [{ slot: 1, ign: "A" }, { slot: 2, ign: "B" }] },
     players: [
@@ -321,7 +321,9 @@ test("회귀 보증: 팀 매치 점수식 · 상금 분배 · 3인 보정 점수
     prizePoolKrw: 100000,
     prizeSplitMode: "attainment",
   });
-  assert.equal(prize.members.reduce((s, m) => s + m.prizeKrw, 0), 100000);
+  assert.equal(prize.prizePoolKrw, 0);
+  assert.equal(prize.members.reduce((s, m) => s + m.prizeKrw, 0), 0);
+  assert.ok(prize.members[0].sharePct > prize.members[1].sharePct);
 });
 
 test("BLOCKER 3 · Secondary 5: rankedBlended · tierSource · ptsPerGame 전 모드 + 0판 비전투 rankedStats 폴백 + standing 전달", async () => {
