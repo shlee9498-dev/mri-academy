@@ -1,4 +1,5 @@
 "use strict";
+const { firePostDepositDm } = require("./level-test-intake.cjs");
 // ═══════════════ 입금 알림 → 열린 신청 짝 찾기 · 오너 DM (계약 §9.45 · docs/bank-alerts.md §9 · 지휘 10/28) ═══════════════
 // 통장 알림(bank_alerts 한 줄)이 「입금 · 금액 읽음」이면 열린 신청 셋 중에서 짝 후보를 찾아 오너에게 DM 한 통을 보낸다.
 // ⚠️ payments 행 · 결제 신청 승인은 서버가 혼자 만들지 않는다(통장 1줄 = payments 1행은 지금처럼 회계 대조 · 오너가 지킨다).
@@ -287,6 +288,7 @@ function createBankMatch(deps) {
   const lowRemaining = async () => { try { const r = deps.lowRemaining ? await deps.lowRemaining() : []; return Array.isArray(r) ? r : []; } catch (_) { return []; } };
   const autoKnown = () => { try { return !!(typeof deps.autoKnown === "function" ? deps.autoKnown() : deps.autoKnown); } catch (_) { return false; } };
   const autoExcluded = (id) => { try { const l = typeof deps.autoExclude === "function" ? deps.autoExclude() : deps.autoExclude; return Array.isArray(l) && l.map(Number).includes(Number(id)); } catch (_) { return false; } };
+  const getIntakeDm = () => (typeof deps.intakeDm === "function" ? deps.intakeDm() : deps.intakeDm) || null;
   const safe = (p, what) => p.catch((e) => { log.warn(`[bank-match] read ${what}`, e && e.status ? e.status : "error"); return []; });
   const enc = (s) => encodeURIComponent(String(s));
 
@@ -540,6 +542,16 @@ function createBankMatch(deps) {
         const got = await sbPatch("consults", `id=eq.${Number(d.pick.id)}&paid_status=eq.unpaid&status=neq.cancelled`,
           { paid_status: "paid", intake_state: "confirmed", updated_at: new Date(now()).toISOString() });
         auto = Array.isArray(got) && got.length ? "paid" : "skipped";
+        if (auto === "paid") {
+          const dmSvc = getIntakeDm();
+          if (dmSvc) {
+            const patched = got[0] || {};
+            const cRow = patched.discord_handle !== undefined
+              ? patched
+              : ((await safe(sbSelect("consults", `select=id,kind,discord_handle,best_tier,focus,memo,play_slots&id=eq.${Number(d.pick.id)}&limit=1`), "consults(dm)"))[0] || patched);
+            await firePostDepositDm(dmSvc, cRow, log);
+          }
+        }
       } catch (e) { auto = "failed"; log.warn("[bank-match] auto", e && e.status ? e.status : "error"); }
     }
     // 짝 없는 입금 추론(§9.45.7) — 2 · 3 · 4순위. env 로 켜 두면 3순위(한 명 · 판수 상품)는 바로 반영한다.

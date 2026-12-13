@@ -7,6 +7,7 @@
 // ⚠️ 결제 · 판수 · 정산은 읽지도 바꾸지도 않는다. 입금은 「입금 확인」(paid_status) · 「입금 확인 후보」(bank_alerts 짝 · 읽기만)를 보여줄 뿐 확정하지 않는다.
 // ⚠️ 연락처(phone)는 싣지 않는다. 본명 · 닉은 이 채널(트레이너 채널 · 오너 규칙)에서만 쓴다 — 로그에는 #번호만.
 const crypto = require("crypto");
+const { isConsultPaymentConfirmed } = require("./level-test-intake.cjs");
 
 const CHANNEL_ID = "1570174065690550273";        // 「#상담일정-공유」 · MRI ACADEMY 서버 「트레이너 운영」(11/12 GmI 에서 이전 · trainer-bot CONSULT_CARD_CHANNEL_ID 와 같은 값)
 const MANUAL = "manual";                         // 표식 — 손으로 이미 올린 건(봇이 새로 안 올린다) · channel_msg_id 는 유일 칸이라 「manual:번호」 · calendar_event_id 는 「manual」
@@ -112,14 +113,16 @@ function render(r, ctx = {}) {
 }
 const hashOf = (s) => crypto.createHash("sha256").update(String(s)).digest("hex").slice(0, 32);
 
-// 새로 올릴까 — 손글 표식 · 이미 있음 · 오래된 일정 · 취소 · 시험 취소는 올리지 않는다
+// 새로 올릴까 — 손글 표식 · 이미 있음 · 오래된 일정 · 취소 · 미입금 유료 레벨테스트는 올리지 않는다
 function shouldPost(r, card, now) {
   if (r.channel_msg_id || (card && card.message_id)) return false;
   if (!r.scheduled_at || r.status === "cancelled" || r.status === "noshow") return false;
+  if (!isConsultPaymentConfirmed(r)) return false;
   return Date.parse(r.scheduled_at) >= now - POST_BACK_MS;
 }
 function reminderDue(r, card, now) {
   if (!r.scheduled_at || !["pending", "scheduled"].includes(r.status) || (card && card.reminded_at)) return false;
+  if (!isConsultPaymentConfirmed(r)) return false;
   const left = Date.parse(r.scheduled_at) - now;
   return left > 0 && left <= REMIND_MS;
 }
@@ -162,7 +165,7 @@ function createConsultCards(deps) {
   let running = false, warned = false;
 
   const COLS = "id,kind,consult_type,student_name,alias,game_nick,trainer_name,trainer_id,handler_id,status,scheduled_at,duration_min,"
-    + "source,inflow,utm_content,platform,playtime,focus,fee,charge_type,paid_status,payment_id,cancel_reason,channel_msg_id,write_up,updated_at";
+    + "source,inflow,utm_content,platform,playtime,focus,fee,charge_type,paid_status,payment_id,cancel_reason,channel_msg_id,write_up,updated_at,intake_state";
 
   async function load() {
     const since = new Date(now() - WINDOW_BACK_MS).toISOString();
@@ -233,8 +236,8 @@ function createConsultCards(deps) {
         }
       }
     }
-    // ② 캘린더 — 손으로 넣은 일정(표식 manual)은 건드리지 않는다
-    if (deps.calendar && !isManual(card?.calendar_event_id) && !(isTest(r) && !card?.calendar_event_id && r.status === "cancelled")) {
+    // ② 캘린더 — 손으로 넣은 일정(표식 manual)은 건드리지 않는다 · 미입금 유료 레벨테스트는 새로 만들지 않는다
+    if (deps.calendar && !isManual(card?.calendar_event_id) && !(isTest(r) && !card?.calendar_event_id && r.status === "cancelled") && (card?.calendar_event_id || isConsultPaymentConfirmed(r))) {
       const ev = calendarEvent(r, staffName);
       const ch2 = hashOf(JSON.stringify(ev));
       if (card?.calendar_hash !== ch2 && (card?.calendar_event_id || shouldPost({ ...r, channel_msg_id: null }, null, now()))) {
@@ -259,7 +262,7 @@ function createConsultCards(deps) {
     const day = kstDay(now());
     const done = await deps.sbSelect("consult_digests", `select=day&day=eq.${day}`);
     if (done.length) return;
-    const today = ctx.rows.filter((r) => kstDay(Date.parse(r.scheduled_at)) === day && !["cancelled", "noshow"].includes(r.status) && !isTest(r));
+    const today = ctx.rows.filter((r) => kstDay(Date.parse(r.scheduled_at)) === day && !["cancelled", "noshow"].includes(r.status) && !isTest(r) && isConsultPaymentConfirmed(r));
     try { await deps.sbInsert("consult_digests", { day, count: today.length }); } catch (e) { if (e?.status === 409) return; throw e; }
     if (!today.length) return;
     const staffName = (sid) => (sid != null ? ctx.staff.get(Number(sid))?.name : null);
@@ -317,5 +320,5 @@ function mountWriteUp(app, deps) {
 module.exports = {
   CHANNEL_ID, MANUAL, isManual, WRITE_UP_FIELDS, TYPE_LABEL, STATUS_LABEL,
   kst, timeRange, cleanWriteUp, depositLine, render, hashOf, shouldPost, reminderDue, remindText, digestText, calendarEvent,
-  createConsultCards, mountWriteUp,
+  isConsultPaymentConfirmed, createConsultCards, mountWriteUp,
 };

@@ -199,15 +199,13 @@ function mountGoLevelTest(app, deps) {
         studentId = st.id;
         await sbPatch("go_applications", `id=eq.${row.id}&student_id=is.null`, { student_id: studentId, updated_at: at });
       }
-      // ② 예약 — book_slot(상담 칸 · 판수 확인 없음 · 3시간 마감 · 정원 1 잠금)
-      const out = await sbRpc("book_slot", { p_student_id: studentId, p_slot_id: slot.id, p_duration_min: null });
-      if (out?.error) return fail(res, 409, out.error === "slot_full" ? "slot_taken" : String(out.error));
-      made = { studentId, bookingId: Number(out.bookingId), consultId: null };
-      // ③ 상담 1행 — booking_id 로 예약과 잇는다(트레이너 「완료」가 이 행을 채운다 · consult-record findExisting)
+      // ② 예약 보류 — 입금 확정 전에는 slot_bookings(status='booked')를 만들지 않는다(확정 시 sweep() 에서 book_slot 호출)
+      made = { studentId, bookingId: null, consultId: null };
+      // ③ 상담 1행 — 입금 대기(pending · awaiting_deposit)로 두고, 입금 확정 시 scheduled + booking_id 연결
       const consult = await sbInsert("consults", {
         kind: "consult", consult_type: "level_test", student_id: studentId, student_name: row.display_name || "신청자",
-        registered_by: "go", registered_at: kst(at).date, status: "scheduled", charge_type: "paid", fee: amount, paid_status: "unpaid",
-        handler_id: slot.trainer_id, scheduled_at: slot.slot_start, duration_min: LT_MIN, source: "site", booking_id: made.bookingId,
+        registered_by: "go", registered_at: kst(at).date, status: "pending", charge_type: "paid", fee: amount, paid_status: "unpaid",
+        intake_state: "awaiting_deposit", handler_id: slot.trainer_id, scheduled_at: slot.slot_start, duration_min: LT_MIN, source: "site", booking_id: null,
         inflow: ["/go", row.src ? `src=${row.src}` : null, row.v ? `v=${row.v}` : null, row.event_code ? `코드 ${row.event_code}` : null].filter(Boolean).join(" · "),
         memo: `${tag}/go 신청 #${row.id} · 손님이 칸 고름 · ${payMethod === "card" ? "카드" : "계좌"}${row.event_code ? ` · 코드 ${row.event_code} = 정식 등록 할인 대상(결제 때 사람이 확인 · 레벨 테스트비는 할인 없음)` : ""}`, updated_at: at,
       });
@@ -215,7 +213,7 @@ function mountGoLevelTest(app, deps) {
       // ④ 신청에 이어 둠 — 다른 탭이 먼저 잡았으면(lt_state 가 열린 상태) 아래 catch 없이 되돌린다
       const rows = await sbPatch("go_applications",
         `id=eq.${row.id}&or=(lt_state.is.null,lt_state.in.(cancelled,expired))`,
-        { lt_state: "waiting", slot_id: slot.id, booking_id: made.bookingId, consult_id: consult.id, pay_method: payMethod,
+        { lt_state: "waiting", slot_id: slot.id, booking_id: null, consult_id: consult.id, pay_method: payMethod,
           depositor_name: null, payment_request_id: null, booked_at: at, claimed_at: null, confirmed_at: null, cancelled_at: null,
           is_test: isTest, updated_at: at });
       if (!rows.length) { await undoBook(made, "중복 선택"); made = null; return fail(res, 409, "already_booked"); }
@@ -230,7 +228,7 @@ function mountGoLevelTest(app, deps) {
   });
   async function undoBook(made, reason) {
     if (made.bookingId) await sbRpc("cancel_booking", { p_student_id: made.studentId, p_booking_id: made.bookingId }).catch(() => {});
-    if (made.consultId) await sbPatch("consults", `id=eq.${made.consultId}`, { status: "cancelled", cancel_reason: reason, updated_at: iso() }).catch(() => {});
+    if (made.consultId) await sbPatch("consults", `id=eq.${made.consultId}`, { status: "cancelled", intake_state: "expired", cancel_reason: reason, updated_at: iso() }).catch(() => {});
   }
 
   // 3) 「입금했어요」 · 「결제했어요」 — 결제 요청(대기) 1건 · 진행자 DM(가확정) · 오너 승인 카드
@@ -247,7 +245,9 @@ function mountGoLevelTest(app, deps) {
       const slot = await slotOf(row.slot_id);
       const t = slot ? await staffOf(slot.trainer_id) : null;
       const bk = row.booking_id ? await bookingOf(row.booking_id) : null;
-      if (!slot || !t || !bk || !LIVE_BOOKING.includes(bk.status)) return fail(res, 409, "not_waiting");
+      if (!slot || !t) return fail(res, 409, "not_waiting");
+      if (row.booking_id && (!bk || !LIVE_BOOKING.includes(bk.status))) return fail(res, 409, "not_waiting");
+      if (!row.booking_id && (slot.status !== "open" || (await takenAmong([slot.id])).has(Number(slot.id)))) return fail(res, 409, "slot_taken");
       if (Date.parse(payDeadline(row.booked_at, slot.slot_start)) <= now()) return fail(res, 409, "pay_deadline_passed");
       const amount = await fee();
       if (!amount) return fail(res, 503, "unavailable");
@@ -312,7 +312,12 @@ function mountGoLevelTest(app, deps) {
         await sbPatch("slot_bookings", `id=eq.${Number(row.booking_id)}&status=in.(${LIVE_BOOKING.join(",")})`, { status: "cancelled", cancelled_at: at }).catch(() => {});
       } else if (out?.error && out.error !== "not_found") log.error("[go-lt] cancel_booking", row.id, out.error);
     }
-    if (row.consult_id) await sbPatch("consults", `id=eq.${row.consult_id}&status=neq.done`, { status: "cancelled", cancel_reason: reason, updated_at: at }).catch(() => {});
+    if (row.consult_id) {
+      const cPatch = { status: "cancelled", cancel_reason: reason, updated_at: at };
+      // 미확정(awaiting_deposit) 취소/만료는 DB CHECK('awaiting_deposit','confirmed','expired')에 맞춰 expired 로 전이해 큐를 점유하지 않게 한다
+      if (row.lt_state !== "confirmed") cPatch.intake_state = "expired";
+      await sbPatch("consults", `id=eq.${row.consult_id}&status=neq.done`, cPatch).catch(() => {});
+    }
     let refundDue = row.lt_state === "confirmed";
     if (row.payment_request_id && row.lt_state === "claimed") {
       const rej = await sbPatch("payment_requests", `id=eq.${row.payment_request_id}&status=eq.pending`, { status: "rejected", decided_by: `go:${state}`, decided_at: at }).catch(() => []);
@@ -344,7 +349,9 @@ function mountGoLevelTest(app, deps) {
         if (row.lt_state === "confirmed" && (!slot || Date.parse(slot.slot_start) < nowMs)) continue;   // 지난 확정은 볼 것 없음
         const bk = row.booking_id ? await bookingOf(row.booking_id) : null;
         // ④ 트레이너가 칸 · 예약을 따로 닫음(§23d cancel_slot 등) — 진행 전이면 손님 쪽도 닫는다
-        if ((!bk || !LIVE_BOOKING.includes(bk.status) || !slot || slot.status === "cancelled") && (!slot || Date.parse(slot.slot_start) > nowMs)) {
+        const slotUnavailable = !slot || slot.status === "cancelled"
+          || (row.booking_id ? (!bk || !LIVE_BOOKING.includes(bk.status)) : (await takenAmong([slot.id])).has(Number(slot.id)));
+        if (slotUnavailable && (!slot || Date.parse(slot.slot_start) > nowMs)) {
           const r = await release(row, "cancelled", "트레이너가 칸을 닫음", { bookingGone: true });
           if (r.moved) out.slotGone++;
           continue;
@@ -353,11 +360,27 @@ function mountGoLevelTest(app, deps) {
           const q = (await sbSelect("payment_requests", `select=id,status,payment_id&id=eq.${Number(row.payment_request_id)}&limit=1`))[0];
           if (q && q.status === "approved") {
             const at = iso();
-            const ok = await sbPatch("go_applications", `id=eq.${row.id}&lt_state=eq.claimed`, { lt_state: "confirmed", confirmed_at: at, updated_at: at });
+            let bookingId = row.booking_id || null;
+            if (!bookingId && slot && row.student_id) {
+              const booked = await sbRpc("book_slot", { p_student_id: row.student_id, p_slot_id: slot.id, p_duration_min: null });
+              if (booked?.error) {
+                await release(row, "cancelled", "입금 확정 시 칸 마감", { bookingGone: true });
+                out.slotGone++;
+                continue;
+              }
+              bookingId = Number(booked.bookingId);
+            }
+            const ok = await sbPatch("go_applications", `id=eq.${row.id}&lt_state=eq.claimed`,
+              { lt_state: "confirmed", ...(bookingId ? { booking_id: bookingId } : {}), confirmed_at: at, updated_at: at });
             if (ok.length) {
-              if (row.consult_id) await sbPatch("consults", `id=eq.${row.consult_id}`, { paid_status: "paid", ...(q.payment_id ? { payment_id: q.payment_id } : {}), updated_at: at }).catch(() => {});
+              if (row.consult_id) {
+                await sbPatch("consults", `id=eq.${row.consult_id}`,
+                  { status: "scheduled", paid_status: "paid", intake_state: "confirmed", ...(bookingId ? { booking_id: bookingId } : {}), ...(q.payment_id ? { payment_id: q.payment_id } : {}), updated_at: at }).catch(() => {});
+              }
               if (slot) await tellTrainer(slot.trainer_id, "confirmed", { appId: row.id, startAt: slot.slot_start, isTest: row.is_test });
               out.confirmed++;
+            } else if (!row.booking_id && bookingId && row.student_id) {
+              await sbRpc("cancel_booking", { p_student_id: row.student_id, p_booking_id: bookingId }).catch(() => {});
             }
             continue;
           }

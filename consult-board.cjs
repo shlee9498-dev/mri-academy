@@ -36,7 +36,7 @@ const AUTO_MEMO = /^레벨 테스트 완료\(앱 예약 #\d+\)$/;
 
 const ROW_COLS = "id,kind,consult_type,student_name,student_id,trainer_id,handler_id,handover_to,handover_at,handover_note,"
   + "status,paid_status,charge_type,fee,payment_id,scheduled_at,done_at,duration_min,memo,source,registered_by,registered_at,"
-  + "created_at,updated_at,booking_id,application_id,outcome,outcome_note,outcome_at,outcome_by,game_nick,alias";
+  + "created_at,updated_at,booking_id,application_id,outcome,outcome_note,outcome_at,outcome_by,game_nick,alias,intake_state";
 const BOOKING_COLS = "id,slot_id,student_id,status,booked_at,trainer_slots!inner(trainer_id,slot_start,duration_min,lesson_type)";
 const APP_COLS = "id,status,student_id,display_name,real_name,age,pubg_name,assigned_trainer_id,preferred_trainer_id,booking_id,"
   + "deposit_confirmed_at,tested_at,enrolled_at,closed_reason,closed_note,created_at,updated_at";
@@ -203,6 +203,8 @@ function touches(c, staffId, { open = true } = {}) {
 function inView(c, { view, month, nowMs }) {
   if (view === "all") return true;
   if (view === "month") return monthOf(c) === month;
+  // 기본 열림 보기(view=open): 입금 대기 · 기한 만료 신청은 제외한다
+  if (c.row && (c.row.intake_state === "awaiting_deposit" || c.row.intake_state === "expired")) return false;
   if (c.stage === "applied" || c.stage === "scheduled") return true;
   if (c.result === "thinking") return true;
   if (c.stage === "done" && !c.result && basisMs(c) >= nowMs - DONE_OPEN_DAYS * DAY_MS) return true;
@@ -659,6 +661,14 @@ module.exports = function mountConsultBoard(app, deps) {
       }
       if (b.note !== undefined) patch.memo = cleanNote(b.note);
       if (at !== undefined) {
+        const nextType = b.type !== undefined ? b.type : card.type;
+        const nextChargeType = patch.charge_type !== undefined ? patch.charge_type : card.row?.charge_type;
+        if (at && nextType === "level_test" && nextChargeType !== "free") {
+          const row = card.row;
+          const paymentConfirmed = row && (row.paid_status === "paid" || row.payment_id != null)
+            && row.intake_state !== "awaiting_deposit" && row.intake_state !== "expired";
+          if (!paymentConfirmed) return fail(res, 409, "payment_required");
+        }
         patch.scheduled_at = at;
         if (card.stage === "applied" || card.stage === "scheduled") patch.status = at ? "scheduled" : "pending";
       }

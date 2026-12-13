@@ -6,6 +6,8 @@
 // ⚠️ 로그에는 #번호만. 원장 DM 에 연락처 값 · 실명은 쓰지 않는다.
 const KST = 9 * 3600_000;
 const DUE_MS = 48 * 3600_000;
+const CONSULT_LEVEL_TEST_KINDS = new Set(["consult", "lesson_consult", "lecture_consult"]);
+const COURSE_APPLY_RE = /직강|강의|수강권|레슨\s*바로\s*시작/;
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const DAY_KO = { mon: "월", tue: "화", wed: "수", thu: "목", fri: "금", sat: "토", sun: "일" };
 const BLOCKS = { morning: "오전", afternoon: "오후", evening: "저녁", night: "밤", late: "심야" };   // §9.60.2 와 같은 덩어리
@@ -106,7 +108,117 @@ function confirmedLine(r) {
     "일정 정해지면 캘린더 등록은 다음 단계예요"].filter(Boolean).join("\n");
 }
 
-// deps: sbSelect, sbPatch, sbInsert, dm, ownerDiscordId, now, log
+// ═══════════════ 입금 선확인 게이트 공용 판정 (consult-board · slot-sync · consult-cards · booking-api · trainer-portal · trainer-automation) ═══════════════
+function isCourseApplyType(applyType) {
+  return COURSE_APPLY_RE.test(String(applyType || ""));
+}
+function consultTypeOf(r) {
+  if (!r) return null;
+  if (r.consult_type) return r.consult_type;
+  if (CONSULT_LEVEL_TEST_KINDS.has(r.kind)) return "level_test";
+  return r.kind || null;
+}
+function isPaidLevelTest(r) {
+  return consultTypeOf(r) === "level_test" && r?.charge_type !== "free";
+}
+// 유료 레벨 테스트(charge_type !== 'free')는 입금 확인(paid_status='paid' || payment_id != null) + 입금 대기/만료 아님일 때만 일정·브리핑·채널·캘린더·예약 노출 허용.
+// 무료 · 비-레벨테스트(clan/general) · 기존 입금 완료(legacy paid) 행은 그대로 보존한다.
+function isConsultPaymentConfirmed(r) {
+  if (!isPaidLevelTest(r)) return true;
+  return (r.paid_status === "paid" || r.payment_id != null)
+    && r.intake_state !== "awaiting_deposit"
+    && r.intake_state !== "expired";
+}
+// 48시간 자동 만료 대상 판정 — 유료 레벨 테스트(awaiting_deposit · 미입금 · 미완료)만 만료한다.
+// 수강권 · 직강 · 강의(kind='direct_lecture' 또는 fee=0 수강권 메모) 및 무료/비-레벨테스트는 20,000원 레벨테스트 자동대사 대상이 아니므로 48시간 자동만료하지 않는다.
+function shouldAutoExpire(r, nowMs) {
+  if (!r || r.intake_state !== "awaiting_deposit") return false;
+  if (r.paid_status === "paid" || r.payment_id != null) return false;
+  if (r.status === "done" || r.done_at) return false;
+  if (r.kind === "direct_lecture" || r.kind === "clan") return false;
+  if (r.consult_type && r.consult_type !== "level_test") return false;
+  if (r.charge_type === "free") return false;
+  if (!Number(r.fee) && COURSE_APPLY_RE.test(String(r.memo || ""))) return false;
+  return !!(r.deposit_due_at && Date.parse(r.deposit_due_at) <= nowMs);
+}
+// 트레이너·자동화·원장 화면 방어 필터 — consult 슬롯 예약 중 입금 대기/미입금 유료 레벨테스트 예약을 걸러낸다.
+// 일반 레슨(personal/participate/spectate/course) 예약과 결제 확인된(또는 무료/직접 등재) 상담 예약은 그대로 통과한다.
+async function filterConfirmedConsultBookings(sbSelect, bookings, consultSlotIds) {
+  if (!Array.isArray(bookings) || !bookings.length || !consultSlotIds || !consultSlotIds.size) return bookings || [];
+  const consultBooks = bookings.filter((b) => consultSlotIds.has(Number(b.slot_id)));
+  if (!consultBooks.length) return bookings;
+  const bids = [...new Set(consultBooks.map((b) => Number(b.id)).filter((id) => Number.isFinite(id)))];
+  if (!bids.length) return bookings;
+  const [cRows, aRows] = await Promise.all([
+    sbSelect("consults", `select=id,kind,consult_type,charge_type,paid_status,payment_id,intake_state,booking_id,student_id,status&booking_id=in.(${bids.join(",")})`).catch(() => []),
+    sbSelect("intake_applications", `select=id,booking_id,deposit_confirmed_at,status&booking_id=in.(${bids.join(",")})`).catch(() => []),
+  ]);
+  const consultsByBooking = new Map();
+  for (const r of cRows || []) {
+    const bid = Number(r.booking_id);
+    if (!consultsByBooking.has(bid)) consultsByBooking.set(bid, []);
+    consultsByBooking.get(bid).push(r);
+  }
+  const appByBooking = new Map();
+  for (const a of aRows || []) appByBooking.set(Number(a.booking_id), a);
+
+  const unlinkedStudentIds = [...new Set(
+    consultBooks
+      .filter((b) => !consultsByBooking.has(Number(b.id)) && !appByBooking.has(Number(b.id)) && b.student_id != null)
+      .map((b) => Number(b.student_id)),
+  )];
+  const consultsByStudent = new Map();
+  if (unlinkedStudentIds.length) {
+    const sRows = await sbSelect("consults",
+      `select=id,kind,consult_type,charge_type,paid_status,payment_id,intake_state,booking_id,student_id,status&student_id=in.(${unlinkedStudentIds.join(",")})&status=in.(pending,scheduled)`).catch(() => []);
+    for (const r of sRows || []) {
+      const sid = Number(r.student_id);
+      if (!consultsByStudent.has(sid)) consultsByStudent.set(sid, []);
+      consultsByStudent.get(sid).push(r);
+    }
+  }
+
+  return bookings.filter((b) => {
+    if (!consultSlotIds.has(Number(b.slot_id))) return true;
+    const bid = Number(b.id);
+    const linked = consultsByBooking.get(bid);
+    if (linked && linked.length) return linked.some(isConsultPaymentConfirmed);
+    const app = appByBooking.get(bid);
+    if (app) return !!app.deposit_confirmed_at;
+    const byStu = b.student_id != null ? consultsByStudent.get(Number(b.student_id)) : null;
+    if (byStu && byStu.length) {
+      const hasUnconfirmed = byStu.some((r) => !isConsultPaymentConfirmed(r));
+      const hasConfirmed = byStu.some((r) => isConsultPaymentConfirmed(r));
+      if (hasUnconfirmed && !hasConfirmed) return false;
+    }
+    return true;
+  });
+}
+
+// 입금 확인 완료 뒤 일정 조율 맞춤 DM 공용 발송(level-test-intake · bank-match 공용 · 멱등: intake_dms.consult_id 유일)
+async function firePostDepositDm(intakeDm, r, log = console) {
+  if (!intakeDm || typeof intakeDm.onApply !== "function" || !r || !r.id || !r.discord_handle || r.kind === "direct_lecture") return null;
+  try {
+    return await intakeDm.onApply({
+      consultId: r.id,
+      handle: String(r.discord_handle),
+      card: null,
+      bpiText: null,
+      fields: {
+        nick: String(r.discord_handle).trim().replace(/^@/, "").replace(/#\d{4}$/, ""),
+        tier: r.best_tier || null,
+        focus: r.focus || null,
+        memo: r.memo || null,
+        playtime: r.play_slots && r.play_slots.length ? playText(r.play_slots) : null,
+      },
+    });
+  } catch (e) {
+    log.error(`[intake-dm] #${r.id}`, e?.status || e?.message);
+    return null;
+  }
+}
+
+// deps: sbSelect, sbPatch, sbInsert, dm, ownerDiscordId, intakeDm?(optional), now, log
 function createLevelTestIntake(deps) {
   const now = deps.now || (() => Date.now());
   const log = deps.log || console;
@@ -116,23 +228,25 @@ function createLevelTestIntake(deps) {
     running = true;
     try {
       const rows = await deps.sbSelect("consults",
-        "select=id,status,done_at,paid_status,intake_state,deposit_due_at,discord_handle,game_nick,platform,best_tier,avg_damage,damage_basis,play_slots,avail_windows,focus"
-        + "&intake_state=eq.awaiting_deposit&order=id.asc&limit=50");
+        "select=id,kind,consult_type,charge_type,fee,status,done_at,paid_status,payment_id,intake_state,deposit_due_at,discord_handle,game_nick,platform,best_tier,avg_damage,damage_basis,play_slots,avail_windows,focus,memo"
+        + "&intake_state=eq.awaiting_deposit&status=neq.cancelled&or=(kind.is.null,kind.neq.direct_lecture)&order=id.asc&limit=50");
       let confirmed = 0, expired = 0;
       for (const r of rows) {
         try {
-          if (r.paid_status === "paid") {
+          if (r.paid_status === "paid" || r.payment_id != null) {
             const got = await deps.sbPatch("consults", `id=eq.${r.id}&intake_state=eq.awaiting_deposit`, { intake_state: "confirmed", updated_at: new Date(now()).toISOString() });
             if (!(Array.isArray(got) && got.length)) continue;
             try { await deps.sbInsert("consult_cards", { consult_id: r.id }); } catch (e) { if (!(e && (e.status === 409 || /23505/.test(String(e.body || e.message))))) throw e; }
             const claim = await deps.sbPatch("consult_cards", `consult_id=eq.${r.id}&confirmed_dm_at=is.null`, { confirmed_dm_at: new Date(now()).toISOString() });
             if (Array.isArray(claim) && claim.length && deps.ownerDiscordId) await deps.dm(String(deps.ownerDiscordId), confirmedLine(r));
+            // 입금 확인 완료 뒤에만 일정 조율 맞춤 DM 발송(v2 신청 직후 발송 차단 보완)
+            await firePostDepositDm(deps.intakeDm, r, log);
             confirmed++; log.log(`[level-test] #${r.id} 신청 완료`);
           } else if (r.status === "done" || r.done_at) {
             // §9.64.2 보완(총무 11/10 · 「상담을 마친 건은 입금 기한으로 취소하지 않기」) — 기한이 지나도 그대로 「입금 대기」로 둔다(= 입금 확인 필요 · 사람이 통장 대사)
             continue;
-          } else if (r.deposit_due_at && Date.parse(r.deposit_due_at) <= now()) {
-            const got = await deps.sbPatch("consults", `id=eq.${r.id}&intake_state=eq.awaiting_deposit&paid_status=neq.paid&status=neq.done&done_at=is.null`,
+          } else if (shouldAutoExpire(r, now())) {
+            const got = await deps.sbPatch("consults", `id=eq.${r.id}&intake_state=eq.awaiting_deposit&paid_status=neq.paid&status=neq.done&done_at=is.null&kind=neq.direct_lecture`,
               { intake_state: "expired", intake_expired_at: new Date(now()).toISOString(), status: "cancelled", cancel_reason: "입금 기한 지남", updated_at: new Date(now()).toISOString() });
             if (Array.isArray(got) && got.length) { expired++; log.log(`[level-test] #${r.id} 기한 지남`); }
           }
@@ -144,4 +258,9 @@ function createLevelTestIntake(deps) {
   return { tick };
 }
 
-module.exports = { DUP_MS, findRecentDuplicate, CONTACT, ERROR_TEXT, validDiscord, DUE_MS, TIERS, BLOCKS, isV2, parseV2, windowsText, playText, confirmedLine, createLevelTestIntake };
+module.exports = {
+  DUP_MS, findRecentDuplicate, CONTACT, ERROR_TEXT, validDiscord, DUE_MS, TIERS, BLOCKS,
+  isV2, parseV2, windowsText, playText, confirmedLine, createLevelTestIntake,
+  COURSE_APPLY_RE, isCourseApplyType, consultTypeOf, isPaidLevelTest, isConsultPaymentConfirmed,
+  shouldAutoExpire, filterConfirmedConsultBookings, firePostDepositDm,
+};

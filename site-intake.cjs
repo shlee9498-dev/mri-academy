@@ -129,8 +129,9 @@ function createSiteIntake(deps) {
   //   opts.dmSent — §9.57 맞춤 DM 이 이미 갔으면 웰컴 DM 은 보내지 않는다(한 사람에게 두 통 없음) · 원장 줄에 「맞춤 DM 보냄」
   async function onMemberJoin(member, opts = {}) {
     const since = new Date(now() - 7 * 86400_000).toISOString();
-    const rows = await deps.sbSelect("consults", `select=id,discord_handle,status,scheduled_at&source=eq.site&registered_by=is.null&linked_consult_id=is.null&status=eq.pending&discord_handle=not.is.null&created_at=gte.${since}&limit=100`);
-    const r = matchMember(rows, member);
+    const rows = await deps.sbSelect("consults", `select=id,discord_handle,status,scheduled_at,intake_state&source=eq.site&registered_by=is.null&linked_consult_id=is.null&status=eq.pending&discord_handle=not.is.null&or=(intake_state.is.null,intake_state.eq.confirmed)&created_at=gte.${since}&limit=100`);
+    const eligible = (rows || []).filter((x) => x.intake_state == null || x.intake_state === "confirmed");
+    const r = matchMember(eligible, member);
     if (!r) return { matched: false };
     const cards = new Map();
     await card(Number(r.id), cards);

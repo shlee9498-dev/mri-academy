@@ -68,7 +68,7 @@ module.exports = function mountIntakeTrainer(app, deps) {
 
   // 원하는 트레이너가 따로 있는 새 신청은 그 사람 · 원장만 건드린다(목록 「맡을 수 있는 것」과 같은 기준)
   async function mayTouch(staff, appId) {
-    const row = (await sbSelect("intake_applications", `select=id,status,preferred_trainer_id,assigned_trainer_id&id=eq.${appId}&limit=1`))[0];
+    const row = (await sbSelect("intake_applications", `select=id,status,preferred_trainer_id,assigned_trainer_id,deposit_confirmed_at&id=eq.${appId}&limit=1`))[0];
     if (!row) return { code: "not_found" };
     if (isOwner(staff)) return { row };
     if (row.status === "new" && row.preferred_trainer_id != null && row.preferred_trainer_id !== staff.id) return { code: "scope_denied" };
@@ -160,11 +160,13 @@ module.exports = function mountIntakeTrainer(app, deps) {
     const f = flowOr503(res); if (!f) return;
     const gate = await mayTouch(req.staff, appId);
     if (gate.code) return flowFail(res, gate);
+    // 입금 확인 전에는 레벨 테스트 칸 예약(slot_bookings)을 만들지 않는다
+    if (!gate.row.deposit_confirmed_at) return fail(res, 409, "payment_required");
     const out = await f.book({ appId, actorStaffId: req.staff.id, slotId });
     if (!out.ok) return flowFail(res, out);
     sendTrainer(res, {
       status: "booked", dmSent: out.dmSent,
-      levelTest: { bookingId: opaqueId("booking", out.bookingId), startAt: out.startsAt, durationMin: out.durationMin, deposit: "waiting" },
+      levelTest: { bookingId: opaqueId("booking", out.bookingId), startAt: out.startsAt, durationMin: out.durationMin, deposit: "confirmed" },
     });
   }));
 
