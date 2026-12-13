@@ -459,11 +459,13 @@ test("index.html 레슨 수강권 멤버십 문구 통일 · 금액 불변 · 30
   assert.equal((directHtml.match(/class="cmp-fit"/g) || []).length, 2, "카드별 누구에게 맞는지 한 줄 설명 2건");
   assert.ok(directHtml.includes('href="https://discord.gg/szFa7teEJs"'), "디스코드 신청 CTA 유지");
   assert.ok(directHtml.includes('href="https://groble.im/products/saMB9R"'), "배린이반 그로블 카드 결제 CTA 유지");
-  // 주말 자유반 · 통합반 4종 카드 결제 버튼(토스 직행 + 그로블 슬롯 속성)
+  // 주말 자유반 · 통합반 4종 카드 결제 버튼(토스 직행 + 그로블 슬롯 속성 + 배린이반 동일 모양 「카드로 결제하기」 그로블 버튼)
   for (const key of ["weekend", "weekendDirect", "weekendTrial", "combo"]) {
     assert.ok(directHtml.includes(`href="apply.html?pay=${key}&amp;utm_source=site&amp;utm_medium=direct_card"`), `#direct ${key} 카드결제 버튼`);
     assert.ok(directHtml.includes(`data-groble-slot="${key}"`), `#direct ${key} 그로블 슬롯`);
   }
+  assert.ok(directHtml.includes('<a class="btn ghost sm" href="https://groble.im/products/6ufTWn" target="_blank" rel="noopener">카드로 결제하기</a>'), "#direct 주말 자유반 그로블 카드로 결제하기 버튼");
+  assert.ok(directHtml.includes('<a class="btn ghost sm" href="https://groble.im/products/Phptqp" target="_blank" rel="noopener">카드로 결제하기</a>'), "#direct 통합반 그로블 카드로 결제하기 버튼");
   for (const banned of ["월 40시간", "주 10시간", "시간당"]) {
     assert.ok(!directHtml.includes(banned), "#direct 시간 계산 문구 금지: " + banned);
   }
