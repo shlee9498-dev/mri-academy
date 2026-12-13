@@ -5006,17 +5006,15 @@ function cacheSet(k, data, ttlMs) { pubgCache.set(k, { data, exp: Date.now() + t
 // (본선 match-pull의 선수 조회가 여기 걸렸다: 레슨·전적 경로가 1시간으로 캐시해 둔 최근
 //  매치 목록을 그대로 받아, 이전 라운드 매치를 최신으로 착각했다.)
 // ttlMs 생략 시 종전대로 1시간.
-async function pubgGet(path, ttlMs, opts) {
+async function pubgGet(path, ttlMs) {
   const key = "pubg:" + path;
   const noCache = ttlMs === 0;
   if (!noCache) { const c = cacheGet(key); if (c) return c; }
   const KEY = process.env.PUBG_API_KEY;
   if (!KEY) { const e = new Error("PUBG_API_KEY 미설정"); e.status = 503; throw e; }
-  const fetchOpts = {
+  const r = await fetch(PUBG_API_BASE + path, {
     headers: { "Authorization": "Bearer " + KEY, "Accept": "application/vnd.api+json" },
-  };
-  if (opts && opts.signal) fetchOpts.signal = opts.signal;
-  const r = await fetch(PUBG_API_BASE + path, fetchOpts);
+  });
   if (r.status === 404) { const e = new Error(`PUBG 404: ${path}`); e.status = 404; throw e; }
   if (r.status === 429) { const e = new Error("PUBG rate limit"); e.status = 429; throw e; }
   if (!r.ok) { const e = new Error(`PUBG ${r.status}`); e.status = 502; throw e; }
@@ -9230,12 +9228,14 @@ require("./clan-verify.cjs").mountClanVerify(app, {
         };
       }
     : null;
+  const PUBG_MATCH_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const pubgAppRecentMatches = process.env.PUBG_API_KEY
     ? async ({ platform, nickname, count = 10, signal } = {}) => {
         const nowMs = Date.now();
         while (pubgAppLookupTimes.length && nowMs - pubgAppLookupTimes[0] > 60_000) pubgAppLookupTimes.shift();
         if (pubgAppLookupTimes.length >= PUBG_APP_LOOKUPS_PER_MIN) { const e = new Error("pubg_app_lookup_cap"); e.status = 429; throw e; }
         pubgAppLookupTimes.push(nowMs);
+        const safePlatform = platform === "kakao" ? "kakao" : "steam";
         const ctrl = new AbortController();
         const onOuterAbort = () => ctrl.abort();
         if (signal) {
@@ -9245,16 +9245,29 @@ require("./clan-verify.cjs").mountClanVerify(app, {
         const abortTimer = setTimeout(() => ctrl.abort(), 6500);
         try {
           if (ctrl.signal.aborted) return [];
-          const player = await findPlayer(platform, nickname, 60_000);
+          const player = await findPlayer(safePlatform, nickname, 60_000);
           if (ctrl.signal.aborted) return [];
           const refs = (player?.relationships?.matches?.data || []).slice(0, Math.max(1, Math.min(10, Number(count) || 10)));
           if (!refs.length) return [];
+          const apiKey = process.env.PUBG_API_KEY;
           const out = [];
           for (const ref of refs) {
             if (ctrl.signal.aborted) break;
-            if (!ref?.id) continue;
+            const matchId = typeof ref?.id === "string" ? ref.id.trim() : "";
+            if (!PUBG_MATCH_UUID_RE.test(matchId)) continue;
             try {
-              const match = await pubgGet(`/shards/${platform}/matches/${encodeURIComponent(ref.id)}`, 3600_000, { signal: ctrl.signal });
+              const matchPath = `/shards/${safePlatform}/matches/${matchId}`;
+              const cacheKey = "pubg:" + matchPath;
+              let match = cacheGet(cacheKey);
+              if (!match) {
+                const resp = await fetch(new URL(matchPath, PUBG_API_BASE), {
+                  headers: { Authorization: "Bearer " + apiKey, Accept: "application/vnd.api+json" },
+                  signal: ctrl.signal,
+                });
+                if (!resp.ok) continue;
+                match = await resp.json();
+                cacheSet(cacheKey, match, 3600_000);
+              }
               if (ctrl.signal.aborted) break;
               const me = (match.included || []).find((x) => x.type === "participant" && x.attributes?.stats?.playerId === player.id);
               if (!me) continue;
