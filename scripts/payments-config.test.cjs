@@ -81,6 +81,19 @@ test("주말 자유반 · 통합반 정본 가격 및 DEPOSIT_PRODUCTS 금액 �
   assert.equal(byKey.weekendDirect.amount, 149000);
   assert.equal(byKey.weekendTrial.amount, 39000);
   assert.equal(byKey.combo.amount, 429000);
+  // PRODUCT_KEYS · PRICES · GROBLE_LINKS · PRODUCT_LABELS 에 4종 정식 반영 (Item #266 후속)
+  for (const [k, price, label] of [
+    ["weekend", 199000, "주말 자유반 (월)"],
+    ["weekendDirect", 149000, "주말 자유반 직강생가 (월)"],
+    ["weekendTrial", 39000, "주말 자유반 체험 (1일)"],
+    ["combo", 429000, "통합반 (지정 8회 + 주말 자유반 4주)"],
+  ]) {
+    assert.equal(m.PRODUCT_KEYS.includes(k), true, "PRODUCT_KEYS " + k);
+    assert.equal(m.PRICES[k], price, "PRICES " + k);
+    assert.equal(m.PRODUCT_LABELS[k], label, "PRODUCT_LABELS " + k);
+    assert.equal(m.GROBLE_LINKS[k], "", "GROBLE_LINKS 초기 빈 슬롯 " + k);
+    assert.equal(m.hasLink(k), false, "hasLink 초기 false " + k);
+  }
   // 통장 입금 추정표 금액 유일성 검증 (199,000 등 중복 시 bank-match 오매칭/버튼 숨김 방지)
   const amounts = m.DEPOSIT_PRODUCTS.map((p) => p.amount);
   assert.equal(new Set(amounts).size, amounts.length, "DEPOSIT_PRODUCTS 금액 중복 없음");

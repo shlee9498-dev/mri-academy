@@ -233,7 +233,14 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:64p
 .pl .badge{grid-column:1/-1;justify-self:start;font-size:12.5px;font-weight:800;color:#fff;background:var(--pri);border-radius:999px;padding:3px 10px}
 .pl .mem{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--pri-dk);background:var(--lav);border-radius:10px;padding:6px 10px;line-height:1.4}
 .pl .mem.off{background:var(--bg);color:var(--mute);font-weight:600;font-size:12.5px}
-@media(max-width:520px){.pl.weekend{grid-template-columns:auto 1fr;gap:8px 14px}.pl.weekend .p{order:1}.pl.weekend .won{order:2;white-space:nowrap}.pl.weekend .h{grid-column:1/-1;order:3}.pl.weekend .mem{order:4}}
+.pl-acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pl-pay{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:36px;padding:6px 11px;border-radius:10px;background:var(--pri);color:#fff;font-size:12.5px;font-weight:800;text-decoration:none;transition:opacity .15s}
+.pl-pay:hover{opacity:.9}
+.pl-pay:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+.pl-pay.sub{background:var(--bg);color:var(--ink);border:1.5px solid var(--line)}
+.pl-pay.sub:hover{border-color:var(--pri);color:var(--pri-dk)}
+.pl-pay.groble{background:var(--lav);color:var(--pri-dk);border:1.5px solid var(--pri)}
+@media(max-width:520px){.pl.weekend{grid-template-columns:auto 1fr;gap:8px 14px}.pl.weekend .p{order:1}.pl.weekend .won{order:2;white-space:nowrap}.pl.weekend .h{grid-column:1/-1;order:3}.pl.weekend .mem{order:4}.pl.weekend .pl-acts{order:5}}
 .mem-bar{margin:0 0 14px;background:var(--lav);border:1.5px solid var(--lav-2);border-radius:18px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
 .mem-bar-txt{min-width:0;flex:1 1 260px}
 .mem-bar-txt b{display:block;color:var(--pri-dk);font-size:16px;font-weight:800;margin-bottom:2px}
@@ -609,8 +616,8 @@ html.vr-lock{overflow:hidden}
 <div class="plans dplans">
 <div class="pl first"><span class="p">8<small>회</small></span><span class="h"><b>원장 직강 8회</b>1회 3시간</span><span class="won">290,000원</span></div>
 <div class="pl"><span class="p">16<small>회</small></span><span class="h"><b>원장 직강 16회</b>16회 과정</span><span class="won">550,000원</span></div>
-<div class="pl weekend"><span class="badge">첫 달 6명 한정</span><span class="p">주말<small>반</small></span><span class="h"><b>주말 자유반</b>토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요</span><span class="won">월 199,000원</span><span class="mem">체험 39,000원(등록하면 차감) · 직강생 149,000원</span></div>
-<div class="pl"><span class="p">통합<small>반</small></span><span class="h"><b>통합반</b>지정 8회 + 주말 자유반 4주</span><span class="won">429,000원</span></div>
+<div class="pl weekend"><span class="badge">첫 달 6명 한정</span><span class="p">주말<small>반</small></span><span class="h"><b>주말 자유반</b>토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요</span><span class="won">월 199,000원</span><span class="mem">체험 39,000원(등록하면 차감) · 직강생 149,000원</span><div class="pl-acts"><a class="pl-pay" data-groble-slot="weekend" href="apply.html?pay=weekend&amp;utm_source=site&amp;utm_medium=direct_card">카드 결제</a><a class="pl-pay sub" data-groble-slot="weekendDirect" href="apply.html?pay=weekendDirect&amp;utm_source=site&amp;utm_medium=direct_card">직강생가 결제</a><a class="pl-pay sub" data-groble-slot="weekendTrial" href="apply.html?pay=weekendTrial&amp;utm_source=site&amp;utm_medium=direct_card">1일 체험 결제</a></div></div>
+<div class="pl"><span class="p">통합<small>반</small></span><span class="h"><b>통합반</b>지정 8회 + 주말 자유반 4주</span><span class="won">429,000원</span><div class="pl-acts"><a class="pl-pay" data-groble-slot="combo" href="apply.html?pay=combo&amp;utm_source=site&amp;utm_medium=direct_card">카드 결제</a></div></div>
 </div>
 <p class="again">주말 자유반은 실력대 상관없이 모두 같은 시간에 경쟁전으로 수업해요</p>
 <div class="side dside">
@@ -916,6 +923,37 @@ function applyVoucherValidity(months){
   });
 }
 applyVoucherValidity(VOUCHER_VALIDITY_MONTHS);
+// 주말 자유반 · 통합반 그로블 카드 결제 링크 슬롯 — env(GROBLE_LINK_WEEKEND* · GROBLE_LINK_COMBO) 설정 시에만 보조 버튼 노출(https:// 만 허용)
+(function(){
+  var slots = document.querySelectorAll("[data-groble-slot]");
+  if (!slots.length) return;
+  var LABELS = {
+    weekend: "그로블 결제(199,000원)",
+    weekendDirect: "그로블 직강생가(149,000원)",
+    weekendTrial: "그로블 체험(39,000원)",
+    combo: "그로블 결제(429,000원)",
+  };
+  function safeHttps(u){ var t = String(u || "").trim(); return /^https:\/\/[A-Za-z0-9.-]+(\/[^\s"'<>]*)?$/.test(t) ? t : ""; }
+  fetch("https://mri-academy-production.up.railway.app/api/payments/weekend-links")
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(d){
+      var links = d && d.ok && d.links && typeof d.links === "object" ? d.links : null;
+      if (!links) return;
+      slots.forEach(function(anchor){
+        var key = anchor.getAttribute("data-groble-slot");
+        var url = safeHttps(links[key]);
+        if (!url || !anchor.parentElement) return;
+        var a = document.createElement("a");
+        a.className = "pl-pay groble";
+        a.href = url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = LABELS[key] || "그로블 결제";
+        anchor.parentElement.appendChild(a);
+      });
+    })
+    .catch(function(){});
+})();
 </script>
 </body>
 </html>

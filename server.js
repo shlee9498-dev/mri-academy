@@ -5850,7 +5850,7 @@ app.post("/api/apply", async (req, res) => {
       // 어디에도 저장되지 않아 집계가 성립하지 않았다. §22f 컬럼이 있으면 컬럼에, 없으면 memo 에 `utm: a/b/c` 로 남긴다.
       const utm = { utm_source: clip(b.utm_source, 40), utm_medium: clip(b.utm_medium, 40), utm_content: clip(b.utm_content, 60) };
       const row = {
-        kind: /직강|강의/.test(String(b.applyType || "")) ? "direct_lecture" : "consult",
+        kind: /직강|강의|주말\s*자유반|통합반/.test(String(b.applyType || "")) ? "direct_lecture" : "consult",
         student_name: clip(b.name, 30),
         trainer_name: clip(b.trainer, 30) || null,
         status: "pending",
@@ -8317,6 +8317,14 @@ app.get("/api/feedback", async (req, res) => {
 //      ※ 시크릿 키는 절대 프론트/깃허브에 노출 금지. Railway 환경변수에만 저장.
 //      DISCORD_APPLY_WEBHOOK (선택) — 결제 완료 시 운영진 채널 알림 재사용.
 app.post("/api/payments/confirm", require("./toss-confirm.cjs").createTossConfirm({ fetch: (...a) => fetch(...a), sbPatch }));
+// 주말 자유반 · 통합반 4종 그로블 카드 결제 링크 슬롯(env GROBLE_LINK_WEEKEND* · GROBLE_LINK_COMBO — https:// 만 공개 · 미설정 시 빈 객체)
+{
+  const payreqIntake = require("./payreq-intake.cjs");
+  const { links, bad } = payreqIntake.cardLinksFromEnv(process.env, payreqIntake.GROBLE_LINK_ENV_WEEKEND);
+  const n = Object.keys(links).length;
+  console.log(`[weekend-pay] 그로블 링크 ${n ? `켜짐(${n}개)` : "꺼짐"}` + (bad.length ? ` · 형식 틀림(https:// 아님): ${bad.join(", ")}` : ""));
+  app.get("/api/payments/weekend-links", payreqIntake.createWeekendLinksHandler());
+}
 
 // ═══════════════════ Phase T1 · 전적 자동 스냅샷 (owner) ═══════════════════
 // 기존 PUBG 파이프라인(pubgGet·findPlayer·currentSeasonId·tierIndex/Label) 재사용.

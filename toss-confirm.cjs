@@ -9,13 +9,18 @@
 // ⚠️ 시크릿 키는 Railway 환경변수(TOSS_SECRET_KEY)에만. 프론트 · 깃허브 · 로그에 남기지 않는다.
 
 // 정본 상품표 — apply.html consultFee() 와 이름 · 금액이 같아야 한다(scripts/toss-pg-review.test.cjs 가 대조).
-//   30P · 100P 의 두 번째 금액 = 유튜브 MRI 회원 첫 결제 10% 할인(index.html 가격표 · 1회 한정).
+//   30회 · 100회 의 두 번째 금액 = 이무리 유튜브 멤버십 첫 결제 10% 할인(index.html 가격표 · 1회 한정).
+//   주말 자유반 · 통합반 4종(2026-12-13 · Item #266 후속 · 오너 승인).
 const PRODUCTS = Object.freeze([
   Object.freeze({ name: "1:1 정밀 레벨 테스트 (단품)", amounts: Object.freeze([20000]) }),
   Object.freeze({ name: "레슨 10회 수강권 (첫날 진단 포함)", amounts: Object.freeze([55000]) }),
   Object.freeze({ name: "레슨 20회 수강권 (첫날 진단 포함)", amounts: Object.freeze([105000]) }),
   Object.freeze({ name: "레슨 30회 수강권 (첫날 진단 포함)", amounts: Object.freeze([150000, 135000]) }),
   Object.freeze({ name: "레슨 100회 수강권 (첫날 진단 포함)", amounts: Object.freeze([480000, 432000]) }),
+  Object.freeze({ name: "주말 자유반 (월)", amounts: Object.freeze([199000]) }),
+  Object.freeze({ name: "주말 자유반 직강생가 (월)", amounts: Object.freeze([149000]) }),
+  Object.freeze({ name: "주말 자유반 체험 (1일)", amounts: Object.freeze([39000]) }),
+  Object.freeze({ name: "통합반 (지정 8회 + 주말 자유반 4주)", amounts: Object.freeze([429000]) }),
 ]);
 const ALLOWED_AMOUNTS = Object.freeze([...new Set(PRODUCTS.flatMap((p) => p.amounts))]);
 const TEST_LABEL = "[PG 심사 테스트 결제 — 실제 입금 아님]";
