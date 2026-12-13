@@ -611,7 +611,7 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
         if (!r.student_id) { r.status = was; throw Object.assign(new Error("supabase_patch_400"), { status: 400, body: JSON.stringify({ message: "명부 미연결" }) }); }
         if (r.kind === "판수" || r.kind === "상담") {
           let eid = null;
-          if (r.kind === "판수") { eid = nextId("lesson_enrollments"); db.lesson_enrollments.push({ id: eid, student_id: r.student_id, games_total: r.games, status: "active" }); }
+          if (r.kind === "판수") { eid = nextId("lesson_enrollments"); db.lesson_enrollments.push({ id: eid, student_id: r.student_id, trainer_id: r.trainer_id, games_total: r.games, status: "active" }); }
           const pid = nextId("payments"); db.payments.push({ id: pid, student_id: r.student_id, amount: r.amount, games: r.games || 0, kind: r.kind === "판수" ? "lesson" : "consult", lesson_enrollment_id: eid });
           r.payment_id = pid; r.lesson_enrollment_id = eid;
         }
@@ -789,4 +789,64 @@ test("§9.45.7 48시간 짝이 있으면 종전 그대로 — 후보 · 버튼 �
   delete h2.db.students;
   await h2.send(DEP33);
   assert.match(h2.dms[0].text, /짝 없는 입금 · 140,000원 · 홍길동/);
+});
+
+test("Item #261 새 수강생 판수 입금(banknew) — 최근 상담 utm_content · trainer_id · intake preferred_trainer_id 로 트레이너 자동 연결 (원장 오귀속 방지 · 직강은 원장 유지)", async () => {
+  assert.equal(m.trainerNameFromUtm("hyuntae"), "현태");
+  assert.equal(m.trainerNameFromUtm(" JUNGU "), "준구");
+  assert.equal(m.trainerNameFromUtm("unknown"), null);
+  assert.equal(m.trainerNameFromUtm(null), null);
+
+  // ① 사이트 트레이너 페이지(utm_content: hyuntae) 상담 뒤 55,000원(10P) 입금 → banknew 가 무리(4)가 아닌 현태(5)로 귀속
+  let h = e2e7({
+    tables: {
+      staff: [
+        { id: 2, name: "준구", role: "trainer", active: true },
+        { id: 4, name: "무리", role: "owner", active: true },
+        { id: 5, name: "현태", role: "trainer", active: true },
+      ],
+      consults: [{ id: 62, student_name: "홍길동", kind: "consult", fee: 0, paid_status: "unpaid", source: "site", trainer_id: null, utm_content: "hyuntae", created_at: agoD(1) }],
+    },
+  });
+  await h.send("55,000원 입금\n홍길동62 → 내 토스뱅크 개인사업자 통장");
+  const alertId = h.db.bank_alerts[0].id;
+  const c = await h.click(`banknew:${alertId}:p10`);
+  assert.match(c.content, /✅ 반영했어요/);
+  assert.deepEqual([h.db.students[0].trainer_id, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name, h.db.lesson_enrollments[0].trainer_id],
+    [5, 5, "현태", 5]);
+
+  // ② 상담에 trainer_id 가 직접 지정돼 있으면 utm 보다 우선
+  h = e2e7({
+    tables: {
+      staff: [
+        { id: 2, name: "준구", role: "trainer", active: true },
+        { id: 4, name: "무리", role: "owner", active: true },
+        { id: 5, name: "현태", role: "trainer", active: true },
+      ],
+      consults: [{ id: 63, student_name: "이영희", kind: "consult", fee: 0, paid_status: "unpaid", source: "site", trainer_id: 2, utm_content: "hyuntae", created_at: agoD(1) }],
+    },
+  });
+  await h.send("55,000원 입금\n이영희 → 내 토스뱅크 개인사업자 통장");
+  await h.click(`banknew:${h.db.bank_alerts[0].id}:p10`);
+  assert.deepEqual([h.db.students[0].trainer_id, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name], [2, 2, "준구"]);
+
+  // ③ 상담은 없고 intake_applications.preferred_trainer_id 만 있는 경우
+  h = e2e7({
+    tables: {
+      intake_applications: [{ id: 12, real_name: "박민수", preferred_trainer_id: 5, created_at: agoD(1) }],
+    },
+  });
+  await h.send("55,000원 입금\n박민수 → 내 토스뱅크 개인사업자 통장");
+  await h.click(`banknew:${h.db.bank_alerts[0].id}:p10`);
+  assert.deepEqual([h.db.students[0].trainer_id, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name], [5, 5, "현태"]);
+
+  // ④ 직강 상품(direct8 · kind='강의')은 consults.utm_content='hyuntae' 여도 여전히 원장(무리 #4)
+  h = e2e7({
+    tables: {
+      consults: [{ id: 64, student_name: "김철수", kind: "consult", fee: 0, paid_status: "unpaid", source: "site", trainer_id: null, utm_content: "hyuntae", created_at: agoD(1) }],
+    },
+  });
+  await h.send(DEP8);
+  await h.click(`banknew:${h.db.bank_alerts[0].id}:direct8`);
+  assert.deepEqual([h.db.students[0].trainer_id, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name], [4, 4, "무리"]);
 });
