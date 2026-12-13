@@ -66,13 +66,19 @@ function sanitizeKkanbuForFeed(item) {
   return {
     id: item.id,
     handle: item.handle,
+    server: item.server || "steam",
+    serverLabel: item.serverLabel || (item.server === "kakao" ? "카카오" : "스팀"),
     conceptTierLevel: item.conceptTierLevel,
     conceptTierLabel: item.conceptTierLabel,
     rankedBand: item.rankedBand,
     bgtiCode: item.bgtiCode,
     styleTag: item.styleTag,
+    playStyle: item.playStyle || "balanced",
+    playStyleLabel: item.playStyleLabel || "밸런스",
     playTime: item.playTime,
     micOn: item.micOn,
+    micMode: item.micMode || (item.micOn === false ? "listen_only" : "required"),
+    micModeLabel: item.micModeLabel || (item.micOn === false ? "듣기만" : "마이크 필수"),
     partyMode: item.partyMode || "squad",
     squadFill: item.squadFill || "2/4",
     needRoles: [...(item.needRoles || [])],
@@ -87,6 +93,7 @@ function sanitizeKkanbuForFeed(item) {
     chemistrySummary: item.chemistrySummary || "",
     chemistryTier: item.chemistryTier || "",
     recruitCopy: item.recruitCopy || "",
+    inviteCardCopy: item.inviteCardCopy || "",
     isLive: item.isLive === true,
     ignVisible: false,
   };
@@ -240,7 +247,7 @@ function mountPubgApp(app, deps = {}) {
     return res.json(guarded({ ok: true, result: evaluation }));
   });
 
-  // 4) 프라이버시 깐부 매칭 피드 (수락 전 인게임 ID 100% 비공개 · 스쿼드/포지션/매너 태그 궁합 · 자리비움 숨김 옵션)
+  // 4) 프라이버시 깐부 매칭 피드 (수락 전 인게임 ID 100% 비공개 · 서버·티어·마이크·플레이성향 4중 동시 필터)
   app.get("/api/pubg-app/kkanbu", readLimit, asyncRoute(async (req, res) => {
     const minTier = Math.max(0, Math.min(7, Number(req.query.minTier || 0) || 0));
     const axisFilter = String(req.query.axis || "all").trim();
@@ -252,6 +259,9 @@ function mountPubgApp(app, deps = {}) {
     const requireTags = normalizeMannerTags(String(req.query.require || ""));
     const partyMode = BANK.normalizePartyMode(req.query.partyMode, "all");
     const needRole = String(req.query.role || "all").trim().toLowerCase();
+    const server = BANK.normalizeKkanbuServer(req.query.server, "all");
+    const micMode = BANK.normalizeKkanbuMicMode(req.query.micMode, "all");
+    const playStyle = BANK.normalizeKkanbuPlayStyle(req.query.playStyle, "all");
     const blockedRaw = String(req.query.blocked || "").trim();
     const blockedIds = blockedRaw ? blockedRaw.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 50) : [];
 
@@ -259,12 +269,17 @@ function mountPubgApp(app, deps = {}) {
     const pool = [...(livePublic.ok ? livePublic.items : []), ...KKANBU_SEEDS];
     const filtered = filterKkanbuList(pool, {
       minTier, axisFilter, micOnly, blockedIds, myBgti, myTags, myMicOn, requireTags, hideAway, partyMode, needRole,
+      server, micMode, playStyle,
     });
     return res.json(guarded({
       ok: true,
       defaultPartyMode: BANK.DEFAULT_KKANBU_PARTY_MODE,
       squadModes: BANK.SQUAD_MODES.map((m) => ({ key: m.key, label: m.label, size: m.size })),
       squadRoles: BANK.SQUAD_ROLES.map((r) => ({ key: r.key, label: r.label })),
+      servers: BANK.KKANBU_SERVERS.map((s) => ({ key: s.key, label: s.label })),
+      micModes: BANK.KKANBU_MIC_MODES.map((m) => ({ key: m.key, label: m.label })),
+      playStyles: BANK.KKANBU_PLAY_STYLES.map((p) => ({ key: p.key, label: p.label })),
+      voiceInviteUrl: BANK.KKANBU_VOICE_INVITE_URL,
       mannerTags: BANK.MANNER_TAGS.map((t) => ({ key: t.key, label: t.label })),
       liveCount: livePublic.ok ? livePublic.items.length : 0,
       storage: livePublic.storage,
@@ -539,6 +554,61 @@ function mountPubgApp(app, deps = {}) {
       const status = Number(err && err.status) || 502;
       const code = RECENT_MATCH_ERRORS[status] || "upstream_error";
       return res.status(RECENT_MATCH_ERRORS[status] ? status : 502).json(guarded({ ok: false, error: code, fallback: "manual" }));
+    }
+  }));
+
+  // 9-2-1) Phase 7 PUBG 최근 10판 자동 약점 진단 & 오늘의 3분 맞춤 루틴 (읽기 전용 · 타임아웃 보호 · 오프라인/데모 안전 폴백)
+  //   닉네임 · API 키 · 원본 accountId 는 응답에 절대 싣지 않는다
+  const statsDiagTimeoutMs = Math.max(500, Math.min(12000, Number(deps.statsDiagnosisTimeoutMs) || 6500));
+  app.get("/api/pubg-app/stats-diagnosis", recentLimit, asyncRoute(async (req, res) => {
+    const nick = String(req.query.nickname || "").trim();
+    const platform = String(req.query.platform || "kakao").toLowerCase();
+    if (!PUBG_NICK_RE.test(nick)) {
+      return res.status(400).json(guarded({ ok: false, error: "invalid_nickname" }));
+    }
+    if (!RECENT_MATCH_PLATFORMS.includes(platform)) {
+      return res.status(400).json(guarded({ ok: false, error: "invalid_platform" }));
+    }
+    const buildFallback = (reason) => {
+      const demoMatches = BANK.buildDemoStatsMatches(platform, nick);
+      const diag = BANK.analyzePubgStatsDiagnosis(demoMatches, {
+        platform,
+        mode: "demo_fallback",
+        fallbackReason: reason,
+        seedKey: nick,
+      });
+      return res.json(guarded({ ok: true, diagnosis: diag }));
+    };
+    if (typeof deps.recentMatches !== "function") {
+      return buildFallback("pubg_api_unavailable");
+    }
+    let timer = null;
+    const ctrl = new AbortController();
+    try {
+      const matches = await Promise.race([
+        Promise.resolve().then(() => deps.recentMatches({ platform, nickname: nick, count: 10, signal: ctrl.signal })),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            ctrl.abort();
+            const err = new Error("stats_diagnosis_timeout");
+            err.code = "TIMEOUT";
+            reject(err);
+          }, statsDiagTimeoutMs);
+        }),
+      ]);
+      if (!Array.isArray(matches) || !matches.length) {
+        return buildFallback("no_recent_matches");
+      }
+      const diag = BANK.analyzePubgStatsDiagnosis(matches, { platform, mode: "live_api" });
+      return res.json(guarded({ ok: true, diagnosis: diag }));
+    } catch (err) {
+      if (err && err.code === "TIMEOUT") return buildFallback("upstream_timeout");
+      const status = Number(err && err.status) || 0;
+      if (status === 404) return buildFallback("player_not_found");
+      if (status === 429) return buildFallback("rate_limited");
+      return buildFallback("upstream_error");
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }));
 
