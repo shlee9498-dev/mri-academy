@@ -102,18 +102,18 @@ test("주말 자유반 · 통합반 정본 가격 및 DEPOSIT_PRODUCTS 금액 �
   assert.equal(byKey.weekendDirect.amount, 149000);
   assert.equal(byKey.weekendTrial.amount, 39000);
   assert.equal(byKey.combo.amount, 429000);
-  // PRODUCT_KEYS · PRICES · GROBLE_LINKS · PRODUCT_LABELS 에 4종 정식 반영 (Item #266 후속)
-  for (const [k, price, label] of [
-    ["weekend", 199000, "주말 자유반 (월)"],
-    ["weekendDirect", 149000, "주말 자유반 직강생가 (월)"],
-    ["weekendTrial", 39000, "주말 자유반 체험 (1일)"],
-    ["combo", 429000, "통합반 (지정 8회 + 주말 자유반 4주)"],
+  // PRODUCT_KEYS · PRICES · GROBLE_LINKS · PRODUCT_LABELS 에 4종 정식 반영 (q_1797184 그로블 상품 링크 연결)
+  for (const [k, price, label, grobleUrl] of [
+    ["weekend", 199000, "주말 자유반 (월)", "https://groble.im/products/6ufTWn"],
+    ["weekendDirect", 149000, "주말 자유반 직강생가 (월)", "https://groble.im/products/6ufTWn"],
+    ["weekendTrial", 39000, "주말 자유반 체험 (1일)", "https://groble.im/products/6ufTWn"],
+    ["combo", 429000, "통합반 (지정 8회 + 주말 자유반 4주)", "https://groble.im/products/Phptqp"],
   ]) {
     assert.equal(m.PRODUCT_KEYS.includes(k), true, "PRODUCT_KEYS " + k);
     assert.equal(m.PRICES[k], price, "PRICES " + k);
     assert.equal(m.PRODUCT_LABELS[k], label, "PRODUCT_LABELS " + k);
-    assert.equal(m.GROBLE_LINKS[k], "", "GROBLE_LINKS 초기 빈 슬롯 " + k);
-    assert.equal(m.hasLink(k), false, "hasLink 초기 false " + k);
+    assert.equal(m.GROBLE_LINKS[k], grobleUrl, "GROBLE_LINKS 정본 URL " + k);
+    assert.equal(m.hasLink(k), true, "hasLink true " + k);
   }
   // 통장 입금 추정표 금액 유일성 검증 (199,000 등 중복 시 bank-match 오매칭/버튼 숨김 방지)
   const amounts = m.DEPOSIT_PRODUCTS.map((p) => p.amount);

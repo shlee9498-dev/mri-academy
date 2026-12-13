@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GP1RBE148D"></script>
+<script src="/ga.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>트레이너 설정집 · 이무리 · 현태 장비 · 감도 · 사운드 | MRI ACADEMY</title>
+<meta name="description" content="MRI ACADEMY 서바이버 트레이너 실사용 배틀그라운드 설정집. 원장 이무리 마우스·패드·팔토시·인게임 감도(DPI 400)·Sound BlasterX G5 사운드 체인·PC 사양과 현태 트레이너 설정 안내.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://mriacademy.gg/settings.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MRI ACADEMY">
+<meta property="og:title" content="트레이너 설정집 · 이무리 · 현태 | MRI ACADEMY">
+<meta property="og:description" content="원장 이무리 실사용 배그 장비 · 인게임 감도(DPI 400 · 일반 50 · 수직 1.15) · G5 사운드 체인 · PC 사양 정본.">
+<meta property="og:url" content="https://mriacademy.gg/settings.html">
+<meta property="og:image" content="https://mriacademy.gg/og-banner.png">
+<meta name="theme-color" content="#F7F8FA">
+<link rel="icon" href="favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #F7F8FA;
+  --card: #FFFFFF;
+  --soft: #F2F4F6;
+  --ink: #191F28;
+  --body: #333D4B;
+  --sub: #4E5968;
+  --mute: #6B7684;
+  --line: #E5E8EB;
+  --line-2: #D1D6DB;
+  --pri: #6847E8;
+  --pri-dk: #4F32C8;
+  --pri-soft: #F2EEFF;
+  --pri-line: #DDD4FF;
+  --mint-bg: #ECFDF5;
+  --mint-ink: #047857;
+  --foot: #F1F3F7;
+  --r: 22px;
+  --sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--body);
+  font-family: var(--sans);
+  font-size: 15.5px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
+  overflow-x: clip;
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+img { display: block; max-width: 100%; }
+:focus-visible { outline: 2.5px solid var(--pri); outline-offset: 2px; border-radius: 8px; }
+
+.wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding-left: max(18px, env(safe-area-inset-left, 0px));
+  padding-right: max(18px, env(safe-area-inset-right, 0px));
+}
+
+/* ── 상단 네비게이션 (index.html과 동일 톤) ── */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--line);
+}
+nav.top-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+}
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  flex: none;
+}
+.logo i {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--pri);
+  color: #FFFFFF;
+  font-style: normal;
+  font-weight: 800;
+  font-size: 15px;
+  display: grid;
+  place-items: center;
+}
+.logo-emb {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.nl {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.nl a {
+  display: none;
+  padding: 9px 13px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--sub);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.nl a:hover { background: var(--soft); color: var(--ink); }
+.nl a[aria-current="page"] { color: var(--pri); background: var(--pri-soft); font-weight: 700; }
+.nl a.cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: #FFFFFF;
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-left: 6px;
+}
+.nl a.cta:hover { background: var(--pri); }
+
+/* ── 페이지 헤더 + 트레이너 탭 ── */
+.page-hero {
+  padding: 40px 0 24px;
+}
+.page-hero h1 {
+  margin: 0;
+  font-size: clamp(28px, 4.5vw, 40px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.page-hero p {
+  margin: 10px 0 0;
+  font-size: 16px;
+  color: var(--sub);
+  max-width: 560px;
+}
+.ptabs-row {
+  margin-top: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ptabs {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--pri-soft);
+  border-radius: 999px;
+  padding: 4px;
+}
+.ptabs button {
+  border: 0;
+  background: transparent;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pri);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.ptabs button[aria-selected="true"] {
+  background: #FFFFFF;
+  color: var(--ink);
+  box-shadow: 0 2px 8px rgba(25, 31, 40, 0.08);
+}
+.ptabs .t-role {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.ptabs button[aria-selected="true"] .t-role { color: var(--pri); }
+.tab-panel[hidden] { display: none; }
+
+/* ── 트레이너 프로필 카드 ── */
+.trainer-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 24px 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  box-shadow: 0 2px 10px rgba(25, 31, 40, 0.03);
+}
+.trainer-left {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+.trainer-photo {
+  width: 76px;
+  height: 76px;
+  border-radius: 20px;
+  object-fit: cover;
+  object-position: 50% 15%;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  flex: none;
+}
+.trainer-meta-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.trainer-meta-top img.emb {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.trainer-meta-top h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.trainer-career {
+  margin: 5px 0 0;
+  font-size: 14.5px;
+  color: var(--sub);
+}
+.trainer-stamp {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mute);
+  background: var(--bg);
+  padding: 7px 13px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+/* ── 공통 섹션 ── */
+.sec {
+  margin-top: 44px;
+}
+.sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 16px;
+}
+.sec-head h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+.sec-head p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--mute);
+}
+
+/* ── 장비 섹션 (실구매 신뢰감 · 여백 넉넉) ── */
+.gear-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+.gear-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  box-shadow: 0 2px 10px rgba(25, 31, 40, 0.03);
+}
+.gear-card.featured {
+  border-color: var(--pri-line);
+}
+.gear-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.gear-kind {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--pri);
+}
+.gear-price {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.gear-title {
+  margin: 8px 0 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.3;
+}
+.gear-rows {
+  margin-top: 14px;
+  display: grid;
+  gap: 8px;
+}
+.gear-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--soft);
+  font-size: 14px;
+}
+.gear-row:first-child { border-top: 0; padding-top: 0; }
+.gear-row span { color: var(--mute); flex: none; }
+.gear-row strong { color: var(--ink); font-weight: 700; text-align: right; }
+.gear-canon {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--sub);
+}
+.gear-canon b {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mute);
+  margin-bottom: 3px;
+}
+.gear-foot {
+  padding-top: 14px;
+  border-top: 1px solid var(--soft);
+}
+.dpi-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.dpi-line span { font-size: 13.5px; font-weight: 600; color: var(--sub); }
+.dpi-line b { font-size: 26px; font-weight: 800; color: var(--pri); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.nolink-note {
+  font-size: 12.5px;
+  color: var(--mute);
+  line-height: 1.5;
+}
+.link-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--sub);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.link-slot em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mute);
+}
+
+/* ── 감도 섹션 ── */
+.sens-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.sens-tile {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 16px 14px;
+  text-align: center;
+}
+.sens-tile.accent {
+  border-color: var(--pri-line);
+  background: var(--pri-soft);
+}
+.sens-tile span {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.sens-tile b {
+  display: block;
+  margin-top: 4px;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+.sens-tile.accent b { color: var(--pri); }
+
+.sens-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+.panel-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 24px;
+  box-shadow: 0 2px 10px rgba(25, 31, 40, 0.03);
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.panel-head h4 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.panel-head small {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--mute);
+}
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.copy-btn:hover { border-color: var(--pri); color: var(--pri); background: var(--pri-soft); }
+
+.scale-list {
+  display: grid;
+  gap: 16px;
+}
+.sc-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 14px;
+  margin-bottom: 7px;
+}
+.sc-top span { font-weight: 600; color: var(--sub); }
+.sc-top strong { font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sc-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--soft);
+  overflow: hidden;
+}
+.sc-mid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: var(--line-2);
+  z-index: 2;
+}
+.sc-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--pri);
+}
+.sc-fill.soft-dark { background: #333D4B; }
+.sc-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.spec-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14.5px;
+}
+.spec-table th {
+  text-align: left;
+  padding: 0 0 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--mute);
+  border-bottom: 1px solid var(--line);
+}
+.spec-table td {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--soft);
+  color: var(--body);
+}
+.spec-table tbody tr:last-child td { border-bottom: 0; }
+.spec-table td.val {
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.spec-table td.val.pri { color: var(--pri); }
+.spec-table td.note { color: var(--mute); font-size: 13.5px; text-align: right; }
+
+/* ── 사운드 체인 ── */
+.chain-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.chain-node {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.chain-node.center {
+  border-color: var(--pri-line);
+  background: var(--pri-soft);
+}
+.chain-step {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--bg);
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.chain-node.center .chain-step {
+  background: var(--pri);
+  color: #FFFFFF;
+}
+.chain-info b {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.chain-info span {
+  display: block;
+  margin-top: 2px;
+  font-size: 13.5px;
+  color: var(--sub);
+}
+.sound-cta-bar {
+  margin-top: 18px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: var(--bg);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.sound-cta-bar b {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.sound-cta-bar span {
+  display: block;
+  margin-top: 3px;
+  font-size: 13.5px;
+  color: var(--sub);
+}
+
+/* ── PC 사양 & 준비 중 ── */
+.pc-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+.pc-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.pc-card span {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--mute);
+}
+.pc-card div { text-align: right; }
+.pc-card strong {
+  display: block;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+.pc-card small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+
+.pending-list {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.pending-row {
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--soft);
+}
+.pending-row:last-child { border-bottom: 0; }
+.pending-row h4 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.pending-row p {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  color: var(--mute);
+}
+.pending-state {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--mute);
+  background: var(--bg);
+  padding: 5px 11px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+/* ── 자연스러운 구매·코칭 전환 섹션 ── */
+.coach-cta {
+  margin-top: 48px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  padding: 32px 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  box-shadow: 0 4px 20px rgba(25, 31, 40, 0.04);
+}
+.coach-cta-copy { max-width: 540px; }
+.coach-cta-copy h3 {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  line-height: 1.3;
+}
+.coach-cta-copy p {
+  margin: 8px 0 0;
+  font-size: 15px;
+  color: var(--sub);
+}
+.coach-cta-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 50px;
+  padding: 0 22px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 700;
+  background: var(--pri);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(104, 71, 232, 0.22);
+  transition: background 0.15s ease, transform 0.15s ease;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--pri-dk); transform: translateY(-1px); }
+.btn.btn-sec {
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.btn.btn-sec:hover { border-color: var(--pri); color: var(--pri); background: var(--pri-soft); }
+.btn.sm { min-height: 42px; padding: 0 16px; font-size: 14px; border-radius: 12px; }
+
+/* ── 푸터 (index.html과 동일 톤) ── */
+footer {
+  background: var(--foot);
+  margin-top: 64px;
+  padding: 36px 0 48px;
+  font-size: 13.5px;
+  color: var(--sub);
+}
+.fl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-bottom: 14px;
+}
+.fl a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.fl a:hover { color: var(--pri); }
+.legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+.legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 13px;
+}
+.bizinfo {
+  line-height: 1.85;
+  color: var(--sub);
+  font-size: 13px;
+}
+.krafton-notice {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--mute);
+}
+
+@media (min-width: 760px) {
+  .nl a { display: inline-flex; }
+  .gear-grid { grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .sens-summary { grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .sens-split { grid-template-columns: 1.05fr 0.95fr; gap: 16px; }
+  .chain-grid { grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .pc-grid { grid-template-columns: 1fr 1fr; gap: 14px; }
+}
+@media (max-width: 640px) {
+  .page-hero { padding: 26px 0 18px; }
+  .ptabs { width: 100%; }
+  .ptabs button { flex: 1; justify-content: center; padding: 0 12px; font-size: 14.5px; }
+  .trainer-card { padding: 20px; }
+  .trainer-photo { width: 64px; height: 64px; border-radius: 16px; }
+  .trainer-meta-top h2 { font-size: 20px; }
+  .gear-card, .panel-card { padding: 20px; }
+  .sens-tile b { font-size: 24px; }
+  .pc-card { flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px 20px; }
+  .pc-card div { text-align: left; }
+  .coach-cta { padding: 24px 20px; }
+  .coach-cta-acts, .coach-cta-acts .btn { width: 100%; }
+}
+</style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <nav class="top-nav" aria-label="주 메뉴">
+      <a class="logo" href="index.html">
+        <i aria-hidden="true">M</i>
+        <img class="logo-emb" src="img/hero/survivor_emblem.png" alt="" width="24" height="24">
+        MRI ACADEMY
+      </a>
+      <div class="nl">
+        <a href="index.html#lead">원장 · 트레이너</a>
+        <a href="index.html#plans">가격</a>
+        <a href="settings.html" aria-current="page">설정집</a>
+        <a href="sound-guide.html">사운드 가이드</a>
+        <a class="cta" href="apply.html?utm_source=site&amp;utm_medium=settings_top">레벨 테스트</a>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<section class="page-hero">
+  <div class="wrap">
+    <h1>트레이너 설정집</h1>
+    <p>서바이버 트레이너가 실제 경쟁전에서 쓰는 장비, 인게임 감도, 사운드 세팅만 그대로 정리했어요.</p>
+    <div class="ptabs-row">
+      <div class="ptabs" role="tablist" aria-label="트레이너 선택">
+        <button type="button" role="tab" id="tab-muri" aria-controls="panel-muri" aria-selected="true" data-trainer="muri">
+          이무리 <span class="t-role">원장</span>
+        </button>
+        <button type="button" role="tab" id="tab-hyuntae" aria-controls="panel-hyuntae" aria-selected="false" tabindex="-1" data-trainer="hyuntae">
+          현태 <span class="t-role">트레이너</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<main class="wrap">
+  <!-- ===================== 이무리 원장 탭 ===================== -->
+  <div class="tab-panel" id="panel-muri" role="tabpanel" aria-labelledby="tab-muri">
+
+    <section class="trainer-card" aria-label="원장 이무리 프로필">
+      <div class="trainer-left">
+        <img class="trainer-photo" src="img/trainers/portrait_muri.webp" alt="원장 이무리 공식 프로필" width="76" height="76">
+        <div>
+          <div class="trainer-meta-top">
+            <img class="emb" src="img/hero/survivor_emblem.png" alt="PUBG 서바이버 엠블럼" width="24" height="24">
+            <h2>원장 이무리</h2>
+          </div>
+          <p class="trainer-career">2023.09 직강 시작 · S29 카카오 1위 · S36 5,000점 · S38 스팀 서바이버 2계정</p>
+        </div>
+      </div>
+      <span class="trainer-stamp">정본 기준 · 2026-10~11</span>
+    </section>
+
+    <!-- 실사용 장비 -->
+    <section class="sec" aria-labelledby="muriGearH">
+      <div class="sec-head">
+        <h3 id="muriGearH">실사용 장비</h3>
+        <p>마우스 · 마우스패드 · 팔토시</p>
+      </div>
+      <div class="gear-grid">
+        <!-- 마우스 (구매 링크 0건 원칙 유지) -->
+        <article class="gear-card featured">
+          <div>
+            <div class="gear-top">
+              <span class="gear-kind">마우스</span>
+            </div>
+            <h4 class="gear-title">닌젓소 소라 V2 핑크</h4>
+            <div class="gear-rows">
+              <div class="gear-row"><span>메인</span><strong>닌젓소 소라 V2 핑크</strong></div>
+              <div class="gear-row"><span>서브</span><strong>ATK A9 Ultra 핑크</strong></div>
+            </div>
+          </div>
+          <div class="gear-foot">
+            <div class="dpi-line"><span>마우스 DPI</span><b>400</b></div>
+            <div class="nolink-note">마우스는 실사용 장비 안내만 제공하며 구매 링크는 연결하지 않아요.</div>
+          </div>
+        </article>
+
+        <!-- 마우스패드 -->
+        <article class="gear-card">
+          <div>
+            <div class="gear-top">
+              <span class="gear-kind">마우스패드</span>
+              <span class="gear-price">89,900원</span>
+            </div>
+            <h4 class="gear-title">아티산 하야테 오츠 V2 XL</h4>
+            <div class="gear-canon">
+              <b>유튜브 정본 제품명 (쿠팡 기준)</b>
+              Artisan 아티산 하야테 오츠 V2 마우스패드 OTSU 게이밍패드 1개 아티산FX 오츠V2 XL (Soft) 블랙
+            </div>
+          </div>
+          <div class="gear-foot">
+            <div class="link-slot" role="status">
+              <span>쿠팡 정본 링크 준비 중</span>
+              <em>URL 확인 후 연결</em>
+            </div>
+          </div>
+        </article>
+
+        <!-- 팔토시 -->
+        <article class="gear-card">
+          <div>
+            <div class="gear-top">
+              <span class="gear-kind">팔토시</span>
+              <span class="gear-price">14,400원</span>
+            </div>
+            <h4 class="gear-title">펄사 eS 팔토시</h4>
+            <div class="gear-canon">
+              <b>유튜브 정본 제품명 (쿠팡 기준)</b>
+              문구/GIFT Pulsar eS e스포츠 게이밍 팔토시 Arm Short (옵션 45개)
+            </div>
+          </div>
+          <div class="gear-foot">
+            <div class="link-slot" role="status">
+              <span>쿠팡 정본 링크 준비 중</span>
+              <em>URL 확인 후 연결</em>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 인게임 감도 -->
+    <section class="sec" aria-labelledby="muriSensH">
+      <div class="sec-head">
+        <h3 id="muriSensH">인게임 감도</h3>
+        <p>DPI 400 저감도 기준 · 비율과 입력값</p>
+      </div>
+
+      <div class="sens-summary" aria-label="이무리 핵심 감도 수치">
+        <div class="sens-tile accent"><span>DPI</span><b>400</b></div>
+        <div class="sens-tile"><span>일반</span><b>50</b></div>
+        <div class="sens-tile accent"><span>수직 배율</span><b>1.15</b></div>
+        <div class="sens-tile"><span>조준</span><b>42</b></div>
+        <div class="sens-tile"><span>스코프</span><b>36</b></div>
+        <div class="sens-tile"><span>통합</span><b>41</b></div>
+      </div>
+
+      <div class="sens-split">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h4>감도 비율 한눈에 보기</h4>
+            <small>인게임 범위 실비율</small>
+          </div>
+          <div class="scale-list">
+            <div class="sc-row">
+              <div class="sc-top"><span>일반 감도</span><strong>50 / 100</strong></div>
+              <div class="sc-track" role="img" aria-label="일반 감도 50 (0에서 100 기준)">
+                <div class="sc-mid" style="left:50%"></div>
+                <div class="sc-fill" style="width:50%"></div>
+              </div>
+              <div class="sc-axis"><span>0</span><span>50</span><span>100</span></div>
+            </div>
+            <div class="sc-row">
+              <div class="sc-top"><span>수직 감도 배율</span><strong>1.15 (기준 1.00)</strong></div>
+              <div class="sc-track" role="img" aria-label="수직 감도 배율 1.15 (0.50에서 2.00 기준)">
+                <div class="sc-mid" style="left:33.33%"></div>
+                <div class="sc-fill" style="width:43.33%"></div>
+              </div>
+              <div class="sc-axis"><span>0.50</span><span>1.00</span><span>2.00</span></div>
+            </div>
+            <div class="sc-row">
+              <div class="sc-top"><span>조준 감도</span><strong>42 / 100</strong></div>
+              <div class="sc-track" role="img" aria-label="조준 감도 42 (0에서 100 기준)">
+                <div class="sc-mid" style="left:50%"></div>
+                <div class="sc-fill soft-dark" style="width:42%"></div>
+              </div>
+              <div class="sc-axis"><span>0</span><span>50</span><span>100</span></div>
+            </div>
+            <div class="sc-row">
+              <div class="sc-top"><span>스코프 감도</span><strong>36 / 100</strong></div>
+              <div class="sc-track" role="img" aria-label="스코프 감도 36 (0에서 100 기준)">
+                <div class="sc-mid" style="left:50%"></div>
+                <div class="sc-fill soft-dark" style="width:36%"></div>
+              </div>
+              <div class="sc-axis"><span>0</span><span>50</span><span>100</span></div>
+            </div>
+            <div class="sc-row">
+              <div class="sc-top"><span>통합 감도</span><strong>41 / 100</strong></div>
+              <div class="sc-track" role="img" aria-label="통합 감도 41 (0에서 100 기준)">
+                <div class="sc-mid" style="left:50%"></div>
+                <div class="sc-fill soft-dark" style="width:41%"></div>
+              </div>
+              <div class="sc-axis"><span>0</span><span>50</span><span>100</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-head">
+            <h4>그대로 입력하는 감도표</h4>
+            <button type="button" class="copy-btn" id="copySensBtn">감도 복사</button>
+          </div>
+          <table class="spec-table">
+            <thead>
+              <tr><th>항목</th><th>설정값</th><th style="text-align:right">기준</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>마우스 DPI</td><td class="val pri">400</td><td class="note">저감도 기준</td></tr>
+              <tr><td>일반 감도</td><td class="val">50</td><td class="note">0 ~ 100</td></tr>
+              <tr><td>수직 감도 배율</td><td class="val pri">1.15</td><td class="note">0.50 ~ 2.00</td></tr>
+              <tr><td>조준 감도</td><td class="val">42</td><td class="note">0 ~ 100</td></tr>
+              <tr><td>스코프 감도</td><td class="val">36</td><td class="note">0 ~ 100</td></tr>
+              <tr><td>통합 감도</td><td class="val">41</td><td class="note">0 ~ 100</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 사운드 세팅 -->
+    <section class="sec" aria-labelledby="muriSoundH">
+      <div class="sec-head">
+        <h3 id="muriSoundH">사운드 세팅</h3>
+        <p>이어폰부터 오인페까지 신호 연결과 G5 설정</p>
+      </div>
+
+      <div class="chain-grid" role="img" aria-label="사운드 연결 구조: 이어폰에서 Sound BlasterX G5 게인 L을 거쳐 오인페로 연결">
+        <div class="chain-node">
+          <span class="chain-step">1</span>
+          <div class="chain-info">
+            <b>이어폰</b>
+            <span>인이어 모니터 · 3.5mm 연결</span>
+          </div>
+        </div>
+        <div class="chain-node center">
+          <span class="chain-step">2</span>
+          <div class="chain-info">
+            <b>Sound BlasterX G5 (게인 L)</b>
+            <span>하드웨어 게인 L 고정 · 효과 OFF · EQ만 ON</span>
+          </div>
+        </div>
+        <div class="chain-node">
+          <span class="chain-step">3</span>
+          <div class="chain-info">
+            <b>오인페</b>
+            <span>오디오 인터페이스 출력 체인</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <table class="spec-table">
+          <thead>
+            <tr><th>구분</th><th>구성 · 설정값</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>신호 체인</td><td class="val">이어폰 → Sound BlasterX G5 (게인 L) → 오인페</td></tr>
+            <tr><td>하드웨어 게인</td><td class="val pri">L (Low 고정 · 화이트노이즈 방지)</td></tr>
+            <tr><td>음향 효과</td><td class="val">Surround · Scout Mode 전부 OFF · EQ만 ON</td></tr>
+          </tbody>
+        </table>
+        <div class="sound-cta-bar">
+          <div>
+            <b>Sound BlasterX G5 발소리 EQ · 6단계 전체 세팅</b>
+            <span>31Hz~16kHz 10밴드 수치표와 0dB 기준선 커브, 원본 캡처까지 한 번에 볼 수 있어요.</span>
+          </div>
+          <a class="btn sm" href="sound-guide.html">G5 사운드 가이드 보기 ›</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- PC 사양 -->
+    <section class="sec" aria-labelledby="muriPcH">
+      <div class="sec-head">
+        <h3 id="muriPcH">PC 사양</h3>
+        <p>확인된 핵심 부품 정본</p>
+      </div>
+      <div class="pc-grid">
+        <div class="pc-card">
+          <span>CPU</span>
+          <div><strong>9800X3D</strong></div>
+        </div>
+        <div class="pc-card">
+          <span>GPU</span>
+          <div>
+            <strong>RTX 4070 계열</strong>
+            <small>세부 모델명 원장 최종 확인 전 고정 표기</small>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 그래픽 · 키 설정 -->
+    <section class="sec" aria-labelledby="muriPendingH">
+      <div class="sec-head">
+        <h3 id="muriPendingH">그래픽 · 키 설정</h3>
+        <p>정본 캡처 확인 후 순차 공개</p>
+      </div>
+      <div class="pending-list">
+        <div class="pending-row">
+          <div>
+            <h4>그래픽 설정</h4>
+            <p>실사용 인게임 그래픽 옵션 정본 취합 후 공개합니다</p>
+          </div>
+          <span class="pending-state">준비 중</span>
+        </div>
+        <div class="pending-row">
+          <div>
+            <h4>키 설정</h4>
+            <p>실사용 인게임 키바인딩 정본 취합 후 공개합니다</p>
+          </div>
+          <span class="pending-state">준비 중</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 코칭 연결 CTA -->
+    <section class="coach-cta" aria-label="레슨 및 레벨 테스트 안내">
+      <div class="coach-cta-copy">
+        <h3>장비와 감도를 맞췄다면, 이제 실전 경쟁전으로</h3>
+        <p>내 감도와 에임 습관이 맞는지 서바이버 트레이너와 1:1로 확인해 보세요. 레벨 테스트 없이 정규 레슨부터 바로 시작할 수도 있어요.</p>
+      </div>
+      <div class="coach-cta-acts">
+        <a class="btn" href="apply.html?utm_source=site&amp;utm_medium=settings_cta">레벨 테스트 신청 · 20,000원</a>
+        <a class="btn btn-sec" href="index.html#plans">수업 · 가격 보기</a>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== 현태 트레이너 탭 ===================== -->
+  <div class="tab-panel" id="panel-hyuntae" role="tabpanel" aria-labelledby="tab-hyuntae" hidden>
+
+    <section class="trainer-card" aria-label="현태 트레이너 프로필">
+      <div class="trainer-left">
+        <img class="trainer-photo" src="img/trainers/portrait_hyuntae.webp" alt="현태 트레이너 공식 프로필" width="76" height="76">
+        <div>
+          <div class="trainer-meta-top">
+            <img class="emb" src="img/hero/survivor_emblem.png" alt="PUBG 서바이버 엠블럼" width="24" height="24">
+            <h2>현태 트레이너</h2>
+          </div>
+          <p class="trainer-career">S41 스팀 서바이버 4,527 RP · 레슨 2,496판</p>
+        </div>
+      </div>
+      <span class="trainer-stamp">정본 취합 대기</span>
+    </section>
+
+    <section class="sec" aria-labelledby="htPendingH">
+      <div class="sec-head">
+        <h3 id="htPendingH">현태 트레이너 설정 정본</h3>
+        <p>실사용 정본 취합 후 항목별로 공개합니다</p>
+      </div>
+      <div class="pending-list">
+        <div class="pending-row">
+          <div><h4>장비</h4><p>마우스 · 마우스패드 · 팔토시 정본 취합 후 반영</p></div>
+          <span class="pending-state">준비 중</span>
+        </div>
+        <div class="pending-row">
+          <div><h4>인게임 감도</h4><p>DPI · 일반 · 수직 · 조준 · 스코프 · 통합 정본 취합 후 반영</p></div>
+          <span class="pending-state">준비 중</span>
+        </div>
+        <div class="pending-row">
+          <div><h4>사운드</h4><p>이어폰 · 사운드카드 · EQ 정본 취합 후 반영</p></div>
+          <span class="pending-state">준비 중</span>
+        </div>
+        <div class="pending-row">
+          <div><h4>PC 사양</h4><p>CPU · GPU 사양 정본 취합 후 반영</p></div>
+          <span class="pending-state">준비 중</span>
+        </div>
+        <div class="pending-row">
+          <div><h4>그래픽 설정</h4><p>인게임 그래픽 옵션 정본 취합 후 반영</p></div>
+          <span class="pending-state">준비 중</span>
+        </div>
+        <div class="pending-row">
+          <div><h4>키 설정</h4><p>인게임 키바인딩 정본 취합 후 반영</p></div>
+          <span class="pending-state">준비 중</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="coach-cta" aria-label="현태 트레이너 레슨 안내">
+      <div class="coach-cta-copy">
+        <h3>현태 트레이너와 1:1 실전 경쟁전 레슨</h3>
+        <p>S41 스팀 서바이버 4,527 RP · 누적 레슨 2,496판. 레벨 테스트로 먼저 진단받거나 레슨 10회 수강권(55,000원)부터 바로 시작할 수 있어요.</p>
+      </div>
+      <div class="coach-cta-acts">
+        <a class="btn" href="apply.html?utm_source=site&amp;utm_medium=settings_hyuntae&amp;utm_content=hyuntae">현태 트레이너에게 신청</a>
+        <a class="btn btn-sec" href="index.html#plans">레슨 가격 보기</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="fl">
+      <a href="index.html">홈</a>
+      <a href="index.html#plans">가격</a>
+      <a href="settings.html">설정집</a>
+      <a href="sound-guide.html">사운드 가이드</a>
+      <a href="https://app.mriacademy.gg/" rel="noopener">수강생 앱</a>
+      <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener noreferrer">Discord</a>
+      <a href="https://www.youtube.com/@mriacademy-w6v" target="_blank" rel="noopener noreferrer">YouTube</a>
+    </div>
+    <div class="legal">
+      <a href="terms.html">이용약관</a>
+      <a href="privacy.html"><b>개인정보처리방침</b></a>
+      <a href="terms.html">환불 규정 (이용약관 제7조)</a>
+    </div>
+    <div class="bizinfo">
+      상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+      통신판매업신고번호: 2026-화도수동-0325<br>
+      사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+      고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
+    </div>
+    <p style="margin:12px 0 0;color:var(--mute);font-size:13px">© 2026 MRI ACADEMY</p>
+    <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"][data-trainer]'));
+  function selectTab(name, updateHash) {
+    var target = (name === "hyuntae") ? "hyuntae" : "muri";
+    tabs.forEach(function (t) {
+      var on = t.getAttribute("data-trainer") === target;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.tabIndex = on ? 0 : -1;
+      var panel = document.getElementById(t.getAttribute("aria-controls"));
+      if (panel) panel.hidden = !on;
+    });
+    if (updateHash && location.hash !== "#" + target) {
+      try { history.replaceState(null, "", "#" + target); } catch (e) {}
+    }
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener("click", function () {
+      selectTab(t.getAttribute("data-trainer"), true);
+    });
+    t.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      var next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+      selectTab(next.getAttribute("data-trainer"), true);
+      next.focus();
+    });
+  });
+  function syncFromHash() {
+    var h = (location.hash || "").replace(/^#/, "").toLowerCase();
+    if (h === "muri" || h === "hyuntae") selectTab(h, false);
+  }
+  window.addEventListener("hashchange", syncFromHash);
+  syncFromHash();
+
+  var copyBtn = document.getElementById("copySensBtn");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", function () {
+      var text = "이무리 원장 배그 감도 정본: DPI 400 / 일반 50 / 수직 배율 1.15 / 조준 42 / 스코프 36 / 통합 41";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          copyBtn.textContent = "복사됨";
+          setTimeout(function () { copyBtn.textContent = "감도 복사"; }, 1800);
+        }).catch(function () {});
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>

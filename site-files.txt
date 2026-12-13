@@ -25,6 +25,7 @@ lesson-feedback.html
 lesson-feedback-graph-demo.html
 graphics-guide.html
 sound-guide.html
+settings.html
 trainer-apply.html
 trainer-recruit.html
 pubg-app.html
@@ -36,6 +37,7 @@ lesson-feedback-admin.html
 yubi-test.html
 live-coach.html
 clan-verify.html
+gmi.html
 
 # ── G드컵 · 킬내기(카지노 트랙 소관 · 파일 내용은 그 트랙이 고친다 · 여기서는 올리기만) ──
 briefing.html

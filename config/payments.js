@@ -116,10 +116,10 @@ export const GROBLE_LINKS = {
 
   direct8: "",
 
-  weekend: "",
-  weekendDirect: "",
-  weekendTrial: "",
-  combo: "",
+  weekend: "https://groble.im/products/6ufTWn",       // 주말 자유반 (옵션: 1개월 199,000 / 직강생 149,000 / 체험 1일 39,000 · 2026-12-13)
+  weekendDirect: "https://groble.im/products/6ufTWn", // 주말 자유반 같은 상품 · 옵션 선택
+  weekendTrial: "https://groble.im/products/6ufTWn",  // 주말 자유반 같은 상품 · 옵션 선택
+  combo: "https://groble.im/products/Phptqp",         // 통합반 (429,000 · 2026-12-13)
 };
 
 /** 수강권 유효기간(개월) — 무리 결정 대기(null = 표시 보류). 확정 시 숫자 1곳만 채운다. */
