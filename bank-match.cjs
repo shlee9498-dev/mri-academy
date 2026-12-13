@@ -136,7 +136,11 @@ function productFor(products, amount) {
   const hits = productsFor(products, amount);
   return hits.length === 1 ? hits[0] : null;
 }
-// 상품 한 줄 — 레슨은 P · 직강은 회(라벨에 있음) · 옛 가격 표시
+// 상품의 옛 가격 기한(legacyUntil: YYYY-MM-DD KST)이 지났는가 — 2027-01-01 00:00:00 KST 부터 "2026-12-31" 은 만료
+function isLegacyExpired(product, atMs = Date.now()) {
+  if (!product || !product.legacyUntil) return false;
+  return kstDate(atMs) > String(product.legacyUntil);
+}
 const prodLabel = (p) => `${p.label}${p.kind === "판수" && p.games > 0 && !/P\b/.test(p.label) ? ` ${p.games}P` : ""}`;
 
 // 짝(48시간)이 없을 때의 추론 — ctx: { wide, students, sameName, recent, low, products, now }
@@ -589,7 +593,9 @@ function createBankMatch(deps) {
       //   직강(회) · 세트 · 기타 · 동명이인 · 새 이름 · 금액 겹침은 자동 아님(버튼 · 참고). 원장이 직접 맡는 수강생(autoExclude · 예: 폭시)은 뺀다.
       const one = inf && inf.tier === 3 && !inf.multi && inf.picks.length === 1 && inf.picks[0].kind === "student"
         && inf.picks[0].product.kind === "판수" && inf.products.length === 1 && !inf.ambiguous.length ? inf.picks[0] : null;
-      if (one && autoKnown() && autoExcluded(one.student.id)) inf.hints.push(`${one.student.name} #${one.student.id} 은 원장이 직접 맡는 수강생이라 자동 반영 안 해요`);
+      if (one && autoKnown() && isLegacyExpired(one.product, alertAt(row, now()))) {
+        inf.hints.push(`옛 가격 기한(${one.product.legacyUntil})이 지나 자동 반영 안 해요 · 직접 확인해 주세요`);
+      } else if (one && autoKnown() && autoExcluded(one.student.id)) inf.hints.push(`${one.student.name} #${one.student.id} 은 원장이 직접 맡는 수강생이라 자동 반영 안 해요`);
       else if (one && autoKnown()) {
         try { applied = await applyInferred({ alertId: row.id, studentId: one.student.id, productKey: one.product.key, decidedBy: "auto" }); }
         catch (e) { applied = { ok: false, code: "error", why: "반영 중 오류" }; }
@@ -610,4 +616,4 @@ function createBankMatch(deps) {
 }
 
 module.exports = { codeScore, consultCode, depositorName, WINDOW_MS, WIDE_MS, RECENT_MS, LOW_REMAIN, KIND_LABEL, AUTO_AMOUNT, autoConfirmable, nameParts, nameScore, nameVariants,
-  TRAINER_UTM_NAME, trainerNameFromUtm, productsFor, productFor, prodLabel, decide, infer, inferLines, buttonsFor, appliedLine, dmText, kstDate, createBankMatch };
+  TRAINER_UTM_NAME, trainerNameFromUtm, productsFor, productFor, prodLabel, isLegacyExpired, decide, infer, inferLines, buttonsFor, appliedLine, dmText, kstDate, createBankMatch };

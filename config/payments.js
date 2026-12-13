@@ -36,33 +36,33 @@
  * 이미 결제한 사람(옛 단계 가격 · 12회 · 세트)의 결제 행은 그대로다 — 이 표는 새 신청 가격만 정한다.
  */
 export const PRODUCT_KEYS = /** @type {const} */ ([
-  "lesson10", "lesson21", "lesson33", "lesson99",
+  "lesson10", "lesson20", "lesson30", "lesson100",
   "levelTest",
   "direct8",
   "weekend", "weekendDirect", "weekendTrial", "combo",
 ]);
 
 /**
- * 판매가(원). 2026-08-10 개정분 반영 (오너 확정값).
+ * 판매가(원). 정본 신규 가격표 (2026-11-27 개정 · 2026-12-13 전 표면 통일).
  *
  * ⚠️ 가격은 토스 심사 대상이다. 수정 전 반드시 오너 확인(저장소 규칙).
  *
- * 2026-08-10 개정 내역
- *   레슨 3종  인상  40,000→45,000 / 80,000→90,000 / 120,000→140,000
- *   세트 3종  개편  290,000→280,000 / 390,000→340,000 / 480,000→405,000
- *             구성도 바뀐다: 강의 8회로 통일 + 레슨을 실제 판매 SKU(10·21·33판)에 맞춘다.
- *             기존 세트는 20판·30판이라 단품에 없는 판수를 팔고 있었다.
- *   직강 8회 3종 · 1:1 직강 · VIP DAY PASS · 상담비 2종  현행 유지(1:1 · DAY PASS 는 2026-10-02 삭제 — 위 상품 키 주석)
- *   (2026-10-02 상담비 2종 → 레벨 테스트 20,000 한 가지 · 레슨 상담 15,000 폐지 — 위 상품 키 주석)
+ * 정본 신규 수강권 가격:
+ *   레슨 10회 수강권  55,000원 (멤버십 할인 없음)
+ *   레슨 20회 수강권 105,000원 (멤버십 할인 없음)
+ *   레슨 30회 수강권 150,000원 (이무리 유튜브 멤버십 첫 결제 1회 135,000원)
+ *   레슨 100회 수강권 480,000원 (이무리 유튜브 멤버십 첫 결제 1회 432,000원)
+ *   레벨 테스트        20,000원 (단품 유료 진단 · 유지)
+ *   원장 직강 8회     290,000원 (단일가 · 유지)
  *
- * 그로블 상품 가격은 그로블 대시보드에서 따로 수정한다 — 링크 URL은 유지되므로
- * GROBLE_LINKS는 개정과 무관하게 그대로 둔다.
+ * 기존 수강생(2026-11-30 이전 레슨 1건+ 결제) 1회 한정 옛 가격 재결제(10회 45,000 · 21회 90,000 · 33회 140,000)는
+ * 아래 LEGACY_REPURCHASE_PRODUCTS 로 분리 관리하며 2027-01-01 00:00:00 KST 에 자동 종료된다.
  */
 export const PRICES = {
-  lesson10: 45000,
-  lesson21: 90000,
-  lesson33: 140000,
-  lesson99: 420000,   // 33판 × 3 (2026-10-02 정식 상품)
+  lesson10: 55000,
+  lesson20: 105000,
+  lesson30: 150000,
+  lesson100: 480000,
 
   levelTest: 20000,
 
@@ -74,21 +74,43 @@ export const PRICES = {
   combo: 429000,          // 통합반 (지정 8회 + 주말 자유반 4주) 429,000원 (2026-12-13 인하)
 };
 
+/** 이무리 유튜브 멤버십 첫 결제 1회 10% 할인가 — 30회 · 100회 수강권만 적용 (10회 · 20회 할인 없음). */
+export const MEMBERSHIP_FIRST_PRICES = Object.freeze({
+  lesson30: 135000,
+  lesson100: 432000,
+});
+
+/**
+ * 기존 수강생(2026-11-30 이전 레슨 1건 이상 결제) 1회 한정 기존 가격 재결제 자동 종료 시각.
+ * 2026-12-31T23:59:59+09:00 까지 활성 · 2027-01-01T00:00:00+09:00 부터 자동 종료.
+ */
+export const LEGACY_REPURCHASE_CUTOFF_ISO = "2027-01-01T00:00:00+09:00";
+export const LEGACY_REPURCHASE_CUTOFF_MS = Date.parse(LEGACY_REPURCHASE_CUTOFF_ISO);
+export const LEGACY_REPURCHASE_ELIGIBLE_THROUGH = "2026-11-30";
+
+export function isLegacyRepurchaseActive(nowMs = Date.now()) {
+  return Number.isFinite(Number(nowMs)) && Number(nowMs) < LEGACY_REPURCHASE_CUTOFF_MS;
+}
+
+/** 기존 수강생 1회 한정 기존 가격 상품 (12/31까지 · quantityMax: 1 · 신규 수강생 노출/결제 불가). */
+export const LEGACY_REPURCHASE_PRODUCTS = Object.freeze([
+  Object.freeze({ key: "legacy_lesson10", label: "레슨 10회 수강권 (기존 수강생 1회 한정)", amount: 45000,  kind: "판수", games: 10, quantityMax: 1, legacyOnly: true, legacyUntil: "2026-12-31" }),
+  Object.freeze({ key: "legacy_lesson21", label: "레슨 21회 수강권 (기존 수강생 1회 한정)", amount: 90000,  kind: "판수", games: 21, quantityMax: 1, legacyOnly: true, legacyUntil: "2026-12-31" }),
+  Object.freeze({ key: "legacy_lesson33", label: "레슨 33회 수강권 (기존 수강생 1회 한정)", amount: 140000, kind: "판수", games: 33, quantityMax: 1, legacyOnly: true, legacyUntil: "2026-12-31" }),
+]);
+
 /**
  * 그로블(통신판매중개) 결제 링크. 오너가 그로블에서 발급해 여기 채운다.
  *
  * 빈 문자열 = 아직 미발급. 표시하는 쪽은 hasLink()로 확인하고, 링크가 없으면
  * 결제로 보내지 말고 기존 문의 동선으로 처리한다. 빈 링크로 새 창을 열면
  * 빈 페이지가 뜬다.
- *
- * 그로블 상품은 현행가로 먼저 등록하고, 8/10에 그로블 대시보드에서 가격만 수정한다
- * (링크 URL은 유지). 즉 인상 시 이 표는 바뀌지 않는다.
  */
 export const GROBLE_LINKS = {
   lesson10: "",
-  lesson21: "",
-  lesson33: "",
-  lesson99: "",
+  lesson20: "",
+  lesson30: "",
+  lesson100: "",
 
   levelTest: "",
 
@@ -106,9 +128,9 @@ export const VOUCHER_VALIDITY_MONTHS = null;
 /** 표시용 상품명. 화면 문구가 트랙마다 갈리지 않도록 여기서 한 번만 정한다. */
 export const PRODUCT_LABELS = {
   lesson10: "레슨 10회 수강권",
-  lesson21: "레슨 21회 수강권",
-  lesson33: "레슨 33회 수강권",
-  lesson99: "99판 패키지",
+  lesson20: "레슨 20회 수강권",
+  lesson30: "레슨 30회 수강권",
+  lesson100: "레슨 100회 수강권",
 
   levelTest: "레벨 테스트",
 
@@ -138,9 +160,8 @@ export const WEEKEND_FREE_DESC = "토 · 일 13~18시 언제든 들어와서 경
  *
  * 토스뱅크 입금 알림에 금액만 있을 때 「이 금액이면 무슨 상품인가」를 알아보는 표다. **금액이 정확히 같을 때만** 쓴다.
  * 화면 · 수강생 앱 · 챗봇이 쓰는 상품표(PRODUCT_KEYS · PRICES)와 **별개**라 여기에 더해도 어디에도 상품이 생기지 않는다.
- *   · 단위 표기는 **레슨 = P(포인트) · 이무리 직강 = 회**(오너 정정 12/2). 12/1 P 상품표(계약 §9.82.2 · 오너 OK 11/27) —
- *     10P 55,000 · 20P 105,000 · 30P 150,000(회원가 135,000) · 100P 480,000(회원가 432,000). games = P 수(§9.82.1 「1판 = 1P」 · 저장 칸은 그대로).
- *   · 옛 레슨 가격(10 · 21 · 33P = 45,000 · 90,000 · 140,000)은 기존 수강생이 12/31 까지 재결제 1회(§9.82.2) — 값은 위 PRICES 와 같다. 99P 420,000 은 판매 종료지만 들어오면 알아본다.
+ *   · 정본 레슨 수강권: 10회 55,000 · 20회 105,000 · 30회 150,000(회원가 135,000) · 100회 480,000(회원가 432,000). games = 회차(저장 칸은 그대로).
+ *   · 옛 레슨 가격(10 · 21 · 33회 = 45,000 · 90,000 · 140,000)은 기존 수강생이 2026-12-31까지 재결제 1회(§9.82.2 · 2027-01-01 0시 자동 종료). 99회 420,000은 판매 종료지만 들어오면 후보로만 알아본다.
  *   · 이무리 직강 — 현행은 8회 290,000 단일가(2026-10-19 오너 결정 · 종전 심화 8회 가격) · 16회 550,000(사이트 11/27).
  *     종전 초급 250,000 · 중급 270,000 과 옛 세트(입문 280,000 · 도약 340,000 · 마스터 405,000 · §18d 가 분해하는 금액과 같다)는
  *     판매 종료지만 **옛 계약 · 합의 건이 그 금액으로 들어올 수 있어** 「옛 가격」 후보로만 알아본다(단정하지 않는다).
@@ -150,24 +171,24 @@ export const WEEKEND_FREE_DESC = "토 · 일 13~18시 언제든 들어와서 경
  *    옛 가격 · 직강 · 세트 금액은 합의된 예외(예: 레슨 금액을 직강 회차로 전환)가 있을 수 있으니 DM 은 언제나 「후보」로 적고 「직접 처리」 길을 남긴다.
  */
 export const DEPOSIT_PRODUCTS = Object.freeze([
-  Object.freeze({ key: "p10",   label: "10P",          amount: 55000,  kind: "판수", games: 10 }),
-  Object.freeze({ key: "p20",   label: "20P",          amount: 105000, kind: "판수", games: 20 }),
-  Object.freeze({ key: "p30",   label: "30P",          amount: 150000, kind: "판수", games: 30 }),
-  Object.freeze({ key: "p30m",  label: "30P 회원가",    amount: 135000, kind: "판수", games: 30 }),
-  Object.freeze({ key: "p100",  label: "100P",         amount: 480000, kind: "판수", games: 100 }),
-  Object.freeze({ key: "p100m", label: "100P 회원가",   amount: 432000, kind: "판수", games: 100 }),
-  Object.freeze({ key: "lesson10", label: "10P(옛 가격)", amount: PRICES.lesson10, kind: "판수", games: 10, legacyUntil: "2026-12-31" }),
-  Object.freeze({ key: "lesson21", label: "21P(옛 가격)", amount: PRICES.lesson21, kind: "판수", games: 21, legacyUntil: "2026-12-31" }),
-  Object.freeze({ key: "lesson33", label: "33P(옛 가격)", amount: PRICES.lesson33, kind: "판수", games: 33, legacyUntil: "2026-12-31" }),
-  Object.freeze({ key: "lesson99", label: "99P(옛 가격 · 판매 종료)", amount: PRICES.lesson99, kind: "판수", games: 99, legacyUntil: "2026-11-30" }),
+  Object.freeze({ key: "p10",   label: "레슨 10회 수강권",        amount: PRICES.lesson10,                  kind: "판수", games: 10 }),
+  Object.freeze({ key: "p20",   label: "레슨 20회 수강권",        amount: PRICES.lesson20,                  kind: "판수", games: 20 }),
+  Object.freeze({ key: "p30",   label: "레슨 30회 수강권",        amount: PRICES.lesson30,                  kind: "판수", games: 30 }),
+  Object.freeze({ key: "p30m",  label: "레슨 30회 수강권 회원가",  amount: MEMBERSHIP_FIRST_PRICES.lesson30,  kind: "판수", games: 30 }),
+  Object.freeze({ key: "p100",  label: "레슨 100회 수강권",       amount: PRICES.lesson100,                 kind: "판수", games: 100 }),
+  Object.freeze({ key: "p100m", label: "레슨 100회 수강권 회원가", amount: MEMBERSHIP_FIRST_PRICES.lesson100, kind: "판수", games: 100 }),
+  Object.freeze({ key: "lesson10", label: "10회(옛 가격)",        amount: 45000,  kind: "판수", games: 10, legacyUntil: "2026-12-31" }),
+  Object.freeze({ key: "lesson21", label: "21회(옛 가격)",        amount: 90000,  kind: "판수", games: 21, legacyUntil: "2026-12-31" }),
+  Object.freeze({ key: "lesson33", label: "33회(옛 가격)",        amount: 140000, kind: "판수", games: 33, legacyUntil: "2026-12-31" }),
+  Object.freeze({ key: "lesson99", label: "99회(옛 가격 · 판매 종료)", amount: 420000, kind: "판수", games: 99, legacyUntil: "2026-11-30" }),
   Object.freeze({ key: "levelTest", label: "레벨 테스트", amount: PRICES.levelTest, kind: "상담", games: 0 }),
   Object.freeze({ key: "direct8",  label: "이무리 직강 8회(심화 · 현 단일가)", amount: PRICES.direct8, kind: "강의", games: 0 }),
   Object.freeze({ key: "direct16", label: "이무리 직강 16회", amount: 550000, kind: "강의", games: 0 }),
   Object.freeze({ key: "directBasic8", label: "이무리 직강 초급 8회(옛 가격)", amount: 250000, kind: "강의", games: 0, legacyUntil: "2026-10-18" }),
   Object.freeze({ key: "directMid8",   label: "이무리 직강 중급 8회(옛 가격)", amount: 270000, kind: "강의", games: 0, legacyUntil: "2026-10-18" }),
-  Object.freeze({ key: "setBasic", label: "옛 세트 입문(직강 초급 8회 + 10P)",  amount: 280000, kind: "세트", games: 10, legacyUntil: "2026-10-18" }),
-  Object.freeze({ key: "setMid",   label: "옛 세트 도약(직강 중급 8회 + 21P)",  amount: 340000, kind: "세트", games: 21, legacyUntil: "2026-10-18" }),
-  Object.freeze({ key: "setAdv",   label: "옛 세트 마스터(직강 심화 8회 + 33P)", amount: 405000, kind: "세트", games: 33, legacyUntil: "2026-10-18" }),
+  Object.freeze({ key: "setBasic", label: "옛 세트 입문(직강 초급 8회 + 10회)",  amount: 280000, kind: "세트", games: 10, legacyUntil: "2026-10-18" }),
+  Object.freeze({ key: "setMid",   label: "옛 세트 도약(직강 중급 8회 + 21회)",  amount: 340000, kind: "세트", games: 21, legacyUntil: "2026-10-18" }),
+  Object.freeze({ key: "setAdv",   label: "옛 세트 마스터(직강 심화 8회 + 33회)", amount: 405000, kind: "세트", games: 33, legacyUntil: "2026-10-18" }),
   Object.freeze({ key: "combo",    label: "통합반(직강 8회 + 주말 자유반 4주)", amount: WEEKEND_BUNDLE_PRICES.combo, kind: "강의", games: 0 }),
   Object.freeze({ key: "weekend",  label: "주말 자유반 1달", amount: WEEKEND_BUNDLE_PRICES.weekend, kind: "기타", games: 0 }),
   Object.freeze({ key: "weekendDirect", label: "주말 자유반 1달(직강생)", amount: WEEKEND_BUNDLE_PRICES.weekendDirect, kind: "기타", games: 0 }),

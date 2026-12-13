@@ -14,13 +14,13 @@
 // ============================================================
 "use strict";
 
-// 트레이너가 고를 수 있는 상품 — 승인 시 §18d 가 자동으로 본표에 넣는 것만(판수 · 상담).
+// 트레이너가 고를 수 있는 정본 신규 상품 — 승인 시 §18d 가 자동으로 본표에 넣는 것만(수강권 · 상담).
 //   레벨 테스트는 payment_requests.kind 「상담」으로 간다(§18d 가 상담을 games 0 결제 행으로 넣는다 · 9/17 정본).
 const RECEIVED_PRODUCTS = Object.freeze([
-  Object.freeze({ key: "lesson10", kind: "판수", games: 10 }),
-  Object.freeze({ key: "lesson21", kind: "판수", games: 21 }),
-  Object.freeze({ key: "lesson33", kind: "판수", games: 33 }),
-  Object.freeze({ key: "lesson99", kind: "판수", games: 99 }),
+  Object.freeze({ key: "lesson10",  kind: "판수", games: 10 }),
+  Object.freeze({ key: "lesson20",  kind: "판수", games: 20 }),
+  Object.freeze({ key: "lesson30",  kind: "판수", games: 30 }),
+  Object.freeze({ key: "lesson100", kind: "판수", games: 100 }),
   Object.freeze({ key: "levelTest", kind: "상담", games: 0 }),
 ]);
 const BODY_KEYS = Object.freeze(["studentId", "newStudent", "productKey", "paidOn", "confirmDuplicate"]);
@@ -29,15 +29,21 @@ const DUP_DAYS = 14;                  // 같은 수강생 · 같은 금액 신�
 const OPTIONS_MAX = 25;               // 디스코드 고르기 칸 한도
 
 let cache = null;
-async function loadReceivedProducts(load = () => import("./config/payments.js")) {
-  if (cache) return cache;
+async function loadReceivedProducts(load = () => import("./config/payments.js"), { includeLegacy = false, nowMs = Date.now() } = {}) {
+  const isDefault = arguments.length === 0;
+  if (isDefault && cache) return cache;
   try {
     const m = await load();
-    cache = RECEIVED_PRODUCTS
+    const base = RECEIVED_PRODUCTS
       .filter((p) => Number.isInteger(m.PRICES?.[p.key]))
       .map((p) => ({ ...p, label: m.PRODUCT_LABELS?.[p.key] || p.key, amount: m.PRICES[p.key] }));
-  } catch (e) { console.error("received_prices", e?.message); cache = []; }
-  return cache;
+    const activeLegacy = includeLegacy && typeof m.isLegacyRepurchaseActive === "function" && m.isLegacyRepurchaseActive(nowMs)
+      ? (m.LEGACY_REPURCHASE_PRODUCTS || []).map((p) => ({ key: p.key, kind: p.kind, games: p.games, label: p.label, amount: p.amount, legacyOnly: true }))
+      : [];
+    const out = [...base, ...activeLegacy];
+    if (isDefault) cache = out;
+    return out;
+  } catch (e) { console.error("received_prices", e?.message); return []; }
 }
 
 const kstDate = (ms) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
@@ -100,7 +106,7 @@ function mountPaymentReceived(app, tp, deps) {
   const { sbSelect, sbInsert, limit, portal } = deps;
   const { opaqueId, readOpaqueId, fail } = portal;
   const now = deps.now || (() => Date.now());
-  const products = deps.loadProducts || (() => loadReceivedProducts());
+  const products = deps.loadProducts || (() => loadReceivedProducts(undefined, { includeLegacy: true, nowMs: now() }));
   const TRAINER = "/api/trainer-portal";
   const rateLimit = (name, max, windowMs) => limit(name, max, windowMs, (res) => fail(res, 429, "rate_limited"));
   const bodyOnly = (req, res, next) => {

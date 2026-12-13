@@ -57,7 +57,7 @@ test("카드 — 링크 켜진 상품만 · 주문번호 필수(4~40 · 영문 �
   assert.equal(parse({ productKey: "lesson33", method: "card", orderNo: "G0001", quantity: 2 }).won, 280000);
 });
 
-test("99판 — 한 번에 1개까지(오너 결정 2026-10-02) · 카드도 받는다 · 다른 상품 한도는 5 그대로", () => {
+test("100회 — 한 번에 1개까지 · 카드도 받는다 · 다른 상품 한도는 5 그대로", () => {
   const one = parse({ productKey: "lesson99", depositorName: "가나다" });
   assert.deepEqual([one.ok, one.quantity, one.won, one.games], [true, 1, 420000, 99]);
   assert.equal(parse({ productKey: "lesson99", quantity: 2, depositorName: "가나다" }).code, "invalid_body");
@@ -66,15 +66,15 @@ test("99판 — 한 번에 1개까지(오너 결정 2026-10-02) · 카드도 받
   assert.equal(parse({ productKey: "lesson33", quantity: 5, depositorName: "가나다" }).won, 700000);   // 33판은 5개까지 그대로
   assert.equal(P.quantityMaxOf({ key: "lesson99", quantityMax: 1 }), 1);
   assert.equal(P.quantityMaxOf({ key: "lesson33" }), P.QUANTITY_MAX);
-  // 실제 상품 표(PORTAL_PRODUCTS) — 99판만 1
-  assert.deepEqual(P.PORTAL_PRODUCTS.map((p) => [p.key, P.quantityMaxOf(p)]), [["lesson10", 5], ["lesson21", 5], ["lesson33", 5], ["lesson99", 1]]);
+  // 실제 정본 상품 표(PORTAL_PRODUCTS) — 100회만 1
+  assert.deepEqual(P.PORTAL_PRODUCTS.map((p) => [p.key, P.quantityMaxOf(p)]), [["lesson10", 5], ["lesson20", 5], ["lesson30", 5], ["lesson100", 1]]);
 });
 
 test("카드 링크 env — https:// 만 켠다 · 빈 값 · 형식 틀림은 이름만 알린다", () => {
-  const r = P.cardLinksFromEnv({ GROBLE_LINK_LESSON10: "https://example.test/a", GROBLE_LINK_LESSON21: "http://x", GROBLE_LINK_LESSON33: " " });
+  const r = P.cardLinksFromEnv({ GROBLE_LINK_LESSON10: "https://example.test/a", GROBLE_LINK_LESSON20: "http://x", GROBLE_LINK_LESSON30: " " });
   assert.deepEqual(r.links, { lesson10: "https://example.test/a" });
-  assert.deepEqual(r.bad, ["GROBLE_LINK_LESSON21"]);
-  assert.deepEqual(r.missing, ["GROBLE_LINK_LESSON33", "GROBLE_LINK_LESSON99"]);   // 99판 링크(2026-10-02 정식 상품)는 없으면 카드만 숨는다
+  assert.deepEqual(r.bad, ["GROBLE_LINK_LESSON20"]);
+  assert.deepEqual(r.missing, ["GROBLE_LINK_LESSON30", "GROBLE_LINK_LESSON100"]);
   assert.deepEqual(P.cardLinksFromEnv({}).links, {});
 });
 
@@ -135,8 +135,8 @@ test("수량 풀이 — quantity 칸 · 옛 행(정수배) · 모르는 행", ()
   assert.deepEqual(P.unitOf({ kind: "판수", games: 66, amount: 280000 }, PRODUCTS), { quantity: 2, label: "33판 패키지", unitGames: 33 });  // 정수배
   assert.deepEqual(P.unitOf({ kind: "판수", games: 21, amount: 90000 }, PRODUCTS), { quantity: 1, label: "21판 패키지", unitGames: 21 });
   assert.equal(P.unitOf({ kind: "판수", games: 12, amount: 50000 }, PRODUCTS).quantity, 1);
-  assert.equal(P.productText({ kind: "판수", games: 99, amount: 420000, quantity: 3 }, PRODUCTS), "33판 × 3 = 99판");
-  assert.equal(P.productText({ kind: "판수", games: 33, amount: 140000 }, PRODUCTS), "33판");
+  assert.equal(P.productText({ kind: "판수", games: 99, amount: 420000, quantity: 3 }, PRODUCTS), "33회 × 3 = 99회");
+  assert.equal(P.productText({ kind: "판수", games: 33, amount: 140000 }, PRODUCTS), "33회");
   assert.equal(P.productText({ kind: "상담", games: null, amount: 20000 }, PRODUCTS), "상담");
 });
 

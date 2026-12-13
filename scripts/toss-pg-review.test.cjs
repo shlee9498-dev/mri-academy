@@ -174,7 +174,7 @@ function loadValidityFn(html) {
 }
 
 test("수강권 표기 · 쓰는 규칙 · 환불 규정 · 충전/포인트 흔적 0건 · 유효기간 보류 슬롯", () => {
-  const RULE = "그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회";
+  const RULE = "그룹(참여형) 레슨(2시간 연강부터) 2시간 = 5회 · 3시간 = 8회 · 4시간 = 10회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회";
   const REFUND = "남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불";
   const terms = read("terms.html");
   assert.ok(terms.includes("회원 간 양도 및 현금화가 불가"), "약관 제6조의2 양도·현금화 불가");
@@ -200,10 +200,11 @@ test("수강권 표기 · 쓰는 규칙 · 환불 규정 · 충전/포인트 흔
       assert.ok(html.includes("이용약관 제7조") || html.includes("제6조의2 · 제7조"), `${p} 제7조`);
     }
     if (p === "index.html") {
-      assert.ok(html.includes("그룹 · 관전형 레슨") && html.includes("1판 = 1회") && html.includes("개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회"), "index.html 쓰는 규칙");
+      assert.ok(html.includes("그룹(참여형) 레슨(2시간 연강부터)") && html.includes("2시간 = 5회 · 3시간 = 8회 · 4시간 = 10회") && html.includes("개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회"), "index.html 쓰는 규칙");
     } else {
       assert.ok(html.includes(RULE), `${p} 쓰는 규칙`);
     }
+    assert.equal(/1판\s*=\s*1회|그룹\s*(?:10|20|30|100)판/.test(html), false, `${p} 구 그룹 1판 차감 문구 잔존 금지`);
     // 유효기간 보류 슬롯: null → 숨김/빈 문자열, 6 주입 → 구매일부터 6개월 표시
     const runValidity = loadValidityFn(html);
     const hiddenSlots = runValidity(null);

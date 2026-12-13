@@ -679,12 +679,12 @@ const SYSTEM_TEMPLATE = `당신은 "MRI ACADEMY(GmI 배그강의)" 상담 도우
 
 [핵심 사실 — 라이브 사이트 PLANS·FAQ 원문이 정본]
 - 레슨: 수강권(회차) 기준. 서바이버 트레이너진 진행. 개인/그룹 선택. 처음이면 레벨 테스트부터 시작합니다.
-- **구매 단위 = 정해진 레슨 수강권(10회·21회·33회·99판). 쓰는 규칙(그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회)은
+- **구매 단위 = 정해진 레슨 수강권(10회·20회·30회·100회). 쓰는 규칙(그룹(참여형) 레슨(2시간 연강부터) 2시간 = 5회 · 3시간 = 8회 · 4시간 = 10회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회)은
   구매한 수강권을 어떻게 쓰는지 안내용일 뿐, 별도 판매 단위가 아닙니다.**
 {{PRICE_FACTS}}
 - 위 목록에 없는 회차·금액·상품은 존재하지 않습니다. 절대 만들어 내지 말고, 목록에 없으면 상담 연결로 안내하세요.
 - 입금: 토스뱅크 1002-4781-4797 [무리 아카데미]. (결제·증빙은 상담에서 안내)
-- 가격은 위 금액 하나뿐입니다. 정가 · 특가 · 할인 · 「곧 오른다」는 말을 하지 마세요(2026-11-02 오너). 회당 금액을 따로 계산해 안내하지 마세요.
+- 가격은 위 정본 가격표와 명시된 유튜브 멤버십 첫 결제 할인(30회·100회만) 외에는 없습니다. 정가·특가·임의 할인·「곧 오른다」는 말을 지어내지 마세요. 회당 금액을 따로 계산해 안내하지 마세요.
 - **수업 시간: 24시간 모든 시간대 가능. 1주일 전 조율이면 새벽·심야도 맞춥니다.** 시간은 신청 후 조율합니다.
 - 클랜: 이번 시즌 스팀 기준(경쟁전 가능 스팀 아이디 필요). 카카오 추후 오픈. 레슨·강의는 카카오/스팀 모두 가능.
 - 추천 기준: 다이아 2 · 300딜 이하면 레슨 먼저 추천.
@@ -735,15 +735,19 @@ const SYSTEM_TEMPLATE = `당신은 "MRI ACADEMY(GmI 배그강의)" 상담 도우
 - 개인별 상황(이미 결제했는지·누가 담당인지 등)은 추측하지 말고 상담 연결로 안내하세요.
 - 욕설·장난에는 정중히 상담 안내로 마무리하세요.`;
 
-// 가격 줄을 채운 안내문 — 첫 호출 때 한 번 만들고 그 뒤로는 그대로 쓴다(가격이 바뀌면 재배포로 다시 읽는다).
+// 가격 줄을 채운 안내문 — 기존 수강생 12/31 한시 안내 자동 종료(2027-01-01 00:00 KST) 상태별로 캐시한다.
 const priceBook = require("./price-book.cjs");
-let chatSystemCache = null;
-async function chatSystem() {
-  if (!chatSystemCache) {
-    const { PRICES, VOUCHER_VALIDITY_MONTHS } = await priceBook.loadPrices();
-    chatSystemCache = SYSTEM_TEMPLATE.replace("{{PRICE_FACTS}}", priceBook.chatbotPriceFacts(PRICES, VOUCHER_VALIDITY_MONTHS));
+const chatSystemCache = { active: null, expired: null };
+async function chatSystem(nowMs = Date.now()) {
+  const { PRICES, MEMBERSHIP_FIRST_PRICES, VOUCHER_VALIDITY_MONTHS, isLegacyRepurchaseActive } = await priceBook.loadPrices();
+  const bucket = isLegacyRepurchaseActive(nowMs) ? "active" : "expired";
+  if (!chatSystemCache[bucket]) {
+    chatSystemCache[bucket] = SYSTEM_TEMPLATE.replace(
+      "{{PRICE_FACTS}}",
+      priceBook.chatbotPriceFacts(PRICES, VOUCHER_VALIDITY_MONTHS, { membershipPrices: MEMBERSHIP_FIRST_PRICES, nowMs }),
+    );
   }
-  return chatSystemCache;
+  return chatSystemCache[bucket];
 }
 
 app.post("/api/chat", async (req, res) => {

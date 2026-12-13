@@ -510,6 +510,7 @@ module.exports = function mountAdminPanel(app, deps) {
   // 지급액이 바뀌는 코드라 실DB 없이 고정할 수 있어야 한다. 라우트·권한은 내보내지 않는다.
   module.exports._engine = {
     computeStudent, computeTrainer, computeStaffSalary, aggregateConsults,
+    consumeGames, refundAmount, round100,
     trainerBaseRateAt, floor100, RATE_FLAT, RATE_FLAT_FROM, BUNDLE_UNIT_FROM, LEVELTEST_START, BONUS_CONDITION_START,
   };
 
