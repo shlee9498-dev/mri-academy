@@ -9228,10 +9228,39 @@ require("./clan-verify.cjs").mountClanVerify(app, {
         };
       }
     : null;
+  const pubgAppRecentMatches = process.env.PUBG_API_KEY
+    ? async ({ platform, nickname, count = 10 }) => {
+        const nowMs = Date.now();
+        while (pubgAppLookupTimes.length && nowMs - pubgAppLookupTimes[0] > 60_000) pubgAppLookupTimes.shift();
+        if (pubgAppLookupTimes.length >= PUBG_APP_LOOKUPS_PER_MIN) { const e = new Error("pubg_app_lookup_cap"); e.status = 429; throw e; }
+        pubgAppLookupTimes.push(nowMs);
+        const player = await findPlayer(platform, nickname, 60_000);
+        const refs = (player?.relationships?.matches?.data || []).slice(0, Math.max(1, Math.min(10, Number(count) || 10)));
+        if (!refs.length) return [];
+        const out = [];
+        for (const ref of refs) {
+          if (!ref?.id) continue;
+          try {
+            const match = await pubgGet(`/shards/${platform}/matches/${encodeURIComponent(ref.id)}`, 3600_000);
+            const me = (match.included || []).find((x) => x.type === "participant" && x.attributes?.stats?.playerId === player.id);
+            if (!me) continue;
+            const st = me.attributes.stats || {};
+            out.push({
+              kills: Number(st.kills) || 0,
+              damageDealt: Number(st.damageDealt) || 0,
+              timeSurvived: Number(st.timeSurvived) || 0,
+              winPlace: Number(st.winPlace) || 50,
+            });
+          } catch { /* 개별 매치 조회 실패 시 나머지 매치로 집계 */ }
+        }
+        return out;
+      }
+    : null;
   require("./pubg-app.cjs").mountPubgApp(app, {
     limit,
     communityStore: pubgAppCommunity,
     liveStore: createPubgAppLiveStore({ rest: pubgAppRest, community: pubgAppCommunity }),
+    recentMatches: pubgAppRecentMatches,
     recentMatch: pubgAppRecentMatch,
     // 성장 퍼널 요약(/api/pubg-app/funnel/summary)은 운영 키 전용 — 기존 x-admin-key 판정을 그대로 쓴다(새 env 없음)
     isAdmin: gdcupAdmin,

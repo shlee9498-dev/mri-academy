@@ -1153,7 +1153,7 @@
     word-break: keep-all; overflow-wrap: anywhere;
   }
 
-  /* Item #61 Phase 6: 실전 3초 음성 드릴 & 1:1 코칭 자연 연결 카드 */
+  /* Item #61 Phase 7: 실전 5~15초 브리핑 · 60초 전술 판단 · 전적 자동 약점 진단 · 단어장 커뮤니티 */
   .voice-scen-box {
     margin-top: 10px; padding: 12px 13px; border-radius: 14px;
     background: var(--bg); border: 1px solid var(--line);
@@ -1170,9 +1170,10 @@
   .voice-timer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
   .voice-timer-fill {
     height: 100%; width: 100%; background: var(--indigo); border-radius: 999px;
-    transform-origin: left center; transform: scaleX(1);
+    transform-origin: left center; transform: scaleX(0);
     transition: transform 60ms linear, background-color 140ms ease;
   }
+  .voice-timer-fill.ok { background: var(--ok); }
   .voice-timer-fill.warn { background: var(--warn); }
   .voice-timer-fill.bad { background: var(--bad); }
   .voice-transcript-box {
@@ -1215,6 +1216,63 @@
     background: var(--card); border: 1px solid var(--line);
     font-size: 12.5px; color: var(--ink-strong); line-height: 1.45; word-break: keep-all;
   }
+  .t60-opt-list { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+  .t60-opt-btn {
+    width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px;
+    background: var(--card); border: 1.5px solid var(--line); color: var(--ink-strong);
+    font-family: var(--font); font-size: 12.5px; font-weight: 700; line-height: 1.42;
+    cursor: pointer; word-break: keep-all;
+  }
+  .t60-opt-btn.on { border-color: var(--indigo); background: var(--indigo-soft); color: var(--indigo); }
+  .t60-opt-btn.correct { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+  .t60-opt-btn.wrong { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+  .diag-kpi-grid {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-top: 10px;
+  }
+  @media (max-width: 390px) {
+    .diag-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  .diag-kpi-cell {
+    background: var(--bg); border: 1px solid var(--line); border-radius: 11px;
+    padding: 8px 5px; text-align: center;
+  }
+  .diag-kpi-cell .dk-val { font-size: 14px; font-weight: 800; color: var(--ink-strong); font-variant-numeric: tabular-nums; }
+  .diag-kpi-cell .dk-lbl { font-size: 10px; font-weight: 700; color: var(--ink-muted); margin-top: 2px; }
+  .diag-weak-box {
+    margin-top: 10px; padding: 12px 13px; border-radius: 14px;
+    background: var(--bg); border: 1px solid var(--indigo-line);
+  }
+  .routine-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .routine-step {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 11px; border-radius: 12px; background: var(--card); border: 1px solid var(--line);
+  }
+  .routine-step-body { min-width: 0; }
+  .routine-step-title { font-size: 12.5px; font-weight: 800; color: var(--ink-strong); }
+  .routine-step-detail { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; line-height: 1.4; word-break: keep-all; }
+  .routine-jump-btn {
+    flex: none; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--indigo-line);
+    background: var(--indigo-soft); color: var(--indigo); font-family: var(--font);
+    font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .gloss-pack-list { display: flex; flex-direction: column; gap: 9px; margin-top: 10px; }
+  .gloss-pack-card {
+    padding: 12px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line);
+  }
+  .gloss-entry-mini {
+    margin-top: 6px; padding: 7px 9px; border-radius: 10px; background: var(--card); border: 1px solid var(--line);
+    font-size: 11.5px; line-height: 1.42; color: var(--ink); word-break: keep-all;
+  }
+  .gloss-entry-mini strong { color: var(--ink-strong); }
+  .gloss-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .kk-filter-label { font-size: 11px; font-weight: 800; color: var(--ink-muted); margin: 7px 0 4px; display: block; }
+  .kk-discord-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 6px; }
+  .kk-discord-link {
+    display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
+    min-height: 40px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 800;
+    background: var(--indigo); color: #FFFFFF; border: 1px solid var(--indigo);
+  }
+  .kk-discord-link:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--indigo); }
   .coach-bridge {
     margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
     padding: 12px 13px; border-radius: 14px; text-decoration: none;
@@ -1625,88 +1683,219 @@
         </div>
       </article>
 
-      <!-- Item #61 Phase 6: 실전 3초 음성 브리핑 연습 (Web Speech API STT + 텍스트 폴백 + 72종 사전 매칭) -->
+      <!-- Item #61 Phase 7: PUBG 최근 10판 자동 약점 진단 & 오늘의 3분 맞춤 루틴 추천 -->
+      <article class="card" id="stats-diag-card">
+        <div class="card-head" style="margin-bottom:4px;">
+          <div>
+            <span class="eyebrow">최근 10판 실전 지표 분석 · 오늘의 3분 맞춤 루틴</span>
+            <h2 class="sec-title">PUBG 전적 자동 약점 진단</h2>
+          </div>
+          <span class="badge badge-muted" id="stats-diag-mode-badge">대기 중</span>
+        </div>
+        <p class="sub-text">배그 닉네임과 서버를 넣으면 최근 10판 평균 킬 · 딜량 · 생존 시간 · TOP10 비율로 약점과 3분 루틴을 추천해요. API 미연동 시 데모 폴백으로 바로 체험할 수 있어요.</p>
+
+        <div class="recent-row" style="margin-top:10px;">
+          <select class="field-select" id="stats-diag-platform" aria-label="전적 조회 서버">
+            <option value="steam">스팀</option>
+            <option value="kakao">카카오</option>
+          </select>
+          <input class="field-input" id="stats-diag-nick" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="배그 닉네임 입력 (예: Muri_Player)">
+          <button type="button" class="btn-indigo recent-btn" id="stats-diag-run-btn">자동 진단</button>
+        </div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:6px; flex-wrap:wrap;">
+          <span class="sub-text" id="stats-diag-note" style="font-size:11.5px;">조회 전용이며 닉네임은 서버에 저장하지 않아요</span>
+          <button type="button" class="chip-mini" id="stats-diag-demo-btn">데모 샘플 진단</button>
+        </div>
+
+        <div id="stats-diag-output" hidden aria-live="polite">
+          <div class="diag-kpi-grid" id="stats-diag-kpis"></div>
+
+          <div class="diag-weak-box" id="stats-weakness-card">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+              <strong style="font-size:14px; color:var(--ink-strong);" id="stats-weak-title">초반 교전 손실</strong>
+              <span class="badge badge-indigo" id="stats-weak-badge">초반 생존 보강</span>
+            </div>
+            <p class="sub-text" id="stats-weak-summary" style="margin-top:5px; color:var(--ink);"></p>
+            <div id="stats-weak-notes" style="margin-top:6px; display:flex; flex-direction:column; gap:3px;"></div>
+          </div>
+
+          <div class="diag-weak-box" id="stats-routine-card" style="margin-top:8px; border-color:var(--line);">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+              <strong style="font-size:13.5px; color:var(--ink-strong);" id="stats-routine-title">오늘의 3분 맞춤 루틴</strong>
+              <span class="badge badge-ok num">3분 코스</span>
+            </div>
+            <div class="routine-list" id="stats-routine-steps"></div>
+          </div>
+
+          <a class="coach-bridge" id="stats-coaching-link" href="/apply.html?utm_source=pubg_app&amp;utm_medium=phase7_stats_diag&amp;utm_campaign=item61&amp;focus=general">
+            <span style="min-width:0;">
+              <span class="cb-eyebrow" id="stats-coaching-eyebrow">전적 진단에서 1:1 코칭으로</span>
+              <span class="cb-title" id="stats-coaching-title">최근 10판 약점 패턴을 리플레이 1:1 피드백으로 확인해 보세요</span>
+              <span class="cb-desc" id="stats-coaching-desc">수치로 드러난 생존 · 딜량 · 합류 구간을 실제 리플레이와 함께 짚어볼 수 있어요.</span>
+            </span>
+            <span class="cb-cta" id="stats-coaching-cta">1:1 코칭 신청 보기 ›</span>
+          </a>
+        </div>
+      </article>
+
+      <!-- Item #61 Phase 7: 실전 5~15초 스쿼드 브리핑 연습 & 60초 전술 상황 판단 모드 -->
       <article class="card" id="voice-drill-card">
         <div class="card-head" style="margin-bottom:4px;">
           <div>
-            <span class="eyebrow">마이크 음성 인식 · 텍스트 폴백 · 72종 콜아웃 사전 연동</span>
-            <h2 class="sec-title">실전 3초 음성 브리핑 연습</h2>
+            <span class="eyebrow">실전 2모드 · 위치 · 인원/기절 · 무기/투척 · 다음 액션</span>
+            <h2 class="sec-title">실전 스쿼드 브리핑 · 전술 판단 연습</h2>
           </div>
           <span class="badge badge-indigo num" id="voice-best-badge">최고 -점</span>
         </div>
-        <p class="sub-text">상황을 보고 3.0초 안에 위치 · 인원 · 행동을 짧게 말해 보세요. 72종 사전 용어가 바로 채점돼요</p>
 
-        <div class="filter-scroll" id="voice-scenario-row" role="tablist" aria-label="음성 연습 시나리오" style="margin-top:8px;"></div>
-
-        <div class="voice-scen-box" id="voice-scenario-box">
-          <div class="voice-scen-head">
-            <span class="badge badge-indigo" id="voice-map-tag">에란겔</span>
-            <button type="button" class="chip-mini" id="voice-next-scenario-btn">다른 상황 ›</button>
-          </div>
-          <div class="voice-scen-title" id="voice-title"></div>
-          <p class="voice-scen-desc" id="voice-situation"></p>
-          <div class="voice-hints" id="voice-hints"></div>
+        <div class="tool-seg" id="drill-track-seg" role="tablist" aria-label="브리핑 연습 모드 선택" style="margin-top:8px;">
+          <button type="button" class="tool-seg-btn on" id="drill-tab-brief515" role="tab" aria-selected="true" aria-controls="drill-panel-brief515" data-drill-track="brief515">실전 5~15초 브리핑</button>
+          <button type="button" class="tool-seg-btn" id="drill-tab-tactical60" role="tab" aria-selected="false" aria-controls="drill-panel-tactical60" data-drill-track="tactical60">60초 전술 상황 판단</button>
         </div>
 
-        <div class="voice-mode-bar">
-          <div style="display:flex; gap:6px; flex-wrap:wrap;" role="tablist" aria-label="음성 입력 모드">
-            <button type="button" class="chip-mini on" id="voice-mode-mic" role="tab" aria-selected="true">🎙️ 음성 모드</button>
-            <button type="button" class="chip-mini" id="voice-mode-text" role="tab" aria-selected="false">⌨️ 텍스트 입력</button>
-          </div>
-          <span class="sub-text" id="voice-support-note" style="font-size:11.5px;">한국어(ko-KR) 실시간 인식</span>
-        </div>
+        <!-- 모드 A: 실전 5~15초 스쿼드 브리핑 연습 -->
+        <div id="drill-panel-brief515" role="tabpanel" aria-labelledby="drill-tab-brief515">
+          <p class="sub-text" style="margin-top:8px;">5~15초 실전 호흡으로 위치 · 인원/기절 · 무기/투척 · 다음 액션 4요소를 말해 보세요. 3초 미만은 정보 부족, 20초 초과는 과도한 길이로 안내돼요.</p>
 
-        <div class="voice-timer-row">
-          <span class="sub-text" id="voice-timer-status" style="font-size:12px;">3.0초 타이머 대기 중</span>
-          <span class="num" id="voice-timer-readout" style="font-size:13px; color:var(--indigo);">3.0s</span>
-        </div>
-        <div class="timer-track" id="voice-timer-track" role="progressbar" aria-label="3.0초 음성 목표 타이머" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-          <div class="voice-timer-fill" id="voice-timer-fill"></div>
-        </div>
+          <div class="filter-scroll" id="voice-scenario-row" role="tablist" aria-label="스쿼드 브리핑 시나리오" style="margin-top:8px;"></div>
 
-        <div id="voice-mic-panel">
-          <div class="voice-transcript-box empty" id="voice-live-transcript" aria-live="polite">버튼을 누르고 3.0초 안에 실전처럼 말해 보세요</div>
-          <button type="button" class="btn-indigo" id="voice-mic-btn" style="margin-top:10px; min-height:48px;">🎙️ 말하기 시작 (3.0초 목표)</button>
-        </div>
-
-        <div id="voice-text-panel" hidden>
-          <label class="field-label" for="voice-text-input" style="margin-top:10px;">텍스트로 3.0초 음성 연습</label>
-          <textarea class="field-textarea" id="voice-text-input" rows="2" maxlength="160" placeholder="예: 포친키 빨간집 2층 좌측 창 1명 반피, 연막 치고 붙을게 포탑 봐줘"></textarea>
-          <div class="btn-row" style="margin-top:8px;">
-            <button type="button" class="btn-indigo" id="voice-text-submit">바로 채점하기</button>
-            <button type="button" class="btn-sec" id="voice-text-clear">다시 쓰기</button>
-          </div>
-        </div>
-
-        <div class="voice-result" id="voice-result-card" hidden aria-live="polite">
-          <div class="voice-score-top">
-            <div style="display:flex; align-items:baseline; gap:8px;">
-              <span class="num voice-score-num"><span id="voice-score-val">0</span><span class="u">점</span></span>
-              <span class="badge badge-indigo" id="voice-grade-badge">A</span>
+          <div class="voice-scen-box" id="voice-scenario-box">
+            <div class="voice-scen-head">
+              <span class="badge badge-indigo" id="voice-map-tag">에란겔</span>
+              <button type="button" class="chip-mini" id="voice-next-scenario-btn">다른 상황 ›</button>
             </div>
-            <span class="badge badge-ok num" id="voice-time-badge">2.4초 / 3.0초 목표</span>
+            <div class="voice-scen-title" id="voice-title"></div>
+            <p class="voice-scen-desc" id="voice-situation"></p>
+            <div class="voice-hints" id="voice-hints"></div>
           </div>
 
-          <div class="voice-axes" id="voice-axes-grid"></div>
-          <div class="voice-pillars" id="voice-pillars"></div>
-
-          <p class="sub-text" id="voice-feedback-text" style="margin-top:10px; color:var(--ink-strong); font-weight:700;"></p>
-
-          <div class="voice-matched-wrap" id="voice-matched-callouts"></div>
-
-          <div class="voice-model-box">
-            <strong style="color:var(--indigo); display:block; font-size:11.5px; margin-bottom:2px;">모범 3.0초 예시</strong>
-            <span id="voice-model-callout"></span>
+          <div class="voice-mode-bar">
+            <div style="display:flex; gap:6px; flex-wrap:wrap;" role="tablist" aria-label="브리핑 입력 방식">
+              <button type="button" class="chip-mini on" id="voice-mode-mic" role="tab" aria-selected="true">음성 입력</button>
+              <button type="button" class="chip-mini" id="voice-mode-text" role="tab" aria-selected="false">텍스트 입력</button>
+            </div>
+            <span class="sub-text" id="voice-support-note" style="font-size:11.5px;">한국어(ko-KR) 실시간 인식</span>
           </div>
 
-          <a class="coach-bridge" id="voice-coaching-link" href="/apply.html?utm_source=pubg_app&amp;utm_medium=phase6_voice&amp;utm_campaign=item61&amp;focus=tactical_order">
-            <span style="min-width:0;">
-              <span class="cb-eyebrow" id="voice-coaching-eyebrow">1:1 실전 코칭 연결</span>
-              <span class="cb-title" id="voice-coaching-title">방향 · 인원 · 액션 순서를 고정하려면 1:1 오더 점검</span>
-              <span class="cb-desc" id="voice-coaching-desc">급한 교전에서 빠지는 정보 축을 실제 리플레이와 보이스 기준으로 짚어드려요.</span>
-            </span>
-            <span class="cb-cta" id="voice-coaching-cta">보기 ›</span>
-          </a>
+          <div class="voice-timer-row">
+            <span class="sub-text" id="voice-timer-status" style="font-size:12px;">적정 호흡 5~15초 · 대기 중</span>
+            <span class="num" id="voice-timer-readout" style="font-size:13px; color:var(--indigo);">0.0s / 5~15s</span>
+          </div>
+          <div class="timer-track" id="voice-timer-track" role="progressbar" aria-label="실전 5~15초 스쿼드 브리핑 호흡 게이지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="voice-timer-fill" id="voice-timer-fill"></div>
+          </div>
+
+          <div id="voice-mic-panel">
+            <div class="voice-transcript-box empty" id="voice-live-transcript" aria-live="polite">버튼을 누르고 5~15초 동안 위치 · 인원/기절 · 무기/투척 · 다음 액션을 말해 보세요</div>
+            <button type="button" class="btn-indigo" id="voice-mic-btn" style="margin-top:10px; min-height:48px;">브리핑 말하기 시작 (5~15초 적정)</button>
+          </div>
+
+          <div id="voice-text-panel" hidden>
+            <label class="field-label" for="voice-text-input" style="margin-top:10px;">텍스트로 5~15초 스쿼드 브리핑 연습</label>
+            <textarea class="field-textarea" id="voice-text-input" rows="2" maxlength="220" placeholder="예: 포친키 빨간집 2층 좌측 창 1명 반피, DMR 들고 있고 내가 연막 깔고 붙을게 포탑만 잡아줘"></textarea>
+            <div class="btn-row" style="margin-top:8px;">
+              <button type="button" class="btn-indigo" id="voice-text-submit">4요소 채점하기</button>
+              <button type="button" class="btn-sec" id="voice-text-clear">다시 쓰기</button>
+            </div>
+          </div>
+
+          <div class="voice-result" id="voice-result-card" hidden aria-live="polite">
+            <div class="voice-score-top">
+              <div style="display:flex; align-items:baseline; gap:8px;">
+                <span class="num voice-score-num"><span id="voice-score-val">0</span><span class="u">점</span></span>
+                <span class="badge badge-indigo" id="voice-grade-badge">A등급</span>
+              </div>
+              <span class="badge badge-ok num" id="voice-time-badge">8.4초 · 적정 호흡</span>
+            </div>
+
+            <div class="voice-axes" id="voice-axes-grid"></div>
+            <div class="voice-pillars" id="voice-pillars"></div>
+
+            <p class="sub-text" id="voice-feedback-text" style="margin-top:10px; color:var(--ink-strong); font-weight:700;"></p>
+
+            <div class="voice-matched-wrap" id="voice-matched-callouts"></div>
+
+            <div class="voice-model-box">
+              <strong style="color:var(--indigo); display:block; font-size:11.5px; margin-bottom:2px;">모범 5~15초 스쿼드 브리핑 예시</strong>
+              <span id="voice-model-callout"></span>
+            </div>
+
+            <a class="coach-bridge" id="voice-coaching-link" href="/apply.html?utm_source=pubg_app&amp;utm_medium=phase7_briefing_5_15&amp;utm_campaign=item61&amp;focus=tactical_order">
+              <span style="min-width:0;">
+                <span class="cb-eyebrow" id="voice-coaching-eyebrow">1:1 실전 코칭 연결</span>
+                <span class="cb-title" id="voice-coaching-title">위치 · 인원/기절 · 무기/투척 · 액션 4요소를 고정하려면</span>
+                <span class="cb-desc" id="voice-coaching-desc">급한 교전에서 빠지는 정보 축을 실제 리플레이와 보이스 기준으로 짚어드려요.</span>
+              </span>
+              <span class="cb-cta" id="voice-coaching-cta">1:1 코칭 신청 보기 ›</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- 모드 B: 60초 전술 상황 판단 모드 -->
+        <div id="drill-panel-tactical60" role="tabpanel" aria-labelledby="drill-tab-tactical60" hidden>
+          <p class="sub-text" style="margin-top:8px;">Phase 3~5 서클 로테이션, 거점 수성 vs 푸시, 기절 트레이드 상황을 60초 안에 판단하고 스쿼드 오더 근거를 적어 보세요.</p>
+
+          <div class="filter-scroll" id="t60-scenario-row" role="tablist" aria-label="60초 전술 시나리오" style="margin-top:8px;"></div>
+
+          <div class="voice-scen-box" id="t60-scenario-box">
+            <div class="voice-scen-head">
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                <span class="badge badge-indigo" id="t60-map-tag">에란겔</span>
+                <span class="badge badge-muted" id="t60-phase-tag">Phase 3 서클 로테이션</span>
+              </div>
+              <button type="button" class="chip-mini" id="t60-next-btn">다음 시나리오 ›</button>
+            </div>
+            <div class="voice-scen-title" id="t60-title"></div>
+            <p class="voice-scen-desc" id="t60-situation"></p>
+          </div>
+
+          <div class="voice-timer-row">
+            <span class="sub-text" id="t60-timer-status" style="font-size:12px;">60.0초 전술 판단 타이머 대기 중</span>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="num" id="t60-timer-readout" style="font-size:13px; color:var(--indigo);">60.0s</span>
+              <button type="button" class="chip-mini" id="t60-start-btn">60초 시작</button>
+            </div>
+          </div>
+          <div class="timer-track" id="t60-timer-track" role="progressbar" aria-label="60초 전술 상황 판단 타이머" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div class="voice-timer-fill" id="t60-timer-fill" style="transform:scaleX(1);"></div>
+          </div>
+
+          <div class="t60-opt-list" id="t60-options" role="radiogroup" aria-label="전술 선택지"></div>
+
+          <label class="field-label" for="t60-reasoning" style="margin-top:10px;">팀원에게 전달할 판단 근거 · 콜아웃 한 줄</label>
+          <textarea class="field-textarea" id="t60-reasoning" rows="2" maxlength="200" placeholder="예: 남쪽 다리 교전 중이니 차 2대 살려서 북쪽 외곽 능선 턱으로 먼저 로테이션하자"></textarea>
+
+          <div class="btn-row" style="margin-top:8px;">
+            <button type="button" class="btn-indigo" id="t60-submit-btn">판단 결과 채점</button>
+            <button type="button" class="btn-sec" id="t60-reset-btn">다시 풀기</button>
+          </div>
+
+          <div class="voice-result" id="t60-result-card" hidden aria-live="polite">
+            <div class="voice-score-top">
+              <div style="display:flex; align-items:baseline; gap:8px;">
+                <span class="num voice-score-num"><span id="t60-score-val">0</span><span class="u">점</span></span>
+                <span class="badge badge-indigo" id="t60-grade-badge">A등급</span>
+              </div>
+              <span class="badge badge-ok num" id="t60-time-badge">24.0초 / 60.0초</span>
+            </div>
+            <p class="sub-text" id="t60-feedback-text" style="margin-top:8px; color:var(--ink-strong); font-weight:700;"></p>
+            <div class="voice-model-box">
+              <strong style="color:var(--indigo); display:block; font-size:11.5px; margin-bottom:2px;">핵심 전술 기준</strong>
+              <span id="t60-principle-text"></span>
+            </div>
+            <div class="voice-model-box">
+              <strong style="color:var(--indigo); display:block; font-size:11.5px; margin-bottom:2px;">모범 스쿼드 오더 예시</strong>
+              <span id="t60-model-callout"></span>
+            </div>
+            <a class="coach-bridge" id="t60-coaching-link" href="/apply.html?utm_source=pubg_app&amp;utm_medium=phase7_tactical60&amp;utm_campaign=item61&amp;focus=tactical_order">
+              <span style="min-width:0;">
+                <span class="cb-eyebrow" id="t60-coaching-eyebrow">60초 전술 판단에서 1:1 코칭으로</span>
+                <span class="cb-title" id="t60-coaching-title">실전 서클 · 교전 판단 기준을 내 리플레이로 점검해 볼까요</span>
+                <span class="cb-desc" id="t60-coaching-desc">스쿼드 로테이션, 수성 vs 푸시, 투척 타이밍을 실제 판 기준으로 같이 정리해 볼 수 있어요.</span>
+              </span>
+              <span class="cb-cta" id="t60-coaching-cta">1:1 코칭 신청 보기 ›</span>
+            </a>
+          </div>
         </div>
       </article>
 
@@ -1897,6 +2086,78 @@
         <button type="button" class="btn-sec dict-more" id="dict-more-btn" hidden>더 보기</button>
       </article>
 
+      <!-- Item #61 Phase 7: 브리핑 단어장 공유 커뮤니티 & 내 스쿼드 덱 -->
+      <article class="card" id="glossary-community-card">
+        <div class="card-head" style="margin-bottom:4px;">
+          <div>
+            <span class="eyebrow">맵 · 상황별 스쿼드 콜아웃 팩 · 커스텀 저장 · 원클릭 공유</span>
+            <h2 class="sec-title">브리핑 단어장 공유 커뮤니티</h2>
+          </div>
+          <span class="badge badge-indigo num" id="gloss-deck-count">내 덱 0개</span>
+        </div>
+        <p class="sub-text">스쿼드에서 자주 쓰는 콜아웃 팩을 내 단어장에 저장하거나 우리 팀만의 브리핑 용어를 만들어 텍스트로 바로 공유하세요.</p>
+
+        <div class="tool-seg" id="gloss-tab-seg" role="tablist" aria-label="단어장 커뮤니티 탭" style="margin-top:8px;">
+          <button type="button" class="tool-seg-btn on" id="gloss-tab-packs" role="tab" aria-selected="true" data-gloss-view="packs">공유 팩 둘러보기</button>
+          <button type="button" class="tool-seg-btn" id="gloss-tab-deck" role="tab" aria-selected="false" data-gloss-view="deck">내 단어장 · 추가</button>
+        </div>
+
+        <div id="gloss-panel-packs" role="tabpanel" aria-labelledby="gloss-tab-packs">
+          <div class="dict-search" style="margin-top:8px;">
+            <label class="field-label" for="gloss-search" style="position:absolute; left:-9999px;">공유 팩 검색</label>
+            <input class="field-input" id="gloss-search" type="search" maxlength="40" autocomplete="off" spellcheck="false" placeholder="맵 · 상황 · 용어 검색 (예: 포친키, 연막, 리테이크)">
+            <span class="dict-count num" id="gloss-pack-count" aria-live="polite">6팩</span>
+          </div>
+          <div class="filter-scroll" id="gloss-map-row" role="tablist" aria-label="공유 팩 맵 필터" style="margin-top:6px;"></div>
+          <div class="filter-scroll" id="gloss-sit-row" role="tablist" aria-label="공유 팩 상황 필터" style="margin-top:5px;"></div>
+          <div class="gloss-pack-list" id="gloss-pack-list"></div>
+        </div>
+
+        <div id="gloss-panel-deck" role="tabpanel" aria-labelledby="gloss-tab-deck" hidden>
+          <form id="gloss-custom-form" novalidate style="margin-top:8px;">
+            <div class="gloss-form-grid">
+              <div>
+                <label class="field-label" for="gloss-term-input">용어 이름</label>
+                <input class="field-input" id="gloss-term-input" maxlength="28" placeholder="예: 2층 꺾인 계단">
+              </div>
+              <div>
+                <label class="field-label" for="gloss-map-select">맵</label>
+                <select class="field-select" id="gloss-map-select">
+                  <option value="common">공통</option>
+                  <option value="erangel">에란겔</option>
+                  <option value="miramar">미라마</option>
+                  <option value="taego">태이고</option>
+                  <option value="rondo">론도</option>
+                </select>
+              </div>
+            </div>
+            <div style="margin-top:8px;">
+              <label class="field-label" for="gloss-sit-select">상황 분류</label>
+              <select class="field-select" id="gloss-sit-select">
+                <option value="fight">교전</option>
+                <option value="ops">운영</option>
+                <option value="smoke">연막·소생</option>
+                <option value="order">오더</option>
+                <option value="bomb">폭파 5v5</option>
+              </select>
+            </div>
+            <div style="margin-top:8px;">
+              <label class="field-label" for="gloss-meaning-input">설명 (선택)</label>
+              <input class="field-input" id="gloss-meaning-input" maxlength="80" placeholder="예: 계단 진입 전 대기각이 센 지점">
+            </div>
+            <div style="margin-top:8px;">
+              <label class="field-label" for="gloss-call-input">실전 콜 예시 (필수)</label>
+              <input class="field-input" id="gloss-call-input" maxlength="110" placeholder="예: 학교 2층 꺾인 계단 1명 샷건, 섬광 넣고 같이 밀자">
+            </div>
+            <div class="btn-row" style="margin-top:8px;">
+              <button type="submit" class="btn-indigo" id="gloss-add-btn">내 단어장에 추가</button>
+              <button type="button" class="btn-sec" id="gloss-export-btn">내 단어장 전체 공유 복사</button>
+            </div>
+          </form>
+          <div class="gloss-pack-list" id="gloss-my-deck-list" style="margin-top:10px;"></div>
+        </div>
+      </article>
+
       <article class="card" id="wrong-map-card" hidden>
         <div class="card-head" style="margin-bottom:4px;">
           <div>
@@ -2071,13 +2332,13 @@
         <p class="storage-note" id="kk-profile-note">개념티어 · BG-TI 진단 결과와 위 매너 태그가 함께 저장돼요</p>
       </article>
 
-      <!-- 필터 바 (Phase 6: 스쿼드 4인 기본 + 빈 포지션 필터) -->
-      <article class="card" style="padding:13px 14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <strong style="font-size:13px;">스쿼드 · 포지션 · BG-TI 필터</strong>
+      <!-- 필터 바 (Phase 7: 서버 · 티어 · 마이크 · 플레이 성향 4중 동시 필터 + 스쿼드/포지션/BG-TI) -->
+      <article class="card" style="padding:13px 14px;" id="kkanbu-filter-card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px; flex-wrap:wrap;">
+          <strong style="font-size:13px;">깐부 4중 동시 필터 (서버 · 티어 · 마이크 · 성향)</strong>
           <div style="display:flex; gap:6px;">
             <button type="button" class="chip-mini" id="filter-away-btn">자리비움 숨기기</button>
-            <button type="button" class="chip-mini" id="filter-mic-btn">🎙 마이크 ON만</button>
+            <button type="button" class="chip-mini" id="filter-mic-btn">마이크 ON만</button>
           </div>
         </div>
         <div class="seg-wrap" id="party-mode-row" role="tablist" aria-label="스쿼드·듀오 모드 선택" style="margin-top:0; margin-bottom:8px;">
@@ -2085,6 +2346,39 @@
           <button type="button" class="seg-btn" role="tab" aria-selected="false" data-party="duo">듀오 (2인)</button>
           <button type="button" class="seg-btn" role="tab" aria-selected="false" data-party="all">전체 보기</button>
         </div>
+
+        <span class="kk-filter-label">1. 서버</span>
+        <div class="filter-scroll" id="server-filter-row" role="group" aria-label="서버 필터">
+          <button type="button" class="chip-mini on" data-server="all">서버 전체</button>
+          <button type="button" class="chip-mini" data-server="steam">스팀</button>
+          <button type="button" class="chip-mini" data-server="kakao">카카오</button>
+        </div>
+
+        <span class="kk-filter-label">2. 티어</span>
+        <div class="filter-scroll" id="tier-filter-row" role="group" aria-label="개념티어 필터">
+          <button type="button" class="chip-mini on" data-mintier="0">티어 전체</button>
+          <button type="button" class="chip-mini" data-mintier="3">골드↑</button>
+          <button type="button" class="chip-mini" data-mintier="5">크리스탈↑</button>
+          <button type="button" class="chip-mini" data-mintier="6">다이아↑</button>
+        </div>
+
+        <span class="kk-filter-label">3. 마이크</span>
+        <div class="filter-scroll" id="mic-mode-filter-row" role="group" aria-label="마이크 조건 필터">
+          <button type="button" class="chip-mini on" data-micmode="all">마이크 전체</button>
+          <button type="button" class="chip-mini" data-micmode="required">필수</button>
+          <button type="button" class="chip-mini" data-micmode="optional">가능</button>
+          <button type="button" class="chip-mini" data-micmode="listen_only">듣기만</button>
+        </div>
+
+        <span class="kk-filter-label">4. 플레이 성향</span>
+        <div class="filter-scroll" id="play-style-filter-row" role="group" aria-label="플레이 성향 필터">
+          <button type="button" class="chip-mini on" data-playstyle="all">성향 전체</button>
+          <button type="button" class="chip-mini" data-playstyle="combat">교전</button>
+          <button type="button" class="chip-mini" data-playstyle="macro">운영</button>
+          <button type="button" class="chip-mini" data-playstyle="balanced">밸런스</button>
+        </div>
+
+        <span class="kk-filter-label">빈 포지션 · BG-TI 궁합</span>
         <div class="filter-scroll" id="role-filter-row" aria-label="빈 포지션 필터" style="margin-bottom:6px;">
           <button type="button" class="chip-mini on" data-role="all">빈 자리 전체</button>
           <button type="button" class="chip-mini" data-role="igl">메인오더</button>
@@ -2092,14 +2386,8 @@
           <button type="button" class="chip-mini" data-role="turret">포탑</button>
           <button type="button" class="chip-mini" data-role="support">서폿</button>
         </div>
-        <div class="filter-scroll" id="tier-filter-row" aria-label="개념티어 필터">
-          <button type="button" class="chip-mini on" data-mintier="0">티어 전체</button>
-          <button type="button" class="chip-mini" data-mintier="3">골드↑</button>
-          <button type="button" class="chip-mini" data-mintier="5">크리스탈↑</button>
-          <button type="button" class="chip-mini" data-mintier="6">다이아↑</button>
-        </div>
-        <div class="filter-scroll" id="axis-filter-row" style="margin-top:6px;" aria-label="MBTI 성향 필터">
-          <button type="button" class="chip-mini on" data-axis="all">성향 전체</button>
+        <div class="filter-scroll" id="axis-filter-row" aria-label="MBTI 성향 필터">
+          <button type="button" class="chip-mini on" data-axis="all">BG-TI 전체</button>
           <button type="button" class="chip-mini" data-axis="best">내 궁합 90%↑</button>
           <button type="button" class="chip-mini" data-axis="B">오더형(B)</button>
           <button type="button" class="chip-mini" data-axis="S">포탑·서폿(S)</button>
@@ -2413,7 +2701,8 @@
     <h3 id="vc-modal-title" style="font-size:17px; font-weight:800; margin:8px 0 6px;">🎧 깐부 임시 음성방</h3>
     <p class="sub-text" id="vc-modal-desc" style="margin-bottom:12px;"></p>
     <div style="background:var(--card-muted); padding:10px 12px; border-radius:12px; font-size:12px; font-weight:700; margin-bottom:12px; line-height:1.55;" id="vc-modal-meta"></div>
-    <button type="button" class="btn-discord" id="vc-join-confirm-btn">Discord 음성방으로 이동</button>
+    <a class="btn-discord" id="vc-join-confirm-btn" href="https://discord.gg/YfZD8d22wJ" target="_blank" rel="noopener noreferrer" style="display:flex; align-items:center; justify-content:center; text-decoration:none;">공식 Discord 라운지 입장</a>
+    <button type="button" class="btn-sec" style="margin-top:8px;" id="vc-copy-invite-btn">초대 카드 한 줄 복사</button>
     <button type="button" class="btn-sec" style="margin-top:8px;" data-close-modal>닫기</button>
   </div>
 </div>
@@ -5039,26 +5328,37 @@ function formatSensitivityShare(calcOrInput) {
     + " → eDPI " + res.edpi + " · 360° " + res.cm360.toFixed(1) + "cm (" + res.band.label + ") 👉 https://mriacademy.gg/pubg-app#sens";
 }
 
-// ── 10) Item #61 Phase 6: 실전 3초 음성 브리핑 연습 엔진 & 1:1 코칭 딥링크 ─────────
+// ── 10) Item #61 Phase 7: 실전 5~15초 스쿼드 브리핑 연습 & 60초 전술 상황 판단 모드 ──
+//   · 오너 12/07 기준 반영: 비현실적 3초 제한 폐기 → 실전 5~15초 스쿼드 브리핑 + 60초 전술 상황 판단 2트랙
 //   · 72종 콜아웃 사전(CALLOUT_DICTIONARY) 매칭 (정규식 동적 생성 없음 · indexOf 기반 O(N) ReDoS-free)
-//   · 4개 채점 축(총 100점): 3초 속도 준수(25) · 72종 콜아웃 매칭(25) · 전술 3요소(35) · 간결성(15)
+//   · 5~15초 브리핑 4축(총 100점): 실전 호흡 5~15초(20) · 스쿼드 4요소(48) · 72종 콜아웃 매칭(20) · 명확성(12)
+//   · 스쿼드 4요소: ① 위치 ② 인원/기절 ③ 무기/투척 ④ 다음 액션
 //   · 1:1 코칭 딥링크: 허용된 상대 경로(/apply.html?...)와 화이트리스트 파라미터만 생성
 const VOICE_DRILL_CONFIG = Object.freeze({
-  targetMs: 3000,
-  decaySpanMs: 5000,
-  maxMs: 30000,
-  transcriptMax: 240,
-  conciseMinChars: 6,
-  conciseMaxChars: 44,
+  optimalMinMs: 5000,
+  optimalMaxMs: 15000,
+  tooShortMs: 3000,
+  tooLongMs: 20000,
+  maxMs: 45000,
+  transcriptMax: 320,
+  conciseMinChars: 12,
+  conciseMaxChars: 96,
   historyMax: 12,
 });
 
 const VOICE_AXIS_LABELS = Object.freeze({
-  speed: "3초 속도 준수",
+  pace: "실전 호흡(5~15초)",
+  elements: "스쿼드 4요소",
   callout: "72종 콜아웃 매칭",
-  tactical: "전술 3요소",
-  concise: "간결성",
+  clarity: "전달 명확성",
   balanced: "전반 균형",
+});
+
+const VOICE_ELEMENT_LABELS = Object.freeze({
+  location: "위치",
+  countStatus: "인원/기절",
+  weaponUtil: "무기/투척",
+  nextAction: "다음 액션",
 });
 
 const VOICE_DRILL_SCENARIOS = Object.freeze([
@@ -5067,9 +5367,9 @@ const VOICE_DRILL_SCENARIOS = Object.freeze([
     mapKey: "erangel",
     mapLabel: "에란겔",
     title: "포친키 빨간집 2층 교전",
-    situation: "포친키 빨간집 2층 좌측 창에서 적 1명이 DMR을 쏘다 반피가 됐어요. 연막 치고 붙겠다고 팀원에게 알릴 타이밍이에요.",
-    hints: Object.freeze(["위치: 포친키 빨간집 2층", "상태: 1명 반피", "액션: 연막 · 포탑 커버"]),
-    modelCallout: "포친키 빨간집 2층 좌측 창 1명 반피, 연막 치고 붙을게 포탑 봐줘",
+    situation: "포친키 빨간집 2층 좌측 창에서 적 1명이 DMR을 쏘다 반피가 됐어요. 연막을 깔고 붙겠다고 스쿼드에 5~15초로 브리핑할 타이밍이에요.",
+    hints: Object.freeze(["위치: 포친키 빨간집 2층", "인원/기절: 1명 반피", "무기/투척: DMR · 연막 1개", "다음 액션: 연막 전개 후 진입 · 포탑 커버"]),
+    modelCallout: "포친키 빨간집 2층 좌측 창 1명 반피, DMR 들고 있고 내가 연막 깔고 붙을게 포탑만 잡아줘",
     targetCalloutIds: Object.freeze(["cd-e01", "cd-e10", "cd-c01", "cd-c11"]),
     focus: "callout_terms",
   }),
@@ -5078,9 +5378,9 @@ const VOICE_DRILL_SCENARIOS = Object.freeze([
     mapKey: "erangel",
     mapLabel: "에란겔",
     title: "학교 2층 복도 스플릿",
-    situation: "방위 045 학교 2층 복도에 적 2명이 버티고 있어요. 포탑이 시야를 잡아주면 좌우 스플릿으로 뚫을 상황이에요.",
-    hints: Object.freeze(["위치: 방위 045 학교 2층", "상태: 2명 대기", "액션: 스플릿 · 포탑"]),
-    modelCallout: "방위 045 학교 2층 복도 2명, 스플릿으로 좌우 벌리고 포탑만 잡아줘",
+    situation: "방위 045 학교 2층 복도에 적 2명이 AR과 섬광으로 버티고 있어요. 포탑이 시야를 잠그고 좌우 스플릿으로 뚫을 상황이에요.",
+    hints: Object.freeze(["위치: 방위 045 학교 2층 복도", "인원/기절: 적 2명 생존", "무기/투척: AR · 섬광탄", "다음 액션: 좌우 스플릿 · 포탑 잠금"]),
+    modelCallout: "방위 045 학교 2층 복도 2명 생존, AR 대기 중이라 섬광 넣고 좌우 스플릿으로 밀게 포탑 잡아줘",
     targetCalloutIds: Object.freeze(["cd-e02", "cd-e08", "cd-c07", "cd-c01"]),
     focus: "tactical_order",
   }),
@@ -5089,9 +5389,9 @@ const VOICE_DRILL_SCENARIOS = Object.freeze([
     mapKey: "miramar",
     mapLabel: "미라마",
     title: "방위 210 능선 바위 2명",
-    situation: "방위 210 능선 바위 뒤에 적 2명, 우측 1명이 반피예요. 같은 각 빼꼼을 끊고 연막 깔고 돌겠다고 알릴 상황이에요.",
-    hints: Object.freeze(["위치: 방위 210 능선 바위", "상태: 2명 우측 반피", "액션: 빼꼼 금지 · 연막"]),
-    modelCallout: "방위 210 능선 바위 2명 우측 반피, 같은 각 빼꼼 끊고 연막 치고 돌게",
+    situation: "방위 210 능선 바위 뒤에 적 2명, 우측 1명이 반피에 볼트액션 SR을 들고 있어요. 같은 각 빼꼼을 끊고 연막을 쳐 우회해야 해요.",
+    hints: Object.freeze(["위치: 방위 210 능선 바위", "인원/기절: 2명 · 우측 반피", "무기/투척: SR · 연막", "다음 액션: 빼꼼 중단 · 연막 우회"]),
+    modelCallout: "방위 210 능선 바위 2명 우측 반피, SR 견제 중이라 같은 각 빼꼼 끊고 연막 깔고 왼쪽으로 돌게",
     targetCalloutIds: Object.freeze(["cd-m07", "cd-c03", "cd-c11", "cd-c05"]),
     focus: "tactical_order",
   }),
@@ -5100,20 +5400,20 @@ const VOICE_DRILL_SCENARIOS = Object.freeze([
     mapKey: "miramar",
     mapLabel: "미라마",
     title: "점서클 바위 노힐 푸시",
-    situation: "점서클 앞 바위에서 포탑이 적 1명을 기절시켰고 상대가 소생 중이에요. 노힐로 붙어 쿠킹 수류탄을 넣을 상황이에요.",
-    hints: Object.freeze(["위치: 점서클 앞 바위", "상태: 1명 기절 · 소생 중", "액션: 노힐 푸시 · 쿠킹"]),
-    modelCallout: "점서클 앞 바위 1명 기절, 소생 중이라 노힐 푸시로 쿠킹 수류탄 넣을게",
+    situation: "점서클 앞 바위에서 포탑이 적 1명을 기절시켰고 상대 팀원이 소생 중이에요. 쿠킹 수류탄을 들고 노힐 푸시할 상황이에요.",
+    hints: Object.freeze(["위치: 점서클 앞 바위", "인원/기절: 1명 기절 · 1명 소생", "무기/투척: 쿠킹 수류탄", "다음 액션: 노힐 푸시 · 소생 각 차단"]),
+    modelCallout: "점서클 앞 바위 1명 기절에 1명 소생 중, 쿠킹 수류탄 들고 노힐 푸시로 바로 붙을게 각만 봐줘",
     targetCalloutIds: Object.freeze(["cd-c13", "cd-c08", "cd-c09", "cd-c10"]),
-    focus: "callout_speed",
+    focus: "callout_pace",
   }),
   Object.freeze({
     id: "vd-t01",
     mapKey: "taego",
     mapLabel: "태이고",
     title: "호산 논두렁 연막 브리지",
-    situation: "호산 논두렁 개활지를 건너야 하는데 성곽 위에서 적 2명이 보고 있어요. 연막 브리지 2개를 깔고 같이 넘어가야 해요.",
-    hints: Object.freeze(["위치: 호산 논두렁 · 성곽", "상태: 적 2명 견제", "액션: 연막 브리지 · 동시 횡단"]),
-    modelCallout: "호산 논두렁 성곽 위 2명, 연막 브리지 2개 깔고 퍼지면 같이 건너",
+    situation: "호산 논두렁 개활지를 건너야 하는데 성곽 위에서 적 2명이 DMR로 견제하고 있어요. 연막 브리지 2개를 깔고 동시 횡단해야 해요.",
+    hints: Object.freeze(["위치: 호산 논두렁 · 성곽 위", "인원/기절: 적 2명 생존", "무기/투척: DMR · 연막 브리지 2개", "다음 액션: 연막 전개 후 동시 횡단"]),
+    modelCallout: "호산 논두렁 성곽 위 2명 생존, DMR 견제라 연막 브리지 2개 깔고 퍼지면 전원 같이 건너자",
     targetCalloutIds: Object.freeze(["cd-t01", "cd-t06", "cd-t10", "cd-c04"]),
     focus: "callout_terms",
   }),
@@ -5122,66 +5422,194 @@ const VOICE_DRILL_SCENARIOS = Object.freeze([
     mapKey: "taego",
     mapLabel: "태이고",
     title: "터미널 2층 꺾각 진입",
-    situation: "터미널 2층 꺾각에 적 1명이 딸피로 숨어 있어요. 섬광 터지는 소리에 맞춰 내가 엔트리로 들어갈 타이밍이에요.",
-    hints: Object.freeze(["위치: 터미널 2층 꺾각", "상태: 1명 딸피", "액션: 섬광 · 엔트리 진입"]),
-    modelCallout: "터미널 2층 꺾각 1명 딸피, 섬광 터지면 내가 엔트리로 바로 들어갈게",
+    situation: "터미널 2층 꺾각에 적 1명이 샷건을 들고 딸피로 숨어 있어요. 섬광탄을 벽에 튕긴 뒤 내가 엔트리로 진입할 상황이에요.",
+    hints: Object.freeze(["위치: 터미널 2층 꺾각", "인원/기절: 1명 딸피", "무기/투척: 샷건 · 섬광탄", "다음 액션: 섬광 후 엔트리 진입"]),
+    modelCallout: "터미널 2층 꺾각 1명 딸피, 샷건 대기 중이라 섬광 튕기고 터지면 내가 엔트리로 바로 들어갈게",
     targetCalloutIds: Object.freeze(["cd-t02", "cd-c02", "cd-c11", "cd-b10"]),
-    focus: "concise_comms",
+    focus: "clarity_comms",
   }),
   Object.freeze({
     id: "vd-r01",
     mapKey: "rondo",
     mapLabel: "론도",
     title: "자데나 고층 옥상 저격",
-    situation: "방위 020 자데나 시티 고층 옥상에 적 1명 저격수가 있어요. 길 건너지 말고 연막 브리지로 시야를 끊어야 해요.",
-    hints: Object.freeze(["위치: 방위 020 자데나 옥상", "상태: 1명 SR", "액션: 연막 브리지 · 정문 진입"]),
-    modelCallout: "방위 020 자데나 옥상 1명 저격, 연막 브리지 치고 정문 쪽으로 붙자",
+    situation: "방위 020 자데나 시티 고층 옥상에 적 1명 SR 저격수가 있어요. 개활지 길 건너지 말고 연막 브리지로 시야를 끊고 정문에 붙어야 해요.",
+    hints: Object.freeze(["위치: 방위 020 자데나 옥상", "인원/기절: 적 1명 생존", "무기/투척: SR 저격 · 연막 브리지", "다음 액션: 시야 차단 후 정문 로테이션"]),
+    modelCallout: "방위 020 자데나 옥상 1명 생존, SR 저격 보고 있으니 연막 브리지 치고 정문 사각으로 붙자",
     targetCalloutIds: Object.freeze(["cd-r01", "cd-r07", "cd-c04", "cd-c05"]),
-    focus: "callout_speed",
+    focus: "callout_pace",
   }),
   Object.freeze({
     id: "vd-r02",
     mapKey: "rondo",
     mapLabel: "론도",
     title: "공장 북쪽 앞집 서드파티",
-    situation: "네오엑스 공장 북쪽 두 팀 교전 직후예요. 킬로그 역산상 앞집에 최대 2명뿐이라 지금 서드파티 돌파할 찬스예요.",
-    hints: Object.freeze(["위치: 공장 북쪽 앞집", "상태: 최대 2명 · 교전 직후", "액션: 서드파티 · 돌파"]),
-    modelCallout: "공장 북쪽 앞집 최대 2명, 교전 직후라 지금 바로 서드파티 돌파하자",
+    situation: "네오엑스 공장 북쪽 두 팀 교전 직후예요. 킬로그 역산상 앞집에 최대 2명 생존이고 수류탄과 화염병을 챙겨 서드파티 돌파할 찬스예요.",
+    hints: Object.freeze(["위치: 공장 북쪽 앞집", "인원/기절: 최대 2명 · 교전 직후", "무기/투척: 수류탄 · 화염병", "다음 액션: 서드파티 동시 돌파"]),
+    modelCallout: "공장 북쪽 앞집 최대 2명 생존, 교전 직후라 수류탄 화염병 먼저 넣고 지금 바로 서드파티 돌파하자",
     targetCalloutIds: Object.freeze(["cd-r03", "cd-r11", "cd-c14"]),
     focus: "tactical_order",
   }),
 ]);
 
+// 60초 전술 상황 판단 모드 (Phase 3~5 실전 스쿼드 시나리오 6종)
+const TACTICAL_60S_CONFIG = Object.freeze({
+  limitMs: 60000,
+  reasoningMaxChars: 240,
+  historyMax: 12,
+});
+
+const TACTICAL_60S_SCENARIOS = Object.freeze([
+  Object.freeze({
+    id: "t60-01",
+    mapKey: "erangel",
+    mapLabel: "에란겔",
+    phaseLabel: "Phase 3 서클 로테이션",
+    title: "북동쪽 점서클 · 다리 정면 vs 북쪽 외곽 우회",
+    situation: "3페이즈 서클이 북동쪽으로 크게 튀었어요. 우리 스쿼드 4명 전원 생존, 차량 2대와 연막 6개를 보유 중이며 남쪽 다리 끝에서는 이미 총소리가 나고 있어요.",
+    options: Object.freeze([
+      "다리 끝 교전에 차량 2대로 바로 들이받아 뚫고 들어간다",
+      "차량 2대를 유지한 채 북쪽 외곽 능선으로 선회해 서클 턱 자리를 먼저 먹는다",
+      "차를 버리고 강변에서 도보로 자기장 끝각을 따라 천천히 걸어간다",
+    ]),
+    correctIndex: 1,
+    principle: "교전이 열린 병목 다리는 차량 손실 위험이 큽니다. 차량 2대를 살려 북쪽 외곽 서클 턱을 선점하는 로테이션이 후반 치킨 확률을 지킵니다.",
+    modelCallout: "3페이즈 북동 서클 튐, 남쪽 다리 2팀 교전 중이라 차 2대 살려서 북쪽 외곽 능선 턱으로 10초 안에 로테이션하자",
+    reasoningKeywords: Object.freeze(["북쪽", "외곽", "능선", "차", "차량", "로테", "우회", "다리", "선점", "연막", "보존"]),
+    focus: "circle",
+  }),
+  Object.freeze({
+    id: "t60-02",
+    mapKey: "miramar",
+    mapLabel: "미라마",
+    phaseLabel: "Phase 4 거점 수성 vs 푸시",
+    title: "고지대 창고 점유 중 · 아래 바위 적 1명 기절",
+    situation: "4페이즈 서클이 우리 고지대 창고에 걸렸어요. 아래 저지대 바위 팀 3명 중 1명을 DMR로 기절시켰고 상대가 연막을 2개 던지며 소생하려 해요.",
+    options: Object.freeze([
+      "전원 차 타고 내려가서 기절한 적을 확킬 내고 창고를 비운다",
+      "2명만 내려가서 확킬을 찍고 다시 고지대로 올라온다",
+      "고지대를 지킨 채 포탑 각으로 상대 연막·힐템만 소모시키고 자기장으로 압박한다",
+    ]),
+    correctIndex: 2,
+    principle: "서클이 걸린 고지대 거점을 스스로 버리고 내려가면 제3팀에 자리를 뺏깁니다. 수성 우위에서는 연막과 힐을 빼먹으며 자기장 이동을 강제하세요.",
+    modelCallout: "4페이즈 고지대 우리 서클, 아래 바위 3명 중 1명 기절 DMR 견제 중이니 내려가지 말고 홀드하면서 연막만 빼먹자",
+    reasoningKeywords: Object.freeze(["고지대", "유지", "홀드", "내려가", "포탑", "연막", "자기장", "수성", "서클", "dmr"]),
+    focus: "position",
+  }),
+  Object.freeze({
+    id: "t60-03",
+    mapKey: "taego",
+    mapLabel: "태이고",
+    phaseLabel: "Phase 4 3v4 기절 트레이드",
+    title: "개활지 1명 기절 · 적도 1명 기절 동시 발생",
+    situation: "방위 170 능선 교전에서 우리 엔트리 1명이 기절했고 적도 바위 뒤에서 1명 기절했어요. 연막 3개와 수류탄 2개가 남아 있어요.",
+    options: Object.freeze([
+      "연막 없이 바로 달려가 우리 팀원부터 일으켜 세운다",
+      "방위 170 사선에 연막 2개를 먼저 깔아 소생 안전을 확보하고 1명은 수류탄·견제로 적 소생을 방해한다",
+      "기절한 팀원은 포기하고 남은 3명이 반대쪽 외곽으로 전부 이탈한다",
+    ]),
+    correctIndex: 1,
+    principle: "동시 기절 트레이드에서는 사선 차단 연막과 적 소생 견제를 동시에 돌려야 인원 균형이 무너지지 않습니다.",
+    modelCallout: "방위 170 바위 적 1명 기절, 우리 1명 기절이라 170 방향 연막 2개 깔고 소생 들어갈게 1명은 수류탄으로 적 소생 견제해줘",
+    reasoningKeywords: Object.freeze(["연막", "소생", "견제", "수류탄", "사선", "차단", "170", "기절", "커버", "포탑"]),
+    focus: "fight",
+  }),
+  Object.freeze({
+    id: "t60-04",
+    mapKey: "rondo",
+    mapLabel: "론도",
+    phaseLabel: "Phase 5 지형 스플릿 대응",
+    title: "2-2 스플릿 중 서쪽 2명에게 적 4인 차량 러시",
+    situation: "5페이즈 건물과 능선으로 2-2 스플릿 중이에요. 서쪽 능선 2명 쪽으로 적 풀스쿼드 차량 2대가 들이받는 소리가 들려요.",
+    options: Object.freeze([
+      "서쪽 2명이 끝까지 맞딜하고 동쪽 2명은 자리에서 파밍과 관전만 한다",
+      "서쪽 2명은 즉시 연막·화염병으로 진입을 지연하고 동쪽 2명은 각을 열어 차량 하차 인원을 즉시 포탑 지원·합류한다",
+      "서쪽 2명이 차를 타고 서클 밖으로 도망친다",
+    ]),
+    correctIndex: 1,
+    principle: "스플릿 대형의 핵심은 4:2 각개격파 차단입니다. 받는 쪽은 투척으로 시간을 벌고, 반대쪽 2명은 즉시 사선 지원과 합류로 4:4 구도를 되찾아야 합니다.",
+    modelCallout: "서쪽 능선 적 4명 차량 2대 러시, 연막 화염병으로 시간 끌게 동쪽 2명은 하차 각 포탑 열어주고 바로 합류해줘",
+    reasoningKeywords: Object.freeze(["연막", "화염병", "지연", "합류", "포탑", "지원", "하차", "스플릿", "각개격파", "시간"]),
+    focus: "ops",
+  }),
+  Object.freeze({
+    id: "t60-05",
+    mapKey: "taego",
+    mapLabel: "태이고",
+    phaseLabel: "Phase 5 연막 브리지 횡단",
+    title: "논두렁 50m 평지 횡단 · 성곽 적 2명 견제",
+    situation: "5페이즈 자기장이 논두렁 건너편 턱으로 좁혀졌어요. 우측 성곽 위에 적 2명 DMR이 시선을 잡고 있고 우리 스쿼드는 연막 5개를 보유 중이에요.",
+    options: Object.freeze([
+      "연막 1개만 발밑에 던지고 각자 달리기 속도로 따로 뛰어간다",
+      "성곽 사선과 이동 경로 사이에 연막 3개로 브리지를 잇고 3초 완전 전개 신호에 맞춰 포탑 1명 견제와 함께 동시 횡단한다",
+      "자기장 블루존 데미지를 버티며 논두렁 끝에 엎드려 기다린다",
+    ]),
+    correctIndex: 1,
+    principle: "연막은 1개로는 50m 시야를 못 가립니다. 적 사선 방향으로 3개를 이어 브리지를 만들고, 꽉 찬 뒤 동시 횡단해야 손실 없이 붙습니다.",
+    modelCallout: "성곽 위 적 2명 DMR 견제 중, 사선 쪽 연막 브리지 3개 깔고 꽉 차면 포탑 견제 맞춰 전원 동시 횡단하자",
+    reasoningKeywords: Object.freeze(["연막", "브리지", "3개", "전개", "동시", "횡단", "성곽", "포탑", "사선", "견제"]),
+    focus: "tactical_order",
+  }),
+  Object.freeze({
+    id: "t60-06",
+    mapKey: "miramar",
+    mapLabel: "미라마",
+    phaseLabel: "Phase 5 막판 2:2 노힐 판단",
+    title: "2:2 최종 교전 · 적 1명 기절 · 내 체력 45%",
+    situation: "생존 4명(2:2) 상황, 우리 포탑이 방위 260 바위 뒤 적 1명을 기절시켰어요. 남은 적 1명이 소생하러 붙었고 내 체력은 45%, 수류탄 2개를 들고 있어요.",
+    options: Object.freeze([
+      "안전하게 바위 뒤에서 구급상자와 드링크까지 풀힐을 마친 뒤 움직인다",
+      "회복을 미루고 포탑 엄호 아래 폭 거리까지 노힐로 전진해 쿠킹 수류탄으로 소생 각을 끝낸다",
+      "그 자리에서 스코프를 들고 확킬만 노리며 15초 이상 대기한다",
+    ]),
+    correctIndex: 1,
+    principle: "풀힐하는 6~10초는 상대가 소생을 끝내고 2:2를 복구하는 시간입니다. 기절 직후에는 노힐 전진과 쿠킹 수류탄으로 2:1 타이밍을 잠가야 합니다.",
+    modelCallout: "방위 260 바위 1명 기절에 1명 소생 붙음, 내 피 45지만 노힐로 붙어서 쿠킹 수류탄 2개 넣을게 포탑만 잡아줘",
+    reasoningKeywords: Object.freeze(["노힐", "수류탄", "쿠킹", "소생", "전진", "포탑", "260", "기절", "바위", "푸시"]),
+    focus: "fight",
+  }),
+]);
+
 const COACHING_SOURCE_MEDIUM = Object.freeze({
-  voice_drill: "phase6_voice",
-  voice: "phase6_voice",
+  voice_drill: "phase7_briefing_5_15",
+  voice: "phase7_briefing_5_15",
+  tactical60: "phase7_tactical60",
+  stats_diagnosis: "phase7_stats_diag",
   review: "phase6_review",
   rewind: "phase6_review",
   briefing: "phase6_briefing",
 });
 
 const COACHING_FOCUS_ALLOW = Object.freeze([
-  "callout_speed", "callout_terms", "tactical_order", "concise_comms",
+  "callout_pace", "callout_speed", "callout_terms", "tactical_order", "clarity_comms", "concise_comms",
   "position", "fight", "ops", "intel", "circle", "order_check", "general",
+  "early_drop_loss", "mid_rotation_delay", "finish_damage_low", "squad_comms_sync",
 ]);
 
 const WEAK_TO_FOCUS = Object.freeze({
-  speed: "callout_speed",
-  callout: "callout_terms",
+  pace: "callout_pace",
+  speed: "callout_pace",
+  elements: "tactical_order",
   tactical: "tactical_order",
-  concise: "concise_comms",
+  callout: "callout_terms",
+  clarity: "clarity_comms",
+  concise: "clarity_comms",
   balanced: "order_check",
   position: "position",
   fight: "fight",
   ops: "ops",
   intel: "intel",
   circle: "circle",
+  early_drop_loss: "early_drop_loss",
+  mid_rotation_delay: "mid_rotation_delay",
+  finish_damage_low: "finish_damage_low",
+  squad_comms_sync: "squad_comms_sync",
 });
 
 function buildCoachingDeepLink(opts) {
   const o = opts && typeof opts === "object" ? opts : {};
   const srcKey = String(o.source || "").trim().toLowerCase();
-  const medium = COACHING_SOURCE_MEDIUM[srcKey] || "phase6_app";
+  const medium = COACHING_SOURCE_MEDIUM[srcKey] || "phase7_app";
   const rawWeak = String(o.weakAxis || "").trim().toLowerCase();
   const safeWeak = Object.prototype.hasOwnProperty.call(WEAK_TO_FOCUS, rawWeak) ? rawWeak : "";
   const rawFocus = String(o.focus || "").trim().toLowerCase();
@@ -5223,15 +5651,38 @@ function coachingBridgeCopy(opts) {
       url: buildCoachingDeepLink({ source: "review", focus: cause || "general", score: o.score, weakAxis: cause }),
     };
   }
-  const weak = String(o.weakAxis || "tactical").trim().toLowerCase();
+  if (srcKey === "tactical60") {
+    const focus = String(o.focus || "tactical_order").trim().toLowerCase();
+    return {
+      eyebrow: "60초 전술 판단에서 1:1 코칭으로",
+      title: "실전 서클 · 교전 판단 기준을 내 리플레이로 점검해 볼까요",
+      desc: "스쿼드 로테이션, 수성 vs 푸시, 투척 타이밍을 실제 판 기준으로 같이 정리해 볼 수 있어요.",
+      cta: "1:1 코칭 신청 보기",
+      url: buildCoachingDeepLink({ source: "tactical60", focus: focus, score: o.score, weakAxis: o.weakAxis }),
+    };
+  }
+  if (srcKey === "stats_diagnosis") {
+    const focus = String(o.focus || "general").trim().toLowerCase();
+    return {
+      eyebrow: "전적 진단에서 1:1 코칭으로",
+      title: "최근 10판 약점 패턴을 리플레이 1:1 피드백으로 확인해 보세요",
+      desc: "수치로 드러난 생존 · 딜량 · 합류 구간을 실제 리플레이와 함께 짚어볼 수 있어요.",
+      cta: "1:1 코칭 신청 보기",
+      url: buildCoachingDeepLink({ source: "stats_diagnosis", focus: focus, score: o.score, weakAxis: focus }),
+    };
+  }
+  const weak = String(o.weakAxis || "elements").trim().toLowerCase();
   const byWeak = {
-    speed: { title: "3.0초 호흡 맞추기가 어렵다면 1:1 실전 오더 점검", desc: "교전 직전 핵심 3단어부터 꺼내는 리듬을 1:1 코칭에서 같이 다듬어 볼 수 있어요." },
+    pace: { title: "5~15초 브리핑 호흡을 안정화하려면 1:1 실전 오더 점검", desc: "너무 짧거나 길어지는 교전 브리핑 리듬을 실제 스쿼드 상황 기준으로 다듬어 볼 수 있어요." },
+    speed: { title: "5~15초 브리핑 호흡을 안정화하려면 1:1 실전 오더 점검", desc: "너무 짧거나 길어지는 교전 브리핑 리듬을 실제 스쿼드 상황 기준으로 다듬어 볼 수 있어요." },
     callout: { title: "콜아웃 용어를 실전에 붙이고 싶다면 1:1 오더 점검", desc: "맵별 지형 이름과 팀원 귀에 바로 꽂히는 콜 습관을 1:1 코칭으로 점검해 보세요." },
-    tactical: { title: "방향 · 인원 · 액션 순서를 고정하려면 1:1 오더 점검", desc: "급한 교전에서 빠지는 정보 축을 실제 리플레이와 보이스 기준으로 짚어드려요." },
-    concise: { title: "교전 오디오를 짧게 정리하고 싶다면 1:1 오더 점검", desc: "군더더기 줄이고 포탑 · 진입 호흡을 맞추는 실전 보이스 피드백을 받아볼 수 있어요." },
+    elements: { title: "위치 · 인원/기절 · 무기/투척 · 액션 4요소를 고정하려면", desc: "급한 교전에서 빠지는 정보 축을 실제 리플레이와 보이스 기준으로 짚어드려요." },
+    tactical: { title: "위치 · 인원/기절 · 무기/투척 · 액션 4요소를 고정하려면", desc: "급한 교전에서 빠지는 정보 축을 실제 리플레이와 보이스 기준으로 짚어드려요." },
+    clarity: { title: "교전 오디오를 또렷하게 정리하고 싶다면 1:1 오더 점검", desc: "군더더기 줄이고 포탑 · 진입 호흡을 맞추는 실전 보이스 피드백을 받아볼 수 있어요." },
+    concise: { title: "교전 오디오를 또렷하게 정리하고 싶다면 1:1 오더 점검", desc: "군더더기 줄이고 포탑 · 진입 호흡을 맞추는 실전 보이스 피드백을 받아볼 수 있어요." },
     balanced: { title: "브리핑 기본기가 탄탄해요 · 다음 단계가 궁금하다면", desc: "오더 전달력에 서클 운영 · 교전 판단까지 1:1 실전 코칭으로 이어서 점검해 보세요." },
   };
-  const chosen = byWeak[weak] || byWeak.tactical;
+  const chosen = byWeak[weak] || byWeak.elements;
   return {
     eyebrow: "1:1 실전 코칭 연결",
     title: chosen.title,
@@ -5293,17 +5744,21 @@ const VOICE_LOCATION_WORDS = Object.freeze([
   "골목", "복도", "계단", "사이트", "미드", "논두렁", "성곽", "공장", "터미널",
   "빨간집", "파란집", "노란집", "앞집", "뒷집", "고지대", "저지대", "개활지", "언덕",
   "포친키", "학교", "로족", "페카도", "호산", "자데나", "하시엔다", "야스나", "밀파", "밀베", "조지", "노보",
+  "점서클", "꺾각", "정문", "서클",
 ]);
-const VOICE_STATE_WORDS = Object.freeze([
-  "1명", "2명", "3명", "4명", "한명", "두명", "세명", "네명", "둘", "셋", "넷", "전멸", "잔여", "최대",
-  "반피", "딸피", "개피", "풀피", "기절", "확킬", "즉사", "소생", "살리", "대기", "은신", "도주", "교전",
-  "저격", "sr", "dmr", "미니", "카구팔", "샷건", "베릴", "aed", "차량", "1대", "2대", "스쿼드",
+const VOICE_COUNT_STATUS_WORDS = Object.freeze([
+  "1명", "2명", "3명", "4명", "한명", "두명", "세명", "네명", "둘", "셋", "넷", "전멸", "잔여", "최대", "생존",
+  "반피", "딸피", "개피", "풀피", "기절", "확킬", "즉사", "소생", "살리", "대기", "은신", "도주", "교전", "스쿼드", "풀스쿼드",
+]);
+const VOICE_WEAPON_UTIL_WORDS = Object.freeze([
+  "저격", "sr", "dmr", "ar", "smg", "미니", "카구팔", "m24", "awm", "샷건", "베릴", "엠포", "m4", "aug", "어그", "단발", "연사",
+  "연막", "연막탄", "섬광", "섬광탄", "수류탄", "화염병", "쿠킹", "투척", "투척물", "aed", "셀프aed", "박격포", "판처", "블루존수류탄",
 ]);
 const VOICE_ACTION_WORDS = Object.freeze([
-  "연막", "섬광", "수류탄", "화염병", "쿠킹", "포탑", "봐줘", "잡아", "잠가", "잠근", "견제", "커버", "엄호",
+  "포탑", "봐줘", "잡아", "잠가", "잠근", "견제", "커버", "엄호", "홀드",
   "붙을", "붙자", "돌아", "돌게", "돌파", "진입", "밀어", "밀자", "들어가", "빼꼼", "손절", "끊고",
-  "스플릿", "노힐", "서드파티", "건너", "이동", "출발", "설치", "해체", "리테이크", "세이브", "페이크",
-  "엔트리", "막아", "치자", "던질", "깔고", "깔게", "쏠게", "쏴줘", "벌리", "뛰어", "가자", "내려", "올라",
+  "스플릿", "노힐", "서드파티", "건너", "이동", "출발", "로테", "로테이션", "설치", "해체", "리테이크", "세이브", "페이크",
+  "엔트리", "막아", "치자", "던질", "깔고", "깔게", "쏠게", "쏴줘", "벌리", "뛰어", "가자", "내려", "올라", "푸시", "살려", "소생",
 ]);
 const VOICE_FILLER_WORDS = Object.freeze([
   "저기저기", "거기거기", "어떡해", "살려줘", "제발", "아무튼", "진짜왜", "모르겠",
@@ -5316,12 +5771,28 @@ function hasAnyKeyword(compact, list) {
   return false;
 }
 
+function classifyBriefingPace(elapsedMs) {
+  if (elapsedMs < VOICE_DRILL_CONFIG.tooShortMs) {
+    return { status: "too_short", label: "너무 짧음 (<3초)", score: 6, optimal: false };
+  }
+  if (elapsedMs < VOICE_DRILL_CONFIG.optimalMinMs) {
+    return { status: "slightly_fast", label: "조금 빠름 (3~5초)", score: 15, optimal: false };
+  }
+  if (elapsedMs <= VOICE_DRILL_CONFIG.optimalMaxMs) {
+    return { status: "optimal", label: "적정 호흡 (5~15초)", score: 20, optimal: true };
+  }
+  if (elapsedMs <= VOICE_DRILL_CONFIG.tooLongMs) {
+    return { status: "slightly_slow", label: "조금 김 (15~20초)", score: 13, optimal: false };
+  }
+  return { status: "too_long", label: "너무 김 (>20초)", score: 4, optimal: false };
+}
+
 function gradeVoiceBriefing(opts) {
   const o = opts && typeof opts === "object" ? opts : {};
   const transcript = cleanVoiceTranscript(o.transcript);
   const rawMs = Number(o.elapsedMs);
   const elapsedMs = Number.isFinite(rawMs) ? Math.max(0, Math.min(VOICE_DRILL_CONFIG.maxMs, Math.round(rawMs))) : 0;
-  const within3s = elapsedMs <= VOICE_DRILL_CONFIG.targetMs;
+  const paceMeta = classifyBriefingPace(elapsedMs);
   const dict = Array.isArray(o.dictionary) && o.dictionary.length ? o.dictionary : CALLOUT_DICTIONARY;
   const scenario = o.scenario && typeof o.scenario === "object" ? o.scenario : null;
   const modelCallout = scenario && typeof scenario.modelCallout === "string" && scenario.modelCallout
@@ -5335,67 +5806,74 @@ function gradeVoiceBriefing(opts) {
     return {
       score: 0,
       grade: "D",
-      within3s: within3s,
       elapsedMs: elapsedMs,
+      paceStatus: paceMeta.status,
+      paceLabel: paceMeta.label,
+      withinOptimalPace: false,
       charCount: 0,
-      axisScores: { speed: 0, callout: 0, tactical: 0, concise: 0 },
+      axisScores: { pace: 0, elements: 0, callout: 0, clarity: 0 },
       matchedCallouts: [],
-      coveredAxes: { location: false, countState: false, action: false },
-      weakAxis: "tactical",
-      feedback: "먼저 말하거나 짧게 입력해 보세요. 위치 · 인원 · 행동 순서면 충분해요.",
+      coveredAxes: { location: false, countStatus: false, weaponUtil: false, nextAction: false },
+      weakAxis: "elements",
+      feedback: "먼저 말하거나 입력해 보세요. 5~15초 동안 위치 · 인원/기절 · 무기/투척 · 다음 액션 순서로 채우면 됩니다.",
       modelCallout: modelCallout,
-      coachingUrl: buildCoachingDeepLink({ source: "voice_drill", weakAxis: "tactical", score: 0 }),
+      coachingUrl: buildCoachingDeepLink({ source: "voice_drill", weakAxis: "elements", score: 0 }),
     };
   }
 
-  // 1) 3초 속도 준수 (0~25점)
-  const speedScore = within3s
-    ? 25
-    : Math.max(0, Math.round(25 - ((elapsedMs - VOICE_DRILL_CONFIG.targetMs) / VOICE_DRILL_CONFIG.decaySpanMs) * 25));
+  // 1) 실전 호흡 5~15초 (0~20점 · <3초 너무 짧음, >20초 너무 김)
+  const paceScore = paceMeta.score;
 
-  // 2) 72종 콜아웃 사전 매칭 (0~25점)
+  // 2) 72종 콜아웃 사전 매칭 (0~20점)
   const matchedCallouts = matchCalloutsInTranscript(transcript, dict);
-  let calloutScore = matchedCallouts.length >= 3 ? 25 : matchedCallouts.length === 2 ? 21 : matchedCallouts.length === 1 ? 14 : 0;
-  if (scenario && Array.isArray(scenario.targetCalloutIds) && matchedCallouts.length > 0 && calloutScore < 25) {
+  let calloutScore = matchedCallouts.length >= 3 ? 20 : matchedCallouts.length === 2 ? 16 : matchedCallouts.length === 1 ? 10 : 0;
+  if (scenario && Array.isArray(scenario.targetCalloutIds) && matchedCallouts.length > 0 && calloutScore < 20) {
     const targetHit = matchedCallouts.some(function (m) { return scenario.targetCalloutIds.indexOf(m.id) >= 0; });
-    if (targetHit) calloutScore = Math.min(25, calloutScore + 2);
+    if (targetHit) calloutScore = Math.min(20, calloutScore + 2);
   }
 
-  // 3) 전술 필수 요소(방향/위치 · 인원/상태 · 액션/콜) 커버리지 (0~35점)
+  // 3) 실전 스쿼드 브리핑 4요소 커버리지 (0~48점, 각 12점)
+  //    ① 위치 ② 인원/기절 ③ 무기/투척 ④ 다음 액션
   const hasBearingNum = /\b(?:0\d{2}|[12]\d{2}|3[0-5]\d|360)\b/.test(transcript);
   const hasPositionTag = matchedCallouts.some(function (m) {
     const found = dict.find(function (d) { return d.id === m.id; });
     return Boolean(found && Array.isArray(found.tags) && found.tags.indexOf("position") >= 0);
   });
   const locationOk = hasBearingNum || hasPositionTag || hasAnyKeyword(compact, VOICE_LOCATION_WORDS);
-  const countStateOk = hasAnyKeyword(compact, VOICE_STATE_WORDS) || /\d+\s*(명|대|층)/.test(transcript);
-  const actionOk = hasAnyKeyword(compact, VOICE_ACTION_WORDS);
-  const tacticalScore = (locationOk ? 12 : 0) + (countStateOk ? 12 : 0) + (actionOk ? 11 : 0);
-  const coveredAxes = { location: locationOk, countState: countStateOk, action: actionOk };
+  const countStatusOk = hasAnyKeyword(compact, VOICE_COUNT_STATUS_WORDS) || /\d+\s*(명|대)/.test(transcript);
+  const weaponUtilOk = hasAnyKeyword(compact, VOICE_WEAPON_UTIL_WORDS);
+  const nextActionOk = hasAnyKeyword(compact, VOICE_ACTION_WORDS);
+  const elementsScore = (locationOk ? 12 : 0) + (countStatusOk ? 12 : 0) + (weaponUtilOk ? 12 : 0) + (nextActionOk ? 12 : 0);
+  const coveredAxes = {
+    location: locationOk,
+    countStatus: countStatusOk,
+    weaponUtil: weaponUtilOk,
+    nextAction: nextActionOk,
+  };
 
-  // 4) 간결성(군더더기 장문 감점, 0~15점)
-  let conciseScore = 15;
+  // 4) 전달 명확성 (군더더기 및 과도한 단문/장문 감점, 0~12점)
+  let clarityScore = 12;
   if (charCount < VOICE_DRILL_CONFIG.conciseMinChars) {
-    conciseScore = 3;
+    clarityScore = 3;
   } else if (charCount > VOICE_DRILL_CONFIG.conciseMaxChars) {
     const over = charCount - VOICE_DRILL_CONFIG.conciseMaxChars;
-    conciseScore = Math.max(0, 15 - Math.ceil(over / 3));
+    clarityScore = Math.max(0, 12 - Math.ceil(over / 5));
   }
   let fillerHits = 0;
   for (let i = 0; i < VOICE_FILLER_WORDS.length; i++) {
     if (compact.indexOf(VOICE_FILLER_WORDS[i]) >= 0) fillerHits += 1;
   }
-  if (fillerHits > 0) conciseScore = Math.max(0, conciseScore - fillerHits * 4);
+  if (fillerHits > 0) clarityScore = Math.max(0, clarityScore - fillerHits * 4);
 
-  const score = Math.max(0, Math.min(100, speedScore + calloutScore + tacticalScore + conciseScore));
+  const score = Math.max(0, Math.min(100, paceScore + elementsScore + calloutScore + clarityScore));
   const grade = score >= 90 ? "S" : score >= 75 ? "A" : score >= 60 ? "B" : score >= 40 ? "C" : "D";
 
-  // 약점 축 판별 (우선순위: tactical → speed → callout → concise)
+  // 약점 축 판별 (우선순위: elements → pace → callout → clarity)
   const ratios = [
-    { key: "tactical", r: tacticalScore / 35 },
-    { key: "speed", r: speedScore / 25 },
-    { key: "callout", r: calloutScore / 25 },
-    { key: "concise", r: conciseScore / 15 },
+    { key: "elements", r: elementsScore / 48 },
+    { key: "pace", r: paceScore / 20 },
+    { key: "callout", r: calloutScore / 20 },
+    { key: "clarity", r: clarityScore / 12 },
   ];
   let weakAxis = "balanced";
   if (score < 95) {
@@ -5407,35 +5885,44 @@ function gradeVoiceBriefing(opts) {
   }
 
   let feedback;
-  if (score >= 90 && within3s && locationOk && countStateOk && actionOk) {
-    feedback = "3.0초 안에 위치 · 상태 · 행동까지 딱 떨어졌어요. 실전 스쿼드에서 바로 쓸 콜이에요.";
-  } else if (weakAxis === "tactical") {
-    if (!locationOk) feedback = "어디인지가 빠졌어요. 방위 숫자나 건물 · 능선 이름부터 먼저 꺼내 보세요.";
-    else if (!countStateOk) feedback = "몇 명인지, 반피 · 기절 상태가 빠졌어요. 위치 바로 뒤에 붙여 보세요.";
-    else feedback = "내가 뭘 할지, 팀원이 어디 볼지 마지막 액션 한 마디를 붙여 보세요.";
-  } else if (weakAxis === "speed") {
-    feedback = "내용은 좋은데 3.0초를 넘겼어요. 군더더기 빼고 핵심 세 덩어리만 먼저 말해 보세요.";
+  if (score >= 90 && paceMeta.optimal && locationOk && countStatusOk && weaponUtilOk && nextActionOk) {
+    feedback = "5~15초 실전 호흡에 위치 · 인원/기절 · 무기/투척 · 다음 액션 4요소가 모두 들어갔어요.";
+  } else if (weakAxis === "elements") {
+    if (!locationOk) feedback = "위치 정보가 빠졌어요. 방위 숫자나 건물 · 능선 이름부터 먼저 말해 보세요.";
+    else if (!countStatusOk) feedback = "인원 수나 기절 · 반피 상태가 빠졌어요. 위치 바로 뒤에 붙여 보세요.";
+    else if (!weaponUtilOk) feedback = "무기(SR/DMR/샷건)나 투척(연막/수류탄/섬광) 정보가 빠졌어요. 교전 판단에 꼭 필요해요.";
+    else feedback = "다음 액션(푸시 · 홀드 · 로테이션 · 소생 · 포탑 요청)을 마지막에 분명히 붙여 보세요.";
+  } else if (weakAxis === "pace") {
+    if (paceMeta.status === "too_short") {
+      feedback = "3초 미만으로 너무 짧아요. 5~15초 호흡으로 위치 · 인원/기절 · 무기/투척 · 다음 액션을 채워 보세요.";
+    } else if (paceMeta.status === "too_long") {
+      feedback = "20초를 넘어 너무 길어요. 핵심 4요소 중심으로 5~15초 안에 정리해 보세요.";
+    } else {
+      feedback = "적정 구간(5~15초)에서 조금 벗어났어요. 4요소 순서대로 차분히 끊어 말해 보세요.";
+    }
   } else if (weakAxis === "callout") {
     feedback = "72종 콜아웃 용어를 섞으면 팀원 반응이 빨라져요. 포탑 · 능선 · 연막 브리지를 써 보세요.";
-  } else if (weakAxis === "concise") {
+  } else if (weakAxis === "clarity") {
     feedback = charCount < VOICE_DRILL_CONFIG.conciseMinChars
-      ? "너무 짧아 정보가 비어요. 위치 · 상태 · 행동을 한 문장으로 묶어 보세요."
-      : "말이 길어지면 교전 소리가 묻혀요. 한숨 빼고 40자 안쪽으로 끊어 보세요.";
+      ? "문장이 너무 짧아 정보가 비어요. 4요소를 한 흐름으로 묶어 전달해 보세요."
+      : "군더더기 표현을 줄이고 핵심 4요소 위주로 깔끔하게 정리해 보세요.";
   } else {
-    feedback = "핵심이 잘 담겼어요. 다음 시나리오로 넘어가 다른 맵 콜도 이어서 연습해 보세요.";
+    feedback = "핵심이 잘 담겼어요. 다음 시나리오로 넘어가 다른 맵 스쿼드 콜도 이어서 연습해 보세요.";
   }
 
   return {
     score: score,
     grade: grade,
-    within3s: within3s,
     elapsedMs: elapsedMs,
+    paceStatus: paceMeta.status,
+    paceLabel: paceMeta.label,
+    withinOptimalPace: paceMeta.optimal,
     charCount: charCount,
     axisScores: {
-      speed: speedScore,
+      pace: paceScore,
+      elements: elementsScore,
       callout: calloutScore,
-      tactical: tacticalScore,
-      concise: conciseScore,
+      clarity: clarityScore,
     },
     matchedCallouts: matchedCallouts,
     coveredAxes: coveredAxes,
@@ -5455,7 +5942,8 @@ function normalizeVoiceStats(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
   const bestScore = Number.isFinite(Number(r.bestScore)) ? Math.max(0, Math.min(100, Math.trunc(Number(r.bestScore)))) : 0;
   const totalRuns = Number.isFinite(Number(r.totalRuns)) ? Math.max(0, Math.min(100000, Math.trunc(Number(r.totalRuns)))) : 0;
-  const within3sRuns = Number.isFinite(Number(r.within3sRuns)) ? Math.max(0, Math.min(totalRuns, Math.trunc(Number(r.within3sRuns)))) : 0;
+  const rawOpt = r.optimalPaceRuns !== undefined ? r.optimalPaceRuns : r.within3sRuns;
+  const optimalPaceRuns = Number.isFinite(Number(rawOpt)) ? Math.max(0, Math.min(totalRuns, Math.trunc(Number(rawOpt)))) : 0;
   const bestByScenario = {};
   if (r.bestByScenario && typeof r.bestByScenario === "object") {
     const known = new Set(VOICE_DRILL_SCENARIOS.map(function (s) { return s.id; }));
@@ -5468,7 +5956,7 @@ function normalizeVoiceStats(raw) {
   return {
     bestScore: bestScore,
     totalRuns: totalRuns,
-    within3sRuns: within3sRuns,
+    optimalPaceRuns: optimalPaceRuns,
     bestByScenario: bestByScenario,
   };
 }
@@ -5484,9 +5972,579 @@ function recordVoiceAttempt(prev, result, scenarioId) {
   return normalizeVoiceStats({
     bestScore: Math.max(cur.bestScore, s),
     totalRuns: cur.totalRuns + 1,
-    within3sRuns: cur.within3sRuns + (res.within3s ? 1 : 0),
+    optimalPaceRuns: cur.optimalPaceRuns + (res.withinOptimalPace ? 1 : 0),
     bestByScenario: nextByScenario,
   });
+}
+
+// 60초 전술 상황 판단 채점기
+function gradeTactical60sDecision(opts) {
+  const o = opts && typeof opts === "object" ? opts : {};
+  const sc = TACTICAL_60S_SCENARIOS.find(function (s) { return s.id === String(o.scenarioId || ""); }) || TACTICAL_60S_SCENARIOS[0];
+  const idx = Number(o.choiceIndex);
+  const rawMs = Number(o.elapsedMs);
+  const elapsedMs = Number.isFinite(rawMs) ? Math.max(0, Math.min(120000, Math.round(rawMs))) : 0;
+  const timedOut = elapsedMs > TACTICAL_60S_CONFIG.limitMs;
+  const isChoiceCorrect = !timedOut && Number.isInteger(idx) && idx === sc.correctIndex;
+  const reasoning = cleanVoiceTranscript(o.reasoning || "").slice(0, TACTICAL_60S_CONFIG.reasoningMaxChars);
+  const compact = compactText(reasoning);
+
+  const matchedKeywords = [];
+  if (compact) {
+    for (let i = 0; i < sc.reasoningKeywords.length; i++) {
+      const kw = sc.reasoningKeywords[i];
+      if (compact.indexOf(compactText(kw)) >= 0) matchedKeywords.push(kw);
+    }
+  }
+  const choiceScore = isChoiceCorrect ? 65 : (!timedOut && Number.isInteger(idx) && idx >= 0 && idx < sc.options.length ? 15 : 0);
+  const reasoningScore = matchedKeywords.length >= 3 ? 25 : matchedKeywords.length === 2 ? 19 : matchedKeywords.length === 1 ? 12 : (compact.length >= 8 ? 6 : 0);
+  const timeScore = timedOut ? 0 : (elapsedMs <= 45000 ? 10 : 7);
+  const score = Math.max(0, Math.min(100, choiceScore + reasoningScore + timeScore));
+  const grade = score >= 90 ? "S" : score >= 75 ? "A" : score >= 60 ? "B" : score >= 40 ? "C" : "D";
+
+  let feedback;
+  if (timedOut) {
+    feedback = "60초 제한 시간을 넘겼어요. 실전 서클 발표 뒤에는 1분 안에 이동 · 수성 방향을 정해야 합니다.";
+  } else if (isChoiceCorrect && matchedKeywords.length >= 2) {
+    feedback = "전술 선택과 팀원 콜아웃 근거가 모두 실전 기준에 맞아요. 그대로 스쿼드 오더에 써 보세요.";
+  } else if (isChoiceCorrect) {
+    feedback = "전술 선택은 맞았어요. 아래 모범 브리핑처럼 투척 · 이동 기준 근거를 한 줄 더 붙여 보세요.";
+  } else {
+    feedback = "다른 선택지가 더 안전해요. " + sc.principle;
+  }
+
+  return {
+    scenarioId: sc.id,
+    score: score,
+    grade: grade,
+    isChoiceCorrect: isChoiceCorrect,
+    correctIndex: sc.correctIndex,
+    correctOption: sc.options[sc.correctIndex],
+    timedOut: timedOut,
+    elapsedMs: elapsedMs,
+    axisScores: {
+      choice: choiceScore,
+      reasoning: reasoningScore,
+      time: timeScore,
+    },
+    matchedKeywords: matchedKeywords,
+    principle: sc.principle,
+    modelCallout: sc.modelCallout,
+    feedback: feedback,
+    coachingUrl: buildCoachingDeepLink({
+      source: "tactical60",
+      focus: sc.focus,
+      score: score,
+      weakAxis: isChoiceCorrect ? "balanced" : sc.focus,
+    }),
+  };
+}
+
+function normalizeTactical60sStats(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const totalRuns = Number.isFinite(Number(r.totalRuns)) ? Math.max(0, Math.min(100000, Math.trunc(Number(r.totalRuns)))) : 0;
+  const correctRuns = Number.isFinite(Number(r.correctRuns)) ? Math.max(0, Math.min(totalRuns, Math.trunc(Number(r.correctRuns)))) : 0;
+  const bestScore = Number.isFinite(Number(r.bestScore)) ? Math.max(0, Math.min(100, Math.trunc(Number(r.bestScore)))) : 0;
+  return { totalRuns: totalRuns, correctRuns: correctRuns, bestScore: bestScore };
+}
+
+function recordTactical60sAttempt(prev, result) {
+  const cur = normalizeTactical60sStats(prev);
+  const res = result && typeof result === "object" ? result : {};
+  const s = Number.isFinite(Number(res.score)) ? Math.max(0, Math.min(100, Math.trunc(Number(res.score)))) : 0;
+  return normalizeTactical60sStats({
+    totalRuns: cur.totalRuns + 1,
+    correctRuns: cur.correctRuns + (res.isChoiceCorrect ? 1 : 0),
+    bestScore: Math.max(cur.bestScore, s),
+  });
+}
+
+// ── 11) Item #61 Phase 7: PUBG 최근 10판 자동 약점 진단 & 오늘의 3분 맞춤 루틴 ──
+const STATS_WEAKNESS_PATTERNS = Object.freeze({
+  early_drop_loss: Object.freeze({
+    code: "early_drop_loss",
+    label: "초반 교전 손실",
+    badge: "초반 생존 보강",
+    summary: "최근 10판 중 5분 이내 조기 탈락 비율이 높아요. 낙하 직후 위치 · 무기 콜과 무리한 맞딜 차단이 우선입니다.",
+    routineTitle: "초반 생존 · 빠른 위치 콜 3분 루틴",
+    steps: Object.freeze([
+      Object.freeze({ order: 1, title: "5~15초 스쿼드 브리핑 2회", durationLabel: "1분", detail: "건물 층수 · 무기 · 진입 여부 4요소 콜 연습", jumpTarget: "voice", jumpLabel: "5~15초 브리핑 이동" }),
+      Object.freeze({ order: 2, title: "60초 전술 상황 판단 1회", durationLabel: "1분", detail: "초중반 교전 회피와 스플릿 합류 판단 점검", jumpTarget: "tactical60", jumpLabel: "60초 상황 판단 이동" }),
+      Object.freeze({ order: 3, title: "시가전 핵심 콜아웃 5개 체크", durationLabel: "1분", detail: "포친키 · 학교 · 2층 꺾각 용어 빠르게 복습", jumpTarget: "callout", jumpLabel: "콜아웃 사전 이동" }),
+    ]),
+  }),
+  mid_rotation_delay: Object.freeze({
+    code: "mid_rotation_delay",
+    label: "중반 자기장·운영 지체",
+    badge: "서클 로테이션 보강",
+    summary: "초반 생존은 안정적이지만 TOP10 진입률이 낮아요. 3~4페이즈 이동 타이밍과 연막 브리지 판단을 당겨야 합니다.",
+    routineTitle: "서클 로테이션 · 운영 판단 3분 루틴",
+    steps: Object.freeze([
+      Object.freeze({ order: 1, title: "60초 전술 상황 판단 1회", durationLabel: "1분", detail: "Phase 3~5 서클 로테이션과 수성/푸시 선택", jumpTarget: "tactical60", jumpLabel: "60초 상황 판단 이동" }),
+      Object.freeze({ order: 2, title: "5~15초 스쿼드 브리핑 1회", durationLabel: "1분", detail: "연막 개수와 동시 횡단 오더를 10초 안에 전달", jumpTarget: "voice", jumpLabel: "5~15초 브리핑 이동" }),
+      Object.freeze({ order: 3, title: "운영 · 연막 콜아웃 사전 복습", durationLabel: "1분", detail: "점서클 · 자기장 끝각 · 연막 브리지 체크", jumpTarget: "callout", jumpLabel: "콜아웃 사전 이동" }),
+    ]),
+  }),
+  finish_damage_low: Object.freeze({
+    code: "finish_damage_low",
+    label: "교전 마무리 딜 부족",
+    badge: "마무리·투척 보강",
+    summary: "생존 시간에 비해 평균 딜량과 킬 전환이 낮아요. 기절 직후 노힐 푸시와 수류탄 쿠킹 마무리가 필요합니다.",
+    routineTitle: "기절 마무리 · 투척 연계 3분 루틴",
+    steps: Object.freeze([
+      Object.freeze({ order: 1, title: "5~15초 스쿼드 브리핑 2회", durationLabel: "1분", detail: "반피/기절 상태 + 수류탄/연막 투척 액션 콜", jumpTarget: "voice", jumpLabel: "5~15초 브리핑 이동" }),
+      Object.freeze({ order: 2, title: "60초 전술 상황 판단 1회", durationLabel: "1분", detail: "2:2 막판 노힐 수류탄과 3v4 기절 트레이드", jumpTarget: "tactical60", jumpLabel: "60초 상황 판단 이동" }),
+      Object.freeze({ order: 3, title: "교전 마무리 용어 사전 확인", durationLabel: "1분", detail: "노힐 푸시 · 쿠킹 · 반피/딸피 용어 점검", jumpTarget: "callout", jumpLabel: "콜아웃 사전 이동" }),
+    ]),
+  }),
+  squad_comms_sync: Object.freeze({
+    code: "squad_comms_sync",
+    label: "스쿼드 브리핑·합류 지연",
+    badge: "스쿼드 호흡 보강",
+    summary: "기본 교전력과 생존은 균형적이지만 막판 합류와 역할 분담을 다듬으면 치킨 전환율이 크게 올라갑니다.",
+    routineTitle: "스쿼드 합류 · 오더 완성 3분 루틴",
+    steps: Object.freeze([
+      Object.freeze({ order: 1, title: "5~15초 스쿼드 브리핑 1회", durationLabel: "1분", detail: "위치 · 인원/기절 · 무기/투척 · 액션 4요소 완성", jumpTarget: "voice", jumpLabel: "5~15초 브리핑 이동" }),
+      Object.freeze({ order: 2, title: "60초 전술 상황 판단 1회", durationLabel: "1분", detail: "2-2 스플릿 합류와 서드파티 타이밍 연습", jumpTarget: "tactical60", jumpLabel: "60초 상황 판단 이동" }),
+      Object.freeze({ order: 3, title: "스쿼드 공유 단어장 점검", durationLabel: "1분", detail: "팀원과 맞출 핵심 콜아웃 팩 저장 및 공유", jumpTarget: "callout", jumpLabel: "콜아웃 사전 이동" }),
+    ]),
+  }),
+});
+
+function buildDemoStatsMatches(platform, seedText) {
+  const s = String(platform || "kakao") + ":" + String(seedText || "demo");
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  const profileIdx = h % 4;
+  // 4가지 대표 실전 패턴의 데모 최근 10판 샘플(실제 PUBG API 미연동/오프라인 폴백 전용)
+  const presets = [
+    // 0: 초반 교전 손실형
+    [
+      { kills: 0, damageDealt: 112, timeSurvived: 195, winPlace: 68 },
+      { kills: 1, damageDealt: 184, timeSurvived: 245, winPlace: 58 },
+      { kills: 2, damageDealt: 290, timeSurvived: 810, winPlace: 14 },
+      { kills: 0, damageDealt: 78, timeSurvived: 160, winPlace: 79 },
+      { kills: 1, damageDealt: 215, timeSurvived: 520, winPlace: 31 },
+      { kills: 0, damageDealt: 95, timeSurvived: 210, winPlace: 64 },
+      { kills: 3, damageDealt: 360, timeSurvived: 1120, winPlace: 7 },
+      { kills: 1, damageDealt: 148, timeSurvived: 270, winPlace: 55 },
+      { kills: 0, damageDealt: 120, timeSurvived: 230, winPlace: 61 },
+      { kills: 2, damageDealt: 268, timeSurvived: 760, winPlace: 18 },
+    ],
+    // 1: 중반 자기장·운영 지체형
+    [
+      { kills: 2, damageDealt: 280, timeSurvived: 840, winPlace: 19 },
+      { kills: 1, damageDealt: 240, timeSurvived: 780, winPlace: 22 },
+      { kills: 3, damageDealt: 345, timeSurvived: 920, winPlace: 12 },
+      { kills: 2, damageDealt: 260, timeSurvived: 750, winPlace: 24 },
+      { kills: 1, damageDealt: 210, timeSurvived: 690, winPlace: 27 },
+      { kills: 2, damageDealt: 310, timeSurvived: 1080, winPlace: 8 },
+      { kills: 1, damageDealt: 235, timeSurvived: 810, winPlace: 17 },
+      { kills: 3, damageDealt: 350, timeSurvived: 880, winPlace: 14 },
+      { kills: 2, damageDealt: 275, timeSurvived: 990, winPlace: 10 },
+      { kills: 1, damageDealt: 225, timeSurvived: 740, winPlace: 25 },
+    ],
+    // 2: 교전 마무리 딜 부족형
+    [
+      { kills: 1, damageDealt: 165, timeSurvived: 980, winPlace: 9 },
+      { kills: 0, damageDealt: 140, timeSurvived: 890, winPlace: 13 },
+      { kills: 1, damageDealt: 195, timeSurvived: 1140, winPlace: 6 },
+      { kills: 2, damageDealt: 210, timeSurvived: 1050, winPlace: 8 },
+      { kills: 1, damageDealt: 155, timeSurvived: 910, winPlace: 12 },
+      { kills: 0, damageDealt: 130, timeSurvived: 760, winPlace: 21 },
+      { kills: 2, damageDealt: 220, timeSurvived: 1200, winPlace: 5 },
+      { kills: 1, damageDealt: 175, timeSurvived: 1020, winPlace: 10 },
+      { kills: 1, damageDealt: 188, timeSurvived: 860, winPlace: 16 },
+      { kills: 1, damageDealt: 162, timeSurvived: 940, winPlace: 11 },
+    ],
+    // 3: 스쿼드 브리핑·합류 지연형
+    [
+      { kills: 3, damageDealt: 340, timeSurvived: 1120, winPlace: 7 },
+      { kills: 2, damageDealt: 285, timeSurvived: 960, winPlace: 12 },
+      { kills: 4, damageDealt: 420, timeSurvived: 1310, winPlace: 4 },
+      { kills: 1, damageDealt: 245, timeSurvived: 820, winPlace: 16 },
+      { kills: 2, damageDealt: 310, timeSurvived: 1040, winPlace: 9 },
+      { kills: 3, damageDealt: 365, timeSurvived: 1240, winPlace: 6 },
+      { kills: 2, damageDealt: 270, timeSurvived: 880, winPlace: 15 },
+      { kills: 1, damageDealt: 230, timeSurvived: 790, winPlace: 19 },
+      { kills: 3, damageDealt: 390, timeSurvived: 1180, winPlace: 8 },
+      { kills: 2, damageDealt: 295, timeSurvived: 1010, winPlace: 11 },
+    ],
+  ];
+  return presets[profileIdx].map(function (m, idx) {
+    return {
+      kills: m.kills,
+      damageDealt: m.damageDealt,
+      timeSurvived: m.timeSurvived,
+      winPlace: m.winPlace,
+      matchIndex: idx + 1,
+    };
+  });
+}
+
+function analyzePubgStatsDiagnosis(rawMatches, opts) {
+  const o = opts && typeof opts === "object" ? opts : {};
+  const list = (Array.isArray(rawMatches) ? rawMatches : [])
+    .filter(function (m) { return m && typeof m === "object"; })
+    .slice(0, 10);
+  if (!list.length) {
+    const demo = buildDemoStatsMatches(o.platform || "kakao", o.seedKey || "default");
+    return analyzePubgStatsDiagnosis(demo, Object.assign({}, o, { mode: "demo_fallback", fallbackReason: o.fallbackReason || "no_recent_matches" }));
+  }
+
+  let totalKills = 0;
+  let totalDamage = 0;
+  let totalSurvSec = 0;
+  let top10Count = 0;
+  let earlyDeathCount = 0;
+
+  for (let i = 0; i < list.length; i++) {
+    const m = list[i];
+    const kills = Math.max(0, Math.min(60, Number(m.kills) || 0));
+    const dmg = Math.max(0, Math.min(10000, Number(m.damageDealt !== undefined ? m.damageDealt : m.damage) || 0));
+    const surv = Math.max(0, Math.min(3600, Number(m.timeSurvived !== undefined ? m.timeSurvived : m.survivedS) || 0));
+    const place = Math.max(1, Math.min(100, Math.round(Number(m.winPlace !== undefined ? m.winPlace : m.rank) || 50)));
+    totalKills += kills;
+    totalDamage += dmg;
+    totalSurvSec += surv;
+    if (place <= 10) top10Count += 1;
+    if (surv < 300 || place > 55) earlyDeathCount += 1;
+  }
+
+  const n = list.length;
+  const avgKills = Math.round((totalKills / n) * 10) / 10;
+  const avgDamage = Math.round(totalDamage / n);
+  const avgSurvivalMin = Math.round(((totalSurvSec / n) / 60) * 10) / 10;
+  const top10RatePct = Math.round((top10Count / n) * 100);
+  const earlyDeathRatePct = Math.round((earlyDeathCount / n) * 100);
+
+  let primaryKey = "squad_comms_sync";
+  if (earlyDeathRatePct >= 40 || avgSurvivalMin < 9.5) {
+    primaryKey = "early_drop_loss";
+  } else if (avgSurvivalMin >= 9.5 && top10RatePct < 35) {
+    primaryKey = "mid_rotation_delay";
+  } else if (avgDamage < 220 || avgKills < 1.5) {
+    primaryKey = "finish_damage_low";
+  }
+
+  const pattern = STATS_WEAKNESS_PATTERNS[primaryKey];
+  const secondaryNotes = [];
+  if (earlyDeathRatePct >= 30 && primaryKey !== "early_drop_loss") {
+    secondaryNotes.push("초반 5분 이내 탈락 비율이 " + earlyDeathRatePct + "%로 낙하 동선 점검이 도움돼요.");
+  }
+  if (avgDamage < 250 && primaryKey !== "finish_damage_low") {
+    secondaryNotes.push("평균 딜량 " + avgDamage + " 구간이라 기절 뒤 수류탄 마무리 비중을 높여 보세요.");
+  }
+  if (top10RatePct < 45 && primaryKey !== "mid_rotation_delay") {
+    secondaryNotes.push("TOP10 비율 " + top10RatePct + "% · 3~4페이즈 차량 선점 이동을 한 박자 빠르게 잡아 보세요.");
+  }
+  if (!secondaryNotes.length) {
+    secondaryNotes.push("지표 균형이 좋아요. 스쿼드 4요소 브리핑과 60초 전술 판단으로 치킨 전환을 높여 보세요.");
+  }
+
+  const mode = o.mode === "live_api" ? "live_api" : "demo_fallback";
+  const platform = String(o.platform || "kakao").toLowerCase() === "steam" ? "steam" : "kakao";
+  const healthScore = Math.max(25, Math.min(98, Math.round(
+    Math.min(30, avgKills * 8) +
+    Math.min(30, (avgDamage / 400) * 30) +
+    Math.min(25, (top10RatePct / 100) * 25) +
+    Math.max(0, 15 - (earlyDeathRatePct / 100) * 15)
+  )));
+
+  return {
+    mode: mode,
+    modeLabel: mode === "live_api" ? "실시간 PUBG API" : "데모 폴백 모드",
+    fallbackReason: mode === "live_api" ? null : String(o.fallbackReason || "pubg_api_unavailable"),
+    platform: platform,
+    platformLabel: platform === "steam" ? "스팀" : "카카오",
+    matchCount: n,
+    metrics: {
+      avgKills: avgKills,
+      avgDamage: avgDamage,
+      avgSurvivalMin: avgSurvivalMin,
+      top10RatePct: top10RatePct,
+      earlyDeathRatePct: earlyDeathRatePct,
+    },
+    healthScore: healthScore,
+    weakness: {
+      code: pattern.code,
+      label: pattern.label,
+      badge: pattern.badge,
+      summary: pattern.summary,
+      secondaryNotes: secondaryNotes,
+    },
+    routine: {
+      title: pattern.routineTitle,
+      totalMinutes: 3,
+      steps: pattern.steps.map(function (st) { return Object.assign({}, st); }),
+    },
+    coachingUrl: buildCoachingDeepLink({
+      source: "stats_diagnosis",
+      focus: pattern.code,
+      score: healthScore,
+      weakAxis: pattern.code,
+    }),
+  };
+}
+
+// ── 12) Item #61 Phase 7: 브리핑 단어장 공유 커뮤니티 & 커스텀 덱 ──────────────
+const GLOSSARY_SITUATIONS = Object.freeze([
+  Object.freeze({ key: "all", label: "상황 전체" }),
+  Object.freeze({ key: "fight", label: "교전" }),
+  Object.freeze({ key: "ops", label: "운영" }),
+  Object.freeze({ key: "smoke", label: "연막·소생" }),
+  Object.freeze({ key: "order", label: "오더" }),
+  Object.freeze({ key: "bomb", label: "폭파 5v5" }),
+]);
+
+const GLOSSARY_COMMUNITY_PACKS = Object.freeze([
+  Object.freeze({
+    id: "gp-erangel-city",
+    title: "에란겔 시가전 · 포친키 건물 팩",
+    authorLabel: "스쿼드 공유 #에란겔",
+    mapKey: "erangel",
+    situation: "fight",
+    tags: Object.freeze(["position", "fight"]),
+    summary: "빨간집·학교·창문 기준 콜을 층수와 방위로 통일한 시가전 핵심 팩",
+    entries: Object.freeze([
+      Object.freeze({ id: "gpe-1", term: "성당 옆 노란집 2층", mapKey: "erangel", situation: "fight", meaning: "포친키 중앙 기준 랜드마크 건물 층수 콜", call: "포친키 성당 옆 노란집 2층 동쪽 창 1명 DMR, 연막 치고 1층 붙을게" }),
+      Object.freeze({ id: "gpe-2", term: "학교 꺾인 계단", mapKey: "erangel", situation: "fight", meaning: "본관 2층 진입 전 대기각이 가장 센 구간", call: "학교 2층 꺾인 계단 1명 샷건 대기, 섬광 넣고 둘이 같이 밀자" }),
+      Object.freeze({ id: "gpe-3", term: "로족 북쪽 능선", mapKey: "erangel", situation: "ops", meaning: "학교와 마을을 동시에 내려다보는 선점 고지", call: "로족 북쪽 능선 비었어, 차 2대 올려서 학교 쪽 포탑 잠그자" }),
+      Object.freeze({ id: "gpe-4", term: "동쪽 다리 바리케이드", mapKey: "erangel", situation: "ops", meaning: "군사기지 탈출 차량 검문 포인트", call: "동쪽 다리 끝 차 2대 검문 중, 연막 3개 깔고 한 번에 뚫자" }),
+    ]),
+  }),
+  Object.freeze({
+    id: "gp-miramar-ridge",
+    title: "미라마 능선 바위 · 점서클 운영 팩",
+    authorLabel: "스쿼드 공유 #미라마",
+    mapKey: "miramar",
+    situation: "ops",
+    tags: Object.freeze(["position", "ops"]),
+    summary: "고저차 큰 사막 능선에서 방위각과 노힐 투척 콜을 맞추는 팩",
+    entries: Object.freeze([
+      Object.freeze({ id: "gpm-1", term: "방위 210 첫 바위", mapKey: "miramar", situation: "fight", meaning: "능선 위 바위가 여러 개일 때 시야 기준 첫 바위 지정", call: "방위 210 능선 첫 바위 2명, 우측 반피 SR이라 같은 각 빼꼼 끊어" }),
+      Object.freeze({ id: "gpm-2", term: "점서클 고지대 홀드", mapKey: "miramar", situation: "ops", meaning: "유리한 서클에서 내려가지 않고 연막만 소모시키는 오더", call: "점서클 우리 고지대야, 내려가지 말고 포탑으로 연막만 빼먹자" }),
+      Object.freeze({ id: "gpm-3", term: "소생 바위 쿠킹", mapKey: "miramar", situation: "fight", meaning: "적 기절 후 소생 지점에 쿠킹 수류탄을 넣는 마무리 콜", call: "앞 바위 1명 기절 소생 붙었어, 노힐로 붙어 쿠킹 수류탄 넣을게" }),
+      Object.freeze({ id: "gpm-4", term: "능선 뒤 수평 주차", mapKey: "miramar", situation: "ops", meaning: "바퀴를 가려 후반 엄폐물로 보존하는 차량 주차 콜", call: "차 옆면 수평 주차하고 뒷바퀴 능선 사각으로 가려놔" }),
+    ]),
+  }),
+  Object.freeze({
+    id: "gp-taego-smoke",
+    title: "태이고 논두렁 · 연막 브리지 소생 팩",
+    authorLabel: "스쿼드 공유 #태이고",
+    mapKey: "taego",
+    situation: "smoke",
+    tags: Object.freeze(["fight", "ops"]),
+    summary: "엄폐 적은 논두렁 개활지에서 연막 브리지와 셀프 AED를 맞추는 팩",
+    entries: Object.freeze([
+      Object.freeze({ id: "gpt-1", term: "연막 브리지 3단", mapKey: "taego", situation: "smoke", meaning: "20m·40m·턱 순서로 이어 깔아 횡단 길을 만드는 콜", call: "논두렁 사선 쪽 연막 3단 깔고 꽉 차면 동시 횡단하자" }),
+      Object.freeze({ id: "gpt-2", term: "셀프 AED 보유 콜", mapKey: "taego", situation: "smoke", meaning: "기절 시 자가 부활 가능 여부를 미리 공유해 무리한 소생을 방지", call: "나 셀프 AED 있어, 내 남쪽 연막 1개만 깔아주고 앞각 봐줘" }),
+      Object.freeze({ id: "gpt-3", term: "성곽 위 vs 아래", mapKey: "taego", situation: "fight", meaning: "궁궐 담장 상단과 하단을 구분해 시야 혼선을 없애는 콜", call: "성곽 위 망루 1명 DMR, 아래 문은 비었으니 벽 붙어 진입하자" }),
+      Object.freeze({ id: "gpt-4", term: "기절 본인 총성 방위", mapKey: "taego", situation: "smoke", meaning: "기절한 팀원이 맞은 방향과 화기를 바로 넘겨주는 콜", call: "나 방위 170 단발 SR에 기절, 남쪽 연막 2개 먼저 깔아줘" }),
+    ]),
+  }),
+  Object.freeze({
+    id: "gp-rondo-highrise",
+    title: "론도 자데나 고층 · 서드파티 돌파 팩",
+    authorLabel: "스쿼드 공유 #론도",
+    mapKey: "rondo",
+    situation: "fight",
+    tags: Object.freeze(["position", "fight"]),
+    summary: "고층 빌딩 층수 기준과 킬로그 역산 서드파티 콜을 묶은 팩",
+    entries: Object.freeze([
+      Object.freeze({ id: "gpr-1", term: "옥상 바로 아래층", mapKey: "rondo", situation: "fight", meaning: "고층 건물에서 층수 세는 시간을 줄이는 직관 좌표", call: "방위 020 자데나 회색 빌딩 옥상 바로 아래층 1명 SR, 연막 깔고 붙자" }),
+      Object.freeze({ id: "gpr-2", term: "공장 2층 철제 통로", mapKey: "rondo", situation: "fight", meaning: "네오엑스 공장 실내 상하층 구분 콜", call: "공장 2층 철제 통로 1명 반피, 1층 기계 뒤 1명이라 수류탄 먼저 넣자" }),
+      Object.freeze({ id: "gpr-3", term: "킬로그 역산 서드파티", mapKey: "rondo", situation: "ops", meaning: "교전 직후 잔여 인원을 계산해 회복 타이밍을 치는 콜", call: "생존 역산 앞집 최대 2명, 교전 끝났으니 차 2대로 바로 서드파티 박자" }),
+      Object.freeze({ id: "gpr-4", term: "고가 위 · 아래 구분", mapKey: "rondo", situation: "ops", meaning: "고가도로 상판 차량과 하부 기둥 엄폐를 구분하는 콜", call: "고가 위 차 1대 서쪽 통과, 우리는 아래 기둥 뒤에서 연막 챙기고 대기" }),
+    ]),
+  }),
+  Object.freeze({
+    id: "gp-common-order",
+    title: "스쿼드 메인오더 4요소 필수 콜 팩",
+    authorLabel: "MRI 스쿼드 공통",
+    mapKey: "common",
+    situation: "order",
+    tags: Object.freeze(["fight", "ops"]),
+    summary: "위치 · 인원/기절 · 무기/투척 · 다음 액션 4요소를 바로 익히는 기본 팩",
+    entries: Object.freeze([
+      Object.freeze({ id: "gpc-1", term: "포탑 잠금 요청", mapKey: "common", situation: "order", meaning: "돌격조가 이동하기 2초 전 포탑에게 시선 고정을 맡기는 콜", call: "포탑 북쪽 능선 바위 2명만 잠가줘, 나 연막 깔고 좌측 날개 돌게" }),
+      Object.freeze({ id: "gpc-2", term: "기절 vs 확킬 구분", mapKey: "common", situation: "order", meaning: "기절을 킬로 착각해 무리하게 돌진하는 실수를 막는 콜", call: "방위 200 바위 1명 기절 아직 확킬 아님, 소생 붙는 적만 같이 보자" }),
+      Object.freeze({ id: "gpc-3", term: "단일 이동 핑 원칙", mapKey: "common", situation: "order", meaning: "이동 핑은 메인오더 1개만 유지해 동선 혼선을 없애는 콜", call: "내 1번 핑 남동 능선으로 차 2대 지금 출발, 나머지 핑 지워줘" }),
+      Object.freeze({ id: "gpc-4", term: "재피킹 손절 콜", mapKey: "common", situation: "order", meaning: "불리한 각에서 맞은 뒤 같은 각 재피킹을 끊는 콜", call: "고지대 단발 SR 잠겼어, 정면 각 버리고 연막 깔고 우측으로 돌자" }),
+    ]),
+  }),
+  Object.freeze({
+    id: "gp-bomb-5v5",
+    title: "5v5 폭파 랭크전 사이트 · 리테이크 팩",
+    authorLabel: "GmI 5v5 폭파",
+    mapKey: "common",
+    situation: "bomb",
+    tags: Object.freeze(["bomb", "position"]),
+    summary: "A/B 사이트 설치 · 해체 · 리테이크 타이밍을 맞추는 5v5 전용 팩",
+    entries: Object.freeze([
+      Object.freeze({ id: "gpb-1", term: "B 메인 몰림 로테", mapKey: "common", situation: "bomb", meaning: "공격팀 다수 확인 시 반대편 수비 빠른 합류 콜", call: "B 메인 3명 연막 전개 확인, A 1명만 남고 미드 거쳐 B로 로테해줘" }),
+      Object.freeze({ id: "gpb-2", term: "리테이크 동시 카운트", mapKey: "common", situation: "bomb", meaning: "한 명씩 들어가 잘리지 않도록 3인 합류 뒤 동시 진입", call: "B 리테이크 3명 모이면 섬광 넣고 셋에 동시에 들어가자" }),
+      Object.freeze({ id: "gpb-3", term: "해체 연막 · 입구 커버", mapKey: "common", situation: "bomb", meaning: "해체 담당과 사선 커버 역할을 명확히 나누는 콜", call: "연막 깔고 내가 해체 들어갈게, 둘은 메인 입구만 끝까지 잠가줘" }),
+      Object.freeze({ id: "gpb-4", term: "클러치 오디오 정리", mapKey: "common", situation: "bomb", meaning: "1대다 상황에서 발소리를 가리지 않게 핵심 정보만 전달", call: "클러치 상황, 마지막 확인 위치 A 박스 뒤 1명 반피만 남기고 조용" }),
+    ]),
+  }),
+]);
+
+function filterGlossaryPacks(packs, opts) {
+  const list = Array.isArray(packs) ? packs : GLOSSARY_COMMUNITY_PACKS;
+  const o = opts && typeof opts === "object" ? opts : {};
+  const map = String(o.map || "all").toLowerCase();
+  const situation = String(o.situation || "all").toLowerCase();
+  const tag = String(o.tag || "all").toLowerCase();
+  const q = normalizeCalloutQuery(o.query || "");
+  return list.filter(function (pack) {
+    if (!pack) return false;
+    if (map !== "all" && pack.mapKey !== map) return false;
+    if (situation !== "all" && pack.situation !== situation) return false;
+    if (tag !== "all" && (!Array.isArray(pack.tags) || pack.tags.indexOf(tag) < 0)) return false;
+    if (!q) return true;
+    const hay = [pack.title, pack.summary, pack.authorLabel].concat(
+      (pack.entries || []).map(function (e) { return e.term + " " + e.meaning + " " + e.call; })
+    ).join(" ");
+    const comp = compactText(hay);
+    if (isChoseongOnly(q)) return choseongOf(comp).indexOf(q) >= 0;
+    return comp.indexOf(q) >= 0;
+  });
+}
+
+function sanitizeGlossaryEntry(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const cleanField = function (v, max) {
+    return sanitizeUgcText(v, max).replace(/[<>]/g, "").replace(/\n+/g, " ").trim();
+  };
+  const term = cleanField(r.term, 28);
+  const meaning = cleanField(r.meaning, 80);
+  const call = cleanField(r.call, 110);
+  if (term.length < 2 || call.length < 4) return null;
+  const validMaps = ["erangel", "miramar", "taego", "rondo", "common"];
+  const validSits = ["fight", "ops", "smoke", "order", "bomb"];
+  const mapKey = validMaps.indexOf(String(r.mapKey || "").toLowerCase()) >= 0 ? String(r.mapKey).toLowerCase() : "common";
+  const situation = validSits.indexOf(String(r.situation || "").toLowerCase()) >= 0 ? String(r.situation).toLowerCase() : "fight";
+  const id = typeof r.id === "string" && /^[a-z0-9_-]{3,40}$/i.test(r.id) ? r.id : ("cust-" + Date.now().toString(36));
+  return {
+    id: id,
+    term: term,
+    mapKey: mapKey,
+    situation: situation,
+    meaning: meaning || "내 스쿼드 맞춤 브리핑 용어",
+    call: call,
+    packId: typeof r.packId === "string" && /^[a-z0-9_-]{3,40}$/i.test(r.packId) ? r.packId : "custom",
+  };
+}
+
+function normalizeGlossaryDeck(raw) {
+  const list = Array.isArray(raw) ? raw : [];
+  const out = [];
+  const seen = {};
+  for (let i = 0; i < list.length && out.length < 80; i++) {
+    const clean = sanitizeGlossaryEntry(list[i]);
+    if (!clean) continue;
+    const key = clean.term.toLowerCase() + "|" + clean.mapKey;
+    if (seen[key]) continue;
+    seen[key] = true;
+    out.push(clean);
+  }
+  return out;
+}
+
+function formatGlossaryPackShare(pack) {
+  if (!pack || !Array.isArray(pack.entries)) return "";
+  const lines = ["[MRI 스쿼드 브리핑 단어장] " + pack.title];
+  pack.entries.forEach(function (e, i) {
+    lines.push((i + 1) + ". " + e.term + " — " + e.call);
+  });
+  lines.push("공유 링크: https://mriacademy.gg/pubg-app#glossary");
+  return lines.join("\n");
+}
+
+function formatCustomDeckShare(entries) {
+  const list = normalizeGlossaryDeck(entries);
+  if (!list.length) return "";
+  const lines = ["[내 배그 스쿼드 브리핑 단어장 (" + list.length + "개)]"];
+  list.slice(0, 12).forEach(function (e, i) {
+    lines.push((i + 1) + ". " + e.term + " — " + e.call);
+  });
+  lines.push("공유 링크: https://mriacademy.gg/pubg-app#glossary");
+  return lines.join("\n");
+}
+
+// ── 13) Item #61 Phase 7: 깐부 매칭 4중 필터(서버·티어·마이크·플레이 성향) & 원클릭 디코 초대 ──
+const KKANBU_VOICE_INVITE_URL = "https://discord.gg/YfZD8d22wJ";
+
+const KKANBU_SERVERS = Object.freeze([
+  Object.freeze({ key: "all", label: "서버 전체" }),
+  Object.freeze({ key: "steam", label: "스팀" }),
+  Object.freeze({ key: "kakao", label: "카카오" }),
+]);
+const KKANBU_SERVER_LABELS = Object.freeze({ steam: "스팀", kakao: "카카오" });
+
+const KKANBU_MIC_MODES = Object.freeze([
+  Object.freeze({ key: "all", label: "마이크 전체" }),
+  Object.freeze({ key: "required", label: "필수" }),
+  Object.freeze({ key: "optional", label: "가능" }),
+  Object.freeze({ key: "listen_only", label: "듣기만" }),
+]);
+const KKANBU_MIC_LABELS = Object.freeze({ required: "마이크 필수", optional: "마이크 가능", listen_only: "듣기만" });
+
+const KKANBU_PLAY_STYLES = Object.freeze([
+  Object.freeze({ key: "all", label: "성향 전체" }),
+  Object.freeze({ key: "combat", label: "교전" }),
+  Object.freeze({ key: "macro", label: "운영" }),
+  Object.freeze({ key: "balanced", label: "밸런스" }),
+]);
+const KKANBU_PLAY_STYLE_LABELS = Object.freeze({ combat: "교전", macro: "운영", balanced: "밸런스" });
+
+function normalizeKkanbuServer(raw, fallback) {
+  const k = String(raw == null ? "" : raw).trim().toLowerCase();
+  if (k === "steam" || k === "kakao" || k === "all") return k;
+  return fallback || "all";
+}
+
+function normalizeKkanbuMicMode(raw, fallback) {
+  const k = String(raw == null ? "" : raw).trim().toLowerCase();
+  if (k === "required" || k === "optional" || k === "listen_only" || k === "all") return k;
+  return fallback || "all";
+}
+
+function normalizeKkanbuPlayStyle(raw, fallback) {
+  const k = String(raw == null ? "" : raw).trim().toLowerCase();
+  if (k === "combat" || k === "macro" || k === "balanced" || k === "all") return k;
+  return fallback || "all";
+}
+
+function buildSquadInviteCard(item, opts) {
+  const it = item && typeof item === "object" ? item : {};
+  const o = opts && typeof opts === "object" ? opts : {};
+  const srv = normalizeKkanbuServer(it.server, "steam");
+  const srvLabel = KKANBU_SERVER_LABELS[srv] || "스팀";
+  const mic = normalizeKkanbuMicMode(it.micMode, it.micOn === false || it.mic === false ? "listen_only" : "required");
+  const micLabel = KKANBU_MIC_LABELS[mic] || "마이크 필수";
+  const ps = normalizeKkanbuPlayStyle(it.playStyle, "balanced");
+  const psLabel = KKANBU_PLAY_STYLE_LABELS[ps] || "밸런스";
+  const tierLabel = String(it.conceptTierLabel || it.tierLabel || "개념티어 미측정").trim();
+  const mode = normalizePartyMode(it.partyMode, "squad");
+  const modeLabel = mode === "duo" ? "듀오(2인)" : "스쿼드(4인)";
+  const fill = String(it.squadFill || (mode === "duo" ? "1/2" : "2/4")).trim();
+  const roles = normalizeSquadRoles(it.needRoles || []).map(function (k) { return SQUAD_ROLE_LABELS[k]; });
+  const rolePart = roles.length ? roles.join("·") : "전 포지션";
+  const myBgti = isBgtiCode(o.myBgti) ? String(o.myBgti) : "CABR";
+  const partnerBgti = isBgtiCode(it.bgtiCode || it.bgti) ? String(it.bgtiCode || it.bgti) : "FSIR";
+  const pct = Number.isFinite(Number(o.compatPct)) ? Math.round(Number(o.compatPct)) : bgtiCompatibility(myBgti, partnerBgti);
+  const timeText = String(it.playTime || it.time || "시간 협의").replace(/\s+/g, " ").trim().slice(0, 24);
+  return [
+    "[MRI 배그 " + srvLabel + " " + modeLabel + " 구인 " + fill + "]",
+    "조건: " + tierLabel + " · " + micLabel + " · " + psLabel + " 지향 · 빈 자리(" + rolePart + ")",
+    "궁합: " + myBgti + "×" + partnerBgti + " " + pct + "% · 시간: " + timeText,
+    "디코 라운지: " + KKANBU_VOICE_INVITE_URL + " · 매칭: https://mriacademy.gg/pubg-app#kkanbu",
+  ].join("\n");
 }
 
 const BANK = {
@@ -5556,13 +6614,41 @@ const BANK = {
   formatSensitivityShare: formatSensitivityShare,
   VOICE_DRILL_CONFIG: VOICE_DRILL_CONFIG,
   VOICE_AXIS_LABELS: VOICE_AXIS_LABELS,
+  VOICE_ELEMENT_LABELS: VOICE_ELEMENT_LABELS,
   VOICE_DRILL_SCENARIOS: VOICE_DRILL_SCENARIOS,
+  classifyBriefingPace: classifyBriefingPace,
+  TACTICAL_60S_CONFIG: TACTICAL_60S_CONFIG,
+  TACTICAL_60S_SCENARIOS: TACTICAL_60S_SCENARIOS,
+  gradeTactical60sDecision: gradeTactical60sDecision,
+  normalizeTactical60sStats: normalizeTactical60sStats,
+  recordTactical60sAttempt: recordTactical60sAttempt,
   buildCoachingDeepLink: buildCoachingDeepLink,
   coachingBridgeCopy: coachingBridgeCopy,
   matchCalloutsInTranscript: matchCalloutsInTranscript,
   gradeVoiceBriefing: gradeVoiceBriefing,
   normalizeVoiceStats: normalizeVoiceStats,
   recordVoiceAttempt: recordVoiceAttempt,
+  STATS_WEAKNESS_PATTERNS: STATS_WEAKNESS_PATTERNS,
+  buildDemoStatsMatches: buildDemoStatsMatches,
+  analyzePubgStatsDiagnosis: analyzePubgStatsDiagnosis,
+  GLOSSARY_SITUATIONS: GLOSSARY_SITUATIONS,
+  GLOSSARY_COMMUNITY_PACKS: GLOSSARY_COMMUNITY_PACKS,
+  filterGlossaryPacks: filterGlossaryPacks,
+  sanitizeGlossaryEntry: sanitizeGlossaryEntry,
+  normalizeGlossaryDeck: normalizeGlossaryDeck,
+  formatGlossaryPackShare: formatGlossaryPackShare,
+  formatCustomDeckShare: formatCustomDeckShare,
+  KKANBU_VOICE_INVITE_URL: KKANBU_VOICE_INVITE_URL,
+  KKANBU_SERVERS: KKANBU_SERVERS,
+  KKANBU_SERVER_LABELS: KKANBU_SERVER_LABELS,
+  KKANBU_MIC_MODES: KKANBU_MIC_MODES,
+  KKANBU_MIC_LABELS: KKANBU_MIC_LABELS,
+  KKANBU_PLAY_STYLES: KKANBU_PLAY_STYLES,
+  KKANBU_PLAY_STYLE_LABELS: KKANBU_PLAY_STYLE_LABELS,
+  normalizeKkanbuServer: normalizeKkanbuServer,
+  normalizeKkanbuMicMode: normalizeKkanbuMicMode,
+  normalizeKkanbuPlayStyle: normalizeKkanbuPlayStyle,
+  buildSquadInviteCard: buildSquadInviteCard,
 };
 
 if (typeof module === "object" && module.exports) module.exports = BANK;
@@ -7958,6 +9044,8 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     cook: "mri_pubg_app_cook_v1",
     sens: "mri_pubg_app_sens_v1",
     voice: "mri_pubg_app_voice_v1",
+    tactical60: "mri_pubg_app_tactical60_v1",
+    glossaryDeck: "mri_pubg_app_glossary_deck_v1",
   };
 
   function loadJson(key, fallback) {
@@ -9515,16 +10603,16 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     }
   });
 
-  // ── 탭 3: 프라이버시 깐부 매칭 (Phase 6: 스쿼드 4인 중심 · 빈 포지션 · BG-TI 케미 · 한 줄 구인 복사) ──
+  // ── 탭 3: 프라이버시 깐부 매칭 (Phase 7: 서버·티어·마이크·플레이 성향 4중 동시 필터 · 원클릭 디코 초대) ──
   const KKANBU_LIST = [
-    { id: "kk-01", handle: "익명 #포탑장인_4K", tierLevel: 6, tierLabel: "개념 다이아", bgti: "FSIR", style: "포탑·연막 서폿", time: "평일 밤 21~01시", mic: true, partyMode: "squad", squadFill: "2/4", needRoles: ["igl", "entry"], tags: ["brief3s", "mic_required", "backup_smoke"], status: "online", intro: "오더 주시면 뒤에서 DMR 백업이랑 연막길 3단으로 깔아드려요. 실전 콜 지향합니다.", voice: "🎧 깐부-#A8F2 (4인 스쿼드 임시방)", ign: "Steam · Kkanbu_Turret04" },
-    { id: "kk-02", handle: "익명 #능선오더_9R", tierLevel: 5, tierLabel: "개념 크리스탈", bgti: "CABR", style: "메인 오더·1선", time: "매일 밤 22~02시", mic: true, partyMode: "squad", squadFill: "2/4", needRoles: ["turret", "support"], tags: ["order_pref", "brief3s", "mental_clean"], status: "online", intro: "차량 보존하면서 점서클 먼저 먹는 운영 좋아합니다. 화 안 내고 깔끔하게 브리핑해요.", voice: "🎧 깐부-#C41B (4인 스쿼드 임시방)", ign: "Steam · Ridge_Order99" },
-    { id: "kk-03", handle: "익명 #노힐수류탄_2M", tierLevel: 7, tierLabel: "개념 서바이버", bgti: "CAIR", style: "1선 엔트리·투척", time: "주말 오후·밤", mic: true, partyMode: "duo", squadFill: "1/2", needRoles: ["igl"], tags: ["brief3s", "mic_required"], status: "afk_smoke", intro: "잠깐 담배 타임 중(🚬 자리비움) — 10분 뒤 복귀! 복귀 후 경쟁전 듀오 바로 돌려요.", voice: "🎧 깐부-#S709 (2인 전용 임시방)", ign: "Steam · Nade_Entry07" },
-    { id: "kk-04", handle: "익명 #차량보존_7P", tierLevel: 4, tierLabel: "개념 플래티넘", bgti: "FSBR", style: "서클 선점 오더", time: "평일 저녁 20~23시", mic: true, partyMode: "squad", squadFill: "3/4", needRoles: ["entry"], tags: ["order_pref", "mental_clean"], status: "online", intro: "킬 욕심보다 치킨 운영 위주! 1분 실전 브리핑 연습하면서 같이 티어 올릴 깐부 구해요.", voice: "🎧 깐부-#P310 (4인 스쿼드 임시방)", ign: "Steam · Circle_Safe7" },
-    { id: "kk-05", handle: "익명 #베릴트럭_5K", tierLevel: 5, tierLabel: "개념 크리스탈", bgti: "CABK", style: "교전 주도·여포", time: "심야 23~03시", mic: true, partyMode: "duo", squadFill: "1/2", needRoles: ["turret"], tags: ["mic_required"], status: "in_game", intro: "총소리 나면 같이 붙어서 시원하게 교전할 깐부! 합 맞춘 트럭 판 선호해요.", voice: "🎧 깐부-#K902 (2인 전용 임시방)", ign: "Steam · Beryl_Truck5" },
-    { id: "kk-06", handle: "익명 #연막타이밍_3S", tierLevel: 3, tierLabel: "개념 골드", bgti: "CSIR", style: "백업·브리핑 집중", time: "평일 밤 21~24시", mic: false, partyMode: "duo", squadFill: "1/2", needRoles: ["igl", "entry"], tags: ["backup_smoke", "mental_clean"], status: "online", intro: "지금은 듣코(핑+채팅) 위주지만 연막·포탑 백업 성실하게 맞춰요.", voice: "🎧 깐부-#G215 (2인 전용 임시방)", ign: "Steam · Smoke_Sync3" },
-    { id: "kk-07", handle: "익명 #정석진입_1F", tierLevel: 4, tierLabel: "개념 플래티넘", bgti: "FAIR", style: "1선 진입·오더 수행", time: "평일 밤 22~01시", mic: true, partyMode: "squad", squadFill: "2/4", needRoles: ["igl", "turret"], tags: ["brief3s", "mental_clean"], status: "online", intro: "오더 콜 들으면 바로 1선 들어가요. 방위 숫자로 말해 주시면 제일 편합니다.", voice: "🎧 깐부-#F118 (4인 스쿼드 임시방)", ign: "Steam · Entry_Fair1" },
-    { id: "kk-08", handle: "익명 #연막벽_6B", tierLevel: 5, tierLabel: "개념 크리스탈", bgti: "CSBR", style: "백업 오더·연막벽", time: "주말 낮·밤", mic: true, partyMode: "squad", squadFill: "3/4", needRoles: ["entry", "support"], tags: ["backup_smoke", "brief3s", "mic_required"], status: "afk_smoke", intro: "잠깐 자리비움 중이에요. 연막벽·소생 커버 담당으로 같이 치킨 노리실 분 구해요.", voice: "🎧 깐부-#B604 (4인 스쿼드 임시방)", ign: "Steam · Smoke_Wall6" },
+    { id: "kk-01", handle: "익명 #포탑장인_4K", server: "steam", tierLevel: 6, tierLabel: "개념 다이아", bgti: "FSIR", style: "포탑·연막 서폿", playStyle: "macro", time: "평일 밤 21~01시", mic: true, micMode: "required", partyMode: "squad", squadFill: "2/4", needRoles: ["igl", "entry"], tags: ["brief3s", "mic_required", "backup_smoke"], status: "online", intro: "오더 주시면 뒤에서 DMR 백업이랑 연막길 3단으로 깔아드려요. 실전 콜 지향합니다.", voice: "깐부-#A8F2 (4인 스쿼드 임시방)", ign: "Steam · Kkanbu_Turret04" },
+    { id: "kk-02", handle: "익명 #능선오더_9R", server: "kakao", tierLevel: 5, tierLabel: "개념 크리스탈", bgti: "CABR", style: "메인 오더·1선", playStyle: "balanced", time: "매일 밤 22~02시", mic: true, micMode: "required", partyMode: "squad", squadFill: "2/4", needRoles: ["turret", "support"], tags: ["order_pref", "brief3s", "mental_clean"], status: "online", intro: "차량 보존하면서 점서클 먼저 먹는 운영 좋아합니다. 화 안 내고 깔끔하게 브리핑해요.", voice: "깐부-#C41B (4인 스쿼드 임시방)", ign: "Kakao · Ridge_Order99" },
+    { id: "kk-03", handle: "익명 #노힐수류탄_2M", server: "steam", tierLevel: 7, tierLabel: "개념 서바이버", bgti: "CAIR", style: "1선 엔트리·투척", playStyle: "combat", time: "주말 오후·밤", mic: true, micMode: "required", partyMode: "duo", squadFill: "1/2", needRoles: ["igl"], tags: ["brief3s", "mic_required"], status: "afk_smoke", intro: "잠깐 자리비움 중 — 10분 뒤 복귀 후 경쟁전 듀오 바로 돌려요.", voice: "깐부-#S709 (2인 전용 임시방)", ign: "Steam · Nade_Entry07" },
+    { id: "kk-04", handle: "익명 #차량보존_7P", server: "kakao", tierLevel: 4, tierLabel: "개념 플래티넘", bgti: "FSBR", style: "서클 선점 오더", playStyle: "macro", time: "평일 저녁 20~23시", mic: true, micMode: "optional", partyMode: "squad", squadFill: "3/4", needRoles: ["entry"], tags: ["order_pref", "mental_clean"], status: "online", intro: "킬 욕심보다 치킨 운영 위주! 1분 실전 브리핑 연습하면서 같이 티어 올릴 깐부 구해요.", voice: "깐부-#P310 (4인 스쿼드 임시방)", ign: "Kakao · Circle_Safe7" },
+    { id: "kk-05", handle: "익명 #베릴트럭_5K", server: "steam", tierLevel: 5, tierLabel: "개념 크리스탈", bgti: "CABK", style: "교전 주도·여포", playStyle: "combat", time: "심야 23~03시", mic: true, micMode: "required", partyMode: "duo", squadFill: "1/2", needRoles: ["turret"], tags: ["mic_required"], status: "in_game", intro: "총소리 나면 같이 붙어서 시원하게 교전할 깐부! 합 맞춘 트럭 판 선호해요.", voice: "깐부-#K902 (2인 전용 임시방)", ign: "Steam · Beryl_Truck5" },
+    { id: "kk-06", handle: "익명 #연막타이밍_3S", server: "kakao", tierLevel: 3, tierLabel: "개념 골드", bgti: "CSIR", style: "백업·브리핑 집중", playStyle: "balanced", time: "평일 밤 21~24시", mic: false, micMode: "listen_only", partyMode: "duo", squadFill: "1/2", needRoles: ["igl", "entry"], tags: ["backup_smoke", "mental_clean"], status: "online", intro: "지금은 듣코(핑+채팅) 위주지만 연막·포탑 백업 성실하게 맞춰요.", voice: "깐부-#G215 (2인 전용 임시방)", ign: "Kakao · Smoke_Sync3" },
+    { id: "kk-07", handle: "익명 #정석진입_1F", server: "steam", tierLevel: 4, tierLabel: "개념 플래티넘", bgti: "FAIR", style: "1선 진입·오더 수행", playStyle: "combat", time: "평일 밤 22~01시", mic: true, micMode: "optional", partyMode: "squad", squadFill: "2/4", needRoles: ["igl", "turret"], tags: ["brief3s", "mental_clean"], status: "online", intro: "오더 콜 들으면 바로 1선 들어가요. 방위 숫자로 말해 주시면 제일 편합니다.", voice: "깐부-#F118 (4인 스쿼드 임시방)", ign: "Steam · Entry_Fair1" },
+    { id: "kk-08", handle: "익명 #연막벽_6B", server: "kakao", tierLevel: 5, tierLabel: "개념 크리스탈", bgti: "CSBR", style: "백업 오더·연막벽", playStyle: "balanced", time: "주말 낮·밤", mic: true, micMode: "required", partyMode: "squad", squadFill: "3/4", needRoles: ["entry", "support"], tags: ["backup_smoke", "brief3s", "mic_required"], status: "afk_smoke", intro: "잠깐 자리비움 중이에요. 연막벽·소생 커버 담당으로 같이 치킨 노리실 분 구해요.", voice: "깐부-#B604 (4인 스쿼드 임시방)", ign: "Kakao · Smoke_Wall6" },
   ];
 
   let kkanbuState = loadJson(STORAGE_KEYS.kkanbu, {
@@ -9546,7 +10634,11 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   let kFilterAxis = "all";
   let kFilterMicOnly = false;
   let kFilterHideAway = false;
+  let kFilterServer = "all";
+  let kFilterMicMode = "all";
+  let kFilterPlayStyle = "all";
   let pendingReportTarget = null;
+  let activeVcInviteCopy = "";
 
   const BGTI_BEST_PAIR = Object.fromEntries(Object.entries(BGTI_PROFILES).map(([code, p]) => [code, p.bestPair]));
   const MANNER_LABEL = Object.fromEntries(BANK.MANNER_TAGS.map((t) => [t.key, t.label]));
@@ -9641,17 +10733,50 @@ else root.MRI_PUBG_GROWTH = GROWTH;
       .filter((k) => !blocked.has(k.id))
       .filter((k) => (kFilterPartyMode === "all" ? true : (k.partyMode || "squad") === kFilterPartyMode))
       .filter((k) => (kFilterRole === "all" ? true : (k.needRoles || []).includes(kFilterRole)))
+      .filter((k) => {
+        const srv = BANK.normalizeKkanbuServer(k.server, "steam");
+        return kFilterServer === "all" ? true : srv === kFilterServer;
+      })
       .filter((k) => k.tierLevel >= kFilterMinTier)
-      .filter((k) => (!kFilterMicOnly ? true : k.mic))
+      .filter((k) => {
+        const mm = BANK.normalizeKkanbuMicMode(k.micMode, k.mic ? "required" : "listen_only");
+        if (kFilterMicMode !== "all" && mm !== kFilterMicMode) return false;
+        if (kFilterMicOnly && !k.mic) return false;
+        return true;
+      })
+      .filter((k) => {
+        const ps = BANK.normalizeKkanbuPlayStyle(k.playStyle, "balanced");
+        return kFilterPlayStyle === "all" ? true : ps === kFilterPlayStyle;
+      })
       .filter((k) => (!kFilterHideAway ? true : k.status !== "afk_smoke"))
       .map((k) => {
+        const srv = BANK.normalizeKkanbuServer(k.server, "steam");
+        const mm = BANK.normalizeKkanbuMicMode(k.micMode, k.mic ? "required" : "listen_only");
+        const ps = BANK.normalizeKkanbuPlayStyle(k.playStyle, "balanced");
         const m = kkanbuMatch(myCode, k);
         const chem = BANK.describeBgtiChemistry(myCode, k.bgti, BGTI_BEST_PAIR);
         const recruitCopy = BANK.buildSquadRecruitCopy(
           { partyMode: k.partyMode, squadFill: k.squadFill, needRoles: k.needRoles, bgtiCode: k.bgti, playTime: k.time },
           { myBgti: myCode, compatPct: m.pct }
         );
-        return { ...k, compat: m.pct, reasons: m.reasons, chem, recruitCopy };
+        const inviteCardCopy = BANK.buildSquadInviteCard(
+          { server: srv, micMode: mm, playStyle: ps, tierLabel: k.tierLabel, partyMode: k.partyMode, squadFill: k.squadFill, needRoles: k.needRoles, bgtiCode: k.bgti, playTime: k.time },
+          { myBgti: myCode, compatPct: m.pct }
+        );
+        return {
+          ...k,
+          server: srv,
+          serverLabel: BANK.KKANBU_SERVER_LABELS[srv] || "스팀",
+          micMode: mm,
+          micModeLabel: BANK.KKANBU_MIC_LABELS[mm] || "마이크 필수",
+          playStyle: ps,
+          playStyleLabel: BANK.KKANBU_PLAY_STYLE_LABELS[ps] || "밸런스",
+          compat: m.pct,
+          reasons: m.reasons,
+          chem,
+          recruitCopy,
+          inviteCardCopy,
+        };
       })
       .filter((k) => {
         if (kFilterAxis === "all") return true;
@@ -9686,10 +10811,12 @@ else root.MRI_PUBG_GROWTH = GROWTH;
               <span class="badge ${st.cls}">${st.text}</span>
             </div>
             <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:5px;">
+              <span class="badge badge-indigo">${esc(k.serverLabel)}</span>
               <span class="badge badge-muted">${esc(k.tierLabel)}</span>
+              <span class="badge badge-muted">${esc(k.micModeLabel)}</span>
+              <span class="badge badge-muted">${esc(k.playStyleLabel)}</span>
               <span class="badge badge-muted">${esc(k.bgti)} · ${esc(k.style)}</span>
               <span class="badge badge-ok num">궁합 ${Number(k.compat) || 0}%</span>
-              <span class="badge badge-muted">${k.mic ? "🎙 마이크 ON" : "🔇 듣코"}</span>
             </div>
             <div class="role-pills" data-need-roles style="margin-top:6px;"></div>
             <div class="manner-tags" data-manner-tags></div>
@@ -9705,9 +10832,12 @@ else root.MRI_PUBG_GROWTH = GROWTH;
           ${isAccepted ? "" : `<button type="button" class="chip-mini" data-accept-id="${esc(k.id)}">매칭 수락</button>`}
         </div>
         <button type="button" class="btn-discord ${isAccepted ? "" : "btn-disabled"}" data-voice-id="${esc(k.id)}">
-          ${isAccepted ? "🔊 전용 디코 음성방 1탭 연결 (" + esc(k.voice) + ")" : "🔊 전용 디코 음성방 (수락 후 열림)"}
+          ${isAccepted ? "전용 디코 음성방 1탭 연결 (" + esc(k.voice) + ")" : "전용 디코 음성방 (수락 후 열림)"}
         </button>
-        <button type="button" class="btn-sec kk-copy-btn" data-copy-recruit-id="${esc(k.id)}">📋 디코방 초대 · 스쿼드 구인 한 줄 복사</button>
+        <div class="kk-discord-row">
+          <button type="button" class="btn-sec kk-copy-btn" data-copy-recruit-id="${esc(k.id)}" style="min-height:40px; font-size:12px;">디코 초대 카드 복사</button>
+          <a class="kk-discord-link" href="${esc(BANK.KKANBU_VOICE_INVITE_URL)}" target="_blank" rel="noopener noreferrer" data-discord-invite-id="${esc(k.id)}">원클릭 디코 초대</a>
+        </div>
       `;
       card.querySelector("[data-intro]").textContent = k.intro;
 
@@ -9770,16 +10900,17 @@ else root.MRI_PUBG_GROWTH = GROWTH;
           showToast("먼저 [매칭 수락]을 누르면 전용 디코 음성방이 열려요");
           return;
         }
+        activeVcInviteCopy = k.inviteCardCopy || k.recruitCopy;
         document.getElementById("vc-modal-title").textContent = k.voice;
         document.getElementById("vc-modal-desc").textContent =
           "MRI 깐부 라운지 전용 서버에 매칭된 멤버만 입장할 수 있는 비공개 임시 음성방이 준비되었어요. 전원 퇴장 후 3분 뒤 자동 삭제됩니다.";
         document.getElementById("vc-modal-meta").textContent =
-          `입장 허용: 나(${myCode}) + ${k.ign}(${k.bgti}) · 외부인 보기/입장 차단(@everyone OFF)`;
+          `입장 허용: 나(${myCode}) + ${k.ign}(${k.bgti}) · ${k.serverLabel} · ${k.micModeLabel} · ${k.playStyleLabel}`;
         document.getElementById("vc-modal").classList.add("open");
       });
 
       card.querySelector("[data-copy-recruit-id]").addEventListener("click", () => {
-        copyPlainText(k.recruitCopy, "디코방·카톡에 바로 붙여넣을 스쿼드 구인 한 줄을 복사했어요");
+        copyPlainText(k.inviteCardCopy || k.recruitCopy, "디코방·카톡에 바로 붙여넣을 스쿼드 초대 카드를 복사했어요");
       });
 
       wrap.appendChild(card);
@@ -9826,6 +10957,30 @@ else root.MRI_PUBG_GROWTH = GROWTH;
       renderMyKkanbuBar();
       showToast(`내 상태가 '${statusBadgeMeta(btn.dataset.status).text}'(으)로 표시됩니다`);
     });
+  });
+
+  document.getElementById("server-filter-row").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-server]");
+    if (!b) return;
+    kFilterServer = BANK.normalizeKkanbuServer(b.dataset.server, "all");
+    document.querySelectorAll("#server-filter-row .chip-mini").forEach((el) => el.classList.toggle("on", el === b));
+    renderKkanbuFeed();
+  });
+
+  document.getElementById("mic-mode-filter-row").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-micmode]");
+    if (!b) return;
+    kFilterMicMode = BANK.normalizeKkanbuMicMode(b.dataset.micmode, "all");
+    document.querySelectorAll("#mic-mode-filter-row .chip-mini").forEach((el) => el.classList.toggle("on", el === b));
+    renderKkanbuFeed();
+  });
+
+  document.getElementById("play-style-filter-row").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-playstyle]");
+    if (!b) return;
+    kFilterPlayStyle = BANK.normalizeKkanbuPlayStyle(b.dataset.playstyle, "all");
+    document.querySelectorAll("#play-style-filter-row .chip-mini").forEach((el) => el.classList.toggle("on", el === b));
+    renderKkanbuFeed();
   });
 
   document.getElementById("tier-filter-row").addEventListener("click", (e) => {
@@ -9879,8 +11034,15 @@ else root.MRI_PUBG_GROWTH = GROWTH;
 
   document.getElementById("vc-join-confirm-btn").addEventListener("click", () => {
     closeModals();
-    showToast("전용 Discord 음성 채널 연결을 시작합니다");
+    showToast("공식 Discord 라운지 초대 링크를 열었어요");
   });
+  const vcCopyBtn = document.getElementById("vc-copy-invite-btn");
+  if (vcCopyBtn) {
+    vcCopyBtn.addEventListener("click", () => {
+      if (activeVcInviteCopy) copyPlainText(activeVcInviteCopy, "스쿼드 초대 카드를 복사했어요");
+      else showToast("복사할 초대 카드가 없어요");
+    });
+  }
 
   // ── 탭 4: 30초 퀵 복기 로그 & 인터랙티브 전자책 ────────────────────────
   const DEFAULT_REVIEWS = [
@@ -11106,12 +12268,15 @@ else root.MRI_PUBG_GROWTH = GROWTH;
       const fresh = data.items.filter((it) => it.isLive === true && !known.has(it.id)).map((it) => ({
         id: it.id,
         handle: it.handle,
+        server: BANK.normalizeKkanbuServer(it.server, "steam"),
         tierLevel: it.conceptTierLevel,
         tierLabel: it.conceptTierLabel,
         bgti: it.bgtiCode,
         style: it.styleTag,
+        playStyle: BANK.normalizeKkanbuPlayStyle(it.playStyle, "balanced"),
         time: it.playTime,
         mic: it.micOn === true,
+        micMode: BANK.normalizeKkanbuMicMode(it.micMode, it.micOn === false ? "listen_only" : "required"),
         partyMode: BANK.normalizePartyMode(it.partyMode, "squad"),
         squadFill: it.squadFill || "1/4",
         needRoles: BANK.normalizeSquadRoles(it.needRoles || []),
@@ -12347,9 +13512,10 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     btn.addEventListener("click", () => switchMiniTool(btn.dataset.jumpTool, true));
   });
 
-  // ── Item #61 Phase 6: 실전 3초 음성 브리핑 연습 (Web Speech API + 텍스트 폴백 + 72종 콜아웃 채점) ──
+  // ── Item #61 Phase 7: 실전 5~15초 스쿼드 브리핑 · 60초 전술 상황 판단 · 전적 자동 약점 진단 · 단어장 공유 커뮤니티 ──
   const SpeechRecCtor = window.SpeechRecognition || window.webkitSpeechRecognition || null;
   let voiceStats = BANK.normalizeVoiceStats(loadJson(STORAGE_KEYS.voice, null));
+  let tactical60Stats = BANK.normalizeTactical60sStats(loadJson(STORAGE_KEYS.tactical60, null));
   let voiceScenIdx = 0;
   let voiceMode = SpeechRecCtor ? "mic" : "text";
   let voiceRec = null;
@@ -12360,6 +13526,32 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   let voiceInterimText = "";
   let voiceTextStartTs = 0;
 
+  function switchDrillTrack(track, shouldScroll) {
+    const isT60 = track === "tactical60";
+    const tab515 = document.getElementById("drill-tab-brief515");
+    const tab60 = document.getElementById("drill-tab-tactical60");
+    const panel515 = document.getElementById("drill-panel-brief515");
+    const panel60 = document.getElementById("drill-panel-tactical60");
+    if (tab515) {
+      tab515.classList.toggle("on", !isT60);
+      tab515.setAttribute("aria-selected", String(!isT60));
+    }
+    if (tab60) {
+      tab60.classList.toggle("on", isT60);
+      tab60.setAttribute("aria-selected", String(isT60));
+    }
+    if (panel515) panel515.hidden = isT60;
+    if (panel60) panel60.hidden = !isT60;
+    if (shouldScroll) {
+      const card = document.getElementById("voice-drill-card");
+      if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  document.querySelectorAll("#drill-track-seg [data-drill-track]").forEach((btn) => {
+    btn.addEventListener("click", () => switchDrillTrack(btn.dataset.drillTrack, false));
+  });
+
   function currentVoiceScenario() {
     return BANK.VOICE_DRILL_SCENARIOS[voiceScenIdx] || BANK.VOICE_DRILL_SCENARIOS[0];
   }
@@ -12367,7 +13559,8 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   function updateVoiceBestBadge() {
     const el = document.getElementById("voice-best-badge");
     if (!el) return;
-    el.textContent = voiceStats.bestScore > 0 ? `최고 ${voiceStats.bestScore}점` : "최고 -점";
+    const best = Math.max(voiceStats.bestScore, tactical60Stats.bestScore);
+    el.textContent = best > 0 ? `최고 ${best}점` : "최고 -점";
   }
 
   function resetVoiceTimerUi() {
@@ -12377,34 +13570,31 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     const readout = document.getElementById("voice-timer-readout");
     const fill = document.getElementById("voice-timer-fill");
     const track = document.getElementById("voice-timer-track");
-    if (status) status.textContent = "3.0초 타이머 대기 중";
-    if (readout) readout.textContent = "3.0s";
+    if (status) status.textContent = "적정 호흡 5~15초 · 대기 중";
+    if (readout) readout.textContent = "0.0s / 5~15s";
     if (fill) {
-      fill.style.transform = "scaleX(1)";
-      fill.classList.remove("warn", "bad");
+      fill.style.transform = "scaleX(0)";
+      fill.classList.remove("ok", "warn", "bad");
     }
-    if (track) track.setAttribute("aria-valuenow", "100");
+    if (track) track.setAttribute("aria-valuenow", "0");
   }
 
   function paintVoiceTimer(elapsedMs) {
-    const target = BANK.VOICE_DRILL_CONFIG.targetMs;
-    const rem = Math.max(0, target - elapsedMs);
-    const ratio = Math.max(0, Math.min(1, rem / target));
+    const cfg = BANK.VOICE_DRILL_CONFIG;
+    const sec = (elapsedMs / 1000).toFixed(1);
+    const ratio = Math.max(0, Math.min(1, elapsedMs / cfg.tooLongMs));
+    const pace = BANK.classifyBriefingPace(elapsedMs);
     const status = document.getElementById("voice-timer-status");
     const readout = document.getElementById("voice-timer-readout");
     const fill = document.getElementById("voice-timer-fill");
     const track = document.getElementById("voice-timer-track");
-    if (elapsedMs <= target) {
-      if (status) status.textContent = `녹음 중 · 남은 시간 ${(rem / 1000).toFixed(1)}초`;
-      if (readout) readout.textContent = `${(rem / 1000).toFixed(1)}s`;
-    } else {
-      if (status) status.textContent = `3.0초 초과 · 경과 ${(elapsedMs / 1000).toFixed(1)}초`;
-      if (readout) readout.textContent = `+${((elapsedMs - target) / 1000).toFixed(1)}s`;
-    }
+    if (status) status.textContent = `${pace.label} · 경과 ${sec}초`;
+    if (readout) readout.textContent = `${sec}s / 5~15s`;
     if (fill) {
       fill.style.transform = `scaleX(${ratio.toFixed(3)})`;
-      fill.classList.toggle("warn", elapsedMs > target * 0.6 && elapsedMs <= target);
-      fill.classList.toggle("bad", elapsedMs > target);
+      fill.classList.toggle("ok", pace.status === "optimal");
+      fill.classList.toggle("warn", pace.status === "slightly_fast" || pace.status === "slightly_slow");
+      fill.classList.toggle("bad", pace.status === "too_short" || pace.status === "too_long");
     }
     if (track) track.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
   }
@@ -12495,16 +13685,16 @@ else root.MRI_PUBG_GROWTH = GROWTH;
 
     const secText = (res.elapsedMs / 1000).toFixed(1);
     const timeBadge = document.getElementById("voice-time-badge");
-    timeBadge.textContent = `${secText}초 / 3.0초 목표`;
-    timeBadge.className = "badge num " + (res.within3s ? "badge-ok" : "badge-warn");
+    timeBadge.textContent = `${secText}초 · ${res.paceLabel}`;
+    timeBadge.className = "badge num " + (res.withinOptimalPace ? "badge-ok" : "badge-warn");
 
     const axesGrid = document.getElementById("voice-axes-grid");
     axesGrid.replaceChildren();
     [
-      { key: "speed", label: "3초 속도", val: res.axisScores.speed, max: 25 },
-      { key: "callout", label: "72종 사전", val: res.axisScores.callout, max: 25 },
-      { key: "tactical", label: "전술 3요소", val: res.axisScores.tactical, max: 35 },
-      { key: "concise", label: "간결성", val: res.axisScores.concise, max: 15 },
+      { key: "pace", label: "5~15초 호흡", val: res.axisScores.pace, max: 20 },
+      { key: "elements", label: "스쿼드 4요소", val: res.axisScores.elements, max: 48 },
+      { key: "callout", label: "72종 사전", val: res.axisScores.callout, max: 20 },
+      { key: "clarity", label: "전달 명확성", val: res.axisScores.clarity, max: 12 },
     ].forEach((ax) => {
       const cell = document.createElement("div");
       cell.className = "voice-axis-cell" + (res.weakAxis === ax.key ? " weak" : "");
@@ -12521,13 +13711,14 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     const pillarsEl = document.getElementById("voice-pillars");
     pillarsEl.replaceChildren();
     [
-      { ok: res.coveredAxes.location, label: "방향 · 위치" },
-      { ok: res.coveredAxes.countState, label: "인원 · 상태" },
-      { ok: res.coveredAxes.action, label: "액션 · 콜" },
+      { ok: res.coveredAxes.location, label: "위치" },
+      { ok: res.coveredAxes.countStatus, label: "인원/기절" },
+      { ok: res.coveredAxes.weaponUtil, label: "무기/투척" },
+      { ok: res.coveredAxes.nextAction, label: "다음 액션" },
     ].forEach((p) => {
       const b = document.createElement("span");
       b.className = "badge " + (p.ok ? "badge-ok" : "badge-muted");
-      b.textContent = (p.ok ? "✓ " : "○ ") + p.label;
+      b.textContent = (p.ok ? "충족 · " : "누락 · ") + p.label;
       pillarsEl.appendChild(b);
     });
 
@@ -12598,8 +13789,8 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     clearInterval(voiceTickTimer);
     voiceTickTimer = null;
     const btn = document.getElementById("voice-mic-btn");
-    if (btn) btn.textContent = "🎙️ 말하기 시작 (3.0초 목표)";
-    const elapsedMs = voiceStartTs ? Math.max(250, Date.now() - voiceStartTs) : 0;
+    if (btn) btn.textContent = "브리핑 말하기 시작 (5~15초 적정)";
+    const elapsedMs = voiceStartTs ? Math.max(500, Date.now() - voiceStartTs) : 0;
     if (voiceRec) {
       const activeRec = voiceRec;
       voiceRec = null;
@@ -12631,23 +13822,23 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     voiceListening = true;
     const box = document.getElementById("voice-live-transcript");
     if (box) {
-      box.textContent = "듣고 있어요… 3.0초 안에 위치 · 인원 · 행동을 말해 보세요";
+      box.textContent = "듣고 있어요… 5~15초 동안 위치 · 인원/기절 · 무기/투척 · 다음 액션을 말해 보세요";
       box.classList.add("empty");
     }
     const btn = document.getElementById("voice-mic-btn");
-    if (btn) btn.textContent = "⏹ 말하기 완료 · 채점하기";
+    if (btn) btn.textContent = "브리핑 종료 · 4요소 채점하기";
     paintVoiceTimer(0);
     clearInterval(voiceTickTimer);
     voiceTickTimer = setInterval(() => {
       if (!voiceListening) return;
       paintVoiceTimer(Date.now() - voiceStartTs);
-    }, 60);
+    }, 80);
 
     try {
       const rec = new SpeechRecCtor();
       rec.lang = "ko-KR";
       rec.interimResults = true;
-      rec.continuous = false;
+      rec.continuous = true;
       rec.maxAlternatives = 1;
       voiceRec = rec;
 
@@ -12674,7 +13865,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
         clearInterval(voiceTickTimer);
         voiceTickTimer = null;
         voiceRec = null;
-        if (btn) btn.textContent = "🎙️ 말하기 시작 (3.0초 목표)";
+        if (btn) btn.textContent = "브리핑 말하기 시작 (5~15초 적정)";
         if (code === "not-allowed" || code === "service-not-allowed" || code === "audio-capture") {
           setVoiceMode("text", "마이크 권한이 꺼져 있어 텍스트 입력 모드로 전환했어요");
           showToast("마이크 권한이 없어 텍스트 입력 모드로 전환했어요");
@@ -12694,7 +13885,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
       clearInterval(voiceTickTimer);
       voiceTickTimer = null;
       voiceRec = null;
-      if (btn) btn.textContent = "🎙️ 말하기 시작 (3.0초 목표)";
+      if (btn) btn.textContent = "브리핑 말하기 시작 (5~15초 적정)";
       setVoiceMode("text", "음성 인식을 열 수 없어 텍스트 모드로 전환했어요");
     }
   }
@@ -12724,14 +13915,15 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   document.getElementById("voice-text-submit").addEventListener("click", () => {
     const raw = voiceTextInput.value.trim();
     if (!raw) {
-      showToast("짧은 실전 콜을 입력한 뒤 채점해 주세요");
+      showToast("실전 스쿼드 콜을 입력한 뒤 채점해 주세요");
       voiceTextInput.focus();
       return;
     }
-    // 텍스트 폴백은 입력 길이를 3초 발화 속도 기준으로 환산(초당 ~16자)하거나 실제 경과 중 짧은 값 사용
-    const rawElapsed = voiceTextStartTs ? Date.now() - voiceTextStartTs : 2200;
-    const estimatedSpeakMs = Math.max(900, Math.round((raw.replace(/\s+/g, "").length / 15) * 1000));
-    const effectiveMs = Math.min(rawElapsed, Math.max(estimatedSpeakMs, 1200));
+    // 텍스트 폴백: 한국어 자연 발화 속도(초당 ~5.5자) 환산값과 실제 경과 시간을 함께 반영
+    const compactLen = raw.replace(/\s+/g, "").length;
+    const estimatedSpeakMs = Math.max(1500, Math.round((compactLen / 5.5) * 1000));
+    const rawElapsed = voiceTextStartTs ? Date.now() - voiceTextStartTs : estimatedSpeakMs;
+    const effectiveMs = rawElapsed >= 3000 && rawElapsed <= 25000 ? rawElapsed : estimatedSpeakMs;
     paintVoiceTimer(effectiveMs);
     submitVoiceTranscript(raw, effectiveMs);
     voiceTextStartTs = 0;
@@ -12742,6 +13934,592 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     voiceTextStartTs = 0;
     resetVoiceTimerUi();
     voiceTextInput.focus();
+  });
+
+  // ── 모드 B: 60초 전술 상황 판단 클라이언트 ──
+  let t60Idx = 0;
+  let t60SelectedChoice = -1;
+  let t60StartTs = 0;
+  let t60Timer = null;
+
+  function currentT60Scenario() {
+    return BANK.TACTICAL_60S_SCENARIOS[t60Idx] || BANK.TACTICAL_60S_SCENARIOS[0];
+  }
+
+  function resetT60Timer() {
+    clearInterval(t60Timer);
+    t60Timer = null;
+    t60StartTs = 0;
+    const status = document.getElementById("t60-timer-status");
+    const readout = document.getElementById("t60-timer-readout");
+    const fill = document.getElementById("t60-timer-fill");
+    const track = document.getElementById("t60-timer-track");
+    if (status) status.textContent = "60.0초 전술 판단 타이머 대기 중";
+    if (readout) readout.textContent = "60.0s";
+    if (fill) {
+      fill.style.transform = "scaleX(1)";
+      fill.classList.remove("ok", "warn", "bad");
+    }
+    if (track) track.setAttribute("aria-valuenow", "100");
+  }
+
+  function paintT60Timer(elapsedMs) {
+    const limit = BANK.TACTICAL_60S_CONFIG.limitMs;
+    const rem = Math.max(0, limit - elapsedMs);
+    const ratio = Math.max(0, Math.min(1, rem / limit));
+    const status = document.getElementById("t60-timer-status");
+    const readout = document.getElementById("t60-timer-readout");
+    const fill = document.getElementById("t60-timer-fill");
+    const track = document.getElementById("t60-timer-track");
+    if (status) status.textContent = rem > 0 ? `판단 진행 중 · 남은 시간 ${(rem / 1000).toFixed(1)}초` : "60.0초 시간 종료 · 결과를 확인하세요";
+    if (readout) readout.textContent = `${(rem / 1000).toFixed(1)}s`;
+    if (fill) {
+      fill.style.transform = `scaleX(${ratio.toFixed(3)})`;
+      fill.classList.toggle("warn", rem > 0 && rem <= 20000 && rem > 10000);
+      fill.classList.toggle("bad", rem <= 10000);
+    }
+    if (track) track.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
+  }
+
+  function startT60Timer() {
+    if (t60Timer) return;
+    t60StartTs = Date.now();
+    paintT60Timer(0);
+    t60Timer = setInterval(() => {
+      const elapsed = Date.now() - t60StartTs;
+      paintT60Timer(elapsed);
+      if (elapsed >= BANK.TACTICAL_60S_CONFIG.limitMs) {
+        clearInterval(t60Timer);
+        t60Timer = null;
+      }
+    }, 100);
+  }
+
+  function renderT60Scenarios() {
+    const row = document.getElementById("t60-scenario-row");
+    if (!row) return;
+    row.replaceChildren();
+    BANK.TACTICAL_60S_SCENARIOS.forEach((sc, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chip-mini" + (idx === t60Idx ? " on" : "");
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", String(idx === t60Idx));
+      btn.textContent = `${sc.mapLabel} · ${idx + 1}`;
+      btn.addEventListener("click", () => {
+        t60Idx = idx;
+        t60SelectedChoice = -1;
+        resetT60Timer();
+        renderT60Scenarios();
+        renderT60Body();
+      });
+      row.appendChild(btn);
+    });
+  }
+
+  function renderT60Body() {
+    const sc = currentT60Scenario();
+    const mapTag = document.getElementById("t60-map-tag");
+    const phaseTag = document.getElementById("t60-phase-tag");
+    const titleEl = document.getElementById("t60-title");
+    const sitEl = document.getElementById("t60-situation");
+    const optWrap = document.getElementById("t60-options");
+    const resCard = document.getElementById("t60-result-card");
+    const reasonInput = document.getElementById("t60-reasoning");
+    if (mapTag) mapTag.textContent = sc.mapLabel;
+    if (phaseTag) phaseTag.textContent = sc.phaseLabel;
+    if (titleEl) titleEl.textContent = sc.title;
+    if (sitEl) sitEl.textContent = sc.situation;
+    if (resCard) resCard.hidden = true;
+    if (reasonInput) reasonInput.value = "";
+    if (optWrap) {
+      optWrap.replaceChildren();
+      sc.options.forEach((optText, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "t60-opt-btn" + (t60SelectedChoice === i ? " on" : "");
+        b.setAttribute("role", "radio");
+        b.setAttribute("aria-checked", String(t60SelectedChoice === i));
+        b.textContent = `${i + 1}. ${optText}`;
+        b.addEventListener("click", () => {
+          if (!t60StartTs) startT60Timer();
+          t60SelectedChoice = i;
+          optWrap.querySelectorAll(".t60-opt-btn").forEach((el, idx) => {
+            el.classList.toggle("on", idx === i);
+            el.setAttribute("aria-checked", String(idx === i));
+          });
+        });
+        optWrap.appendChild(b);
+      });
+    }
+  }
+
+  document.getElementById("t60-start-btn").addEventListener("click", startT60Timer);
+  document.getElementById("t60-next-btn").addEventListener("click", () => {
+    t60Idx = (t60Idx + 1) % BANK.TACTICAL_60S_SCENARIOS.length;
+    t60SelectedChoice = -1;
+    resetT60Timer();
+    renderT60Scenarios();
+    renderT60Body();
+  });
+  document.getElementById("t60-reset-btn").addEventListener("click", () => {
+    t60SelectedChoice = -1;
+    resetT60Timer();
+    renderT60Body();
+  });
+  document.getElementById("t60-submit-btn").addEventListener("click", () => {
+    if (t60SelectedChoice < 0) {
+      showToast("먼저 3가지 전술 선택지 중 하나를 골라 주세요");
+      return;
+    }
+    const sc = currentT60Scenario();
+    const elapsedMs = t60StartTs ? Math.max(1000, Date.now() - t60StartTs) : 18000;
+    clearInterval(t60Timer);
+    t60Timer = null;
+    paintT60Timer(elapsedMs);
+    const reasonEl = document.getElementById("t60-reasoning");
+    const res = BANK.gradeTactical60sDecision({
+      scenarioId: sc.id,
+      choiceIndex: t60SelectedChoice,
+      reasoning: reasonEl ? reasonEl.value : "",
+      elapsedMs,
+    });
+    t60StartTs = 0;
+    tactical60Stats = BANK.recordTactical60sAttempt(tactical60Stats, res);
+    saveJson(STORAGE_KEYS.tactical60, tactical60Stats);
+    updateVoiceBestBadge();
+
+    const optWrap = document.getElementById("t60-options");
+    if (optWrap) {
+      optWrap.querySelectorAll(".t60-opt-btn").forEach((el, idx) => {
+        el.classList.remove("on", "correct", "wrong");
+        if (idx === res.correctIndex) el.classList.add("correct");
+        else if (idx === t60SelectedChoice && !res.isChoiceCorrect) el.classList.add("wrong");
+      });
+    }
+    const card = document.getElementById("t60-result-card");
+    if (card) card.hidden = false;
+    document.getElementById("t60-score-val").textContent = String(res.score);
+    const gEl = document.getElementById("t60-grade-badge");
+    gEl.textContent = `${res.grade}등급`;
+    gEl.className = "badge " + (res.score >= 75 ? "badge-ok" : res.score >= 55 ? "badge-indigo" : "badge-warn");
+    const tEl = document.getElementById("t60-time-badge");
+    tEl.textContent = `${(res.elapsedMs / 1000).toFixed(1)}초 / 60.0초`;
+    tEl.className = "badge num " + (res.timedOut ? "badge-warn" : "badge-ok");
+    document.getElementById("t60-feedback-text").textContent = res.feedback;
+    document.getElementById("t60-principle-text").textContent = res.principle;
+    document.getElementById("t60-model-callout").textContent = res.modelCallout;
+
+    const bridge = BANK.coachingBridgeCopy({ source: "tactical60", focus: sc.focus, score: res.score, weakAxis: res.isChoiceCorrect ? "balanced" : sc.focus });
+    const link = document.getElementById("t60-coaching-link");
+    if (link) {
+      link.href = res.coachingUrl || bridge.url;
+      document.getElementById("t60-coaching-eyebrow").textContent = bridge.eyebrow;
+      document.getElementById("t60-coaching-title").textContent = bridge.title;
+      document.getElementById("t60-coaching-desc").textContent = bridge.desc;
+      document.getElementById("t60-coaching-cta").textContent = `${bridge.cta} ›`;
+    }
+  });
+
+  // ── Phase 7: PUBG 최근 10판 자동 약점 진단 & 오늘의 3분 맞춤 루틴 추천 카드 ──
+  function jumpToRoutineDrill(target) {
+    switchTab("briefing");
+    if (target === "voice") {
+      switchDrillTrack("brief515", true);
+    } else if (target === "tactical60") {
+      switchDrillTrack("tactical60", true);
+    } else if (target === "callout") {
+      const el = document.getElementById("callout-dict-card");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  function renderStatsDiagnosis(diag) {
+    if (!diag || !diag.metrics || !diag.weakness || !diag.routine) return;
+    const out = document.getElementById("stats-diag-output");
+    if (out) out.hidden = false;
+
+    const modeBadge = document.getElementById("stats-diag-mode-badge");
+    if (modeBadge) {
+      modeBadge.textContent = `${diag.platformLabel} · ${diag.modeLabel}`;
+      modeBadge.className = "badge " + (diag.mode === "live_api" ? "badge-ok" : "badge-indigo");
+    }
+    const noteEl = document.getElementById("stats-diag-note");
+    if (noteEl) {
+      noteEl.textContent = diag.mode === "live_api"
+        ? `최근 ${diag.matchCount}판 실시간 PUBG API 지표로 진단했어요`
+        : `PUBG API 미연동/오프라인 상태여서 최근 ${diag.matchCount}판 데모 폴백 지표로 진단했어요`;
+    }
+
+    const kpis = document.getElementById("stats-diag-kpis");
+    if (kpis) {
+      kpis.replaceChildren();
+      [
+        { lbl: "평균 킬", val: `${diag.metrics.avgKills}` },
+        { lbl: "평균 딜", val: `${diag.metrics.avgDamage}` },
+        { lbl: "평균 생존", val: `${diag.metrics.avgSurvivalMin}분` },
+        { lbl: "TOP10", val: `${diag.metrics.top10RatePct}%` },
+        { lbl: "초반 탈락", val: `${diag.metrics.earlyDeathRatePct}%` },
+      ].forEach((item) => {
+        const cell = document.createElement("div");
+        cell.className = "diag-kpi-cell";
+        const v = document.createElement("div");
+        v.className = "dk-val";
+        v.textContent = item.val;
+        const l = document.createElement("div");
+        l.className = "dk-lbl";
+        l.textContent = item.lbl;
+        cell.append(v, l);
+        kpis.appendChild(cell);
+      });
+    }
+
+    document.getElementById("stats-weak-title").textContent = diag.weakness.label;
+    document.getElementById("stats-weak-badge").textContent = diag.weakness.badge;
+    document.getElementById("stats-weak-summary").textContent = diag.weakness.summary;
+
+    const notesEl = document.getElementById("stats-weak-notes");
+    if (notesEl) {
+      notesEl.replaceChildren();
+      (diag.weakness.secondaryNotes || []).forEach((line) => {
+        const p = document.createElement("div");
+        p.className = "sub-text";
+        p.style.fontSize = "11.5px";
+        p.textContent = "- " + line;
+        notesEl.appendChild(p);
+      });
+    }
+
+    document.getElementById("stats-routine-title").textContent = diag.routine.title;
+    const stepsEl = document.getElementById("stats-routine-steps");
+    if (stepsEl) {
+      stepsEl.replaceChildren();
+      (diag.routine.steps || []).forEach((st) => {
+        const row = document.createElement("div");
+        row.className = "routine-step";
+        const body = document.createElement("div");
+        body.className = "routine-step-body";
+        const t = document.createElement("div");
+        t.className = "routine-step-title";
+        t.textContent = `${st.order}. ${st.title} (${st.durationLabel})`;
+        const d = document.createElement("div");
+        d.className = "routine-step-detail";
+        d.textContent = st.detail;
+        body.append(t, d);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "routine-jump-btn";
+        btn.dataset.routineJump = st.jumpTarget;
+        btn.textContent = st.jumpLabel;
+        btn.addEventListener("click", () => jumpToRoutineDrill(st.jumpTarget));
+        row.append(body, btn);
+        stepsEl.appendChild(row);
+      });
+    }
+
+    const bridge = BANK.coachingBridgeCopy({ source: "stats_diagnosis", focus: diag.weakness.code, score: diag.healthScore });
+    const link = document.getElementById("stats-coaching-link");
+    if (link) {
+      link.href = diag.coachingUrl || bridge.url;
+      document.getElementById("stats-coaching-eyebrow").textContent = bridge.eyebrow;
+      document.getElementById("stats-coaching-title").textContent = bridge.title;
+      document.getElementById("stats-coaching-desc").textContent = bridge.desc;
+      document.getElementById("stats-coaching-cta").textContent = `${bridge.cta} ›`;
+    }
+  }
+
+  async function runStatsDiagnosis(useDemoOnly) {
+    const platEl = document.getElementById("stats-diag-platform");
+    const nickEl = document.getElementById("stats-diag-nick");
+    const runBtn = document.getElementById("stats-diag-run-btn");
+    const platform = platEl && platEl.value === "kakao" ? "kakao" : "steam";
+    const nick = nickEl ? nickEl.value.trim() : "";
+
+    if (useDemoOnly) {
+      const seed = nick && /^[A-Za-z0-9_-]{2,24}$/.test(nick) ? nick : `Demo_${platform}`;
+      const demo = BANK.analyzePubgStatsDiagnosis(BANK.buildDemoStatsMatches(platform, seed), {
+        platform,
+        mode: "demo_fallback",
+        fallbackReason: "demo_preview",
+        seedKey: seed,
+      });
+      renderStatsDiagnosis(demo);
+      showToast("최근 10판 데모 폴백 진단을 불러왔어요");
+      return;
+    }
+
+    if (!/^[A-Za-z0-9_-]{2,24}$/.test(nick)) {
+      showToast("배그 닉네임은 영문 · 숫자 · _ · - 2~24자로 입력해 주세요");
+      if (nickEl) nickEl.focus();
+      return;
+    }
+
+    if (runBtn) {
+      runBtn.disabled = true;
+      runBtn.textContent = "진단 중...";
+    }
+    try {
+      const url = `/api/pubg-app/stats-diagnosis?platform=${encodeURIComponent(platform)}&nickname=${encodeURIComponent(nick)}`;
+      const res = await fetch(url, { headers: { Accept: "application/json" } });
+      const data = await res.json();
+      if (res.ok && data && data.ok && data.diagnosis) {
+        renderStatsDiagnosis(data.diagnosis);
+      } else {
+        throw new Error("fallback");
+      }
+    } catch {
+      const demo = BANK.analyzePubgStatsDiagnosis(BANK.buildDemoStatsMatches(platform, nick), {
+        platform,
+        mode: "demo_fallback",
+        fallbackReason: "offline_fallback",
+        seedKey: nick,
+      });
+      renderStatsDiagnosis(demo);
+    } finally {
+      if (runBtn) {
+        runBtn.disabled = false;
+        runBtn.textContent = "자동 진단";
+      }
+    }
+  }
+
+  document.getElementById("stats-diag-run-btn").addEventListener("click", () => runStatsDiagnosis(false));
+  document.getElementById("stats-diag-demo-btn").addEventListener("click", () => runStatsDiagnosis(true));
+
+  // ── Phase 7: 브리핑 단어장 공유 커뮤니티 & 내 단어장 커스텀 덱 ──
+  const glossState = {
+    view: "packs",
+    query: "",
+    map: "all",
+    situation: "all",
+    deck: BANK.normalizeGlossaryDeck(loadJson(STORAGE_KEYS.glossaryDeck, [])),
+  };
+
+  function updateGlossDeckBadge() {
+    const el = document.getElementById("gloss-deck-count");
+    if (el) el.textContent = `내 덱 ${glossState.deck.length}개`;
+  }
+
+  function saveGlossDeck(nextList) {
+    glossState.deck = BANK.normalizeGlossaryDeck(nextList);
+    saveJson(STORAGE_KEYS.glossaryDeck, glossState.deck);
+    updateGlossDeckBadge();
+  }
+
+  function switchGlossView(view) {
+    glossState.view = view === "deck" ? "deck" : "packs";
+    const tabPacks = document.getElementById("gloss-tab-packs");
+    const tabDeck = document.getElementById("gloss-tab-deck");
+    const panelPacks = document.getElementById("gloss-panel-packs");
+    const panelDeck = document.getElementById("gloss-panel-deck");
+    if (tabPacks) {
+      tabPacks.classList.toggle("on", glossState.view === "packs");
+      tabPacks.setAttribute("aria-selected", String(glossState.view === "packs"));
+    }
+    if (tabDeck) {
+      tabDeck.classList.toggle("on", glossState.view === "deck");
+      tabDeck.setAttribute("aria-selected", String(glossState.view === "deck"));
+    }
+    if (panelPacks) panelPacks.hidden = glossState.view !== "packs";
+    if (panelDeck) panelDeck.hidden = glossState.view !== "deck";
+    if (glossState.view === "deck") renderGlossDeck();
+  }
+
+  document.querySelectorAll("#gloss-tab-seg [data-gloss-view]").forEach((btn) => {
+    btn.addEventListener("click", () => switchGlossView(btn.dataset.glossView));
+  });
+
+  function renderGlossFilters() {
+    const mapRow = document.getElementById("gloss-map-row");
+    const sitRow = document.getElementById("gloss-sit-row");
+    if (mapRow) {
+      mapRow.replaceChildren();
+      BANK.MAP_FILTERS.forEach((m) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "chip-mini" + (glossState.map === m.key ? " on" : "");
+        b.textContent = m.label;
+        b.addEventListener("click", () => {
+          glossState.map = m.key;
+          renderGlossCommunity();
+        });
+        mapRow.appendChild(b);
+      });
+    }
+    if (sitRow) {
+      sitRow.replaceChildren();
+      BANK.GLOSSARY_SITUATIONS.forEach((s) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "chip-mini" + (glossState.situation === s.key ? " on" : "");
+        b.textContent = s.label;
+        b.addEventListener("click", () => {
+          glossState.situation = s.key;
+          renderGlossCommunity();
+        });
+        sitRow.appendChild(b);
+      });
+    }
+  }
+
+  function renderGlossCommunity() {
+    renderGlossFilters();
+    updateGlossDeckBadge();
+    const packs = BANK.filterGlossaryPacks(BANK.GLOSSARY_COMMUNITY_PACKS, {
+      query: glossState.query,
+      map: glossState.map,
+      situation: glossState.situation,
+    });
+    const cntEl = document.getElementById("gloss-pack-count");
+    if (cntEl) cntEl.textContent = `${packs.length}팩`;
+    const listEl = document.getElementById("gloss-pack-list");
+    if (!listEl) return;
+    listEl.replaceChildren();
+    if (!packs.length) {
+      const empty = document.createElement("div");
+      empty.className = "dict-empty";
+      empty.textContent = "조건에 맞는 공유 단어장 팩이 없어요. 필터를 넓혀 보세요.";
+      listEl.appendChild(empty);
+      return;
+    }
+    packs.forEach((pack) => {
+      const card = document.createElement("div");
+      card.className = "gloss-pack-card";
+
+      const head = document.createElement("div");
+      head.className = "voice-scen-head";
+      const title = document.createElement("strong");
+      title.style.fontSize = "13.5px";
+      title.style.color = "var(--ink-strong)";
+      title.textContent = pack.title;
+      const author = document.createElement("span");
+      author.className = "badge badge-muted";
+      author.textContent = `${pack.authorLabel} · ${pack.entries.length}개`;
+      head.append(title, author);
+
+      const sum = document.createElement("p");
+      sum.className = "sub-text";
+      sum.style.marginTop = "4px";
+      sum.textContent = pack.summary;
+      card.append(head, sum);
+
+      pack.entries.forEach((entry) => {
+        const row = document.createElement("div");
+        row.className = "gloss-entry-mini";
+        const t = document.createElement("strong");
+        t.textContent = entry.term + " · ";
+        const c = document.createElement("span");
+        c.textContent = entry.call;
+        row.append(t, c);
+        card.appendChild(row);
+      });
+
+      const actions = document.createElement("div");
+      actions.className = "btn-row";
+      actions.style.marginTop = "8px";
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "btn-indigo";
+      saveBtn.textContent = "내 단어장에 팩 저장";
+      saveBtn.addEventListener("click", () => {
+        const merged = glossState.deck.concat(pack.entries.map((e) => ({ ...e, packId: pack.id })));
+        saveGlossDeck(merged);
+        showToast(`'${pack.title}'을(를) 내 단어장에 저장했어요`);
+      });
+      const shareBtn = document.createElement("button");
+      shareBtn.type = "button";
+      shareBtn.className = "btn-sec";
+      shareBtn.textContent = "팩 텍스트 공유 복사";
+      shareBtn.addEventListener("click", () => {
+        copyPlainText(BANK.formatGlossaryPackShare(pack), "단어장 팩 텍스트를 복사했어요");
+      });
+      actions.append(saveBtn, shareBtn);
+      card.appendChild(actions);
+      listEl.appendChild(card);
+    });
+  }
+
+  function renderGlossDeck() {
+    updateGlossDeckBadge();
+    const listEl = document.getElementById("gloss-my-deck-list");
+    if (!listEl) return;
+    listEl.replaceChildren();
+    if (!glossState.deck.length) {
+      const empty = document.createElement("div");
+      empty.className = "dict-empty";
+      empty.textContent = "저장된 단어장이 비어 있어요. 공유 팩을 저장하거나 위에서 직접 추가해 보세요.";
+      listEl.appendChild(empty);
+      return;
+    }
+    glossState.deck.forEach((entry) => {
+      const card = document.createElement("div");
+      card.className = "gloss-pack-card";
+      const top = document.createElement("div");
+      top.className = "voice-scen-head";
+      const left = document.createElement("strong");
+      left.style.fontSize = "13px";
+      left.style.color = "var(--ink-strong)";
+      left.textContent = entry.term;
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "chip-mini";
+      del.textContent = "삭제";
+      del.addEventListener("click", () => {
+        saveGlossDeck(glossState.deck.filter((x) => x.id !== entry.id));
+        renderGlossDeck();
+        showToast("단어장 항목을 삭제했어요");
+      });
+      top.append(left, del);
+      const m = document.createElement("div");
+      m.className = "sub-text";
+      m.style.marginTop = "3px";
+      m.textContent = `${CALLOUT_MAP_LABEL[entry.mapKey] || "공통"} · ${entry.meaning}`;
+      const c = document.createElement("div");
+      c.className = "gloss-entry-mini";
+      c.textContent = entry.call;
+      card.append(top, m, c);
+      listEl.appendChild(card);
+    });
+  }
+
+  document.getElementById("gloss-search").addEventListener("input", (e) => {
+    glossState.query = String(e.target.value || "").slice(0, 40);
+    renderGlossCommunity();
+  });
+
+  document.getElementById("gloss-custom-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const termEl = document.getElementById("gloss-term-input");
+    const mapEl = document.getElementById("gloss-map-select");
+    const sitEl = document.getElementById("gloss-sit-select");
+    const meanEl = document.getElementById("gloss-meaning-input");
+    const callEl = document.getElementById("gloss-call-input");
+    const clean = BANK.sanitizeGlossaryEntry({
+      term: termEl ? termEl.value : "",
+      mapKey: mapEl ? mapEl.value : "common",
+      situation: sitEl ? sitEl.value : "fight",
+      meaning: meanEl ? meanEl.value : "",
+      call: callEl ? callEl.value : "",
+    });
+    if (!clean) {
+      showToast("용어 이름(2자 이상)과 실전 콜 예시(4자 이상)를 입력해 주세요");
+      return;
+    }
+    saveGlossDeck([clean].concat(glossState.deck));
+    if (termEl) termEl.value = "";
+    if (meanEl) meanEl.value = "";
+    if (callEl) callEl.value = "";
+    renderGlossDeck();
+    showToast(`'${clean.term}' 항목을 내 단어장에 추가했어요`);
+  });
+
+  document.getElementById("gloss-export-btn").addEventListener("click", () => {
+    const text = BANK.formatCustomDeckShare(glossState.deck);
+    if (!text) {
+      showToast("공유할 단어장 항목이 아직 없어요");
+      return;
+    }
+    copyPlainText(text, "내 단어장 전체 텍스트를 복사했어요");
   });
 
   // ── 초기 렌더 ───────────────────────────────────────────────────────────
@@ -12758,6 +14536,9 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   renderVoiceScenarios();
   renderVoiceScenarioBody();
   setVoiceMode(voiceMode);
+  renderT60Scenarios();
+  renderT60Body();
+  renderGlossCommunity();
   renderMyKkanbuBar();
   renderMyRoles();
   renderMyMannerTags();
@@ -12779,16 +14560,23 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   initGrowth();
   loadGmiOfficialTiers();
 
-  // URL 해시(#briefing | #tier | #kkanbu | #review | #community | #tools | #cook | #sens | #voice) 직접 진입 지원
+  // URL 해시(#briefing | #tier | #kkanbu | #review | #community | #tools | #cook | #sens | #voice | #tactical60 | #stats | #glossary) 직접 진입 지원
   const initialHash = location.hash.replace(/^#/, "");
   if (TAB_META[initialHash]) switchTab(initialHash);
   else if (initialHash === "tools" || initialHash === "cook" || initialHash === "sens") {
     switchTab("briefing");
     switchMiniTool(initialHash === "sens" ? "sens" : "cook", true);
-  } else if (initialHash === "voice") {
+  } else if (initialHash === "voice" || initialHash === "tactical60") {
     switchTab("briefing");
-    const vc = document.getElementById("voice-drill-card");
-    if (vc) vc.scrollIntoView({ behavior: "smooth", block: "start" });
+    switchDrillTrack(initialHash === "tactical60" ? "tactical60" : "brief515", true);
+  } else if (initialHash === "stats") {
+    switchTab("briefing");
+    const sc = document.getElementById("stats-diag-card");
+    if (sc) sc.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (initialHash === "glossary") {
+    switchTab("briefing");
+    const gc = document.getElementById("glossary-community-card");
+    if (gc) gc.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   // ── Phase 4: 오프라인 앱 셸 서비스워커 (https · localhost 에서만 · /api 요청은 가로채지 않음) ──
