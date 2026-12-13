@@ -228,7 +228,7 @@ function mountGoLevelTest(app, deps) {
   });
   async function undoBook(made, reason) {
     if (made.bookingId) await sbRpc("cancel_booking", { p_student_id: made.studentId, p_booking_id: made.bookingId }).catch(() => {});
-    if (made.consultId) await sbPatch("consults", `id=eq.${made.consultId}`, { status: "cancelled", cancel_reason: reason, updated_at: iso() }).catch(() => {});
+    if (made.consultId) await sbPatch("consults", `id=eq.${made.consultId}`, { status: "cancelled", intake_state: "expired", cancel_reason: reason, updated_at: iso() }).catch(() => {});
   }
 
   // 3) 「입금했어요」 · 「결제했어요」 — 결제 요청(대기) 1건 · 진행자 DM(가확정) · 오너 승인 카드
@@ -312,7 +312,12 @@ function mountGoLevelTest(app, deps) {
         await sbPatch("slot_bookings", `id=eq.${Number(row.booking_id)}&status=in.(${LIVE_BOOKING.join(",")})`, { status: "cancelled", cancelled_at: at }).catch(() => {});
       } else if (out?.error && out.error !== "not_found") log.error("[go-lt] cancel_booking", row.id, out.error);
     }
-    if (row.consult_id) await sbPatch("consults", `id=eq.${row.consult_id}&status=neq.done`, { status: "cancelled", cancel_reason: reason, updated_at: at }).catch(() => {});
+    if (row.consult_id) {
+      const cPatch = { status: "cancelled", cancel_reason: reason, updated_at: at };
+      // 미확정(awaiting_deposit) 취소/만료는 DB CHECK('awaiting_deposit','confirmed','expired')에 맞춰 expired 로 전이해 큐를 점유하지 않게 한다
+      if (row.lt_state !== "confirmed") cPatch.intake_state = "expired";
+      await sbPatch("consults", `id=eq.${row.consult_id}&status=neq.done`, cPatch).catch(() => {});
+    }
     let refundDue = row.lt_state === "confirmed";
     if (row.payment_request_id && row.lt_state === "claimed") {
       const rej = await sbPatch("payment_requests", `id=eq.${row.payment_request_id}&status=eq.pending`, { status: "rejected", decided_by: `go:${state}`, decided_at: at }).catch(() => []);

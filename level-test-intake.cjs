@@ -195,6 +195,29 @@ async function filterConfirmedConsultBookings(sbSelect, bookings, consultSlotIds
   });
 }
 
+// 입금 확인 완료 뒤 일정 조율 맞춤 DM 공용 발송(level-test-intake · bank-match 공용 · 멱등: intake_dms.consult_id 유일)
+async function firePostDepositDm(intakeDm, r, log = console) {
+  if (!intakeDm || typeof intakeDm.onApply !== "function" || !r || !r.id || !r.discord_handle || r.kind === "direct_lecture") return null;
+  try {
+    return await intakeDm.onApply({
+      consultId: r.id,
+      handle: String(r.discord_handle),
+      card: null,
+      bpiText: null,
+      fields: {
+        nick: String(r.discord_handle).trim().replace(/^@/, "").replace(/#\d{4}$/, ""),
+        tier: r.best_tier || null,
+        focus: r.focus || null,
+        memo: r.memo || null,
+        playtime: r.play_slots && r.play_slots.length ? playText(r.play_slots) : null,
+      },
+    });
+  } catch (e) {
+    log.error(`[intake-dm] #${r.id}`, e?.status || e?.message);
+    return null;
+  }
+}
+
 // deps: sbSelect, sbPatch, sbInsert, dm, ownerDiscordId, intakeDm?(optional), now, log
 function createLevelTestIntake(deps) {
   const now = deps.now || (() => Date.now());
@@ -206,7 +229,7 @@ function createLevelTestIntake(deps) {
     try {
       const rows = await deps.sbSelect("consults",
         "select=id,kind,consult_type,charge_type,fee,status,done_at,paid_status,payment_id,intake_state,deposit_due_at,discord_handle,game_nick,platform,best_tier,avg_damage,damage_basis,play_slots,avail_windows,focus,memo"
-        + "&intake_state=eq.awaiting_deposit&order=id.asc&limit=50");
+        + "&intake_state=eq.awaiting_deposit&status=neq.cancelled&or=(kind.is.null,kind.neq.direct_lecture)&order=id.asc&limit=50");
       let confirmed = 0, expired = 0;
       for (const r of rows) {
         try {
@@ -217,21 +240,7 @@ function createLevelTestIntake(deps) {
             const claim = await deps.sbPatch("consult_cards", `consult_id=eq.${r.id}&confirmed_dm_at=is.null`, { confirmed_dm_at: new Date(now()).toISOString() });
             if (Array.isArray(claim) && claim.length && deps.ownerDiscordId) await deps.dm(String(deps.ownerDiscordId), confirmedLine(r));
             // 입금 확인 완료 뒤에만 일정 조율 맞춤 DM 발송(v2 신청 직후 발송 차단 보완)
-            if (deps.intakeDm && typeof deps.intakeDm.onApply === "function" && r.discord_handle && r.kind !== "direct_lecture") {
-              await deps.intakeDm.onApply({
-                consultId: r.id,
-                handle: String(r.discord_handle),
-                card: null,
-                bpiText: null,
-                fields: {
-                  nick: String(r.discord_handle).trim().replace(/^@/, "").replace(/#\d{4}$/, ""),
-                  tier: r.best_tier || null,
-                  focus: r.focus || null,
-                  memo: r.memo || null,
-                  playtime: r.play_slots && r.play_slots.length ? playText(r.play_slots) : null,
-                },
-              }).catch((e) => log.error(`[intake-dm] #${r.id}`, e?.status || e?.message));
-            }
+            await firePostDepositDm(deps.intakeDm, r, log);
             confirmed++; log.log(`[level-test] #${r.id} 신청 완료`);
           } else if (r.status === "done" || r.done_at) {
             // §9.64.2 보완(총무 11/10 · 「상담을 마친 건은 입금 기한으로 취소하지 않기」) — 기한이 지나도 그대로 「입금 대기」로 둔다(= 입금 확인 필요 · 사람이 통장 대사)
@@ -253,5 +262,5 @@ module.exports = {
   DUP_MS, findRecentDuplicate, CONTACT, ERROR_TEXT, validDiscord, DUE_MS, TIERS, BLOCKS,
   isV2, parseV2, windowsText, playText, confirmedLine, createLevelTestIntake,
   COURSE_APPLY_RE, isCourseApplyType, consultTypeOf, isPaidLevelTest, isConsultPaymentConfirmed,
-  shouldAutoExpire, filterConfirmedConsultBookings,
+  shouldAutoExpire, filterConfirmedConsultBookings, firePostDepositDm,
 };

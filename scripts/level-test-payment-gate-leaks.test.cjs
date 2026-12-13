@@ -630,3 +630,199 @@ test("Fix 4C: fee=0 수강권 계좌이체 · 비-레벨테스트 신청은 48�
   const cands = await bm.candidates({ amount: 20000, occurred_at: ISO("2026-12-13T11:50:00") });
   assert.deepEqual(cands.map((x) => x.id), [202], "direct_lecture(fee=0) 수강권 신청 #201 은 20,000원 레벨테스트 후보에서 제외");
 });
+
+// ═══════════════════════════════════════════════════════════════
+// 5. BLOCK #1 — /go 취소·undo intake_state 전이 + level-test-intake limit=50 쿼리 기아 방지
+// ═══════════════════════════════════════════════════════════════
+test("BLOCK #1a: /go 취소 · 만료 · undoBook 은 consults.intake_state 를 awaiting_deposit 에서 expired 로 전이하고, 확정 후 취소는 confirmed 유지", async () => {
+  const nowMs = T("2026-12-13T12:00:00");
+  const ALLOWED_STATES = new Set([null, "awaiting_deposit", "confirmed", "expired"]);
+  const makeHarness = ({ raceOnPatch = false } = {}) => {
+    const fake = makeFakeDb({
+      staff: [{ id: 2, name: "트레이너A", role: "trainer", discord_id: "1001", active: true }],
+      trainer_slots: [{ id: 50, trainer_id: 2, slot_start: ISO("2026-12-15T18:00:00"), lesson_type: "consult", status: "open", duration_min: 90 }],
+      go_applications: [{ id: 7, email: "g@example.test", display_name: "손님", contact: "g", v: "v1", lt_state: null, is_test: false }],
+      students: [], consults: [], payment_requests: [], slot_bookings: [],
+    });
+    const routes = {};
+    const fakeApp = { get: (p, _l, h) => { routes["GET " + p] = h; }, post: (p, _l, h) => { routes["POST " + p] = h; } };
+    const sbPatch = async (tb, f, p) => {
+      if (raceOnPatch && tb === "go_applications") return [];
+      return fake.sbPatch(tb, f, p);
+    };
+    const api = goLt.mountGoLevelTest(fakeApp, {
+      sbSelect: fake.sbSelect, sbInsert: fake.sbInsert, sbPatch,
+      sbRpc: async (fn, a) => {
+        if (fn === "book_slot") { const r = await fake.sbInsert("slot_bookings", { slot_id: a.p_slot_id, student_id: a.p_student_id, status: "booked" }); return { bookingId: r.id }; }
+        return { cancelled: true };
+      },
+      limit: () => null, whoami: async () => ({ id: "u1", email: "g@example.test", name: "손님" }),
+      opaqueId: (k, id) => `${k}~${id}`, readOpaqueId: (k, s) => Number(String(s).split("~")[1]),
+      dm: async () => true, ownerDiscordId: "1004", bank: () => ({ name: "은행", account: "000", holder: "아카데미" }),
+      cardLink: () => null, fee: () => 20000, now: () => nowMs, log: { log() {}, error() {} },
+    });
+    const invoke = async (k, body = {}) => {
+      let status = 200, json = null;
+      await routes[k]({ headers: { authorization: "Bearer x" }, body, query: {} }, { set() { return this; }, status(s) { status = s; return this; }, json(j) { json = j; return this; } });
+      return { status, json };
+    };
+    return { fake, api, invoke };
+  };
+
+  // (i) waiting 상태에서 손님 취소(release) → status='cancelled', intake_state='expired'
+  const h1 = makeHarness();
+  await h1.invoke("POST /api/go/book", { slotKey: "goslot~50", payMethod: "transfer" });
+  assert.equal(h1.fake.db.consults[0].intake_state, "awaiting_deposit");
+  const rCancel = await h1.invoke("POST /api/go/cancel");
+  assert.equal(rCancel.status, 200);
+  assert.equal(h1.fake.db.consults[0].status, "cancelled");
+  assert.equal(h1.fake.db.consults[0].intake_state, "expired");
+  assert.ok(ALLOWED_STATES.has(h1.fake.db.consults[0].intake_state));
+
+  // (ii) 중복 선택 레이스(undoBook) → status='cancelled', intake_state='expired'
+  const h2 = makeHarness({ raceOnPatch: true });
+  const rRace = await h2.invoke("POST /api/go/book", { slotKey: "goslot~50", payMethod: "transfer" });
+  assert.equal(rRace.status, 409);
+  assert.equal(h2.fake.db.consults[0].status, "cancelled");
+  assert.equal(h2.fake.db.consults[0].intake_state, "expired");
+  assert.ok(ALLOWED_STATES.has(h2.fake.db.consults[0].intake_state));
+
+  // (iii) 입금 확정(confirmed) 뒤 손님 취소 → intake_state 는 confirmed 유지
+  const h3 = makeHarness();
+  await h3.invoke("POST /api/go/book", { slotKey: "goslot~50", payMethod: "transfer" });
+  await h3.invoke("POST /api/go/paid", { depositorName: "손님" });
+  h3.fake.db.payment_requests[0].status = "approved";
+  await h3.api.sweep();
+  assert.equal(h3.fake.db.consults[0].intake_state, "confirmed");
+  const rAfter = await h3.invoke("POST /api/go/cancel");
+  assert.equal(rAfter.status, 200);
+  assert.equal(h3.fake.db.consults[0].status, "cancelled");
+  assert.equal(h3.fake.db.consults[0].intake_state, "confirmed");
+});
+
+test("BLOCK #1b: level-test-intake tick 쿼리는 cancelled 및 direct_lecture 를 제외해 limit=50 창 기아를 막는다", async () => {
+  const nowMs = T("2026-12-13T12:00:00");
+  const consults = [];
+  // 앞쪽 30건: cancelled + awaiting_deposit (레거시/고아 행)
+  for (let i = 1; i <= 30; i++) {
+    consults.push({
+      id: i, kind: "consult", consult_type: "level_test", charge_type: "paid", fee: 20000,
+      status: "cancelled", done_at: null, paid_status: "unpaid", payment_id: null,
+      intake_state: "awaiting_deposit", deposit_due_at: null, discord_handle: `cx_${i}`,
+      game_nick: null, platform: null, best_tier: null, avg_damage: null, damage_basis: null,
+      play_slots: [], avail_windows: [], focus: null, memo: null,
+    });
+  }
+  // 다음 30건: direct_lecture(수강권) + awaiting_deposit (비만료)
+  for (let i = 31; i <= 60; i++) {
+    consults.push({
+      id: i, kind: "direct_lecture", consult_type: null, charge_type: null, fee: 0,
+      status: "pending", done_at: null, paid_status: "unpaid", payment_id: null,
+      intake_state: "awaiting_deposit", deposit_due_at: ISO("2026-12-10T00:00:00"), discord_handle: `dl_${i}`,
+      game_nick: null, platform: null, best_tier: null, avg_damage: null, damage_basis: null,
+      play_slots: [], avail_windows: [], focus: null, memo: "신청: 레슨 10회 수강권",
+    });
+  }
+  // 61번(50건 창 너머): 입금 완료된 정상 레벨테스트 → 기아 없이 반드시 처리돼야 함!
+  consults.push({
+    id: 61, kind: "consult", consult_type: "level_test", charge_type: "paid", fee: 0,
+    status: "pending", done_at: null, paid_status: "paid", payment_id: 999,
+    intake_state: "awaiting_deposit", deposit_due_at: ISO("2026-12-15T12:00:00"), discord_handle: "fresh_user",
+    game_nick: "Fresh", platform: "steam", best_tier: "골드", avg_damage: 300, damage_basis: "ranked",
+    play_slots: ["mon:night"], avail_windows: [], focus: "에임", memo: null,
+  });
+  const fake = makeFakeDb({ consults, consult_cards: [] });
+  const dmCalls = [];
+  const lt = L.createLevelTestIntake({
+    now: () => nowMs, log: { log() {}, error() {} }, ownerDiscordId: "owner1",
+    sbSelect: fake.sbSelect, sbInsert: fake.sbInsert, sbPatch: fake.sbPatch,
+    dm: async () => true,
+    intakeDm: { onApply: async (arg) => { dmCalls.push(arg); return { sent: true }; } },
+  });
+  const out = await lt.tick();
+  assert.ok(fake.queries[0].includes("status=neq.cancelled"), fake.queries[0]);
+  assert.ok(fake.queries[0].includes("or=(kind.is.null,kind.neq.direct_lecture)"), fake.queries[0]);
+  assert.deepEqual(out, { rows: 1, confirmed: 1, expired: 0 });
+  assert.equal(fake.db.consults.find((c) => c.id === 61).intake_state, "confirmed");
+  assert.equal(dmCalls.length, 1);
+  assert.equal(dmCalls[0].consultId, 61);
+});
+
+// ═══════════════════════════════════════════════════════════════
+// 6. BLOCK #2 — bank-match.cjs 20,000원 자동 입금 확인 해피패스 intakeDm.onApply 호출
+// ═══════════════════════════════════════════════════════════════
+test("BLOCK #2: bank-match.cjs 20,000원 자동 확정 시 intakeDm.onApply 가 호출되고 server.js 가 getter 로 연결한다", async () => {
+  const srvSrc = fs.readFileSync(path.join(ROOT, "server.js"), "utf8");
+  assert.match(srvSrc, /createBankMatch\(\{[\s\S]*?intakeDm:\s*\(\)\s*=>\s*intakeDm/, "server.js 는 bankMatch 에 intakeDm getter 를 넘긴다");
+
+  const nowMs = T("2026-12-13T12:00:00");
+  const fake = makeFakeDb({
+    bank_alerts: [
+      { id: 501, direction: "in", amount: 20000, counterparty: "홍길동48", occurred_at: ISO("2026-12-13T11:55:00"), notified_at: null, match_status: null, match_kind: null, match_ref: null },
+    ],
+    payment_requests: [],
+    intake_applications: [],
+    consults: [
+      {
+        id: 48, kind: "consult", consult_type: "level_test", student_name: "홍길동",
+        fee: 0, paid_status: "unpaid", status: "pending", source: "site", registered_by: null,
+        depositor_name: "홍길동48", intake_state: "awaiting_deposit",
+        discord_handle: "@gildong_01", best_tier: "다이아", focus: "운영 판단", memo: "메모",
+        play_slots: ["mon:night", "sat:evening"], created_at: ISO("2026-12-13T11:00:00"),
+      },
+    ],
+  });
+  const dmCalls = [], ownerDms = [];
+  let lateIntakeDm = null;
+  const bm = bankMatch.createBankMatch({
+    sbSelect: fake.sbSelect, sbPatch: fake.sbPatch, sbInsert: fake.sbInsert,
+    notifyOwner: async (text) => { ownerDms.push(text); return true; },
+    levelTestFee: () => 20000, products: () => [],
+    intakeDm: () => lateIntakeDm,
+    now: () => nowMs, log: { log() {}, warn() {}, error() {} },
+  });
+  // server.js 기동 순서 재현: createBankMatch 이후에 intakeDm 초기화
+  lateIntakeDm = { onApply: async (arg) => { dmCalls.push(arg); return { sent: true }; } };
+
+  const r = await bm.onSaved(fake.db.bank_alerts[0]);
+  assert.equal(r.auto, "paid");
+  assert.equal(fake.db.consults[0].paid_status, "paid");
+  assert.equal(fake.db.consults[0].intake_state, "confirmed");
+  assert.equal(dmCalls.length, 1, "자동 입금 확인 해피패스에서 일정 조율 DM 발송");
+  assert.equal(dmCalls[0].consultId, 48);
+  assert.equal(dmCalls[0].handle, "@gildong_01");
+  assert.equal(dmCalls[0].fields.nick, "gildong_01");
+  assert.equal(dmCalls[0].fields.tier, "다이아");
+  assert.equal(dmCalls[0].fields.focus, "운영 판단");
+  assert.equal(dmCalls[0].fields.playtime, "토 저녁 · 월 밤");
+  assert.equal(ownerDms.length, 1);
+
+  // intakeDm.onApply 가 실패해도 auto='paid' · 오너 알림은 망가지지 않고, 두 번째 호출(이미 notified_at 채워짐)은 중복 발송 안 함
+  const fake2 = makeFakeDb({
+    bank_alerts: [
+      { id: 502, direction: "in", amount: 20000, counterparty: "홍길동49", occurred_at: ISO("2026-12-13T11:55:00"), notified_at: null },
+    ],
+    payment_requests: [], intake_applications: [],
+    consults: [
+      {
+        id: 49, kind: "consult", student_name: "홍길동", fee: 0, paid_status: "unpaid", status: "pending",
+        source: "site", registered_by: null, depositor_name: "홍길동49", intake_state: "awaiting_deposit",
+        discord_handle: "fail_dm_user", best_tier: null, focus: "에임", memo: null, play_slots: [],
+        created_at: ISO("2026-12-13T11:00:00"),
+      },
+    ],
+  });
+  let failCalls = 0;
+  const bm2 = bankMatch.createBankMatch({
+    sbSelect: fake2.sbSelect, sbPatch: fake2.sbPatch, sbInsert: fake2.sbInsert,
+    notifyOwner: async () => true, levelTestFee: () => 20000, products: () => [],
+    intakeDm: { onApply: async () => { failCalls++; throw new Error("discord_down"); } },
+    now: () => nowMs, log: { log() {}, warn() {}, error() {} },
+  });
+  const r2 = await bm2.onSaved(fake2.db.bank_alerts[0]);
+  assert.equal(r2.auto, "paid");
+  assert.equal(failCalls, 1);
+  const r2Dup = await bm2.onSaved(fake2.db.bank_alerts[0]);
+  assert.equal(r2Dup.already, true);
+  assert.equal(failCalls, 1, "재호출 시 중복 발송 없음");
+});

@@ -7534,6 +7534,7 @@ const bankMatch = require("./bank-match.cjs").createBankMatch({
   lowRemaining: async () => (await remainFromDB()).lessons,            // 잔여 P(아래 remainFromDB · 수료 · 중지 제외)
   autoKnown: () => process.env.AUTO_MATCH_KNOWN_STUDENT !== "0",
   autoExclude: () => String(process.env.BANK_AUTO_EXCLUDE_STUDENTS || "").split(",").map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0),
+  intakeDm: () => intakeDm,
   notifyOwner: async (text, extra) => {
     const oid = process.env.MRI_OWNER_ID; if (!botClient || !oid) return false;
     try { const u = await botClient.users.fetch(String(oid)); await u.send(extra && Array.isArray(extra.components) && extra.components.length ? { content: text, components: extra.components } : text); return true; }
