@@ -15,8 +15,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const http = require("node:http");
+const os = require("node:os");
 const path = require("node:path");
 const express = require("express");
+const { build: buildSite } = require("./build-site.cjs");
 
 const ROOT = path.join(__dirname, "..");
 const BANK = require("../pubg-app-bank.js");
@@ -214,8 +216,8 @@ test("Phase 9-4: 24장 실제 배그 현장/위성 WebP 실파일 · 매니페�
     assert.match(entry.real_map, /^\/assets\/pubg-app\/tactical\/map_\d{2}\.webp$/);
     assert.ok(entry.view_note && entry.view_note.length >= 6);
 
-    const viewAbs = path.join(ROOT, "public", entry.real_photo.replace(/^\//, ""));
-    const mapAbs = path.join(ROOT, "public", entry.real_map.replace(/^\//, ""));
+    const viewAbs = path.join(ROOT, entry.real_photo.replace(/^\//, ""));
+    const mapAbs = path.join(ROOT, entry.real_map.replace(/^\//, ""));
     assert.ok(fs.existsSync(viewAbs), `현장 사진 실파일 없음: ${viewAbs}`);
     assert.ok(fs.existsSync(mapAbs), `위성 지형 실파일 없음: ${mapAbs}`);
     assert.ok(isWebpBuffer(fs.readFileSync(viewAbs)), `WebP 시그니처: ${entry.real_photo}`);
@@ -227,6 +229,23 @@ test("Phase 9-4: 24장 실제 배그 현장/위성 WebP 실파일 · 매니페�
     });
     assert.equal(dirty.real_photo, entry.real_photo, "외부/XSS 경로 차단 후 정본 폴백");
     assert.equal(dirty.real_map, entry.real_map, "외부/XSS 경로 차단 후 정본 폴백");
+  }
+
+  // Cloudflare Pages build-site dist/<url> 경로 24장 전수 일치 회귀 검증 (404 차단)
+  const distOut = fs.mkdtempSync(path.join(os.tmpdir(), "pubg-p9-dist-"));
+  try {
+    buildSite({ out: distOut });
+    assert.ok(fs.existsSync(path.join(distOut, "pubg-app-media-manifest.json")), "dist/pubg-app-media-manifest.json 존재");
+    for (const id of scIds) {
+      const e = MANIFEST.scenarios[id];
+      for (const u of [e.real_photo, e.real_map]) {
+        const distFile = path.join(distOut, u.replace(/^\//, ""));
+        assert.ok(fs.existsSync(distFile), `dist/${u.replace(/^\//, "")} 실재 확인`);
+        assert.ok(isWebpBuffer(fs.readFileSync(distFile)), `dist WebP 헤더 확인: ${u}`);
+      }
+    }
+  } finally {
+    fs.rmSync(distOut, { recursive: true, force: true });
   }
 
   // SVG 오버레이가 흰 배경/가짜 격자(tb-grid)를 영구 퇴출했는지 검증
@@ -305,6 +324,7 @@ test("Phase 9 감사: DOM 요소 · 이모지/네온/유튜브 0 · XSS(innerHTM
   assert.equal(/fetch\s*\(|\/api\//.test(p9Js), false, "Phase 9 JS 서버 DB 쓰기 0건");
   assert.equal(/console\.(log|debug)\(/.test(p9Js), false, "Phase 9 JS console.log 0건");
   assert.ok(p9Js.includes("createStereoPanner") && p9Js.includes("createBiquadFilter"), "순수 WebAudio API 합성 노드 확인");
+  assert.ok(HTML.includes("renderT4mMedia(cur.sc, currentT4mOverlayOpts(cur.sc))"), "비동기 매니페스트 재렌더 시 활성 오버레이 옵션 보존");
 
   // 정본 ↔ HTML 인라인 동기화 일치
   for (const t of sync.TARGETS) {

@@ -676,7 +676,7 @@ function mountPubgAppScenes(app, deps = {}) {
   const limitFn = typeof deps.limit === "function" ? deps.limit : () => (req, res, next) => next();
   const sceneLimit = limitFn("pubg_app_scene", 240, 60_000);
   const scenes = loadPubgAppScenes(deps.dir);
-  const tacticalAssets = loadWebpDir(deps.tacticalDir || nodePath.join(__dirname, "public", "assets", "pubg-app", "tactical"));
+  const tacticalAssets = loadWebpDir(deps.tacticalDir || nodePath.join(__dirname, "assets", "pubg-app", "tactical"));
   const manifestPath = deps.manifestPath || nodePath.join(__dirname, "pubg-app-media-manifest.json");
 
   app.get("/pubg-app-scenes/:sceneFile", sceneLimit, (req, res) => {

@@ -94,3 +94,26 @@ test("Google Play TWA 필수 자산 — .well-known/assetlinks.json · pubg-app.
   assert.ok(manifest.icons.some((i) => i.sizes === "512x512" && i.purpose === "maskable"));
   assert.ok(Array.isArray(manifest.screenshots) && manifest.screenshots.length >= 4);
 });
+
+test("Phase 9 매니페스트 정적 자산 — build-site dist/<url> 경로에 24장 WebP 전부 실재(404 회귀 차단)", () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "site-phase9-"));
+  try {
+    build({ out });
+    const manifestInDist = path.join(out, "pubg-app-media-manifest.json");
+    assert.ok(fs.existsSync(manifestInDist), "dist/pubg-app-media-manifest.json 실재");
+    const mediaManifest = JSON.parse(fs.readFileSync(manifestInDist, "utf8"));
+    const entries = Object.values(mediaManifest.scenarios || {});
+    assert.equal(entries.length, 12);
+    for (const sc of entries) {
+      for (const url of [sc.real_photo, sc.real_map]) {
+        assert.match(url, /^\/assets\/pubg-app\/tactical\/(view|map)_\d{2}\.webp$/);
+        const rel = url.replace(/^\//, "");
+        const distAbs = path.join(out, rel);
+        assert.ok(fs.existsSync(distAbs), `Cloudflare Pages dist 누락(404 위험): ${rel}`);
+        assert.ok(fs.statSync(distAbs).size > 1024, `dist 자산 크기 검증: ${rel}`);
+      }
+    }
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});

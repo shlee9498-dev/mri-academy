@@ -17449,6 +17449,15 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     }
   }
 
+  function currentT4mOverlayOpts(sc) {
+    if (!t4mAnswered || !sc || !Array.isArray(sc.options)) return {};
+    const correctOpt = sc.options[sc.correctIndex];
+    return {
+      selectedKey: t4mSelectedKey,
+      revealCorrectKey: correctOpt ? correctOpt.key : "",
+    };
+  }
+
   function renderT4mMedia(sc, overlayOpts) {
     const media = BANK.resolveTacticalScenarioMedia(sc.id, runtimeMediaManifest);
     const photoImg = document.getElementById("tb-photo-img");
@@ -17464,7 +17473,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
       mapImg.alt = media.mapAlt;
     }
     if (landmarkPill) landmarkPill.textContent = media.landmark;
-    if (stageEl) mountTrustedSvg(stageEl, VIS.renderTacticalBoardSvg(sc, overlayOpts || {}));
+    if (stageEl) mountTrustedSvg(stageEl, VIS.renderTacticalBoardSvg(sc, overlayOpts || currentT4mOverlayOpts(sc)));
     applyT4mViewMode(t4mViewMode);
   }
 
@@ -18752,7 +18761,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
         if (data && typeof data === "object" && data.scenarios && typeof data.scenarios === "object") {
           runtimeMediaManifest = data;
           const cur = currentT4mScenario();
-          if (cur && cur.sc) renderT4mMedia(cur.sc, {});
+          if (cur && cur.sc) renderT4mMedia(cur.sc, currentT4mOverlayOpts(cur.sc));
         }
       })
       .catch(() => {});
