@@ -4842,6 +4842,655 @@ function importSettingsDiaryJson(rawText) {
   };
 }
 
+// ── 17) Item #61 Phase 9-0: 실사 현장 사진 + 공식 HD 위성 지형 매니페스트 정본 ──
+const TACTICAL_MEDIA_VIEW_MODES = Object.freeze(["real_photo", "real_map"]);
+
+const TACTICAL_MEDIA_MANIFEST_FALLBACK = Object.freeze({
+  version: 2,
+  defaultView: "real_photo",
+  scenarios: Object.freeze({
+    "tm-erangel-1": Object.freeze({
+      mapKey: "erangel",
+      landmark: "에란겔 무HUD 리플 — 차량 + 2층집·능선 수목선 현장",
+      view_note: "에란겔 무HUD 리플 — 차량 + 2층집·능선 수목선 현장",
+      real_photo: "/assets/pubg-app/tactical/view_01.webp",
+      real_map: "/assets/pubg-app/tactical/map_01.webp",
+      photoAlt: "에란겔 실제 현장 시점 — 차량과 2층집 능선 수목선",
+      mapAlt: "에란겔 밀타 북쪽 실제 HD 위성 지형",
+    }),
+    "tm-erangel-2": Object.freeze({
+      mapKey: "erangel",
+      landmark: "에란겔 무HUD 리플 — 차량 외곽 능선 우회 돌파 뷰",
+      view_note: "에란겔 무HUD 리플 — 차량 외곽 능선 우회 돌파 뷰",
+      real_photo: "/assets/pubg-app/tactical/view_02.webp",
+      real_map: "/assets/pubg-app/tactical/map_02.webp",
+      photoAlt: "에란겔 실제 현장 시점 — 차량 외곽 능선 우회 돌파",
+      mapAlt: "에란겔 소스노브카 섬 실제 HD 위성 지형",
+    }),
+    "tm-erangel-3": Object.freeze({
+      mapKey: "erangel",
+      landmark: "에란겔 포친키 남쪽(포능) 실제 무HUD 항공 프리캠 — 고지대→창고",
+      view_note: "에란겔 포친키 남쪽(포능) 실제 무HUD 항공 프리캠 — 고지대→창고",
+      real_photo: "/assets/pubg-app/tactical/view_03.webp",
+      real_map: "/assets/pubg-app/tactical/map_03.webp",
+      photoAlt: "에란겔 포친키 남쪽 실제 무HUD 항공 프리캠",
+      mapAlt: "에란겔 포친키 남쪽 실제 HD 위성 지형",
+    }),
+    "tm-miramar-1": Object.freeze({
+      mapKey: "miramar",
+      landmark: "미라마 실전 — 사막 굴곡 능선 뒤 차량 은폐 & 개활지 시야",
+      view_note: "미라마 실전 — 사막 굴곡 능선 뒤 차량 은폐 & 개활지 시야",
+      real_photo: "/assets/pubg-app/tactical/view_04.webp",
+      real_map: "/assets/pubg-app/tactical/map_04.webp",
+      photoAlt: "미라마 페카도 남동 사막 굴곡 능선 실제 인게임 시점",
+      mapAlt: "미라마 페카도 남동 사막 실제 HD 위성 지형",
+    }),
+    "tm-miramar-2": Object.freeze({
+      mapKey: "miramar",
+      landmark: "미라마 리플 라인전 — 바위 능선 연막 전개 & 2:2 각 벌리기",
+      view_note: "미라마 리플 라인전 — 바위 능선 연막 전개 & 2:2 각 벌리기",
+      real_photo: "/assets/pubg-app/tactical/view_05.webp",
+      real_map: "/assets/pubg-app/tactical/map_05.webp",
+      photoAlt: "미라마 로스 레오네스 외곽 바위 능선 연막 교전 시점",
+      mapAlt: "미라마 로스 레오네스 외곽 실제 HD 위성 지형",
+    }),
+    "tm-miramar-3": Object.freeze({
+      mapKey: "miramar",
+      landmark: "미라마 실전 — 픽업트럭 살린 사막 능선·평지 외곽 진입",
+      view_note: "미라마 실전 — 픽업트럭 살린 사막 능선·평지 외곽 진입",
+      real_photo: "/assets/pubg-app/tactical/view_06.webp",
+      real_map: "/assets/pubg-app/tactical/map_06.webp",
+      photoAlt: "미라마 엘 포조 남쪽 픽업트럭 외곽 진입 시점",
+      mapAlt: "미라마 엘 포조 남쪽 실제 HD 위성 지형",
+    }),
+    "tm-taego-1": Object.freeze({
+      mapKey: "taego",
+      landmark: "태이고 무HUD 항공 프리캠 — 개활지·도로·북쪽 언덕·농가",
+      view_note: "태이고 무HUD 항공 프리캠 — 개활지·도로·북쪽 언덕·농가",
+      real_photo: "/assets/pubg-app/tactical/view_07.webp",
+      real_map: "/assets/pubg-app/tactical/map_07.webp",
+      photoAlt: "태이고 논두렁 개활지 무HUD 항공 프리캠",
+      mapAlt: "태이고 논두렁 개활지 실제 HD 위성 지형",
+    }),
+    "tm-taego-2": Object.freeze({
+      mapKey: "taego",
+      landmark: "태이고 리플 — 외곽 바위 턱에서 담장·마당 건물 내려다보는 각",
+      view_note: "태이고 리플 — 외곽 바위 턱에서 담장·마당 건물 내려다보는 각",
+      real_photo: "/assets/pubg-app/tactical/view_08.webp",
+      real_map: "/assets/pubg-app/tactical/map_08.webp",
+      photoAlt: "태이고 궁궐 외곽 바위 턱 시점",
+      mapAlt: "태이고 궁궐 서쪽 실제 HD 위성 지형",
+    }),
+    "tm-taego-3": Object.freeze({
+      mapKey: "taego",
+      landmark: "태이고 리플 — 능선 바위 엄폐·전면 푸시 교전 현장",
+      view_note: "태이고 리플 — 능선 바위 엄폐·전면 푸시 교전 현장",
+      real_photo: "/assets/pubg-app/tactical/view_09.webp",
+      real_map: "/assets/pubg-app/tactical/map_09.webp",
+      photoAlt: "태이고 능선 바위 엄폐 교전 실제 시점",
+      mapAlt: "태이고 능선 바위 교전지 실제 HD 위성 지형",
+    }),
+    "tm-rondo-1": Object.freeze({
+      mapKey: "rondo",
+      landmark: "론도 리플 — 외곽 도로·저층 상가 벽면 우회 시야",
+      view_note: "론도 리플 — 외곽 도로·저층 상가 벽면 우회 시야",
+      real_photo: "/assets/pubg-app/tactical/view_10.webp",
+      real_map: "/assets/pubg-app/tactical/map_10.webp",
+      photoAlt: "론도 자데나 시티 외곽 도로·상가 벽면 시야",
+      mapAlt: "론도 자데나 시티 외곽 실제 HD 위성 지형",
+    }),
+    "tm-rondo-2": Object.freeze({
+      mapKey: "rondo",
+      landmark: "론도 리플 — 전면 연막·폭파 교전 직후 사각 차량 대기 현장",
+      view_note: "론도 리플 — 전면 연막·폭파 교전 직후 사각 차량 대기 현장",
+      real_photo: "/assets/pubg-app/tactical/view_11.webp",
+      real_map: "/assets/pubg-app/tactical/map_11.webp",
+      photoAlt: "론도 네오엑스 공장 교전 직후 사각 대기 시점",
+      mapAlt: "론도 네오엑스 공장 실제 HD 위성 지형",
+    }),
+    "tm-rondo-3": Object.freeze({
+      mapKey: "rondo",
+      landmark: "론도 리플 — 남쪽 평지 개활지 & 외곽 턱 엄폐 시점",
+      view_note: "론도 리플 — 남쪽 평지 개활지 & 외곽 턱 엄폐 시점",
+      real_photo: "/assets/pubg-app/tactical/view_12.webp",
+      real_map: "/assets/pubg-app/tactical/map_12.webp",
+      photoAlt: "론도 남쪽 평지 개활지 외곽 턱 시점",
+      mapAlt: "론도 남쪽 평지 실제 HD 위성 지형",
+    }),
+  }),
+});
+
+const SAFE_LOCAL_MEDIA_PATH_RE = /^\/(?:assets\/pubg-app\/(?:tactical|maps|photos)|pubg-app-scenes)\/[a-z0-9_-]{1,64}\.(?:webp|png|jpg)$/;
+
+function isSafeLocalMediaPath(rawPath) {
+  return typeof rawPath === "string" && SAFE_LOCAL_MEDIA_PATH_RE.test(rawPath.trim());
+}
+
+function resolveTacticalScenarioMedia(scenarioId, runtimeManifest) {
+  const id = String(scenarioId || "tm-erangel-1");
+  const fb = TACTICAL_MEDIA_MANIFEST_FALLBACK.scenarios[id] || TACTICAL_MEDIA_MANIFEST_FALLBACK.scenarios["tm-erangel-1"];
+  const rtScenarios = runtimeManifest && runtimeManifest.scenarios && typeof runtimeManifest.scenarios === "object"
+    ? runtimeManifest.scenarios
+    : null;
+  const rt = rtScenarios && rtScenarios[id] && typeof rtScenarios[id] === "object" ? rtScenarios[id] : null;
+  const photo = rt && isSafeLocalMediaPath(rt.real_photo) ? rt.real_photo.trim() : fb.real_photo;
+  const map = rt && isSafeLocalMediaPath(rt.real_map) ? rt.real_map.trim() : fb.real_map;
+  const note = cleanDiaryText((rt && (rt.view_note || rt.landmark)) || fb.view_note || fb.landmark, 64) || fb.landmark;
+  return {
+    id: id,
+    mapKey: (rt && rt.mapKey) || fb.mapKey,
+    landmark: note,
+    view_note: note,
+    real_photo: photo,
+    real_map: map,
+    photoAlt: cleanDiaryText((rt && rt.photoAlt) || fb.photoAlt, 80) || fb.photoAlt,
+    mapAlt: cleanDiaryText((rt && rt.mapAlt) || fb.mapAlt, 80) || fb.mapAlt,
+  };
+}
+
+// ── 18) Item #61 Phase 9-1: 실전 전장 사운드·방향/거리 판단 훈련 (순수 WebAudio API · 외부 음원 0건) ──
+const SOUND_DRILL_CONFIG = Object.freeze({
+  total: 8,
+  categories: Object.freeze(["footstep", "gunshot"]),
+  directions: Object.freeze(["left", "front", "right"]),
+  distances: Object.freeze(["close", "mid", "far"]),
+});
+
+const SOUND_DRILL_SCENARIOS = Object.freeze([
+  Object.freeze({
+    id: "snd-01",
+    category: "footstep",
+    categoryLabel: "발소리",
+    title: "실내 나무 바닥 근접 발소리",
+    cueHint: "또렷하고 높은 톤의 4연속 발자국 · 왼쪽 치우침",
+    direction: "left",
+    distance: "close",
+    synth: Object.freeze({ pan: -0.84, lowpassHz: 3200, gain: 0.92, pulseCount: 4, intervalMs: 250, burstType: "footstep_wood" }),
+    visualWave: Object.freeze({ leftPct: 92, centerPct: 24, rightPct: 14, intensityPct: 90, cueTag: "왼쪽 10m 이내 근접 발소리" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "왼쪽 바로 옆 10m 실내 진입 발소리 — 왼벽 문각 먼저 잡기" }),
+      Object.freeze({ key: "B", label: "오른쪽 30m 바깥 풀숲 이동 소리 — 창문 밖 정찰하기" }),
+      Object.freeze({ key: "C", label: "정면 멀리 지나가는 발소리 — 천천히 파밍 이어가기" }),
+    ]),
+    correctIndex: 0,
+    explain: "고음이 또렷하게 살아 있고 왼쪽 귀에 강하게 꽂히면 벽 너머 바로 옆까지 붙었다는 뜻이에요. 이때 창문 밖을 보면 문 열리는 소리에 바로 눕기 때문에 왼벽 문틀에 에임을 먼저 대고 받아쳐야 해요.",
+    tip: "고음이 선명한 근접 발소리는 문 열기 전 조준선 선점이 먼저예요.",
+  }),
+  Object.freeze({
+    id: "snd-02",
+    category: "footstep",
+    categoryLabel: "발소리",
+    title: "오른쪽 바깥 담장 중거리 이동음",
+    cueHint: "중저음이 살짝 둥글어진 4연속 발자국 · 오른쪽 치우침",
+    direction: "right",
+    distance: "mid",
+    synth: Object.freeze({ pan: 0.78, lowpassHz: 1450, gain: 0.50, pulseCount: 4, intervalMs: 290, burstType: "footstep_grass" }),
+    visualWave: Object.freeze({ leftPct: 16, centerPct: 28, rightPct: 72, intensityPct: 54, cueTag: "오른쪽 25m 중거리 이동 발소리" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "바로 등 뒤 5m 계단 돌파 — 즉시 뒤돌아 샷건 대기" }),
+      Object.freeze({ key: "B", label: "오른쪽 25m 담장 바깥 우회 발소리 — 우측 창문 각과 콜 공유" }),
+      Object.freeze({ key: "C", label: "왼쪽 원거리 총소리 잔향 — 왼쪽으로 고개 돌리기" }),
+    ]),
+    correctIndex: 1,
+    explain: "날카로운 높은 음이 줄고 둥글게 울리면 바로 옆이 아니라 20~30m 바깥에서 돌아 들어오는 중이에요. 무작정 문 앞에서 기다리지 말고 오른쪽 외곽 각을 확인하면서 팀원에게 우측 우회 콜을 던져 주세요.",
+    tip: "고음이 빠진 둥근 발소리는 20~30m 우회 이동 신호예요.",
+  }),
+  Object.freeze({
+    id: "snd-03",
+    category: "footstep",
+    categoryLabel: "발소리",
+    title: "정면 계단 아래 근접 발소리",
+    cueHint: "양쪽 귀 균형 잡힌 5연속 빠른 발소리 · 강한 울림",
+    direction: "front",
+    distance: "close",
+    synth: Object.freeze({ pan: 0.0, lowpassHz: 2700, gain: 0.88, pulseCount: 5, intervalMs: 215, burstType: "footstep_stairs" }),
+    visualWave: Object.freeze({ leftPct: 68, centerPct: 94, rightPct: 68, intensityPct: 88, cueTag: "정면 8m 계단 빠른 진입" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "정면 8m 계단 바로 아래 빠른 진입 — 계단 꺾임각 프리파이어 준비" }),
+      Object.freeze({ key: "B", label: "오른쪽 150m 원거리 이동음 — 회복 아이템 천천히 감기" }),
+      Object.freeze({ key: "C", label: "왼쪽 뒤편 외곽 통과음 — 등 뒤 창문으로 뛰어내리기" }),
+    ]),
+    correctIndex: 0,
+    explain: "양쪽 귀 크기가 똑같고 발걸음 간격이 짧아지면 정면 계단으로 바로 뛰어올라오는 상황이에요. 이 타이밍에 회복을 감으면 그대로 당하니 꺾이는 모서리에 조준선을 맞추고 먼저 쏴야 이겨요.",
+    tip: "양귀 균형에 빠른 발걸음은 정면 러시 — 힐 멈추고 모서리 조준.",
+  }),
+  Object.freeze({
+    id: "snd-04",
+    category: "gunshot",
+    categoryLabel: "총소리",
+    title: "오른쪽 근접 AR 5발 연사",
+    cueHint: "날카로운 타격음과 탄피 찢는 소리 · 오른쪽 강한 볼륨",
+    direction: "right",
+    distance: "close",
+    synth: Object.freeze({ pan: 0.86, lowpassHz: 4800, gain: 0.94, pulseCount: 5, intervalMs: 110, burstType: "gunshot_ar" }),
+    visualWave: Object.freeze({ leftPct: 18, centerPct: 36, rightPct: 96, intensityPct: 95, cueTag: "오른쪽 35m 근접 AR 연사" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "왼쪽 200m 저격 견제 — 왼쪽 바위 뒤로 숨기" }),
+      Object.freeze({ key: "B", label: "정면 멀리 다른 팀 싸움 — 신경 끄고 직진하기" }),
+      Object.freeze({ key: "C", label: "오른쪽 35m 근접 AR 연사 — 즉시 오른쪽 엄폐 후 팀원 합류 콜" }),
+    ]),
+    correctIndex: 2,
+    explain: "고음이 찢어지듯 붙고 연사 간격이 또렷하면 바로 옆 능선이나 담장 너머에서 쏜 거예요. 총구 방향을 찾겠다고 서서 두리번거리지 말고 오른쪽을 가리는 엄폐물부터 붙은 뒤 고개를 빼야 살아요.",
+    tip: "날카로운 근접 연사는 탐색보다 해당 방향 엄폐가 1순위예요.",
+  }),
+  Object.freeze({
+    id: "snd-05",
+    category: "gunshot",
+    categoryLabel: "총소리",
+    title: "왼쪽 원거리 SR 단발 저격",
+    cueHint: "낮고 먹먹한 단발 울림과 긴 잔향 · 왼쪽 중간 볼륨",
+    direction: "left",
+    distance: "far",
+    synth: Object.freeze({ pan: -0.76, lowpassHz: 1120, gain: 0.46, pulseCount: 1, intervalMs: 420, burstType: "gunshot_sr" }),
+    visualWave: Object.freeze({ leftPct: 64, centerPct: 24, rightPct: 14, intensityPct: 48, cueTag: "왼쪽 180m 원거리 저격 단발" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "왼쪽 180m 원거리 저격 단발 — 정지 피킹 금지하고 각 바꿔 이동" }),
+      Object.freeze({ key: "B", label: "바로 앞 10m 샷건 교전 — 근접 수류탄 바로 까기" }),
+      Object.freeze({ key: "C", label: "오른쪽 20m 발소리 — 오른쪽 문 닫고 대기하기" }),
+    ]),
+    correctIndex: 0,
+    explain: "높은 찢어짐 없이 낮고 묵직하게 한 번 울리고 꼬리가 길게 빠지면 먼 능선에서 노리는 저격 단발이에요. 같은 자리에서 멈춰 서서 찾으면 두 번째 탄에 머리를 맞으니 왼편 능선 시선을 끊으며 움직이세요.",
+    tip: "묵직하고 긴 잔향의 단발은 원거리 저격 — 제자리 탐색 금지.",
+  }),
+  Object.freeze({
+    id: "snd-06",
+    category: "gunshot",
+    categoryLabel: "총소리",
+    title: "정면 중거리 DMR 2연발 견제",
+    cueHint: "단단한 중역대 2연발 · 양쪽 귀 균일한 정면 포지션",
+    direction: "front",
+    distance: "mid",
+    synth: Object.freeze({ pan: 0.04, lowpassHz: 2150, gain: 0.68, pulseCount: 2, intervalMs: 220, burstType: "gunshot_dmr" }),
+    visualWave: Object.freeze({ leftPct: 58, centerPct: 82, rightPct: 60, intensityPct: 70, cueTag: "정면 90m 중거리 DMR 2점사" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "왼쪽 뒤편 근접 돌파 — 뒤돌아 연막 없이 뛰기" }),
+      Object.freeze({ key: "B", label: "정면 90m 중거리 DMR 2점사 — 정면 능선 엄폐 후 좌우 스플릿" }),
+      Object.freeze({ key: "C", label: "오른쪽 250m 원거리 교전 — 정면 개활지로 바로 달리기" }),
+    ]),
+    correctIndex: 1,
+    explain: "양쪽 볼륨이 같고 단단한 중역대가 두 번 끊어지면 정면 80~110m 능선에서 DMR로 각을 잡고 있다는 신호예요. 정면으로 직진하면 연속으로 깎이니 바위나 능선 턱에 숨고 옆 각으로 넓혀야 해요.",
+    tip: "정면 중거리 DMR 견제는 직선 돌파 대신 측면 각 벌리기가 해답이에요.",
+  }),
+  Object.freeze({
+    id: "snd-07",
+    category: "footstep",
+    categoryLabel: "발소리",
+    title: "왼쪽 외벽 빠른 러시 발소리",
+    cueHint: "짧은 간격 6연속 강한 발자국 · 왼쪽 바짝 붙은 패닝",
+    direction: "left",
+    distance: "close",
+    synth: Object.freeze({ pan: -0.88, lowpassHz: 3500, gain: 0.94, pulseCount: 6, intervalMs: 185, burstType: "footstep_rush" }),
+    visualWave: Object.freeze({ leftPct: 95, centerPct: 26, rightPct: 12, intensityPct: 92, cueTag: "왼쪽 12m 빠른 러시 접근" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "오른쪽 멀리 차량 통과 — 신경 끄고 앞만 보기" }),
+      Object.freeze({ key: "B", label: "정면 150m 원거리 교전 — 4배율 스코프 켠 채 대기" }),
+      Object.freeze({ key: "C", label: "왼쪽 12m 빠른 러시 접근 — 배율 끄고 왼쪽 진입각에 연사 대비" }),
+    ]),
+    correctIndex: 2,
+    explain: "한쪽 귀에 바짝 붙은 빠른 템포의 발소리는 전력 질주로 들이박는 타이밍이에요. 높은 배율을 켠 채로 돌리면 화면이 느려 먼저 눕기 때문에 즉시 1배율로 바꾸고 왼편 코너에 조준선을 대세요.",
+    tip: "빠른 템포의 근접 발소리가 들리면 즉시 1배율 전환 후 코너 선점.",
+  }),
+  Object.freeze({
+    id: "snd-08",
+    category: "gunshot",
+    categoryLabel: "총소리",
+    title: "오른쪽 원거리 능선 교전 점사",
+    cueHint: "먹먹한 3발 점사와 멀리 퍼지는 메아리 · 오른쪽 편향",
+    direction: "right",
+    distance: "far",
+    synth: Object.freeze({ pan: 0.72, lowpassHz: 1250, gain: 0.44, pulseCount: 3, intervalMs: 145, burstType: "gunshot_far" }),
+    visualWave: Object.freeze({ leftPct: 14, centerPct: 26, rightPct: 62, intensityPct: 45, cueTag: "오른쪽 160m 원거리 능선 교전" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "오른쪽 160m 원거리 교전 — 킬로그 확인하며 서드파티·우회 동선 계산" }),
+      Object.freeze({ key: "B", label: "바로 앞 5m 문 앞 교전 — 즉시 섬광탄 발밑에 던지기" }),
+      Object.freeze({ key: "C", label: "왼쪽 15m 실내 발소리 — 왼쪽 계단으로 뛰어 내려가기" }),
+    ]),
+    correctIndex: 0,
+    explain: "소리가 멀고 둥글게 퍼지면 우리를 노리는 게 아니라 오른쪽 원거리에서 다른 두 팀이 싸우는 중이에요. 킬로그에 기절이 뜨는지 체크하면서 차량이나 외곽 자리 선점 기회로 활용하는 게 좋아요.",
+    tip: "원거리 교전음은 위협보다 킬로그 확인과 자리 선점 기회로 읽어요.",
+  }),
+]);
+
+function gradeSoundDrillAnswer(input) {
+  const inp = input && typeof input === "object" ? input : {};
+  const sc = SOUND_DRILL_SCENARIOS.find(function (s) { return s.id === inp.scenarioId; }) || SOUND_DRILL_SCENARIOS[0];
+  const idx = Math.trunc(Number(inp.choiceIndex));
+  const validIdx = idx >= 0 && idx < sc.choices.length ? idx : -1;
+  const isCorrect = validIdx === sc.correctIndex;
+  const score = isCorrect ? 100 : 35;
+  return {
+    ok: true,
+    scenarioId: sc.id,
+    category: sc.category,
+    categoryLabel: sc.categoryLabel,
+    direction: sc.direction,
+    distance: sc.distance,
+    isCorrect: isCorrect,
+    selectedIndex: validIdx,
+    selectedKey: validIdx >= 0 ? sc.choices[validIdx].key : "-",
+    correctIndex: sc.correctIndex,
+    correctKey: sc.choices[sc.correctIndex].key,
+    correctLabel: sc.choices[sc.correctIndex].label,
+    score: score,
+    explain: sc.explain,
+    tip: sc.tip,
+  };
+}
+
+function normalizeSoundDrillState(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const validIds = {};
+  SOUND_DRILL_SCENARIOS.forEach(function (s) { validIds[s.id] = true; });
+  const cleanIds = function (arr) {
+    const out = [];
+    const seen = {};
+    (Array.isArray(arr) ? arr : []).forEach(function (id) {
+      const k = String(id || "");
+      if (validIds[k] && !seen[k]) { seen[k] = true; out.push(k); }
+    });
+    return out;
+  };
+  const totalRuns = Math.max(0, Math.trunc(Number(r.totalRuns) || 0));
+  const correctRuns = Math.max(0, Math.min(totalRuns, Math.trunc(Number(r.correctRuns) || 0)));
+  return {
+    solvedIds: cleanIds(r.solvedIds),
+    correctIds: cleanIds(r.correctIds),
+    totalRuns: totalRuns,
+    correctRuns: correctRuns,
+    accuracyPct: totalRuns > 0 ? Math.round((correctRuns / totalRuns) * 100) : 0,
+  };
+}
+
+function recordSoundDrillAttempt(prevState, result) {
+  const st = normalizeSoundDrillState(prevState);
+  if (!result || !result.scenarioId) return st;
+  const id = String(result.scenarioId);
+  const solved = st.solvedIds.indexOf(id) >= 0 ? st.solvedIds.slice() : st.solvedIds.concat([id]);
+  const correct = result.isCorrect && st.correctIds.indexOf(id) < 0 ? st.correctIds.concat([id]) : st.correctIds.slice();
+  const totalRuns = st.totalRuns + 1;
+  const correctRuns = st.correctRuns + (result.isCorrect ? 1 : 0);
+  return {
+    solvedIds: solved,
+    correctIds: correct,
+    totalRuns: totalRuns,
+    correctRuns: correctRuns,
+    accuracyPct: Math.round((correctRuns / totalRuns) * 100),
+  };
+}
+
+// ── 19) Item #61 Phase 9-2: 주간 성장 리포트 & 3분 루틴 출석 트래커 (localStorage 전용 · DB 쓰기 0) ──
+const WEEKLY_DAY_LABELS = Object.freeze(["월", "화", "수", "목", "금", "토", "일"]);
+
+const WEEKLY_GOAL_PRESETS = Object.freeze([
+  Object.freeze({ id: "steady_5_85", label: "주 5일 출석 · 평균 85점", targetDays: 5, targetScore: 85 }),
+  Object.freeze({ id: "starter_3_75", label: "주 3일 출석 · 평균 75점", targetDays: 3, targetScore: 75 }),
+  Object.freeze({ id: "ranked_7_90", label: "주 7일 출석 · 평균 90점", targetDays: 7, targetScore: 90 }),
+]);
+
+const WEEKLY_REPORT_DEFAULTS = Object.freeze({
+  targetDays: 5,
+  targetScore: 85,
+});
+
+function getKstWeekDates(nowDate) {
+  const d = nowDate instanceof Date ? nowDate : new Date(nowDate || Date.now());
+  const ms = Number.isFinite(d.getTime()) ? d.getTime() : Date.now();
+  const kst = new Date(ms + 9 * 3600 * 1000);
+  const pad2 = function (n) { return String(n).padStart(2, "0"); };
+  const fmt = function (dt) {
+    return dt.getUTCFullYear() + "-" + pad2(dt.getUTCMonth() + 1) + "-" + pad2(dt.getUTCDate());
+  };
+  const todayKey = fmt(kst);
+  const dow = kst.getUTCDay(); // 0=Sun..6=Sat
+  const offsetToMon = dow === 0 ? -6 : 1 - dow;
+  const monMs = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() + offsetToMon);
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const cur = new Date(monMs + i * 86400 * 1000);
+    const key = fmt(cur);
+    days.push({
+      dateKey: key,
+      shortDate: pad2(cur.getUTCMonth() + 1) + "/" + pad2(cur.getUTCDate()),
+      dayLabel: WEEKLY_DAY_LABELS[i],
+      isToday: key === todayKey,
+      isFuture: key > todayKey,
+    });
+  }
+  return {
+    todayKey: todayKey,
+    weekStartKey: days[0].dateKey,
+    weekEndKey: days[6].dateKey,
+    weekRangeLabel: days[0].shortDate + " ~ " + days[6].shortDate,
+    days: days,
+  };
+}
+
+function normalizeWeeklyReportState(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const rawGoal = r.goal && typeof r.goal === "object" ? r.goal : {};
+  const targetDays = clampDiaryInt(rawGoal.targetDays, 1, 7, WEEKLY_REPORT_DEFAULTS.targetDays);
+  const targetScore = clampDiaryInt(rawGoal.targetScore, 50, 100, WEEKLY_REPORT_DEFAULTS.targetScore);
+  const stamps = {};
+  if (r.stamps && typeof r.stamps === "object" && !Array.isArray(r.stamps)) {
+    const keys = Object.keys(r.stamps).filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); }).sort().slice(-28);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const item = r.stamps[k];
+      if (!item || typeof item !== "object" || !item.checked) continue;
+      const allowedSources = ["manual", "briefing", "tactical", "sound"];
+      const sources = Array.isArray(item.sources)
+        ? item.sources.filter(function (s) { return allowedSources.indexOf(s) >= 0; }).slice(0, 6)
+        : ["manual"];
+      stamps[k] = {
+        checked: true,
+        sources: sources.length ? sources : ["manual"],
+        atKst: cleanDiaryText(item.atKst, 28) || (k + " 12:00 KST"),
+      };
+    }
+  }
+  return {
+    goal: { targetDays: targetDays, targetScore: targetScore },
+    stamps: stamps,
+  };
+}
+
+function markWeeklyAttendance(prevState, opts) {
+  const st = normalizeWeeklyReportState(prevState);
+  const o = opts && typeof opts === "object" ? opts : {};
+  const week = getKstWeekDates(o.nowDate);
+  const dateKey = typeof o.dateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.dateKey) ? o.dateKey : week.todayKey;
+  const allowedSources = ["manual", "briefing", "tactical", "sound"];
+  const source = allowedSources.indexOf(o.source) >= 0 ? o.source : "manual";
+  const prevEntry = st.stamps[dateKey];
+  const nextSources = prevEntry && Array.isArray(prevEntry.sources) ? prevEntry.sources.slice() : [];
+  if (nextSources.indexOf(source) < 0) nextSources.push(source);
+  const nextStamps = Object.assign({}, st.stamps);
+  nextStamps[dateKey] = {
+    checked: true,
+    sources: nextSources,
+    atKst: formatKstDateTime(o.nowDate),
+  };
+  return {
+    state: normalizeWeeklyReportState({ goal: st.goal, stamps: nextStamps }),
+    newlyStamped: !prevEntry,
+    dateKey: dateKey,
+    source: source,
+  };
+}
+
+function updateWeeklyGoal(prevState, goalInput) {
+  const st = normalizeWeeklyReportState(prevState);
+  const g = goalInput && typeof goalInput === "object" ? goalInput : {};
+  return normalizeWeeklyReportState({
+    goal: {
+      targetDays: clampDiaryInt(g.targetDays, 1, 7, st.goal.targetDays),
+      targetScore: clampDiaryInt(g.targetScore, 50, 100, st.goal.targetScore),
+    },
+    stamps: st.stamps,
+  });
+}
+
+function summarizeWeeklyReport(state, scores, nowDate) {
+  const st = normalizeWeeklyReportState(state);
+  const sc = scores && typeof scores === "object" ? scores : {};
+  const week = getKstWeekDates(nowDate);
+  const briefingScore = Math.max(0, Math.min(100, Math.round(Number(sc.briefingPct) || 0)));
+  const tacticalScore = Math.max(0, Math.min(100, Math.round(Number(sc.tacticalPct) || 0)));
+  const soundScore = Math.max(0, Math.min(100, Math.round(Number(sc.soundPct) || 0)));
+  const activeScores = [briefingScore, tacticalScore, soundScore].filter(function (v) { return v > 0; });
+  const overallAvg = activeScores.length
+    ? Math.round(activeScores.reduce(function (a, b) { return a + b; }, 0) / activeScores.length)
+    : 0;
+
+  let attendedDays = 0;
+  const days = week.days.map(function (d) {
+    const entry = st.stamps[d.dateKey];
+    const stamped = Boolean(entry && entry.checked);
+    if (stamped) attendedDays += 1;
+    return {
+      dateKey: d.dateKey,
+      shortDate: d.shortDate,
+      dayLabel: d.dayLabel,
+      isToday: d.isToday,
+      isFuture: d.isFuture,
+      stamped: stamped,
+      sources: stamped ? entry.sources.slice() : [],
+    };
+  });
+
+  const targetDays = st.goal.targetDays;
+  const targetScore = st.goal.targetScore;
+  const attendancePct = Math.min(100, Math.round((attendedDays / targetDays) * 100));
+  const scorePct = Math.min(100, Math.round((overallAvg / targetScore) * 100));
+  const goalCompletionPct = Math.round(attendancePct * 0.6 + scorePct * 0.4);
+  const todayStamped = Boolean(st.stamps[week.todayKey] && st.stamps[week.todayKey].checked);
+  const goalMet = attendedDays >= targetDays && overallAvg >= targetScore;
+  const goalText = "주 " + targetDays + "일 출석 · 평균 " + targetScore + "점";
+
+  return {
+    todayKey: week.todayKey,
+    weekStartKey: week.weekStartKey,
+    weekRangeLabel: week.weekRangeLabel,
+    days: days,
+    attendedDays: attendedDays,
+    targetDays: targetDays,
+    attendancePct: attendancePct,
+    todayStamped: todayStamped,
+    briefingScore: briefingScore,
+    tacticalScore: tacticalScore,
+    soundScore: soundScore,
+    overallAvg: overallAvg,
+    targetScore: targetScore,
+    scorePct: scorePct,
+    goalCompletionPct: goalCompletionPct,
+    goalMet: goalMet,
+    goalText: goalText,
+    statusSummary: goalMet
+      ? "이번 주 목표 달성 완료 — 이 흐름 그대로 유지하세요"
+      : "이번 주 " + attendedDays + "/" + targetDays + "일 출석 · 평균 " + overallAvg + "점 (목표 " + targetScore + "점)",
+  };
+}
+
+// ── 20) Item #61 Phase 9-3: 내 감도 eDPI 계산기 & 이무리 추천 범위 자동 진단 (기록장 양방향 연동) ──
+const EDPI_MURI_RECOMMENDED = Object.freeze({
+  minEdpi: 280,
+  maxEdpi: 480,
+  minCm360: 30,
+  maxCm360: 52,
+  sweetSpotEdpi: 400,
+  rangeLabel: "eDPI 280 ~ 480 (360도 30 ~ 52cm)",
+});
+
+const EDPI_DIAG_TIERS = Object.freeze({
+  low: Object.freeze({
+    key: "low",
+    badgeLabel: "저감도 구간",
+    tone: "indigo",
+    headline: "팔 전체를 넓게 쓰는 초저감도 — 원거리 에임은 안정적이지만 근접 전환이 무거울 수 있어요",
+    recoilTip: "연사 수직 반동은 편하지만 넓은 마우스 패드(45cm 이상)가 꼭 필요해요.",
+    trackingTip: "실내 근접 180도 전환이 버겁다면 일반 감도를 3~5 올려 이무리 추천 범위(280~480)에 맞춰 보세요.",
+    recommendedAction: "일반 감도 +4 또는 수직 배율 1.15~1.20 조정 권장",
+  }),
+  recommended: Object.freeze({
+    key: "recommended",
+    badgeLabel: "이무리 추천 범위",
+    tone: "ok",
+    headline: "반동 제어와 근접 전환 균형이 좋은 이무리 추천 핵심 구간이에요",
+    recoilTip: "팔로 큰 각을 돌리고 손목으로 연사 탄착군을 모으기 가장 편한 속도예요.",
+    trackingTip: "지금 감도를 2주 이상 고정하고 3·4배율만 체감에 맞게 1~2씩 미세 조정해 보세요.",
+    recommendedAction: "현재 감도 유지 · 감도 기록장에 기준 스냅샷 저장 권장",
+  }),
+  high: Object.freeze({
+    key: "high",
+    badgeLabel: "고감도 구간",
+    tone: "warn",
+    headline: "손목 반응은 빠르지만 중장거리 연사와 DMR 헤드 고정이 흔들리기 쉬운 구간이에요",
+    recoilTip: "3~4배율 연사 때 에임이 좌우로 튀기 쉬워 일반·ADS 감도를 단계적으로 낮추는 게 좋아요.",
+    trackingTip: "한 번에 확 내리지 말고 일반·ADS를 4~5씩 줄이며 360도 30cm 이상으로 적응해 보세요.",
+    recommendedAction: "일반 · ADS 감도 -5씩 단계 하향 후 기록장 비교 권장",
+  }),
+});
+
+function diagnosePubgEdpi(rawInput) {
+  const calc = computePubgSensitivity(rawInput);
+  const inp = calc.input;
+  const edpi = calc.edpi;
+  const linearIndex = Math.round((inp.dpi * inp.general) / 100);
+  const adsScope = calc.scopes.find(function (s) { return s.key === "ads"; }) || { edpi: edpi, cm360: calc.cm360 };
+  const x4Scope = calc.scopes.find(function (s) { return s.key === "x4"; }) || { edpi: edpi, cm360: calc.cm360 };
+  const tier = edpi < EDPI_MURI_RECOMMENDED.minEdpi
+    ? EDPI_DIAG_TIERS.low
+    : edpi <= EDPI_MURI_RECOMMENDED.maxEdpi
+      ? EDPI_DIAG_TIERS.recommended
+      : EDPI_DIAG_TIERS.high;
+
+  // 스코프 밸런스 지수 (0~100): 추천 구간 근접도 + ADS/배율 일관성
+  const distFromRange = edpi < EDPI_MURI_RECOMMENDED.minEdpi
+    ? EDPI_MURI_RECOMMENDED.minEdpi - edpi
+    : edpi > EDPI_MURI_RECOMMENDED.maxEdpi
+      ? edpi - EDPI_MURI_RECOMMENDED.maxEdpi
+      : Math.abs(edpi - EDPI_MURI_RECOMMENDED.sweetSpotEdpi) * 0.15;
+  const adsGap = Math.abs(inp.ads - inp.general);
+  const scopeGap = Math.abs(inp.x4 - inp.ads);
+  const rawBalance = 100 - Math.min(55, distFromRange * 0.12) - Math.min(20, adsGap * 0.9) - Math.min(15, scopeGap * 0.6);
+  const balanceIndex = Math.max(25, Math.min(100, Math.round(rawBalance)));
+
+  // 0~1000 eDPI 시각 바 위치 (0~100%)
+  const meterPct = Math.max(4, Math.min(96, Math.round((edpi / 1000) * 100)));
+  const scopeBalanceTip = adsGap > 10
+    ? "일반(" + inp.general + ")과 ADS(" + inp.ads + ") 차이가 커서 조준 순간 에임 감각이 달라질 수 있어요."
+    : "일반(" + inp.general + ")과 ADS(" + inp.ads + ") 간격이 안정적이라 조준 전환이 매끄러워요.";
+
+  return {
+    input: inp,
+    edpi: edpi,
+    linearIndex: linearIndex,
+    verticalEdpi: calc.verticalEdpi,
+    adsEdpi: adsScope.edpi,
+    x4Edpi: x4Scope.edpi,
+    cm360: calc.cm360,
+    balanceIndex: balanceIndex,
+    meterPct: meterPct,
+    tierKey: tier.key,
+    badgeLabel: tier.badgeLabel,
+    tone: tier.tone,
+    inMuriRange: tier.key === "recommended",
+    recommendedRangeLabel: EDPI_MURI_RECOMMENDED.rangeLabel,
+    headline: tier.headline,
+    recoilTip: tier.recoilTip,
+    trackingTip: tier.trackingTip,
+    scopeBalanceTip: scopeBalanceTip,
+    recommendedAction: tier.recommendedAction,
+    scopes: calc.scopes,
+    starterCompareText: calc.starterCompareText,
+  };
+}
+
+function buildEdpiDiaryNote(diagOrInput) {
+  const d = diagOrInput && diagOrInput.tierKey ? diagOrInput : diagnosePubgEdpi(diagOrInput);
+  return "eDPI " + d.edpi + " (" + d.badgeLabel + " · 360도 " + d.cm360.toFixed(1) + "cm · 밸런스 " + d.balanceIndex + "점)";
+}
+
 const BANK = {
   BRIEFING_SCENES_3D: BRIEFING_SCENES_3D,
   BRIEFING_SCENE_VIDEOS: BRIEFING_SCENE_VIDEOS,
@@ -4968,6 +5617,27 @@ const BANK = {
   saveSettingsDiarySnapshot: saveSettingsDiarySnapshot,
   exportSettingsDiaryJson: exportSettingsDiaryJson,
   importSettingsDiaryJson: importSettingsDiaryJson,
+  TACTICAL_MEDIA_VIEW_MODES: TACTICAL_MEDIA_VIEW_MODES,
+  TACTICAL_MEDIA_MANIFEST_FALLBACK: TACTICAL_MEDIA_MANIFEST_FALLBACK,
+  isSafeLocalMediaPath: isSafeLocalMediaPath,
+  resolveTacticalScenarioMedia: resolveTacticalScenarioMedia,
+  SOUND_DRILL_CONFIG: SOUND_DRILL_CONFIG,
+  SOUND_DRILL_SCENARIOS: SOUND_DRILL_SCENARIOS,
+  gradeSoundDrillAnswer: gradeSoundDrillAnswer,
+  normalizeSoundDrillState: normalizeSoundDrillState,
+  recordSoundDrillAttempt: recordSoundDrillAttempt,
+  WEEKLY_DAY_LABELS: WEEKLY_DAY_LABELS,
+  WEEKLY_GOAL_PRESETS: WEEKLY_GOAL_PRESETS,
+  WEEKLY_REPORT_DEFAULTS: WEEKLY_REPORT_DEFAULTS,
+  getKstWeekDates: getKstWeekDates,
+  normalizeWeeklyReportState: normalizeWeeklyReportState,
+  markWeeklyAttendance: markWeeklyAttendance,
+  updateWeeklyGoal: updateWeeklyGoal,
+  summarizeWeeklyReport: summarizeWeeklyReport,
+  EDPI_MURI_RECOMMENDED: EDPI_MURI_RECOMMENDED,
+  EDPI_DIAG_TIERS: EDPI_DIAG_TIERS,
+  diagnosePubgEdpi: diagnosePubgEdpi,
+  buildEdpiDiaryNote: buildEdpiDiaryNote,
 };
 
 if (typeof module === "object" && module.exports) module.exports = BANK;

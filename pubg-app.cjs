@@ -630,6 +630,7 @@ function mountPubgApp(app, deps = {}) {
 //   기동 시 화이트리스트 파일만 메모리 Map 에 적재 → 요청 경로로 파일시스템에 접근하지 않는다(경로 조작 0%).
 //   MP4 는 모바일 Safari/Chrome 호환을 위해 HTTP Range (206 Partial Content) 를 지원한다.
 const SCENE_FILE_RE = /^[a-z0-9_-]{1,64}\.(webp|mp4)$/;
+const WEBP_ASSET_RE = /^[a-z0-9_-]{1,64}\.webp$/;
 const RANGE_RE = /^bytes=(\d+)-(\d*)$/;
 
 function loadPubgAppScenes(dir = nodePath.join(__dirname, "pubg-app-scenes")) {
@@ -646,10 +647,38 @@ function loadPubgAppScenes(dir = nodePath.join(__dirname, "pubg-app-scenes")) {
   return map;
 }
 
+function loadWebpDir(dir) {
+  const map = new Map();
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch { return map; }
+  for (const name of names) {
+    if (!WEBP_ASSET_RE.test(name)) continue;
+    try {
+      const buf = fs.readFileSync(nodePath.join(dir, name));
+      if (buf.length > 0) map.set(name, buf);
+    } catch { /* unreadable file skipped */ }
+  }
+  return map;
+}
+
+function loadMediaManifest(filePath = nodePath.join(__dirname, "pubg-app-media-manifest.json")) {
+  try {
+    const raw = fs.readFileSync(filePath, "utf8");
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && parsed.scenarios && typeof parsed.scenarios === "object") {
+      return parsed;
+    }
+  } catch { /* fallback to BANK manifest */ }
+  return BANK.TACTICAL_MEDIA_MANIFEST_FALLBACK;
+}
+
 function mountPubgAppScenes(app, deps = {}) {
   const limitFn = typeof deps.limit === "function" ? deps.limit : () => (req, res, next) => next();
   const sceneLimit = limitFn("pubg_app_scene", 240, 60_000);
   const scenes = loadPubgAppScenes(deps.dir);
+  const tacticalAssets = loadWebpDir(deps.tacticalDir || nodePath.join(__dirname, "public", "assets", "pubg-app", "tactical"));
+  const manifestPath = deps.manifestPath || nodePath.join(__dirname, "pubg-app-media-manifest.json");
+
   app.get("/pubg-app-scenes/:sceneFile", sceneLimit, (req, res) => {
     const key = String(req.params.sceneFile || "");
     if (!SCENE_FILE_RE.test(key) || !scenes.has(key)) {
@@ -681,6 +710,29 @@ function mountPubgAppScenes(app, deps = {}) {
     res.setHeader("Content-Length", String(buf.length));
     return res.type(mime).send(buf);
   });
+
+  // Phase 9: 24장 실제 배그 현장 사진(view_01..12) + 공식 HD 위성 지형(map_01..12) 정적 서빙 (메모리 화이트리스트)
+  app.get("/assets/pubg-app/tactical/:assetFile", sceneLimit, (req, res) => {
+    const key = String(req.params.assetFile || "");
+    if (!WEBP_ASSET_RE.test(key) || !tacticalAssets.has(key)) {
+      return res.status(404).type("text/plain").send("tactical_asset_not_found");
+    }
+    const buf = tacticalAssets.get(key);
+    res.setHeader("Cache-Control", "public, max-age=604800");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Length", String(buf.length));
+    return res.type("image/webp").send(buf);
+  });
+
+  const sendManifest = (req, res) => {
+    const manifest = loadMediaManifest(manifestPath);
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.json(guarded(manifest));
+  };
+  app.get("/pubg-app-media-manifest.json", sceneLimit, sendManifest);
+  app.get("/api/pubg-app/media-manifest", sceneLimit, sendManifest);
+
   return scenes;
 }
 

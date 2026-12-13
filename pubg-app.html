@@ -1355,6 +1355,131 @@
   .diary-note-line { margin-top: 6px; font-size: 12px; color: var(--ink); line-height: 1.42; word-break: keep-all; }
   .diary-import-box { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
 
+  /* Item #61 Phase 9: 실사 현장/위성 전술 토글 · WebAudio 사운드 훈련 · 주간 3분 출석 리포트 · eDPI 진단 */
+  .tb-view-seg {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px;
+    padding: 4px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line);
+  }
+  .tb-view-btn {
+    min-height: 36px; border: 0; border-radius: 9px; background: transparent;
+    color: var(--ink-muted); font-family: var(--font); font-size: 12.5px; font-weight: 800;
+    cursor: pointer; transition: background-color 140ms ease, color 140ms ease;
+  }
+  .tb-view-btn.on { background: var(--card); color: var(--indigo); border: 1px solid var(--indigo-line); }
+  .tb-media-frame {
+    position: relative; margin-top: 8px; border-radius: 14px; overflow: hidden;
+    background: #111827; border: 1px solid var(--line); aspect-ratio: 16 / 9;
+  }
+  .tb-media-frame.is-map { aspect-ratio: 360 / 220; }
+  .tb-media-layer { position: relative; width: 100%; height: 100%; }
+  .tb-photo-img, .tb-map-img {
+    display: block; width: 100%; height: 100%; object-fit: cover;
+  }
+  .tb-overlay-host { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .tb-overlay-host .tb-svg { display: block; width: 100%; height: 100%; border-radius: 0; }
+  .tb-photo-bar {
+    position: absolute; left: 10px; right: 10px; bottom: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+  }
+  .tb-landmark-pill {
+    padding: 4px 10px; border-radius: 999px; background: rgba(17, 24, 39, 0.80);
+    border: 1px solid rgba(255, 255, 255, 0.22); color: #FFFFFF; font-size: 11px; font-weight: 700;
+  }
+  .tb-flip-chip {
+    padding: 4px 10px; border-radius: 999px; background: #4F46E5; border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #FFFFFF; font-family: var(--font); font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .tb-stage.tb-stage-sat {
+    padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #111827;
+    position: relative; aspect-ratio: 360 / 220;
+  }
+  .tb-stage-sat .tb-sat-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tb-stage-sat .tb-svg { position: relative; z-index: 2; display: block; width: 100%; height: 100%; }
+
+  /* Phase 9-1: WebAudio 사운드 방향/거리 훈련 */
+  .snd-stage {
+    margin-top: 10px; padding: 12px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line);
+  }
+  .snd-spatial-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .snd-channel {
+    padding: 8px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); text-align: center;
+  }
+  .snd-channel.active { border-color: var(--indigo); background: var(--indigo-soft); }
+  .snd-channel-lbl { display: block; font-size: 11px; font-weight: 800; color: var(--ink-muted); }
+  .snd-channel.active .snd-channel-lbl { color: var(--indigo); }
+  .snd-wave-bars {
+    height: 44px; display: flex; align-items: flex-end; justify-content: center; gap: 4px; margin-top: 6px;
+  }
+  .snd-bar {
+    width: 6px; border-radius: 999px; background: var(--line-strong);
+    transition: height 180ms ease, background-color 180ms ease;
+  }
+  .snd-channel.active .snd-bar { background: var(--indigo); }
+  .snd-fallback-note {
+    margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--card);
+    border: 1px solid var(--line); font-size: 11.5px; color: var(--ink); line-height: 1.44;
+  }
+
+  /* Phase 9-2: 주간 성장 리포트 & 3분 루틴 출석 트래커 */
+  .wk-stamp-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; margin-top: 10px; }
+  .wk-day-cell {
+    padding: 8px 3px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line);
+    text-align: center; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  }
+  .wk-day-cell.today { border-color: var(--indigo); }
+  .wk-day-cell.stamped { background: var(--indigo-soft); border-color: var(--indigo-line); }
+  .wk-day-lbl { font-size: 11px; font-weight: 800; color: var(--ink-muted); }
+  .wk-day-cell.stamped .wk-day-lbl { color: var(--indigo); }
+  .wk-day-dot {
+    width: 24px; height: 24px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+    background: var(--card); border: 1.5px solid var(--line-strong); font-size: 10px; font-weight: 800; color: var(--ink-muted);
+  }
+  .wk-day-cell.stamped .wk-day-dot { background: var(--indigo); border-color: var(--indigo); color: #FFFFFF; }
+  .wk-day-date { font-size: 9.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+  .wk-bar-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  .wk-bar-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: var(--ink-strong); }
+  .wk-bar-track { height: 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; margin-top: 4px; }
+  .wk-bar-fill { height: 100%; border-radius: 999px; background: var(--indigo); transition: width 220ms ease; }
+  .wk-bar-fill.ok { background: var(--ok); }
+  .wk-goal-box {
+    margin-top: 10px; padding: 11px 12px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line);
+  }
+  .wk-goal-presets { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+
+  /* Phase 9-3: 내 감도 eDPI 진단 & 이무리 추천 범위 */
+  .edpi-kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
+  .edpi-kpi {
+    padding: 10px 8px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); text-align: center;
+  }
+  .edpi-kpi-lbl { display: block; font-size: 10.5px; font-weight: 700; color: var(--ink-muted); }
+  .edpi-kpi-val { display: block; font-size: 20px; font-weight: 800; color: var(--ink-strong); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .edpi-kpi.accent .edpi-kpi-val { color: var(--indigo); }
+  .edpi-meter-wrap { margin-top: 10px; }
+  .edpi-meter-bar {
+    position: relative; height: 12px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); overflow: visible;
+  }
+  .edpi-meter-zone {
+    position: absolute; top: 0; bottom: 0; left: 28%; width: 20%; border-radius: 999px;
+    background: var(--ok-soft); border: 1px solid var(--ok-line);
+  }
+  .edpi-meter-marker {
+    position: absolute; top: -4px; width: 10px; height: 18px; margin-left: -5px; border-radius: 999px;
+    background: var(--indigo); border: 2px solid #FFFFFF; transition: left 180ms ease;
+  }
+  .edpi-meter-ends { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--ink-muted); margin-top: 5px; }
+  .edpi-diag-box {
+    margin-top: 10px; padding: 12px 13px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line);
+  }
+  .edpi-diag-box.ok { background: var(--ok-soft); border-color: var(--ok-line); }
+  .edpi-diag-box.warn { background: var(--warn-soft); border-color: var(--warn-line); }
+  .edpi-diag-box.indigo { background: var(--indigo-soft); border-color: var(--indigo-line); }
+  .edpi-tip-list { display: flex; flex-direction: column; gap: 5px; margin-top: 7px; font-size: 12px; color: var(--ink); line-height: 1.44; }
+  .edpi-scope-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+  .edpi-scope-cell {
+    padding: 7px 8px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line);
+    display: flex; justify-content: space-between; align-items: center; font-size: 11.5px;
+  }
+
   /* Item #61 Phase 6: Cal AI식 7단계 온보딩 · 4주 성장 곡선 · 실전 브리핑 체험 · Pro 소프트 페이월 */
   .growth-strip {
     width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between;
@@ -2275,7 +2400,24 @@
           <div class="voice-timer-fill" id="tb-timer-fill" style="transform:scaleX(1);"></div>
         </div>
 
-        <div class="tb-stage" id="tb-svg-stage" aria-live="polite"></div>
+        <div class="tb-view-seg" id="tb-view-toggle" role="tablist" aria-label="전술 보드 화면 모드 전환">
+          <button type="button" class="tb-view-btn on" id="tb-tab-photo" data-view="real_photo" role="tab" aria-selected="true">실제 현장 시점</button>
+          <button type="button" class="tb-view-btn" id="tb-tab-map" data-view="real_map" role="tab" aria-selected="false">실제 위성 지형</button>
+        </div>
+
+        <div class="tb-media-frame" id="tb-media-frame">
+          <div class="tb-media-layer" id="tb-photo-panel">
+            <img class="tb-photo-img" id="tb-photo-img" src="/assets/pubg-app/tactical/view_01.webp" alt="에란겔 실제 현장 시점 — 차량과 2층집 능선 수목선" loading="eager">
+            <div class="tb-photo-bar">
+              <span class="tb-landmark-pill" id="tb-landmark-pill">에란겔 무HUD 리플 — 차량 + 2층집·능선 수목선 현장</span>
+              <button type="button" class="tb-flip-chip" id="tb-quick-map-btn">위성 지형 + A/B/C 보기</button>
+            </div>
+          </div>
+          <div class="tb-media-layer" id="tb-map-panel" hidden>
+            <img class="tb-map-img" id="tb-map-img" src="/assets/pubg-app/tactical/map_01.webp" alt="에란겔 밀타 북쪽 실제 HD 위성 지형" loading="eager">
+            <div class="tb-overlay-host" id="tb-svg-stage" aria-live="polite"></div>
+          </div>
+        </div>
 
         <div class="voice-scen-box" style="margin-top:8px;">
           <div class="voice-scen-title" id="tb-title"></div>
@@ -2300,6 +2442,89 @@
         <div class="btn-row" style="margin-top:10px;">
           <button type="button" class="btn-sec" id="tb-to-challenge-btn">스쿼드 챌린지로 공유</button>
           <button type="button" class="btn-sec" id="tb-to-weekly-btn">주간 성장 카드 반영</button>
+        </div>
+      </article>
+
+      <!-- Item #61 Phase 9-1: 실전 전장 사운드·방향/거리 판단 훈련 (순수 WebAudio API · 외부 음원 0건) -->
+      <article class="card" id="sound-drill-card">
+        <div class="card-head" style="margin-bottom:4px;">
+          <div>
+            <span class="eyebrow">순수 WebAudio 합성 · 외부 음원 0건 · 발소리·총소리 8상황</span>
+            <h2 class="sec-title">실전 전장 사운드 · 방향/거리 판단 훈련</h2>
+          </div>
+          <span class="badge badge-indigo num" id="snd-score-badge">0 / 8 완료</span>
+        </div>
+        <p class="sub-text">좌우 스테레오 패닝과 거리별 고음 감쇠를 듣고 적의 방향과 거리를 골라 보세요. 소리가 꺼져 있거나 헤드폰이 없어도 아래 시각 파형으로 동일하게 훈련할 수 있어요.</p>
+
+        <div class="tb-meta-row">
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <span class="badge badge-indigo" id="snd-cat-pill">발소리</span>
+            <span class="badge badge-muted" id="snd-cue-pill">방향·거리 청취 대기</span>
+          </div>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <span class="num" style="font-size:12px; font-weight:800; color:var(--ink-muted);" id="snd-idx-readout">1 / 8</span>
+            <button type="button" class="chip-mini" id="snd-prev-btn">이전</button>
+            <button type="button" class="chip-mini" id="snd-next-btn">다음</button>
+          </div>
+        </div>
+
+        <div class="snd-stage" id="snd-stage">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <div>
+              <strong style="font-size:14px; color:var(--ink-strong);" id="snd-title">실내 나무 바닥 근접 발소리</strong>
+              <div class="sub-text" id="snd-hint" style="font-size:11.5px; margin-top:2px;">재생 버튼을 눌러 좌우 방향과 거리를 판단하세요</div>
+            </div>
+            <button type="button" class="btn-indigo" id="snd-play-btn" style="width:auto; min-height:38px; padding:0 14px; font-size:13px;">사운드 재생</button>
+          </div>
+
+          <div class="snd-spatial-row" id="snd-spatial-row" aria-label="좌우 정면 스테레오 시각 파형">
+            <div class="snd-channel" id="snd-ch-left">
+              <span class="snd-channel-lbl">왼쪽 (L)</span>
+              <div class="snd-wave-bars" id="snd-bars-left">
+                <span class="snd-bar" style="height:10px;"></span>
+                <span class="snd-bar" style="height:14px;"></span>
+                <span class="snd-bar" style="height:12px;"></span>
+                <span class="snd-bar" style="height:10px;"></span>
+              </div>
+            </div>
+            <div class="snd-channel" id="snd-ch-center">
+              <span class="snd-channel-lbl">정면 (C)</span>
+              <div class="snd-wave-bars" id="snd-bars-center">
+                <span class="snd-bar" style="height:10px;"></span>
+                <span class="snd-bar" style="height:12px;"></span>
+                <span class="snd-bar" style="height:12px;"></span>
+                <span class="snd-bar" style="height:10px;"></span>
+              </div>
+            </div>
+            <div class="snd-channel" id="snd-ch-right">
+              <span class="snd-channel-lbl">오른쪽 (R)</span>
+              <div class="snd-wave-bars" id="snd-bars-right">
+                <span class="snd-bar" style="height:10px;"></span>
+                <span class="snd-bar" style="height:14px;"></span>
+                <span class="snd-bar" style="height:12px;"></span>
+                <span class="snd-bar" style="height:10px;"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="snd-fallback-note" id="snd-fallback-note" aria-live="polite">
+            무음/헤드폰 미착용 시각 파형 안내 — 사운드 재생 시 좌·정면·우 파형 막대 높이로 방향과 거리 세기를 함께 표시합니다.
+          </div>
+        </div>
+
+        <div class="tb-opt-list" id="snd-options" role="radiogroup" aria-label="사운드 방향 거리 선택지"></div>
+
+        <div class="tb-explain" id="snd-explain-box" hidden aria-live="polite">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+            <strong style="font-size:13.5px; color:var(--ink-strong);" id="snd-result-head">정답</strong>
+            <span class="badge badge-indigo" id="snd-result-badge">실전 사운드 플레이 팁</span>
+          </div>
+          <p class="sub-text" id="snd-explain-body" style="margin-top:6px; color:var(--ink); line-height:1.52;"></p>
+          <div class="tb-takeaway" id="snd-tip-box"></div>
+          <div class="btn-row" style="margin-top:10px;">
+            <button type="button" class="btn-sec" id="snd-replay-btn">소리 다시 듣기</button>
+            <button type="button" class="btn-indigo" id="snd-next-after-btn">다음 사운드 듣기</button>
+          </div>
         </div>
       </article>
 
@@ -2366,6 +2591,61 @@
         </div>
       </article>
 
+      <!-- Item #61 Phase 9-2: 주간 성장 리포트 & 3분 루틴 출석 트래커 (localStorage 전용 · 서버 DB 쓰기 0) -->
+      <article class="card" id="weekly-report-card">
+        <div class="card-head" style="margin-bottom:4px;">
+          <div>
+            <span class="eyebrow">이번 주 월~일 7일 출석 도장 · 기기 전용 저장 · 서버 DB 쓰기 0</span>
+            <h2 class="sec-title">주간 성장 리포트 · 3분 루틴 출석</h2>
+          </div>
+          <span class="badge badge-indigo num" id="wk-attend-badge">0 / 5일 출석</span>
+        </div>
+        <p class="sub-text" id="wk-range-sub">이번 주 월~일 출석 도장 보드와 브리핑·4맵 전술·사운드 평균 점수를 한눈에 확인하고 주간 성장 PNG 카드에 바로 반영하세요.</p>
+
+        <div class="wk-stamp-grid" id="wk-stamp-grid" aria-label="이번 주 월~일 출석 도장 보드"></div>
+
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" class="btn-indigo" id="wk-checkin-btn">오늘 3분 루틴 완료 체크</button>
+          <button type="button" class="btn-sec" id="wk-sync-card-btn">PNG 카드에 바로 반영</button>
+        </div>
+
+        <div class="wk-bar-list" id="wk-score-bars">
+          <div>
+            <div class="wk-bar-head"><span>1분 실전 브리핑 주간 평균</span><span class="num" id="wk-briefing-pct">0점</span></div>
+            <div class="wk-bar-track"><div class="wk-bar-fill" id="wk-briefing-bar" style="width:0%;"></div></div>
+          </div>
+          <div>
+            <div class="wk-bar-head"><span>4맵 전술 포지션 보드 평균</span><span class="num" id="wk-tactical-pct">0점</span></div>
+            <div class="wk-bar-track"><div class="wk-bar-fill ok" id="wk-tactical-bar" style="width:0%;"></div></div>
+          </div>
+          <div>
+            <div class="wk-bar-head"><span>전장 사운드 방향 훈련 평균</span><span class="num" id="wk-sound-pct">0점</span></div>
+            <div class="wk-bar-track"><div class="wk-bar-fill" id="wk-sound-bar" style="width:0%;"></div></div>
+          </div>
+        </div>
+
+        <div class="wk-goal-box">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+            <strong style="font-size:13px; color:var(--ink-strong);" id="wk-goal-label">내 주간 목표: 주 5일 출석 · 평균 85점</strong>
+            <span class="badge badge-indigo num" id="wk-goal-pct-badge">달성률 0%</span>
+          </div>
+          <div class="wk-bar-track" style="margin-top:7px;"><div class="wk-bar-fill" id="wk-goal-bar" style="width:0%;"></div></div>
+          <p class="sub-text" id="wk-status-line" style="font-size:12px; margin-top:6px; color:var(--ink);"></p>
+
+          <div class="diary-grid-2" style="margin-top:8px;">
+            <div>
+              <label class="field-label" for="wk-goal-days">주간 목표 출석일 (1~7일)</label>
+              <input class="field-input num" id="wk-goal-days" type="number" inputmode="numeric" min="1" max="7" value="5">
+            </div>
+            <div>
+              <label class="field-label" for="wk-goal-score">주간 목표 평균 점수 (50~100점)</label>
+              <input class="field-input num" id="wk-goal-score" type="number" inputmode="numeric" min="50" max="100" step="5" value="85">
+            </div>
+          </div>
+          <div class="wk-goal-presets" id="wk-goal-presets"></div>
+        </div>
+      </article>
+
       <!-- Item #61 Phase 8-2B: 주간 성장 PNG 공유 카드 -->
       <article class="card" id="weekly-growth-card">
         <div class="card-head" style="margin-bottom:4px;">
@@ -2385,6 +2665,87 @@
           <button type="button" class="btn-sec" id="weekly-refresh-btn">최신 기록 반영</button>
         </div>
         <button type="button" class="btn-sec" id="weekly-copy-text-btn" style="margin-top:8px;">주간 성장 요약 텍스트 복사</button>
+      </article>
+
+      <!-- Item #61 Phase 9-3: 내 감도 eDPI 계산기 & 이무리 추천 범위 자동 진단 (Phase 8 기록장 양방향 연동) -->
+      <article class="card" id="edpi-diag-card">
+        <div class="card-head" style="margin-bottom:4px;">
+          <div>
+            <span class="eyebrow">DPI × 일반 · ADS · 스코프 실시간 계산 · 기록장 양방향 연동</span>
+            <h2 class="sec-title">내 감도 eDPI 계산 · 이무리 추천 범위 진단</h2>
+          </div>
+          <span class="badge badge-ok" id="edpi-tier-badge">이무리 추천 범위</span>
+        </div>
+        <p class="sub-text">마우스 DPI와 인게임 감도를 바꾸면 실효 eDPI, 360도 회전 거리, 감도 밸런스 지수를 바로 진단하고 아래 감도 기록장과 양방향으로 동기화해 드려요.</p>
+
+        <div class="edpi-kpi-grid" aria-live="polite">
+          <div class="edpi-kpi accent">
+            <span class="edpi-kpi-lbl">실효 eDPI</span>
+            <span class="edpi-kpi-val num" id="edpi-val-main">401</span>
+          </div>
+          <div class="edpi-kpi">
+            <span class="edpi-kpi-lbl">360도 회전</span>
+            <span class="edpi-kpi-val num" id="edpi-val-cm">36.3cm</span>
+          </div>
+          <div class="edpi-kpi">
+            <span class="edpi-kpi-lbl">밸런스 지수</span>
+            <span class="edpi-kpi-val num" id="edpi-val-balance">98점</span>
+          </div>
+        </div>
+
+        <div class="edpi-meter-wrap">
+          <div style="display:flex; justify-content:space-between; align-items:center; font-size:11.5px; margin-bottom:5px;">
+            <span style="font-weight:700; color:var(--ink-strong);">감도 구간 분포</span>
+            <span class="num" style="font-weight:800; color:var(--ok);" id="edpi-rec-range">이무리 추천 범위: eDPI 280 ~ 480</span>
+          </div>
+          <div class="edpi-meter-bar" id="edpi-meter-bar" aria-label="eDPI 감도 구간 바">
+            <div class="edpi-meter-zone" title="이무리 추천 범위 280~480"></div>
+            <div class="edpi-meter-marker" id="edpi-meter-marker" style="left:40%;"></div>
+          </div>
+          <div class="edpi-meter-ends num">
+            <span>저감도 (279 이하)</span>
+            <span>이무리 추천 (280~480)</span>
+            <span>고감도 (481+)</span>
+          </div>
+        </div>
+
+        <div class="edpi-diag-box ok" id="edpi-diag-box" aria-live="polite">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+            <strong style="font-size:13.5px; color:var(--ink-strong);" id="edpi-diag-headline"></strong>
+          </div>
+          <div class="edpi-tip-list">
+            <div id="edpi-tip-recoil"></div>
+            <div id="edpi-tip-tracking"></div>
+            <div id="edpi-tip-scope"></div>
+          </div>
+          <div class="tb-takeaway" id="edpi-rec-action" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="diary-grid-2" style="margin-top:10px;">
+          <div>
+            <label class="field-label" for="edpi-in-dpi">마우스 DPI</label>
+            <input class="field-input num" id="edpi-in-dpi" type="number" inputmode="numeric" min="100" max="6400" step="50" value="800">
+          </div>
+          <div>
+            <label class="field-label" for="edpi-in-general">일반 감도</label>
+            <input class="field-input num" id="edpi-in-general" type="number" inputmode="numeric" min="1" max="100" step="1" value="35">
+          </div>
+          <div>
+            <label class="field-label" for="edpi-in-ads">ADS 조준 감도</label>
+            <input class="field-input num" id="edpi-in-ads" type="number" inputmode="numeric" min="1" max="100" step="1" value="35">
+          </div>
+          <div>
+            <label class="field-label" for="edpi-in-vertical">수직 감도 배율</label>
+            <input class="field-input num" id="edpi-in-vertical" type="number" inputmode="decimal" min="0.5" max="2.0" step="0.05" value="1.2">
+          </div>
+        </div>
+
+        <div class="edpi-scope-strip" id="edpi-scope-strip" aria-label="배율별 실효 eDPI 요약"></div>
+
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" class="btn-indigo" id="edpi-save-diary-btn">감도 기록장에 저장</button>
+          <button type="button" class="btn-sec" id="edpi-apply-muri-btn">이무리 기준(800·35) 적용</button>
+        </div>
       </article>
 
       <!-- Item #61 Phase 8-3: 내 배그 세팅·감도 기록장 (localStorage + JSON 내보내기/불러오기) -->
@@ -8043,6 +8404,655 @@ function importSettingsDiaryJson(rawText) {
   };
 }
 
+// ── 17) Item #61 Phase 9-0: 실사 현장 사진 + 공식 HD 위성 지형 매니페스트 정본 ──
+const TACTICAL_MEDIA_VIEW_MODES = Object.freeze(["real_photo", "real_map"]);
+
+const TACTICAL_MEDIA_MANIFEST_FALLBACK = Object.freeze({
+  version: 2,
+  defaultView: "real_photo",
+  scenarios: Object.freeze({
+    "tm-erangel-1": Object.freeze({
+      mapKey: "erangel",
+      landmark: "에란겔 무HUD 리플 — 차량 + 2층집·능선 수목선 현장",
+      view_note: "에란겔 무HUD 리플 — 차량 + 2층집·능선 수목선 현장",
+      real_photo: "/assets/pubg-app/tactical/view_01.webp",
+      real_map: "/assets/pubg-app/tactical/map_01.webp",
+      photoAlt: "에란겔 실제 현장 시점 — 차량과 2층집 능선 수목선",
+      mapAlt: "에란겔 밀타 북쪽 실제 HD 위성 지형",
+    }),
+    "tm-erangel-2": Object.freeze({
+      mapKey: "erangel",
+      landmark: "에란겔 무HUD 리플 — 차량 외곽 능선 우회 돌파 뷰",
+      view_note: "에란겔 무HUD 리플 — 차량 외곽 능선 우회 돌파 뷰",
+      real_photo: "/assets/pubg-app/tactical/view_02.webp",
+      real_map: "/assets/pubg-app/tactical/map_02.webp",
+      photoAlt: "에란겔 실제 현장 시점 — 차량 외곽 능선 우회 돌파",
+      mapAlt: "에란겔 소스노브카 섬 실제 HD 위성 지형",
+    }),
+    "tm-erangel-3": Object.freeze({
+      mapKey: "erangel",
+      landmark: "에란겔 포친키 남쪽(포능) 실제 무HUD 항공 프리캠 — 고지대→창고",
+      view_note: "에란겔 포친키 남쪽(포능) 실제 무HUD 항공 프리캠 — 고지대→창고",
+      real_photo: "/assets/pubg-app/tactical/view_03.webp",
+      real_map: "/assets/pubg-app/tactical/map_03.webp",
+      photoAlt: "에란겔 포친키 남쪽 실제 무HUD 항공 프리캠",
+      mapAlt: "에란겔 포친키 남쪽 실제 HD 위성 지형",
+    }),
+    "tm-miramar-1": Object.freeze({
+      mapKey: "miramar",
+      landmark: "미라마 실전 — 사막 굴곡 능선 뒤 차량 은폐 & 개활지 시야",
+      view_note: "미라마 실전 — 사막 굴곡 능선 뒤 차량 은폐 & 개활지 시야",
+      real_photo: "/assets/pubg-app/tactical/view_04.webp",
+      real_map: "/assets/pubg-app/tactical/map_04.webp",
+      photoAlt: "미라마 페카도 남동 사막 굴곡 능선 실제 인게임 시점",
+      mapAlt: "미라마 페카도 남동 사막 실제 HD 위성 지형",
+    }),
+    "tm-miramar-2": Object.freeze({
+      mapKey: "miramar",
+      landmark: "미라마 리플 라인전 — 바위 능선 연막 전개 & 2:2 각 벌리기",
+      view_note: "미라마 리플 라인전 — 바위 능선 연막 전개 & 2:2 각 벌리기",
+      real_photo: "/assets/pubg-app/tactical/view_05.webp",
+      real_map: "/assets/pubg-app/tactical/map_05.webp",
+      photoAlt: "미라마 로스 레오네스 외곽 바위 능선 연막 교전 시점",
+      mapAlt: "미라마 로스 레오네스 외곽 실제 HD 위성 지형",
+    }),
+    "tm-miramar-3": Object.freeze({
+      mapKey: "miramar",
+      landmark: "미라마 실전 — 픽업트럭 살린 사막 능선·평지 외곽 진입",
+      view_note: "미라마 실전 — 픽업트럭 살린 사막 능선·평지 외곽 진입",
+      real_photo: "/assets/pubg-app/tactical/view_06.webp",
+      real_map: "/assets/pubg-app/tactical/map_06.webp",
+      photoAlt: "미라마 엘 포조 남쪽 픽업트럭 외곽 진입 시점",
+      mapAlt: "미라마 엘 포조 남쪽 실제 HD 위성 지형",
+    }),
+    "tm-taego-1": Object.freeze({
+      mapKey: "taego",
+      landmark: "태이고 무HUD 항공 프리캠 — 개활지·도로·북쪽 언덕·농가",
+      view_note: "태이고 무HUD 항공 프리캠 — 개활지·도로·북쪽 언덕·농가",
+      real_photo: "/assets/pubg-app/tactical/view_07.webp",
+      real_map: "/assets/pubg-app/tactical/map_07.webp",
+      photoAlt: "태이고 논두렁 개활지 무HUD 항공 프리캠",
+      mapAlt: "태이고 논두렁 개활지 실제 HD 위성 지형",
+    }),
+    "tm-taego-2": Object.freeze({
+      mapKey: "taego",
+      landmark: "태이고 리플 — 외곽 바위 턱에서 담장·마당 건물 내려다보는 각",
+      view_note: "태이고 리플 — 외곽 바위 턱에서 담장·마당 건물 내려다보는 각",
+      real_photo: "/assets/pubg-app/tactical/view_08.webp",
+      real_map: "/assets/pubg-app/tactical/map_08.webp",
+      photoAlt: "태이고 궁궐 외곽 바위 턱 시점",
+      mapAlt: "태이고 궁궐 서쪽 실제 HD 위성 지형",
+    }),
+    "tm-taego-3": Object.freeze({
+      mapKey: "taego",
+      landmark: "태이고 리플 — 능선 바위 엄폐·전면 푸시 교전 현장",
+      view_note: "태이고 리플 — 능선 바위 엄폐·전면 푸시 교전 현장",
+      real_photo: "/assets/pubg-app/tactical/view_09.webp",
+      real_map: "/assets/pubg-app/tactical/map_09.webp",
+      photoAlt: "태이고 능선 바위 엄폐 교전 실제 시점",
+      mapAlt: "태이고 능선 바위 교전지 실제 HD 위성 지형",
+    }),
+    "tm-rondo-1": Object.freeze({
+      mapKey: "rondo",
+      landmark: "론도 리플 — 외곽 도로·저층 상가 벽면 우회 시야",
+      view_note: "론도 리플 — 외곽 도로·저층 상가 벽면 우회 시야",
+      real_photo: "/assets/pubg-app/tactical/view_10.webp",
+      real_map: "/assets/pubg-app/tactical/map_10.webp",
+      photoAlt: "론도 자데나 시티 외곽 도로·상가 벽면 시야",
+      mapAlt: "론도 자데나 시티 외곽 실제 HD 위성 지형",
+    }),
+    "tm-rondo-2": Object.freeze({
+      mapKey: "rondo",
+      landmark: "론도 리플 — 전면 연막·폭파 교전 직후 사각 차량 대기 현장",
+      view_note: "론도 리플 — 전면 연막·폭파 교전 직후 사각 차량 대기 현장",
+      real_photo: "/assets/pubg-app/tactical/view_11.webp",
+      real_map: "/assets/pubg-app/tactical/map_11.webp",
+      photoAlt: "론도 네오엑스 공장 교전 직후 사각 대기 시점",
+      mapAlt: "론도 네오엑스 공장 실제 HD 위성 지형",
+    }),
+    "tm-rondo-3": Object.freeze({
+      mapKey: "rondo",
+      landmark: "론도 리플 — 남쪽 평지 개활지 & 외곽 턱 엄폐 시점",
+      view_note: "론도 리플 — 남쪽 평지 개활지 & 외곽 턱 엄폐 시점",
+      real_photo: "/assets/pubg-app/tactical/view_12.webp",
+      real_map: "/assets/pubg-app/tactical/map_12.webp",
+      photoAlt: "론도 남쪽 평지 개활지 외곽 턱 시점",
+      mapAlt: "론도 남쪽 평지 실제 HD 위성 지형",
+    }),
+  }),
+});
+
+const SAFE_LOCAL_MEDIA_PATH_RE = /^\/(?:assets\/pubg-app\/(?:tactical|maps|photos)|pubg-app-scenes)\/[a-z0-9_-]{1,64}\.(?:webp|png|jpg)$/;
+
+function isSafeLocalMediaPath(rawPath) {
+  return typeof rawPath === "string" && SAFE_LOCAL_MEDIA_PATH_RE.test(rawPath.trim());
+}
+
+function resolveTacticalScenarioMedia(scenarioId, runtimeManifest) {
+  const id = String(scenarioId || "tm-erangel-1");
+  const fb = TACTICAL_MEDIA_MANIFEST_FALLBACK.scenarios[id] || TACTICAL_MEDIA_MANIFEST_FALLBACK.scenarios["tm-erangel-1"];
+  const rtScenarios = runtimeManifest && runtimeManifest.scenarios && typeof runtimeManifest.scenarios === "object"
+    ? runtimeManifest.scenarios
+    : null;
+  const rt = rtScenarios && rtScenarios[id] && typeof rtScenarios[id] === "object" ? rtScenarios[id] : null;
+  const photo = rt && isSafeLocalMediaPath(rt.real_photo) ? rt.real_photo.trim() : fb.real_photo;
+  const map = rt && isSafeLocalMediaPath(rt.real_map) ? rt.real_map.trim() : fb.real_map;
+  const note = cleanDiaryText((rt && (rt.view_note || rt.landmark)) || fb.view_note || fb.landmark, 64) || fb.landmark;
+  return {
+    id: id,
+    mapKey: (rt && rt.mapKey) || fb.mapKey,
+    landmark: note,
+    view_note: note,
+    real_photo: photo,
+    real_map: map,
+    photoAlt: cleanDiaryText((rt && rt.photoAlt) || fb.photoAlt, 80) || fb.photoAlt,
+    mapAlt: cleanDiaryText((rt && rt.mapAlt) || fb.mapAlt, 80) || fb.mapAlt,
+  };
+}
+
+// ── 18) Item #61 Phase 9-1: 실전 전장 사운드·방향/거리 판단 훈련 (순수 WebAudio API · 외부 음원 0건) ──
+const SOUND_DRILL_CONFIG = Object.freeze({
+  total: 8,
+  categories: Object.freeze(["footstep", "gunshot"]),
+  directions: Object.freeze(["left", "front", "right"]),
+  distances: Object.freeze(["close", "mid", "far"]),
+});
+
+const SOUND_DRILL_SCENARIOS = Object.freeze([
+  Object.freeze({
+    id: "snd-01",
+    category: "footstep",
+    categoryLabel: "발소리",
+    title: "실내 나무 바닥 근접 발소리",
+    cueHint: "또렷하고 높은 톤의 4연속 발자국 · 왼쪽 치우침",
+    direction: "left",
+    distance: "close",
+    synth: Object.freeze({ pan: -0.84, lowpassHz: 3200, gain: 0.92, pulseCount: 4, intervalMs: 250, burstType: "footstep_wood" }),
+    visualWave: Object.freeze({ leftPct: 92, centerPct: 24, rightPct: 14, intensityPct: 90, cueTag: "왼쪽 10m 이내 근접 발소리" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "왼쪽 바로 옆 10m 실내 진입 발소리 — 왼벽 문각 먼저 잡기" }),
+      Object.freeze({ key: "B", label: "오른쪽 30m 바깥 풀숲 이동 소리 — 창문 밖 정찰하기" }),
+      Object.freeze({ key: "C", label: "정면 멀리 지나가는 발소리 — 천천히 파밍 이어가기" }),
+    ]),
+    correctIndex: 0,
+    explain: "고음이 또렷하게 살아 있고 왼쪽 귀에 강하게 꽂히면 벽 너머 바로 옆까지 붙었다는 뜻이에요. 이때 창문 밖을 보면 문 열리는 소리에 바로 눕기 때문에 왼벽 문틀에 에임을 먼저 대고 받아쳐야 해요.",
+    tip: "고음이 선명한 근접 발소리는 문 열기 전 조준선 선점이 먼저예요.",
+  }),
+  Object.freeze({
+    id: "snd-02",
+    category: "footstep",
+    categoryLabel: "발소리",
+    title: "오른쪽 바깥 담장 중거리 이동음",
+    cueHint: "중저음이 살짝 둥글어진 4연속 발자국 · 오른쪽 치우침",
+    direction: "right",
+    distance: "mid",
+    synth: Object.freeze({ pan: 0.78, lowpassHz: 1450, gain: 0.50, pulseCount: 4, intervalMs: 290, burstType: "footstep_grass" }),
+    visualWave: Object.freeze({ leftPct: 16, centerPct: 28, rightPct: 72, intensityPct: 54, cueTag: "오른쪽 25m 중거리 이동 발소리" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "바로 등 뒤 5m 계단 돌파 — 즉시 뒤돌아 샷건 대기" }),
+      Object.freeze({ key: "B", label: "오른쪽 25m 담장 바깥 우회 발소리 — 우측 창문 각과 콜 공유" }),
+      Object.freeze({ key: "C", label: "왼쪽 원거리 총소리 잔향 — 왼쪽으로 고개 돌리기" }),
+    ]),
+    correctIndex: 1,
+    explain: "날카로운 높은 음이 줄고 둥글게 울리면 바로 옆이 아니라 20~30m 바깥에서 돌아 들어오는 중이에요. 무작정 문 앞에서 기다리지 말고 오른쪽 외곽 각을 확인하면서 팀원에게 우측 우회 콜을 던져 주세요.",
+    tip: "고음이 빠진 둥근 발소리는 20~30m 우회 이동 신호예요.",
+  }),
+  Object.freeze({
+    id: "snd-03",
+    category: "footstep",
+    categoryLabel: "발소리",
+    title: "정면 계단 아래 근접 발소리",
+    cueHint: "양쪽 귀 균형 잡힌 5연속 빠른 발소리 · 강한 울림",
+    direction: "front",
+    distance: "close",
+    synth: Object.freeze({ pan: 0.0, lowpassHz: 2700, gain: 0.88, pulseCount: 5, intervalMs: 215, burstType: "footstep_stairs" }),
+    visualWave: Object.freeze({ leftPct: 68, centerPct: 94, rightPct: 68, intensityPct: 88, cueTag: "정면 8m 계단 빠른 진입" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "정면 8m 계단 바로 아래 빠른 진입 — 계단 꺾임각 프리파이어 준비" }),
+      Object.freeze({ key: "B", label: "오른쪽 150m 원거리 이동음 — 회복 아이템 천천히 감기" }),
+      Object.freeze({ key: "C", label: "왼쪽 뒤편 외곽 통과음 — 등 뒤 창문으로 뛰어내리기" }),
+    ]),
+    correctIndex: 0,
+    explain: "양쪽 귀 크기가 똑같고 발걸음 간격이 짧아지면 정면 계단으로 바로 뛰어올라오는 상황이에요. 이 타이밍에 회복을 감으면 그대로 당하니 꺾이는 모서리에 조준선을 맞추고 먼저 쏴야 이겨요.",
+    tip: "양귀 균형에 빠른 발걸음은 정면 러시 — 힐 멈추고 모서리 조준.",
+  }),
+  Object.freeze({
+    id: "snd-04",
+    category: "gunshot",
+    categoryLabel: "총소리",
+    title: "오른쪽 근접 AR 5발 연사",
+    cueHint: "날카로운 타격음과 탄피 찢는 소리 · 오른쪽 강한 볼륨",
+    direction: "right",
+    distance: "close",
+    synth: Object.freeze({ pan: 0.86, lowpassHz: 4800, gain: 0.94, pulseCount: 5, intervalMs: 110, burstType: "gunshot_ar" }),
+    visualWave: Object.freeze({ leftPct: 18, centerPct: 36, rightPct: 96, intensityPct: 95, cueTag: "오른쪽 35m 근접 AR 연사" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "왼쪽 200m 저격 견제 — 왼쪽 바위 뒤로 숨기" }),
+      Object.freeze({ key: "B", label: "정면 멀리 다른 팀 싸움 — 신경 끄고 직진하기" }),
+      Object.freeze({ key: "C", label: "오른쪽 35m 근접 AR 연사 — 즉시 오른쪽 엄폐 후 팀원 합류 콜" }),
+    ]),
+    correctIndex: 2,
+    explain: "고음이 찢어지듯 붙고 연사 간격이 또렷하면 바로 옆 능선이나 담장 너머에서 쏜 거예요. 총구 방향을 찾겠다고 서서 두리번거리지 말고 오른쪽을 가리는 엄폐물부터 붙은 뒤 고개를 빼야 살아요.",
+    tip: "날카로운 근접 연사는 탐색보다 해당 방향 엄폐가 1순위예요.",
+  }),
+  Object.freeze({
+    id: "snd-05",
+    category: "gunshot",
+    categoryLabel: "총소리",
+    title: "왼쪽 원거리 SR 단발 저격",
+    cueHint: "낮고 먹먹한 단발 울림과 긴 잔향 · 왼쪽 중간 볼륨",
+    direction: "left",
+    distance: "far",
+    synth: Object.freeze({ pan: -0.76, lowpassHz: 1120, gain: 0.46, pulseCount: 1, intervalMs: 420, burstType: "gunshot_sr" }),
+    visualWave: Object.freeze({ leftPct: 64, centerPct: 24, rightPct: 14, intensityPct: 48, cueTag: "왼쪽 180m 원거리 저격 단발" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "왼쪽 180m 원거리 저격 단발 — 정지 피킹 금지하고 각 바꿔 이동" }),
+      Object.freeze({ key: "B", label: "바로 앞 10m 샷건 교전 — 근접 수류탄 바로 까기" }),
+      Object.freeze({ key: "C", label: "오른쪽 20m 발소리 — 오른쪽 문 닫고 대기하기" }),
+    ]),
+    correctIndex: 0,
+    explain: "높은 찢어짐 없이 낮고 묵직하게 한 번 울리고 꼬리가 길게 빠지면 먼 능선에서 노리는 저격 단발이에요. 같은 자리에서 멈춰 서서 찾으면 두 번째 탄에 머리를 맞으니 왼편 능선 시선을 끊으며 움직이세요.",
+    tip: "묵직하고 긴 잔향의 단발은 원거리 저격 — 제자리 탐색 금지.",
+  }),
+  Object.freeze({
+    id: "snd-06",
+    category: "gunshot",
+    categoryLabel: "총소리",
+    title: "정면 중거리 DMR 2연발 견제",
+    cueHint: "단단한 중역대 2연발 · 양쪽 귀 균일한 정면 포지션",
+    direction: "front",
+    distance: "mid",
+    synth: Object.freeze({ pan: 0.04, lowpassHz: 2150, gain: 0.68, pulseCount: 2, intervalMs: 220, burstType: "gunshot_dmr" }),
+    visualWave: Object.freeze({ leftPct: 58, centerPct: 82, rightPct: 60, intensityPct: 70, cueTag: "정면 90m 중거리 DMR 2점사" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "왼쪽 뒤편 근접 돌파 — 뒤돌아 연막 없이 뛰기" }),
+      Object.freeze({ key: "B", label: "정면 90m 중거리 DMR 2점사 — 정면 능선 엄폐 후 좌우 스플릿" }),
+      Object.freeze({ key: "C", label: "오른쪽 250m 원거리 교전 — 정면 개활지로 바로 달리기" }),
+    ]),
+    correctIndex: 1,
+    explain: "양쪽 볼륨이 같고 단단한 중역대가 두 번 끊어지면 정면 80~110m 능선에서 DMR로 각을 잡고 있다는 신호예요. 정면으로 직진하면 연속으로 깎이니 바위나 능선 턱에 숨고 옆 각으로 넓혀야 해요.",
+    tip: "정면 중거리 DMR 견제는 직선 돌파 대신 측면 각 벌리기가 해답이에요.",
+  }),
+  Object.freeze({
+    id: "snd-07",
+    category: "footstep",
+    categoryLabel: "발소리",
+    title: "왼쪽 외벽 빠른 러시 발소리",
+    cueHint: "짧은 간격 6연속 강한 발자국 · 왼쪽 바짝 붙은 패닝",
+    direction: "left",
+    distance: "close",
+    synth: Object.freeze({ pan: -0.88, lowpassHz: 3500, gain: 0.94, pulseCount: 6, intervalMs: 185, burstType: "footstep_rush" }),
+    visualWave: Object.freeze({ leftPct: 95, centerPct: 26, rightPct: 12, intensityPct: 92, cueTag: "왼쪽 12m 빠른 러시 접근" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "오른쪽 멀리 차량 통과 — 신경 끄고 앞만 보기" }),
+      Object.freeze({ key: "B", label: "정면 150m 원거리 교전 — 4배율 스코프 켠 채 대기" }),
+      Object.freeze({ key: "C", label: "왼쪽 12m 빠른 러시 접근 — 배율 끄고 왼쪽 진입각에 연사 대비" }),
+    ]),
+    correctIndex: 2,
+    explain: "한쪽 귀에 바짝 붙은 빠른 템포의 발소리는 전력 질주로 들이박는 타이밍이에요. 높은 배율을 켠 채로 돌리면 화면이 느려 먼저 눕기 때문에 즉시 1배율로 바꾸고 왼편 코너에 조준선을 대세요.",
+    tip: "빠른 템포의 근접 발소리가 들리면 즉시 1배율 전환 후 코너 선점.",
+  }),
+  Object.freeze({
+    id: "snd-08",
+    category: "gunshot",
+    categoryLabel: "총소리",
+    title: "오른쪽 원거리 능선 교전 점사",
+    cueHint: "먹먹한 3발 점사와 멀리 퍼지는 메아리 · 오른쪽 편향",
+    direction: "right",
+    distance: "far",
+    synth: Object.freeze({ pan: 0.72, lowpassHz: 1250, gain: 0.44, pulseCount: 3, intervalMs: 145, burstType: "gunshot_far" }),
+    visualWave: Object.freeze({ leftPct: 14, centerPct: 26, rightPct: 62, intensityPct: 45, cueTag: "오른쪽 160m 원거리 능선 교전" }),
+    choices: Object.freeze([
+      Object.freeze({ key: "A", label: "오른쪽 160m 원거리 교전 — 킬로그 확인하며 서드파티·우회 동선 계산" }),
+      Object.freeze({ key: "B", label: "바로 앞 5m 문 앞 교전 — 즉시 섬광탄 발밑에 던지기" }),
+      Object.freeze({ key: "C", label: "왼쪽 15m 실내 발소리 — 왼쪽 계단으로 뛰어 내려가기" }),
+    ]),
+    correctIndex: 0,
+    explain: "소리가 멀고 둥글게 퍼지면 우리를 노리는 게 아니라 오른쪽 원거리에서 다른 두 팀이 싸우는 중이에요. 킬로그에 기절이 뜨는지 체크하면서 차량이나 외곽 자리 선점 기회로 활용하는 게 좋아요.",
+    tip: "원거리 교전음은 위협보다 킬로그 확인과 자리 선점 기회로 읽어요.",
+  }),
+]);
+
+function gradeSoundDrillAnswer(input) {
+  const inp = input && typeof input === "object" ? input : {};
+  const sc = SOUND_DRILL_SCENARIOS.find(function (s) { return s.id === inp.scenarioId; }) || SOUND_DRILL_SCENARIOS[0];
+  const idx = Math.trunc(Number(inp.choiceIndex));
+  const validIdx = idx >= 0 && idx < sc.choices.length ? idx : -1;
+  const isCorrect = validIdx === sc.correctIndex;
+  const score = isCorrect ? 100 : 35;
+  return {
+    ok: true,
+    scenarioId: sc.id,
+    category: sc.category,
+    categoryLabel: sc.categoryLabel,
+    direction: sc.direction,
+    distance: sc.distance,
+    isCorrect: isCorrect,
+    selectedIndex: validIdx,
+    selectedKey: validIdx >= 0 ? sc.choices[validIdx].key : "-",
+    correctIndex: sc.correctIndex,
+    correctKey: sc.choices[sc.correctIndex].key,
+    correctLabel: sc.choices[sc.correctIndex].label,
+    score: score,
+    explain: sc.explain,
+    tip: sc.tip,
+  };
+}
+
+function normalizeSoundDrillState(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const validIds = {};
+  SOUND_DRILL_SCENARIOS.forEach(function (s) { validIds[s.id] = true; });
+  const cleanIds = function (arr) {
+    const out = [];
+    const seen = {};
+    (Array.isArray(arr) ? arr : []).forEach(function (id) {
+      const k = String(id || "");
+      if (validIds[k] && !seen[k]) { seen[k] = true; out.push(k); }
+    });
+    return out;
+  };
+  const totalRuns = Math.max(0, Math.trunc(Number(r.totalRuns) || 0));
+  const correctRuns = Math.max(0, Math.min(totalRuns, Math.trunc(Number(r.correctRuns) || 0)));
+  return {
+    solvedIds: cleanIds(r.solvedIds),
+    correctIds: cleanIds(r.correctIds),
+    totalRuns: totalRuns,
+    correctRuns: correctRuns,
+    accuracyPct: totalRuns > 0 ? Math.round((correctRuns / totalRuns) * 100) : 0,
+  };
+}
+
+function recordSoundDrillAttempt(prevState, result) {
+  const st = normalizeSoundDrillState(prevState);
+  if (!result || !result.scenarioId) return st;
+  const id = String(result.scenarioId);
+  const solved = st.solvedIds.indexOf(id) >= 0 ? st.solvedIds.slice() : st.solvedIds.concat([id]);
+  const correct = result.isCorrect && st.correctIds.indexOf(id) < 0 ? st.correctIds.concat([id]) : st.correctIds.slice();
+  const totalRuns = st.totalRuns + 1;
+  const correctRuns = st.correctRuns + (result.isCorrect ? 1 : 0);
+  return {
+    solvedIds: solved,
+    correctIds: correct,
+    totalRuns: totalRuns,
+    correctRuns: correctRuns,
+    accuracyPct: Math.round((correctRuns / totalRuns) * 100),
+  };
+}
+
+// ── 19) Item #61 Phase 9-2: 주간 성장 리포트 & 3분 루틴 출석 트래커 (localStorage 전용 · DB 쓰기 0) ──
+const WEEKLY_DAY_LABELS = Object.freeze(["월", "화", "수", "목", "금", "토", "일"]);
+
+const WEEKLY_GOAL_PRESETS = Object.freeze([
+  Object.freeze({ id: "steady_5_85", label: "주 5일 출석 · 평균 85점", targetDays: 5, targetScore: 85 }),
+  Object.freeze({ id: "starter_3_75", label: "주 3일 출석 · 평균 75점", targetDays: 3, targetScore: 75 }),
+  Object.freeze({ id: "ranked_7_90", label: "주 7일 출석 · 평균 90점", targetDays: 7, targetScore: 90 }),
+]);
+
+const WEEKLY_REPORT_DEFAULTS = Object.freeze({
+  targetDays: 5,
+  targetScore: 85,
+});
+
+function getKstWeekDates(nowDate) {
+  const d = nowDate instanceof Date ? nowDate : new Date(nowDate || Date.now());
+  const ms = Number.isFinite(d.getTime()) ? d.getTime() : Date.now();
+  const kst = new Date(ms + 9 * 3600 * 1000);
+  const pad2 = function (n) { return String(n).padStart(2, "0"); };
+  const fmt = function (dt) {
+    return dt.getUTCFullYear() + "-" + pad2(dt.getUTCMonth() + 1) + "-" + pad2(dt.getUTCDate());
+  };
+  const todayKey = fmt(kst);
+  const dow = kst.getUTCDay(); // 0=Sun..6=Sat
+  const offsetToMon = dow === 0 ? -6 : 1 - dow;
+  const monMs = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() + offsetToMon);
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const cur = new Date(monMs + i * 86400 * 1000);
+    const key = fmt(cur);
+    days.push({
+      dateKey: key,
+      shortDate: pad2(cur.getUTCMonth() + 1) + "/" + pad2(cur.getUTCDate()),
+      dayLabel: WEEKLY_DAY_LABELS[i],
+      isToday: key === todayKey,
+      isFuture: key > todayKey,
+    });
+  }
+  return {
+    todayKey: todayKey,
+    weekStartKey: days[0].dateKey,
+    weekEndKey: days[6].dateKey,
+    weekRangeLabel: days[0].shortDate + " ~ " + days[6].shortDate,
+    days: days,
+  };
+}
+
+function normalizeWeeklyReportState(raw) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const rawGoal = r.goal && typeof r.goal === "object" ? r.goal : {};
+  const targetDays = clampDiaryInt(rawGoal.targetDays, 1, 7, WEEKLY_REPORT_DEFAULTS.targetDays);
+  const targetScore = clampDiaryInt(rawGoal.targetScore, 50, 100, WEEKLY_REPORT_DEFAULTS.targetScore);
+  const stamps = {};
+  if (r.stamps && typeof r.stamps === "object" && !Array.isArray(r.stamps)) {
+    const keys = Object.keys(r.stamps).filter(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); }).sort().slice(-28);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const item = r.stamps[k];
+      if (!item || typeof item !== "object" || !item.checked) continue;
+      const allowedSources = ["manual", "briefing", "tactical", "sound"];
+      const sources = Array.isArray(item.sources)
+        ? item.sources.filter(function (s) { return allowedSources.indexOf(s) >= 0; }).slice(0, 6)
+        : ["manual"];
+      stamps[k] = {
+        checked: true,
+        sources: sources.length ? sources : ["manual"],
+        atKst: cleanDiaryText(item.atKst, 28) || (k + " 12:00 KST"),
+      };
+    }
+  }
+  return {
+    goal: { targetDays: targetDays, targetScore: targetScore },
+    stamps: stamps,
+  };
+}
+
+function markWeeklyAttendance(prevState, opts) {
+  const st = normalizeWeeklyReportState(prevState);
+  const o = opts && typeof opts === "object" ? opts : {};
+  const week = getKstWeekDates(o.nowDate);
+  const dateKey = typeof o.dateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(o.dateKey) ? o.dateKey : week.todayKey;
+  const allowedSources = ["manual", "briefing", "tactical", "sound"];
+  const source = allowedSources.indexOf(o.source) >= 0 ? o.source : "manual";
+  const prevEntry = st.stamps[dateKey];
+  const nextSources = prevEntry && Array.isArray(prevEntry.sources) ? prevEntry.sources.slice() : [];
+  if (nextSources.indexOf(source) < 0) nextSources.push(source);
+  const nextStamps = Object.assign({}, st.stamps);
+  nextStamps[dateKey] = {
+    checked: true,
+    sources: nextSources,
+    atKst: formatKstDateTime(o.nowDate),
+  };
+  return {
+    state: normalizeWeeklyReportState({ goal: st.goal, stamps: nextStamps }),
+    newlyStamped: !prevEntry,
+    dateKey: dateKey,
+    source: source,
+  };
+}
+
+function updateWeeklyGoal(prevState, goalInput) {
+  const st = normalizeWeeklyReportState(prevState);
+  const g = goalInput && typeof goalInput === "object" ? goalInput : {};
+  return normalizeWeeklyReportState({
+    goal: {
+      targetDays: clampDiaryInt(g.targetDays, 1, 7, st.goal.targetDays),
+      targetScore: clampDiaryInt(g.targetScore, 50, 100, st.goal.targetScore),
+    },
+    stamps: st.stamps,
+  });
+}
+
+function summarizeWeeklyReport(state, scores, nowDate) {
+  const st = normalizeWeeklyReportState(state);
+  const sc = scores && typeof scores === "object" ? scores : {};
+  const week = getKstWeekDates(nowDate);
+  const briefingScore = Math.max(0, Math.min(100, Math.round(Number(sc.briefingPct) || 0)));
+  const tacticalScore = Math.max(0, Math.min(100, Math.round(Number(sc.tacticalPct) || 0)));
+  const soundScore = Math.max(0, Math.min(100, Math.round(Number(sc.soundPct) || 0)));
+  const activeScores = [briefingScore, tacticalScore, soundScore].filter(function (v) { return v > 0; });
+  const overallAvg = activeScores.length
+    ? Math.round(activeScores.reduce(function (a, b) { return a + b; }, 0) / activeScores.length)
+    : 0;
+
+  let attendedDays = 0;
+  const days = week.days.map(function (d) {
+    const entry = st.stamps[d.dateKey];
+    const stamped = Boolean(entry && entry.checked);
+    if (stamped) attendedDays += 1;
+    return {
+      dateKey: d.dateKey,
+      shortDate: d.shortDate,
+      dayLabel: d.dayLabel,
+      isToday: d.isToday,
+      isFuture: d.isFuture,
+      stamped: stamped,
+      sources: stamped ? entry.sources.slice() : [],
+    };
+  });
+
+  const targetDays = st.goal.targetDays;
+  const targetScore = st.goal.targetScore;
+  const attendancePct = Math.min(100, Math.round((attendedDays / targetDays) * 100));
+  const scorePct = Math.min(100, Math.round((overallAvg / targetScore) * 100));
+  const goalCompletionPct = Math.round(attendancePct * 0.6 + scorePct * 0.4);
+  const todayStamped = Boolean(st.stamps[week.todayKey] && st.stamps[week.todayKey].checked);
+  const goalMet = attendedDays >= targetDays && overallAvg >= targetScore;
+  const goalText = "주 " + targetDays + "일 출석 · 평균 " + targetScore + "점";
+
+  return {
+    todayKey: week.todayKey,
+    weekStartKey: week.weekStartKey,
+    weekRangeLabel: week.weekRangeLabel,
+    days: days,
+    attendedDays: attendedDays,
+    targetDays: targetDays,
+    attendancePct: attendancePct,
+    todayStamped: todayStamped,
+    briefingScore: briefingScore,
+    tacticalScore: tacticalScore,
+    soundScore: soundScore,
+    overallAvg: overallAvg,
+    targetScore: targetScore,
+    scorePct: scorePct,
+    goalCompletionPct: goalCompletionPct,
+    goalMet: goalMet,
+    goalText: goalText,
+    statusSummary: goalMet
+      ? "이번 주 목표 달성 완료 — 이 흐름 그대로 유지하세요"
+      : "이번 주 " + attendedDays + "/" + targetDays + "일 출석 · 평균 " + overallAvg + "점 (목표 " + targetScore + "점)",
+  };
+}
+
+// ── 20) Item #61 Phase 9-3: 내 감도 eDPI 계산기 & 이무리 추천 범위 자동 진단 (기록장 양방향 연동) ──
+const EDPI_MURI_RECOMMENDED = Object.freeze({
+  minEdpi: 280,
+  maxEdpi: 480,
+  minCm360: 30,
+  maxCm360: 52,
+  sweetSpotEdpi: 400,
+  rangeLabel: "eDPI 280 ~ 480 (360도 30 ~ 52cm)",
+});
+
+const EDPI_DIAG_TIERS = Object.freeze({
+  low: Object.freeze({
+    key: "low",
+    badgeLabel: "저감도 구간",
+    tone: "indigo",
+    headline: "팔 전체를 넓게 쓰는 초저감도 — 원거리 에임은 안정적이지만 근접 전환이 무거울 수 있어요",
+    recoilTip: "연사 수직 반동은 편하지만 넓은 마우스 패드(45cm 이상)가 꼭 필요해요.",
+    trackingTip: "실내 근접 180도 전환이 버겁다면 일반 감도를 3~5 올려 이무리 추천 범위(280~480)에 맞춰 보세요.",
+    recommendedAction: "일반 감도 +4 또는 수직 배율 1.15~1.20 조정 권장",
+  }),
+  recommended: Object.freeze({
+    key: "recommended",
+    badgeLabel: "이무리 추천 범위",
+    tone: "ok",
+    headline: "반동 제어와 근접 전환 균형이 좋은 이무리 추천 핵심 구간이에요",
+    recoilTip: "팔로 큰 각을 돌리고 손목으로 연사 탄착군을 모으기 가장 편한 속도예요.",
+    trackingTip: "지금 감도를 2주 이상 고정하고 3·4배율만 체감에 맞게 1~2씩 미세 조정해 보세요.",
+    recommendedAction: "현재 감도 유지 · 감도 기록장에 기준 스냅샷 저장 권장",
+  }),
+  high: Object.freeze({
+    key: "high",
+    badgeLabel: "고감도 구간",
+    tone: "warn",
+    headline: "손목 반응은 빠르지만 중장거리 연사와 DMR 헤드 고정이 흔들리기 쉬운 구간이에요",
+    recoilTip: "3~4배율 연사 때 에임이 좌우로 튀기 쉬워 일반·ADS 감도를 단계적으로 낮추는 게 좋아요.",
+    trackingTip: "한 번에 확 내리지 말고 일반·ADS를 4~5씩 줄이며 360도 30cm 이상으로 적응해 보세요.",
+    recommendedAction: "일반 · ADS 감도 -5씩 단계 하향 후 기록장 비교 권장",
+  }),
+});
+
+function diagnosePubgEdpi(rawInput) {
+  const calc = computePubgSensitivity(rawInput);
+  const inp = calc.input;
+  const edpi = calc.edpi;
+  const linearIndex = Math.round((inp.dpi * inp.general) / 100);
+  const adsScope = calc.scopes.find(function (s) { return s.key === "ads"; }) || { edpi: edpi, cm360: calc.cm360 };
+  const x4Scope = calc.scopes.find(function (s) { return s.key === "x4"; }) || { edpi: edpi, cm360: calc.cm360 };
+  const tier = edpi < EDPI_MURI_RECOMMENDED.minEdpi
+    ? EDPI_DIAG_TIERS.low
+    : edpi <= EDPI_MURI_RECOMMENDED.maxEdpi
+      ? EDPI_DIAG_TIERS.recommended
+      : EDPI_DIAG_TIERS.high;
+
+  // 스코프 밸런스 지수 (0~100): 추천 구간 근접도 + ADS/배율 일관성
+  const distFromRange = edpi < EDPI_MURI_RECOMMENDED.minEdpi
+    ? EDPI_MURI_RECOMMENDED.minEdpi - edpi
+    : edpi > EDPI_MURI_RECOMMENDED.maxEdpi
+      ? edpi - EDPI_MURI_RECOMMENDED.maxEdpi
+      : Math.abs(edpi - EDPI_MURI_RECOMMENDED.sweetSpotEdpi) * 0.15;
+  const adsGap = Math.abs(inp.ads - inp.general);
+  const scopeGap = Math.abs(inp.x4 - inp.ads);
+  const rawBalance = 100 - Math.min(55, distFromRange * 0.12) - Math.min(20, adsGap * 0.9) - Math.min(15, scopeGap * 0.6);
+  const balanceIndex = Math.max(25, Math.min(100, Math.round(rawBalance)));
+
+  // 0~1000 eDPI 시각 바 위치 (0~100%)
+  const meterPct = Math.max(4, Math.min(96, Math.round((edpi / 1000) * 100)));
+  const scopeBalanceTip = adsGap > 10
+    ? "일반(" + inp.general + ")과 ADS(" + inp.ads + ") 차이가 커서 조준 순간 에임 감각이 달라질 수 있어요."
+    : "일반(" + inp.general + ")과 ADS(" + inp.ads + ") 간격이 안정적이라 조준 전환이 매끄러워요.";
+
+  return {
+    input: inp,
+    edpi: edpi,
+    linearIndex: linearIndex,
+    verticalEdpi: calc.verticalEdpi,
+    adsEdpi: adsScope.edpi,
+    x4Edpi: x4Scope.edpi,
+    cm360: calc.cm360,
+    balanceIndex: balanceIndex,
+    meterPct: meterPct,
+    tierKey: tier.key,
+    badgeLabel: tier.badgeLabel,
+    tone: tier.tone,
+    inMuriRange: tier.key === "recommended",
+    recommendedRangeLabel: EDPI_MURI_RECOMMENDED.rangeLabel,
+    headline: tier.headline,
+    recoilTip: tier.recoilTip,
+    trackingTip: tier.trackingTip,
+    scopeBalanceTip: scopeBalanceTip,
+    recommendedAction: tier.recommendedAction,
+    scopes: calc.scopes,
+    starterCompareText: calc.starterCompareText,
+  };
+}
+
+function buildEdpiDiaryNote(diagOrInput) {
+  const d = diagOrInput && diagOrInput.tierKey ? diagOrInput : diagnosePubgEdpi(diagOrInput);
+  return "eDPI " + d.edpi + " (" + d.badgeLabel + " · 360도 " + d.cm360.toFixed(1) + "cm · 밸런스 " + d.balanceIndex + "점)";
+}
+
 const BANK = {
   BRIEFING_SCENES_3D: BRIEFING_SCENES_3D,
   BRIEFING_SCENE_VIDEOS: BRIEFING_SCENE_VIDEOS,
@@ -8169,6 +9179,27 @@ const BANK = {
   saveSettingsDiarySnapshot: saveSettingsDiarySnapshot,
   exportSettingsDiaryJson: exportSettingsDiaryJson,
   importSettingsDiaryJson: importSettingsDiaryJson,
+  TACTICAL_MEDIA_VIEW_MODES: TACTICAL_MEDIA_VIEW_MODES,
+  TACTICAL_MEDIA_MANIFEST_FALLBACK: TACTICAL_MEDIA_MANIFEST_FALLBACK,
+  isSafeLocalMediaPath: isSafeLocalMediaPath,
+  resolveTacticalScenarioMedia: resolveTacticalScenarioMedia,
+  SOUND_DRILL_CONFIG: SOUND_DRILL_CONFIG,
+  SOUND_DRILL_SCENARIOS: SOUND_DRILL_SCENARIOS,
+  gradeSoundDrillAnswer: gradeSoundDrillAnswer,
+  normalizeSoundDrillState: normalizeSoundDrillState,
+  recordSoundDrillAttempt: recordSoundDrillAttempt,
+  WEEKLY_DAY_LABELS: WEEKLY_DAY_LABELS,
+  WEEKLY_GOAL_PRESETS: WEEKLY_GOAL_PRESETS,
+  WEEKLY_REPORT_DEFAULTS: WEEKLY_REPORT_DEFAULTS,
+  getKstWeekDates: getKstWeekDates,
+  normalizeWeeklyReportState: normalizeWeeklyReportState,
+  markWeeklyAttendance: markWeeklyAttendance,
+  updateWeeklyGoal: updateWeeklyGoal,
+  summarizeWeeklyReport: summarizeWeeklyReport,
+  EDPI_MURI_RECOMMENDED: EDPI_MURI_RECOMMENDED,
+  EDPI_DIAG_TIERS: EDPI_DIAG_TIERS,
+  diagnosePubgEdpi: diagnosePubgEdpi,
+  buildEdpiDiaryNote: buildEdpiDiaryNote,
 };
 
 if (typeof module === "object" && module.exports) module.exports = BANK;
@@ -9205,38 +10236,34 @@ function renderTacticalBoardSvg(scenario, opts) {
   const pal = TBOARD_MAP_PALETTES[mapKey];
   const uid = "tb-" + String((sc && sc.id) || "map").replace(/[^A-Za-z0-9_-]/g, "");
   const parts = [];
-  const aria = pal.label + " 전술 포지션 보드" + (sc && sc.title ? " · " + sc.title : "");
+  const aria = pal.label + " 실제 위성 지형 전술 오버레이" + (sc && sc.title ? " · " + sc.title : "");
 
-  parts.push("<svg class=\"tb-svg\" viewBox=\"0 0 " + TBOARD_W + " " + TBOARD_H + "\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"" + escapeXml(aria) + "\" data-map=\"" + mapKey + "\">");
+  // Phase 9: 흰 배경/가짜 격자 영구 퇴출 — 실제 HD 위성 지형 이미지 위에 투명 PGC 2026 WWCD ROUTE 스타일 핀·서클·동선만 오버레이
+  parts.push("<svg class=\"tb-svg tb-svg-overlay\" viewBox=\"0 0 " + TBOARD_W + " " + TBOARD_H + "\" xmlns=\"http://www.w3.org/2000/svg\" role=\"img\" aria-label=\"" + escapeXml(aria) + "\" data-map=\"" + mapKey + "\" data-overlay=\"satellite\">");
   parts.push("<defs>"
-    + "<marker id=\"" + uid + "-arr-ind\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M0 1 L9 5 L0 9 Z\" fill=\"#4F46E5\"/></marker>"
-    + "<marker id=\"" + uid + "-arr-ok\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M0 1 L9 5 L0 9 Z\" fill=\"#0F766E\"/></marker>"
-    + "<marker id=\"" + uid + "-arr-mute\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"5.5\" markerHeight=\"5.5\" orient=\"auto\"><path d=\"M0 1 L9 5 L0 9 Z\" fill=\"#64748B\"/></marker>"
+    + "<marker id=\"" + uid + "-arr-ind\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M0 1 L9 5 L0 9 Z\" fill=\"#6366F1\"/></marker>"
+    + "<marker id=\"" + uid + "-arr-ok\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto\"><path d=\"M0 1 L9 5 L0 9 Z\" fill=\"#10B981\"/></marker>"
+    + "<marker id=\"" + uid + "-arr-mute\" viewBox=\"0 0 10 10\" refX=\"8\" refY=\"5\" markerWidth=\"5.5\" markerHeight=\"5.5\" orient=\"auto\"><path d=\"M0 1 L9 5 L0 9 Z\" fill=\"#F8FAFC\"/></marker>"
     + "</defs>");
 
-  // 1) 깔끔한 오프화이트 지형 배경 + 미세 격자
-  parts.push("<rect x=\"0\" y=\"0\" width=\"" + TBOARD_W + "\" height=\"" + TBOARD_H + "\" rx=\"12\" fill=\"" + pal.bg + "\"/>");
-  parts.push("<rect x=\"8\" y=\"8\" width=\"" + (TBOARD_W - 16) + "\" height=\"" + (TBOARD_H - 16) + "\" rx=\"9\" fill=\"" + pal.tint + "\" fill-opacity=\"0.42\" stroke=\"#CBD5E1\" stroke-width=\"1\"/>");
-  const gridPaths = [];
-  for (let gx = 60; gx < TBOARD_W; gx += 60) gridPaths.push("M" + gx + " 8V" + (TBOARD_H - 8));
-  for (let gy = 55; gy < TBOARD_H; gy += 55) gridPaths.push("M8 " + gy + "H" + (TBOARD_W - 8));
-  parts.push("<path class=\"tb-grid\" d=\"" + gridPaths.join(" ") + "\" stroke=\"#334155\" stroke-opacity=\"0.10\" stroke-width=\"1\"/>");
+  // 실제 위성 사진 가독성을 높이는 아주 옅은 가장자리 비네트(흰 격자 0)
+  parts.push("<rect x=\"0\" y=\"0\" width=\"" + TBOARD_W + "\" height=\"" + TBOARD_H + "\" rx=\"10\" fill=\"#0F172A\" fill-opacity=\"0.14\"/>");
 
   if (b) {
-    // 2) 능선 · 등고선 라인
+    // 1) 능선 · 주요 지형선 (반투명 하이라이트)
     (Array.isArray(b.ridges) ? b.ridges : []).forEach(function (rg) {
-      parts.push("<path class=\"tb-ridge\" d=\"" + escapeXml(rg.d) + "\" fill=\"none\" stroke=\"" + pal.contour + "\" stroke-width=\"2.2\" stroke-dasharray=\"5 3\" stroke-opacity=\"0.72\" stroke-linecap=\"round\"/>");
+      parts.push("<path class=\"tb-ridge\" d=\"" + escapeXml(rg.d) + "\" fill=\"none\" stroke=\"#FDE68A\" stroke-width=\"2.2\" stroke-dasharray=\"5 3\" stroke-opacity=\"0.86\" stroke-linecap=\"round\"/>");
     });
 
-    // 3) 현재 서클 & 다음 안전구역 서클
+    // 2) 현재 자기장(블루존) & 다음 안전구역(화이트존) 서클
     if (b.outerCircle) {
-      parts.push("<circle class=\"tb-zone-cur\" cx=\"" + b.outerCircle.cx + "\" cy=\"" + b.outerCircle.cy + "\" r=\"" + b.outerCircle.r + "\" fill=\"none\" stroke=\"#4F46E5\" stroke-width=\"1.8\" stroke-opacity=\"0.48\"/>");
+      parts.push("<circle class=\"tb-zone-cur\" cx=\"" + b.outerCircle.cx + "\" cy=\"" + b.outerCircle.cy + "\" r=\"" + b.outerCircle.r + "\" fill=\"none\" stroke=\"#60A5FA\" stroke-width=\"2\" stroke-opacity=\"0.92\"/>");
     }
     if (b.nextCircle) {
-      parts.push("<circle class=\"tb-zone-next\" cx=\"" + b.nextCircle.cx + "\" cy=\"" + b.nextCircle.cy + "\" r=\"" + b.nextCircle.r + "\" fill=\"#FFFFFF\" fill-opacity=\"0.42\" stroke=\"#4F46E5\" stroke-width=\"2.2\" stroke-dasharray=\"6 4\"/>");
+      parts.push("<circle class=\"tb-zone-next\" cx=\"" + b.nextCircle.cx + "\" cy=\"" + b.nextCircle.cy + "\" r=\"" + b.nextCircle.r + "\" fill=\"#FFFFFF\" fill-opacity=\"0.10\" stroke=\"#FFFFFF\" stroke-width=\"2.2\" stroke-dasharray=\"6 4\" stroke-opacity=\"0.96\"/>");
     }
 
-    // 4) 적 위협 시야각 콘
+    // 3) 적 위협 시야각 콘
     (Array.isArray(b.enemies) ? b.enemies : []).forEach(function (en) {
       const ang = Number(en.angle) || 0;
       const sp = Math.max(20, Math.min(80, Number(en.spread) || 40));
@@ -9247,78 +10274,79 @@ function renderTacticalBoardSvg(scenario, opts) {
       const y1 = round1(en.y + Math.sin(a1) * len);
       const x2 = round1(en.x + Math.cos(a2) * len);
       const y2 = round1(en.y + Math.sin(a2) * len);
-      parts.push("<path class=\"tb-threat-cone\" d=\"M" + en.x + " " + en.y + " L" + x1 + " " + y1 + " A" + len + " " + len + " 0 0 1 " + x2 + " " + y2 + " Z\" fill=\"#DC2626\" fill-opacity=\"0.14\" stroke=\"#DC2626\" stroke-opacity=\"0.38\" stroke-width=\"1.2\" stroke-dasharray=\"3 3\"/>");
+      parts.push("<path class=\"tb-threat-cone\" d=\"M" + en.x + " " + en.y + " L" + x1 + " " + y1 + " A" + len + " " + len + " 0 0 1 " + x2 + " " + y2 + " Z\" fill=\"#EF4444\" fill-opacity=\"0.24\" stroke=\"#FCA5A5\" stroke-opacity=\"0.78\" stroke-width=\"1.2\" stroke-dasharray=\"3 3\"/>");
     });
 
-    // 5) 중앙 거점 / 건물 마커
+    // 4) 중앙 거점 / 건물 핀
     (Array.isArray(b.compounds) ? b.compounds : []).forEach(function (cp) {
       const isCenter = cp.kind === "center";
-      const fill = isCenter ? "#FFFBEB" : "#F8FAFC";
-      const stroke = isCenter ? "#D97706" : "#475569";
+      const fill = isCenter ? "#F59E0B" : "#E2E8F0";
+      const stroke = isCenter ? "#FFFBEB" : "#0F172A";
       parts.push("<g class=\"tb-compound\">"
-        + "<rect x=\"" + cp.x + "\" y=\"" + cp.y + "\" width=\"" + cp.w + "\" height=\"" + cp.h + "\" rx=\"3\" fill=\"" + fill + "\" stroke=\"" + stroke + "\" stroke-width=\"1.8\"/>"
-        + "<text x=\"" + round1(cp.x + cp.w / 2) + "\" y=\"" + (cp.y - 4) + "\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"800\" fill=\"" + stroke + "\" paint-order=\"stroke\" stroke=\"#FFFFFF\" stroke-width=\"3\">" + escapeXml(cp.label) + "</text>"
+        + "<rect x=\"" + cp.x + "\" y=\"" + cp.y + "\" width=\"" + cp.w + "\" height=\"" + cp.h + "\" rx=\"3\" fill=\"" + fill + "\" fill-opacity=\"0.38\" stroke=\"" + stroke + "\" stroke-width=\"1.6\"/>"
+        + "<text x=\"" + round1(cp.x + cp.w / 2) + "\" y=\"" + (cp.y - 4) + "\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"800\" fill=\"#FEF3C7\" paint-order=\"stroke\" stroke=\"#0F172A\" stroke-width=\"3\">" + escapeXml(cp.label) + "</text>"
         + "</g>");
     });
 
-    // 6) 외곽 고지대 · 능선 마커 (삼각형)
+    // 5) 외곽 고지대 · 능선 핀 (삼각형)
     (Array.isArray(b.highGrounds) ? b.highGrounds : []).forEach(function (hg) {
       const r = Math.max(8, Math.min(20, Number(hg.r) || 14));
       parts.push("<g class=\"tb-highground\">"
-        + "<circle cx=\"" + hg.x + "\" cy=\"" + hg.y + "\" r=\"" + r + "\" fill=\"#4F46E5\" fill-opacity=\"0.10\" stroke=\"#4F46E5\" stroke-width=\"1.3\" stroke-dasharray=\"3 2\"/>"
-        + "<polygon points=\"" + hg.x + "," + (hg.y - 6) + " " + (hg.x - 6) + "," + (hg.y + 5) + " " + (hg.x + 6) + "," + (hg.y + 5) + "\" fill=\"#4F46E5\"/>"
-        + "<text x=\"" + hg.x + "\" y=\"" + (hg.y + r + 9) + "\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"800\" fill=\"#312E81\" paint-order=\"stroke\" stroke=\"#FFFFFF\" stroke-width=\"3\">" + escapeXml(hg.label) + "</text>"
+        + "<circle cx=\"" + hg.x + "\" cy=\"" + hg.y + "\" r=\"" + r + "\" fill=\"#4F46E5\" fill-opacity=\"0.22\" stroke=\"#C7D2FE\" stroke-width=\"1.4\" stroke-dasharray=\"3 2\"/>"
+        + "<polygon points=\"" + hg.x + "," + (hg.y - 6) + " " + (hg.x - 6) + "," + (hg.y + 5) + " " + (hg.x + 6) + "," + (hg.y + 5) + "\" fill=\"#6366F1\" stroke=\"#FFFFFF\" stroke-width=\"1.1\"/>"
+        + "<text x=\"" + hg.x + "\" y=\"" + (hg.y + r + 9) + "\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"800\" fill=\"#E0E7FF\" paint-order=\"stroke\" stroke=\"#0F172A\" stroke-width=\"3\">" + escapeXml(hg.label) + "</text>"
         + "</g>");
     });
 
-    // 7) 전술 선택지 경로 A / B / C
+    // 6) 전술 선택지 경로 A / B / C (WWCD ROUTE 스타일)
     const routes = Array.isArray(b.routes) ? b.routes : [];
     routes.forEach(function (rt) {
       const isRevealedCorrect = o.revealCorrectKey && rt.optionKey === o.revealCorrectKey;
       const isSelected = o.selectedKey && rt.optionKey === o.selectedKey;
-      const stroke = isRevealedCorrect ? "#0F766E" : isSelected ? "#4F46E5" : "#64748B";
-      const width = isRevealedCorrect || isSelected ? 2.4 : 1.5;
-      const opacity = isRevealedCorrect || isSelected ? "0.95" : "0.62";
+      const stroke = isRevealedCorrect ? "#10B981" : isSelected ? "#6366F1" : "#F8FAFC";
+      const badgeFill = isRevealedCorrect ? "#047857" : isSelected ? "#4F46E5" : "#1E293B";
+      const width = isRevealedCorrect || isSelected ? 2.6 : 1.7;
+      const opacity = isRevealedCorrect || isSelected ? "0.98" : "0.82";
       const markerId = isRevealedCorrect ? uid + "-arr-ok" : isSelected ? uid + "-arr-ind" : uid + "-arr-mute";
       parts.push("<path class=\"tb-route\" data-option=\"" + escapeXml(rt.optionKey) + "\" d=\"M" + rt.x1 + " " + rt.y1 + " Q" + rt.cx + " " + rt.cy + " " + rt.x2 + " " + rt.y2 + "\" fill=\"none\" stroke=\"" + stroke + "\" stroke-width=\"" + width + "\" stroke-opacity=\"" + opacity + "\" stroke-dasharray=\"5 3\" marker-end=\"url(#" + markerId + ")\"/>");
       parts.push("<g class=\"tb-opt-badge\">"
-        + "<circle cx=\"" + rt.x2 + "\" cy=\"" + rt.y2 + "\" r=\"8.5\" fill=\"" + stroke + "\" stroke=\"#FFFFFF\" stroke-width=\"1.6\"/>"
-        + "<text x=\"" + rt.x2 + "\" y=\"" + (rt.y2 + 3) + "\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"800\" fill=\"#FFFFFF\">" + escapeXml(rt.optionKey) + "</text>"
+        + "<circle cx=\"" + rt.x2 + "\" cy=\"" + rt.y2 + "\" r=\"9\" fill=\"" + badgeFill + "\" stroke=\"#FFFFFF\" stroke-width=\"1.8\"/>"
+        + "<text x=\"" + rt.x2 + "\" y=\"" + (rt.y2 + 3.2) + "\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"800\" fill=\"#FFFFFF\">" + escapeXml(rt.optionKey) + "</text>"
         + "</g>");
     });
 
-    // 8) 적 마커
+    // 7) 적 핀
     (Array.isArray(b.enemies) ? b.enemies : []).forEach(function (en) {
       parts.push("<g class=\"tb-enemy\">"
-        + "<circle cx=\"" + en.x + "\" cy=\"" + en.y + "\" r=\"5.5\" fill=\"#DC2626\" stroke=\"#FFFFFF\" stroke-width=\"1.8\"/>"
-        + "<text x=\"" + en.x + "\" y=\"" + (en.y - 8) + "\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"800\" fill=\"#991B1B\" paint-order=\"stroke\" stroke=\"#FFFFFF\" stroke-width=\"3\">" + escapeXml(en.label) + "</text>"
+        + "<circle cx=\"" + en.x + "\" cy=\"" + en.y + "\" r=\"5.5\" fill=\"#EF4444\" stroke=\"#FFFFFF\" stroke-width=\"1.8\"/>"
+        + "<text x=\"" + en.x + "\" y=\"" + (en.y - 8) + "\" text-anchor=\"middle\" font-size=\"8.5\" font-weight=\"800\" fill=\"#FEE2E2\" paint-order=\"stroke\" stroke=\"#0F172A\" stroke-width=\"3\">" + escapeXml(en.label) + "</text>"
         + "</g>");
     });
 
-    // 9) 우리 스쿼드 마커
+    // 8) 우리 스쿼드 핀
     if (b.squad) {
       parts.push("<g class=\"tb-squad\">"
         + "<circle cx=\"" + b.squad.x + "\" cy=\"" + b.squad.y + "\" r=\"7\" fill=\"#4F46E5\" stroke=\"#FFFFFF\" stroke-width=\"2.2\"/>"
-        + "<text x=\"" + b.squad.x + "\" y=\"" + (b.squad.y - 10) + "\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"800\" fill=\"#312E81\" paint-order=\"stroke\" stroke=\"#FFFFFF\" stroke-width=\"3\">" + escapeXml(b.squad.label) + "</text>"
+        + "<text x=\"" + b.squad.x + "\" y=\"" + (b.squad.y - 10) + "\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"800\" fill=\"#FFFFFF\" paint-order=\"stroke\" stroke=\"#0F172A\" stroke-width=\"3.2\">" + escapeXml(b.squad.label) + "</text>"
         + "</g>");
     }
   }
 
-  // 10) 상단 맵 배지 & 하단 범례
+  // 9) 상단 위성 배지 & 하단 범례 (어두운 반투명 필 — 위성 지형 위 선명한 대비)
   parts.push("<g class=\"tb-map-pill\">"
-    + "<rect x=\"14\" y=\"14\" width=\"82\" height=\"20\" rx=\"10\" fill=\"#FFFFFF\" stroke=\"#CBD5E1\" stroke-width=\"1\"/>"
-    + "<text x=\"55\" y=\"27.5\" text-anchor=\"middle\" font-size=\"9.5\" font-weight=\"800\" fill=\"#1E293B\">" + escapeXml(pal.label + " 전술") + "</text>"
+    + "<rect x=\"12\" y=\"12\" width=\"104\" height=\"20\" rx=\"10\" fill=\"#0F172A\" fill-opacity=\"0.78\" stroke=\"#FFFFFF\" stroke-opacity=\"0.28\" stroke-width=\"1\"/>"
+    + "<text x=\"64\" y=\"25.5\" text-anchor=\"middle\" font-size=\"9\" font-weight=\"800\" fill=\"#FFFFFF\">" + escapeXml(pal.label + " 실제 위성") + "</text>"
     + "</g>");
   parts.push("<g class=\"tb-legend\">"
-    + "<rect x=\"14\" y=\"" + (TBOARD_H - 30) + "\" width=\"244\" height=\"18\" rx=\"9\" fill=\"#FFFFFF\" fill-opacity=\"0.92\" stroke=\"#E2E8F0\" stroke-width=\"1\"/>"
-    + "<circle cx=\"26\" cy=\"" + (TBOARD_H - 21) + "\" r=\"3.5\" fill=\"#4F46E5\"/>"
-    + "<text x=\"33\" y=\"" + (TBOARD_H - 18) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#334155\">아군</text>"
-    + "<circle cx=\"60\" cy=\"" + (TBOARD_H - 21) + "\" r=\"3.5\" fill=\"#DC2626\"/>"
-    + "<text x=\"67\" y=\"" + (TBOARD_H - 18) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#334155\">적 위협각</text>"
-    + "<polygon points=\"116," + (TBOARD_H - 25) + " 112," + (TBOARD_H - 18) + " 120," + (TBOARD_H - 18) + "\" fill=\"#4F46E5\"/>"
-    + "<text x=\"124\" y=\"" + (TBOARD_H - 18) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#334155\">외곽 고지</text>"
-    + "<rect x=\"170\" y=\"" + (TBOARD_H - 24.5) + "\" width=\"7\" height=\"7\" rx=\"1.5\" fill=\"#FFFBEB\" stroke=\"#D97706\" stroke-width=\"1.2\"/>"
-    + "<text x=\"181\" y=\"" + (TBOARD_H - 18) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#334155\">중앙 거점</text>"
+    + "<rect x=\"12\" y=\"" + (TBOARD_H - 28) + "\" width=\"246\" height=\"18\" rx=\"9\" fill=\"#0F172A\" fill-opacity=\"0.78\" stroke=\"#FFFFFF\" stroke-opacity=\"0.22\" stroke-width=\"1\"/>"
+    + "<circle cx=\"24\" cy=\"" + (TBOARD_H - 19) + "\" r=\"3.5\" fill=\"#6366F1\" stroke=\"#FFFFFF\" stroke-width=\"0.9\"/>"
+    + "<text x=\"31\" y=\"" + (TBOARD_H - 16) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#F8FAFC\">아군</text>"
+    + "<circle cx=\"58\" cy=\"" + (TBOARD_H - 19) + "\" r=\"3.5\" fill=\"#EF4444\" stroke=\"#FFFFFF\" stroke-width=\"0.9\"/>"
+    + "<text x=\"65\" y=\"" + (TBOARD_H - 16) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#F8FAFC\">적 위협각</text>"
+    + "<polygon points=\"114," + (TBOARD_H - 23) + " 110," + (TBOARD_H - 16) + " 118," + (TBOARD_H - 16) + "\" fill=\"#6366F1\" stroke=\"#FFFFFF\" stroke-width=\"0.7\"/>"
+    + "<text x=\"122\" y=\"" + (TBOARD_H - 16) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#F8FAFC\">외곽 고지</text>"
+    + "<rect x=\"168\" y=\"" + (TBOARD_H - 22.5) + "\" width=\"7\" height=\"7\" rx=\"1.5\" fill=\"#F59E0B\" stroke=\"#FFFFFF\" stroke-width=\"0.9\"/>"
+    + "<text x=\"179\" y=\"" + (TBOARD_H - 16) + "\" font-size=\"8\" font-weight=\"700\" fill=\"#F8FAFC\">중앙 거점</text>"
     + "</g>");
 
   parts.push("</svg>");
@@ -9386,6 +10414,10 @@ function buildWeeklyGrowthCardSpec(data) {
   const nickname = cleanCardLine(d.nickname || "MRI 스쿼드 플레이어", 18) || "MRI 스쿼드 플레이어";
   const weaknessLabel = cleanCardLine(d.weaknessLabel || "최근 10판 진단 전 · 기본 3분 루틴", 34);
   const routineSummary = cleanCardLine(d.routineSummary || "5~15초 브리핑 -> 4맵 전술 보드 -> 콜아웃 복습", 46);
+  const weeklyAttendedDays = Math.max(0, Math.min(7, Math.trunc(Number(d.weeklyAttendedDays) || 0)));
+  const weeklyTargetDays = Math.max(1, Math.min(7, Math.trunc(Number(d.weeklyTargetDays) || 5)));
+  const weeklyGoalPct = Math.max(0, Math.min(100, Math.round(Number(d.weeklyGoalPct) || 0)));
+  const weeklyGoalText = cleanCardLine(d.weeklyGoalText || ("주 " + weeklyTargetDays + "일 출석 · 평균 85점"), 32);
 
   // 배경 & 본 카드
   ops.push({ type: "rect", x: 0, y: 0, w: W, h: H, r: 0, fill: WEEKLY_CARD_COLORS.page });
@@ -9399,16 +10431,16 @@ function buildWeeklyGrowthCardSpec(data) {
   ops.push({ type: "pill", x: cardX + cardW - 56 - 246, y: cardY + 94, w: 246, h: 52, fill: "#3730A3", text: weekLabel, size: 22, weight: 700, color: "#FFFFFF" });
 
   // 섹션 1: 개념티어 & 주간 레이팅
-  let y = cardY + 266;
+  let y = cardY + 258;
   ops.push({ type: "text", x: inner, y: y, text: "개념티어 · 주간 레이팅", size: 26, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "left" });
-  y += 74;
-  ops.push({ type: "text", x: inner, y: y, text: tierLabel, size: 64, weight: 800, color: WEEKLY_CARD_COLORS.ink, align: "left", maxWidth: innerW - 220 });
+  y += 70;
+  ops.push({ type: "text", x: inner, y: y, text: tierLabel, size: 62, weight: 800, color: WEEKLY_CARD_COLORS.ink, align: "left", maxWidth: innerW - 220 });
   ops.push({ type: "text", x: inner + innerW, y: y - 4, text: rating.letter + " · " + weeklyScore + "점", size: 50, weight: 900, color: WEEKLY_CARD_COLORS.accent, align: "right" });
-  y += 38;
-  ops.push({ type: "text", x: inner, y: y, text: "개념 진단 " + conceptScore + "점 · " + rating.label, size: 25, weight: 600, color: WEEKLY_CARD_COLORS.sub, align: "left" });
+  y += 36;
+  ops.push({ type: "text", x: inner, y: y, text: "개념 진단 " + conceptScore + "점 · " + rating.label, size: 24, weight: 600, color: WEEKLY_CARD_COLORS.sub, align: "left" });
 
   // 7단계 티어 바
-  y += 34;
+  y += 30;
   const gap = 10;
   const stepW = (innerW - gap * 6) / 7;
   for (let i = 0; i < 7; i++) {
@@ -9418,43 +10450,53 @@ function buildWeeklyGrowthCardSpec(data) {
   }
 
   // 섹션 2: 최근 전적 약점 진단 & 3분 맞춤 루틴
-  y += 54;
-  ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 214, r: 28, fill: WEEKLY_CARD_COLORS.page, stroke: WEEKLY_CARD_COLORS.line, lineWidth: 2 });
-  ops.push({ type: "text", x: inner + 34, y: y + 54, text: "최근 전적 약점 진단 · 3분 맞춤 루틴", size: 24, weight: 700, color: WEEKLY_CARD_COLORS.accent, align: "left" });
-  ops.push({ type: "text", x: inner + 34, y: y + 112, text: weaknessLabel, size: 36, weight: 800, color: WEEKLY_CARD_COLORS.ink, align: "left", maxWidth: innerW - 68 });
-  ops.push({ type: "text", x: inner + 34, y: y + 166, text: routineSummary, size: 24, weight: 600, color: WEEKLY_CARD_COLORS.sub, align: "left", maxWidth: innerW - 68 });
+  y += 44;
+  ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 184, r: 28, fill: WEEKLY_CARD_COLORS.page, stroke: WEEKLY_CARD_COLORS.line, lineWidth: 2 });
+  ops.push({ type: "text", x: inner + 32, y: y + 48, text: "최근 전적 약점 진단 · 3분 맞춤 루틴", size: 23, weight: 700, color: WEEKLY_CARD_COLORS.accent, align: "left" });
+  ops.push({ type: "text", x: inner + 32, y: y + 100, text: weaknessLabel, size: 34, weight: 800, color: WEEKLY_CARD_COLORS.ink, align: "left", maxWidth: innerW - 64 });
+  ops.push({ type: "text", x: inner + 32, y: y + 148, text: routineSummary, size: 23, weight: 600, color: WEEKLY_CARD_COLORS.sub, align: "left", maxWidth: innerW - 64 });
 
   // 섹션 3: 4맵 전술 보드 & 실전 브리핑 2열 카드
-  y += 248;
+  y += 208;
   const boxGap = 24;
   const boxW = (innerW - boxGap) / 2;
   const box2X = inner + boxW + boxGap;
 
   // 좌측: 4맵 1분 전술 보드
-  ops.push({ type: "rect", x: inner, y: y, w: boxW, h: 266, r: 28, fill: WEEKLY_CARD_COLORS.card, stroke: WEEKLY_CARD_COLORS.line, lineWidth: 2 });
-  ops.push({ type: "text", x: inner + 30, y: y + 54, text: "4맵 1분 전술 보드", size: 25, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "left" });
-  ops.push({ type: "text", x: inner + 30, y: y + 132, text: tacticalPct + "%", size: 68, weight: 900, color: WEEKLY_CARD_COLORS.accent, align: "left" });
-  ops.push({ type: "text", x: inner + 30, y: y + 178, text: "완료 " + tacticalSolved + " / 12 상황", size: 24, weight: 700, color: WEEKLY_CARD_COLORS.sub, align: "left" });
-  ops.push({ type: "rect", x: inner + 30, y: y + 210, w: boxW - 60, h: 16, r: 8, fill: WEEKLY_CARD_COLORS.track });
+  ops.push({ type: "rect", x: inner, y: y, w: boxW, h: 226, r: 28, fill: WEEKLY_CARD_COLORS.card, stroke: WEEKLY_CARD_COLORS.line, lineWidth: 2 });
+  ops.push({ type: "text", x: inner + 28, y: y + 48, text: "4맵 1분 전술 보드", size: 24, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "left" });
+  ops.push({ type: "text", x: inner + 28, y: y + 116, text: tacticalPct + "%", size: 62, weight: 900, color: WEEKLY_CARD_COLORS.accent, align: "left" });
+  ops.push({ type: "text", x: inner + 28, y: y + 158, text: "완료 " + tacticalSolved + " / 12 상황", size: 23, weight: 700, color: WEEKLY_CARD_COLORS.sub, align: "left" });
+  ops.push({ type: "rect", x: inner + 28, y: y + 184, w: boxW - 56, h: 14, r: 7, fill: WEEKLY_CARD_COLORS.track });
   if (tacticalPct > 0) {
-    ops.push({ type: "rect", x: inner + 30, y: y + 210, w: round1(Math.max(16, (boxW - 60) * tacticalPct / 100)), h: 16, r: 8, fill: WEEKLY_CARD_COLORS.accent });
+    ops.push({ type: "rect", x: inner + 28, y: y + 184, w: round1(Math.max(14, (boxW - 56) * tacticalPct / 100)), h: 14, r: 7, fill: WEEKLY_CARD_COLORS.accent });
   }
 
   // 우측: 1분 실전 브리핑
-  ops.push({ type: "rect", x: box2X, y: y, w: boxW, h: 266, r: 28, fill: WEEKLY_CARD_COLORS.card, stroke: WEEKLY_CARD_COLORS.line, lineWidth: 2 });
-  ops.push({ type: "text", x: box2X + 30, y: y + 54, text: "1분 실전 브리핑", size: 25, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "left" });
-  ops.push({ type: "text", x: box2X + 30, y: y + 132, text: briefingGradeLetter + " · " + briefingPct + "%", size: 58, weight: 900, color: WEEKLY_CARD_COLORS.ink, align: "left", maxWidth: boxW - 60 });
-  ops.push({ type: "text", x: box2X + 30, y: y + 178, text: "4맵 포지션 · 콜아웃 훈련", size: 24, weight: 700, color: WEEKLY_CARD_COLORS.sub, align: "left" });
-  ops.push({ type: "rect", x: box2X + 30, y: y + 210, w: boxW - 60, h: 16, r: 8, fill: WEEKLY_CARD_COLORS.track });
+  ops.push({ type: "rect", x: box2X, y: y, w: boxW, h: 226, r: 28, fill: WEEKLY_CARD_COLORS.card, stroke: WEEKLY_CARD_COLORS.line, lineWidth: 2 });
+  ops.push({ type: "text", x: box2X + 28, y: y + 48, text: "1분 실전 브리핑", size: 24, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "left" });
+  ops.push({ type: "text", x: box2X + 28, y: y + 116, text: briefingGradeLetter + " · " + briefingPct + "%", size: 54, weight: 900, color: WEEKLY_CARD_COLORS.ink, align: "left", maxWidth: boxW - 56 });
+  ops.push({ type: "text", x: box2X + 28, y: y + 158, text: "4맵 포지션 · 콜아웃 훈련", size: 23, weight: 700, color: WEEKLY_CARD_COLORS.sub, align: "left" });
+  ops.push({ type: "rect", x: box2X + 28, y: y + 184, w: boxW - 56, h: 14, r: 7, fill: WEEKLY_CARD_COLORS.track });
   if (briefingPct > 0) {
-    ops.push({ type: "rect", x: box2X + 30, y: y + 210, w: round1(Math.max(16, (boxW - 60) * briefingPct / 100)), h: 16, r: 8, fill: WEEKLY_CARD_COLORS.ok });
+    ops.push({ type: "rect", x: box2X + 28, y: y + 184, w: round1(Math.max(14, (boxW - 56) * briefingPct / 100)), h: 14, r: 7, fill: WEEKLY_CARD_COLORS.ok });
+  }
+
+  // 섹션 4 (Phase 9 연동): 이번 주 3분 루틴 출석 & 주간 목표 달성률
+  y += 248;
+  ops.push({ type: "rect", x: inner, y: y, w: innerW, h: 122, r: 24, fill: WEEKLY_CARD_COLORS.accentSoft, stroke: "#C7D2FE", lineWidth: 2 });
+  ops.push({ type: "text", x: inner + 30, y: y + 44, text: "3분 루틴 주간 출석 " + weeklyAttendedDays + " / " + weeklyTargetDays + "일 · 목표 " + weeklyGoalText, size: 23, weight: 800, color: WEEKLY_CARD_COLORS.ink, align: "left", maxWidth: innerW - 180 });
+  ops.push({ type: "text", x: inner + innerW - 30, y: y + 44, text: weeklyGoalPct + "%", size: 30, weight: 900, color: WEEKLY_CARD_COLORS.accent, align: "right" });
+  ops.push({ type: "rect", x: inner + 30, y: y + 74, w: innerW - 60, h: 18, r: 9, fill: "#FFFFFF" });
+  if (weeklyGoalPct > 0) {
+    ops.push({ type: "rect", x: inner + 30, y: y + 74, w: round1(Math.max(18, (innerW - 60) * weeklyGoalPct / 100)), h: 18, r: 9, fill: WEEKLY_CARD_COLORS.accent });
   }
 
   // 하단 구분선 & 워터마크 (유튜브 링크 0건 · 이모지 0건)
-  const footLineY = cardY + cardH - 122;
+  const footLineY = cardY + cardH - 104;
   ops.push({ type: "rect", x: inner, y: footLineY, w: innerW, h: 2, r: 0, fill: WEEKLY_CARD_COLORS.line });
-  ops.push({ type: "text", x: inner, y: footLineY + 62, text: SHARE_WATERMARK, size: 30, weight: 800, color: WEEKLY_CARD_COLORS.ink, align: "left", watermark: true });
-  ops.push({ type: "text", x: inner + innerW, y: footLineY + 62, text: "스쿼드 챌린지 · 주간 성장 카드", size: 24, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "right" });
+  ops.push({ type: "text", x: inner, y: footLineY + 56, text: SHARE_WATERMARK, size: 30, weight: 800, color: WEEKLY_CARD_COLORS.ink, align: "left", watermark: true });
+  ops.push({ type: "text", x: inner + innerW, y: footLineY + 56, text: "주간 출석 · 스쿼드 챌린지 카드", size: 24, weight: 700, color: WEEKLY_CARD_COLORS.mute, align: "right" });
 
   return {
     format: "weekly",
@@ -9463,6 +10505,9 @@ function buildWeeklyGrowthCardSpec(data) {
     fileName: "mri-pubg-weekly-card.png",
     rating: rating,
     weeklyScore: weeklyScore,
+    weeklyAttendedDays: weeklyAttendedDays,
+    weeklyTargetDays: weeklyTargetDays,
+    weeklyGoalPct: weeklyGoalPct,
     ops: ops,
   };
 }
@@ -9477,6 +10522,7 @@ function weeklyGrowthCardText(data) {
   return [
     "[MRI 배그코치 주간 성장 리포트]",
     "개념티어: " + tierLabel + " · 주간 레이팅 " + spec.rating.letter + " (" + spec.weeklyScore + "점)",
+    "주간 출석: " + spec.weeklyAttendedDays + "/" + spec.weeklyTargetDays + "일 · 목표 달성 " + spec.weeklyGoalPct + "%",
     "약점 루틴: " + weaknessLabel,
     "4맵 전술 보드 " + tacticalPct + "% · 실전 브리핑 " + briefingPct + "%",
     "https://" + SHARE_WATERMARK + "#weekly-card",
@@ -10872,6 +11918,8 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     squadChallenge: "mri_pubg_app_squad_challenge_v1",
     settingsDiary: "mri_pubg_app_settings_diary_v1",
     statsDiagLast: "mri_pubg_app_stats_diag_last_v1",
+    soundDrill: "mri_pubg_app_sound_drill_v1",
+    weeklyReport: "mri_pubg_app_weekly_report_v1",
   };
 
   function loadJson(key, fallback) {
@@ -11974,6 +13022,10 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     updateStreakUI(isOk);
     updateModeLabels();
     renderDailyThreeCard();
+    if (typeof autoStampWeeklyRoutine === "function") {
+      autoStampWeeklyRoutine("briefing");
+      renderWeeklyGrowthCard();
+    }
     trackActivity("briefing_q");
 
     const comboMeta = BANK.comboBadgeMeta(streakState.current);
@@ -16374,6 +17426,47 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   let t4mStartTs = 0;
   let t4mSelectedKey = "";
   let t4mAnswered = false;
+  let t4mViewMode = "real_photo";
+  let runtimeMediaManifest = BANK.TACTICAL_MEDIA_MANIFEST_FALLBACK;
+
+  function applyT4mViewMode(nextMode) {
+    t4mViewMode = nextMode === "real_map" ? "real_map" : "real_photo";
+    const frame = document.getElementById("tb-media-frame");
+    const photoPanel = document.getElementById("tb-photo-panel");
+    const mapPanel = document.getElementById("tb-map-panel");
+    const tabPhoto = document.getElementById("tb-tab-photo");
+    const tabMap = document.getElementById("tb-tab-map");
+    if (frame) frame.classList.toggle("is-map", t4mViewMode === "real_map");
+    if (photoPanel) photoPanel.hidden = t4mViewMode !== "real_photo";
+    if (mapPanel) mapPanel.hidden = t4mViewMode !== "real_map";
+    if (tabPhoto) {
+      tabPhoto.classList.toggle("on", t4mViewMode === "real_photo");
+      tabPhoto.setAttribute("aria-selected", String(t4mViewMode === "real_photo"));
+    }
+    if (tabMap) {
+      tabMap.classList.toggle("on", t4mViewMode === "real_map");
+      tabMap.setAttribute("aria-selected", String(t4mViewMode === "real_map"));
+    }
+  }
+
+  function renderT4mMedia(sc, overlayOpts) {
+    const media = BANK.resolveTacticalScenarioMedia(sc.id, runtimeMediaManifest);
+    const photoImg = document.getElementById("tb-photo-img");
+    const mapImg = document.getElementById("tb-map-img");
+    const landmarkPill = document.getElementById("tb-landmark-pill");
+    const stageEl = document.getElementById("tb-svg-stage");
+    if (photoImg) {
+      photoImg.src = media.real_photo;
+      photoImg.alt = media.photoAlt;
+    }
+    if (mapImg) {
+      mapImg.src = media.real_map;
+      mapImg.alt = media.mapAlt;
+    }
+    if (landmarkPill) landmarkPill.textContent = media.landmark;
+    if (stageEl) mountTrustedSvg(stageEl, VIS.renderTacticalBoardSvg(sc, overlayOpts || {}));
+    applyT4mViewMode(t4mViewMode);
+  }
 
   function currentT4mList() {
     const list = BANK.filterTactical4MapScenarios(t4mFilter, t4mState.wrongQueue);
@@ -16503,7 +17596,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     if (idxEl) idxEl.textContent = `${t4mIdx + 1} / ${list.length}`;
     if (titleEl) titleEl.textContent = sc.title;
     if (sitEl) sitEl.textContent = sc.situation;
-    if (stageEl) mountTrustedSvg(stageEl, VIS.renderTacticalBoardSvg(sc, {}));
+    renderT4mMedia(sc, {});
     if (expEl) expEl.hidden = true;
     updateT4mBookmarkButton(sc.id);
 
@@ -16540,13 +17633,10 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     const badge = document.getElementById("tb-score-badge");
     if (badge) badge.textContent = `${t4mState.solvedIds.length} / ${BANK.TACTICAL_4MAP_SCENARIOS.length} 완료`;
 
-    const stageEl = document.getElementById("tb-svg-stage");
-    if (stageEl) {
-      mountTrustedSvg(stageEl, VIS.renderTacticalBoardSvg(sc, {
-        selectedKey: res.selectedKey,
-        revealCorrectKey: res.correctKey,
-      }));
-    }
+    renderT4mMedia(sc, {
+      selectedKey: res.selectedKey,
+      revealCorrectKey: res.correctKey,
+    });
 
     document.querySelectorAll("#tb-options .tb-opt-btn").forEach((btn, i) => {
       btn.disabled = true;
@@ -16571,8 +17661,13 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     if (takeEl) takeEl.textContent = `실전 기준: ${res.takeaway}`;
     if (expEl) expEl.hidden = false;
     updateT4mBookmarkButton(sc.id);
+    if (typeof autoStampWeeklyRoutine === "function") autoStampWeeklyRoutine("tactical");
     renderWeeklyGrowthCard();
   }
+
+  document.getElementById("tb-tab-photo").addEventListener("click", () => applyT4mViewMode("real_photo"));
+  document.getElementById("tb-tab-map").addEventListener("click", () => applyT4mViewMode("real_map"));
+  document.getElementById("tb-quick-map-btn").addEventListener("click", () => applyT4mViewMode("real_map"));
 
   document.getElementById("tb-start-btn").addEventListener("click", startT4mTimer);
   document.getElementById("tb-prev-btn").addEventListener("click", () => {
@@ -16683,7 +17778,16 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     if (svgWrap) {
       if (q.board) {
         svgWrap.hidden = false;
-        mountTrustedSvg(svgWrap, VIS.renderTacticalBoardSvg(q, {}));
+        svgWrap.className = "tb-stage tb-stage-sat";
+        const media = BANK.resolveTacticalScenarioMedia(q.id, runtimeMediaManifest);
+        const bgImg = document.createElement("img");
+        bgImg.className = "tb-sat-bg";
+        bgImg.src = media.real_map;
+        bgImg.alt = media.mapAlt;
+        const overlayBox = document.createElement("div");
+        overlayBox.className = "tb-overlay-host";
+        mountTrustedSvg(overlayBox, VIS.renderTacticalBoardSvg(q, {}));
+        svgWrap.replaceChildren(bgImg, overlayBox);
       } else {
         svgWrap.hidden = true;
         svgWrap.replaceChildren();
@@ -16800,6 +17904,9 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     });
     const nickEl = document.getElementById("sc-nickname-input");
     const nickname = (nickEl && nickEl.value.trim()) || "MRI 스쿼드 플레이어";
+    const wkSummary = typeof getWeeklyReportSummary === "function"
+      ? getWeeklyReportSummary()
+      : { attendedDays: 0, targetDays: 5, goalCompletionPct: 0, goalText: "주 5일 출석 · 평균 85점", soundScore: 0 };
     return {
       nickname,
       weekLabel: `${BANK.kstDateKey()} 주간`,
@@ -16812,6 +17919,11 @@ else root.MRI_PUBG_GROWTH = GROWTH;
       tacticalSolved: t4mState.solvedIds.length,
       briefingPct: bGrade.accuracyPct,
       briefingGrade: bGrade.letter,
+      weeklyAttendedDays: wkSummary.attendedDays,
+      weeklyTargetDays: wkSummary.targetDays,
+      weeklyGoalPct: wkSummary.goalCompletionPct,
+      weeklyGoalText: wkSummary.goalText,
+      soundPct: wkSummary.soundScore,
     };
   }
 
@@ -16968,6 +18080,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
       x8: sensState.x8,
     });
     populateDiaryForm(next);
+    renderEdpiDiagnosis(next, false);
     showToast("eDPI 감도 계산기 수치를 기록장에 채웠어요");
   });
 
@@ -17011,6 +18124,7 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     diaryState = res.state;
     saveJson(STORAGE_KEYS.settingsDiary, diaryState);
     populateDiaryForm(diaryState.current);
+    renderEdpiDiagnosis(diaryState.current, false);
     renderDiaryTimeline();
     showToast(`세팅 백업을 불러왔어요 (이력 ${res.historyCount}건)`);
     return true;
@@ -17044,6 +18158,498 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     if (applyImportedDiaryJson(ta ? ta.value : "") && ta) ta.value = "";
   });
 
+  // ── Item #61 Phase 9-1: 실전 전장 사운드·방향/거리 판단 훈련 (순수 WebAudio API · 외부 음원 0건) ──
+  let sndState = BANK.normalizeSoundDrillState(loadJson(STORAGE_KEYS.soundDrill, null));
+  let sndIdx = 0;
+  let sndAnswered = false;
+  let sndAudioCtx = null;
+  let sndWaveTimer = null;
+
+  function ensureSoundDrillCtx() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    try {
+      if (!sndAudioCtx) sndAudioCtx = new Ctx();
+      if (sndAudioCtx.state === "suspended") sndAudioCtx.resume().catch(() => {});
+      return sndAudioCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  function updateSoundWaveVisual(wave, active) {
+    const chMap = [
+      { ch: "snd-ch-left", bars: "snd-bars-left", pct: wave.leftPct, on: active && wave.leftPct >= 55 },
+      { ch: "snd-ch-center", bars: "snd-bars-center", pct: wave.centerPct, on: active && wave.centerPct >= 55 },
+      { ch: "snd-ch-right", bars: "snd-bars-right", pct: wave.rightPct, on: active && wave.rightPct >= 55 },
+    ];
+    const shape = [0.68, 1.0, 0.86, 0.62];
+    chMap.forEach((item) => {
+      const chEl = document.getElementById(item.ch);
+      const barsEl = document.getElementById(item.bars);
+      if (chEl) chEl.classList.toggle("active", item.on);
+      if (barsEl) {
+        Array.from(barsEl.children).forEach((bar, i) => {
+          const h = active ? Math.max(8, Math.round((item.pct / 100) * 40 * shape[i % shape.length])) : 10;
+          bar.style.height = `${h}px`;
+        });
+      }
+    });
+  }
+
+  function synthesizePubgSoundCue(sc) {
+    const synth = sc.synth;
+    const wave = sc.visualWave;
+    updateSoundWaveVisual(wave, true);
+    clearTimeout(sndWaveTimer);
+    sndWaveTimer = setTimeout(() => updateSoundWaveVisual(wave, false), Math.max(1200, synth.pulseCount * synth.intervalMs + 500));
+
+    const noteEl = document.getElementById("snd-fallback-note");
+    const cuePill = document.getElementById("snd-cue-pill");
+    if (cuePill) cuePill.textContent = sc.cueHint;
+
+    const ctx = sfxEnabled ? ensureSoundDrillCtx() : null;
+    if (!ctx) {
+      if (noteEl) {
+        noteEl.textContent = `무음/헤드폰 미착용 시각 파형 안내 — ${wave.cueTag} (좌 ${wave.leftPct}% · 정면 ${wave.centerPct}% · 우 ${wave.rightPct}%)`;
+      }
+      return false;
+    }
+    if (noteEl) {
+      noteEl.textContent = `스테레오 WebAudio 재생 중 (무음·헤드폰 미착용 시 시각 파형 동시 표시 — 좌 ${wave.leftPct}% · 정면 ${wave.centerPct}% · 우 ${wave.rightPct}%)`;
+    }
+
+    try {
+      const now = ctx.currentTime + 0.03;
+      const sampleRate = ctx.sampleRate || 44100;
+      const burstSec = sc.category === "gunshot" ? 0.16 : 0.10;
+      const bufLen = Math.max(256, Math.floor(sampleRate * burstSec));
+      const noiseBuf = ctx.createBuffer(1, bufLen, sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufLen; i++) {
+        const env = Math.exp(-i / (bufLen * (sc.category === "gunshot" ? 0.24 : 0.32)));
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(Math.min(0.95, Math.max(0.15, synth.gain * 0.55)), now);
+
+      let outNode = master;
+      if (typeof ctx.createStereoPanner === "function") {
+        const panner = ctx.createStereoPanner();
+        panner.pan.setValueAtTime(Math.max(-1, Math.min(1, synth.pan)), now);
+        master.connect(panner);
+        outNode = panner;
+      }
+      outNode.connect(ctx.destination);
+
+      for (let p = 0; p < synth.pulseCount; p++) {
+        const t = now + (p * synth.intervalMs) / 1000;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(synth.lowpassHz, t);
+        filter.Q.setValueAtTime(sc.category === "footstep" ? 1.8 : 0.9, t);
+
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.exponentialRampToValueAtTime(1.0, t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.001, t + burstSec);
+
+        src.connect(filter);
+        filter.connect(g);
+        g.connect(master);
+        src.start(t);
+        src.stop(t + burstSec + 0.02);
+
+        // 저역 충격음(발구름/총성 반동)
+        const osc = ctx.createOscillator();
+        const og = ctx.createGain();
+        osc.type = sc.category === "gunshot" ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(sc.category === "gunshot" ? 165 : 108, t);
+        osc.frequency.exponentialRampToValueAtTime(sc.category === "gunshot" ? 42 : 48, t + 0.09);
+        og.gain.setValueAtTime(sc.category === "gunshot" ? 0.55 : 0.34, t);
+        og.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+        osc.connect(og);
+        og.connect(master);
+        osc.start(t);
+        osc.stop(t + 0.12);
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function renderSoundDrill() {
+    sndAnswered = false;
+    const list = BANK.SOUND_DRILL_SCENARIOS;
+    sndIdx = Math.max(0, Math.min(list.length - 1, sndIdx));
+    const sc = list[sndIdx];
+
+    const badge = document.getElementById("snd-score-badge");
+    const catPill = document.getElementById("snd-cat-pill");
+    const cuePill = document.getElementById("snd-cue-pill");
+    const idxEl = document.getElementById("snd-idx-readout");
+    const titleEl = document.getElementById("snd-title");
+    const hintEl = document.getElementById("snd-hint");
+    const optEl = document.getElementById("snd-options");
+    const expEl = document.getElementById("snd-explain-box");
+
+    if (badge) badge.textContent = `${sndState.solvedIds.length} / ${list.length} 완료`;
+    if (catPill) catPill.textContent = sc.categoryLabel;
+    if (cuePill) cuePill.textContent = "방향·거리 청취 대기";
+    if (idxEl) idxEl.textContent = `${sndIdx + 1} / ${list.length}`;
+    if (titleEl) titleEl.textContent = sc.title;
+    if (hintEl) hintEl.textContent = "사운드 재생 버튼을 눌러 방향과 거리를 맞혀 보세요";
+    if (expEl) expEl.hidden = true;
+    updateSoundWaveVisual(sc.visualWave, false);
+
+    if (optEl) {
+      optEl.replaceChildren();
+      sc.choices.forEach((choice, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "tb-opt-btn";
+        b.dataset.sndChoice = String(i);
+        const k = document.createElement("span");
+        k.className = "tb-opt-key";
+        k.textContent = choice.key;
+        const txt = document.createElement("span");
+        txt.textContent = choice.label;
+        b.append(k, txt);
+        b.addEventListener("click", () => answerSoundDrill(sc, i));
+        optEl.appendChild(b);
+      });
+    }
+  }
+
+  function answerSoundDrill(sc, choiceIndex) {
+    if (sndAnswered) return;
+    sndAnswered = true;
+    const res = BANK.gradeSoundDrillAnswer({ scenarioId: sc.id, choiceIndex });
+    sndState = BANK.recordSoundDrillAttempt(sndState, res);
+    saveJson(STORAGE_KEYS.soundDrill, sndState);
+    updateSoundWaveVisual(sc.visualWave, true);
+
+    const badge = document.getElementById("snd-score-badge");
+    if (badge) badge.textContent = `${sndState.solvedIds.length} / ${BANK.SOUND_DRILL_SCENARIOS.length} 완료`;
+
+    document.querySelectorAll("#snd-options .tb-opt-btn").forEach((btn, i) => {
+      btn.disabled = true;
+      if (i === res.correctIndex) btn.classList.add("correct");
+      else if (i === choiceIndex && !res.isCorrect) btn.classList.add("wrong");
+    });
+
+    const expEl = document.getElementById("snd-explain-box");
+    const headEl = document.getElementById("snd-result-head");
+    const bodyEl = document.getElementById("snd-explain-body");
+    const tipEl = document.getElementById("snd-tip-box");
+    if (headEl) {
+      headEl.textContent = res.isCorrect
+        ? `정답 ${res.correctKey} · 실전 방향·거리 판단 적중`
+        : `오답 (${res.selectedKey} 선택 · 정답 ${res.correctKey})`;
+    }
+    if (bodyEl) bodyEl.textContent = res.explain;
+    if (tipEl) tipEl.textContent = `사운드 팁: ${res.tip}`;
+    if (expEl) expEl.hidden = false;
+
+    autoStampWeeklyRoutine("sound");
+    renderWeeklyGrowthCard();
+  }
+
+  document.getElementById("snd-play-btn").addEventListener("click", () => {
+    synthesizePubgSoundCue(BANK.SOUND_DRILL_SCENARIOS[sndIdx]);
+  });
+  document.getElementById("snd-replay-btn").addEventListener("click", () => {
+    synthesizePubgSoundCue(BANK.SOUND_DRILL_SCENARIOS[sndIdx]);
+  });
+  document.getElementById("snd-prev-btn").addEventListener("click", () => {
+    sndIdx = (sndIdx - 1 + BANK.SOUND_DRILL_SCENARIOS.length) % BANK.SOUND_DRILL_SCENARIOS.length;
+    renderSoundDrill();
+  });
+  document.getElementById("snd-next-btn").addEventListener("click", () => {
+    sndIdx = (sndIdx + 1) % BANK.SOUND_DRILL_SCENARIOS.length;
+    renderSoundDrill();
+  });
+  document.getElementById("snd-next-after-btn").addEventListener("click", () => {
+    sndIdx = (sndIdx + 1) % BANK.SOUND_DRILL_SCENARIOS.length;
+    renderSoundDrill();
+  });
+
+  // ── Item #61 Phase 9-2: 주간 성장 리포트 & 3분 루틴 출석 트래커 (localStorage 전용 · DB 쓰기 0) ──
+  let weeklyReportState = BANK.normalizeWeeklyReportState(loadJson(STORAGE_KEYS.weeklyReport, null));
+
+  function getWeeklyReportSummary() {
+    const bGrade = VIS.briefingGrade({
+      solved: (streakState && streakState.totalSolved) || 0,
+      correct: (streakState && streakState.totalCorrect) || 0,
+    });
+    return BANK.summarizeWeeklyReport(weeklyReportState, {
+      briefingPct: bGrade.accuracyPct,
+      tacticalPct: t4mState.accuracyPct,
+      soundPct: sndState.accuracyPct,
+    });
+  }
+
+  function autoStampWeeklyRoutine(source) {
+    const res = BANK.markWeeklyAttendance(weeklyReportState, { source });
+    weeklyReportState = res.state;
+    saveJson(STORAGE_KEYS.weeklyReport, weeklyReportState);
+    renderWeeklyReport();
+    return res;
+  }
+
+  function renderWeeklyReport() {
+    const summary = getWeeklyReportSummary();
+    const badge = document.getElementById("wk-attend-badge");
+    const rangeSub = document.getElementById("wk-range-sub");
+    const grid = document.getElementById("wk-stamp-grid");
+    const checkinBtn = document.getElementById("wk-checkin-btn");
+    const brPct = document.getElementById("wk-briefing-pct");
+    const brBar = document.getElementById("wk-briefing-bar");
+    const tbPct = document.getElementById("wk-tactical-pct");
+    const tbBar = document.getElementById("wk-tactical-bar");
+    const sdPct = document.getElementById("wk-sound-pct");
+    const sdBar = document.getElementById("wk-sound-bar");
+    const goalLbl = document.getElementById("wk-goal-label");
+    const goalBadge = document.getElementById("wk-goal-pct-badge");
+    const goalBar = document.getElementById("wk-goal-bar");
+    const statusLine = document.getElementById("wk-status-line");
+    const daysInp = document.getElementById("wk-goal-days");
+    const scoreInp = document.getElementById("wk-goal-score");
+    const presetsEl = document.getElementById("wk-goal-presets");
+
+    if (badge) badge.textContent = `${summary.attendedDays} / ${summary.targetDays}일 출석`;
+    if (rangeSub) rangeSub.textContent = `이번 주(${summary.weekRangeLabel}, KST) 월~일 출석 도장과 브리핑·4맵 전술·사운드 점수가 주간 성장 PNG 카드에 자동 연동돼요.`;
+    if (checkinBtn) {
+      checkinBtn.textContent = summary.todayStamped ? "오늘 3분 루틴 출석 완료됨" : "오늘 3분 루틴 완료 체크";
+    }
+    if (brPct) brPct.textContent = `${summary.briefingScore}점`;
+    if (brBar) brBar.style.width = `${summary.briefingScore}%`;
+    if (tbPct) tbPct.textContent = `${summary.tacticalScore}점`;
+    if (tbBar) tbBar.style.width = `${summary.tacticalScore}%`;
+    if (sdPct) sdPct.textContent = `${summary.soundScore}점`;
+    if (sdBar) sdBar.style.width = `${summary.soundScore}%`;
+    if (goalLbl) goalLbl.textContent = `내 주간 목표: ${summary.goalText}`;
+    if (goalBadge) goalBadge.textContent = `달성률 ${summary.goalCompletionPct}%`;
+    if (goalBar) goalBar.style.width = `${summary.goalCompletionPct}%`;
+    if (statusLine) statusLine.textContent = summary.statusSummary;
+    if (daysInp && document.activeElement !== daysInp) daysInp.value = String(summary.targetDays);
+    if (scoreInp && document.activeElement !== scoreInp) scoreInp.value = String(summary.targetScore);
+
+    if (grid) {
+      grid.replaceChildren();
+      summary.days.forEach((d) => {
+        const cell = document.createElement("div");
+        cell.className = "wk-day-cell" + (d.isToday ? " today" : "") + (d.stamped ? " stamped" : "");
+        cell.dataset.dateKey = d.dateKey;
+        const lbl = document.createElement("span");
+        lbl.className = "wk-day-lbl";
+        lbl.textContent = d.dayLabel;
+        const dot = document.createElement("span");
+        dot.className = "wk-day-dot";
+        dot.textContent = d.stamped ? "OK" : (d.isToday ? "오늘" : "-");
+        const dt = document.createElement("span");
+        dt.className = "wk-day-date";
+        dt.textContent = d.shortDate;
+        cell.append(lbl, dot, dt);
+        grid.appendChild(cell);
+      });
+    }
+
+    if (presetsEl) {
+      presetsEl.replaceChildren();
+      BANK.WEEKLY_GOAL_PRESETS.forEach((p) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "chip-mini" + (summary.targetDays === p.targetDays && summary.targetScore === p.targetScore ? " on" : "");
+        b.textContent = p.label;
+        b.addEventListener("click", () => {
+          weeklyReportState = BANK.updateWeeklyGoal(weeklyReportState, {
+            targetDays: p.targetDays,
+            targetScore: p.targetScore,
+          });
+          saveJson(STORAGE_KEYS.weeklyReport, weeklyReportState);
+          renderWeeklyReport();
+          renderWeeklyGrowthCard();
+          showToast(`주간 목표를 "${p.label}"로 설정했어요`);
+        });
+        presetsEl.appendChild(b);
+      });
+    }
+  }
+
+  document.getElementById("wk-checkin-btn").addEventListener("click", () => {
+    const res = autoStampWeeklyRoutine("manual");
+    renderWeeklyGrowthCard();
+    showToast(res.newlyStamped ? "오늘 3분 루틴 출석 도장을 찍었어요" : "오늘 출석 도장이 이미 반영되어 있어요");
+  });
+  document.getElementById("wk-sync-card-btn").addEventListener("click", () => {
+    renderWeeklyGrowthCard();
+    const card = document.getElementById("weekly-growth-card");
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    showToast("주간 출석과 목표 달성률을 PNG 카드에 반영했어요");
+  });
+  ["wk-goal-days", "wk-goal-score"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("change", () => {
+      const daysVal = document.getElementById("wk-goal-days");
+      const scoreVal = document.getElementById("wk-goal-score");
+      weeklyReportState = BANK.updateWeeklyGoal(weeklyReportState, {
+        targetDays: daysVal ? daysVal.value : 5,
+        targetScore: scoreVal ? scoreVal.value : 85,
+      });
+      saveJson(STORAGE_KEYS.weeklyReport, weeklyReportState);
+      renderWeeklyReport();
+      renderWeeklyGrowthCard();
+    });
+  });
+
+  // ── Item #61 Phase 9-3: 내 감도 eDPI 계산기 & 이무리 추천 범위 자동 진단 (기록장 양방향 연동) ──
+  function renderEdpiDiagnosis(profileInput, syncToDiary) {
+    const p = BANK.normalizeSettingsDiaryProfile(profileInput || readDiaryFormProfile());
+    const diag = BANK.diagnosePubgEdpi(p);
+
+    const badge = document.getElementById("edpi-tier-badge");
+    const valMain = document.getElementById("edpi-val-main");
+    const valCm = document.getElementById("edpi-val-cm");
+    const valBal = document.getElementById("edpi-val-balance");
+    const marker = document.getElementById("edpi-meter-marker");
+    const box = document.getElementById("edpi-diag-box");
+    const head = document.getElementById("edpi-diag-headline");
+    const tipRecoil = document.getElementById("edpi-tip-recoil");
+    const tipTrack = document.getElementById("edpi-tip-tracking");
+    const tipScope = document.getElementById("edpi-tip-scope");
+    const action = document.getElementById("edpi-rec-action");
+    const scopeStrip = document.getElementById("edpi-scope-strip");
+
+    if (badge) {
+      badge.className = `badge badge-${diag.tone}`;
+      badge.textContent = diag.badgeLabel;
+    }
+    if (valMain) valMain.textContent = String(diag.edpi);
+    if (valCm) valCm.textContent = `${diag.cm360.toFixed(1)}cm`;
+    if (valBal) valBal.textContent = `${diag.balanceIndex}점`;
+    if (marker) marker.style.left = `${diag.meterPct}%`;
+    if (box) box.className = `edpi-diag-box ${diag.tone}`;
+    if (head) head.textContent = diag.headline;
+    if (tipRecoil) tipRecoil.textContent = `반동 제어: ${diag.recoilTip}`;
+    if (tipTrack) tipTrack.textContent = `트래킹·전환: ${diag.trackingTip}`;
+    if (tipScope) tipScope.textContent = `조준 균형: ${diag.scopeBalanceTip}`;
+    if (action) action.textContent = `추천 조정: ${diag.recommendedAction}`;
+
+    const inpMap = {
+      "edpi-in-dpi": p.dpi,
+      "edpi-in-general": p.general,
+      "edpi-in-ads": p.ads,
+      "edpi-in-vertical": p.vertical,
+    };
+    Object.keys(inpMap).forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && document.activeElement !== el) el.value = String(inpMap[id]);
+    });
+
+    if (scopeStrip) {
+      scopeStrip.replaceChildren();
+      diag.scopes.forEach((sc) => {
+        const cell = document.createElement("div");
+        cell.className = "edpi-scope-cell";
+        const nm = document.createElement("strong");
+        nm.style.color = "var(--ink-strong)";
+        nm.textContent = sc.shortLabel;
+        const val = document.createElement("span");
+        val.className = "num";
+        val.style.color = "var(--indigo)";
+        val.textContent = `${sc.edpi} (${sc.sens})`;
+        cell.append(nm, val);
+        scopeStrip.appendChild(cell);
+      });
+    }
+
+    if (syncToDiary) {
+      const mergedDiary = Object.assign({}, readDiaryFormProfile(), {
+        dpi: p.dpi,
+        general: p.general,
+        ads: p.ads,
+        x1: p.ads,
+        vertical: p.vertical,
+      });
+      populateDiaryForm(mergedDiary);
+    }
+    return diag;
+  }
+
+  ["edpi-in-dpi", "edpi-in-general", "edpi-in-ads", "edpi-in-vertical"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("input", () => {
+      const cur = readDiaryFormProfile();
+      const dpiEl = document.getElementById("edpi-in-dpi");
+      const genEl = document.getElementById("edpi-in-general");
+      const adsEl = document.getElementById("edpi-in-ads");
+      const vertEl = document.getElementById("edpi-in-vertical");
+      const next = Object.assign({}, cur, {
+        dpi: dpiEl ? dpiEl.value : cur.dpi,
+        general: genEl ? genEl.value : cur.general,
+        ads: adsEl ? adsEl.value : cur.ads,
+        x1: adsEl ? adsEl.value : cur.x1,
+        vertical: vertEl ? vertEl.value : cur.vertical,
+      });
+      renderEdpiDiagnosis(next, true);
+    });
+  });
+
+  ["diary-dpi", "diary-general", "diary-vertical", "diary-ads", "diary-x2", "diary-x3", "diary-x4", "diary-x6", "diary-x8"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("input", () => renderEdpiDiagnosis(readDiaryFormProfile(), false));
+  });
+
+  document.getElementById("edpi-apply-muri-btn").addEventListener("click", () => {
+    const next = Object.assign({}, readDiaryFormProfile(), {
+      dpi: 800,
+      general: 35,
+      vertical: 1.2,
+      ads: 35,
+      x1: 35,
+      x2: 35,
+      x3: 35,
+      x4: 35,
+      x6: 35,
+      x8: 35,
+    });
+    populateDiaryForm(next);
+    renderEdpiDiagnosis(next, false);
+    showToast("이무리 기준 감도(DPI 800 · 일반 35 · 수직 1.2)를 적용했어요");
+  });
+
+  document.getElementById("edpi-save-diary-btn").addEventListener("click", () => {
+    const cur = readDiaryFormProfile();
+    const dpiEl = document.getElementById("edpi-in-dpi");
+    const genEl = document.getElementById("edpi-in-general");
+    const adsEl = document.getElementById("edpi-in-ads");
+    const vertEl = document.getElementById("edpi-in-vertical");
+    const nextProfile = BANK.normalizeSettingsDiaryProfile(Object.assign({}, cur, {
+      dpi: dpiEl ? dpiEl.value : cur.dpi,
+      general: genEl ? genEl.value : cur.general,
+      ads: adsEl ? adsEl.value : cur.ads,
+      x1: adsEl ? adsEl.value : cur.x1,
+      vertical: vertEl ? vertEl.value : cur.vertical,
+    }));
+    const diag = renderEdpiDiagnosis(nextProfile, true);
+    const saved = BANK.saveSettingsDiarySnapshot(diaryState, nextProfile, BANK.buildEdpiDiaryNote(diag));
+    diaryState = saved.state;
+    saveJson(STORAGE_KEYS.settingsDiary, diaryState);
+    populateDiaryForm(diaryState.current);
+    renderEdpiDiagnosis(diaryState.current, false);
+    renderDiaryTimeline();
+    showToast(`감도 기록장에 저장했어요 (${diag.badgeLabel} · eDPI ${diag.edpi})`);
+  });
+
   // ── 초기 렌더 ───────────────────────────────────────────────────────────
   syncSfxButtons();
   updateStreakUI(false);
@@ -17062,8 +18668,11 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   renderT60Body();
   renderGlossCommunity();
   renderT4mBoard();
+  renderSoundDrill();
   populateDiaryForm(diaryState.current);
+  renderEdpiDiagnosis(diaryState.current, false);
   renderDiaryTimeline();
+  renderWeeklyReport();
   renderWeeklyGrowthCard();
   renderMyKkanbuBar();
   renderMyRoles();
@@ -17116,10 +18725,39 @@ else root.MRI_PUBG_GROWTH = GROWTH;
     switchTab("briefing");
     const dc = document.getElementById("settings-diary-card");
     if (dc) dc.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (initialHash === "sound-drill") {
+    switchTab("briefing");
+    const sd = document.getElementById("sound-drill-card");
+    if (sd) sd.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (initialHash === "weekly-report") {
+    switchTab("briefing");
+    renderWeeklyReport();
+    const wr = document.getElementById("weekly-report-card");
+    if (wr) wr.scrollIntoView({ behavior: "smooth", block: "start" });
+  } else if (initialHash === "edpi-diag") {
+    switchTab("briefing");
+    const ed = document.getElementById("edpi-diag-card");
+    if (ed) ed.scrollIntoView({ behavior: "smooth", block: "start" });
   } else if (initialHash.startsWith("challenge=")) {
     switchTab("briefing");
     loadSquadChallengeFromInput("#" + initialHash);
   }
+
+  // Phase 9: 실사 현장 사진·공식 HD 위성 지형 매니페스트 읽기 전용 로드 (코드 수정 없이 사진 1:1 교체 가능)
+  function loadPubgMediaManifest() {
+    if (typeof fetch !== "function" || location.protocol === "file:") return;
+    fetch("/pubg-app-media-manifest.json", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && typeof data === "object" && data.scenarios && typeof data.scenarios === "object") {
+          runtimeMediaManifest = data;
+          const cur = currentT4mScenario();
+          if (cur && cur.sc) renderT4mMedia(cur.sc, {});
+        }
+      })
+      .catch(() => {});
+  }
+  loadPubgMediaManifest();
 
   window.addEventListener("hashchange", () => {
     const h = location.hash.replace(/^#/, "");
