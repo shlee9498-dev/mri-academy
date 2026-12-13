@@ -14,7 +14,9 @@
 <meta property="og:description" content="서바이버 티어 무리의 실사용 G5 세팅 그대로 — 발소리 최적화 6단계.">
 <meta property="og:url" content="https://mriacademy.gg/sound-guide.html">
 <meta property="og:image" content="https://mriacademy.gg/g5-eq.png">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#080A0D">
+<link rel="icon" href="favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <script type="application/ld+json">
 {
@@ -32,108 +34,593 @@
   ]
 }
 </script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
 <style>
-:root{--bg:#FBF6EF;--surface-1:#FFFFFF;--surface-2:#F4ECE1;--line:#E6DACB;--ink:#1A1714;--ink-body:#544A41;--ink-dim:#5A5047;--gold:#A4551C;--gold-deep:#8A4516;--danger:#9A3B12;--display:'Saira Condensed','Pretendard Variable',sans-serif}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased}
-a{color:var(--gold)}
-:focus-visible{outline:1px solid var(--gold);outline-offset:2px}
-.wrap{max-width:760px;margin:0 auto;padding:48px 18px 90px}
-.kick{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-.kick::before{content:"";width:14px;height:3px;background:var(--gold)}
-h1{font-size:clamp(26px,5.5vw,36px);font-weight:800;letter-spacing:-.02em;margin:10px 0 10px}
-.sub{color:var(--ink-body);font-size:16px;margin-bottom:6px}
-.meta{color:var(--ink-dim);font-size:14px;font-weight:700;margin-bottom:34px}
-.card{border:1px solid var(--line);background:var(--surface-1);padding:22px 20px;margin-bottom:16px}
-.card.warn{border-color:rgba(248,113,113,.45)}
-.stephead{display:flex;align-items:center;gap:12px;margin-bottom:8px}
-.num{flex:0 0 40px;height:40px;background:var(--gold);color:#fff;font-family:var(--display);font-weight:800;font-size:19px;display:flex;align-items:center;justify-content:center}
-.warn .num{background:var(--danger)}
-.stephead h2{font-size:19px;font-weight:800}
-.warn .stephead h2{color:var(--danger)}
-.card p{color:var(--ink-body);font-size:15px}
-.card b{color:var(--ink)}
-.card .gold{color:var(--gold)}
-.shot{width:100%;border:1px solid var(--line);margin-top:14px;display:block}
-.why{border:1px solid var(--line);border-top:2px solid var(--gold);background:var(--surface-1);padding:22px 20px;margin:28px 0}
-.why h3{color:var(--gold);font-size:16px;font-weight:800;margin-bottom:8px}
-.why p{color:var(--ink-body);font-size:15px}
-.cta{border-top:2px solid var(--gold);border-bottom:1px solid var(--line);padding:26px 20px;text-align:center;margin-top:36px}
-.cta h3{font-size:19px;font-weight:800;margin-bottom:6px}
-.cta p{color:var(--ink-body);font-size:15px;margin-bottom:16px}
-.btn{display:inline-block;background:var(--gold);color:#fff;text-decoration:none;font-weight:800;padding:13px 26px;font-size:15px;min-height:44px}
-.back{display:inline-block;margin-top:28px;color:var(--gold);text-decoration:none;font-size:15px;font-weight:700}
-.divider{border:none;border-top:1px solid var(--line);margin:30px 0}
-/* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
-:root{color-scheme:light}
-h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
-.krafton-footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:12px;line-height:1.6;color:var(--ink-dim)}
+:root {
+  color-scheme: dark;
+  --bg: #080A0D;
+  --surface: #0F131A;
+  --surface-2: #151B24;
+  --line: #232B38;
+  --line-strong: #374357;
+  --ink: #F4F7FB;
+  --ink-2: #B4BECE;
+  --ink-3: #7A869B;
+  --mri-blue: #0EA5E9;
+  --mri-blue-bg: #0A1E2C;
+  --gmi-cyan: #38BDF8;
+  --pubg-gold: #F2C94C;
+  --pubg-gold-line: #6B5518;
+  --pubg-gold-bg: #1E190B;
+  --warn-red: #EF4444;
+  --warn-bg: #1D0F12;
+  --sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+html, body {
+  margin: 0; padding: 0;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--sans); font-size: 15px; line-height: 1.6;
+  -webkit-font-smoothing: antialiased; word-break: keep-all;
+}
+body { overflow-x: clip; padding-bottom: 76px; }
+a { color: inherit; text-decoration: none; }
+img { display: block; max-width: 100%; }
+:focus-visible { outline: 2px solid var(--mri-blue); outline-offset: 2px; }
+.wrap {
+  max-width: 1200px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.narrow { max-width: 980px; }
+
+/* ── Common Header ── */
+.site-header {
+  position: sticky; top: 0; z-index: 40;
+  background: #080A0D; border-bottom: 2px solid var(--line);
+}
+.head-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px;
+}
+.brand {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-weight: 800; font-size: 15px; letter-spacing: -.01em; flex: none;
+}
+.brand img { height: 26px; width: auto; object-fit: contain; }
+.brand-sub {
+  display: none; font-size: 11px; font-weight: 700; letter-spacing: .1em;
+  color: var(--pubg-gold); border-left: 1px solid var(--line-strong); padding-left: 10px;
+}
+.head-nav { display: none; align-items: center; gap: 2px; }
+.head-nav a {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px;
+  font-size: 14px; font-weight: 700; color: var(--ink-2);
+  border-bottom: 2px solid transparent;
+}
+.head-nav a:hover { color: var(--ink); }
+.head-nav a[aria-current="page"] { color: var(--mri-blue); border-bottom-color: var(--mri-blue); }
+.head-ctas { display: none; align-items: center; gap: 8px; flex: none; }
+.cta-pri {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 16px;
+  background: var(--mri-blue); color: #041018;
+  font-size: 13.5px; font-weight: 800; border: 1px solid var(--gmi-cyan); white-space: nowrap;
+}
+.cta-pri:hover { background: var(--gmi-cyan); }
+.cta-sec {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 14px;
+  background: var(--surface-2); color: var(--ink);
+  font-size: 13.5px; font-weight: 800; border: 1px solid var(--line-strong); white-space: nowrap;
+}
+.cta-sec:hover { border-color: var(--mri-blue); color: var(--gmi-cyan); }
+
+.mob-nav { border-top: 1px solid var(--line); background: #0C1016; }
+.mob-nav-in { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.mob-nav a {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 42px; padding: 0 4px;
+  font-size: 12.5px; font-weight: 700; color: var(--ink-2);
+  border-right: 1px solid var(--line); border-bottom: 2px solid transparent; white-space: nowrap;
+}
+.mob-nav a:last-child { border-right: 0; }
+.mob-nav a[aria-current="page"] { color: var(--mri-blue); border-bottom-color: var(--mri-blue); background: var(--surface); }
+
+/* ── Page Head + Resource Tabs ── */
+.page-head {
+  padding: 28px 0 22px; border-bottom: 1px solid var(--line); background: #0B0E14;
+}
+.kicker {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--mri-blue);
+}
+.kicker::before { content: ""; width: 12px; height: 2px; background: var(--mri-blue); }
+.page-head h1 {
+  margin: 8px 0 6px; font-size: clamp(26px, 5.8vw, 42px); font-weight: 800;
+  letter-spacing: -.03em; line-height: 1.15; color: var(--ink);
+}
+.page-head .sub { margin: 0; font-size: 15px; color: var(--ink-2); }
+.page-head .sub b { color: var(--pubg-gold); }
+.page-head .meta {
+  margin: 10px 0 0; font-size: 13px; font-weight: 700; color: var(--ink-3);
+}
+.res-strip {
+  margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px;
+}
+.res-link {
+  display: inline-flex; align-items: center; min-height: 38px; padding: 0 12px;
+  border: 1px solid var(--line-strong); background: var(--surface);
+  font-size: 13px; font-weight: 700; color: var(--ink-2);
+}
+.res-link:hover { border-color: var(--mri-blue); color: var(--ink); }
+.res-link.active { border-color: var(--mri-blue); background: var(--mri-blue-bg); color: var(--gmi-cyan); }
+
+/* ── Signal Chain + Precision EQ Overview ── */
+.sec-block { margin-top: 28px; }
+.sec-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px;
+  padding-bottom: 10px; border-bottom: 2px solid var(--line); margin-bottom: 16px;
+}
+.sec-head h2 {
+  margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em;
+}
+.sec-num {
+  font-family: var(--mono); font-size: 12px; font-weight: 800; color: var(--mri-blue); margin-right: 8px;
+}
+.sec-sub { font-size: 13px; color: var(--ink-3); font-weight: 600; }
+
+.chain-grid {
+  display: grid; grid-template-columns: 1fr;
+  border: 1px solid var(--line-strong); background: #0B0E14;
+}
+.chain-node {
+  padding: 14px 16px; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.chain-node:last-child { border-bottom: 0; }
+.chain-node.center { background: var(--surface-2); border-top: 2px solid var(--pubg-gold); }
+.chain-step {
+  font-family: var(--mono); font-size: 11px; font-weight: 800;
+  color: var(--mri-blue); border: 1px solid #164463; background: var(--mri-blue-bg);
+  padding: 2px 7px; flex: none;
+}
+.chain-info { flex: 1; min-width: 0; }
+.chain-info b { display: block; font-size: 15.5px; font-weight: 800; color: var(--ink); }
+.chain-info span { display: block; font-size: 12.5px; color: var(--ink-2); }
+.chain-arrow { font-family: var(--mono); font-size: 14px; font-weight: 800; color: var(--mri-blue); display: inline-block; transform: rotate(90deg); }
+
+/* ── Precision EQ Chart + Numeric Table ── */
+.eq-split { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.eq-panel {
+  background: var(--surface); border: 1px solid var(--line-strong); padding: 18px; min-width: 0;
+}
+.eq-panel h3 {
+  margin: 0 0 10px; font-size: 15px; font-weight: 800; color: var(--ink);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px;
+}
+.eq-panel h3 small { font-size: 11.5px; font-weight: 600; color: var(--ink-3); }
+.eq-svg { width: 100%; height: auto; display: block; background: #080A0D; border: 1px solid var(--line); }
+.eq-legend {
+  display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; font-size: 12px; color: var(--ink-2);
+}
+.eq-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.eq-dot { width: 10px; height: 10px; display: inline-block; }
+.eq-note { margin: 10px 0 0; font-size: 12px; color: var(--ink-3); }
+
+.eq-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.eq-table th, .eq-table td {
+  padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left;
+}
+.eq-table th {
+  font-size: 11.5px; font-weight: 800; color: var(--ink-3);
+  border-bottom: 2px solid var(--line-strong); background: var(--surface-2);
+}
+.eq-table td.band { font-family: var(--mono); font-weight: 800; color: var(--ink); }
+.eq-table td.db { font-family: var(--mono); font-weight: 800; color: var(--gmi-cyan); font-variant-numeric: tabular-nums; }
+.eq-table tr.footstep td.db { color: var(--pubg-gold); }
+.eq-table tr.footstep { background: rgba(242, 201, 76, 0.06); }
+.eq-table td.led { font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+.eq-table tr:last-child td { border-bottom: 0; }
+
+/* ── 6 Steps ── */
+.steps-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.step-card {
+  background: var(--surface); border: 1px solid var(--line-strong);
+  border-top: 2px solid var(--mri-blue); padding: 18px;
+}
+.step-card.warn { border-color: #5C2228; border-top-color: var(--warn-red); background: #120E10; }
+.step-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.step-num {
+  width: 36px; height: 36px; flex: none;
+  background: var(--mri-blue); color: #041018;
+  font-family: var(--mono); font-weight: 800; font-size: 16px;
+  display: grid; place-items: center;
+}
+.step-card.warn .step-num { background: var(--warn-red); color: #fff; }
+.step-head h3 { margin: 0; font-size: 18px; font-weight: 800; color: var(--ink); }
+.step-card.warn .step-head h3 { color: #FCA5A5; }
+.step-card p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+.step-card b { color: var(--ink); }
+.step-card .hi { color: var(--pubg-gold); font-weight: 800; }
+.shot-box {
+  margin-top: 14px; border: 1px solid var(--line-strong); background: #05070A; padding: 6px;
+}
+.shot-box img { width: 100%; height: auto; display: block; }
+.shot-cap {
+  padding: 6px 4px 2px; font-size: 12px; color: var(--ink-3); font-weight: 600;
+}
+
+/* ── Why & FAQ ── */
+.info-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-top: 24px; }
+.info-box {
+  background: var(--surface); border: 1px solid var(--line-strong);
+  border-top: 2px solid var(--pubg-gold); padding: 20px 18px;
+}
+.info-box h3 { margin: 0 0 10px; font-size: 16px; font-weight: 800; color: var(--pubg-gold); }
+.info-box p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+.info-box p + p { margin-top: 12px; }
+.info-box b { color: var(--ink); }
+.info-box .hi { color: var(--gmi-cyan); font-weight: 800; }
+
+/* ── Bottom CTA Strip ── */
+.cta-strip {
+  margin-top: 28px; background: var(--surface-2); border: 1px solid var(--line-strong);
+  border-top: 2px solid var(--mri-blue); padding: 22px 18px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+}
+.cta-strip h3 { margin: 0 0 4px; font-size: 19px; font-weight: 800; color: var(--ink); }
+.cta-strip p { margin: 0; font-size: 14px; color: var(--ink-2); }
+.cta-strip-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ── Footer ── */
+footer {
+  margin-top: 48px; background: #0B0E14; border-top: 2px solid var(--line);
+  padding: 28px 0 36px; font-size: 13px; color: var(--ink-2);
+}
+.foot-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 14px; }
+.foot-links a { font-weight: 700; color: var(--ink); min-height: 36px; display: inline-flex; align-items: center; }
+.foot-links a:hover { color: var(--mri-blue); }
+.legal-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.legal-links a {
+  display: inline-flex; align-items: center; min-height: 38px; padding: 0 12px;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-weight: 700; font-size: 12.5px;
+}
+.bizinfo { line-height: 1.8; color: var(--ink-2); font-size: 12.5px; }
+.krafton-notice { margin: 10px 0 0; font-size: 11.5px; color: var(--ink-3); }
+
+/* ── Mobile Fixed Bottom Bar ── */
+.mob-fixed-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+  background: #080A0D; border-top: 2px solid var(--line-strong);
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+}
+.mob-fixed-in { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mob-fixed-in a {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 46px; font-size: 13.5px; font-weight: 800; padding: 0 8px; text-align: center;
+}
+
+@media (min-width: 900px) {
+  body { padding-bottom: 0; }
+  .brand-sub { display: inline-block; }
+  .head-nav { display: flex; }
+  .head-ctas { display: flex; }
+  .mob-nav { display: none; }
+  .mob-fixed-bar { display: none; }
+  .chain-grid { grid-template-columns: 1fr 1.2fr 1fr; }
+  .chain-node { border-bottom: 0; border-right: 1px solid var(--line); }
+  .chain-node:last-child { border-right: 0; }
+  .chain-arrow { transform: none; }
+  .eq-split { grid-template-columns: 1.18fr .82fr; align-items: start; }
+  .info-grid { grid-template-columns: 1fr 1fr; }
+}
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
 </head>
 <body>
-<div class="wrap">
-  <div class="kick">MRI ACADEMY · Sound Guide</div>
-  <h1>배틀그라운드 사운드 세팅<br>Sound BlasterX G5</h1>
-  <p class="sub">서바이버 티어 <b style="color:var(--gold)">무리의 실사용 세팅 그대로</b> — 발소리 최적화 6단계</p>
-  <p class="meta">기준 장비: Sound BlasterX G5 + NX7 MK4 · 다른 이어폰도 동일 적용 가능 (게인만 주의)</p>
 
-  <div class="card">
-    <div class="stephead"><div class="num">1</div><h2>프로그램 설치</h2></div>
-    <p>G5를 USB로 PC에 연결하고 이어폰은 앞면 헤드폰 단자에 꽂습니다. 구글에서 <b>"Creative Sound BlasterX G5 support"</b> 검색 → 공식 지원페이지에서 <b class="gold">BlasterX Acoustic Engine Pro</b>를 설치하세요. 설치 후 윈도우 소리 설정에서 기본 재생 장치를 <b>Sound Blaster G5</b>로 바꿉니다.</p>
+<header class="site-header">
+  <div class="wrap head-bar">
+    <a class="brand" href="index.html" aria-label="MRI ACADEMY 홈">
+      <img src="img/brand/mri-mark.webp" alt="MRI ACADEMY" width="76" height="26">
+      <span>MRI ACADEMY</span>
+      <span class="brand-sub">SURVIVOR COACHING</span>
+    </a>
+    <nav class="head-nav" aria-label="주요 메뉴">
+      <a href="index.html#fit">수업</a>
+      <a href="index.html#plans">가격</a>
+      <a href="settings.html">설정집</a>
+      <a href="sound-guide.html" aria-current="page">자료실</a>
+      <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener noreferrer">디스코드</a>
+    </nav>
+    <div class="head-ctas">
+      <a class="cta-pri" href="apply.html?utm_source=site&amp;utm_medium=top">레벨 테스트 신청</a>
+      <a class="cta-sec" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener noreferrer">디스코드 들어가기</a>
+    </div>
+  </div>
+  <nav class="mob-nav" aria-label="모바일 메뉴">
+    <div class="mob-nav-in">
+      <a href="index.html#fit">수업</a>
+      <a href="index.html#plans">가격</a>
+      <a href="settings.html">설정집</a>
+      <a href="sound-guide.html" aria-current="page">자료실</a>
+      <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener noreferrer">디스코드</a>
+    </div>
+  </nav>
+</header>
+
+<section class="page-head">
+  <div class="wrap narrow">
+    <span class="kicker">RESOURCES · SOUND GUIDE</span>
+    <h1>배틀그라운드 사운드 세팅 · Sound BlasterX G5</h1>
+    <p class="sub">서바이버 티어 <b>무리의 실사용 세팅 그대로</b> — 발소리 최적화 6단계</p>
+    <p class="meta">기준 장비: Sound BlasterX G5 + NX7 MK4 · 다른 이어폰도 동일 적용 가능 (게인만 주의)</p>
+    <div class="res-strip" aria-label="자료실 바로가기">
+      <a class="res-link active" href="sound-guide.html">G5 사운드 가이드</a>
+      <a class="res-link" href="settings.html#muri">이무리 트레이너 설정집 →</a>
+      <a class="res-link" href="graphics-guide.html">그래픽 가이드</a>
+      <a class="res-link" href="gmi-progress.html">수강생 성장 기록</a>
+    </div>
+  </div>
+</section>
+
+<main class="wrap narrow">
+
+  <!-- 01 신호 체인 도식 -->
+  <section class="sec-block" aria-labelledby="chainH">
+    <div class="sec-head">
+      <h2 id="chainH"><span class="sec-num">CHAIN</span>이무리 사운드 연결 경로</h2>
+      <span class="sec-sub">하드웨어 게인 L 고정 · 원음 스테레오 유지</span>
+    </div>
+    <div class="chain-grid" role="img" aria-label="이어폰에서 Sound BlasterX G5 게인 L을 거쳐 오인페로 연결">
+      <div class="chain-node">
+        <span class="chain-step">01</span>
+        <div class="chain-info">
+          <b>이어폰 (NX7 MK4 등)</b>
+          <span>3.5mm 앞면 헤드폰 단자 연결</span>
+        </div>
+        <span class="chain-arrow" aria-hidden="true">→</span>
+      </div>
+      <div class="chain-node center">
+        <span class="chain-step">02</span>
+        <div class="chain-info">
+          <b>Sound BlasterX G5 (게인 L)</b>
+          <span>효과 전부 OFF · Headphone (Stereo) · EQ만 ON</span>
+        </div>
+        <span class="chain-arrow" aria-hidden="true">→</span>
+      </div>
+      <div class="chain-node">
+        <span class="chain-step">03</span>
+        <div class="chain-info">
+          <b>오인페</b>
+          <span>방송·레슨 출력 오디오 인터페이스</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 0dB 기준선 정밀 EQ 차트 + 정확한 숫자 표 -->
+  <section class="sec-block" aria-labelledby="eqChartH">
+    <div class="sec-head">
+      <h2 id="eqChartH"><span class="sec-num">EQ DATA</span>0dB 기준선 발소리 EQ 커브 · 수치 표</h2>
+      <span class="sec-sub">무리 피오 프로필 · g5-eq.png 32칸 LED 실측 기준</span>
+    </div>
+
+    <div class="eq-split">
+      <!-- 0dB 기준선 SVG 정밀 차트 (-12dB ~ +12dB, y=130이 0dB, 1dB = 7.5px) -->
+      <div class="eq-panel">
+        <h3>G5 10밴드 EQ 커브 <small>-12dB ~ +12dB 실비율 (0dB 기준선)</small></h3>
+        <svg class="eq-svg" viewBox="0 0 560 250" role="img" aria-label="Sound BlasterX G5 10밴드 EQ 0dB 기준선 차트: 31Hz +1dB, 62Hz +2dB, 125Hz +8dB, 250Hz +9dB, 500Hz +10dB, 1kHz +8dB, 2kHz +7dB, 4kHz +7dB, 8kHz +6dB, 16kHz +4dB">
+          <!-- 발소리 핵심 대역 배경 (125Hz~1kHz) -->
+          <rect x="136" y="34" width="194" height="180" fill="rgba(242,201,76,0.08)"/>
+          <text x="233" y="24" text-anchor="middle" fill="#F2C94C" font-size="10.5" font-weight="800" font-family="Pretendard Variable, Pretendard, sans-serif">발소리 핵심 대역 (125Hz ~ 1kHz)</text>
+
+          <!-- 수평 눈금선 (+12=40, +6=85, 0=130, -6=175, -12=220) -->
+          <line x1="48" y1="40" x2="544" y2="40" stroke="#232B38" stroke-width="1"/>
+          <line x1="48" y1="85" x2="544" y2="85" stroke="#232B38" stroke-width="1" stroke-dasharray="3 3"/>
+          <line x1="48" y1="130" x2="544" y2="130" stroke="#F4F7FB" stroke-width="1.5"/>
+          <line x1="48" y1="175" x2="544" y2="175" stroke="#232B38" stroke-width="1" stroke-dasharray="3 3"/>
+          <line x1="48" y1="220" x2="544" y2="220" stroke="#232B38" stroke-width="1"/>
+
+          <!-- Y축 레이블 -->
+          <g fill="#7A869B" font-size="10.5" font-family="ui-monospace, Menlo, Consolas, monospace" text-anchor="end">
+            <text x="42" y="44">+12</text>
+            <text x="42" y="89">+6</text>
+            <text x="42" y="134" fill="#F4F7FB" font-weight="700">0dB</text>
+            <text x="42" y="179">-6</text>
+            <text x="42" y="224">-12</text>
+          </g>
+
+          <!-- 0dB 기준선 위 실비율 막대 (1dB = 7.5px; y = 130 - dB*7.5) -->
+          <!-- x centers: 72, 120, 168, 216, 264, 312, 360, 408, 456, 504 -->
+          <rect x="64" y="122.5" width="16" height="7.5" fill="#0EA5E9"/>
+          <rect x="112" y="115.0" width="16" height="15.0" fill="#0EA5E9"/>
+          <rect x="160" y="70.0" width="16" height="60.0" fill="#F2C94C"/>
+          <rect x="208" y="62.5" width="16" height="67.5" fill="#F2C94C"/>
+          <rect x="256" y="55.0" width="16" height="75.0" fill="#F2C94C"/>
+          <rect x="304" y="70.0" width="16" height="60.0" fill="#F2C94C"/>
+          <rect x="352" y="77.5" width="16" height="52.5" fill="#0EA5E9"/>
+          <rect x="400" y="77.5" width="16" height="52.5" fill="#0EA5E9"/>
+          <rect x="448" y="85.0" width="16" height="45.0" fill="#0EA5E9"/>
+          <rect x="496" y="100.0" width="16" height="30.0" fill="#0EA5E9"/>
+
+          <!-- 연결선 -->
+          <polyline fill="none" stroke="#F4F7FB" stroke-width="1.8"
+            points="72,122.5 120,115 168,70 216,62.5 264,55 312,70 360,77.5 408,77.5 456,85 504,100"/>
+
+          <!-- 값 레이블 -->
+          <g font-size="10.5" font-weight="800" font-family="ui-monospace, Menlo, Consolas, monospace" text-anchor="middle">
+            <text x="72" y="116" fill="#38BDF8">+1</text>
+            <text x="120" y="109" fill="#38BDF8">+2</text>
+            <text x="168" y="63" fill="#F2C94C">+8</text>
+            <text x="216" y="56" fill="#F2C94C">+9</text>
+            <text x="264" y="48" fill="#F2C94C">+10</text>
+            <text x="312" y="63" fill="#F2C94C">+8</text>
+            <text x="360" y="71" fill="#38BDF8">+7</text>
+            <text x="408" y="71" fill="#38BDF8">+7</text>
+            <text x="456" y="79" fill="#38BDF8">+6</text>
+            <text x="504" y="94" fill="#38BDF8">+4</text>
+          </g>
+
+          <!-- X축 주파수 -->
+          <g fill="#B4BECE" font-size="10.5" font-family="ui-monospace, Menlo, Consolas, monospace" text-anchor="middle">
+            <text x="72" y="239">31</text>
+            <text x="120" y="239">62</text>
+            <text x="168" y="239" fill="#F2C94C" font-weight="700">125</text>
+            <text x="216" y="239" fill="#F2C94C" font-weight="700">250</text>
+            <text x="264" y="239" fill="#F2C94C" font-weight="700">500</text>
+            <text x="312" y="239" fill="#F2C94C" font-weight="700">1k</text>
+            <text x="360" y="239">2k</text>
+            <text x="408" y="239">4k</text>
+            <text x="456" y="239">8k</text>
+            <text x="504" y="239">16k</text>
+          </g>
+        </svg>
+        <div class="eq-legend">
+          <span><i class="eq-dot" style="background:#F2C94C"></i>발소리 핵심 대역 (125Hz~1kHz)</span>
+          <span><i class="eq-dot" style="background:#0EA5E9"></i>저음 억제 · 고음 보조 대역</span>
+          <span><i class="eq-dot" style="background:#F4F7FB"></i>0dB 기준선</span>
+        </div>
+        <p class="eq-note">아래 4단계 원본 캡처(g5-eq.png · 32칸 LED) 기준 ±0.5dB 범위로 환산한 정밀 비율 그래프입니다</p>
+      </div>
+
+      <!-- 정확한 숫자 표 -->
+      <div class="eq-panel">
+        <h3>밴드별 정확한 수치 표 <small>LEVEL 포함</small></h3>
+        <table class="eq-table">
+          <thead>
+            <tr><th>대역</th><th>설정값 (dB)</th><th>LED 칸</th><th>역할</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="band">31Hz</td><td class="db">+1 dB</td><td class="led">18 / 32</td><td>저음·총성 억제</td></tr>
+            <tr><td class="band">62Hz</td><td class="db">+2 dB</td><td class="led">19 / 32</td><td>차량 저음 억제</td></tr>
+            <tr class="footstep"><td class="band">125Hz</td><td class="db">+8 dB</td><td class="led">27 / 32</td><td>발소리 대역 시작</td></tr>
+            <tr class="footstep"><td class="band">250Hz</td><td class="db">+9 dB</td><td class="led">28 / 32</td><td>발소리 핵심</td></tr>
+            <tr class="footstep"><td class="band">500Hz</td><td class="db">+10 dB</td><td class="led">30 / 32</td><td>발소리 피크</td></tr>
+            <tr class="footstep"><td class="band">1kHz</td><td class="db">+8 dB</td><td class="led">27 / 32</td><td>발소리 핵심</td></tr>
+            <tr><td class="band">2kHz</td><td class="db">+7 dB</td><td class="led">26 / 32</td><td>장전·핀 소리</td></tr>
+            <tr><td class="band">4kHz</td><td class="db">+7 dB</td><td class="led">25 / 32</td><td>원거리 디테일</td></tr>
+            <tr><td class="band">8kHz</td><td class="db">+6 dB</td><td class="led">24 / 32</td><td>고음 선명도</td></tr>
+            <tr><td class="band">16kHz</td><td class="db">+4 dB</td><td class="led">22 / 32</td><td>치찰음 방지</td></tr>
+            <tr><td class="band">LEVEL</td><td class="db">+1 dB</td><td class="led">20 / 32</td><td>-6 ~ +6dB 스케일</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 6단계 세팅 원문 -->
+  <section class="sec-block" aria-labelledby="stepsH">
+    <div class="sec-head">
+      <h2 id="stepsH"><span class="sec-num">6 STEPS</span>G5 발소리 세팅 6단계</h2>
+      <span class="sec-sub">BlasterX Acoustic Engine Pro 정본</span>
+    </div>
+
+    <div class="steps-grid">
+      <article class="step-card">
+        <div class="step-head"><div class="step-num">1</div><h3>프로그램 설치</h3></div>
+        <p>G5를 USB로 PC에 연결하고 이어폰은 앞면 헤드폰 단자에 꽂습니다. 구글에서 <b>"Creative Sound BlasterX G5 support"</b> 검색 → 공식 지원페이지에서 <span class="hi">BlasterX Acoustic Engine Pro</span>를 설치하세요. 설치 후 윈도우 소리 설정에서 기본 재생 장치를 <b>Sound Blaster G5</b>로 바꿉니다.</p>
+      </article>
+
+      <article class="step-card warn">
+        <div class="step-head"><div class="step-num">2</div><h3>게인 스위치 = L</h3></div>
+        <p>본체의 <b>H/L 게인 스위치를 반드시 L</b>로 두세요. NX7 MK4처럼 감도 높은 이어폰은 H로 두면 "치지직" 화이트노이즈가 낍니다. 소리가 작다고 H로 올리지 말고, 볼륨은 노브와 윈도우 볼륨으로 조절하세요.</p>
+      </article>
+
+      <article class="step-card">
+        <div class="step-head"><div class="step-num">3</div><h3>음향 효과 전부 OFF</h3></div>
+        <p>PROFILE 탭에서 Profile 1 &lt;Custom&gt; 선택 후 <b>Surround · Crystalizer · Bass · Smart Volume · Dialog Plus를 전부 Off</b>. 음향을 뿌려주고 부풀리는 효과들은 발소리의 방향감을 오히려 뭉갭니다. 배그는 원음이 정답입니다.</p>
+      </article>
+
+      <article class="step-card">
+        <div class="step-head"><div class="step-num">4</div><h3>EQ만 ON — 발소리 커스텀</h3></div>
+        <p>EQUALIZER 탭에서 EQ 체크 후 아래 사진의 막대 모양 그대로 맞춰주세요. 핵심은 <span class="hi">발소리 대역(125Hz~1kHz)을 올리고</span> 저음 웅장감(31·62Hz)을 눌러 총성·차량음에 발소리가 묻히지 않게 하는 커브입니다. 다 맞추면 이름을 넣고 Save.</p>
+        <div class="shot-box">
+          <img src="g5-eq.png" alt="배틀그라운드 발소리 EQ 세팅 — Sound BlasterX G5 이퀄라이저" width="998" height="663" loading="lazy">
+          <div class="shot-cap">원본 캡처 · BlasterX Acoustic Engine Pro EQUALIZER (무리 피오)</div>
+        </div>
+      </article>
+
+      <article class="step-card">
+        <div class="step-head"><div class="step-num">5</div><h3>Scout Mode · Voice FX OFF</h3></div>
+        <p>SCOUT MODE와 VOICE FX 탭 모두 <b>체크 해제</b>. 스카우트모드는 특정 소리를 인위적으로 증폭해 멀리서도 들리게 해주지만, 그만큼 <b>거리감이 깨져서</b> "가까운 줄 알았는데 멀리 있는" 오판이 생깁니다.</p>
+      </article>
+
+      <article class="step-card">
+        <div class="step-head"><div class="step-num">6</div><h3>Headphone (Stereo) 설정</h3></div>
+        <p>ADVANCED SETTINGS → Speakers/Headphones에서 <span class="hi">Headphone (Stereo)</span> 선택. 아래 <b>Direct Mode · SPDIF-Out Direct · Headphone Surround 체크박스 3개는 전부 해제</b>합니다.</p>
+        <div class="shot-box">
+          <img src="g5-advanced.png" alt="Sound BlasterX G5 Advanced Settings — Headphone Stereo 설정" width="796" height="495" loading="lazy">
+          <div class="shot-cap">원본 캡처 · BlasterX Acoustic Engine Pro ADVANCED SETTINGS</div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 왜 & FAQ -->
+  <div class="info-grid">
+    <section class="info-box">
+      <h3>왜 "효과 다 끄고 EQ만"인가</h3>
+      <p>가상 서라운드·크리스탈라이저 같은 후처리 효과는 음악·영화용입니다. 배그의 발소리 방향은 게임 엔진이 이미 스테레오로 정확히 계산해 주는데, 후처리가 끼면 그 정보가 왜곡됩니다. <b>원음(스테레오) + 발소리 대역 EQ 부스트</b>가 위치 파악에 가장 유리한 조합이고, 실제 대회·상위권 유저 대부분이 같은 방식을 씁니다.</p>
+    </section>
+
+    <section class="info-box">
+      <h3>자주 묻는 질문</h3>
+      <p><b>Q. 윈도우 "공간 음향(Windows Sonic)"은 켜야 하나요?</b><br>
+      → <span class="hi">끄세요.</span> 공간 음향은 윈도우가 소리에 가상 서라운드를 덧입히는 후처리라, 발소리 방향·거리감을 오히려 뭉갭니다. 확인: 작업표시줄 스피커 우클릭 → 소리 설정 → 출력(G5) → 공간 음향 <b>끄기</b>.</p>
+      <p><b>Q. 이어폰 플러그가 4.4mm(밸런스드)인데 G5에 안 들어가요.</b><br>
+      → G5는 3.5mm 단자라 <span class="hi">4.4mm 암(Female) → 3.5mm 수(Male) 변환 젠더</span>가 필요합니다. 구매 시 방향(암/수)을 반대로 사지 않게 주의하세요.</p>
+    </section>
   </div>
 
-  <div class="card warn">
-    <div class="stephead"><div class="num">2</div><h2>게인 스위치 = L</h2></div>
-    <p>본체의 <b>H/L 게인 스위치를 반드시 L</b>로 두세요. NX7 MK4처럼 감도 높은 이어폰은 H로 두면 "치지직" 화이트노이즈가 낍니다. 소리가 작다고 H로 올리지 말고, 볼륨은 노브와 윈도우 볼륨으로 조절하세요.</p>
+  <!-- 하단 CTA -->
+  <div class="cta-strip">
+    <div>
+      <h3>세팅은 끝 — 이제 듣는 법을 배울 차례</h3>
+      <p>서바이버 트레이너진의 레슨에서 사운드 플레이부터 잡아드립니다</p>
+    </div>
+    <div class="cta-strip-btns">
+      <a class="cta-pri" href="apply.html?utm_source=site&amp;utm_medium=sound_guide">레벨 테스트 신청 →</a>
+      <a class="cta-sec" href="settings.html#muri">이무리 설정집 보기</a>
+    </div>
   </div>
+</main>
 
-  <div class="card">
-    <div class="stephead"><div class="num">3</div><h2>음향 효과 전부 OFF</h2></div>
-    <p>PROFILE 탭에서 Profile 1 &lt;Custom&gt; 선택 후 <b>Surround · Crystalizer · Bass · Smart Volume · Dialog Plus를 전부 Off</b>. 음향을 뿌려주고 부풀리는 효과들은 발소리의 방향감을 오히려 뭉갭니다. 배그는 원음이 정답입니다.</p>
+<footer>
+  <div class="wrap narrow">
+    <div class="foot-links">
+      <a href="index.html">홈</a>
+      <a href="index.html#fit">수업</a>
+      <a href="index.html#plans">가격</a>
+      <a href="settings.html">설정집</a>
+      <a href="sound-guide.html">자료실 · 사운드 가이드</a>
+      <a href="graphics-guide.html">그래픽 가이드</a>
+      <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener noreferrer">Discord</a>
+    </div>
+    <div class="legal-links">
+      <a href="terms.html">이용약관</a>
+      <a href="privacy.html"><b>개인정보처리방침</b></a>
+      <a href="terms.html">환불 규정 (이용약관 제7조)</a>
+    </div>
+    <div class="bizinfo">
+      상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+      통신판매업신고번호: 2026-화도수동-0325<br>
+      사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+      고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
+    </div>
+    <p style="margin:10px 0 0;color:var(--ink-3)">© 2026 MRI ACADEMY</p>
+    <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
   </div>
+</footer>
 
-  <div class="card">
-    <div class="stephead"><div class="num">4</div><h2>EQ만 ON — 발소리 커스텀</h2></div>
-    <p>EQUALIZER 탭에서 EQ 체크 후 아래 사진의 막대 모양 그대로 맞춰주세요. 핵심은 <b class="gold">발소리 대역(125Hz~1kHz)을 올리고</b> 저음 웅장감(31·62Hz)을 눌러 총성·차량음에 발소리가 묻히지 않게 하는 커브입니다. 다 맞추면 이름을 넣고 Save.</p>
-    <img class="shot" src="g5-eq.png" alt="배틀그라운드 발소리 EQ 세팅 — Sound BlasterX G5 이퀄라이저" loading="lazy">
+<aside class="mob-fixed-bar" aria-label="빠른 신청 및 디스코드">
+  <div class="mob-fixed-in">
+    <a class="cta-pri" href="apply.html?utm_source=site&amp;utm_medium=mob_bar">레벨 테스트 신청</a>
+    <a class="cta-sec" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener noreferrer">디스코드 들어가기</a>
   </div>
+</aside>
 
-  <div class="card">
-    <div class="stephead"><div class="num">5</div><h2>Scout Mode · Voice FX OFF</h2></div>
-    <p>SCOUT MODE와 VOICE FX 탭 모두 <b>체크 해제</b>. 스카우트모드는 특정 소리를 인위적으로 증폭해 멀리서도 들리게 해주지만, 그만큼 <b>거리감이 깨져서</b> "가까운 줄 알았는데 멀리 있는" 오판이 생깁니다.</p>
-  </div>
-
-  <div class="card">
-    <div class="stephead"><div class="num">6</div><h2>Headphone (Stereo) 설정</h2></div>
-    <p>ADVANCED SETTINGS → Speakers/Headphones에서 <b class="gold">Headphone (Stereo)</b> 선택. 아래 <b>Direct Mode · SPDIF-Out Direct · Headphone Surround 체크박스 3개는 전부 해제</b>합니다.</p>
-    <img class="shot" src="g5-advanced.png" alt="Sound BlasterX G5 Advanced Settings — Headphone Stereo 설정" loading="lazy">
-  </div>
-
-  <div class="why">
-    <h3>왜 "효과 다 끄고 EQ만"인가</h3>
-    <p>가상 서라운드·크리스탈라이저 같은 후처리 효과는 음악·영화용입니다. 배그의 발소리 방향은 게임 엔진이 이미 스테레오로 정확히 계산해 주는데, 후처리가 끼면 그 정보가 왜곡됩니다. <b>원음(스테레오) + 발소리 대역 EQ 부스트</b>가 위치 파악에 가장 유리한 조합이고, 실제 대회·상위권 유저 대부분이 같은 방식을 씁니다.</p>
-  </div>
-
-  <div class="why">
-    <h3>자주 묻는 질문</h3>
-    <p><b>Q. 윈도우 "공간 음향(Windows Sonic)"은 켜야 하나요?</b><br>
-    → <b style="color:var(--gold)">끄세요.</b> 공간 음향은 윈도우가 소리에 가상 서라운드를 덧입히는 후처리라, 발소리 방향·거리감을 오히려 뭉갭니다. 확인: 작업표시줄 스피커 우클릭 → 소리 설정 → 출력(G5) → 공간 음향 <b>끄기</b>.</p>
-    <p style="margin-top:12px"><b>Q. 이어폰 플러그가 4.4mm(밸런스드)인데 G5에 안 들어가요.</b><br>
-    → G5는 3.5mm 단자라 <b style="color:var(--gold)">4.4mm 암(Female) → 3.5mm 수(Male) 변환 젠더</b>가 필요합니다. 구매 시 방향(암/수)을 반대로 사지 않게 주의하세요.</p>
-  </div>
-
-  <hr class="divider">
-
-  <div class="cta">
-    <h3>세팅은 끝 — 이제 듣는 법을 배울 차례</h3>
-    <p>같은 소리를 듣고도 위치를 아는 사람과 모르는 사람의 차이는 훈련입니다.<br>서바이버 트레이너진의 레슨에서 사운드 플레이부터 잡아드립니다.</p>
-    <a class="btn" href="apply.html">레슨 신청하기 →</a>
-  </div>
-
-  <div style="text-align:center"><a class="back" href="index.html">← MRI ACADEMY 홈</a></div>
-  <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
-</div>
 </body>
 </html>

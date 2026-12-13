@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GP1RBE148D"></script>
+<script src="/ga.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>트레이너 설정집 · 이무리 · 현태 장비 · 감도 · 사운드 | MRI ACADEMY</title>
+<meta name="description" content="MRI ACADEMY 서바이버 트레이너 실사용 배틀그라운드 설정집. 원장 이무리 마우스·패드·팔토시·인게임 감도(DPI 400)·Sound BlasterX G5 사운드 체인·PC 사양과 현태 트레이너 설정 안내.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://mriacademy.gg/settings.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MRI ACADEMY">
+<meta property="og:title" content="트레이너 설정집 · 이무리 · 현태 | MRI ACADEMY">
+<meta property="og:description" content="원장 이무리 실사용 배그 장비 · 인게임 감도(DPI 400 · 일반 50 · 수직 1.15) · G5 사운드 체인 · PC 사양 정본.">
+<meta property="og:url" content="https://mriacademy.gg/settings.html">
+<meta property="og:image" content="https://mriacademy.gg/og-banner.png">
+<meta name="theme-color" content="#080A0D">
+<link rel="icon" href="favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #080A0D;
+  --surface: #0F131A;
+  --surface-2: #151B24;
+  --surface-3: #1C2430;
+  --line: #232B38;
+  --line-strong: #374357;
+  --ink: #F4F7FB;
+  --ink-2: #B4BECE;
+  --ink-3: #7A869B;
+  --mri-blue: #0EA5E9;
+  --mri-blue-dk: #0284C7;
+  --mri-blue-bg: #0A1E2C;
+  --gmi-cyan: #38BDF8;
+  --pubg-gold: #F2C94C;
+  --pubg-gold-line: #6B5518;
+  --pubg-gold-bg: #1E190B;
+  --sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+html, body {
+  margin: 0; padding: 0;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--sans); font-size: 15px; line-height: 1.55;
+  -webkit-font-smoothing: antialiased; word-break: keep-all;
+}
+body { overflow-x: clip; padding-bottom: 76px; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+img { display: block; max-width: 100%; }
+:focus-visible { outline: 2px solid var(--mri-blue); outline-offset: 2px; }
+.wrap {
+  max-width: 1200px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* ── Header (Mobile-first 400px -> PC 900px+) ── */
+.site-header {
+  position: sticky; top: 0; z-index: 40;
+  background: #080A0D; border-bottom: 2px solid var(--line);
+}
+.head-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 58px;
+}
+.brand {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-weight: 800; font-size: 15px; letter-spacing: -.01em; flex: none;
+}
+.brand img { height: 26px; width: auto; object-fit: contain; }
+.brand-sub {
+  display: none; font-size: 11px; font-weight: 700; letter-spacing: .1em;
+  color: var(--pubg-gold); border-left: 1px solid var(--line-strong); padding-left: 10px;
+}
+.head-nav {
+  display: none; align-items: center; gap: 2px;
+}
+.head-nav a {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px;
+  font-size: 14px; font-weight: 700; color: var(--ink-2);
+  border-bottom: 2px solid transparent;
+}
+.head-nav a:hover { color: var(--ink); }
+.head-nav a[aria-current="page"] { color: var(--mri-blue); border-bottom-color: var(--mri-blue); }
+.head-ctas { display: none; align-items: center; gap: 8px; flex: none; }
+.cta-pri {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 16px;
+  background: var(--mri-blue); color: #041018;
+  font-size: 13.5px; font-weight: 800; border: 1px solid var(--gmi-cyan);
+  white-space: nowrap;
+}
+.cta-pri:hover { background: var(--gmi-cyan); }
+.cta-sec {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 14px;
+  background: var(--surface-2); color: var(--ink);
+  font-size: 13.5px; font-weight: 800; border: 1px solid var(--line-strong);
+  white-space: nowrap;
+}
+.cta-sec:hover { border-color: var(--mri-blue); color: var(--gmi-cyan); }
+
+/* Mobile sub-menu strip (always visible at 400px, zero overflow) */
+.mob-nav {
+  border-top: 1px solid var(--line); background: #0C1016;
+}
+.mob-nav-in {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.mob-nav a {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 42px; padding: 0 4px;
+  font-size: 12.5px; font-weight: 700; color: var(--ink-2);
+  border-right: 1px solid var(--line); border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+.mob-nav a:last-child { border-right: 0; }
+.mob-nav a[aria-current="page"] { color: var(--mri-blue); border-bottom-color: var(--mri-blue); background: var(--surface); }
+
+/* ── Page Hero Header ── */
+.page-head {
+  padding: 28px 0 22px; border-bottom: 1px solid var(--line);
+  background: #0B0E14;
+}
+.kicker {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--mri-blue);
+}
+.kicker::before { content: ""; width: 12px; height: 2px; background: var(--mri-blue); }
+.page-head h1 {
+  margin: 8px 0 6px; font-size: clamp(28px, 6vw, 44px); font-weight: 800;
+  letter-spacing: -.03em; line-height: 1.12; color: var(--ink);
+}
+.page-head p { margin: 0; font-size: 14.5px; color: var(--ink-2); }
+
+/* ── Trainer Tabs ── */
+.tab-bar-wrap {
+  background: var(--bg); border-bottom: 2px solid var(--line);
+  position: sticky; top: 101px; z-index: 30;
+}
+.tab-list {
+  display: grid; grid-template-columns: 1fr 1fr;
+  max-width: 480px;
+}
+.tab-btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 52px; padding: 0 16px;
+  background: transparent; border: 0; border-right: 1px solid var(--line);
+  border-bottom: 3px solid transparent;
+  font-size: 15.5px; font-weight: 800; color: var(--ink-3);
+}
+.tab-btn:last-child { border-right: 0; }
+.tab-btn .t-role {
+  font-size: 11px; font-weight: 700; letter-spacing: .06em;
+  padding: 2px 6px; border: 1px solid var(--line-strong); color: var(--ink-3);
+}
+.tab-btn[aria-selected="true"] {
+  background: var(--surface); color: var(--ink);
+  border-bottom-color: var(--mri-blue);
+}
+.tab-btn[aria-selected="true"] .t-role {
+  border-color: var(--pubg-gold-line); background: var(--pubg-gold-bg); color: var(--pubg-gold);
+}
+.tab-panel[hidden] { display: none; }
+
+/* ── Trainer Identity Strip ── */
+.id-strip {
+  margin-top: 22px;
+  background: var(--surface); border: 1px solid var(--pubg-gold-line);
+  border-top: 2px solid var(--pubg-gold);
+  display: grid; grid-template-columns: 76px 1fr; gap: 14px; align-items: center;
+  padding: 16px;
+}
+.id-strip.hyuntae { border-color: var(--line-strong); border-top-color: var(--mri-blue); }
+.id-photo {
+  position: relative; width: 76px; height: 76px;
+  border: 1px solid var(--line-strong); background: #05070A; overflow: hidden;
+}
+.id-photo img.face { width: 100%; height: 100%; object-fit: cover; object-position: center 15%; }
+.id-meta-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.id-meta-top img.emb { width: 22px; height: 22px; object-fit: contain; }
+.id-meta-top h2 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.id-tag {
+  font-size: 11.5px; font-weight: 800; padding: 2px 8px;
+  border: 1px solid var(--pubg-gold-line); background: var(--pubg-gold-bg); color: var(--pubg-gold);
+}
+.id-tag.blue { border-color: #164463; background: var(--mri-blue-bg); color: var(--gmi-cyan); }
+.id-career { margin: 6px 0 0; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+
+/* ── Sections ── */
+.sec-block { margin-top: 28px; }
+.sec-head {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px;
+  padding-bottom: 10px; border-bottom: 2px solid var(--line); margin-bottom: 16px;
+}
+.sec-num {
+  font-family: var(--mono); font-size: 12px; font-weight: 700;
+  color: var(--mri-blue); letter-spacing: .08em; margin-right: 8px;
+}
+.sec-head h3 {
+  margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em;
+  display: inline-flex; align-items: center;
+}
+.sec-sub { font-size: 13px; color: var(--ink-3); font-weight: 600; }
+
+/* ── Gear Grid ── */
+.gear-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.gear-box {
+  background: var(--surface); border: 1px solid var(--line-strong);
+  padding: 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+  min-width: 0;
+}
+.gear-box.primary { border-top: 3px solid var(--mri-blue); }
+.gear-cat {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ink-3);
+}
+.gear-badge {
+  font-size: 11px; font-weight: 800; padding: 2px 7px;
+  border: 1px solid var(--line-strong); color: var(--ink-2); background: var(--surface-2);
+}
+.gear-badge.nolink { border-color: #4D3F18; color: var(--pubg-gold); background: var(--pubg-gold-bg); }
+.gear-badge.wait { border-color: #1A4460; color: var(--gmi-cyan); background: var(--mri-blue-bg); }
+.gear-name {
+  margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); line-height: 1.25;
+}
+.gear-rows {
+  display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line);
+}
+.gear-row {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  font-size: 13.5px;
+}
+.gear-row span { color: var(--ink-3); flex: none; }
+.gear-row strong { color: var(--ink); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.gear-dpi {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  background: var(--surface-2); border: 1px solid var(--line); padding: 10px 12px;
+}
+.gear-dpi span { font-size: 12px; font-weight: 800; color: var(--ink-3); letter-spacing: .08em; }
+.gear-dpi b { font-size: 28px; font-weight: 800; color: var(--pubg-gold); line-height: 1; font-variant-numeric: tabular-nums; }
+.gear-canon {
+  font-size: 12.5px; line-height: 1.5; color: var(--ink-2);
+  background: #0B0E14; border: 1px solid var(--line); padding: 10px 12px;
+}
+.gear-canon b { display: block; font-size: 11px; color: var(--ink-3); margin-bottom: 3px; letter-spacing: .04em; }
+.link-slot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 42px; padding: 8px 12px;
+  border: 1px dashed var(--line-strong); background: var(--surface-2);
+  font-size: 12.5px; font-weight: 700; color: var(--ink-2);
+}
+.link-slot em { font-style: normal; color: var(--gmi-cyan); font-weight: 800; white-space: nowrap; }
+.nolink-note {
+  font-size: 12px; color: var(--ink-3); padding-top: 8px; border-top: 1px solid var(--line);
+}
+
+/* ── Sensitivity: KPI + Scale Diagram + Exact Table ── */
+.sens-kpis {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--line-strong); background: var(--surface);
+  margin-bottom: 14px;
+}
+.sk-cell {
+  padding: 14px 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.sk-cell:nth-child(3n) { border-right: 0; }
+.sk-cell b {
+  display: block; font-size: 26px; font-weight: 800; line-height: 1.05;
+  color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.03em;
+}
+.sk-cell.hi b { color: var(--pubg-gold); }
+.sk-cell.blue b { color: var(--mri-blue); }
+.sk-cell span { display: block; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--ink-3); }
+
+.sens-split { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.panel-box {
+  background: var(--surface); border: 1px solid var(--line-strong); padding: 18px; min-width: 0;
+}
+.panel-box h4 {
+  margin: 0 0 12px; font-size: 14px; font-weight: 800; color: var(--ink);
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+}
+.panel-box h4 small { font-size: 11.5px; font-weight: 600; color: var(--ink-3); }
+.scale-list { display: grid; gap: 12px; }
+.sc-row { display: grid; gap: 5px; }
+.sc-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
+.sc-top span { font-weight: 700; color: var(--ink-2); }
+.sc-top strong { font-family: var(--mono); font-size: 14px; font-weight: 800; color: var(--ink); }
+.sc-track {
+  position: relative; height: 14px; background: #080A0D; border: 1px solid var(--line-strong);
+}
+.sc-mid {
+  position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line-strong);
+}
+.sc-fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--mri-blue); }
+.sc-fill.gold { background: var(--pubg-gold); }
+.sc-axis {
+  display: flex; justify-content: space-between; font-family: var(--mono);
+  font-size: 10.5px; color: var(--ink-3);
+}
+
+.spec-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.spec-table th, .spec-table td {
+  padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left;
+}
+.spec-table th {
+  font-size: 11.5px; font-weight: 800; color: var(--ink-3);
+  border-bottom: 2px solid var(--line-strong); background: var(--surface-2);
+}
+.spec-table td.val {
+  font-family: var(--mono); font-size: 15px; font-weight: 800; color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.spec-table td.val.gold { color: var(--pubg-gold); }
+.spec-table tr:last-child td { border-bottom: 0; }
+
+/* ── Sound Signal Chain ── */
+.chain-grid {
+  display: grid; grid-template-columns: 1fr; gap: 0;
+  border: 1px solid var(--line-strong); background: #0B0E14; margin-bottom: 14px;
+}
+.chain-node {
+  padding: 14px 16px; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.chain-node:last-child { border-bottom: 0; }
+.chain-step {
+  font-family: var(--mono); font-size: 11px; font-weight: 800;
+  color: var(--mri-blue); border: 1px solid #164463; background: var(--mri-blue-bg);
+  padding: 2px 7px; flex: none;
+}
+.chain-node.center { background: var(--surface-2); border-top: 2px solid var(--pubg-gold); }
+.chain-info { flex: 1; min-width: 0; }
+.chain-info b { display: block; font-size: 16px; font-weight: 800; color: var(--ink); }
+.chain-info span { display: block; font-size: 12.5px; color: var(--ink-2); }
+.chain-arrow {
+  font-family: var(--mono); font-size: 14px; font-weight: 800; color: var(--mri-blue);
+  display: inline-block; transform: rotate(90deg);
+}
+.sound-cta-bar {
+  margin-top: 14px; padding: 14px 16px;
+  background: var(--mri-blue-bg); border: 1px solid #164463; border-top: 2px solid var(--mri-blue);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+}
+.sound-cta-bar div b { display: block; font-size: 15px; font-weight: 800; color: var(--ink); }
+.sound-cta-bar div span { display: block; font-size: 13px; color: var(--ink-2); }
+
+/* ── PC Specs & Pending Slots ── */
+.pc-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.pc-card {
+  background: var(--surface); border: 1px solid var(--line-strong); padding: 18px;
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+}
+.pc-card span { font-size: 12px; font-weight: 800; color: var(--ink-3); letter-spacing: .08em; }
+.pc-card strong { font-size: 22px; font-weight: 800; color: var(--ink); letter-spacing: -.02em; }
+.pc-card small { display: block; margin-top: 4px; font-size: 12px; color: var(--ink-3); text-align: right; }
+
+.pending-pair { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.pending-box {
+  background: #0B0E14; border: 1px dashed var(--line-strong); padding: 20px 18px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.pending-box h4 { margin: 0; font-size: 16px; font-weight: 800; color: var(--ink); }
+.pending-box p { margin: 4px 0 0; font-size: 13px; color: var(--ink-3); }
+.pending-tag {
+  font-size: 12px; font-weight: 800; padding: 4px 10px;
+  border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink-2);
+  white-space: nowrap; flex: none;
+}
+
+/* ── Footer (Verbatim Business Info) ── */
+footer {
+  margin-top: 48px; background: #0B0E14; border-top: 2px solid var(--line);
+  padding: 28px 0 36px; font-size: 13px; color: var(--ink-2);
+}
+.foot-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 14px; }
+.foot-links a { font-weight: 700; color: var(--ink); min-height: 36px; display: inline-flex; align-items: center; }
+.foot-links a:hover { color: var(--mri-blue); }
+.legal-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.legal-links a {
+  display: inline-flex; align-items: center; min-height: 38px; padding: 0 12px;
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); font-weight: 700; font-size: 12.5px;
+}
+.bizinfo { line-height: 1.8; color: var(--ink-2); font-size: 12.5px; }
+.krafton-notice { margin: 10px 0 0; font-size: 11.5px; color: var(--ink-3); }
+
+/* ── Mobile 400px Fixed Bottom CTA Bar ── */
+.mob-fixed-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+  background: #080A0D; border-top: 2px solid var(--line-strong);
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+}
+.mob-fixed-in {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+}
+.mob-fixed-in a {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 46px; font-size: 13.5px; font-weight: 800; padding: 0 8px; text-align: center;
+}
+
+@media (min-width: 900px) {
+  body { padding-bottom: 0; }
+  .brand-sub { display: inline-block; }
+  .head-nav { display: flex; }
+  .head-ctas { display: flex; }
+  .mob-nav { display: none; }
+  .mob-fixed-bar { display: none; }
+  .tab-bar-wrap { top: 60px; }
+  .id-strip { grid-template-columns: 92px 1fr; padding: 20px 22px; }
+  .id-photo { width: 92px; height: 92px; }
+  .gear-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sens-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .sk-cell { border-bottom: 0; }
+  .sk-cell:nth-child(3n) { border-right: 1px solid var(--line); }
+  .sk-cell:last-child { border-right: 0; }
+  .sens-split { grid-template-columns: 1.1fr .9fr; }
+  .chain-grid { grid-template-columns: 1fr 1.15fr 1fr; }
+  .chain-node { border-bottom: 0; border-right: 1px solid var(--line); }
+  .chain-node:last-child { border-right: 0; }
+  .chain-arrow { transform: none; }
+  .pc-grid { grid-template-columns: 1fr 1fr; }
+  .pending-pair { grid-template-columns: 1fr 1fr; }
+}
+</style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap head-bar">
+    <a class="brand" href="index.html" aria-label="MRI ACADEMY 홈">
+      <img src="img/brand/mri-mark.webp" alt="MRI ACADEMY" width="76" height="26">
+      <span>MRI ACADEMY</span>
+      <span class="brand-sub">SURVIVOR COACHING</span>
+    </a>
+    <nav class="head-nav" aria-label="주요 메뉴">
+      <a href="index.html#fit">수업</a>
+      <a href="index.html#plans">가격</a>
+      <a href="settings.html" aria-current="page">설정집</a>
+      <a href="sound-guide.html">자료실</a>
+      <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener noreferrer">디스코드</a>
+    </nav>
+    <div class="head-ctas">
+      <a class="cta-pri" href="apply.html?utm_source=site&amp;utm_medium=top">레벨 테스트 신청</a>
+      <a class="cta-sec" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener noreferrer">디스코드 들어가기</a>
+    </div>
+  </div>
+  <nav class="mob-nav" aria-label="모바일 메뉴">
+    <div class="mob-nav-in">
+      <a href="index.html#fit">수업</a>
+      <a href="index.html#plans">가격</a>
+      <a href="settings.html" aria-current="page">설정집</a>
+      <a href="sound-guide.html">자료실</a>
+      <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener noreferrer">디스코드</a>
+    </div>
+  </nav>
+</header>
+
+<section class="page-head">
+  <div class="wrap">
+    <span class="kicker">TRAINER SETTINGS · 실사용 정본</span>
+    <h1>트레이너 설정집</h1>
+    <p>서바이버 트레이너가 실제로 쓰는 장비 · 감도 · 사운드 · PC 사양만 그대로 공개합니다</p>
+  </div>
+</section>
+
+<div class="tab-bar-wrap">
+  <div class="wrap">
+    <div class="tab-list" role="tablist" aria-label="트레이너 선택">
+      <button type="button" class="tab-btn" role="tab" id="tab-muri" aria-controls="panel-muri" aria-selected="true" data-trainer="muri">
+        이무리 <span class="t-role">원장</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" id="tab-hyuntae" aria-controls="panel-hyuntae" aria-selected="false" tabindex="-1" data-trainer="hyuntae">
+        현태 <span class="t-role">트레이너</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<main class="wrap">
+  <!-- ===================== 이무리 탭 ===================== -->
+  <div class="tab-panel" id="panel-muri" role="tabpanel" aria-labelledby="tab-muri">
+
+    <div class="id-strip">
+      <div class="id-photo">
+        <img class="face" src="img/trainers/portrait-muri.webp" alt="원장 이무리 공식 프로필" width="92" height="92">
+      </div>
+      <div>
+        <div class="id-meta-top">
+          <img class="emb" src="img/brand/survivor-emblem.webp" alt="PUBG 공식 서바이버" width="22" height="22">
+          <h2>원장 이무리</h2>
+          <span class="id-tag">정본 기준 · 2026-10~11</span>
+        </div>
+        <p class="id-career">2023.09 직강 시작 · S29 카카오 1위 · S36 5,000점 · S38 스팀 서바이버 2계정</p>
+      </div>
+    </div>
+
+    <!-- 01 장비 -->
+    <section class="sec-block" aria-labelledby="muriGearH">
+      <div class="sec-head">
+        <h3 id="muriGearH"><span class="sec-num">01</span>장비</h3>
+        <span class="sec-sub">마우스 · 마우스패드 · 팔토시</span>
+      </div>
+
+      <div class="gear-grid">
+        <!-- 마우스 (구매 링크 절대 금지) -->
+        <article class="gear-box primary">
+          <div>
+            <div class="gear-cat">
+              <span>MOUSE · 마우스</span>
+              <span class="gear-badge nolink">링크 미제공</span>
+            </div>
+            <h4 class="gear-name" style="margin-top:8px">닌젓소 소라 V2 핑크</h4>
+            <div class="gear-rows" style="margin-top:12px">
+              <div class="gear-row"><span>메인</span><strong>닌젓소 소라 V2 핑크 (메인)</strong></div>
+              <div class="gear-row"><span>서브</span><strong>ATK A9 Ultra 핑크 (서브)</strong></div>
+            </div>
+          </div>
+          <div>
+            <div class="gear-dpi"><span>MOUSE DPI</span><b>400</b></div>
+            <div class="nolink-note">마우스는 실사용 장비 안내만 제공하며 구매 링크를 연결하지 않습니다</div>
+          </div>
+        </article>
+
+        <!-- 마우스패드 -->
+        <article class="gear-box">
+          <div>
+            <div class="gear-cat">
+              <span>MOUSEPAD · 마우스패드</span>
+              <span class="gear-badge wait">쿠팡 정본</span>
+            </div>
+            <h4 class="gear-name" style="margin-top:8px">아티산 하야테 오츠 V2 XL</h4>
+            <div class="gear-canon" style="margin-top:12px">
+              <b>유튜브 정본 제품명 (쿠팡 · 89,900원)</b>
+              Artisan 아티산 하야테 오츠 V2 마우스패드 OTSU 게이밍패드 1개 아티산FX 오츠V2 XL (Soft) 블랙
+            </div>
+          </div>
+          <div class="link-slot" role="status">
+            <span>정본 쿠팡 링크 연결 대기</span>
+            <em>실구매 URL 확인 후 연결</em>
+          </div>
+        </article>
+
+        <!-- 팔토시 -->
+        <article class="gear-box">
+          <div>
+            <div class="gear-cat">
+              <span>ARM SLEEVE · 팔토시</span>
+              <span class="gear-badge wait">쿠팡 정본</span>
+            </div>
+            <h4 class="gear-name" style="margin-top:8px">펄사 eS 팔토시</h4>
+            <div class="gear-canon" style="margin-top:12px">
+              <b>유튜브 정본 제품명 (쿠팡 · 14,400원)</b>
+              문구/GIFT Pulsar eS e스포츠 게이밍 팔토시 Arm Short (옵션 45개)
+            </div>
+          </div>
+          <div class="link-slot" role="status">
+            <span>정본 쿠팡 링크 연결 대기</span>
+            <em>실구매 URL 확인 후 연결</em>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 02 인게임 감도 -->
+    <section class="sec-block" aria-labelledby="muriSensH">
+      <div class="sec-head">
+        <h3 id="muriSensH"><span class="sec-num">02</span>인게임 감도</h3>
+        <span class="sec-sub">DPI 400 기준 · 비율 도식 + 정확한 숫자 표</span>
+      </div>
+
+      <div class="sens-kpis" aria-label="이무리 핵심 감도 수치">
+        <div class="sk-cell hi"><b>400</b><span>DPI</span></div>
+        <div class="sk-cell blue"><b>50</b><span>일반</span></div>
+        <div class="sk-cell hi"><b>1.15</b><span>수직 배율</span></div>
+        <div class="sk-cell"><b>42</b><span>조준</span></div>
+        <div class="sk-cell"><b>36</b><span>스코프</span></div>
+        <div class="sk-cell"><b>41</b><span>통합</span></div>
+      </div>
+
+      <div class="sens-split">
+        <div class="panel-box">
+          <h4>감도 스케일 도식 <small>인게임 범위 실비율 표기</small></h4>
+          <div class="scale-list">
+            <div class="sc-row">
+              <div class="sc-top"><span>일반 감도</span><strong>50 / 100</strong></div>
+              <div class="sc-track" role="img" aria-label="일반 감도 50 (0에서 100 기준)">
+                <div class="sc-mid" style="left:50%"></div>
+                <div class="sc-fill" style="width:50%"></div>
+              </div>
+              <div class="sc-axis"><span>0</span><span>50</span><span>100</span></div>
+            </div>
+            <div class="sc-row">
+              <div class="sc-top"><span>수직 감도 배율</span><strong>1.15 (기준 1.00)</strong></div>
+              <div class="sc-track" role="img" aria-label="수직 감도 배율 1.15 (0.50에서 2.00 기준)">
+                <div class="sc-mid" style="left:33.33%"></div>
+                <div class="sc-fill gold" style="width:43.33%"></div>
+              </div>
+              <div class="sc-axis"><span>0.50</span><span>1.00</span><span>2.00</span></div>
+            </div>
+            <div class="sc-row">
+              <div class="sc-top"><span>조준 감도</span><strong>42 / 100</strong></div>
+              <div class="sc-track" role="img" aria-label="조준 감도 42 (0에서 100 기준)">
+                <div class="sc-mid" style="left:50%"></div>
+                <div class="sc-fill" style="width:42%"></div>
+              </div>
+              <div class="sc-axis"><span>0</span><span>50</span><span>100</span></div>
+            </div>
+            <div class="sc-row">
+              <div class="sc-top"><span>스코프 감도</span><strong>36 / 100</strong></div>
+              <div class="sc-track" role="img" aria-label="스코프 감도 36 (0에서 100 기준)">
+                <div class="sc-mid" style="left:50%"></div>
+                <div class="sc-fill" style="width:36%"></div>
+              </div>
+              <div class="sc-axis"><span>0</span><span>50</span><span>100</span></div>
+            </div>
+            <div class="sc-row">
+              <div class="sc-top"><span>통합 감도</span><strong>41 / 100</strong></div>
+              <div class="sc-track" role="img" aria-label="통합 감도 41 (0에서 100 기준)">
+                <div class="sc-mid" style="left:50%"></div>
+                <div class="sc-fill" style="width:41%"></div>
+              </div>
+              <div class="sc-axis"><span>0</span><span>50</span><span>100</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-box">
+          <h4>인게임 감도 수치 표 <small>그대로 입력용</small></h4>
+          <table class="spec-table">
+            <thead>
+              <tr><th>항목</th><th>설정값</th><th>비고</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>마우스 DPI</td><td class="val gold">400</td><td>저감도 기준</td></tr>
+              <tr><td>일반 감도</td><td class="val">50</td><td>0 ~ 100</td></tr>
+              <tr><td>수직 감도 배율</td><td class="val gold">1.15</td><td>0.50 ~ 2.00</td></tr>
+              <tr><td>조준 감도</td><td class="val">42</td><td>0 ~ 100</td></tr>
+              <tr><td>스코프 감도</td><td class="val">36</td><td>0 ~ 100</td></tr>
+              <tr><td>통합 감도</td><td class="val">41</td><td>0 ~ 100</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 사운드 -->
+    <section class="sec-block" aria-labelledby="muriSoundH">
+      <div class="sec-head">
+        <h3 id="muriSoundH"><span class="sec-num">03</span>사운드</h3>
+        <span class="sec-sub">신호 체인 도식 · G5 상세 EQ 가이드 연결</span>
+      </div>
+
+      <div class="chain-grid" role="img" aria-label="사운드 연결 구조: 이어폰에서 Sound BlasterX G5 게인 L을 거쳐 오인페로 연결">
+        <div class="chain-node">
+          <span class="chain-step">01</span>
+          <div class="chain-info">
+            <b>이어폰</b>
+            <span>인이어 모니터 · 3.5mm 연결</span>
+          </div>
+          <span class="chain-arrow" aria-hidden="true">→</span>
+        </div>
+        <div class="chain-node center">
+          <span class="chain-step">02</span>
+          <div class="chain-info">
+            <b>Sound BlasterX G5 (게인 L)</b>
+            <span>하드웨어 게인 L 고정 · 효과 OFF · EQ만 ON</span>
+          </div>
+          <span class="chain-arrow" aria-hidden="true">→</span>
+        </div>
+        <div class="chain-node">
+          <span class="chain-step">03</span>
+          <div class="chain-info">
+            <b>오인페</b>
+            <span>오디오 인터페이스 출력 체인</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-box">
+        <h4>사운드 체인 요약 표</h4>
+        <table class="spec-table">
+          <thead>
+            <tr><th>구분</th><th>구성 · 설정값</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>신호 체인</td><td class="val">이어폰 → Sound BlasterX G5 (게인 L) → 오인페</td></tr>
+            <tr><td>하드웨어 게인</td><td class="val gold">L (Low 고정 · 화이트노이즈 방지)</td></tr>
+            <tr><td>음향 효과</td><td class="val">Surround · Scout Mode 전부 OFF · EQ만 ON</td></tr>
+          </tbody>
+        </table>
+        <div class="sound-cta-bar">
+          <div>
+            <b>Sound BlasterX G5 발소리 EQ · 6단계 전체 세팅</b>
+            <span>31Hz~16kHz 10밴드 수치표와 0dB 기준선 커브, 원본 캡처까지 한 번에 확인합니다</span>
+          </div>
+          <a class="cta-pri" href="sound-guide.html">G5 사운드 가이드 보기 →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 PC 사양 -->
+    <section class="sec-block" aria-labelledby="muriPcH">
+      <div class="sec-head">
+        <h3 id="muriPcH"><span class="sec-num">04</span>PC 사양</h3>
+        <span class="sec-sub">확인된 핵심 부품 정본</span>
+      </div>
+      <div class="pc-grid">
+        <div class="pc-card">
+          <span>CPU</span>
+          <div><strong>9800X3D</strong></div>
+        </div>
+        <div class="pc-card">
+          <span>GPU</span>
+          <div>
+            <strong>RTX 4070 계열</strong>
+            <small>세부 모델명 원장 최종 확인 전 고정 표기</small>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 그래픽 설정 · 06 키 설정 -->
+    <section class="sec-block" aria-labelledby="muriPendingH">
+      <div class="sec-head">
+        <h3 id="muriPendingH"><span class="sec-num">05 · 06</span>그래픽 설정 · 키 설정</h3>
+        <span class="sec-sub">정본 캡처 확인 후 반영</span>
+      </div>
+      <div class="pending-pair">
+        <div class="pending-box">
+          <div>
+            <h4>그래픽 설정</h4>
+            <p>실사용 인게임 그래픽 옵션 정본 취합 후 공개합니다</p>
+          </div>
+          <span class="pending-tag">준비 중</span>
+        </div>
+        <div class="pending-box">
+          <div>
+            <h4>키 설정</h4>
+            <p>실사용 인게임 키바인딩 정본 취합 후 공개합니다</p>
+          </div>
+          <span class="pending-tag">준비 중</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== 현태 탭 (전체 준비 중) ===================== -->
+  <div class="tab-panel" id="panel-hyuntae" role="tabpanel" aria-labelledby="tab-hyuntae" hidden>
+
+    <div class="id-strip hyuntae">
+      <div class="id-photo">
+        <img class="face" src="img/trainers/portrait-hyuntae.webp" alt="현태 트레이너 공식 프로필" width="92" height="92">
+      </div>
+      <div>
+        <div class="id-meta-top">
+          <img class="emb" src="img/brand/survivor-emblem.webp" alt="PUBG 공식 서바이버" width="22" height="22">
+          <h2>현태 트레이너</h2>
+          <span class="id-tag blue">정본 취합 대기</span>
+        </div>
+        <p class="id-career">S41 스팀 서바이버 4,527 RP · 레슨 2,496판</p>
+      </div>
+    </div>
+
+    <section class="sec-block" aria-label="현태 트레이너 설정 준비 중">
+      <div class="sec-head">
+        <h3><span class="sec-num">01 ~ 06</span>현태 트레이너 설정 정본</h3>
+        <span class="sec-sub">추후 현태 트레이너 정본 취합 후 반영 예정</span>
+      </div>
+      <div class="pending-pair">
+        <div class="pending-box">
+          <div><h4>01 장비</h4><p>마우스 · 마우스패드 · 팔토시 정본 취합 후 반영</p></div>
+          <span class="pending-tag">준비 중</span>
+        </div>
+        <div class="pending-box">
+          <div><h4>02 인게임 감도</h4><p>DPI · 일반 · 수직 · 조준 · 스코프 · 통합 정본 취합 후 반영</p></div>
+          <span class="pending-tag">준비 중</span>
+        </div>
+        <div class="pending-box">
+          <div><h4>03 사운드</h4><p>이어폰 · 사운드카드 · EQ 정본 취합 후 반영</p></div>
+          <span class="pending-tag">준비 중</span>
+        </div>
+        <div class="pending-box">
+          <div><h4>04 PC 사양</h4><p>CPU · GPU 사양 정본 취합 후 반영</p></div>
+          <span class="pending-tag">준비 중</span>
+        </div>
+        <div class="pending-box">
+          <div><h4>05 그래픽 설정</h4><p>인게임 그래픽 옵션 정본 취합 후 반영</p></div>
+          <span class="pending-tag">준비 중</span>
+        </div>
+        <div class="pending-box">
+          <div><h4>06 키 설정</h4><p>인게임 키바인딩 정본 취합 후 반영</p></div>
+          <span class="pending-tag">준비 중</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-links">
+      <a href="index.html">홈</a>
+      <a href="index.html#fit">수업</a>
+      <a href="index.html#plans">가격</a>
+      <a href="settings.html">설정집</a>
+      <a href="sound-guide.html">자료실 · 사운드 가이드</a>
+      <a href="https://app.mriacademy.gg/" rel="noopener">수강생 앱</a>
+      <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener noreferrer">Discord</a>
+      <a href="https://www.youtube.com/@mriacademy-w6v" target="_blank" rel="noopener noreferrer">YouTube</a>
+    </div>
+    <div class="legal-links">
+      <a href="terms.html">이용약관</a>
+      <a href="privacy.html"><b>개인정보처리방침</b></a>
+      <a href="terms.html">환불 규정 (이용약관 제7조)</a>
+    </div>
+    <div class="bizinfo">
+      상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+      통신판매업신고번호: 2026-화도수동-0325<br>
+      사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+      고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
+    </div>
+    <p style="margin:10px 0 0;color:var(--ink-3)">© 2026 MRI ACADEMY</p>
+    <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+  </div>
+</footer>
+
+<aside class="mob-fixed-bar" aria-label="빠른 신청 및 디스코드">
+  <div class="mob-fixed-in">
+    <a class="cta-pri" href="apply.html?utm_source=site&amp;utm_medium=mob_bar">레벨 테스트 신청</a>
+    <a class="cta-sec" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener noreferrer">디스코드 들어가기</a>
+  </div>
+</aside>
+
+<script>
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"][data-trainer]'));
+  function selectTab(name, updateHash) {
+    var target = (name === "hyuntae") ? "hyuntae" : "muri";
+    tabs.forEach(function (t) {
+      var on = t.getAttribute("data-trainer") === target;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.tabIndex = on ? 0 : -1;
+      var panel = document.getElementById(t.getAttribute("aria-controls"));
+      if (panel) panel.hidden = !on;
+    });
+    if (updateHash && location.hash !== "#" + target) {
+      try { history.replaceState(null, "", "#" + target); } catch (e) {}
+    }
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener("click", function () {
+      selectTab(t.getAttribute("data-trainer"), true);
+    });
+    t.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      var next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+      selectTab(next.getAttribute("data-trainer"), true);
+      next.focus();
+    });
+  });
+  function syncFromHash() {
+    var h = (location.hash || "").replace(/^#/, "").toLowerCase();
+    if (h === "muri" || h === "hyuntae") selectTab(h, false);
+  }
+  window.addEventListener("hashchange", syncFromHash);
+  syncFromHash();
+})();
+</script>
+</body>
+</html>

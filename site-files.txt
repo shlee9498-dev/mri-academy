@@ -25,6 +25,7 @@ lesson-feedback.html
 lesson-feedback-graph-demo.html
 graphics-guide.html
 sound-guide.html
+settings.html
 trainer-apply.html
 trainer-recruit.html
 pubg-app.html
@@ -85,6 +86,16 @@ img/trainers/mr-lead.jpg
 img/hero/target-before.jpg
 img/hero/target-after.jpg
 img/hero/intro-poster.jpg
+img/hero/muri-live-7s.mp4
+img/hero/muri-live-poster.webp
+img/brand/mri-mark.webp
+img/brand/gmi-mark.webp
+img/brand/survivor-emblem.webp
+img/records/s29-kakao-rank1.webp
+img/records/s36-kakao-survivor.webp
+img/trainers/portrait-muri.webp
+img/trainers/portrait-hyuntae.webp
+img/trainers/portrait-jungu.webp
 img/pubg-app/icon-192.png
 img/pubg-app/icon-512.png
 img/pubg-app/icon-192-maskable.png
