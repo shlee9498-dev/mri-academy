@@ -355,6 +355,8 @@ test("Phase 8 감사: DOM 요소 · 이모지/네온 0 · XSS(innerHTML 0) · �
   assert.equal(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/.test(p8Js), false, "Phase 8 JS XSS sink 0건");
   assert.equal(/fetch\s*\(|\/api\//.test(p8Js), false, "Phase 8 JS 서버 DB 쓰기/API 호출 0건 (100% 클라이언트)");
   assert.equal(/console\.(log|debug)\(/.test(p8Js), false, "Phase 8 JS console.log 0건");
+  assert.equal(/\bstreak\.total(?:Solved|Correct)\b/.test(p8Js), false, "Phase 8 JS 미정의 streak 전역 참조 금지 (streakState 사용)");
+  assert.ok(p8Js.includes("streakState.totalSolved") && p8Js.includes("streakState.totalCorrect"), "collectWeeklyCardData streakState 참조 확인");
 
   // 정본 ↔ 인라인 스크립트 동기화 일치
   for (const t of sync.TARGETS) {

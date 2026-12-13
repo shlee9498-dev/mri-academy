@@ -16790,10 +16790,14 @@ else root.MRI_PUBG_GROWTH = GROWTH;
   // ── Item #61 Phase 8-2B: 주간 성장 PNG 공유 카드 (<canvas> 라이브 미리보기 + 다운로드) ──
   function collectWeeklyCardData() {
     const stDiag = loadJson(STORAGE_KEYS.statsDiagLast, null);
-    const tierLevel = diagResult && diagResult.conceptTier ? diagResult.conceptTier.level : 0;
-    const tierLabel = diagResult && diagResult.conceptTier ? diagResult.conceptTier.label : "개념 측정 전";
+    const diagTier = diagResult && (diagResult.tier || diagResult.conceptTier);
+    const tierLevel = diagTier ? diagTier.level : 0;
+    const tierLabel = diagTier ? diagTier.label : "개념 측정 전";
     const conceptScore = diagResult ? diagResult.conceptScore : 0;
-    const bGrade = VIS.briefingGrade({ solved: streak.totalSolved, correct: streak.totalCorrect });
+    const bGrade = VIS.briefingGrade({
+      solved: (streakState && streakState.totalSolved) || 0,
+      correct: (streakState && streakState.totalCorrect) || 0,
+    });
     const nickEl = document.getElementById("sc-nickname-input");
     const nickname = (nickEl && nickEl.value.trim()) || "MRI 스쿼드 플레이어";
     return {
