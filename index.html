@@ -142,11 +142,16 @@ section{padding-block:52px;scroll-margin-top:76px}
 .yb p{margin:0;background:#fff;border:1px solid var(--line);border-radius:18px 18px 18px 6px;padding:12px 16px;font-weight:600;color:var(--ink);font-size:14.5px;box-shadow:0 2px 10px rgba(25,31,40,.04)}
 .yb b{display:block;font-size:12px;color:var(--pri);font-weight:800;margin-bottom:2px}
 /* nav */
-.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-nav{display:flex;align-items:center;justify-content:space-between;min-height:64px}
-.logo{display:flex;align-items:center;gap:9px;font:800 18px var(--disp);letter-spacing:-.02em;color:var(--ink)}
-.logo i{width:30px;height:30px;border-radius:9px;background:var(--pri);display:grid;place-items:center;color:#fff;font:800 15px var(--disp);font-style:normal}
-.logo-emb{width:24px;height:24px;object-fit:contain;flex:none}
+.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+nav{display:flex;align-items:center;justify-content:space-between;min-height:66px;gap:12px}
+.logo{display:inline-flex;align-items:center;gap:10px;color:var(--ink);min-width:0}
+.logo-crest{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 2px 8px rgba(15,23,42,.22)}
+.logo-text{display:flex;flex-direction:column;line-height:1.1;min-width:0}
+.logo-word{font:800 17px/1.1 var(--disp);letter-spacing:-.025em;color:var(--ink);white-space:nowrap}
+.logo-sub{font:700 10px/1.2 var(--sans);letter-spacing:.09em;color:var(--mute);text-transform:uppercase;margin-top:2px;white-space:nowrap}
+.logo-sep{width:1px;height:20px;background:var(--line-2);flex:none}
+.logo-emb{width:24px;height:24px;object-fit:contain;flex:none;filter:drop-shadow(0 1px 2px rgba(15,23,42,.18))}
+.eyebrow-emb{width:17px;height:17px;object-fit:contain;flex:none}
 .nl{display:flex;align-items:center;gap:4px}
 .nl a{display:none;padding:9px 13px;border-radius:10px;font-weight:600;font-size:14.5px;color:var(--sub);transition:background .15s ease,color .15s ease}
 .nl a:hover{background:#F2F4F6;color:var(--ink)}
@@ -184,17 +189,61 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:64p
 .hero-santa-copy b{display:block;font-size:15px;font-weight:800;color:var(--ink);line-height:1.35;margin-top:2px}
 .hero-santa-copy p{margin:2px 0 0;font-size:13px;color:var(--sub);line-height:1.45}
 .hero-cap{font-size:12.5px;color:var(--mute);margin:10px 0 0}
-/* 원장 전적 띠 — 클린 오프화이트 트러스트 카드 */
-.proof{background:#FFFFFF;color:var(--ink);border-radius:var(--r);padding:24px;display:grid;gap:16px;border:1px solid var(--line);box-shadow:0 2px 12px rgba(25,31,40,.03)}
-.proof h2{font-family:var(--sans);font-weight:800;font-size:20px;color:var(--ink);letter-spacing:-.02em}
-.proof h2 small{display:block;font-weight:500;font-size:13.5px;color:var(--mute);margin-top:3px;letter-spacing:0}
-.badges{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* 원장 공식 전적 카드 — PUBG 경쟁전 전술 프로필 + 실증 스크린샷 */
+.proof{background:#FFFFFF;color:var(--ink);border-radius:var(--r);overflow:hidden;display:grid;gap:0;border:1px solid var(--line);box-shadow:0 8px 28px rgba(17,22,31,.06)}
+.proof-head{position:relative;background:radial-gradient(circle at 85% 20%,rgba(201,154,59,.18),transparent 46%),radial-gradient(circle at 12% 80%,rgba(59,130,246,.14),transparent 42%),linear-gradient(135deg,#0E121B 0%,#171D2B 100%);color:#FFFFFF;padding:22px 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid rgba(201,154,59,.28)}
+.proof-id{display:flex;align-items:center;gap:16px;min-width:0}
+.proof-avatar{width:76px;height:76px;border-radius:18px;object-fit:cover;object-position:50% 10%;background:#0A0D14;border:2px solid rgba(201,154,59,.65);box-shadow:0 8px 20px rgba(0,0,0,.38);flex:none}
+.proof-brand-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:5px}
+.proof-brand-logo{height:20px;width:auto;object-fit:contain;border-radius:4px;background:#090C12;padding:2px 6px;border:1px solid rgba(255,255,255,.12)}
+.proof-kicker{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#F6D98E;background:rgba(201,154,59,.16);border:1px solid rgba(201,154,59,.42);border-radius:999px;padding:3px 9px}
+.proof h2{font-family:var(--sans);font-weight:800;font-size:22px;color:#FFFFFF;letter-spacing:-.025em}
+.proof h2 small{display:block;font-weight:500;font-size:13.5px;color:#A5B0C2;margin-top:3px;letter-spacing:0}
+.proof-seal{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:10px 14px}
+.proof-seal img{width:54px;height:54px;object-fit:contain;flex:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.45))}
+.proof-seal-txt{display:flex;flex-direction:column;gap:2px}
+.proof-seal-txt strong{font-size:13.5px;font-weight:800;color:#F8E1A6;letter-spacing:.02em}
+.proof-seal-txt span{font-size:12px;color:#C2CAD8;font-weight:600}
+.proof-body{padding:20px 24px 24px;display:grid;gap:16px}
+.proof-telemetry{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pt-pill{background:#F8F9FB;border:1px solid var(--line);border-radius:14px;padding:11px 13px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.pt-pill span{font-size:11.5px;font-weight:700;color:var(--mute);letter-spacing:.01em}
+.pt-pill b{font-size:16.5px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.pt-pill em{font-style:normal;font-size:11.5px;font-weight:600;color:var(--sub)}
+.pt-pill.hl{background:#121722;border-color:#262E40;color:#FFFFFF}
+.pt-pill.hl span{color:#D4AF5A}
+.pt-pill.hl b{color:#FFFFFF}
+.pt-pill.hl em{color:#A5B0C2}
+.badges{display:grid;grid-template-columns:1fr;gap:10px}
 .bd{display:flex;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:12px 14px;min-width:0}
-.gem{width:34px;height:34px;flex:none}
-.emb{width:48px;height:48px;flex:none}
+.bd-ico{width:50px;height:50px;flex:none;border-radius:13px;background:#14171F;border:1px solid rgba(201,154,59,.35);display:grid;place-items:center;padding:5px;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.bd-ico img{width:100%;height:100%;object-fit:contain}
+.bd-ico.hex{padding:2px;border-color:rgba(96,165,250,.38);background:#090D16}
+.proof-gallery-wrap{display:grid;gap:9px;border-top:1px solid var(--line);padding-top:14px}
+.proof-gallery-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+.proof-gallery-head b{font-size:13.5px;font-weight:800;color:var(--ink)}
+.proof-gallery-head span{font-size:12px;color:var(--mute);font-weight:600}
+.proof-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.proof-thumb{appearance:none;border:1px solid var(--line);background:#0E1117;border-radius:14px;padding:0;overflow:hidden;cursor:pointer;text-align:left;display:flex;flex-direction:column;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.proof-thumb:hover{transform:translateY(-2px);border-color:#C99A3B;box-shadow:0 8px 20px rgba(17,22,31,.12)}
+.proof-thumb:focus-visible{outline:2.5px solid var(--pri);outline-offset:2px}
+.proof-thumb-img{position:relative;aspect-ratio:16/9;background:#0D1016;overflow:hidden;width:100%}
+.proof-thumb-img img{width:100%;height:100%;object-fit:contain;object-position:center;display:block}
+.proof-thumb-zoom{position:absolute;right:7px;bottom:7px;background:rgba(14,18,27,.82);color:#F6E5B8;border:1px solid rgba(201,154,59,.45);border-radius:999px;font-size:10.5px;font-weight:700;padding:2px 8px}
+.proof-thumb-cap{background:#FFFFFF;padding:8px 10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:1px}
+.proof-thumb-cap strong{font-size:12.5px;font-weight:800;color:var(--ink);line-height:1.3}
+.proof-thumb-cap span{font-size:11.5px;color:var(--mute);font-weight:600;line-height:1.3}
+.proof-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:14px}
+.proof-lb{border:0;padding:0;background:transparent;max-width:min(960px,calc(100vw - 24px));width:100%;overflow:visible}
+.proof-lb::backdrop{background:rgba(10,14,22,.82);backdrop-filter:blur(6px)}
+.proof-lb-box{background:#121722;border:1px solid rgba(255,255,255,.16);border-radius:20px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.55);color:#FFFFFF}
+.proof-lb-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid rgba(255,255,255,.1)}
+.proof-lb-top strong{font-size:14.5px;font-weight:800;color:#FFFFFF}
+.proof-lb-close{width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#FFFFFF;font-size:19px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.proof-lb-close:hover{background:rgba(255,255,255,.18)}
+.proof-lb-img{width:100%;max-height:76vh;object-fit:contain;background:#080A0F;display:block}
+.proof-lb-sub{margin:0;padding:12px 18px;font-size:13px;color:#C2CAD8;border-top:1px solid rgba(255,255,255,.08)}
 .emb-img{width:48px;height:48px;flex:none;object-fit:contain}
-.tr .emb{width:44px;height:44px}
-.tr-portrait{width:64px;height:64px;flex:none;border-radius:16px;object-fit:cover;object-position:50% 15%;background:#F2F4F6;border:1px solid var(--line)}
 /* 플로팅 라이브 산타 유비서 위젯 (우하단 · 모바일 접기 지원) */
 .santa-widget{position:fixed;right:16px;bottom:16px;z-index:35;display:flex;flex-direction:column;align-items:flex-end;gap:10px;max-width:calc(100vw - 24px)}
 .santa-bubble{width:280px;max-width:calc(100vw - 28px);background:#FFFFFF;border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 14px 34px rgba(25,31,40,.14);color:var(--ink)}
@@ -221,43 +270,68 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:64p
 .santa-restore-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 6px;border-radius:999px;background:#FFFFFF;border:1px solid var(--line);color:var(--ink);font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(25,31,40,.12)}
 .santa-restore-btn img{width:26px;height:26px;border-radius:50%;object-fit:cover;object-position:50% 10%;border:1px solid var(--line)}
 .santa-restore-btn[hidden]{display:none}
-.bd b{display:block;font-weight:800;font-size:15.5px;color:var(--ink);font-variant-numeric:tabular-nums}
+.bd b{display:block;font-weight:800;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
 .bd span{font-size:12.5px;color:var(--sub);line-height:1.35;display:block;margin-top:2px}
-.nums{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;border-top:1px solid var(--line);padding-top:14px}
-.nums b{display:block;font-weight:800;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.nums{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:baseline}
+.nums b{display:block;font-weight:800;font-size:21px;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .nums span{display:block;font-size:12.5px;color:var(--mute)}
 .src{font-size:12px;color:var(--mute);margin:0}
-.proof .yt-go{justify-self:start;color:var(--pri);background:var(--lav);border-radius:11px;padding:0 14px;min-height:40px;font-size:14px}
-/* 트레이너 */
-.trs{display:grid;gap:12px}
-.tr{display:flex;gap:14px;align-items:center;background:var(--card);border-radius:20px;padding:16px 18px;border:1px solid var(--line);box-shadow:0 2px 10px rgba(25,31,40,.03);transition:border-color .15s ease,box-shadow .15s ease}
-.tr:hover{border-color:var(--pri);box-shadow:0 6px 18px rgba(104,71,232,.08)}
-.tr .gem{width:42px;height:42px}
-.tr b{display:block;color:var(--ink);font-size:16px;font-weight:800}
-.tr span{font-size:13.5px;color:var(--sub);display:block;margin-top:2px}
-.tr em{font-style:normal;font-size:13px;font-weight:700;color:var(--pri);display:inline-block;margin-top:4px}
-.direct{margin-top:14px;background:var(--card);border-radius:18px;padding:15px 18px;border:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px;color:var(--ink)}
+.proof .yt-go{justify-self:start;color:#FFFFFF;background:#191F28;border-radius:12px;padding:0 16px;min-height:42px;font-size:13.5px;font-weight:700}
+.proof .yt-go:hover{background:var(--pri)}
+/* 트레이너 로스터 카드 — T1 스튜디오 3:4 포트레이트 + PUBG 서바이버 전투 배지 */
+.roster-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;margin:24px 0 12px}
+.roster-head h3{font-size:21px;letter-spacing:-.025em;color:var(--ink)}
+.roster-head span{font-size:13.5px;color:var(--mute);font-weight:600}
+.trs{display:grid;gap:16px}
+.tr{display:flex;flex-direction:column;background:var(--card);border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 4px 18px rgba(17,22,31,.05);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.tr:hover{transform:translateY(-3px);border-color:#C99A3B;box-shadow:0 14px 32px rgba(17,22,31,.11)}
+.tr-stage{position:relative;aspect-ratio:3/4;background:#080A0F;overflow:hidden}
+.tr-stage .tr-photo{width:100%;height:100%;object-fit:cover;object-position:top center;display:block;transition:transform .32s ease}
+.tr:hover .tr-stage .tr-photo{transform:scale(1.03)}
+.tr-stage::after{content:"";position:absolute;inset:auto 0 0 0;height:44%;background:linear-gradient(180deg,rgba(8,10,15,0) 0%,rgba(8,10,15,.84) 72%,rgba(8,10,15,.96) 100%);pointer-events:none}
+.tr-rank-pill{position:absolute;left:12px;top:12px;z-index:2;display:inline-flex;align-items:center;gap:6px;background:rgba(12,15,23,.84);border:1px solid rgba(201,154,59,.55);border-radius:999px;padding:4px 10px 4px 6px;backdrop-filter:blur(6px)}
+.tr-rank-pill img{width:22px;height:22px;object-fit:contain;flex:none}
+.tr-rank-pill span{font-size:11px;font-weight:800;letter-spacing:.05em;color:#F6DF9B;white-space:nowrap}
+.tr-mri-seal{position:absolute;right:12px;top:12px;z-index:2;width:30px;height:30px;border-radius:50%;object-fit:cover;border:1px solid rgba(255,255,255,.22);box-shadow:0 4px 10px rgba(0,0,0,.4)}
+.tr-nameplate{position:absolute;left:16px;right:16px;bottom:14px;z-index:2;display:flex;flex-direction:column;gap:2px}
+.tr-role-en{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#D4AF5A}
+.tr-nameplate b{display:block;color:#FFFFFF;font-size:21px;font-weight:800;letter-spacing:-.025em;line-height:1.2}
+.tr-body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:11px;flex:1}
+.tr-stat{font-size:13.5px;font-weight:700;color:var(--ink);line-height:1.45;font-variant-numeric:tabular-nums}
+.tr-tags{display:flex;flex-wrap:wrap;gap:6px}
+.tr-tags span{font-size:12px;font-weight:700;color:var(--sub);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 9px;line-height:1.25}
+.tr-cta{margin-top:auto;padding-top:10px;border-top:1px solid #F0F2F5;display:flex;align-items:center;justify-content:space-between;font-size:13.5px;font-weight:800;color:var(--pri)}
+.tr-cta::after{content:"›";font-size:19px;line-height:1}
+.direct{margin-top:16px;background:var(--card);border-radius:18px;padding:15px 18px;border:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px;color:var(--ink)}
 .direct b{font-weight:800}
 .direct a{color:var(--pri);font-weight:700}
-/* 나한테 맞는 건 */
+/* 나한테 맞는 건 — 공식 PUBG 경쟁전 티어 엠블럼 칩 + 전술 공감 카드 */
 .tiers{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:6px;margin-bottom:12px}
-.tier{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 15px;border-radius:999px;background:#fff;border:1.5px solid var(--line);font-weight:700;color:var(--sub);font-size:14px;cursor:pointer;transition:border-color .15s ease,background .15s ease,color .15s ease}
-.tier[aria-pressed="true"]{border-color:var(--pri);background:var(--lav);color:var(--pri)}
-.tier .gem{width:20px;height:20px}
-@media(max-width:440px){.tiers{gap:6px}.tier{padding:0 11px;gap:5px;font-size:13.5px}.tier .gem{width:16px;height:16px}}
+.tier{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:5px 15px 5px 10px;border-radius:999px;background:#fff;border:1.5px solid var(--line);font-weight:700;color:var(--sub);font-size:14px;cursor:pointer;transition:border-color .15s ease,background .15s ease,color .15s ease,box-shadow .15s ease}
+.tier:hover{border-color:#C99A3B;color:var(--ink)}
+.tier[aria-pressed="true"]{border-color:#191F28;background:#121722;color:#FFFFFF;box-shadow:0 6px 16px rgba(17,22,31,.14)}
+.tier-icons{display:inline-flex;align-items:center;gap:2px;flex:none}
+.tier-ico{width:24px;height:24px;object-fit:contain;flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.22))}
+.tier-ico.pair{margin-left:-5px}
+@media(max-width:440px){.tiers{gap:6px}.tier{padding:4px 11px 4px 8px;gap:6px;font-size:13px;min-height:42px}.tier-ico{width:20px;height:20px}}
 .fit-msg{margin:0 0 16px;font-weight:700;color:var(--ink)}
 .picks{display:grid;gap:14px}
-.pick{border-radius:var(--r);padding:22px;background:#fff;border:1.5px solid var(--line);display:grid;gap:8px;align-content:start;box-shadow:0 2px 10px rgba(25,31,40,.03);transition:border-color .2s ease,box-shadow .2s ease}
+.pick{border-radius:var(--r);padding:22px;background:#fff;border:1.5px solid var(--line);display:grid;gap:9px;align-content:start;box-shadow:0 2px 10px rgba(25,31,40,.03);transition:border-color .2s ease,box-shadow .2s ease}
 .pick.on{border-color:var(--pri);box-shadow:0 8px 24px rgba(104,71,232,.08)}
+.pick-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pick-emblems{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:12px;background:#141822;border:1px solid rgba(201,154,59,.35);flex:none}
+.pick-emblems img{width:24px;height:24px;object-fit:contain}
 .pick .k{font-size:12.5px;font-weight:700;color:var(--pri)}
 .pick h3{font-size:22px}
 .pick p{margin:0;color:var(--sub)}
-.pick .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.fit-callout{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;color:#2E3746;background:#F4F6F9;border-left:3px solid #C99A3B;border-radius:8px;padding:7px 11px;line-height:1.4}
+.pick .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
 .pick .meta span{font-size:13px;font-weight:600;color:var(--ink);background:var(--bg);border-radius:999px;padding:5px 11px}
 .pick .link{margin-top:2px}
 .pick.clan{background:#FFFFFF;border-color:var(--line)}
 .pick.clan.on{border-color:var(--mint-dk);box-shadow:0 8px 24px rgba(4,120,87,.09)}
 .pick.clan .k,.pick.clan .link{color:var(--mint-dk)}
+.pick.clan .fit-callout{border-left-color:var(--mint-dk)}
 /* 흐름 */
 .flow{display:grid;gap:12px}
 .st{display:grid;grid-template-columns:48px 1fr;gap:14px;align-items:start;background:#fff;border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 2px 10px rgba(25,31,40,.03)}
@@ -450,17 +524,20 @@ footer p{margin:10px 0 0}
 .vr-sign{margin-top:auto;padding-top:56px;font-size:12px;color:var(--vr-mute);letter-spacing:.04em}
 html.vr-lock{overflow:hidden}
 @media (prefers-reduced-motion:reduce){.vroom[open]{animation:none}html{scroll-behavior:auto}.btn,.pick,.tr,.mem-join{transition:none}}
-@media (max-width:899px){.hero-cap{margin-top:10px}.badges{grid-template-columns:1fr}.bd .emb,.bd .emb-img{width:48px;height:48px}
+@media (max-width:899px){.hero-cap{margin-top:10px}.proof-head{padding:18px}.proof-body{padding:16px 18px 20px}.proof-avatar{width:64px;height:64px}.proof-seal{width:100%;justify-content:flex-start}.pt-pill:last-child{grid-column:1/-1}.logo-sub{display:none}.logo-sep{display:none}
  .vr-wrap{padding:76px 16px 72px}.vr-item{grid-template-columns:1fr}.vr-desc{grid-column:1}.vr-no{padding-top:0}}
-@media (max-width:640px){.holiday-ribbon{font-size:12px}.hero-santa{grid-template-columns:72px 1fr;padding:7px 10px 7px 8px;gap:10px}.hero-santa-stage{width:72px;height:72px}.hero-vid-ctrl{right:8px;bottom:8px;padding:5px 10px;font-size:11px}.santa-widget{right:10px;bottom:12px}.santa-trigger{width:80px;height:80px}.santa-hint-pill{font-size:10px;padding:2px 7px}}
+@media (max-width:640px){.holiday-ribbon{font-size:12px}.hero-santa{grid-template-columns:72px 1fr;padding:7px 10px 7px 8px;gap:10px}.hero-santa-stage{width:72px;height:72px}.hero-vid-ctrl{right:8px;bottom:8px;padding:5px 10px;font-size:11px}.santa-widget{right:10px;bottom:12px}.santa-trigger{width:80px;height:80px}.santa-hint-pill{font-size:10px;padding:2px 7px}.proof-gallery{grid-template-columns:1fr}}
 @media (min-width:900px){
  section{padding-block:80px}
  .nl a{display:inline-flex}
  .hero{grid-template-columns:1fr 1.06fr;gap:48px;align-items:center;padding:36px 0 24px}
  .hero h1{font-size:52px}.hero .lead{font-size:18px}
  .sec-t{font-size:38px}
- .proof{padding:28px 32px}
+ .proof-head{padding:26px 32px}
+ .proof-body{padding:24px 32px 28px}
+ .proof-telemetry{grid-template-columns:repeat(5,minmax(0,1fr))}
  .badges{grid-template-columns:repeat(4,1fr)}
+ .proof-gallery{grid-template-columns:repeat(4,minmax(0,1fr))}
  .trs{grid-template-columns:repeat(3,1fr)}
  .picks{grid-template-columns:repeat(2,1fr)}
  .flow{grid-template-columns:repeat(3,1fr)}
@@ -482,42 +559,6 @@ html.vr-lock{overflow:hidden}
 <script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-<defs>
-<linearGradient id="gS" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4EEFF"/><stop offset="1" stop-color="#9B86F2"/></linearGradient>
-<linearGradient id="gM" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#D8FFF1"/><stop offset="1" stop-color="#2BB58A"/></linearGradient>
-<linearGradient id="gD" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E3F0FF"/><stop offset="1" stop-color="#5A8CF0"/></linearGradient>
-<linearGradient id="gG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF6CC"/><stop offset="1" stop-color="#E0A93A"/></linearGradient>
-<linearGradient id="gP" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E4FBFF"/><stop offset="1" stop-color="#3FB8C8"/></linearGradient>
-<linearGradient id="mGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3C4"/><stop offset=".45" stop-color="#F4C84A"/><stop offset="1" stop-color="#B07418"/></linearGradient>
-<linearGradient id="mGold2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE38A"/><stop offset="1" stop-color="#D99A26"/></linearGradient>
-<linearGradient id="mLeaf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE9A6"/><stop offset="1" stop-color="#C98B22"/></linearGradient>
-<linearGradient id="cWing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B9B0DE"/></linearGradient>
-<linearGradient id="cPlum" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6A47D9"/><stop offset="1" stop-color="#2B1C5C"/></linearGradient>
-<symbol id="medal" viewBox="0 0 64 64">
-<path d="M22 46 17 62l7-3 4 5 4-15z" fill="#5B3FD6"/><path d="M42 46l5 16-7-3-4 5-4-15z" fill="#4527B8"/>
-<g fill="url(#mLeaf)"><ellipse cx="27.8" cy="55.1" rx="2.6" ry="6" transform="rotate(215 27.8 55.1)"/><ellipse cx="20.0" cy="52.2" rx="2.6" ry="6" transform="rotate(235 20.0 52.2)"/><ellipse cx="13.6" cy="46.7" rx="2.6" ry="6" transform="rotate(255 13.6 46.7)"/><ellipse cx="9.4" cy="39.4" rx="2.6" ry="6" transform="rotate(275 9.4 39.4)"/><ellipse cx="8.0" cy="31.0" rx="2.6" ry="6" transform="rotate(295 8.0 31.0)"/><ellipse cx="9.4" cy="22.6" rx="2.6" ry="6" transform="rotate(315 9.4 22.6)"/><ellipse cx="13.6" cy="15.3" rx="2.6" ry="6" transform="rotate(335 13.6 15.3)"/><ellipse cx="36.2" cy="55.1" rx="2.6" ry="6" transform="rotate(-35 36.2 55.1)"/><ellipse cx="44.0" cy="52.2" rx="2.6" ry="6" transform="rotate(-55 44.0 52.2)"/><ellipse cx="50.4" cy="46.7" rx="2.6" ry="6" transform="rotate(-75 50.4 46.7)"/><ellipse cx="54.6" cy="39.4" rx="2.6" ry="6" transform="rotate(-95 54.6 39.4)"/><ellipse cx="56.0" cy="31.0" rx="2.6" ry="6" transform="rotate(-115 56.0 31.0)"/><ellipse cx="54.6" cy="22.6" rx="2.6" ry="6" transform="rotate(-135 54.6 22.6)"/><ellipse cx="50.4" cy="15.3" rx="2.6" ry="6" transform="rotate(-155 50.4 15.3)"/></g>
-<circle cx="32" cy="29" r="18.5" fill="url(#mGold)"/>
-<circle cx="32" cy="29" r="18.5" fill="none" stroke="#8A5A12" stroke-width="1.2"/>
-<circle cx="32" cy="29" r="14.5" fill="url(#mGold2)" stroke="#FFF4C7" stroke-width="1.4"/>
-<path d="M21 20a14 14 0 0 1 16-5" fill="none" stroke="#FFFBEA" stroke-width="2" stroke-linecap="round" opacity=".8"/>
-<text x="32" y="36.5" text-anchor="middle" font-family="Pretendard Variable,Pretendard,sans-serif" font-weight="900" font-size="20" fill="#6B4410">1</text>
-</symbol>
-<symbol id="crest" viewBox="0 0 64 64">
-<g fill="url(#cWing)" stroke="#7E74A8" stroke-width=".8">
-<path d="M26 24C17 22 8 16 3 9c3 9 7 16 14 21-4 0-8-1-12-3 4 6 10 9 17 10-3 1-7 1-10 0 5 4 11 5 16 4z"/>
-<path d="M38 24c9-2 18-8 23-15-3 9-7 16-14 21 4 0 8-1 12-3-4 6-10 9-17 10 3 1 7 1 10 0-5 4-11 5-16 4z"/>
-</g>
-<path d="M32 10l13 6v14c0 10-6 17-13 22-7-5-13-12-13-22V16z" fill="url(#cPlum)" stroke="url(#mGold)" stroke-width="2.6" stroke-linejoin="round"/>
-<path d="M24 10l3-5 5 4 5-4 3 5" fill="none" stroke="url(#mGold)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M32 19l2.6 5.6 6 .6-4.5 4 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4 6-.6z" fill="url(#mGold)"/>
-<path d="M27 42h10" stroke="#FFE9A6" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>
-</symbol>
-<symbol id="mic" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="url(#cPlum)" stroke="url(#mGold)" stroke-width="2"/><rect x="26" y="16" width="12" height="20" rx="6" fill="#F4EEFF"/><path d="M21 31a11 11 0 0 0 22 0M32 42v6M26 48h12" fill="none" stroke="#F4EEFF" stroke-width="2.6" stroke-linecap="round"/></symbol>
-<symbol id="gem" viewBox="0 0 40 40"><path d="M20 2 36 11v18L20 38 4 29V11z"/><path d="M20 2v36M4 11l32 18M36 11 4 29" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.2"/></symbol>
-</defs>
-</svg>
-
 <canvas id="snowCanvas" aria-hidden="true"></canvas>
 <div class="holiday-ribbon" role="region" aria-label="2026 크리스마스 에디션 인사">
 <div class="wrap">
@@ -526,7 +567,7 @@ html.vr-lock{overflow:hidden}
 </div>
 </div>
 <header class="top"><div class="wrap">
-<nav aria-label="주 메뉴"><a class="logo" href="#top" aria-label="MRI ACADEMY 처음으로"><i aria-hidden="true">M</i><img class="logo-emb" src="img/hero/survivor_emblem.png" alt="" width="24" height="24">MRI ACADEMY</a><div class="nl"><a href="#lead">원장 · 트레이너</a><a href="#plans">가격</a><a href="settings.html">설정집</a><a href="#videos">강의 영상</a><a href="#faq">자주 묻는 질문</a><a class="cta" href="apply.html?utm_source=site&amp;utm_medium=top">레벨 테스트</a></div></nav>
+<nav aria-label="주 메뉴"><a class="logo" href="#top" aria-label="MRI ACADEMY 처음으로"><img class="logo-crest" src="img/brand/mri_badge_hex.webp" alt="MRI ACADEMY 공식 로고" width="36" height="36"><span class="logo-text"><span class="logo-word">MRI ACADEMY</span><span class="logo-sub">PUBG Competitive Coaching</span></span><span class="logo-sep" aria-hidden="true"></span><img class="logo-emb" src="img/hero/survivor_emblem.png" alt="PUBG 서바이버 공식 엠블럼" width="24" height="24"></a><div class="nl"><a href="#lead">원장 · 트레이너</a><a href="#plans">가격</a><a href="settings.html">설정집</a><a href="#videos">강의 영상</a><a href="#faq">자주 묻는 질문</a><a class="cta" href="apply.html?utm_source=site&amp;utm_medium=top">레벨 테스트</a></div></nav>
 </div></header>
 
 <main id="top">
@@ -534,7 +575,7 @@ html.vr-lock{overflow:hidden}
 <!-- 1 첫 화면 — 2026 크리스마스 1080p60 실전 경쟁전 히어로 영상 + 라이브 산타 유비서 -->
 <div class="hero">
 <div>
-<div class="hero-badges"><span class="eyebrow">배틀그라운드 경쟁전 코칭</span><span class="eyebrow-xmas">🎄 2026 크리스마스 에디션</span></div>
+<div class="hero-badges"><span class="eyebrow"><img class="eyebrow-emb" src="img/hero/survivor_emblem.png" alt="" width="17" height="17">배틀그라운드 경쟁전 코칭</span><span class="eyebrow-xmas">2026 크리스마스 에디션</span></div>
 <h1>배그 실력,<br><em>레벨 테스트</em>부터<br>같이 봐요</h1>
 <p class="lead">내 판 다시보기로 어디서 막혔는지 60~90분 동안 같이 찾아요. 시작점은 트레이너가 정해요</p>
 <div class="cta-col"><a class="btn" href="apply.html?utm_source=site&amp;utm_medium=hero">레벨 테스트 신청 <small>20,000원</small></a><a class="btn-disc" href="https://discord.gg/YfZD8d22wJ?utm_source=site&amp;utm_medium=hero_discord" target="_blank" rel="noopener" data-discord-pos="hero">💬 디스코드 바로 들어가기</a><p class="note">단품 유료 진단(수강료 차감·진행 후 환불 없음) · 테스트 없이 정규 레슨 바로 시작도 가능해요</p><a class="link" href="#plans">가격 먼저 볼래요</a></div>
@@ -552,24 +593,107 @@ html.vr-lock{overflow:hidden}
 </div>
 </div>
 
-<!-- 2 원장 · 트레이너 — 공식 서바이버 엠블럼 · 공식 트레이너 포트레이트 적용 · 전적 · 숫자는 기존 정본 그대로 -->
+<!-- 2 원장 · 트레이너 — 공식 PUBG 서바이버/마스터 엠블럼 · MRI 메탈 로고 · 실전 인게임 전적 인증 · T1급 3:4 로스터 카드 -->
 <section id="lead" aria-labelledby="leadH"><div class="wrap">
 <div class="proof">
-<h2 id="leadH">원장 이무리 전적<small>2023년 10월부터 직강 · 이무리 유튜브 운영</small></h2>
-<div class="badges">
-<div class="bd"><svg class="emb" aria-hidden="true"><use href="#medal"/></svg><div><b>S29 카카오 1위</b><span>5,000 RP · 평균 딜량 684</span></div></div>
-<!-- S36 카드 대체 = 무리 원문 11/27 「5천점 및 서바이버 다수 이렇게하자 29~38시즌」 --><div class="bd"><img class="emb-img" src="img/hero/survivor_emblem.png" alt="배틀그라운드 서바이버 공식 엠블럼" width="54" height="54" loading="lazy"><div><b>S29~S38 5,000점</b><span>서바이버 다수</span></div></div>
-<div class="bd"><img class="emb-img" src="img/hero/survivor_emblem.png" alt="" width="54" height="54" loading="lazy"><div><b>S38 스팀 서바이버</b><span>두 계정 모두 · 평균 583 / 664딜</span></div></div>
-<div class="bd"><svg class="emb" aria-hidden="true"><use href="#mic"/></svg><div><b>직강 1,200회 이상</b><span>원장 직강 105명</span></div></div>
+<div class="proof-head">
+<div class="proof-id">
+<img class="proof-avatar" src="img/trainers/portrait_muri.webp" alt="이무리 원장 스튜디오 프로필" width="76" height="76" loading="lazy">
+<div>
+<div class="proof-brand-row"><img class="proof-brand-logo" src="img/brand/mri_logo_chrome.webp" alt="MRI ACADEMY 메탈 로고" width="74" height="20" loading="lazy"><span class="proof-kicker">DIRECTOR · KAKAO RANK #1</span></div>
+<h2 id="leadH">원장 이무리 공식 전적<small>2023년 10월부터 직강 · 이무리 유튜브 운영</small></h2>
 </div>
-<div class="nums"><div><b>170명 이상</b><span>누적 수강생</span></div><div><b>30명</b><span>최근 30일 신청</span><span>레벨 테스트 23 · 사이트 신청 7</span></div></div>
-<p class="src">11월 27일 기준(취소 · 중복 제외)</p>
+</div>
+<div class="proof-seal">
+<img src="img/hero/survivor_emblem.png" alt="배틀그라운드 서바이버 공식 엠블럼" width="54" height="54" loading="lazy">
+<div class="proof-seal-txt"><strong>PUBG SURVIVOR</strong><span>S29~S38 5,000 RP · 서바이버 다수</span></div>
+</div>
+</div>
+<div class="proof-body">
+<div class="proof-telemetry" aria-label="원장 이무리 경쟁전 주요 전투 지표">
+<div class="pt-pill hl"><span>최고 경쟁전 RP</span><b>5,002 RP</b><em>S36 서바이버 1위</em></div>
+<div class="pt-pill"><span>경쟁전 KDA</span><b>10.02 ~ 10.37</b><em>S29 · S36 스쿼드</em></div>
+<div class="pt-pill"><span>평균 딜량</span><b>684.7 / 614.1</b><em>S29 · S36 공식 전적</em></div>
+<div class="pt-pill"><span>치킨율 · TOP 10</span><b>55.1% · 96.1%</b><em>S36 205매치 113승</em></div>
+<div class="pt-pill"><span>주력 오더 · 역할</span><b>에란겔·미라마</b><em>스쿼드 메인 오더</em></div>
+</div>
+<div class="badges">
+<div class="bd"><span class="bd-ico"><img src="img/ranks/master_hd.webp" alt="배틀그라운드 마스터 공식 엠블럼" width="44" height="40" loading="lazy"></span><div><b>S29 카카오 1위</b><span>5,000 RP · 평균 딜량 684</span></div></div>
+<!-- S36 카드 대체 = 무리 원문 11/27 「5천점 및 서바이버 다수 이렇게하자 29~38시즌」 --><div class="bd"><span class="bd-ico"><img src="img/hero/survivor_emblem.png" alt="배틀그라운드 서바이버 공식 엠블럼" width="44" height="44" loading="lazy"></span><div><b>S29~S38 5,000점</b><span>서바이버 다수</span></div></div>
+<div class="bd"><span class="bd-ico"><img src="img/hero/survivor_emblem.png" alt="" width="44" height="44" loading="lazy"></span><div><b>S38 스팀 서바이버</b><span>두 계정 모두 · 평균 583 / 664딜</span></div></div>
+<div class="bd"><span class="bd-ico hex"><img src="img/brand/mri_badge_hex.webp" alt="MRI ACADEMY 공식 엠블럼" width="44" height="44" loading="lazy"></span><div><b>직강 1,200회 이상</b><span>원장 직강 105명</span></div></div>
+</div>
+<div class="proof-gallery-wrap">
+<div class="proof-gallery-head"><b>인게임 공식 순위표 · 경쟁전 전적 인증</b><span>사진을 누르면 원본 크기로 확인할 수 있어요</span></div>
+<div class="proof-gallery">
+<button type="button" class="proof-thumb" data-proof-src="img/proof/proof_s36_kakao_rank1.webp" data-proof-title="시즌 36 카카오 순위표 1위 · MRIacademy" data-proof-sub="서바이버 · 평균 피해량 674 · 평균 순위 3 · KDA 10.21">
+<span class="proof-thumb-img"><img src="img/proof/proof_s36_kakao_rank1.webp" alt="시즌 36 카카오 순위표 1위 인증" width="320" height="180" loading="lazy"><span class="proof-thumb-zoom">원본 보기</span></span>
+<span class="proof-thumb-cap"><strong>S36 카카오 순위표 #1</strong><span>MRIacademy · KDA 10.21</span></span>
+</button>
+<button type="button" class="proof-thumb" data-proof-src="img/proof/proof_s36_kakao_survivor.webp" data-proof-title="시즌 36 경쟁전 서바이버 5,002 RP" data-proof-sub="평균 순위 2.8 · KDA 10.02 · 평균 피해량 614.1 · 승률 55% · TOP10 96%">
+<span class="proof-thumb-img"><img src="img/proof/proof_s36_kakao_survivor.webp" alt="시즌 36 경쟁전 서바이버 5002 RP 인증" width="320" height="180" loading="lazy"><span class="proof-thumb-zoom">원본 보기</span></span>
+<span class="proof-thumb-cap"><strong>S36 서바이버 5,002 RP</strong><span>승률 55% · TOP10 96%</span></span>
+</button>
+<button type="button" class="proof-thumb" data-proof-src="img/proof/proof_s29_kakao_rank1.webp" data-proof-title="시즌 29 카카오 순위표 1위 · TCN_MRIacademy" data-proof-sub="5,000 RP · 356매치 · 평균 피해량 684 · 평균 순위 3 · KDA 10.37">
+<span class="proof-thumb-img"><img src="img/proof/proof_s29_kakao_rank1.webp" alt="시즌 29 카카오 순위표 1위 인증" width="320" height="180" loading="lazy"><span class="proof-thumb-zoom">원본 보기</span></span>
+<span class="proof-thumb-cap"><strong>S29 카카오 순위표 #1</strong><span>5,000 RP · 평균 딜량 684</span></span>
+</button>
+<button type="button" class="proof-thumb" data-proof-src="img/proof/proof_s29_kakao_stats.webp" data-proof-title="시즌 29 경쟁전 스쿼드 공식 스탯" data-proof-sub="평균 순위 3.3 · KDA 10.37 · 평균 피해량 684.7 · 승률 46% · TOP10 95%">
+<span class="proof-thumb-img"><img src="img/proof/proof_s29_kakao_stats.webp" alt="시즌 29 경쟁전 스쿼드 공식 스탯 인증" width="320" height="180" loading="lazy"><span class="proof-thumb-zoom">원본 보기</span></span>
+<span class="proof-thumb-cap"><strong>S29 마스터 5,000 RP 스탯</strong><span>KDA 10.37 · 684.7 딜량</span></span>
+</button>
+</div>
+</div>
+<div class="proof-foot">
+<div>
+<div class="nums"><div><b>170명 이상</b><span>누적 수강생</span></div><div><b>30명</b><span>최근 30일 신청 · 레벨 테스트 23 · 사이트 신청 7</span></div></div>
+<p class="src" style="margin-top:6px">11월 27일 기준(취소 · 중복 제외)</p>
+</div>
 <a class="link yt-go" href="https://www.youtube.com/@mriacademy-w6v" target="_blank" rel="noopener">이무리 유튜브</a>
 </div>
-<div class="trs" id="trainers" style="margin-top:12px">
-<a class="tr" href="#direct" data-tab-open="direct"><img class="tr-portrait" src="img/trainers/portrait_muri.webp" alt="이무리 원장" width="64" height="64" loading="lazy"><div><b>이무리 · 원장</b><span>직강 8회 · 16회 · 주말 자유반</span><em>원장 직강 보기</em></div></a>
-<a class="tr" href="apply.html?utm_source=site&amp;utm_medium=trainers&amp;utm_content=hyuntae"><img class="tr-portrait" src="img/trainers/portrait_hyuntae.webp" alt="현태 트레이너" width="64" height="64" loading="lazy"><div><b>현태 · 트레이너</b><span>S41 스팀 서바이버 4,527 RP · 레슨 2,496판</span><em>현태에게 신청</em></div></a>
-<a class="tr" href="apply.html?utm_source=site&amp;utm_medium=trainers&amp;utm_content=jungu"><img class="tr-portrait" src="img/trainers/portrait_jungu.webp" alt="준구 트레이너" width="64" height="64" loading="lazy"><div><b>준구 · 트레이너</b><span>S38 서바이버 · 레슨 1,425판</span><em>준구에게 신청</em></div></a>
+</div>
+</div>
+<div class="roster-head"><h3>MRI ACADEMY 서바이버 코칭 로스터</h3><span>전원 현역 배그 경쟁전 서바이버 · 실전 리플레이 기반 피드백</span></div>
+<div class="trs" id="trainers">
+<a class="tr" href="#direct" data-tab-open="direct">
+<div class="tr-stage">
+<img class="tr-photo" src="img/trainers/portrait_muri.webp" alt="이무리 원장" width="360" height="480" loading="lazy">
+<span class="tr-rank-pill"><img src="img/hero/survivor_emblem.png" alt="" width="22" height="22"><span>SURVIVOR · #1</span></span>
+<img class="tr-mri-seal" src="img/brand/mri_badge_hex.webp" alt="" width="30" height="30" loading="lazy">
+<div class="tr-nameplate"><span class="tr-role-en">DIRECTOR · MAIN IGL</span><b>이무리 · 원장</b></div>
+</div>
+<div class="tr-body">
+<span class="tr-stat">직강 8회 · 16회 · 주말 자유반</span>
+<div class="tr-tags"><span>메인 오더 · 매크로</span><span>S29·S36 카카오 1위</span><span>최고 5,002 RP</span></div>
+<span class="tr-cta">원장 직강 보기</span>
+</div>
+</a>
+<a class="tr" href="apply.html?utm_source=site&amp;utm_medium=trainers&amp;utm_content=hyuntae">
+<div class="tr-stage">
+<img class="tr-photo" src="img/trainers/portrait_hyuntae.webp" alt="현태 트레이너" width="360" height="480" loading="lazy">
+<span class="tr-rank-pill"><img src="img/hero/survivor_emblem.png" alt="" width="22" height="22"><span>S41 SURVIVOR</span></span>
+<img class="tr-mri-seal" src="img/brand/mri_badge_hex.webp" alt="" width="30" height="30" loading="lazy">
+<div class="tr-nameplate"><span class="tr-role-en">PRO COACH · FRAGGER</span><b>현태 · 트레이너</b></div>
+</div>
+<div class="tr-body">
+<span class="tr-stat">S41 스팀 서바이버 4,527 RP · 레슨 2,496판</span>
+<div class="tr-tags"><span>교전 · 샷발 캐리</span><span>투척물 · 1층 클리어</span><span>4,527 RP</span></div>
+<span class="tr-cta">현태에게 신청</span>
+</div>
+</a>
+<a class="tr" href="apply.html?utm_source=site&amp;utm_medium=trainers&amp;utm_content=jungu">
+<div class="tr-stage">
+<img class="tr-photo" src="img/trainers/portrait_jungu.webp" alt="준구 트레이너" width="360" height="480" loading="lazy">
+<span class="tr-rank-pill"><img src="img/hero/survivor_emblem.png" alt="" width="22" height="22"><span>S38 SURVIVOR</span></span>
+<img class="tr-mri-seal" src="img/brand/mri_badge_hex.webp" alt="" width="30" height="30" loading="lazy">
+<div class="tr-nameplate"><span class="tr-role-en">PRO COACH · REPLAY</span><b>준구 · 트레이너</b></div>
+</div>
+<div class="tr-body">
+<span class="tr-stat">S38 서바이버 · 레슨 1,425판</span>
+<div class="tr-tags"><span>서바이버 리플레이 피드백</span><span>능선 포지셔닝</span><span>누적 1,425판</span></div>
+<span class="tr-cta">준구에게 신청</span>
+</div>
+</a>
 </div>
 <!-- 원장에게 바로 신청 — 오너 10/3 지정 창구 그대로 -->
 <div class="direct" id="ask"><b>원장에게 바로 신청</b><span>디스코드 e_muri(친구 추가 후 메시지)</span><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">MRI ACADEMY 디스코드</a><a href="mailto:shlee9498@gmail.com">shlee9498@gmail.com</a></div>
@@ -577,20 +701,20 @@ html.vr-lock{overflow:hidden}
 
 <!-- 3 나한테 맞는 건 — 직강 기준은 크리스탈 · 220딜 · 50판 또는 레벨 테스트 합격(오너 11/27 「크리 220 50판기준」). 칩은 골드~플래티넘 / 크리스탈~다이아 / 마스터~서바이버(오너 11/27 15:5x) -->
 <section id="fit" style="padding-top:8px" aria-labelledby="fitH"><div class="wrap">
-<span class="eyebrow">나한테 맞는 건</span>
+<span class="eyebrow"><img class="eyebrow-emb" src="img/ranks/gold.png" alt="" width="17" height="17">경쟁전 티어별 추천</span>
 <h2 class="sec-t" id="fitH">지금 티어를 고르면 맞는 수업을 알려 줘요</h2>
 <div class="tiers" role="group" aria-label="지금 티어">
-<button type="button" class="tier" aria-pressed="true" data-pick="beginner lesson" data-msg="경쟁전을 막 시작했다면 배린이반, 같이 게임하며 배우려면 트레이너 레슨을 권해요"><svg class="gem" fill="url(#gS)" aria-hidden="true"><use href="#gem"/></svg>골드 ~ 플래티넘</button>
-<button type="button" class="tier" aria-pressed="false" data-pick="direct" data-msg="220딜 · 50판이면 원장 직강, 기준 전이라면 레슨부터 권해요"><svg class="gem" fill="url(#gM)" aria-hidden="true"><use href="#gem"/></svg>크리스탈 ~ 다이아</button>
-<button type="button" class="tier" aria-pressed="false" data-pick="direct" data-msg="원장 직강으로 바로 들어가길 권해요"><svg class="gem" fill="url(#gP)" aria-hidden="true"><use href="#gem"/></svg>마스터 ~ 서바이버</button>
-<button type="button" class="tier" aria-pressed="false" data-pick="clan" data-msg="레슨 밖에서 같이 돌 사람은 GmI 클랜에서 찾아요"><svg class="gem" fill="url(#gD)" aria-hidden="true"><use href="#gem"/></svg>같이 할 클랜 찾기</button>
+<button type="button" class="tier" aria-pressed="true" data-pick="beginner lesson" data-msg="경쟁전을 막 시작했다면 배린이반, 같이 게임하며 배우려면 트레이너 레슨을 권해요"><span class="tier-icons" aria-hidden="true"><img class="tier-ico" src="img/ranks/gold.png" alt="" width="24" height="24"><img class="tier-ico pair" src="img/ranks/platinum.png" alt="" width="24" height="24"></span>골드 ~ 플래티넘</button>
+<button type="button" class="tier" aria-pressed="false" data-pick="direct" data-msg="220딜 · 50판이면 원장 직강, 기준 전이라면 레슨부터 권해요"><span class="tier-icons" aria-hidden="true"><img class="tier-ico" src="img/ranks/crystal.png" alt="" width="24" height="24"><img class="tier-ico pair" src="img/ranks/diamond.png" alt="" width="24" height="24"></span>크리스탈 ~ 다이아</button>
+<button type="button" class="tier" aria-pressed="false" data-pick="direct" data-msg="원장 직강으로 바로 들어가길 권해요"><span class="tier-icons" aria-hidden="true"><img class="tier-ico" src="img/ranks/master.png" alt="" width="24" height="24"><img class="tier-ico pair" src="img/hero/survivor_emblem.png" alt="" width="24" height="24"></span>마스터 ~ 서바이버</button>
+<button type="button" class="tier" aria-pressed="false" data-pick="clan" data-msg="레슨 밖에서 같이 돌 사람은 GmI 클랜에서 찾아요"><span class="tier-icons" aria-hidden="true"><img class="tier-ico" src="img/gmi-logo.png" alt="" width="24" height="24"></span>같이 할 클랜 찾기</button>
 </div>
 <p class="fit-msg" id="fitMsg" aria-live="polite">경쟁전을 막 시작했다면 배린이반, 같이 게임하며 배우려면 트레이너 레슨을 권해요</p>
 <div class="picks">
-<div class="pick on" data-card="beginner"><span class="k">골드 ~ 플래티넘 · 경쟁전 막 시작</span><h3>배린이반</h3><p>이무리 원장이 키 설정부터 리플레이 보는 법, 훈련법까지 숙제로 내고 직접 검사해요</p><div class="meta"><span>월 99,000원</span><span>선착순 10명</span><span>레벨 테스트 없이 시작</span></div><a class="link" href="#lesson" data-tab-open="lesson">배린이반 보기</a></div>
-<div class="pick on" data-card="lesson"><span class="k">레벨 테스트 없이 바로 시작 가능</span><h3>트레이너 레슨 수강권</h3><p>서바이버 트레이너와 같이 게임하며 기초부터 하나씩 배워요</p><div class="meta"><span>1:1 또는 그룹</span><span>그룹 · 관전형 1판 = 1회</span><span>개인 1시간 = 5회</span></div><a class="link" href="#lesson" data-tab-open="lesson">레슨 가격 보기</a></div>
-<div class="pick" data-card="direct"><span class="k">크리스탈 · 220딜 · 50판 또는 레벨 테스트 합격</span><h3>원장 직강</h3><p>이무리 원장과 같은 팀으로 들어가 직접 오더하며 실시간으로 피드백을 받아요</p><div class="meta"><span>8회 · 16회</span><span>주말 자유반</span><span>같은 실력대 3명</span></div><a class="link" href="#direct" data-tab-open="direct">직강 가격 보기</a></div>
-<div class="pick clan" data-card="clan"><span class="k">같이 할 사람이 필요하면</span><h3>GmI 클랜</h3><p>레슨 밖에서 같이 돌 사람과 클랜 대회는 GmI에서 찾아요</p><div class="meta"><span>클랜컵</span><span>디스코드</span></div><a class="link" href="https://shlee9498-dev.github.io/gmi-clancup/" target="_blank" rel="noopener">GmI 클랜 보기</a></div>
+<div class="pick on" data-card="beginner"><div class="pick-top"><span class="k">골드 ~ 플래티넘 · 경쟁전 막 시작</span><span class="pick-emblems" aria-hidden="true"><img src="img/ranks/gold.png" alt="" width="24" height="24"><img src="img/ranks/platinum.png" alt="" width="24" height="24"></span></div><h3>배린이반</h3><p>이무리 원장이 키 설정부터 리플레이 보는 법, 훈련법까지 숙제로 내고 직접 검사해요</p><div class="fit-callout">훈련장 감도 · 키 배치 · 초탄 반동 · 첫 경쟁전 기초 루틴</div><div class="meta"><span>월 99,000원</span><span>선착순 10명</span><span>레벨 테스트 없이 시작</span></div><a class="link" href="#lesson" data-tab-open="lesson">배린이반 보기</a></div>
+<div class="pick on" data-card="lesson"><div class="pick-top"><span class="k">레벨 테스트 없이 바로 시작 가능</span><span class="pick-emblems" aria-hidden="true"><img src="img/ranks/crystal.png" alt="" width="24" height="24"><img src="img/ranks/diamond.png" alt="" width="24" height="24"></span></div><h3>트레이너 레슨 수강권</h3><p>서바이버 트레이너와 같이 게임하며 기초부터 하나씩 배워요</p><div class="fit-callout">에란겔 자기장 진입 · 능선 포지셔닝 · 투척물 타이밍 실전 교정</div><div class="meta"><span>1:1 또는 그룹</span><span>그룹 · 관전형 1판 = 1회</span><span>개인 1시간 = 5회</span></div><a class="link" href="#lesson" data-tab-open="lesson">레슨 가격 보기</a></div>
+<div class="pick" data-card="direct"><div class="pick-top"><span class="k">크리스탈 · 220딜 · 50판 또는 레벨 테스트 합격</span><span class="pick-emblems" aria-hidden="true"><img src="img/ranks/master.png" alt="" width="24" height="24"><img src="img/hero/survivor_emblem.png" alt="" width="24" height="24"></span></div><h3>원장 직강</h3><p>이무리 원장과 같은 팀으로 들어가 직접 오더하며 실시간으로 피드백을 받아요</p><div class="fit-callout">스쿼드 메인 오더 · 미라마 능선 장악 · 주도권 4단계 매크로</div><div class="meta"><span>8회 · 16회</span><span>주말 자유반</span><span>같은 실력대 3명</span></div><a class="link" href="#direct" data-tab-open="direct">직강 가격 보기</a></div>
+<div class="pick clan" data-card="clan"><div class="pick-top"><span class="k">같이 할 사람이 필요하면</span><span class="pick-emblems" aria-hidden="true"><img src="img/gmi-logo.png" alt="" width="24" height="24"></span></div><h3>GmI 클랜</h3><p>레슨 밖에서 같이 돌 사람과 클랜 대회는 GmI에서 찾아요</p><div class="fit-callout">경쟁전 고정 스쿼드 · 자체 내전 · GmI 클랜컵 상시 운영</div><div class="meta"><span>클랜컵</span><span>디스코드</span></div><a class="link" href="https://shlee9498-dev.github.io/gmi-clancup/" target="_blank" rel="noopener">GmI 클랜 보기</a></div>
 </div>
 </div></section>
 
@@ -1209,6 +1333,38 @@ applyVoucherValidity(VOUCHER_VALIDITY_MONTHS);
       });
     })
     .catch(function(){});
+})();
+</script>
+<!-- 원장 공식 전적 원본 보기 라이트박스 -->
+<dialog class="proof-lb" id="proofLightbox" aria-labelledby="proofLbTitle">
+  <div class="proof-lb-box">
+    <div class="proof-lb-top">
+      <strong id="proofLbTitle">원장 공식 전적 인증</strong>
+      <button type="button" class="proof-lb-close" id="proofLbClose" aria-label="전적 이미지 닫기">×</button>
+    </div>
+    <img class="proof-lb-img" id="proofLbImg" src="" alt="">
+    <p class="proof-lb-sub" id="proofLbSub"></p>
+  </div>
+</dialog>
+<script>
+(function(){
+  var dlg = document.getElementById("proofLightbox");
+  var img = document.getElementById("proofLbImg");
+  var title = document.getElementById("proofLbTitle");
+  var sub = document.getElementById("proofLbSub");
+  var closeBtn = document.getElementById("proofLbClose");
+  if (!dlg || typeof dlg.showModal !== "function") return;
+  document.querySelectorAll(".proof-thumb[data-proof-src]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      img.src = btn.getAttribute("data-proof-src") || "";
+      img.alt = btn.getAttribute("data-proof-title") || "원장 공식 전적 인증";
+      title.textContent = btn.getAttribute("data-proof-title") || "원장 공식 전적 인증";
+      sub.textContent = btn.getAttribute("data-proof-sub") || "";
+      dlg.showModal();
+    });
+  });
+  if (closeBtn) closeBtn.addEventListener("click", function(){ dlg.close(); });
+  dlg.addEventListener("click", function(e){ if (e.target === dlg) dlg.close(); });
 })();
 </script>
 </body>
