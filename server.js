@@ -7451,7 +7451,7 @@ async function gmiGuildMember(discordId) {
         return true;
       }
       const roleNames = (g && g.roleNames) || [];
-      if (roleNames.some((name) => /팀장|임원|부클마/.test(String(name || "")))) {
+      if (roleNames.some((name) => /매니저|팀장|임원/.test(String(name || "")))) {
         return true;
       }
       return false;
