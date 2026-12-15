@@ -12,15 +12,22 @@ process.env.RAILWAY_PORTAL_SHARED_SECRET = "test-portal-secret";
 delete process.env.GROBLE_LINK_LESSON10; delete process.env.GROBLE_LINK_LESSON21; delete process.env.GROBLE_LINK_LESSON33;
 
 // 가짜 DB — 질의 문자열을 보고 답한다
-const st = { recent: [], used: [], list: [], inserts: [], insertThrow: null, remaining: [], cards: [], dms: [] };
+const st = { recent: [], used: [], list: [], inserts: [], insertThrow: null, remaining: [], cards: [], dms: [], selectDelayMs: 0, cardHandler: null };
 let nextId = 900;
 const deps = {
   sbSelect: async (t, q) => {
-    if (t === "students") return [{ name: "가나다", trainer_id: 2, discord_id: "stu-d" }];
+    if (t === "students") {
+      if (q.includes("id=eq.8")) return [{ name: "다른학생", trainer_id: 2, discord_id: "stu-d8" }];
+      return [{ name: "가나다", trainer_id: 2, discord_id: "stu-d" }];
+    }
     if (t === "staff" && q.startsWith("select=id,role,active")) return [{ id: 2, role: "trainer", active: true }];
     if (t === "staff" && q.startsWith("select=id,name,active")) return [{ id: 2, name: "트레이너B", active: true }];
     if (t === "staff") return [{ name: "트레이너B", discord_id: "tr-d" }];
-    if (t === "payment_requests" && q.includes("created_at=gte.")) { st.lastRecentQ = q; return st.recent; }
+    if (t === "payment_requests" && q.includes("created_at=gte.")) {
+      st.lastRecentQ = q;
+      if (st.selectDelayMs > 0) await new Promise((r) => setTimeout(r, st.selectDelayMs));
+      return st.recent;
+    }
     if (t === "payment_requests" && q.includes("pay_channel=eq.groble")) { st.lastUsedQ = q; return st.used; }
     if (t === "payment_requests" && q.includes("&student_id=eq.") && q.includes("limit=20")) { st.lastListQ = q; return st.list; }
     throw new Error(`unexpected select ${t} ${q}`);
@@ -33,7 +40,11 @@ const deps = {
   sbPatch: async () => [],
   sbRpc: async (fn) => (fn === "portal_remaining_by_trainer" ? st.remaining : null),
   limit: () => (_req, _res, next) => next(),
-  payreqCard: async (row) => { st.cards.push(row); return true; },
+  payreqCard: async (row) => {
+    st.cards.push(row);
+    if (st.cardHandler) return st.cardHandler(row);
+    return true;
+  },
   discordDM: async (id, text) => { st.dms.push({ id, text }); },
 };
 
@@ -46,12 +57,16 @@ test.before(async () => { server = app.listen(0); await new Promise((r) => serve
 test.after(() => server.close());
 // pid = 명부 연결(가짜 students 의 discord_id) — 세션마다 지금 연결과 같은지 본다(2026-10-01)
 const sid = portal.issueSession({ provider: "discord", pid: "stu-d", sub: 7, scope: "student" }, 3600);
-const call = async (method, path, body) => {
-  const r = await fetch(base + path, { method, headers: { "x-portal-secret": "test-portal-secret", "x-portal-session": sid, "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body) });
+const sid8 = portal.issueSession({ provider: "discord", pid: "stu-d8", sub: 8, scope: "student" }, 3600);
+const call = async (method, path, body, { headers: extra = {}, session = sid } = {}) => {
+  const r = await fetch(base + path, {
+    method,
+    headers: { "x-portal-secret": "test-portal-secret", "x-portal-session": session, "content-type": "application/json", ...extra },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
   return { status: r.status, json: await r.json().catch(() => null) };
 };
-const reset = () => { Object.assign(st, { recent: [], used: [], list: [], inserts: [], insertThrow: null, remaining: [], cards: [], dms: [] }); };
+const reset = () => { Object.assign(st, { recent: [], used: [], list: [], inserts: [], insertThrow: null, remaining: [], cards: [], dms: [], selectDelayMs: 0, cardHandler: null }); };
 
 test("GET /pay-info — 단가 · 수량 한도 · 현금영수증 권함 금액 · 카드 링크는 env 가 있을 때만", async () => {
   reset();
@@ -191,5 +206,78 @@ test("GET /api/payments/weekend-links — 주말 자유반 · 통합반 4종 그
       if (prev[k] === undefined) delete process.env[k];
       else process.env[k] = prev[k];
     }
+  }
+});
+
+test("POST — 동시 2건 요청 시 인플라이트 락으로 sbInsert 1회만 호출(TOCTOU 방어) · 응답 키 집합 유지", async () => {
+  reset();
+  st.selectDelayMs = 60;
+  const [a, b] = await Promise.all([
+    call("POST", "/payment-requests", { productKey: "lesson33", quantity: 1, depositorName: "가나다" }),
+    call("POST", "/payment-requests", { productKey: "lesson33", quantity: 1, depositorName: "가나다" }),
+  ]);
+  assert.equal(a.status, 200);
+  assert.equal(b.status, 200);
+  assert.equal(st.inserts.length, 1);
+  assert.equal(st.cards.length, 1);
+  assert.deepEqual(a.json, b.json);
+  assert.deepEqual(Object.keys(a.json).sort(), ["games", "method", "ownerNotified", "quantity", "requestId", "status", "unitGames", "won"]);
+});
+
+test("POST — 동일 Idempotency-Key 재요청 시 sbInsert 1회만 · 타 학생 격리 · 형식 위반 키 무시", async () => {
+  reset();
+  const headers = { "Idempotency-Key": "payreq-idem-test-0001" };
+  const r1 = await call("POST", "/payment-requests", { productKey: "lesson21", depositorName: "가나다" }, { headers });
+  const r2 = await call("POST", "/payment-requests", { productKey: "lesson21", depositorName: "가나다" }, { headers });
+  assert.equal(r1.status, 200);
+  assert.equal(r2.status, 200);
+  assert.equal(st.inserts.length, 1);
+  assert.deepEqual(r1.json, r2.json);
+  assert.deepEqual(Object.keys(r2.json).sort(), ["games", "method", "ownerNotified", "quantity", "requestId", "status", "unitGames", "won"]);
+
+  // 다른 수강생이 같은 Idempotency-Key 를 보내도 캐시가 섞이지 않는다
+  const rOther = await call("POST", "/payment-requests", { productKey: "lesson21", depositorName: "다른학생" }, { headers, session: sid8 });
+  assert.equal(rOther.status, 200);
+  assert.equal(st.inserts.length, 2);
+  assert.notEqual(rOther.json.requestId, r1.json.requestId);
+
+  // 8자 미만·허용 외 문자 Idempotency-Key 는 캐시 키로 쓰지 않고 정상 처리한다
+  const badKey = { "Idempotency-Key": "short!" };
+  const rBad1 = await call("POST", "/payment-requests", { productKey: "lesson10", depositorName: "가나다" }, { headers: badKey });
+  const rBad2 = await call("POST", "/payment-requests", { productKey: "lesson10", depositorName: "가나다", confirmDuplicate: true }, { headers: badKey });
+  assert.equal(rBad1.status, 200);
+  assert.equal(rBad2.status, 200);
+  assert.notEqual(rBad1.json.requestId, rBad2.json.requestId);
+});
+
+test("POST — deps.payreqCard 지연(1500ms)·reject 시 HTTP 응답 즉시(<500ms) 반환 · 서버 크래시 없음", async () => {
+  reset();
+  let unhandled = 0;
+  const onUnhandled = () => { unhandled++; };
+  process.on("unhandledRejection", onUnhandled);
+  let timer = null;
+  try {
+    st.cardHandler = () => new Promise((_resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("discord_slow_fail")), 1500);
+      timer.unref?.();
+    });
+    const t0 = Date.now();
+    const rSlow = await call("POST", "/payment-requests", { productKey: "lesson10", depositorName: "가나다" });
+    const dtSlow = Date.now() - t0;
+    assert.equal(rSlow.status, 200);
+    assert.ok(dtSlow < 500, `expected <500ms, got ${dtSlow}ms`);
+    assert.equal(st.cards.length, 1);
+
+    st.cardHandler = () => Promise.reject(new Error("discord_down"));
+    const t1 = Date.now();
+    const rRej = await call("POST", "/payment-requests", { productKey: "lesson10", depositorName: "가나다", confirmDuplicate: true });
+    const dtRej = Date.now() - t1;
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(rRej.status, 200);
+    assert.ok(dtRej < 500, `expected <500ms, got ${dtRej}ms`);
+    assert.equal(unhandled, 0);
+  } finally {
+    if (timer) clearTimeout(timer);
+    process.off("unhandledRejection", onUnhandled);
   }
 });

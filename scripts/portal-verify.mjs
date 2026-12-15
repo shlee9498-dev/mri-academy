@@ -23,7 +23,10 @@ const SECRET = process.env.RAILWAY_PORTAL_SHARED_SECRET;
 // 학생 1(id=7)은 판수 33 등록 / 진행 21+(-3 정정) → 잔여 15.
 // 세션 #101 원본 8판, #102 정정행(-3, memo 「대상 #101」) → 순합 5판 한 행으로 나와야 한다.
 const DB = {
-  students: [{ id: 7, carry_games: 0, trainer_id: 1, discord_id: "D7", status: "active" }],
+  students: [
+    { id: 7, name: "테스트학생", carry_games: 0, trainer_id: 1, discord_id: "D7", status: "active" },
+    { id: 8, name: "다른학생", carry_games: 0, trainer_id: 2, discord_id: "D8", status: "active" },
+  ],
   lesson_enrollments: [{ student_id: 7, games_total: 33, status: "active" }],
   lesson_sessions: [
     { id: 101, student_id: 7, trainer_id: 1, played_at: "2026-08-20", games: 8, memo: null, created_at: "2026-08-20T10:00:00Z" },
@@ -32,9 +35,12 @@ const DB = {
   ],
   staff: [{ id: 1, name: "트레이너 A" }, { id: 2, name: "트레이너 B" }],
   courses: [],
+  payment_requests: [],
 };
 
 const MISSING = new Set(["lesson_session_titles", "lesson_journals", "journal_feedback"]);
+const payreqHooks = { insertCount: 0, selectDelayMs: 0, cardCalls: [], cardHandler: null };
+let nextPayreqId = 500;
 
 function parseQuery(q) {
   const out = {};
@@ -50,6 +56,9 @@ async function sbSelect(table, query) {
   if (table === "staff" && String(query).includes("contact_phone")) {
     const e = new Error("PGRST204"); e.status = 400; e.body = "column does not exist"; throw e;
   }
+  if (table === "payment_requests" && payreqHooks.selectDelayMs > 0) {
+    await new Promise((r) => setTimeout(r, payreqHooks.selectDelayMs));
+  }
   const rows = DB[table] || [];
   const q = parseQuery(query);
   let out = rows;
@@ -63,25 +72,39 @@ async function sbSelect(table, query) {
   if (q.limit) out = out.slice(0, Number(q.limit));
   return out.map((r) => ({ ...r }));
 }
-const sbInsert = async () => { throw new Error("not used"); };
+const sbInsert = async (table, row) => {
+  if (table === "payment_requests") {
+    payreqHooks.insertCount++;
+    const saved = { id: nextPayreqId++, status: "pending", created_at: new Date().toISOString(), ...row };
+    DB.payment_requests.push(saved);
+    return saved;
+  }
+  throw new Error("not used");
+};
 const sbPatch = async () => { throw new Error("not used"); };
+const sbRpc = async (fn) => (fn === "portal_remaining_by_trainer" ? [] : null);
 const limit = () => (_req, _res, next) => next();
+const payreqCard = async (row) => {
+  payreqHooks.cardCalls.push(row);
+  if (payreqHooks.cardHandler) return payreqHooks.cardHandler(row);
+  return true;
+};
 
 // ── 서버 기동 ────────────────────────────────────────────────────────────────
 const app = express();
 app.use(express.json());
 const { createRequire } = await import("node:module");
 const require_ = createRequire(import.meta.url);
-require_("../student-portal.cjs")(app, { sbSelect, sbInsert, sbPatch, limit });
+require_("../student-portal.cjs")(app, { sbSelect, sbInsert, sbPatch, sbRpc, limit, payreqCard });
 
 const server = app.listen(0);
 await new Promise((r) => server.once("listening", r));
 const PORT = server.address().port;
 
-function call(method, path, { secret = SECRET, sid, body } = {}) {
+function call(method, path, { secret = SECRET, sid, body, headers: extraHeaders = {} } = {}) {
   return new Promise((resolve) => {
     const payload = body === undefined ? null : JSON.stringify(body);
-    const headers = {};
+    const headers = { ...extraHeaders };
     if (secret !== null) headers["x-portal-secret"] = secret;
     if (sid) headers["x-portal-session"] = sid;
     if (payload) { headers["content-type"] = "application/json"; headers["content-length"] = Buffer.byteLength(payload); }
@@ -199,6 +222,83 @@ ok("DDL 미실행 시 피드백은 빈 배열",
 
 // 7) logout
 ok("logout 204", (await call("POST", "/api/student-portal/logout", { sid: SID, body: {} })).status === 204);
+
+// 8) POST /payment-requests 중복 제출 방어 (TOCTOU 락 · Idempotency-Key · payreqCard 비동기 분리)
+const EXPECTED_PAYREQ_KEYS = ["games", "method", "ownerNotified", "quantity", "requestId", "status", "unitGames", "won"];
+let unhandledRejections = 0;
+const onUnhandled = () => { unhandledRejections++; };
+process.on("unhandledRejection", onUnhandled);
+
+// 8-a) 동시 2건 요청 → sbInsert 정확히 1회(TOCTOU 차단) + 동일 응답 키 집합
+DB.payment_requests = [];
+payreqHooks.insertCount = 0;
+payreqHooks.cardCalls = [];
+payreqHooks.selectDelayMs = 60;
+const [c1, c2] = await Promise.all([
+  call("POST", "/api/student-portal/payment-requests", { sid: SID, body: { productKey: "lesson10", depositorName: "가나다" } }),
+  call("POST", "/api/student-portal/payment-requests", { sid: SID, body: { productKey: "lesson10", depositorName: "가나다" } }),
+]);
+payreqHooks.selectDelayMs = 0;
+ok("동시 2건 POST → 둘 다 200 · 동일 requestId", c1.status === 200 && c2.status === 200 && c1.json?.requestId === c2.json?.requestId,
+   `c1=${c1.status}/${c1.json?.requestId} c2=${c2.status}/${c2.json?.requestId}`);
+ok("동시 2건 POST → sbInsert 정확히 1회(TOCTOU 방어)", payreqHooks.insertCount === 1, `insertCount=${payreqHooks.insertCount}`);
+ok("동시 2건 POST → 응답 키 집합 기존 계약과 100% 동일",
+   JSON.stringify(Object.keys(c1.json || {}).sort()) === JSON.stringify(EXPECTED_PAYREQ_KEYS),
+   JSON.stringify(Object.keys(c1.json || {}).sort()));
+ok("동시 2건 POST → 금지 키 0건", findForbidden(c1.json).length === 0, findForbidden(c1.json).join(","));
+
+// 8-b) 동일 Idempotency-Key 재요청 → sbInsert 1회만 · 동일 응답 반환
+DB.payment_requests = [];
+payreqHooks.insertCount = 0;
+payreqHooks.cardCalls = [];
+const idemHeaders = { "Idempotency-Key": "payreq_idem_key_2026_001" };
+const i1 = await call("POST", "/api/student-portal/payment-requests", {
+  sid: SID, headers: idemHeaders, body: { productKey: "lesson21", depositorName: "가나다" },
+});
+const i2 = await call("POST", "/api/student-portal/payment-requests", {
+  sid: SID, headers: idemHeaders, body: { productKey: "lesson21", depositorName: "가나다" },
+});
+ok("동일 Idempotency-Key 재요청 → sbInsert 1회만", payreqHooks.insertCount === 1, `insertCount=${payreqHooks.insertCount}`);
+ok("동일 Idempotency-Key 재요청 → 동일 응답 본문 반환", i1.status === 200 && i2.status === 200 && JSON.stringify(i1.json) === JSON.stringify(i2.json),
+   `i1=${JSON.stringify(i1.json)} i2=${JSON.stringify(i2.json)}`);
+ok("Idempotency-Key 캐시 응답 → 키 집합 기존 계약과 100% 동일",
+   JSON.stringify(Object.keys(i2.json || {}).sort()) === JSON.stringify(EXPECTED_PAYREQ_KEYS),
+   JSON.stringify(Object.keys(i2.json || {}).sort()));
+
+// 8-c) payreqCard 지연(1500ms) 및 reject → HTTP 응답 즉시(<500ms) 반환 · 서버 크래시 없음
+DB.payment_requests = [];
+payreqHooks.insertCount = 0;
+payreqHooks.cardCalls = [];
+let slowTimer = null;
+payreqHooks.cardHandler = () => new Promise((_resolve, reject) => {
+  slowTimer = setTimeout(() => reject(new Error("simulated_discord_timeout")), 1500);
+  slowTimer.unref?.();
+});
+const tSlow = Date.now();
+const slowRes = await call("POST", "/api/student-portal/payment-requests", {
+  sid: SID, body: { productKey: "lesson33", depositorName: "가나다" },
+});
+const elapsedSlow = Date.now() - tSlow;
+ok("payreqCard 지연 시 HTTP 응답 즉시(<500ms) 200 반환", slowRes.status === 200 && elapsedSlow < 500,
+   `status=${slowRes.status} elapsed=${elapsedSlow}ms`);
+ok("payreqCard 비동기 호출은 정상 실행됨", payreqHooks.cardCalls.length === 1, `cardCalls=${payreqHooks.cardCalls.length}`);
+
+// 즉시 reject 케이스
+DB.payment_requests = [];
+payreqHooks.cardCalls = [];
+payreqHooks.cardHandler = () => Promise.reject(new Error("simulated_discord_down"));
+const tRej = Date.now();
+const rejRes = await call("POST", "/api/student-portal/payment-requests", {
+  sid: SID, body: { productKey: "lesson10", depositorName: "가나다", confirmDuplicate: true },
+});
+const elapsedRej = Date.now() - tRej;
+await new Promise((r) => setTimeout(r, 30));
+ok("payreqCard reject 시 즉시(<500ms) 200 · unhandledRejection 0건",
+   rejRes.status === 200 && elapsedRej < 500 && unhandledRejections === 0,
+   `status=${rejRes.status} elapsed=${elapsedRej}ms unhandled=${unhandledRejections}`);
+if (slowTimer) clearTimeout(slowTimer);
+payreqHooks.cardHandler = null;
+process.off("unhandledRejection", onUnhandled);
 
 server.close();
 console.log(`\n${fail === 0 ? "✅" : "❌"} 통과 ${pass} · 실패 ${fail}`);
