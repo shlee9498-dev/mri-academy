@@ -422,6 +422,44 @@ module.exports = function mountStudentPortal(app, deps) {
     });
   }));
 
+  // POST /payment-requests 중복 제출 방어(Item #396) — Idempotency-Key 메모리 TTL 캐시 + 인플라이트 TOCTOU 락
+  //   응답 JSON 키 집합은 기존 계약(§9.5 · §9.27)과 100% 동일하게 유지한다(mri-student-app 엄격 가드 호환).
+  const PAYREQ_IDEM_RE = /^[A-Za-z0-9_.:-]{8,128}$/;
+  const PAYREQ_IDEM_TTL_MS = 15 * 60 * 1000;
+  const PAYREQ_IDEM_MAX = 500;
+  const payreqIdemCache = new Map();                 // `${studentId}:${idemKey}` → { payload, at }
+  const payreqInFlight = new Map();                  // lockKey → Promise<{ ok, payload?, status?, code?, extra? }>
+
+  function readPayreqIdemKey(req) {
+    const raw = req.headers?.["idempotency-key"];
+    if (typeof raw !== "string") return null;
+    const trimmed = raw.trim();
+    return PAYREQ_IDEM_RE.test(trimmed) ? trimmed : null;
+  }
+  function getPayreqIdem(cacheKey) {
+    const hit = payreqIdemCache.get(cacheKey);
+    if (!hit) return null;
+    if (Date.now() - hit.at > PAYREQ_IDEM_TTL_MS) {
+      payreqIdemCache.delete(cacheKey);
+      return null;
+    }
+    return hit.payload;
+  }
+  function setPayreqIdem(cacheKey, payload) {
+    const now = Date.now();
+    if (payreqIdemCache.size >= PAYREQ_IDEM_MAX) {
+      for (const [k, v] of payreqIdemCache) {
+        if (now - v.at > PAYREQ_IDEM_TTL_MS) payreqIdemCache.delete(k);
+      }
+      while (payreqIdemCache.size >= PAYREQ_IDEM_MAX) {
+        const oldest = payreqIdemCache.keys().next().value;
+        if (oldest === undefined) break;
+        payreqIdemCache.delete(oldest);
+      }
+    }
+    payreqIdemCache.set(cacheKey, { payload, at: now });
+  }
+
   // POST /payment-requests — { productKey, quantity?, method?, depositorName | orderNo, cashReceipt?, trainerId?, confirmDuplicate? }
   //   계약 §9.5(2026-09-30 묶음) — 판정은 payreq-intake.cjs 한 벌. 금액 · 판수는 본문에 없다(bodyOnly 가 400).
   app.post(`${PREFIX}/payment-requests`, rateLimit("portalPayreq", 10, 60_000),
@@ -437,95 +475,139 @@ module.exports = function mountStudentPortal(app, deps) {
         if (!pickedTrainer) return fail(res, 400, "invalid_body");
       }
 
-      // 대기 중 신청이 있어도 새 신청은 받는다(오너 지시 2026-09-30 · 종전 409 request_pending 폐지).
-      // 막는 건 **방금 같은 신청** 하나 — 같은 상품 · 같은 금액이 10분 안에 또 오면 앱이 한 번 확인받는다.
-      if (!parsed.confirmDuplicate) {
-        const since = new Date(Date.now() - payreqIntake.RECENT_DUP_MS).toISOString();
-        const recent = await sbSelect("payment_requests",
-          `select=id,status,kind,games,amount,created_at&student_id=eq.${req.portal.sub}`
-          + `&created_at=gte.${encodeURIComponent(since)}&status=in.(pending,approved)&order=id.desc&limit=10`);
-        const dup = payreqIntake.recentDuplicate(recent, { kind: p.kind, games: parsed.games, won: parsed.won });
-        if (dup) return failWith(res, 409, "recent_duplicate",
-          { requestId: opaqueId("payreq", dup.id), requestedAt: dup.created_at });
-      }
-      // 같은 그로블 주문번호 두 번 금지(대기 · 승인). 반려된 번호는 다시 쓸 수 있다. DB 부분 유니크(§49)가 경합도 막는다.
-      if (parsed.method === "card") {
-        const used = await sbSelect("payment_requests",
-          `select=id&pay_channel=eq.groble&deposit_ref=eq.${encodeURIComponent(parsed.orderNo)}&status=in.(pending,approved)&limit=1`);
-        if (used.length) return fail(res, 409, "order_used");
+      const idemKey = readPayreqIdemKey(req);
+      const idemCacheKey = idemKey ? `${req.portal.sub}:${idemKey}` : null;
+      if (idemCacheKey) {
+        const cached = getPayreqIdem(idemCacheKey);
+        if (cached) return send(res, cached);
       }
 
-      const stu = (await sbSelect("students",
-        `select=name,trainer_id,discord_id&id=eq.${req.portal.sub}`))[0];
-      if (!stu) return fail(res, 403, "account_link_pending");
-      // 어느 트레이너 판수로 들어갈지(계약 §9.5 · 오너 OK 2026-09-30) — 승인되면 이 트레이너로 등록이 생긴다(payreq_apply).
-      //   ① 앱이 고른 trainerId(활성 트레이너 · 오너만) ② 없으면 판수가 모자란 트레이너(여럿이면 가장 많이 모자란 쪽)
-      //   ③ 그것도 없으면 담당. 종전엔 늘 담당이라, 담당과 모자란 트레이너가 다르면 승인돼도 부족이 안 풀렸다.
-      let targetTrainer = null;
-      if (pickedTrainer) {
-        const t = (await sbSelect("staff", `select=id,role,active&id=eq.${pickedTrainer}&limit=1`))[0];
-        if (!t || t.active === false || !["trainer", "owner"].includes(t.role)) return fail(res, 400, "invalid_body");
-        targetTrainer = t.id;
-      } else {
-        const short = (await remainingByTrainer(req.portal.sub)).filter((r) => r.remaining < 0)
-          .sort((a, b) => a.remaining - b.remaining || a.trainerId - b.trainerId)[0];
-        targetTrainer = short?.trainerId ?? stu.trainer_id ?? null;
-      }
-      let trainerName = "미배정", trainerDiscord = null;
-      if (targetTrainer) {
-        const t = await sbSelect("staff", `select=name,discord_id&id=eq.${targetTrainer}`);
-        if (t[0]?.name) trainerName = t[0].name;
-        trainerDiscord = t[0]?.discord_id || null;
+      const sendOut = (out) => {
+        if (out.ok) return send(res, out.payload);
+        if (out.extra) return failWith(res, out.status, out.code, out.extra);
+        return fail(res, out.status, out.code);
+      };
+
+      const dedupLockKey = `dedup:${req.portal.sub}:${p.key}:${parsed.quantity}:${parsed.won}`;
+      const idemLockKey = idemCacheKey ? `idem:${idemCacheKey}` : null;
+      const existing = (idemLockKey && payreqInFlight.get(idemLockKey)) || payreqInFlight.get(dedupLockKey);
+      if (existing) {
+        const out = await existing;
+        return sendOut(out);
       }
 
-      const isCard = parsed.method === "card";
-      let row;
+      const work = (async () => {
+        // 대기 중 신청이 있어도 새 신청은 받는다(오너 지시 2026-09-30 · 종전 409 request_pending 폐지).
+        // 막는 건 **방금 같은 신청** 하나 — 같은 상품 · 같은 금액이 10분 안에 또 오면 앱이 한 번 확인받는다.
+        if (!parsed.confirmDuplicate) {
+          const since = new Date(Date.now() - payreqIntake.RECENT_DUP_MS).toISOString();
+          const recent = await sbSelect("payment_requests",
+            `select=id,status,kind,games,amount,created_at&student_id=eq.${req.portal.sub}`
+            + `&created_at=gte.${encodeURIComponent(since)}&status=in.(pending,approved)&order=id.desc&limit=10`);
+          const dup = payreqIntake.recentDuplicate(recent, { kind: p.kind, games: parsed.games, won: parsed.won });
+          if (dup) return { ok: false, status: 409, code: "recent_duplicate",
+            extra: { requestId: opaqueId("payreq", dup.id), requestedAt: dup.created_at } };
+        }
+        // 같은 그로블 주문번호 두 번 금지(대기 · 승인). 반려된 번호는 다시 쓸 수 있다. DB 부분 유니크(§49)가 경합도 막는다.
+        if (parsed.method === "card") {
+          const used = await sbSelect("payment_requests",
+            `select=id&pay_channel=eq.groble&deposit_ref=eq.${encodeURIComponent(parsed.orderNo)}&status=in.(pending,approved)&limit=1`);
+          if (used.length) return { ok: false, status: 409, code: "order_used" };
+        }
+
+        const stu = (await sbSelect("students",
+          `select=name,trainer_id,discord_id&id=eq.${req.portal.sub}`))[0];
+        if (!stu) return { ok: false, status: 403, code: "account_link_pending" };
+        // 어느 트레이너 판수로 들어갈지(계약 §9.5 · 오너 OK 2026-09-30) — 승인되면 이 트레이너로 등록이 생긴다(payreq_apply).
+        //   ① 앱이 고른 trainerId(활성 트레이너 · 오너만) ② 없으면 판수가 모자란 트레이너(여럿이면 가장 많이 모자란 쪽)
+        //   ③ 그것도 없으면 담당. 종전엔 늘 담당이라, 담당과 모자란 트레이너가 다르면 승인돼도 부족이 안 풀렸다.
+        let targetTrainer = null;
+        if (pickedTrainer) {
+          const t = (await sbSelect("staff", `select=id,role,active&id=eq.${pickedTrainer}&limit=1`))[0];
+          if (!t || t.active === false || !["trainer", "owner"].includes(t.role)) return { ok: false, status: 400, code: "invalid_body" };
+          targetTrainer = t.id;
+        } else {
+          const short = (await remainingByTrainer(req.portal.sub)).filter((r) => r.remaining < 0)
+            .sort((a, b) => a.remaining - b.remaining || a.trainerId - b.trainerId)[0];
+          targetTrainer = short?.trainerId ?? stu.trainer_id ?? null;
+        }
+        let trainerName = "미배정", trainerDiscord = null;
+        if (targetTrainer) {
+          const t = await sbSelect("staff", `select=name,discord_id&id=eq.${targetTrainer}`);
+          if (t[0]?.name) trainerName = t[0].name;
+          trainerDiscord = t[0]?.discord_id || null;
+        }
+
+        const isCard = parsed.method === "card";
+        let row;
+        try {
+          row = await sbInsert("payment_requests", {
+            student_id: req.portal.sub, student_name: stu.name,
+            trainer_id: targetTrainer ?? null, trainer_name: trainerName,
+            kind: p.kind, amount: parsed.won, games: parsed.games, quantity: parsed.quantity,
+            paid_on: kstToday(),
+            // 채널을 적는다 — 승인 때 §18d 가 이 값으로 수수료(그로블 4.84%)를 기록한다. 종전 앱 신청은 null(= 계좌이체).
+            pay_channel: isCard ? "groble" : "transfer",
+            deposit_ref: isCard ? parsed.orderNo : null,
+            // 입금자명은 memo 로 간다 — 전용 칸을 만들지 않는다(§18 표를 그대로 쓴다). 카드는 주문번호가 deposit_ref 에 있다.
+            memo: isCard ? "앱 카드 결제 신청" : `앱 입금 신청 · 입금자 ${parsed.depositor}`,
+            // 현금영수증 번호 원문은 이 칸 한 곳에만 둔다(계약 §9.5 — 오너 카드만 원문 · 나머지 뒤 4자리).
+            cash_receipt_purpose: parsed.cashReceipt?.purpose ?? null,
+            cash_receipt_number: parsed.cashReceipt?.number ?? null,
+            // "app:<명부 id>" = 앱에서 수강생이 낸 신청이라는 표시다. server.js 승인 처리가 이걸 보고
+            // 결과 통보를 **수강생에게 요체로** 보낸다 — 트레이너용 반말 통보가 수강생에게 가지 않게.
+            // (이 칸은 원래 신청 트레이너의 디코 id 다. 그 경로는 그대로다.)
+            requested_by: `app:${req.portal.sub}`,
+          });
+        } catch (e) {
+          let code = null; try { code = JSON.parse(e?.body || "{}").code; } catch { /* 본문 없음 */ }
+          if (code === "23505" && isCard) return { ok: false, status: 409, code: "order_used" }; // 사전 조회와 경합 — 부분 유니크가 잡았다
+          console.error("portal_payreq_insert", e?.message);                                      // 번호 원문은 본문에 없다(오류 메시지뿐)
+          return { ok: false, status: 503, code: "portal_unavailable" };
+        }
+
+        // 카드가 못 가도 신청 행은 남긴다 — 막으면 이미 보낸 돈이 어디에도 안 남는다.
+        // Discord DM(payreqCard) 대기 때문에 BFF 10초 타임아웃 → 재시도 중복 신청이 나지 않게 비동기로 분리한다.
+        const hasPayreqCard = typeof deps.payreqCard === "function";
+        if (hasPayreqCard) {
+          Promise.resolve()
+            .then(() => deps.payreqCard?.(row))
+            .catch((e) => console.error("payreq_card_async", e?.message || e));
+        }
+        // 담당 트레이너에게도 한 통(계약 §9.6). 운영진 대상이라 반말, 돈 문구라 이모지 없이.
+        // 승인은 오너가 하고 트레이너는 알고만 있으면 된다 — 실패해도 신청은 끝난 것이다.
+        // ⚠️ 현금영수증 번호는 트레이너 DM 에 싣지 않는다(계약 §9.5).
+        const what = parsed.quantity > 1 ? `${p.label} × ${parsed.quantity}(${parsed.games}회)` : p.label;
+        if (typeof deps.discordDM === "function") {
+          Promise.resolve()
+            .then(() => deps.discordDM?.(trainerDiscord, isCard
+              ? `카드 결제 신청이 들어왔어 — ${stu.name} ${what} ${parsed.won.toLocaleString("ko-KR")}원, 오너가 그로블 주문 확인 중이야`
+              : `입금 신청이 들어왔어 — ${stu.name} ${what} ${parsed.won.toLocaleString("ko-KR")}원, 오너가 통장 확인 중이야`))
+            .catch(() => {});
+        }
+        const payload = {
+          requestId: opaqueId("payreq", row.id),
+          status: "pending",
+          quantity: parsed.quantity,
+          games: parsed.games,
+          unitGames: p.games,               // 1개(단가) 판수 — 「33판 × 3」을 앱이 나눗셈으로 만들지 않게(계약 §9.27 · 2026-10-02)
+          won: parsed.won,
+          method: parsed.method,
+          ownerNotified: hasPayreqCard,
+        };
+        if (idemCacheKey) setPayreqIdem(idemCacheKey, payload);
+        return { ok: true, payload };
+      })();
+
+      payreqInFlight.set(dedupLockKey, work);
+      if (idemLockKey) payreqInFlight.set(idemLockKey, work);
       try {
-        row = await sbInsert("payment_requests", {
-          student_id: req.portal.sub, student_name: stu.name,
-          trainer_id: targetTrainer ?? null, trainer_name: trainerName,
-          kind: p.kind, amount: parsed.won, games: parsed.games, quantity: parsed.quantity,
-          paid_on: kstToday(),
-          // 채널을 적는다 — 승인 때 §18d 가 이 값으로 수수료(그로블 4.84%)를 기록한다. 종전 앱 신청은 null(= 계좌이체).
-          pay_channel: isCard ? "groble" : "transfer",
-          deposit_ref: isCard ? parsed.orderNo : null,
-          // 입금자명은 memo 로 간다 — 전용 칸을 만들지 않는다(§18 표를 그대로 쓴다). 카드는 주문번호가 deposit_ref 에 있다.
-          memo: isCard ? "앱 카드 결제 신청" : `앱 입금 신청 · 입금자 ${parsed.depositor}`,
-          // 현금영수증 번호 원문은 이 칸 한 곳에만 둔다(계약 §9.5 — 오너 카드만 원문 · 나머지 뒤 4자리).
-          cash_receipt_purpose: parsed.cashReceipt?.purpose ?? null,
-          cash_receipt_number: parsed.cashReceipt?.number ?? null,
-          // "app:<명부 id>" = 앱에서 수강생이 낸 신청이라는 표시다. server.js 승인 처리가 이걸 보고
-          // 결과 통보를 **수강생에게 요체로** 보낸다 — 트레이너용 반말 통보가 수강생에게 가지 않게.
-          // (이 칸은 원래 신청 트레이너의 디코 id 다. 그 경로는 그대로다.)
-          requested_by: `app:${req.portal.sub}`,
-        });
-      } catch (e) {
-        let code = null; try { code = JSON.parse(e?.body || "{}").code; } catch { /* 본문 없음 */ }
-        if (code === "23505" && isCard) return fail(res, 409, "order_used");      // 사전 조회와 경합 — 부분 유니크가 잡았다
-        console.error("portal_payreq_insert", e?.message);                          // 번호 원문은 본문에 없다(오류 메시지뿐)
-        return fail(res, 503, "portal_unavailable");
+        const out = await work;
+        return sendOut(out);
+      } finally {
+        if (payreqInFlight.get(dedupLockKey) === work) payreqInFlight.delete(dedupLockKey);
+        if (idemLockKey && payreqInFlight.get(idemLockKey) === work) payreqInFlight.delete(idemLockKey);
       }
-
-      // 카드가 못 가도 신청 행은 남긴다 — 막으면 이미 보낸 돈이 어디에도 안 남는다.
-      const notified = await deps.payreqCard?.(row).catch(() => false);
-      // 담당 트레이너에게도 한 통(계약 §9.6). 운영진 대상이라 반말, 돈 문구라 이모지 없이.
-      // 승인은 오너가 하고 트레이너는 알고만 있으면 된다 — 실패해도 신청은 끝난 것이다.
-      // ⚠️ 현금영수증 번호는 트레이너 DM 에 싣지 않는다(계약 §9.5).
-      const what = parsed.quantity > 1 ? `${p.label} × ${parsed.quantity}(${parsed.games}회)` : p.label;
-      deps.discordDM?.(trainerDiscord, isCard
-        ? `카드 결제 신청이 들어왔어 — ${stu.name} ${what} ${parsed.won.toLocaleString("ko-KR")}원, 오너가 그로블 주문 확인 중이야`
-        : `입금 신청이 들어왔어 — ${stu.name} ${what} ${parsed.won.toLocaleString("ko-KR")}원, 오너가 통장 확인 중이야`)
-        ?.catch?.(() => {});
-      send(res, {
-        requestId: opaqueId("payreq", row.id),
-        status: "pending",
-        quantity: parsed.quantity,
-        games: parsed.games,
-        unitGames: p.games,               // 1개(단가) 판수 — 「33판 × 3」을 앱이 나눗셈으로 만들지 않게(계약 §9.27 · 2026-10-02)
-        won: parsed.won,
-        method: parsed.method,
-        ownerNotified: notified === true,
-      });
     }));
 
   // GET /payment-requests — 내 신청 내역(최근 20건). 「승인 기다리는 중」 화면이 쓴다.
