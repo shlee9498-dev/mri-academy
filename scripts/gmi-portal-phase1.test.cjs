@@ -674,4 +674,16 @@ test("Migration SQL & gmi.html satisfy schema, RLS, UI tab & noindex contracts",
   assert.match(html, /\/api\/gmi\/admin\/summary/);
   assert.match(html, /\/api\/gmi\/admin\/status/);
   assert.match(html, /\/api\/gmi\/admin\/reveal/);
+
+  // PR #370 (12/15 확정) 4등급(G/m/I/병아리) 정본 동기화 계약
+  assert.match(html, /병아리/);
+  assert.match(html, /크리스탈 4/);
+  assert.match(html, /150/);
+  assert.match(html, /3500/);
+  assert.match(html, /250/);
+  assert.match(html, /4000/);
+  assert.match(html, /350/);
+  assert.doesNotMatch(html, /45기 합격 시 I 자동 부여|45기 합격 \+ 신상등록 승인 완료 시 부여/);
+  assert.doesNotMatch(html, /팀장 자격/);
+  assert.doesNotMatch(html, /50판|140딜|조준|부서장|3400|44기/);
 });
