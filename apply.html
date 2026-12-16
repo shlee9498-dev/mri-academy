@@ -298,7 +298,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
           <label><input type="radio" name="applyType" value="통합반">통합반 (지정 8회 + 주말 자유반 4주 · 429,000원)</label>
         </div>
         <div class="hint">트레이너 레슨 수강권은 양도·현금화가 불가한 온라인 1:1·그룹 교육 수강권이며, 정해진 상품 버튼으로만 구매할 수 있어요(임의 금액 입력 불가). 쓰는 규칙: 그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회. 레벨 테스트 없이 수강권을 고르면 1회차 첫날 수업에서 진단과 코칭을 함께 진행해요</div>
-        <div class="hint"><b>30회 수강권부터 멤버십 첫 결제 할인</b> · 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30회 135,000원 · 100회 432,000원 (10회 · 20회 할인 없음) · <a href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a></div>
+        <div class="hint"><b>30회 수강권부터 멤버십 첫 결제 할인</b> · 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30회 135,000원 · 100회 432,000원 (10회 · 20회 할인 없음). 이미 멤버십 할인을 받았다면 다음 결제에는 중복 적용되지 않아요 · <a href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a></div>
         <div class="hint"><b>주말 자유반 · 통합반</b> · 토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요 · 직강생가(149,000원)는 이무리 직강 수강생 전용가 · 확인 후 적용 · 체험(39,000원)은 정규 등록 시 39,000원 차감돼요</div>
       </div>
     </div>
@@ -832,7 +832,7 @@ document.querySelectorAll('input[name="applyType"]').forEach((el) => {
 // 30P · 100P — 이무리 유튜브 멤버십 첫 결제 10% 할인 안내(카드 정가 결제 오인 방지 · 레드팀 #768)
 const YT_MEMBERSHIP_URL = "https://www.youtube.com/@mriacademy-w6v/join";
 function memberNoteText(f){
-  return f && f.member ? `이무리 유튜브 멤버십 가입 시 첫 결제 ${f.member.toLocaleString()}원(무독이들 · MRI회원 등 전 등급 · 1회 10% 할인)은 신청·상담 시 멤버십 가입 화면 확인 후 적용돼요(계좌이체로 할인 금액 입금 가능)` : "";
+  return f && f.member ? `이무리 유튜브 멤버십 가입 시 첫 결제 ${f.member.toLocaleString()}원(무독이들 · MRI회원 등 전 등급 · 1회 10% 할인)은 신청·상담 시 멤버십 가입 화면 확인 후 적용돼요(계좌이체로 할인 금액 입금 가능). 멤버십 할인은 1인 1회 한정이며 이전 결제 이력 확인 후 중복 적용되지 않아요` : "";
 }
 function setMemberNote(id, f){
   const el = document.getElementById(id);
@@ -881,6 +881,11 @@ function syncGroblePayLink(grobleKey){
   el.hidden = true;
   el.removeAttribute("href");
   if (!grobleKey) return;
+  const fallback = AI.safeHttps(GROBLE_FALLBACK_LINKS[grobleKey]);
+  if (fallback) {
+    el.href = fallback;
+    el.hidden = false;
+  }
   loadWeekendGrobleLinks().then((links) => {
     const safe = AI.safeHttps((links && links[grobleKey]) || GROBLE_FALLBACK_LINKS[grobleKey]);
     if (!safe || !currentFee || currentFee.grobleKey !== grobleKey) return;
