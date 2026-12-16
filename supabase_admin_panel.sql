@@ -9433,3 +9433,23 @@ ALTER TABLE public.event_captain_reports ENABLE ROW LEVEL SECURITY;
 
 NOTIFY pgrst, 'reload schema';
 -- ============================================================================
+
+-- ============================================================================
+-- §121. payments.membership_discount_used 추가형 DDL (q_1797410 · 2026-12-16 · 더하기만)
+--       - 이무리 유튜브 멤버십 첫 결제 10% 할인(30회 135,000 · 100회 432,000) 1회 사용 여부 플래그
+--       - 기존 행 100% 무손실 유지(DEFAULT FALSE · 금액 컬럼 무변경)
+--       - 정본 마이그레이션 및 소급 조회/UPDATE 초안: supabase/migrations/20261216_0120_payments_membership_discount_used.sql
+--       - 실행 전 스냅샷 백업 필수 · 오너 실행 후 NOTIFY pgrst 포함
+-- ============================================================================
+ALTER TABLE public.payments
+  ADD COLUMN IF NOT EXISTS membership_discount_used BOOLEAN NOT NULL DEFAULT FALSE;
+
+COMMENT ON COLUMN public.payments.membership_discount_used IS
+  '이무리 유튜브 멤버십 첫 결제 10% 할인(30회 135,000원 · 100회 432,000원) 1회 사용 여부 — 다음 결제 중복 할인 방지용(금액 컬럼 무변경 · q_1797410)';
+
+CREATE INDEX IF NOT EXISTS idx_payments_membership_discount_used
+  ON public.payments (student_id, paid_at DESC)
+  WHERE membership_discount_used = TRUE;
+
+NOTIFY pgrst, 'reload schema';
+-- ============================================================================

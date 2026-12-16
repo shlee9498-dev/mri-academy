@@ -486,3 +486,32 @@ test("payment-fail — 새 빈 신청서로 보내지 않는다(중복 방지) �
   assert.ok(html.includes("history.back()"), "뒤로 가기");
   assert.ok(html.includes("이미 접수된 신청서가 있으니") && html.includes("e_muri") && html.includes("1002-4781-4797"), "이어서 진행 안내");
 });
+
+test("q_1797410 — 통합반 그로블 링크 즉시 폴백 정합 · 멤버십 중복 할인 방지 문구 · membership_discount_used DDL 초안", async () => {
+  const { pathToFileURL } = require("node:url");
+  const cfg = await import(pathToFileURL(path.join(ROOT, "config/payments.js")).href);
+  assert.equal(cfg.PRICES.combo, 429000);
+  assert.equal(cfg.GROBLE_LINKS.combo, "https://groble.im/products/Phptqp");
+
+  // apply.html GROBLE_FALLBACK_LINKS 정본 동기 + 즉시 폴백 노출 확인
+  assert.ok(APPLY.includes(`combo: "${cfg.GROBLE_LINKS.combo}"`), "apply.html GROBLE_FALLBACK_LINKS.combo 정본 일치");
+  assert.ok(APPLY.includes(`weekend: "${cfg.GROBLE_LINKS.weekend}"`), "apply.html GROBLE_FALLBACK_LINKS.weekend 정본 일치");
+  assert.ok(APPLY.includes("const fallback = AI.safeHttps(GROBLE_FALLBACK_LINKS[grobleKey]);"), "apply.html syncGroblePayLink 즉시 폴백 적용");
+
+  // 결제 화면 멤버십 중복 할인 방지 안내 문구(금액 불변)
+  assert.ok(APPLY.includes("이미 멤버십 할인을 받았다면 다음 결제에는 중복 적용되지 않아요"), "apply.html 신청 폼 중복 할인 방지 힌트");
+  assert.ok(APPLY.includes("멤버십 할인은 1인 1회 한정이며 이전 결제 이력 확인 후 중복 적용되지 않아요"), "apply.html 결제창/입금안내 중복 할인 방지 문구");
+  const INDEX = read("index.html");
+  assert.ok(INDEX.includes("이미 할인을 받았다면 다음 결제에 중복 적용되지 않아요"), "index.html 멤버십 배너 중복 할인 방지 문구");
+
+  // membership_discount_used 추가형 DDL 초안 · supabase_admin_panel.sql §121 · server.js SCHEMA_OPTIONAL 정합
+  const mig = read("supabase/migrations/20261216_0120_payments_membership_discount_used.sql");
+  assert.ok(/ALTER TABLE public\.payments\s+ADD COLUMN IF NOT EXISTS membership_discount_used BOOLEAN NOT NULL DEFAULT FALSE;/i.test(mig), "마이그레이션 ADD COLUMN IF NOT EXISTS");
+  assert.ok(mig.includes("NOTIFY pgrst, 'reload schema';"), "마이그레이션 NOTIFY pgrst");
+  assert.ok(mig.includes("135000") && mig.includes("432000"), "마이그레이션 30회(135,000)/100회(432,000) 소급 조회·UPDATE 초안");
+  assert.ok(mig.includes("period_locks"), "마이그레이션 잠긴 월(period_locks) 가드 안내");
+  const canon = read("supabase_admin_panel.sql");
+  assert.ok(canon.includes("§121. payments.membership_discount_used") && canon.includes("ADD COLUMN IF NOT EXISTS membership_discount_used"), "supabase_admin_panel.sql §121 동기화");
+  const srv = read("server.js");
+  assert.ok(srv.includes('"membership_discount_used"'), "server.js SCHEMA_OPTIONAL.payments 등재");
+});
