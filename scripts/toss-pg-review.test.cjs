@@ -486,3 +486,38 @@ test("payment-fail — 새 빈 신청서로 보내지 않는다(중복 방지) �
   assert.ok(html.includes("history.back()"), "뒤로 가기");
   assert.ok(html.includes("이미 접수된 신청서가 있으니") && html.includes("e_muri") && html.includes("1002-4781-4797"), "이어서 진행 안내");
 });
+
+test("q_1797410 + q_1797397 — 통합반 그로블 즉시 폴백 · 멤버십 중복 할인 방지 문구 · membership_discount_used 추가형 DDL · 결제 초안 안전선", () => {
+  const applyHtml = read("apply.html");
+  const indexHtml = read("index.html");
+  const serverJs = read("server.js");
+  const ddlSql = read("supabase/migrations/20261216_0120_payments_membership_discount_used.sql");
+  const adminSql = read("supabase_admin_panel.sql");
+  const draftSql = read("docs/sql/20261216_q1797397_payments_draft_and_reconcile.sql");
+
+  // 1) apply.html 통합반 그로블 즉시 폴백 (API 응답 대기 전에도 Phptqp 링크 표시)
+  assert.ok(applyHtml.includes('combo: "https://groble.im/products/Phptqp"'), "apply.html GROBLE_FALLBACK_LINKS.combo");
+  assert.ok(applyHtml.includes("const fallback = AI.safeHttps(GROBLE_FALLBACK_LINKS[grobleKey]);"), "apply.html syncGroblePayLink 즉시 폴백");
+
+  // 2) 결제 화면 멤버십 중복 할인 방지 문구 (금액 숫자 무변경)
+  assert.ok(applyHtml.includes("이미 멤버십 할인을 받았다면 다음 결제에는 중복 적용되지 않아요"), "apply.html 신청 폼 중복 할인 방지 힌트");
+  assert.ok(applyHtml.includes("멤버십 할인은 1인 1회 한정이며 이전 결제 이력 확인 후 중복 적용되지 않아요"), "apply.html memberNoteText 중복 할인 방지 안내");
+  assert.ok(indexHtml.includes("이미 할인을 받았다면 다음 결제에 중복 적용되지 않아요"), "index.html #membershipDiscount 중복 할인 방지 배너");
+
+  // 3) payments.membership_discount_used 추가형 DDL + NOTIFY + SCHEMA_OPTIONAL
+  assert.ok(/ADD COLUMN IF NOT EXISTS membership_discount_used boolean NOT NULL DEFAULT false;/i.test(ddlSql), "마이그레이션 추가형 DDL");
+  assert.ok(/NOTIFY pgrst,\s*'reload schema';/i.test(ddlSql), "마이그레이션 NOTIFY pgrst");
+  const activeDdlLines = ddlSql.split(/\r?\n/).filter((l) => !/^\s*--/.test(l)).join("\n");
+  assert.ok(!/\b(UPDATE|DELETE|DROP|TRUNCATE)\b/i.test(activeDdlLines), "마이그레이션 실행부에 UPDATE/DELETE/DROP 없음 (소급 UPDATE는 주석 분리)");
+  assert.ok(adminSql.includes("§121. payments.membership_discount_used") && adminSql.includes("idx_payments_membership_discount_used"), "supabase_admin_panel.sql §121 동기화");
+  assert.ok(/payments:\s*\[[^\]]*"membership_discount_used"/.test(serverJs), "server.js SCHEMA_OPTIONAL.payments 등재");
+
+  // 4) q_1797397 SQL 초안 및 12/15 불일치 건 수정 금지 가드
+  assert.ok(draftSql.includes("1,000 잔돈 처리 · 오너 OK 12/16"), "학생 #174 잔돈 처리 메모 정본");
+  assert.ok(draftSql.includes("현금영수증 자진발급 완료"), "11:30 20,000 레벨테스트 자진발급 메모");
+  const sec3Start = draftSql.indexOf("[건 3] 2026-12-15");
+  const sec4Start = draftSql.indexOf("[건 4] q_1797410");
+  assert.ok(sec3Start > 0 && sec4Start > sec3Start, "건 3 대조표 섹션 존재");
+  const sec3 = draftSql.slice(sec3Start, sec4Start);
+  assert.ok(!/^\s*(UPDATE|DELETE|INSERT)\b/im.test(sec3), "12/15 불일치 건 섹션에 수정 SQL 없음");
+});
