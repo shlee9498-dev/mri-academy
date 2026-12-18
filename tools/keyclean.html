@@ -115,6 +115,7 @@ footer p{margin:6px 0 0}
 .gate{min-height:70vh;display:grid;place-items:center;text-align:center;padding:40px 18px}
 .gate h1{font-size:24px;margin-bottom:8px}
 .gate p{margin:0}
+.gate[hidden]{display:none}   /* .gate{display:grid} 가 hidden 을 덮어 ?preview=1 에서도 가림막이 남던 것 */
 
 @media (max-width:720px){
   .ba,.env,.steps{grid-template-columns:1fr}
