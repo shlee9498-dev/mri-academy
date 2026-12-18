@@ -89,6 +89,10 @@ section{padding-block:44px}
 .box p:last-child{margin-bottom:0}
 .ghost{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:14px;border:1.5px solid var(--line-2);background:var(--card);color:var(--ink);font-weight:700;text-decoration:none}
 .ghost[aria-disabled="true"]{color:var(--mute);cursor:not-allowed}
+/* PC 보호(SmartScreen) 안내 — 한 줄 + 그림 하나 */
+.ss{margin:16px 0 0;padding-top:16px;border-top:1px solid var(--line)}
+.ss p{color:var(--ink);font-weight:600}
+.ss svg{display:block;width:100%;max-width:440px;height:auto;margin-top:10px;border-radius:12px}
 .todo{display:inline-block;font-size:12.5px;font-weight:700;color:#92400E;background:var(--butter);border-radius:8px;padding:2px 8px}
 .lic{margin:0;padding:0;list-style:none}
 .lic li{padding:12px 0;border-top:1px solid var(--line);font-size:15px}
@@ -137,7 +141,7 @@ footer p{margin:6px 0 0}
   <p class="lead">교전 중에 WASD 누르는 소리, 방송 마이크에 그대로 들어가죠. 설치 파일을 딸깍 한 번 누르면 마이크에서 타건 소리를 줄여요. 설명서는 없어도 돼요</p>
   <div class="buy">
     <a class="btn" id="buyBtn" href="#" aria-disabled="true" role="link">준비 중</a>
-    <span class="price" id="price">가격 미정<small>판매 시작 때 안내해요</small></span>
+    <span class="price" id="price">9,900원</span>
   </div>
 
   <div class="ba" aria-label="켜기 전과 후">
@@ -209,6 +213,26 @@ footer p{margin:6px 0 0}
   <div class="box">
     <p>결제가 끝나면 아래 버튼으로 설치 파일을 받아요</p>
     <p><a class="ghost" id="dlBtn" href="#" aria-disabled="true" role="link">다운로드 준비 중</a></p>
+    <!-- 서명 없는 exe 라 Windows 가 「PC 보호」 창을 띄운다. 안내는 이 한 줄 + 그림 하나만 둔다(설명서 없이 한 번에) -->
+    <div class="ss">
+      <p>PC 보호 창이 뜨면 '추가 정보' → '실행'을 누르세요</p>
+      <svg viewBox="0 0 440 236" role="img" aria-label="PC 보호 창에서 1번 추가 정보, 2번 실행을 차례로 누르는 그림" font-family="Pretendard Variable, Pretendard, sans-serif">
+        <rect width="440" height="236" fill="#1E3A5F"/>
+        <text x="24" y="44" fill="#fff" font-size="20" font-weight="700">Windows의 PC 보호</text>
+        <rect x="24" y="62" width="300" height="8" rx="4" fill="#fff" opacity=".45"/>
+        <rect x="24" y="78" width="240" height="8" rx="4" fill="#fff" opacity=".45"/>
+        <text x="24" y="116" fill="#fff" font-size="14" text-decoration="underline">추가 정보</text>
+        <rect x="16" y="98" width="82" height="26" rx="8" fill="none" stroke="#B9A7FF" stroke-width="2.5"/>
+        <circle cx="112" cy="111" r="11" fill="#6847E8"/><text x="112" y="116" fill="#fff" font-size="13" font-weight="800" text-anchor="middle">1</text>
+        <rect x="24" y="140" width="200" height="8" rx="4" fill="#fff" opacity=".3"/>
+        <rect x="200" y="180" width="104" height="34" fill="#fff" opacity=".18"/>
+        <text x="252" y="202" fill="#fff" font-size="14" text-anchor="middle">실행</text>
+        <rect x="194" y="174" width="116" height="46" rx="10" fill="none" stroke="#B9A7FF" stroke-width="2.5"/>
+        <circle cx="194" cy="174" r="11" fill="#6847E8"/><text x="194" y="179" fill="#fff" font-size="13" font-weight="800" text-anchor="middle">2</text>
+        <rect x="316" y="180" width="104" height="34" fill="#fff" opacity=".18"/>
+        <text x="368" y="202" fill="#fff" font-size="14" text-anchor="middle" opacity=".7">실행 안 함</text>
+      </svg>
+    </div>
   </div>
 </div></section>
 
@@ -217,8 +241,8 @@ footer p{margin:6px 0 0}
   <span class="eyebrow">환불</span>
   <h2 class="sec-t" id="refund-t">환불 안내</h2>
   <div class="box">
-    <!-- TODO(결제 트랙 · 오너): 환불 규정은 토스 심사 대상 규칙과 같은 급으로 다룬다(CLAUDE.md). 판매처(그로블) 상품 등록 때 확정한 문구를 그대로 옮긴다 -->
-    <p><span class="todo">환불 규정 확정 후 기재</span></p>
+    <!-- TODO(결제 트랙 · 오너): 아래 한 줄은 오너 초안(2026-12-19). 환불 규정은 토스 심사 대상 규칙과 같은 급으로 다룬다(CLAUDE.md). 판매처(그로블) 상품 등록 때 확정한 문구를 그대로 옮긴다 -->
+    <p><b>설치가 안 되면 전액 환불</b> <span class="todo">초안</span></p>
     <p>그 밖의 기준은 <a href="/terms.html">이용약관</a>을 따라요</p>
   </div>
 </div></section>
@@ -254,10 +278,10 @@ footer p{margin:6px 0 0}
 // ── 판매 설정(공개 전 오너가 채운다 · 비밀 아님) ──────────────────────────────
 //   KEYCLEAN_GROBLE_URL   그로블 상품 결제 주소. 비어 있으면 구매 버튼은 「준비 중」으로 잠긴다
 //   KEYCLEAN_DOWNLOAD_URL 결제 후 받는 설치 파일 주소. 비어 있으면 「다운로드 준비 중」
-//   KEYCLEAN_PRICE        표시 가격 문자열(예: "00,000원"). 비어 있으면 「가격 미정」 — 숫자를 지어내지 않는다
+//   KEYCLEAN_PRICE        표시 가격 문자열. HTML 의 #price 기본값과 같게 둔다 — 숫자를 지어내지 않는다
 const KEYCLEAN_GROBLE_URL = "";
 const KEYCLEAN_DOWNLOAD_URL = "";
-const KEYCLEAN_PRICE = "";
+const KEYCLEAN_PRICE = "9,900원";   // 오너 확정 2026-12-19
 
 (function () {
   const qs = new URLSearchParams(location.search);
