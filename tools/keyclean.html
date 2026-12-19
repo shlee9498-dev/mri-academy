@@ -58,6 +58,9 @@ section{padding-block:44px}
 .agree input:focus-visible{outline:2.5px solid var(--pri);outline-offset:2px}
 .price{font-weight:700;color:var(--ink)}
 .price small{display:block;font-weight:500;color:var(--mute);font-size:13px}
+/* 그래픽카드 권장 한 줄 — 비RTX(Equalizer APO) 실기 테스트 후 이 줄 · #gpuNote · KEYCLEAN_GPU_NOTE 를 같이 지운다 */
+.gpu-note{display:inline-flex;align-items:center;margin:12px 0 0;padding:6px 12px;border-radius:999px;background:var(--butter);color:#92400E;font-size:14px;font-weight:700}
+.gpu-note[hidden]{display:none}
 
 .ba{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:34px}
 .ba-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px}
@@ -156,6 +159,8 @@ footer p{margin:6px 0 0}
     <button type="button" class="btn" id="buyBtn" disabled aria-disabled="true" aria-describedby="refundNotice">준비 중</button>
     <span class="price" id="price">9,900원</span>
   </div>
+  <!-- 그래픽카드 권장 표시 — 문구는 스크립트의 KEYCLEAN_GPU_NOTE 하나에서 온다. 비RTX(Equalizer APO) 실기 테스트 후 제거 -->
+  <p class="gpu-note" id="gpuNote" hidden></p>
 
   <div class="ba" aria-label="켜기 전과 후">
     <div class="ba-card">
@@ -295,6 +300,8 @@ footer p{margin:6px 0 0}
 const KEYCLEAN_GROBLE_URL = "";
 const KEYCLEAN_DOWNLOAD_URL = "";
 const KEYCLEAN_PRICE = "9,900원";   // 오너 확정 2026-12-19
+// 비RTX(Equalizer APO) 실기 테스트 후 제거
+const KEYCLEAN_GPU_NOTE = "RTX 그래픽카드 권장 (비RTX는 기본 노이즈 제거 모드)";
 
 (function () {
   const qs = new URLSearchParams(location.search);
@@ -325,6 +332,13 @@ const KEYCLEAN_PRICE = "9,900원";   // 오너 확정 2026-12-19
 
   if (KEYCLEAN_PRICE) {
     document.getElementById("price").textContent = KEYCLEAN_PRICE;
+  }
+
+  // 비RTX(Equalizer APO) 실기 테스트 후 제거 — 그래픽카드 권장 한 줄
+  if (KEYCLEAN_GPU_NOTE) {
+    const g = document.getElementById("gpuNote");
+    g.textContent = KEYCLEAN_GPU_NOTE;
+    g.hidden = false;
   }
 
   const dl = document.getElementById("dlBtn");
