@@ -13,6 +13,8 @@
   X-Robots-Tag: noindex, nofollow
 /gdcup-admin*
   X-Robots-Tag: noindex, nofollow
+/gdcup-gifts*
+  X-Robots-Tag: noindex, nofollow
 /gdcup-score*
   X-Robots-Tag: noindex, nofollow
 /staff-guide*

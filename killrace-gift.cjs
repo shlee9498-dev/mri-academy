@@ -9,6 +9,24 @@ const SHIP = "killrace_coin_shipping";
 const BUCKET = "killrace-gifts";
 const NOTIFIED_KEY = "killrace:prize:notified";    // { _since: ISO, [원장 줄 id]: ISO | { failedAt } }
 const PENDING_KEY = "killrace:gift:pending";        // 오너가 코드 · 만료일을 넣기 전 준비 줄(§1.30.4)
+const GCUP_KEY_PREFIX = "killrace:gift:gcup:";      // 0-DDL G드컵 치킨 선택 · 일괄 지급 캠페인(ops_state · §1.30.6)
+const GCUP_DEFAULT_CAMPAIGN = "2026-12-20";
+const GCUP_CAMPAIGN_RE = /^[A-Za-z0-9_-]{1,32}$/;
+const GCUP_SLOT_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const GCUP_CHOICES = Object.freeze({
+  bone: Object.freeze({ key: "bone", shortLabel: "뼈", label: "BBQ 황금올리브 (뼈)", itemName: "BBQ 황금올리브 (뼈)" }),
+  boneless: Object.freeze({ key: "boneless", shortLabel: "순살", label: "BBQ 황금올리브 (순살)", itemName: "BBQ 황금올리브 (순살)" }),
+});
+const GCUP_CHOICE_LIST = Object.freeze([GCUP_CHOICES.bone, GCUP_CHOICES.boneless]);
+const GCUP_CATEGORIES = Object.freeze({
+  rank1: Object.freeze({ key: "rank1", prefix: "r1", label: "1등 (팀원 1~4번)", maxSlots: 4, defaultFunding: "clan", sponsor: null, recipientType: "clan" }),
+  rank2: Object.freeze({ key: "rank2", prefix: "r2", label: "2등 (팀원 1~3번)", maxSlots: 3, defaultFunding: "clan", sponsor: null, recipientType: "clan" }),
+  rank3: Object.freeze({ key: "rank3", prefix: "r3", label: "3등 (팀원 1~2번)", maxSlots: 2, defaultFunding: "clan", sponsor: null, recipientType: "clan" }),
+  rank4: Object.freeze({ key: "rank4", prefix: "r4", label: "4등 (팀원 1번)", maxSlots: 1, defaultFunding: "clan", sponsor: null, recipientType: "clan" }),
+  sponsor_team: Object.freeze({ key: "sponsor_team", prefix: "sp", label: "isshoman(진환) 응원팀 찬조", maxSlots: 4, defaultFunding: "sponsor", sponsor: "isshoman", recipientType: "clan" }),
+  viewer: Object.freeze({ key: "viewer", prefix: "vw", label: "isshoman(진환) 시청자 추첨", maxSlots: 1, defaultFunding: "sponsor", sponsor: "isshoman", recipientType: "viewer" }),
+});
+const GCUP_CATEGORY_KEYS = Object.freeze(Object.keys(GCUP_CATEGORIES));
 const SIGN_SECONDS = 60;
 const KEEP_AFTER_RECEIVED_MS = 30 * 86400e3;
 const KEEP_AFTER_EXPIRY_MS = 7 * 86400e3;
@@ -77,6 +95,347 @@ const won = (n) => `${Number(n || 0).toLocaleString("en-US")}원`;
 const accrueText = (amount) => `킬내기 상금 ${won(amount)}이 적립됐어요. 3만 원부터 앱 「내 상금」에서 지급 요청할 수 있어요 ${APP_URL}`;
 const arrivedText = () => `기프티콘함에 선물이 도착했어요. 앱에서 열어 주세요 ${APP_URL}`;
 
+// ═══════════════ 12/20 G드컵 BBQ 황금올리브(뼈/순살 2종) 0-DDL 순수 함수 ═══════════════
+function normCampaignId(raw) {
+  if (raw == null || raw === "") return GCUP_DEFAULT_CAMPAIGN;
+  const s = String(raw).trim();
+  return GCUP_CAMPAIGN_RE.test(s) ? s : null;
+}
+const gcupOpsKey = (campaignId) => `${GCUP_KEY_PREFIX}${campaignId}`;
+
+// 2종 통일 상품 검증 — "bone" | "boneless" 만 허용
+function normalizeChoice(raw) {
+  if (typeof raw !== "string") return null;
+  const k = raw.trim().toLowerCase();
+  return Object.prototype.hasOwnProperty.call(GCUP_CHOICES, k) ? GCUP_CHOICES[k] : null;
+}
+
+function defaultCampaign(campaignId) {
+  return {
+    id: campaignId,
+    title: campaignId === GCUP_DEFAULT_CAMPAIGN ? "12/20 G드컵 BBQ 황금올리브 지급 (15마리)" : `G드컵 BBQ 황금올리브 지급 (${campaignId})`,
+    eventId: null,
+    slots: [],
+    createdAt: null,
+    updatedAt: null,
+  };
+}
+
+// 12/20 G드컵 15마리 프리셋(1등4 · 2등3 · 3등2 · 4등1 + isshoman 찬조팀4 + 비클랜원 시청자1) 슬롯 생성 · 검증
+function buildGcupPresetSlots(body, { existingIds = new Set(), nowIso = new Date().toISOString() } = {}) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "invalid_body" };
+  const eventId = body.eventId == null || body.eventId === "" ? null : Number(body.eventId);
+  if (eventId != null && !(Number.isInteger(eventId) && eventId > 0)) return { error: "invalid_body" };
+  const used = new Set(existingIds);
+  const nextId = (prefix, idx) => {
+    let id = `${prefix}-${idx}`;
+    let n = idx;
+    while (used.has(id)) { n += 1; id = `${prefix}-${n}`; }
+    used.add(id);
+    return id;
+  };
+  const slots = [];
+  const teamGroups = [
+    ["rank1", body.rank1],
+    ["rank2", body.rank2],
+    ["rank3", body.rank3],
+    ["rank4", body.rank4],
+    ["sponsor_team", body.sponsorTeam ?? body.sponsor_team],
+  ];
+  for (const [catKey, rawList] of teamGroups) {
+    if (rawList == null) continue;
+    if (!Array.isArray(rawList)) return { error: "invalid_body" };
+    const cat = GCUP_CATEGORIES[catKey];
+    const cleaned = rawList
+      .map((entry) => {
+        if (typeof entry === "string") return { ign: entry.trim(), platform: "steam", note: null, choice: null };
+        if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+          return {
+            ign: typeof entry.ign === "string" ? entry.ign.trim() : "",
+            platform: entry.platform === "kakao" ? "kakao" : "steam",
+            note: entry.note == null ? null : String(entry.note).trim().slice(0, 80) || null,
+            choice: entry.choice == null || entry.choice === "" ? null : entry.choice,
+          };
+        }
+        return null;
+      })
+      .filter((x) => x === null || x.ign !== "");
+    if (cleaned.some((x) => x === null)) return { error: "invalid_body" };
+    if (cleaned.length > cat.maxSlots) return { error: "slot_limit_exceeded", category: catKey, max: cat.maxSlots };
+    for (let i = 0; i < cleaned.length; i++) {
+      const item = cleaned[i];
+      if (item.ign.length < 1 || item.ign.length > 40) return { error: "invalid_body" };
+      let choiceKey = null;
+      if (item.choice != null) {
+        const c = normalizeChoice(item.choice);
+        if (!c) return { error: "invalid_choice" };
+        choiceKey = c.key;
+      }
+      const order = i + 1;
+      const reason = `${cat.label} #${order}`.slice(0, 40);
+      slots.push({
+        slotId: nextId(cat.prefix, order),
+        category: cat.key,
+        categoryLabel: cat.label,
+        slotOrder: order,
+        reason,
+        funding: cat.defaultFunding,
+        sponsor: cat.sponsor,
+        recipientType: "clan",
+        platform: item.platform,
+        accountId: null,
+        accountResolved: false,
+        resolveHint: null,
+        ign: item.ign,
+        viewerName: null,
+        note: item.note,
+        eventId,
+        choice: choiceKey,
+        choiceAt: choiceKey ? nowIso : null,
+        choiceBy: choiceKey ? "admin" : null,
+        giftId: null,
+        dispatchedAt: null,
+        manualDispatchedAt: null,
+        manualNote: null,
+        status: "active",
+        cancelReason: null,
+        cancelledAt: null,
+        createdAt: nowIso,
+      });
+    }
+  }
+  if (body.viewer != null && body.viewer !== false) {
+    const v = typeof body.viewer === "string" ? { name: body.viewer } : body.viewer;
+    if (!v || typeof v !== "object" || Array.isArray(v)) return { error: "invalid_body" };
+    const viewerName = String(v.name ?? v.viewerName ?? "").trim();
+    if (viewerName) {
+      if (viewerName.length > 40) return { error: "invalid_body" };
+      let choiceKey = null;
+      if (v.choice != null && v.choice !== "") {
+        const c = normalizeChoice(v.choice);
+        if (!c) return { error: "invalid_choice" };
+        choiceKey = c.key;
+      }
+      const cat = GCUP_CATEGORIES.viewer;
+      const note = v.note == null ? null : String(v.note).trim().slice(0, 80) || null;
+      slots.push({
+        slotId: nextId(cat.prefix, 1),
+        category: cat.key,
+        categoryLabel: cat.label,
+        slotOrder: 1,
+        reason: cat.label.slice(0, 40),
+        funding: cat.defaultFunding,
+        sponsor: cat.sponsor,
+        recipientType: "viewer",
+        platform: null,
+        accountId: null,
+        accountResolved: false,
+        resolveHint: null,
+        ign: null,
+        viewerName,
+        note,
+        eventId,
+        choice: choiceKey,
+        choiceAt: choiceKey ? nowIso : null,
+        choiceBy: choiceKey ? "admin" : null,
+        giftId: null,
+        dispatchedAt: null,
+        manualDispatchedAt: null,
+        manualNote: null,
+        status: "active",
+        cancelReason: null,
+        cancelledAt: null,
+        createdAt: nowIso,
+      });
+    }
+  }
+  if (!slots.length) return { error: "empty_slots" };
+  return { ok: true, slots };
+}
+
+function buildSingleGcupSlot(body, { existingIds = new Set(), nowIso = new Date().toISOString() } = {}) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "invalid_body" };
+  const catKey = typeof body.category === "string" && Object.prototype.hasOwnProperty.call(GCUP_CATEGORIES, body.category) ? body.category : null;
+  if (!catKey) return { error: "invalid_body" };
+  const cat = GCUP_CATEGORIES[catKey];
+  const recipientType = body.recipientType === "viewer" || cat.recipientType === "viewer" ? "viewer" : "clan";
+  const funding = body.funding === "sponsor" || body.funding === "clan" ? body.funding : cat.defaultFunding;
+  const sponsor = funding === "sponsor" ? String(body.sponsor || cat.sponsor || "isshoman").trim().slice(0, 30) || "isshoman" : null;
+  const eventId = body.eventId == null || body.eventId === "" ? null : Number(body.eventId);
+  if (eventId != null && !(Number.isInteger(eventId) && eventId > 0)) return { error: "invalid_body" };
+  let choiceKey = null;
+  if (body.choice != null && body.choice !== "") {
+    const c = normalizeChoice(body.choice);
+    if (!c) return { error: "invalid_choice" };
+    choiceKey = c.key;
+  }
+  let ign = null, viewerName = null, platform = null;
+  if (recipientType === "viewer") {
+    viewerName = String(body.viewerName ?? body.name ?? "").trim();
+    if (!viewerName || viewerName.length > 40) return { error: "invalid_body" };
+  } else {
+    ign = String(body.ign || "").trim();
+    if (!ign || ign.length > 40) return { error: "invalid_body" };
+    platform = body.platform === "kakao" ? "kakao" : "steam";
+  }
+  const slotOrder = Number.isInteger(Number(body.slotOrder)) && Number(body.slotOrder) >= 1 && Number(body.slotOrder) <= 99 ? Number(body.slotOrder) : 1;
+  let id = `${cat.prefix}-${slotOrder}`;
+  let n = slotOrder;
+  while (existingIds.has(id)) { n += 1; id = `${cat.prefix}-${n}`; }
+  const reason = (typeof body.reason === "string" && body.reason.trim() ? body.reason.trim() : `${cat.label}${recipientType === "clan" ? ` #${slotOrder}` : ""}`).slice(0, 40);
+  const note = body.note == null ? null : String(body.note).trim().slice(0, 80) || null;
+  return {
+    ok: true,
+    slot: {
+      slotId: id,
+      category: cat.key,
+      categoryLabel: cat.label,
+      slotOrder,
+      reason,
+      funding,
+      sponsor,
+      recipientType,
+      platform,
+      accountId: null,
+      accountResolved: false,
+      resolveHint: null,
+      ign,
+      viewerName,
+      note,
+      eventId,
+      choice: choiceKey,
+      choiceAt: choiceKey ? nowIso : null,
+      choiceBy: choiceKey ? "admin" : null,
+      giftId: null,
+      dispatchedAt: null,
+      manualDispatchedAt: null,
+      manualNote: null,
+      status: "active",
+      cancelReason: null,
+      cancelledAt: null,
+      createdAt: nowIso,
+    },
+  };
+}
+
+function isSlotLocked(slot) {
+  return !!(slot && (slot.giftId != null || slot.manualDispatchedAt || slot.status === "cancelled"));
+}
+
+function slotState(slot) {
+  if (!slot) return "pending_choice";
+  if (slot.status === "cancelled") return "cancelled";
+  if (slot.giftId != null || slot.manualDispatchedAt) return "delivered";
+  if (slot.choice === "bone" || slot.choice === "boneless") return "chosen";
+  return "pending_choice";
+}
+
+function slotBelongsToPerson(slot, p) {
+  if (!slot || !p || !p.linked || slot.recipientType !== "clan" || slot.status === "cancelled") return false;
+  if (slot.accountId) return slot.platform === p.platform && slot.accountId === p.accountId;
+  return !!(slot.ign && p.ign && String(slot.ign).toLowerCase() === String(p.ign).toLowerCase());
+}
+
+function gcupSlotView(slot, giftRow = null, { admin = false } = {}) {
+  const ch = slot.choice ? GCUP_CHOICES[slot.choice] || null : null;
+  const locked = isSlotLocked(slot);
+  const st = slotState(slot);
+  const base = {
+    slotId: slot.slotId,
+    category: slot.category,
+    categoryLabel: slot.categoryLabel || (GCUP_CATEGORIES[slot.category] && GCUP_CATEGORIES[slot.category].label) || slot.category,
+    slotOrder: Number(slot.slotOrder) || 1,
+    reason: slot.reason || null,
+    funding: slot.funding === "sponsor" ? "sponsor" : "clan",
+    sponsor: slot.sponsor || null,
+    recipientType: slot.recipientType === "viewer" ? "viewer" : "clan",
+    ign: slot.ign || null,
+    viewerName: slot.viewerName || null,
+    note: slot.note || null,
+    choice: ch ? ch.key : null,
+    choiceLabel: ch ? ch.label : null,
+    choiceShort: ch ? ch.shortLabel : null,
+    choiceAt: slot.choiceAt || null,
+    choiceBy: slot.choiceBy || null,
+    locked,
+    canEditChoice: !locked && slot.status !== "cancelled",
+    state: st,
+    giftId: slot.giftId != null ? Number(slot.giftId) : null,
+    giftState: giftRow ? giftRow.state : null,
+    dispatchedAt: slot.dispatchedAt || null,
+    manualDispatchedAt: slot.manualDispatchedAt || null,
+    createdAt: slot.createdAt || null,
+  };
+  if (admin) {
+    base.platform = slot.platform || null;
+    base.accountResolved = !!(slot.accountId || slot.accountResolved);
+    base.resolveHint = slot.resolveHint || null;
+    base.manualNote = slot.manualNote || null;
+    base.cancelReason = slot.cancelReason || null;
+    base.cancelledAt = slot.cancelledAt || null;
+  }
+  return base;
+}
+
+// 실시간 집계 — 뼈 N · 순살 M · 미선택 K / 총 T건 · 지급완료 X / 대기 Y
+function tallyGcupSlots(slots, giftStateById = {}) {
+  const emptyBucket = () => ({ total: 0, bone: 0, boneless: 0, pendingChoice: 0, delivered: 0, undelivered: 0 });
+  const byCategory = Object.fromEntries(GCUP_CATEGORY_KEYS.map((k) => [k, emptyBucket()]));
+  const byFunding = { clan: emptyBucket(), sponsor: emptyBucket() };
+  let total = 0, bone = 0, boneless = 0, pendingChoice = 0, delivered = 0, readyToDeliver = 0, received = 0, clanTotal = 0, viewerTotal = 0, cancelled = 0;
+  for (const s of slots || []) {
+    if (!s) continue;
+    if (s.status === "cancelled") { cancelled += 1; continue; }
+    total += 1;
+    const isBone = s.choice === "bone";
+    const isBoneless = s.choice === "boneless";
+    const isDeliv = s.giftId != null || !!s.manualDispatchedAt;
+    const gState = s.giftId != null ? giftStateById[Number(s.giftId)] || null : null;
+    const isRecv = gState === "received" || !!s.manualDispatchedAt;
+    if (isBone) bone += 1;
+    else if (isBoneless) boneless += 1;
+    else pendingChoice += 1;
+    if (isDeliv) delivered += 1;
+    else if (isBone || isBoneless) readyToDeliver += 1;
+    if (isRecv) received += 1;
+    if (s.recipientType === "viewer") viewerTotal += 1;
+    else clanTotal += 1;
+    const cb = byCategory[s.category];
+    if (cb) {
+      cb.total += 1;
+      if (isBone) cb.bone += 1;
+      else if (isBoneless) cb.boneless += 1;
+      else cb.pendingChoice += 1;
+      if (isDeliv) cb.delivered += 1;
+      else cb.undelivered += 1;
+    }
+    const fb = byFunding[s.funding === "sponsor" ? "sponsor" : "clan"];
+    if (fb) {
+      fb.total += 1;
+      if (isBone) fb.bone += 1;
+      else if (isBoneless) fb.boneless += 1;
+      else fb.pendingChoice += 1;
+      if (isDeliv) fb.delivered += 1;
+      else fb.undelivered += 1;
+    }
+  }
+  return {
+    total,
+    bone,
+    boneless,
+    pendingChoice,
+    delivered,
+    undelivered: total - delivered,
+    readyToDeliver,
+    received,
+    clanTotal,
+    viewerTotal,
+    cancelled,
+    byCategory,
+    byFunding,
+  };
+}
+
 // ═══════════════ 서버 ═══════════════
 // deps: sbSelect · sbInsert · sbPatch · sbUpsert · isOwner(req) · personFromKillrace(req) · personFromPortal(req)(킬내기 코인 모듈 것 · 합치기 · 본인 확인 포함)
 //       storageUpload(path, buffer, contentType) · storageSign(path, seconds) → url · storageRemove(path) · notifyOwner · notifyUser(discordId, text) · now · log
@@ -85,6 +444,7 @@ function createGift(deps) {
   const isOwner = deps.isOwner || (() => false);
   const personFromKillrace = deps.personFromKillrace;
   const personFromPortal = deps.personFromPortal;
+  const personFromSite = deps.personFromSite || null;
   const storageUpload = deps.storageUpload || (async () => { throw Object.assign(new Error("storage_unavailable"), { code: "storage_unavailable" }); });
   const storageSign = deps.storageSign || (async () => null);
   const storageRemove = deps.storageRemove || (async () => {});
@@ -323,6 +683,386 @@ function createGift(deps) {
     } catch (e) { if (!isMissing(e)) log.warn("[gift] tick failed", String((e && e.message) || e).slice(0, 80)); }
   }
 
+  // ── 12/20 G드컵 BBQ 황금올리브(뼈/순살 2종) 0-DDL 캠페인 관리 ──
+  const campaignLocks = new Map();
+  function withCampaignLock(cid, fn) {
+    const prev = campaignLocks.get(cid) || Promise.resolve();
+    const run = prev.then(fn, fn);
+    const cleanup = run.finally(() => { if (campaignLocks.get(cid) === cleanup) campaignLocks.delete(cid); });
+    campaignLocks.set(cid, cleanup);
+    return run;
+  }
+  async function loadCampaign(rawCid) {
+    const cid = normCampaignId(rawCid);
+    if (!cid) return { error: "invalid_campaign" };
+    const stored = await opsGet(gcupOpsKey(cid)).catch(() => null);
+    const c = stored && typeof stored === "object" ? { ...defaultCampaign(cid), ...stored, id: cid, slots: Array.isArray(stored.slots) ? stored.slots : [] } : defaultCampaign(cid);
+    return { cid, campaign: c };
+  }
+  async function saveCampaign(cid, campaign) {
+    const at = new Date(now()).toISOString();
+    const next = { ...campaign, id: cid, createdAt: campaign.createdAt || at, updatedAt: at };
+    await opsPut(gcupOpsKey(cid), next);
+    return next;
+  }
+  async function resolveSlotAccount(slot) {
+    if (!slot || slot.recipientType !== "clan" || !slot.ign) return slot;
+    const pref = slot.platform === "kakao" ? "kakao" : "steam";
+    let who = await recipientOf(slot.ign, pref);
+    if (who.error === "not_found") who = await recipientOf(slot.ign, pref === "steam" ? "kakao" : "steam");
+    if (!who.error) {
+      return { ...slot, platform: who.platform, accountId: who.accountId, accountResolved: true, resolveHint: null };
+    }
+    return { ...slot, accountId: null, accountResolved: false, resolveHint: who.error };
+  }
+  async function giftStatesFor(slots) {
+    const ids = [...new Set((slots || []).map((s) => s && s.giftId).filter((x) => Number.isInteger(Number(x)) && Number(x) > 0).map(Number))];
+    if (!ids.length) return {};
+    const rows = await sbSelect(GIFT, `select=id,state,opened_at,received_at&id=in.(${ids.join(",")})`).catch(() => []);
+    return Object.fromEntries(rows.map((r) => [Number(r.id), r]));
+  }
+  function gcupMeta(c) {
+    return {
+      id: c.id,
+      title: c.title,
+      eventId: c.eventId || null,
+      products: GCUP_CHOICE_LIST,
+      categories: Object.values(GCUP_CATEGORIES),
+      updatedAt: c.updatedAt || null,
+    };
+  }
+
+  async function listMyChoices(p, rawCid) {
+    if (!p.linked) return { linked: false, verified: false, campaign: null, products: GCUP_CHOICE_LIST, slots: [] };
+    const loaded = await loadCampaign(rawCid);
+    if (loaded.error) return { status: 400, code: loaded.error };
+    const mine = loaded.campaign.slots.filter((s) => slotBelongsToPerson(s, p));
+    const giftById = await giftStatesFor(mine);
+    return {
+      linked: true,
+      verified: !!p.verified,
+      campaign: gcupMeta(loaded.campaign),
+      products: GCUP_CHOICE_LIST,
+      slots: mine.map((s) => gcupSlotView(s, s.giftId != null ? giftById[Number(s.giftId)] || null : null)),
+    };
+  }
+
+  async function chooseGcupSlot(p, slotId, body) {
+    if (!p.linked) return { status: 409, code: "not_linked" };
+    const sid = String(slotId || "").trim();
+    if (!GCUP_SLOT_ID_RE.test(sid)) return { status: 400, code: "invalid_body" };
+    const b = body && typeof body === "object" ? body : {};
+    const ch = normalizeChoice(b.choice);
+    if (!ch) return { status: 400, code: "invalid_choice" };
+    const cid = normCampaignId(b.campaignId);
+    if (!cid) return { status: 400, code: "invalid_campaign" };
+    return withCampaignLock(cid, async () => {
+      const loaded = await loadCampaign(cid);
+      const c = loaded.campaign;
+      const idx = c.slots.findIndex((s) => s && s.slotId === sid);
+      if (idx < 0) return { status: 404, code: "not_found" };
+      const slot = c.slots[idx];
+      if (slot.status === "cancelled") return { status: 409, code: "cancelled" };
+      if (!slotBelongsToPerson(slot, p)) return { status: 403, code: "not_yours" };
+      if (isSlotLocked(slot)) return { status: 409, code: "choice_locked" };
+      const at = new Date(now()).toISOString();
+      const updated = {
+        ...slot,
+        platform: slot.accountId ? slot.platform : p.platform,
+        accountId: slot.accountId || p.accountId,
+        accountResolved: true,
+        resolveHint: null,
+        choice: ch.key,
+        choiceAt: at,
+        choiceBy: "recipient",
+      };
+      c.slots[idx] = updated;
+      await saveCampaign(cid, c);
+      log.log(`[gift] gcup_choice campaign=${cid} slot=${sid} choice=${ch.key}`);
+      return { body: { ok: true, slot: gcupSlotView(updated) } };
+    });
+  }
+
+  async function adminGcupGet(rawCid) {
+    const loaded = await loadCampaign(rawCid);
+    if (loaded.error) return { status: 400, code: loaded.error };
+    const c = loaded.campaign;
+    const giftById = await giftStatesFor(c.slots);
+    const stateMap = Object.fromEntries(Object.entries(giftById).map(([k, v]) => [k, v.state]));
+    const tally = tallyGcupSlots(c.slots, stateMap);
+    return {
+      body: {
+        campaign: gcupMeta(c),
+        tally,
+        slots: c.slots.map((s) => gcupSlotView(s, s.giftId != null ? giftById[Number(s.giftId)] || null : null, { admin: true })),
+      },
+    };
+  }
+
+  async function batchAwardGcup(body) {
+    const b = body && typeof body === "object" ? body : {};
+    const cid = normCampaignId(b.campaignId);
+    if (!cid) return { status: 400, code: "invalid_campaign" };
+    return withCampaignLock(cid, async () => {
+      const loaded = await loadCampaign(cid);
+      const c = loaded.campaign;
+      const replace = b.replace === true;
+      if (replace && c.slots.some((s) => s && (s.giftId != null || s.manualDispatchedAt))) {
+        return { status: 409, code: "has_dispatched" };
+      }
+      const existingIds = new Set(replace ? [] : c.slots.map((s) => s.slotId));
+      const at = new Date(now()).toISOString();
+      const built = buildGcupPresetSlots(b, { existingIds, nowIso: at });
+      if (built.error) return { status: 400, code: built.error };
+      const resolved = [];
+      for (const s of built.slots) resolved.push(await resolveSlotAccount(s));
+      const nextSlots = replace ? resolved : [...c.slots, ...resolved];
+      const title = typeof b.title === "string" && b.title.trim() ? b.title.trim().slice(0, 60) : c.title;
+      const eventId = b.eventId == null || b.eventId === "" ? c.eventId : Number(b.eventId);
+      const saved = await saveCampaign(cid, { ...c, title, eventId, slots: nextSlots });
+      const giftById = await giftStatesFor(saved.slots);
+      const stateMap = Object.fromEntries(Object.entries(giftById).map(([k, v]) => [k, v.state]));
+      const tally = tallyGcupSlots(saved.slots, stateMap);
+      log.log(`[gift] gcup_batch_award campaign=${cid} added=${resolved.length} total=${saved.slots.length}`);
+      return {
+        body: {
+          ok: true,
+          campaign: gcupMeta(saved),
+          added: resolved.length,
+          tally,
+          slots: saved.slots.map((s) => gcupSlotView(s, s.giftId != null ? giftById[Number(s.giftId)] || null : null, { admin: true })),
+        },
+      };
+    });
+  }
+
+  async function addGcupSlot(body) {
+    const b = body && typeof body === "object" ? body : {};
+    const cid = normCampaignId(b.campaignId);
+    if (!cid) return { status: 400, code: "invalid_campaign" };
+    return withCampaignLock(cid, async () => {
+      const loaded = await loadCampaign(cid);
+      const c = loaded.campaign;
+      const existingIds = new Set(c.slots.map((s) => s.slotId));
+      const built = buildSingleGcupSlot(b, { existingIds, nowIso: new Date(now()).toISOString() });
+      if (built.error) return { status: 400, code: built.error };
+      const resolved = await resolveSlotAccount(built.slot);
+      c.slots.push(resolved);
+      const saved = await saveCampaign(cid, c);
+      const giftById = await giftStatesFor(saved.slots);
+      const stateMap = Object.fromEntries(Object.entries(giftById).map(([k, v]) => [k, v.state]));
+      return {
+        body: {
+          ok: true,
+          slot: gcupSlotView(resolved, null, { admin: true }),
+          tally: tallyGcupSlots(saved.slots, stateMap),
+        },
+      };
+    });
+  }
+
+  async function updateGcupSlot(body) {
+    const b = body && typeof body === "object" ? body : {};
+    const cid = normCampaignId(b.campaignId);
+    if (!cid) return { status: 400, code: "invalid_campaign" };
+    const sid = String(b.slotId || "").trim();
+    if (!GCUP_SLOT_ID_RE.test(sid)) return { status: 400, code: "invalid_body" };
+    return withCampaignLock(cid, async () => {
+      const loaded = await loadCampaign(cid);
+      const c = loaded.campaign;
+      const idx = c.slots.findIndex((s) => s && s.slotId === sid);
+      if (idx < 0) return { status: 404, code: "not_found" };
+      const cur = c.slots[idx];
+      if (cur.status === "cancelled") return { status: 409, code: "bad_state" };
+      if (isSlotLocked(cur)) return { status: 409, code: "choice_locked" };
+      let next = { ...cur };
+      if (b.choice !== undefined) {
+        if (b.choice === null || b.choice === "") {
+          next.choice = null;
+          next.choiceAt = null;
+          next.choiceBy = null;
+        } else {
+          const ch = normalizeChoice(b.choice);
+          if (!ch) return { status: 400, code: "invalid_choice" };
+          next.choice = ch.key;
+          next.choiceAt = new Date(now()).toISOString();
+          next.choiceBy = "admin";
+        }
+      }
+      if (b.note !== undefined) next.note = b.note == null ? null : String(b.note).trim().slice(0, 80) || null;
+      if (b.reason !== undefined && typeof b.reason === "string" && b.reason.trim()) next.reason = b.reason.trim().slice(0, 40);
+      if (next.recipientType === "viewer" && b.viewerName !== undefined) {
+        const vn = String(b.viewerName || "").trim();
+        if (!vn || vn.length > 40) return { status: 400, code: "invalid_body" };
+        next.viewerName = vn;
+      }
+      if (next.recipientType === "clan" && b.ign !== undefined) {
+        const ign = String(b.ign || "").trim();
+        if (!ign || ign.length > 40) return { status: 400, code: "invalid_body" };
+        if (b.platform === "kakao" || b.platform === "steam") next.platform = b.platform;
+        next.ign = ign;
+        next = await resolveSlotAccount(next);
+      }
+      c.slots[idx] = next;
+      const saved = await saveCampaign(cid, c);
+      const giftById = await giftStatesFor(saved.slots);
+      const stateMap = Object.fromEntries(Object.entries(giftById).map(([k, v]) => [k, v.state]));
+      return {
+        body: {
+          ok: true,
+          slot: gcupSlotView(next, null, { admin: true }),
+          tally: tallyGcupSlots(saved.slots, stateMap),
+        },
+      };
+    });
+  }
+
+  async function dispatchGcupSlot(body, { by = "오너" } = {}) {
+    const b = body && typeof body === "object" ? body : {};
+    const cid = normCampaignId(b.campaignId);
+    if (!cid) return { status: 400, code: "invalid_campaign" };
+    const sid = String(b.slotId || "").trim();
+    if (!GCUP_SLOT_ID_RE.test(sid)) return { status: 400, code: "invalid_body" };
+    return withCampaignLock(cid, async () => {
+      const loaded = await loadCampaign(cid);
+      const c = loaded.campaign;
+      const idx = c.slots.findIndex((s) => s && s.slotId === sid);
+      if (idx < 0) return { status: 404, code: "not_found" };
+      let slot = c.slots[idx];
+      if (slot.status === "cancelled") return { status: 409, code: "bad_state" };
+      if (slot.giftId != null || slot.manualDispatchedAt) return { status: 409, code: "already_dispatched" };
+      if (slot.recipientType === "viewer") return { status: 409, code: "use_manual_deliver" };
+      const rawChoice = b.choice != null && b.choice !== "" ? b.choice : slot.choice;
+      if (!rawChoice) return { status: 400, code: "need_choice" };
+      const ch = normalizeChoice(rawChoice);
+      if (!ch) return { status: 400, code: "invalid_choice" };
+      if (!slot.accountId) slot = await resolveSlotAccount(slot);
+      const addBody = {
+        kind: "gifticon",
+        itemName: ch.itemName,
+        expiresOn: b.expiresOn,
+        code: b.code,
+        image: b.image,
+        funding: slot.funding === "sponsor" ? "sponsor" : "owner",
+        eventId: b.eventId ?? slot.eventId ?? c.eventId ?? null,
+        reason: slot.reason || slot.categoryLabel || "12/20 G드컵",
+        krwValue: b.krwValue ?? null,
+      };
+      if (slot.accountId) addBody.target = { platform: slot.platform || "steam", accountId: slot.accountId, ign: slot.ign };
+      else { addBody.ign = slot.ign; addBody.platform = slot.platform || "steam"; }
+      const added = await addGift(addBody, { by });
+      if (added.code) return added;
+      const at = new Date(now()).toISOString();
+      const updated = {
+        ...slot,
+        choice: ch.key,
+        choiceAt: slot.choiceAt || at,
+        choiceBy: slot.choiceBy || "admin",
+        giftId: Number(added.body.id),
+        dispatchedAt: at,
+      };
+      c.slots[idx] = updated;
+      const saved = await saveCampaign(cid, c);
+      const giftById = await giftStatesFor(saved.slots);
+      const stateMap = Object.fromEntries(Object.entries(giftById).map(([k, v]) => [k, v.state]));
+      log.log(`[gift] gcup_dispatched campaign=${cid} slot=${sid} giftId=${added.body.id}`);
+      return {
+        body: {
+          ok: true,
+          slotId: sid,
+          giftId: Number(added.body.id),
+          notified: !!added.body.notified,
+          slot: gcupSlotView(updated, { state: "registered" }, { admin: true }),
+          tally: tallyGcupSlots(saved.slots, stateMap),
+        },
+      };
+    });
+  }
+
+  async function manualDeliverGcupSlot(body) {
+    const b = body && typeof body === "object" ? body : {};
+    const cid = normCampaignId(b.campaignId);
+    if (!cid) return { status: 400, code: "invalid_campaign" };
+    const sid = String(b.slotId || "").trim();
+    if (!GCUP_SLOT_ID_RE.test(sid)) return { status: 400, code: "invalid_body" };
+    return withCampaignLock(cid, async () => {
+      const loaded = await loadCampaign(cid);
+      const c = loaded.campaign;
+      const idx = c.slots.findIndex((s) => s && s.slotId === sid);
+      if (idx < 0) return { status: 404, code: "not_found" };
+      const slot = c.slots[idx];
+      if (slot.status === "cancelled") return { status: 409, code: "bad_state" };
+      if (slot.giftId != null || slot.manualDispatchedAt) return { status: 409, code: "already_dispatched" };
+      const rawChoice = b.choice != null && b.choice !== "" ? b.choice : slot.choice;
+      if (!rawChoice) return { status: 400, code: "need_choice" };
+      const ch = normalizeChoice(rawChoice);
+      if (!ch) return { status: 400, code: "invalid_choice" };
+      const at = new Date(now()).toISOString();
+      const updated = {
+        ...slot,
+        choice: ch.key,
+        choiceAt: slot.choiceAt || at,
+        choiceBy: slot.choiceBy || "admin",
+        manualDispatchedAt: at,
+        manualNote: b.note == null ? null : String(b.note).trim().slice(0, 100) || null,
+      };
+      c.slots[idx] = updated;
+      const saved = await saveCampaign(cid, c);
+      const giftById = await giftStatesFor(saved.slots);
+      const stateMap = Object.fromEntries(Object.entries(giftById).map(([k, v]) => [k, v.state]));
+      log.log(`[gift] gcup_manual_delivered campaign=${cid} slot=${sid}`);
+      return {
+        body: {
+          ok: true,
+          slotId: sid,
+          delivered: true,
+          slot: gcupSlotView(updated, null, { admin: true }),
+          tally: tallyGcupSlots(saved.slots, stateMap),
+        },
+      };
+    });
+  }
+
+  async function cancelGcupSlot(body) {
+    const b = body && typeof body === "object" ? body : {};
+    const cid = normCampaignId(b.campaignId);
+    if (!cid) return { status: 400, code: "invalid_campaign" };
+    const sid = String(b.slotId || "").trim();
+    if (!GCUP_SLOT_ID_RE.test(sid)) return { status: 400, code: "invalid_body" };
+    return withCampaignLock(cid, async () => {
+      const loaded = await loadCampaign(cid);
+      const c = loaded.campaign;
+      const idx = c.slots.findIndex((s) => s && s.slotId === sid);
+      if (idx < 0) return { status: 404, code: "not_found" };
+      const slot = c.slots[idx];
+      if (slot.status === "cancelled") return { status: 409, code: "bad_state" };
+      if (slot.manualDispatchedAt) return { status: 409, code: "already_dispatched" };
+      if (slot.giftId != null) {
+        const cr = await cancelGift(slot.giftId, b.reason || "G드컵 슬롯 취소");
+        if (cr.code) return cr;
+      }
+      const at = new Date(now()).toISOString();
+      const updated = {
+        ...slot,
+        status: "cancelled",
+        cancelReason: b.reason ? String(b.reason).trim().slice(0, 100) : null,
+        cancelledAt: at,
+      };
+      c.slots[idx] = updated;
+      const saved = await saveCampaign(cid, c);
+      const giftById = await giftStatesFor(saved.slots);
+      const stateMap = Object.fromEntries(Object.entries(giftById).map(([k, v]) => [k, v.state]));
+      return {
+        body: {
+          ok: true,
+          slotId: sid,
+          state: "cancelled",
+          tally: tallyGcupSlots(saved.slots, stateMap),
+        },
+      };
+    });
+  }
+
   // ── 길 ──
   const send = (res, r) => (r.code ? fail(res, r.status, r.code) : res.json(r.body));
   function mount(app, { limiter, portalLimiter, shipInput } = {}) {
@@ -334,10 +1074,27 @@ function createGift(deps) {
     for (const [prefix, personOf, m] of [["/api/killrace/me", personFromKillrace, mw], ["/api/student-portal/clan", personFromPortal, portalLimiter ? [portalLimiter] : mw]]) {
       const w = withP(personOf);
       app.get(`${prefix}/gifts`, ...m, w(async (req, res, p) => res.json(await listMine(p))));
+      app.get(`${prefix}/gifts/choices`, ...m, w(async (req, res, p) => {
+        const r = await listMyChoices(p, req.query && req.query.campaignId);
+        return r.code ? fail(res, r.status, r.code) : res.json(r);
+      }));
+      app.post(`${prefix}/gifts/choices/:slotId`, ...m, w(async (req, res, p) => send(res, await chooseGcupSlot(p, req.params.slotId, req.body))));
       app.post(`${prefix}/gifts/:id/open`, ...m, w(async (req, res, p) => send(res, await open(p, req.params.id))));
       app.post(`${prefix}/gifts/:id/received`, ...m, w(async (req, res, p) => send(res, await received(p, req.params.id))));
       app.post(`${prefix}/gifts/:id/lost`, ...m, w(async (req, res, p) => send(res, await lost(p, req.params.id))));
       app.post(`${prefix}/gifts/:id/address`, ...m, w(async (req, res, p) => send(res, await address(p, req.params.id, req.body, shipInput))));
+    }
+    if (personFromSite) {
+      const ws = withP(personFromSite);
+      app.get("/api/gdcup/gifts/me", ...mw, ws(async (req, res, p) => {
+        const cid = req.query && req.query.campaignId;
+        const [gifts, choices] = await Promise.all([listMine(p), listMyChoices(p, cid)]);
+        if (choices.code) return fail(res, choices.status, choices.code);
+        return res.json({ linked: !!p.linked, verified: !!p.verified, ign: p.ign || null, isOwner: !!isOwner(req), gifts, choices });
+      }));
+      app.post("/api/gdcup/gifts/me/choices/:slotId", ...mw, ws(async (req, res, p) => send(res, await chooseGcupSlot(p, req.params.slotId, req.body))));
+      app.post("/api/gdcup/gifts/me/:id/open", ...mw, ws(async (req, res, p) => send(res, await open(p, req.params.id))));
+      app.post("/api/gdcup/gifts/me/:id/received", ...mw, ws(async (req, res, p) => send(res, await received(p, req.params.id))));
     }
     const owner = (fn) => async (req, res) => { try { if (!isOwner(req)) return fail(res, 403, "owner_only"); return await fn(req, res); } catch (e) { return failErr(res, e, "admin"); } };
     app.get("/api/killrace/gifts/admin", ...mw, owner(async (req, res) => res.json(await adminList())));
@@ -348,8 +1105,28 @@ function createGift(deps) {
       if (b.action === "shipped" || b.action === "lost") return send(res, await shipGift(b.id, b.action, b));
       return fail(res, 400, "bad_action");
     }));
+    app.get("/api/killrace/gifts/admin/gcup", ...mw, owner(async (req, res) => send(res, await adminGcupGet(req.query && req.query.campaignId))));
+    app.post("/api/killrace/gifts/admin/gcup", ...mw, owner(async (req, res) => {
+      const b = req.body || {};
+      if (b.action === "batch_award") return send(res, await batchAwardGcup(b));
+      if (b.action === "add_slot") return send(res, await addGcupSlot(b));
+      if (b.action === "update_slot") return send(res, await updateGcupSlot(b));
+      if (b.action === "dispatch") return send(res, await dispatchGcupSlot(b));
+      if (b.action === "manual_deliver") return send(res, await manualDeliverGcupSlot(b));
+      if (b.action === "cancel_slot") return send(res, await cancelGcupSlot(b));
+      return fail(res, 400, "bad_action");
+    }));
   }
-  return { mount, tick, daily, addGift, cancelGift, shipGift, adminList, notifyAccruals, recipientOf, listMine, open, received, lost };
+  return {
+    mount, tick, daily, addGift, cancelGift, shipGift, adminList, notifyAccruals, recipientOf, listMine, open, received, lost,
+    listMyChoices, chooseGcupSlot, adminGcupGet, batchAwardGcup, addGcupSlot, updateGcupSlot, dispatchGcupSlot, manualDeliverGcupSlot, cancelGcupSlot,
+  };
 }
 
-module.exports = { createGift, giftInput, giftView, purgeDue, notifyTargets, accrueText, arrivedText, NOTIFIED_KEY, PENDING_KEY, BUCKET, SIGN_SECONDS };
+module.exports = {
+  createGift, giftInput, giftView, purgeDue, notifyTargets, accrueText, arrivedText,
+  NOTIFIED_KEY, PENDING_KEY, BUCKET, SIGN_SECONDS,
+  GCUP_KEY_PREFIX, GCUP_DEFAULT_CAMPAIGN, GCUP_CHOICES, GCUP_CHOICE_LIST, GCUP_CATEGORIES, GCUP_CATEGORY_KEYS,
+  normCampaignId, gcupOpsKey, normalizeChoice, buildGcupPresetSlots, buildSingleGcupSlot,
+  isSlotLocked, slotState, slotBelongsToPerson, gcupSlotView, tallyGcupSlots,
+};
