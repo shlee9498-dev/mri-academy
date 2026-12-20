@@ -184,3 +184,294 @@ test("기프티콘함 실물: 「못 받았어요」는 발송함만 · 세 칸 
   assert.equal(out.code, 403);
   assert.ok(routes["POST /api/killrace/me/gifts/:id/lost"] && routes["POST /api/student-portal/clan/gifts/:id/lost"]);
 });
+
+// ═══════════════ 12/20 G드컵 15마리 BBQ 황금올리브(뼈/순살 2종) 0-DDL 시험 (Item #588) ═══════════════
+test("12/20 G드컵 2종 선택 검증: bone · boneless 만 허용 · 그 외 거절", () => {
+  assert.equal(G.normalizeChoice("bone").itemName, "BBQ 황금올리브 (뼈)");
+  assert.equal(G.normalizeChoice("boneless").itemName, "BBQ 황금올리브 (순살)");
+  assert.equal(G.normalizeChoice(" BONE ").key, "bone");
+  for (const bad of [null, undefined, "", "yangnyeom", "half", "후라이드", "뼈", 123, {}, []]) {
+    assert.equal(G.normalizeChoice(bad), null, String(bad));
+  }
+});
+
+test("12/20 G드컵 15마리 프리셋 생성: 1등4·2등3·3등2·4등1(10) + isshoman 찬조팀4 + 비클랜 시청자1 = 15슬롯 · 중복 수령 독립 슬롯 · 상한 검증", () => {
+  const built = G.buildGcupPresetSlots({
+    rank1: ["Alpha", "Bravo", "Charlie", "Delta"],
+    rank2: ["Echo", "Foxtrot", "Golf"],
+    rank3: ["Hotel", "India"],
+    rank4: ["Juliet"],
+    sponsorTeam: ["Alpha", "Bravo", "Kilo", "Lima"], // Alpha · Bravo 중복 수령!
+    viewer: { name: "유튜브시청자01", note: "방송 채팅 정답 추첨", choice: "boneless" },
+  }, { nowIso: "2026-12-20T13:00:00.000Z" });
+  assert.equal(built.ok, true);
+  assert.equal(built.slots.length, 15);
+  assert.equal(built.slots.filter((s) => s.funding === "clan").length, 10);
+  assert.equal(built.slots.filter((s) => s.funding === "sponsor" && s.sponsor === "isshoman").length, 5);
+  assert.equal(built.slots.filter((s) => s.recipientType === "viewer").length, 1);
+  // 중복 수령자 Alpha 는 rank1 + sponsor_team 독립 슬롯 2개 보유
+  const alphaSlots = built.slots.filter((s) => s.ign === "Alpha");
+  assert.equal(alphaSlots.length, 2);
+  assert.notEqual(alphaSlots[0].slotId, alphaSlots[1].slotId);
+  assert.deepEqual(alphaSlots.map((s) => [s.category, s.funding]), [["rank1", "clan"], ["sponsor_team", "sponsor"]]);
+  // 비클랜원 시청자 슬롯은 PUBG/디코 계정 불필요
+  const vw = built.slots.find((s) => s.recipientType === "viewer");
+  assert.deepEqual([vw.viewerName, vw.accountId, vw.choice, vw.sponsor], ["유튜브시청자01", null, "boneless", "isshoman"]);
+  // 상한 초과 거절(2등은 3명까지, 4번 저티어 제외)
+  assert.equal(G.buildGcupPresetSlots({ rank2: ["A", "B", "C", "D"] }).error, "slot_limit_exceeded");
+  assert.equal(G.buildGcupPresetSlots({ rank4: ["A", "B"] }).error, "slot_limit_exceeded");
+  assert.equal(G.buildGcupPresetSlots({ viewer: { name: "V", choice: "yangnyeom" } }).error, "invalid_choice");
+  assert.equal(G.buildGcupPresetSlots({}).error, "empty_slots");
+});
+
+test("12/20 G드컵 실시간 집계(tallyGcupSlots): 뼈/순살/미선택/지급완료/대기/취소제외 정확 계산", () => {
+  const slots = [
+    { slotId: "r1-1", category: "rank1", funding: "clan", recipientType: "clan", choice: "bone", giftId: 101, status: "active" },
+    { slotId: "r1-2", category: "rank1", funding: "clan", recipientType: "clan", choice: "boneless", giftId: 102, status: "active" },
+    { slotId: "r1-3", category: "rank1", funding: "clan", recipientType: "clan", choice: "bone", giftId: null, status: "active" },
+    { slotId: "r1-4", category: "rank1", funding: "clan", recipientType: "clan", choice: null, giftId: null, status: "active" },
+    { slotId: "sp-1", category: "sponsor_team", funding: "sponsor", recipientType: "clan", choice: "boneless", giftId: null, status: "active" },
+    { slotId: "vw-1", category: "viewer", funding: "sponsor", recipientType: "viewer", choice: "bone", manualDispatchedAt: "2026-12-20T14:00:00Z", status: "active" },
+    { slotId: "r4-1", category: "rank4", funding: "clan", recipientType: "clan", choice: "bone", giftId: null, status: "cancelled" },
+  ];
+  const t = G.tallyGcupSlots(slots, { 101: "received", 102: "registered" });
+  assert.equal(t.total, 6);
+  assert.equal(t.bone, 3);
+  assert.equal(t.boneless, 2);
+  assert.equal(t.pendingChoice, 1);
+  assert.equal(t.delivered, 3);
+  assert.equal(t.undelivered, 3);
+  assert.equal(t.readyToDeliver, 2);
+  assert.equal(t.received, 2); // gift 101 received + viewer manualDispatched
+  assert.equal(t.clanTotal, 5);
+  assert.equal(t.viewerTotal, 1);
+  assert.equal(t.cancelled, 1);
+  assert.equal(t.byFunding.clan.total, 4);
+  assert.equal(t.byFunding.sponsor.total, 2);
+  assert.equal(t.byCategory.viewer.delivered, 1);
+});
+
+// ── 12/20 G드컵 통합 가상 DB(ops_state + killrace_gift_box 상태 유지) ──
+function gcupWorld({ owner = false, actor = "A", verified = true } = {}) {
+  const ops = new Map();
+  const gifts = [];
+  const dms = [];
+  const uploads = [];
+  let seq = 100;
+  const members = [
+    { id: 1, discord_id: "dA", platform: "steam", account_id: A, ign: "Alpha" },
+    { id: 2, discord_id: "dB", platform: "steam", account_id: B, ign: "Bravo" },
+  ];
+  const actorMap = {
+    A: { id: "dA", member: members[0] },
+    B: { id: "dB", member: members[1] },
+    unlinked: { id: "dU", member: null },
+  };
+  let curActor = actor;
+  let curOwner = owner;
+
+  const sb = {
+    sbSelect: async (t, q) => {
+      if (t === "ops_state") {
+        const m = q.match(/key=eq\.([^&]+)/);
+        const key = m ? decodeURIComponent(m[1]) : null;
+        return ops.has(key) ? [{ value: structuredClone(ops.get(key)) }] : [];
+      }
+      if (t === "killrace_prize_verifications") {
+        if (!verified) return [];
+        const mem = actorMap[curActor].member;
+        return mem ? [{ platform: mem.platform, account_id: mem.account_id }] : [];
+      }
+      if (t === "killrace_gift_box") {
+        const mId = q.match(/id=eq\.(\d+)/);
+        if (mId) return gifts.filter((g) => g.id === Number(mId[1])).map((g) => ({ ...g }));
+        const mIn = q.match(/id=in\.\(([^)]+)\)/);
+        if (mIn) {
+          const set = new Set(mIn[1].split(",").map(Number));
+          return gifts.filter((g) => set.has(g.id)).map((g) => ({ ...g }));
+        }
+        const mAcc = q.match(/account_id=eq\.([^&]+)/);
+        if (mAcc) return gifts.filter((g) => g.account_id === decodeURIComponent(mAcc[1])).map((g) => ({ ...g }));
+        return gifts.map((g) => ({ ...g }));
+      }
+      if (t === "killrace_members") {
+        const mAcc = q.match(/account_id=eq\.([^&]+)/);
+        if (mAcc) return members.filter((m) => m.account_id === decodeURIComponent(mAcc[1]));
+        const mIgn = q.match(/ign=ilike\.([^&]+)/);
+        if (mIgn) {
+          const target = decodeURIComponent(mIgn[1]).replace(/\\/g, "").toLowerCase();
+          return members.filter((m) => m.ign.toLowerCase() === target);
+        }
+        return members;
+      }
+      if (t === "event_match_players") return members.map((m) => ({ account_id: m.account_id, ign: m.ign }));
+      return [];
+    },
+    sbInsert: async (t, r) => {
+      if (t === "killrace_gift_box") {
+        const row = { id: ++seq, state: "registered", created_at: "2026-12-20T13:30:00.000Z", opened_at: null, received_at: null, purged_at: null, ...r };
+        gifts.push(row);
+        return { ...row };
+      }
+      return { id: ++seq, ...r };
+    },
+    sbPatch: async (t, f, r) => {
+      if (t === "killrace_gift_box") {
+        const mId = f.match(/id=eq\.(\d+)/);
+        if (mId) {
+          const g = gifts.find((x) => x.id === Number(mId[1]));
+          if (g) Object.assign(g, r);
+        }
+      }
+      return [r];
+    },
+    sbUpsert: async (t, r) => {
+      if (t === "ops_state") ops.set(r.key, structuredClone(r.value));
+      return r;
+    },
+    sbRpc: async () => 1,
+  };
+  const coin = C.createCoin({
+    ...sb,
+    userOf: () => ({ id: actorMap[curActor].id }),
+    memberOf: async (did) => members.find((m) => m.discord_id === did) || null,
+    log: { log() {}, warn() {} },
+  });
+  const api = G.createGift({
+    ...sb,
+    isOwner: () => curOwner,
+    personFromKillrace: coin.personFromKillrace,
+    personFromPortal: coin.personFromPortal,
+    personFromSite: coin.personFromKillrace,
+    storageUpload: async (p, buf, type) => { uploads.push({ p, len: buf.length, type }); },
+    storageSign: async (p, s) => `https://signed.example/${p}?exp=${s}`,
+    storageRemove: async () => {},
+    notifyUser: async (d, text) => { dms.push({ d, text }); return true; },
+    notifyOwner: async () => true,
+    log: { log() {}, warn() {} },
+  });
+  const routes = {};
+  api.mount({
+    get: (p, ...h) => { routes[`GET ${p}`] = h.at(-1); },
+    post: (p, ...h) => { routes[`POST ${p}`] = h.at(-1); },
+  }, { shipInput: C.shipInput });
+  const call = async (key, body = {}, params = {}, query = {}) => {
+    let out;
+    await routes[key]({ body, params, query, headers: {} }, {
+      status(c) { this.c = c; return this; },
+      json(b) { out = { code: this.c || 200, body: b }; return this; },
+    });
+    return out;
+  };
+  return {
+    call, routes, gifts, dms, uploads,
+    setOwner(v) { curOwner = v; },
+    setActor(a) { curActor = a; },
+  };
+}
+
+test("12/20 G드컵 E2E 흐름: 오너 권한 · 15마리 일괄등록 · 중복수령 2슬롯 개별선택/변경 · 남의슬롯 403 · 지급후 잠금 · 비클랜 시청자 수동지급 · 1분서명 열기", async () => {
+  const w = gcupWorld({ owner: false, actor: "A" });
+  // 1) 오너 아닌 사용자의 어드민 접근 차단(403 owner_only)
+  assert.equal((await w.call("GET /api/killrace/gifts/admin/gcup")).code, 403);
+  assert.equal((await w.call("POST /api/killrace/gifts/admin/gcup", { action: "batch_award", rank4: ["Alpha"] })).code, 403);
+
+  // 2) 오너가 15마리 일괄 등록 (Alpha 는 1등 + isshoman 찬조 중복 수령!)
+  w.setOwner(true);
+  const batch = await w.call("POST /api/killrace/gifts/admin/gcup", {
+    action: "batch_award",
+    rank1: ["Alpha", "Bravo", "C3", "C4"],
+    rank2: ["D1", "D2", "D3"],
+    rank3: ["E1", "E2"],
+    rank4: ["F1"],
+    sponsorTeam: ["Alpha", "G2", "G3", "G4"],
+    viewer: { name: "시청자민수", note: "유튜브 정답" },
+  });
+  assert.equal(batch.code, 200);
+  assert.equal(batch.body.added, 15);
+  assert.equal(batch.body.tally.total, 15);
+  assert.equal(batch.body.tally.pendingChoice, 15);
+  assert.equal(batch.body.tally.viewerTotal, 1);
+  assert.equal(w.dms.length, 0); // 일괄 등록만으로는 DM 발송 안 함
+
+  // 3) Alpha 로그인 → 본인 2개 독립 슬롯(r1-1, sp-1)만 조회 · 각각 뼈 / 순살 선택 · 지급 전 수정 가능
+  w.setOwner(false);
+  w.setActor("A");
+  const mineA = await w.call("GET /api/killrace/me/gifts/choices");
+  assert.equal(mineA.code, 200);
+  assert.equal(mineA.body.slots.length, 2);
+  assert.deepEqual(mineA.body.slots.map((s) => s.slotId), ["r1-1", "sp-1"]);
+  // 잘못된 옵션 거절
+  assert.equal((await w.call("POST /api/killrace/me/gifts/choices/:slotId", { choice: "spicy" }, { slotId: "r1-1" })).body.error.code, "invalid_choice");
+  // r1-1 → bone, sp-1 → boneless
+  assert.equal((await w.call("POST /api/killrace/me/gifts/choices/:slotId", { choice: "bone" }, { slotId: "r1-1" })).code, 200);
+  assert.equal((await w.call("POST /api/killrace/me/gifts/choices/:slotId", { choice: "boneless" }, { slotId: "sp-1" })).code, 200);
+  // 지급 전에는 수정 가능 (r1-1: bone → boneless → bone)
+  assert.equal((await w.call("POST /api/killrace/me/gifts/choices/:slotId", { choice: "boneless" }, { slotId: "r1-1" })).body.slot.choice, "boneless");
+  assert.equal((await w.call("POST /api/killrace/me/gifts/choices/:slotId", { choice: "bone" }, { slotId: "r1-1" })).body.slot.choice, "bone");
+
+  // 4) Bravo 가 Alpha 의 슬롯(r1-1) 또는 시청자 슬롯(vw-1)을 건드리면 403 not_yours
+  w.setActor("B");
+  assert.equal((await w.call("POST /api/killrace/me/gifts/choices/:slotId", { choice: "boneless" }, { slotId: "r1-1" })).code, 403);
+  assert.equal((await w.call("POST /api/killrace/me/gifts/choices/:slotId", { choice: "bone" }, { slotId: "vw-1" })).code, 403);
+  // Bravo 본인 슬롯(r1-2)은 정상 선택
+  assert.equal((await w.call("POST /api/killrace/me/gifts/choices/:slotId", { choice: "boneless" }, { slotId: "r1-2" })).code, 200);
+
+  // 5) 오너가 Alpha 의 두 슬롯을 각각 지급(이미지 업로드 + 쿠폰코드) → killrace_gift_box funding 매핑(clan→owner, sponsor→sponsor)
+  w.setOwner(true);
+  const pngB64 = Buffer.from("fake-png-bytes").toString("base64");
+  const disp1 = await w.call("POST /api/killrace/gifts/admin/gcup", {
+    action: "dispatch", slotId: "r1-1", expiresOn: "2099-12-31", image: { base64: pngB64, type: "image/png" },
+  });
+  assert.equal(disp1.code, 200);
+  assert.equal(w.uploads.length, 1);
+  assert.equal(w.gifts[0].item_name, "BBQ 황금올리브 (뼈)");
+  assert.equal(w.gifts[0].funding, "owner");
+
+  const disp2 = await w.call("POST /api/killrace/gifts/admin/gcup", {
+    action: "dispatch", slotId: "sp-1", expiresOn: "2099-12-31", code: "BBQ-SPONSOR-777",
+  });
+  assert.equal(disp2.code, 200);
+  assert.equal(w.gifts[1].item_name, "BBQ 황금올리브 (순살)");
+  assert.equal(w.gifts[1].funding, "sponsor");
+
+  // 지급 후 Alpha 가 선택 변경 시도 → 409 choice_locked!
+  w.setOwner(false);
+  w.setActor("A");
+  assert.equal((await w.call("POST /api/killrace/me/gifts/choices/:slotId", { choice: "boneless" }, { slotId: "r1-1" })).body.error.code, "choice_locked");
+
+  // Alpha 가 /api/gdcup/gifts/me 조회 → 목록에 코드/이미지 경로 미노출 · 열기에서만 1분 서명 URL/코드 반환
+  const meView = await w.call("GET /api/gdcup/gifts/me");
+  assert.equal(meView.code, 200);
+  assert.equal(meView.body.gifts.items.length, 2);
+  assert.doesNotMatch(JSON.stringify(meView.body), /BBQ-SPONSOR-777|account\.aaa/);
+  const opened = await w.call("POST /api/gdcup/gifts/me/:id/open", {}, { id: disp2.body.giftId });
+  assert.equal(opened.code, 200);
+  assert.equal(opened.body.code, "BBQ-SPONSOR-777");
+  // Bravo 가 Alpha 의 기프티콘을 열려고 하면 403 not_yours!
+  w.setActor("B");
+  assert.equal((await w.call("POST /api/gdcup/gifts/me/:id/open", {}, { id: disp2.body.giftId })).code, 403);
+
+  // 6) 비클랜원 시청자 슬롯(vw-1): dispatch 는 use_manual_deliver 거절 · choice 없이 manual_deliver 는 need_choice · 선택+수동지급 성공!
+  w.setOwner(true);
+  assert.equal((await w.call("POST /api/killrace/gifts/admin/gcup", { action: "dispatch", slotId: "vw-1", expiresOn: "2099-12-31", code: "X" })).body.error.code, "use_manual_deliver");
+  assert.equal((await w.call("POST /api/killrace/gifts/admin/gcup", { action: "manual_deliver", slotId: "vw-1" })).body.error.code, "need_choice");
+  const vwDone = await w.call("POST /api/killrace/gifts/admin/gcup", { action: "manual_deliver", slotId: "vw-1", choice: "bone", note: "유튜브 디엠 전달완료" });
+  assert.equal(vwDone.code, 200);
+  assert.equal(vwDone.body.delivered, true);
+
+  // 7) 최종 오너 실시간 집계 확인 (코드·계정번호 미노출)
+  const adminView = await w.call("GET /api/killrace/gifts/admin/gcup");
+  assert.equal(adminView.code, 200);
+  assert.equal(adminView.body.tally.total, 15);
+  assert.equal(adminView.body.tally.bone, 2);       // Alpha r1-1 + viewer vw-1
+  assert.equal(adminView.body.tally.boneless, 2);   // Alpha sp-1 + Bravo r1-2
+  assert.equal(adminView.body.tally.pendingChoice, 11);
+  assert.equal(adminView.body.tally.delivered, 3);  // r1-1, sp-1, vw-1
+  assert.equal(adminView.body.tally.undelivered, 12);
+  assert.doesNotMatch(JSON.stringify(adminView.body), /BBQ-SPONSOR-777|account\.aaa/);
+
+  // 8) 포털 경로(/api/student-portal/clan/gifts/choices*)도 마운트 확인
+  assert.ok(w.routes["GET /api/student-portal/clan/gifts/choices"]);
+  assert.ok(w.routes["POST /api/student-portal/clan/gifts/choices/:slotId"]);
+});

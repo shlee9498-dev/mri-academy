@@ -43,6 +43,7 @@ gmi.html
 briefing.html
 gdcup-add.html
 gdcup-admin.html
+gdcup-gifts.html
 gdcup-history.html
 gdcup-s2.html
 gdcup-s3.html

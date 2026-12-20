@@ -1094,6 +1094,18 @@
 - 반장: 수강생 앱 클랜 방 「기프티콘함」(같은 길).
 - 시험: 기프티콘 만료일 없음 400 `need_expiry`(실물은 통과) · 목록 · 매점 응답 키가 §1.28.6a 표와 같음 · `ship` 에 주소 · 연락처 칸 없음 · 보낸 실물이 `open` 아니라 `shipping` 에 · 재발송 「발송함」 통과 · 기프티콘함 실물 「발송함」 · 「못 받았어요」 · 오너 아닌 넣기 403 · 받는 사람 아닌 열기 403 · 본인 확인 전 열기 409 `not_verified` · 목록 응답에 코드 없음 · 열기만 코드 · 서명 주소 1분 · DM 본문에 코드 없음 · DM 실패 한 번만 · 받았어요 뒤 30일 · 만료 + 7일 정리 · 취소 즉시 지움 · 실물 만 14세 미만 403 · 원장 기존 줄 값 그대로.
 
+#### §1.30.6 12/20 G드컵 15마리 BBQ 황금올리브(뼈/순살 2종) 선택 · 실시간 집계 · 일괄 지급 (0-DDL · Item #588)
+
+- **0-DDL 저장**: 기존 `killrace_gift_box` 스키마·제약(만료일·코드/이미지 필수, PUBG `account_id` 필수)은 한 줄도 건드리지 않고, 선택·집계·비클랜원 수동 슬롯은 기존 `ops_state` 키 `killrace:gift:gcup:<campaignId>`(기본 `2026-12-20`)에 저장한다. 오너가 클랜원 슬롯을 지급(`dispatch`)할 때 기존 `addGift()`로 `killrace_gift_box`에 기록·DM 알림 발송 후 선택을 잠근다.
+- **2종 통일 상품**: `bone` = `BBQ 황금올리브 (뼈)`, `boneless` = `BBQ 황금올리브 (순살)`. 그 외 값은 `400 invalid_choice`로 거절.
+- **15마리 프리셋 구조 (10 + 5)**:
+  - 기본 순위 10마리(`funding: "clan"`, `killrace_gift_box` 기록 시 `"owner"`): 1등 4마리(팀 1~4번) · 2등 3마리(팀 1~3번) · 3등 2마리(팀 1~2번) · 4등 1마리(팀 1번).
+  - `isshoman`(진환) 찬조 5마리(`funding: "sponsor"`, `sponsor: "isshoman"`): 응원팀 4마리(기본 순위와 중복 수령 시 독립 슬롯 2건 보유) + 방송 시청자 정답 추첨 1마리(`recipientType: "viewer"`, 비클랜원 수동 슬롯 · PUBG/디코 UID 불필요).
+- **길**:
+  - 수령인(킬내기/포털): `GET /api/killrace/me/gifts/choices`, `POST /api/killrace/me/gifts/choices/:slotId` (및 `/api/student-portal/clan/gifts/choices*`)
+  - 독립 화면(`gdcup-gifts.html`): `GET /api/gdcup/gifts/me`, `POST /api/gdcup/gifts/me/choices/:slotId`, `POST /api/gdcup/gifts/me/:id/open`, `POST /api/gdcup/gifts/me/:id/received`
+  - 오너 전용: `GET /api/killrace/gifts/admin/gcup` (실시간 2종 집계 `tally` + 슬롯 목록 · 코드/사진 경로 없음), `POST /api/killrace/gifts/admin/gcup` (`batch_award` · `add_slot` · `update_slot` · `dispatch` · `manual_deliver` · `cancel_slot`).
+
 ### §1.31 매점 투표 — 첫 품목을 클랜원 투표로 정한다 (10/11 오너 「투표를 받자 일단 넣지말고」 · 「어플에서 투표하도록 하는 건 어때?」) · **계약 · DDL 초안 · 서버 구현 전**
 
 > 매점(§1.28)의 첫 품목을 넣기 전에 클랜원에게 먼저 묻는다. 투표는 **킬내기 앱(gmi-clancup) 안에서만** 받는다(디스코드 투표 아님).

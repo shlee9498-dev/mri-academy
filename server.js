@@ -104,6 +104,7 @@ const linkRules = require("./link-approve.cjs");
 const bankAlerts = require("./bank-alerts.cjs");
 
 const app = express();
+app.use("/api/killrace/gifts/admin", express.json({ limit: "5mb" })); // 기프티콘 이미지(최대 3MB → base64 ~4MB) 오너 업로드 전용
 app.use(express.json({ limit: "256kb" }));
 
 // ─── CORS ─────────────────────────────────────────────────
@@ -7486,6 +7487,11 @@ async function gmiGuildMember(discordId) {
   const storagePath = (path) => String(path).split("/").map(encodeURIComponent).join("/");
   const killGift = killraceGift.createGift({
     sbSelect, sbInsert, sbPatch, sbUpsert, isOwner: krOwner, personFromKillrace: killCoin.personFromKillrace, personFromPortal: killCoin.personFromPortal,
+    personFromSite: async (req) => {
+      const u = getUser(req) || (killMembers ? killMembers.userOf(req) : null);
+      if (!u) return { status: 401, code: "login_required" };
+      return killCoin.personOfDiscord(u.id);
+    },
     storageUpload: async (path, buf, type) => {
       const r = await fetch(`${storageBase()}/object/${killraceGift.BUCKET}/${storagePath(path)}`, { method: "POST", headers: { ...sbHeaders({ "Content-Type": type }), "x-upsert": "false" }, body: buf });
       if (!r.ok) throw Object.assign(new Error(`storage_upload_${r.status}`), { status: r.status });
@@ -7499,6 +7505,7 @@ async function gmiGuildMember(discordId) {
     storageRemove: async (path) => { await fetch(`${storageBase()}/object/${killraceGift.BUCKET}/${storagePath(path)}`, { method: "DELETE", headers: sbHeaders() }); },
     notifyOwner: krNotifyOwner, notifyUser: krDm,
   });
+  app.use("/api/gdcup/gifts", (req, res, next) => (process.env.SUPABASE_URL ? next() : res.status(503).json({ error: { code: "db_disabled" } })));
   killGift.mount(app, { limiter: krLimiter, shipInput: killraceCoin.shipInput });
   // 매점 투표(§1.31) — 킬내기 앱 토큰 · 스위치 shop_vote(오너만 · 꺼진 채 배포) · 결과는 참고용(품목은 오너가 넣는다)
   const killVote = killraceVote.createVote({
@@ -8273,6 +8280,7 @@ const GDCUP_PAGES = [
   "live",          // 운영 — 라이브 킬 트래커 입력(옵저버). 키 게이트
   "live-board",    // 방송 — 라이브 보드(OBS 브라우저 소스). 공개
   "staff-guide",   // 운영 — 운영진 매뉴얼. 키·개인정보 없음
+  "gdcup-gifts",   // G드컵 — BBQ 황금올리브(뼈/순살) 선택 · 선물함 · 오너 일괄 지급
 ];
 function sendGdcupPage(file) {
   return (req, res) => {
