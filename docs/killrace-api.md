@@ -1098,10 +1098,10 @@
 
 - **0-DDL 저장**: 기존 `killrace_gift_box` 스키마·제약(만료일·코드/이미지 필수, PUBG `account_id` 필수)은 한 줄도 건드리지 않고, 선택·집계·비클랜원 수동 슬롯은 기존 `ops_state` 키 `killrace:gift:gcup:<campaignId>`(기본 `2026-12-20`)에 저장한다. 오너가 클랜원 슬롯을 지급(`dispatch`)할 때 기존 `addGift()`로 `killrace_gift_box`에 기록·DM 알림 발송 후 선택을 잠근다.
 - **2종 통일 상품**: `bone` = `BBQ 황금올리브 (뼈)`, `boneless` = `BBQ 황금올리브 (순살)`. 그 외 값은 `400 invalid_choice`로 거절.
-- **15마리 프리셋 구조 (10 + 5) + 솔로전 확장 (Item #614)**:
+- **12/20 최종 확정 12명 + 솔로전 확장 (Item #614 · #623)**:
   - 기본 순위 10마리(`funding: "clan"`, `killrace_gift_box` 기록 시 `"owner"`): 1등 4마리(팀 1~4번) · 2등 3마리(팀 1~3번) · 3등 2마리(팀 1~2번) · 4등 1마리(팀 1번).
-  - 솔로전(`solo_rank1` · `solo_kill1`, `funding: "clan"`): 12/20 확정 당첨자 11명(3R 1~4등 10 + 솔로전 1등 1)은 `ops_state`가 비어 있을 때만 멱등 기본 시드(`GCUP_CONFIRMED_SEEDS["2026-12-20"]`)로 초기화되며, 기존 저장본·취소·추가 슬롯은 덮어쓰지 않는다. 외부 지인 당첨자(`isGuest`, `proxyIgn`)는 초대한 클랜원 로그인 시 대리 선택(`choiceBy: "proxy"`) 및 오너 수동 지급(`manual_deliver`)을 지원한다.
-  - `isshoman`(진환) 찬조 5마리(`funding: "sponsor"`, `sponsor: "isshoman"`): 응원팀 4마리(기본 순위와 중복 수령 시 독립 슬롯 2건 보유) + 방송 시청자 정답 추첨 1마리(`recipientType: "viewer"`, 비클랜원 수동 슬롯 · PUBG/디코 UID 불필요). 보류 항목(솔로전 킬 1등 · 진환님 찬조 5마리)은 클랜장 확인 후 추가한다.
+  - 솔로전(`solo_rank1` · `solo_kill1`, `funding: "clan"`): 12/20 최종 확정 당첨자 12명(3R 1~4등 10 + 솔로전 1등 테리 + 솔로전 킬 1등 윤표, 진환·레드 찬조 상금 풀 통합)은 멱등 기본 시드(`GCUP_CONFIRMED_SEEDS["2026-12-20"]`, `2026-12-20-confirmed-12-v2`)로 반영된다. 기존 `ops_state`에 이전 시드(11명) 및 당첨자 선택·지급·취소 기록이 이미 저장돼 있어도 기존 슬롯은 덮어쓰지 않고 누락된 슬롯(`sk-1` 윤표)만 비파괴·멱등하게 보강(`mergeSeedSlots`)한다. 외부 지인 당첨자(`isGuest`, `proxyIgn`)는 초대한 클랜원 로그인 시 대리 선택(`choiceBy: "proxy"`) 및 오너 수동 지급(`manual_deliver`)을 지원한다.
+  - 추가 찬조·시청자 슬롯(`sponsor_team` · `viewer`, `funding: "sponsor"`): 필요 시 오너 대시보드 프리셋/개별 추가 기능으로 확장 가능하며, 비클랜원 시청자 슬롯(`recipientType: "viewer"`)은 PUBG/디코 UID 없이 수동 지급 완료(`manual_deliver`)로 관리한다.
 - **길**:
   - 수령인(킬내기/포털): `GET /api/killrace/me/gifts/choices`, `POST /api/killrace/me/gifts/choices/:slotId` (및 `/api/student-portal/clan/gifts/choices*`)
   - 독립 화면(`gdcup-gifts.html`): `GET /api/gdcup/gifts/me`, `POST /api/gdcup/gifts/me/choices/:slotId`, `POST /api/gdcup/gifts/me/:id/open`, `POST /api/gdcup/gifts/me/:id/received`
