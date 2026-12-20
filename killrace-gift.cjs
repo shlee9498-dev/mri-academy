@@ -29,9 +29,13 @@ const GCUP_CATEGORIES = Object.freeze({
   viewer: Object.freeze({ key: "viewer", prefix: "vw", label: "isshoman(진환) 시청자 추첨", maxSlots: 1, defaultFunding: "sponsor", sponsor: "isshoman", recipientType: "viewer" }),
 });
 const GCUP_CATEGORY_KEYS = Object.freeze(Object.keys(GCUP_CATEGORIES));
-// 12/20 G드컵 확정 당첨자 11명 정본 시드(0-DDL · 보류 대상인 솔로 킬 1등 · 진환님 찬조 5마리 미포함 · 개인 디스코드 ID/실명/연락처 0)
-const GCUP_2026_12_20_SEED_VERSION = "2026-12-20-confirmed-11-v1";
-const GCUP_2026_12_20_CONFIRMED_11 = Object.freeze([
+// 12/20 G드컵 최종 확정 당첨자 12명 정본 시드(0-DDL · 3R 1~4등 10 + 솔로전 1등 테리 + 솔로전 킬 1등 윤표 · 진환/레드 찬조 상금 풀 통합 · 개인 디스코드 ID/실명/연락처 0)
+const GCUP_2026_12_20_SEED_VERSION = "2026-12-20-confirmed-12-v2";
+const GCUP_2026_12_20_PREV_TITLES = Object.freeze([
+  "12/20 G드컵 BBQ 황금올리브 지급 (15마리)",
+  "12/20 G드컵 BBQ 황금올리브 지급 (확정 11명 + 추가 예정)",
+]);
+const GCUP_2026_12_20_CONFIRMED_12 = Object.freeze([
   Object.freeze({ slotId: "r1-1", category: "rank1", slotOrder: 1, ign: "Xerath07", reason: "3R 1등 (2팀 민준07팀 1번)", note: "민준07" }),
   Object.freeze({ slotId: "r1-2", category: "rank1", slotOrder: 2, ign: "bhj_04_", proxyIgn: "Xerath07", isGuest: true, reason: "3R 1등 (2팀 민준07팀 2번 · 지인)", note: "수인 (민준07 지인 · 대리선택)" }),
   Object.freeze({ slotId: "r1-3", category: "rank1", slotOrder: 3, ign: "qwjqiorfjqoi", proxyIgn: "Xerath07", isGuest: true, reason: "3R 1등 (2팀 민준07팀 3번 · 지인)", note: "세종 (민준07 지인 · 대리선택)" }),
@@ -43,12 +47,13 @@ const GCUP_2026_12_20_CONFIRMED_11 = Object.freeze([
   Object.freeze({ slotId: "r3-2", category: "rank3", slotOrder: 2, ign: "OPPA_Hi_OwO", reason: "3R 3등 (7팀 현성팀 2번)", note: "넓적부리황새" }),
   Object.freeze({ slotId: "r4-1", category: "rank4", slotOrder: 1, ign: "GmI_seonw00", reason: "3R 4등 (12팀 선우팀 1번)", note: "선우" }),
   Object.freeze({ slotId: "s1-1", category: "solo_rank1", slotOrder: 1, ign: "TERY_-", reason: "솔로전 1등 (태이고 35명)", note: "테리" }),
+  Object.freeze({ slotId: "sk-1", category: "solo_kill1", slotOrder: 1, ign: "GmI_yoonpyo", reason: "솔로전 킬 1등 (클랜장 최종 확정)", note: "윤표" }),
 ]);
 const GCUP_CONFIRMED_SEEDS = Object.freeze({
   [GCUP_DEFAULT_CAMPAIGN]: Object.freeze({
     version: GCUP_2026_12_20_SEED_VERSION,
-    title: "12/20 G드컵 BBQ 황금올리브 지급 (확정 11명 + 추가 예정)",
-    slots: GCUP_2026_12_20_CONFIRMED_11,
+    title: "12/20 G드컵 BBQ 황금올리브 지급 (최종 확정 12명)",
+    slots: GCUP_2026_12_20_CONFIRMED_12,
   }),
 });
 const SIGN_SECONDS = 60;
@@ -137,7 +142,7 @@ function normalizeChoice(raw) {
 function defaultCampaign(campaignId) {
   return {
     id: campaignId,
-    title: campaignId === GCUP_DEFAULT_CAMPAIGN ? "12/20 G드컵 BBQ 황금올리브 지급 (15마리)" : `G드컵 BBQ 황금올리브 지급 (${campaignId})`,
+    title: campaignId === GCUP_DEFAULT_CAMPAIGN ? "12/20 G드컵 BBQ 황금올리브 지급 (최종 확정 12명)" : `G드컵 BBQ 황금올리브 지급 (${campaignId})`,
     eventId: null,
     slots: [],
     createdAt: null,
@@ -145,7 +150,7 @@ function defaultCampaign(campaignId) {
   };
 }
 
-function materializeSeedSlots(seedList, nowIso = "2026-12-20T14:35:00.000Z") {
+function materializeSeedSlots(seedList, nowIso = "2026-12-20T15:04:00.000Z") {
   return (seedList || []).map((entry) => {
     const cat = GCUP_CATEGORIES[entry.category] || GCUP_CATEGORIES.rank1;
     return {
@@ -181,6 +186,48 @@ function materializeSeedSlots(seedList, nowIso = "2026-12-20T14:35:00.000Z") {
       createdAt: nowIso,
     };
   });
+}
+
+// 기존 ops_state를 비파괴 보존하면서 시드 업그레이드 시 누락 슬롯(예: 11명 → 12명 윤표)만 안전·멱등 보강
+function shouldApplySeedMerge(stored, seedCfg) {
+  if (!seedCfg || !Array.isArray(seedCfg.slots) || seedCfg.slots.length === 0) return false;
+  if (!stored || typeof stored !== "object") return true;
+  if (stored.seedApplied === "manual_replace") return false;
+  if (stored.seedApplied === seedCfg.version) return false;
+  if (stored.seedApplied) return true;
+  const slots = Array.isArray(stored.slots) ? stored.slots : [];
+  if (slots.length === 0) return true;
+  if (slots.some((s) => s && s.seeded === true)) return true;
+  return false;
+}
+
+function mergeSeedSlots(campaign, seedCfg, { nowIso = "2026-12-20T15:04:00.000Z" } = {}) {
+  if (!shouldApplySeedMerge(campaign, seedCfg)) return { campaign, added: 0, upgraded: false };
+  const existingSlots = Array.isArray(campaign && campaign.slots) ? campaign.slots : [];
+  const existingIds = new Set(existingSlots.map((s) => s && s.slotId).filter(Boolean));
+  const existingCatIgn = new Set(
+    existingSlots
+      .filter((s) => s && s.category && s.ign)
+      .map((s) => `${s.category}:${String(s.ign).toLowerCase()}`)
+  );
+  const missingEntries = seedCfg.slots.filter((entry) => {
+    if (!entry || !entry.slotId) return false;
+    if (existingIds.has(entry.slotId)) return false;
+    if (entry.category && entry.ign && existingCatIgn.has(`${entry.category}:${String(entry.ign).toLowerCase()}`)) return false;
+    return true;
+  });
+  const addedSlots = materializeSeedSlots(missingEntries, nowIso);
+  const curTitle = campaign && campaign.title;
+  const nextTitle = (!curTitle || GCUP_2026_12_20_PREV_TITLES.includes(curTitle))
+    ? (seedCfg.title || curTitle)
+    : curTitle;
+  const next = {
+    ...(campaign && typeof campaign === "object" ? campaign : {}),
+    title: nextTitle,
+    seedApplied: seedCfg.version || "v2",
+    slots: [...existingSlots, ...addedSlots],
+  };
+  return { campaign: next, added: addedSlots.length, upgraded: true };
 }
 
 // 12/20 G드컵 15마리 프리셋(1등4 · 2등3 · 3등2 · 4등1 + 솔로전 + isshoman 찬조팀4 + 비클랜원 시청자1) 슬롯 생성 · 검증
@@ -779,24 +826,20 @@ function createGift(deps) {
     if (!cid) return { error: "invalid_campaign" };
     const stored = await opsGet(gcupOpsKey(cid)).catch(() => null);
     const seedCfg = Object.prototype.hasOwnProperty.call(defaultSeeds, cid) ? defaultSeeds[cid] : null;
-    if (stored && typeof stored === "object" && (stored.seedApplied || (Array.isArray(stored.slots) && stored.slots.length > 0))) {
-      const c = { ...defaultCampaign(cid), ...stored, id: cid, slots: Array.isArray(stored.slots) ? stored.slots : [] };
-      return { cid, campaign: c };
+    const base = defaultCampaign(cid);
+    if (stored && typeof stored === "object") {
+      const current = { ...base, ...stored, id: cid, slots: Array.isArray(stored.slots) ? [...stored.slots] : [] };
+      if (seedCfg && shouldApplySeedMerge(stored, seedCfg)) {
+        const merged = mergeSeedSlots(current, seedCfg);
+        return { cid, campaign: { ...merged.campaign, id: cid } };
+      }
+      return { cid, campaign: current };
     }
     if (seedCfg && Array.isArray(seedCfg.slots) && seedCfg.slots.length > 0) {
-      const base = defaultCampaign(cid);
-      const seeded = {
-        ...base,
-        ...(stored && typeof stored === "object" ? stored : {}),
-        id: cid,
-        title: (stored && stored.title) || seedCfg.title || base.title,
-        seedApplied: seedCfg.version || "v1",
-        slots: materializeSeedSlots(seedCfg.slots),
-      };
-      return { cid, campaign: seeded };
+      const merged = mergeSeedSlots(base, seedCfg);
+      return { cid, campaign: { ...merged.campaign, id: cid } };
     }
-    const c = stored && typeof stored === "object" ? { ...defaultCampaign(cid), ...stored, id: cid, slots: Array.isArray(stored.slots) ? stored.slots : [] } : defaultCampaign(cid);
-    return { cid, campaign: c };
+    return { cid, campaign: base };
   }
   async function saveCampaign(cid, campaign) {
     const at = new Date(now()).toISOString();
@@ -1235,7 +1278,7 @@ module.exports = {
   createGift, giftInput, giftView, purgeDue, notifyTargets, accrueText, arrivedText,
   NOTIFIED_KEY, PENDING_KEY, BUCKET, SIGN_SECONDS,
   GCUP_KEY_PREFIX, GCUP_DEFAULT_CAMPAIGN, GCUP_CHOICES, GCUP_CHOICE_LIST, GCUP_CATEGORIES, GCUP_CATEGORY_KEYS,
-  GCUP_2026_12_20_SEED_VERSION, GCUP_2026_12_20_CONFIRMED_11, GCUP_CONFIRMED_SEEDS, materializeSeedSlots,
+  GCUP_2026_12_20_SEED_VERSION, GCUP_2026_12_20_CONFIRMED_12, GCUP_CONFIRMED_SEEDS, materializeSeedSlots, shouldApplySeedMerge, mergeSeedSlots,
   normCampaignId, gcupOpsKey, normalizeChoice, buildGcupPresetSlots, buildSingleGcupSlot,
   isSlotLocked, slotState, slotMatchKind, slotBelongsToPerson, gcupSlotView, tallyGcupSlots,
 };

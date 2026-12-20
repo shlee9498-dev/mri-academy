@@ -122,7 +122,7 @@ details.panel summary::-webkit-details-marker{display:none;}
   <section class="card" id="confirmedBanner">
     <details open>
       <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <span style="font-size:15.5px;font-weight:800;">🏆 12/20 G드컵 확정 당첨자 11명 안내</span>
+        <span style="font-size:15.5px;font-weight:800;">🏆 12/20 G드컵 최종 확정 당첨자 12명 안내</span>
         <span class="tag gold">BBQ 황금올리브 뼈 / 순살 2종 통일</span>
       </summary>
       <ul class="winner-list">
@@ -131,10 +131,11 @@ details.panel summary::-webkit-details-marker{display:none;}
         <li><b>🥉 3R 3등 (2명)</b><span>현성 · 넓적부리황새</span></li>
         <li><b>🏅 3R 4등 (1명)</b><span>선우</span></li>
         <li><b>🎯 솔로전 1등 (1명)</b><span>테리 (태이고 35명)</span></li>
+        <li><b>🔥 솔로전 킬 1등 (1명)</b><span>윤표 (클랜장 최종 확정)</span></li>
       </ul>
       <p class="winner-note">
-        · 외부 지인 당첨자(<b>수인 · 세종</b>)는 초대한 클랜원(<b>민준07</b>)이 로그인하면 뼈/순살 대리 선택을 함께 진행할 수 있어요.<br>
-        · <b>추가 반영 예정(보류)</b>: 솔로전 킬 1등(3킬 공동 6인 동률) 및 진환님(isshoman) 찬조 5마리는 클랜장 확인 후 추가 등록됩니다.
+        · <b>최종 확정 12명</b> (3R 1~4등 10명 + 솔로 1등 테리 + 솔로 킬 1등 윤표 · 진환님·레드님 찬조 상금 풀 통합 · 전원 확정 완료).<br>
+        · 외부 지인 당첨자(<b>수인 · 세종</b>)는 초대한 클랜원(<b>민준07</b>)이 로그인하면 뼈/순살 대리 선택을 함께 진행할 수 있어요.
       </p>
     </details>
   </section>
@@ -152,7 +153,7 @@ details.panel summary::-webkit-details-marker{display:none;}
         <button type="button" class="btn sm" id="btnRefreshAdmin">🔄 새로고침</button>
       </div>
     </div>
-    <p class="card-sub">확정 11명(3R 1~4등 10마리 + 솔로전 1등 1마리) 기본 반영 · 솔로 킬 1등 및 isshoman(진환) 찬조 5마리는 확인 후 추가 등록</p>
+    <p class="card-sub">최종 확정 12명(3R 1~4등 10마리 + 솔로 1등 테리 + 솔로 킬 1등 윤표 · 진환님·레드님 찬조 통합) 기본 반영</p>
 
     <div class="kpi-banner" id="kpiBanner"></div>
 
@@ -405,7 +406,7 @@ details.panel summary::-webkit-details-marker{display:none;}
       return;
     }
     if (!slots.length) {
-      $("choiceBody").innerHTML = '<div class="empty"><b>선택 대기 중인 12/20 G드컵 치킨 슬롯이 없어요</b>확정 당첨자 11명에 포함되어 있는데 카드가 안 보이면 스팀 닉 연결을 확인해 주세요.</div>';
+      $("choiceBody").innerHTML = '<div class="empty"><b>선택 대기 중인 12/20 G드컵 치킨 슬롯이 없어요</b>최종 확정 당첨자 12명에 포함되어 있는데 카드가 안 보이면 스팀 닉 연결을 확인해 주세요.</div>';
       return;
     }
     var unlinkedBanner = !ME.linked
