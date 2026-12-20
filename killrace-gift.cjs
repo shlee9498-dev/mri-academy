@@ -23,10 +23,34 @@ const GCUP_CATEGORIES = Object.freeze({
   rank2: Object.freeze({ key: "rank2", prefix: "r2", label: "2등 (팀원 1~3번)", maxSlots: 3, defaultFunding: "clan", sponsor: null, recipientType: "clan" }),
   rank3: Object.freeze({ key: "rank3", prefix: "r3", label: "3등 (팀원 1~2번)", maxSlots: 2, defaultFunding: "clan", sponsor: null, recipientType: "clan" }),
   rank4: Object.freeze({ key: "rank4", prefix: "r4", label: "4등 (팀원 1번)", maxSlots: 1, defaultFunding: "clan", sponsor: null, recipientType: "clan" }),
+  solo_rank1: Object.freeze({ key: "solo_rank1", prefix: "s1", label: "솔로전 1등 (태이고 35명)", maxSlots: 1, defaultFunding: "clan", sponsor: null, recipientType: "clan" }),
+  solo_kill1: Object.freeze({ key: "solo_kill1", prefix: "sk", label: "솔로전 킬 1등", maxSlots: 1, defaultFunding: "clan", sponsor: null, recipientType: "clan" }),
   sponsor_team: Object.freeze({ key: "sponsor_team", prefix: "sp", label: "isshoman(진환) 응원팀 찬조", maxSlots: 4, defaultFunding: "sponsor", sponsor: "isshoman", recipientType: "clan" }),
   viewer: Object.freeze({ key: "viewer", prefix: "vw", label: "isshoman(진환) 시청자 추첨", maxSlots: 1, defaultFunding: "sponsor", sponsor: "isshoman", recipientType: "viewer" }),
 });
 const GCUP_CATEGORY_KEYS = Object.freeze(Object.keys(GCUP_CATEGORIES));
+// 12/20 G드컵 확정 당첨자 11명 정본 시드(0-DDL · 보류 대상인 솔로 킬 1등 · 진환님 찬조 5마리 미포함 · 개인 디스코드 ID/실명/연락처 0)
+const GCUP_2026_12_20_SEED_VERSION = "2026-12-20-confirmed-11-v1";
+const GCUP_2026_12_20_CONFIRMED_11 = Object.freeze([
+  Object.freeze({ slotId: "r1-1", category: "rank1", slotOrder: 1, ign: "Xerath07", reason: "3R 1등 (2팀 민준07팀 1번)", note: "민준07" }),
+  Object.freeze({ slotId: "r1-2", category: "rank1", slotOrder: 2, ign: "bhj_04_", proxyIgn: "Xerath07", isGuest: true, reason: "3R 1등 (2팀 민준07팀 2번 · 지인)", note: "수인 (민준07 지인 · 대리선택)" }),
+  Object.freeze({ slotId: "r1-3", category: "rank1", slotOrder: 3, ign: "qwjqiorfjqoi", proxyIgn: "Xerath07", isGuest: true, reason: "3R 1등 (2팀 민준07팀 3번 · 지인)", note: "세종 (민준07 지인 · 대리선택)" }),
+  Object.freeze({ slotId: "r1-4", category: "rank1", slotOrder: 4, ign: "GmI_Shelter", reason: "3R 1등 (2팀 민준07팀 4번)", note: "쉘터" }),
+  Object.freeze({ slotId: "r2-1", category: "rank2", slotOrder: 1, ign: "Dobal04", reason: "3R 2등 (6팀 범석팀 1번)", note: "범석" }),
+  Object.freeze({ slotId: "r2-2", category: "rank2", slotOrder: 2, ign: "Sorry_1vs4", reason: "3R 2등 (6팀 범석팀 2번)", note: "용개" }),
+  Object.freeze({ slotId: "r2-3", category: "rank2", slotOrder: 3, ign: "GODOCY", reason: "3R 2등 (6팀 범석팀 3번)", note: "위켄드" }),
+  Object.freeze({ slotId: "r3-1", category: "rank3", slotOrder: 1, ign: "GmI_Hyun", reason: "3R 3등 (7팀 현성팀 1번)", note: "현성" }),
+  Object.freeze({ slotId: "r3-2", category: "rank3", slotOrder: 2, ign: "OPPA_Hi_OwO", reason: "3R 3등 (7팀 현성팀 2번)", note: "넓적부리황새" }),
+  Object.freeze({ slotId: "r4-1", category: "rank4", slotOrder: 1, ign: "GmI_seonw00", reason: "3R 4등 (12팀 선우팀 1번)", note: "선우" }),
+  Object.freeze({ slotId: "s1-1", category: "solo_rank1", slotOrder: 1, ign: "TERY_-", reason: "솔로전 1등 (태이고 35명)", note: "테리" }),
+]);
+const GCUP_CONFIRMED_SEEDS = Object.freeze({
+  [GCUP_DEFAULT_CAMPAIGN]: Object.freeze({
+    version: GCUP_2026_12_20_SEED_VERSION,
+    title: "12/20 G드컵 BBQ 황금올리브 지급 (확정 11명 + 추가 예정)",
+    slots: GCUP_2026_12_20_CONFIRMED_11,
+  }),
+});
 const SIGN_SECONDS = 60;
 const KEEP_AFTER_RECEIVED_MS = 30 * 86400e3;
 const KEEP_AFTER_EXPIRY_MS = 7 * 86400e3;
@@ -121,7 +145,45 @@ function defaultCampaign(campaignId) {
   };
 }
 
-// 12/20 G드컵 15마리 프리셋(1등4 · 2등3 · 3등2 · 4등1 + isshoman 찬조팀4 + 비클랜원 시청자1) 슬롯 생성 · 검증
+function materializeSeedSlots(seedList, nowIso = "2026-12-20T14:35:00.000Z") {
+  return (seedList || []).map((entry) => {
+    const cat = GCUP_CATEGORIES[entry.category] || GCUP_CATEGORIES.rank1;
+    return {
+      slotId: entry.slotId,
+      category: cat.key,
+      categoryLabel: cat.label,
+      slotOrder: Number(entry.slotOrder) || 1,
+      reason: String(entry.reason || cat.label).slice(0, 40),
+      funding: cat.defaultFunding,
+      sponsor: cat.sponsor,
+      recipientType: cat.recipientType === "viewer" ? "viewer" : "clan",
+      platform: cat.recipientType === "viewer" ? null : "steam",
+      accountId: null,
+      accountResolved: false,
+      resolveHint: null,
+      ign: entry.ign || null,
+      proxyIgn: entry.proxyIgn || null,
+      isGuest: !!entry.isGuest,
+      viewerName: entry.viewerName || null,
+      note: entry.note || null,
+      eventId: null,
+      choice: null,
+      choiceAt: null,
+      choiceBy: null,
+      giftId: null,
+      dispatchedAt: null,
+      manualDispatchedAt: null,
+      manualNote: null,
+      status: "active",
+      cancelReason: null,
+      cancelledAt: null,
+      seeded: true,
+      createdAt: nowIso,
+    };
+  });
+}
+
+// 12/20 G드컵 15마리 프리셋(1등4 · 2등3 · 3등2 · 4등1 + 솔로전 + isshoman 찬조팀4 + 비클랜원 시청자1) 슬롯 생성 · 검증
 function buildGcupPresetSlots(body, { existingIds = new Set(), nowIso = new Date().toISOString() } = {}) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return { error: "invalid_body" };
   const eventId = body.eventId == null || body.eventId === "" ? null : Number(body.eventId);
@@ -140,6 +202,8 @@ function buildGcupPresetSlots(body, { existingIds = new Set(), nowIso = new Date
     ["rank2", body.rank2],
     ["rank3", body.rank3],
     ["rank4", body.rank4],
+    ["solo_rank1", body.soloRank1 ?? body.solo_rank1],
+    ["solo_kill1", body.soloKill1 ?? body.solo_kill1],
     ["sponsor_team", body.sponsorTeam ?? body.sponsor_team],
   ];
   for (const [catKey, rawList] of teamGroups) {
@@ -330,13 +394,26 @@ function slotState(slot) {
   return "pending_choice";
 }
 
-function slotBelongsToPerson(slot, p) {
-  if (!slot || !p || !p.linked || slot.recipientType !== "clan" || slot.status === "cancelled") return false;
-  if (slot.accountId) return slot.platform === p.platform && slot.accountId === p.accountId;
-  return !!(slot.ign && p.ign && String(slot.ign).toLowerCase() === String(p.ign).toLowerCase());
+function slotMatchKind(slot, p) {
+  if (!slot || !p || slot.recipientType !== "clan" || slot.status === "cancelled") return null;
+  const pAcc = p.linked ? p.accountId : (p.siteAccountId || null);
+  const pIgn = p.linked ? p.ign : (p.siteIgn || null);
+  if (!pAcc && !pIgn) return null;
+  if (!slot.isGuest) {
+    if (slot.accountId && pAcc && (!p.linked || slot.platform === p.platform) && slot.accountId === pAcc) return "self";
+    if (slot.ign && pIgn && String(slot.ign).toLowerCase() === String(pIgn).toLowerCase()) return "self";
+  } else if (slot.ign && pIgn && String(slot.ign).toLowerCase() === String(pIgn).toLowerCase()) {
+    return "self";
+  }
+  if (slot.proxyIgn && pIgn && String(slot.proxyIgn).toLowerCase() === String(pIgn).toLowerCase()) return "proxy";
+  return null;
 }
 
-function gcupSlotView(slot, giftRow = null, { admin = false } = {}) {
+function slotBelongsToPerson(slot, p) {
+  return !!slotMatchKind(slot, p);
+}
+
+function gcupSlotView(slot, giftRow = null, { admin = false, matchKind = null } = {}) {
   const ch = slot.choice ? GCUP_CHOICES[slot.choice] || null : null;
   const locked = isSlotLocked(slot);
   const st = slotState(slot);
@@ -352,6 +429,8 @@ function gcupSlotView(slot, giftRow = null, { admin = false } = {}) {
     ign: slot.ign || null,
     viewerName: slot.viewerName || null,
     note: slot.note || null,
+    isGuest: !!slot.isGuest,
+    proxyChoice: matchKind === "proxy" || slot.choiceBy === "proxy",
     choice: ch ? ch.key : null,
     choiceLabel: ch ? ch.label : null,
     choiceShort: ch ? ch.shortLabel : null,
@@ -370,6 +449,8 @@ function gcupSlotView(slot, giftRow = null, { admin = false } = {}) {
     base.platform = slot.platform || null;
     base.accountResolved = !!(slot.accountId || slot.accountResolved);
     base.resolveHint = slot.resolveHint || null;
+    base.proxyIgn = slot.proxyIgn || null;
+    base.seeded = !!slot.seeded;
     base.manualNote = slot.manualNote || null;
     base.cancelReason = slot.cancelReason || null;
     base.cancelledAt = slot.cancelledAt || null;
@@ -445,6 +526,7 @@ function createGift(deps) {
   const personFromKillrace = deps.personFromKillrace;
   const personFromPortal = deps.personFromPortal;
   const personFromSite = deps.personFromSite || null;
+  const defaultSeeds = deps.defaultSeeds && typeof deps.defaultSeeds === "object" ? deps.defaultSeeds : {};
   const storageUpload = deps.storageUpload || (async () => { throw Object.assign(new Error("storage_unavailable"), { code: "storage_unavailable" }); });
   const storageSign = deps.storageSign || (async () => null);
   const storageRemove = deps.storageRemove || (async () => {});
@@ -696,6 +778,23 @@ function createGift(deps) {
     const cid = normCampaignId(rawCid);
     if (!cid) return { error: "invalid_campaign" };
     const stored = await opsGet(gcupOpsKey(cid)).catch(() => null);
+    const seedCfg = Object.prototype.hasOwnProperty.call(defaultSeeds, cid) ? defaultSeeds[cid] : null;
+    if (stored && typeof stored === "object" && (stored.seedApplied || (Array.isArray(stored.slots) && stored.slots.length > 0))) {
+      const c = { ...defaultCampaign(cid), ...stored, id: cid, slots: Array.isArray(stored.slots) ? stored.slots : [] };
+      return { cid, campaign: c };
+    }
+    if (seedCfg && Array.isArray(seedCfg.slots) && seedCfg.slots.length > 0) {
+      const base = defaultCampaign(cid);
+      const seeded = {
+        ...base,
+        ...(stored && typeof stored === "object" ? stored : {}),
+        id: cid,
+        title: (stored && stored.title) || seedCfg.title || base.title,
+        seedApplied: seedCfg.version || "v1",
+        slots: materializeSeedSlots(seedCfg.slots),
+      };
+      return { cid, campaign: seeded };
+    }
     const c = stored && typeof stored === "object" ? { ...defaultCampaign(cid), ...stored, id: cid, slots: Array.isArray(stored.slots) ? stored.slots : [] } : defaultCampaign(cid);
     return { cid, campaign: c };
   }
@@ -733,22 +832,28 @@ function createGift(deps) {
   }
 
   async function listMyChoices(p, rawCid) {
-    if (!p.linked) return { linked: false, verified: false, campaign: null, products: GCUP_CHOICE_LIST, slots: [] };
+    const hasIdentity = !!(p && (p.linked || p.siteIgn || p.siteAccountId));
+    if (!hasIdentity) return { linked: false, verified: false, campaign: null, products: GCUP_CHOICE_LIST, slots: [] };
     const loaded = await loadCampaign(rawCid);
     if (loaded.error) return { status: 400, code: loaded.error };
-    const mine = loaded.campaign.slots.filter((s) => slotBelongsToPerson(s, p));
-    const giftById = await giftStatesFor(mine);
+    const matched = [];
+    for (const s of loaded.campaign.slots) {
+      const kind = slotMatchKind(s, p);
+      if (kind) matched.push({ slot: s, kind });
+    }
+    const giftById = await giftStatesFor(matched.map((x) => x.slot));
     return {
-      linked: true,
+      linked: !!p.linked,
       verified: !!p.verified,
       campaign: gcupMeta(loaded.campaign),
       products: GCUP_CHOICE_LIST,
-      slots: mine.map((s) => gcupSlotView(s, s.giftId != null ? giftById[Number(s.giftId)] || null : null)),
+      slots: matched.map(({ slot, kind }) => gcupSlotView(slot, slot.giftId != null ? giftById[Number(slot.giftId)] || null : null, { matchKind: kind })),
     };
   }
 
   async function chooseGcupSlot(p, slotId, body) {
-    if (!p.linked) return { status: 409, code: "not_linked" };
+    const hasIdentity = !!(p && (p.linked || p.siteIgn || p.siteAccountId));
+    if (!hasIdentity) return { status: 409, code: "not_linked" };
     const sid = String(slotId || "").trim();
     if (!GCUP_SLOT_ID_RE.test(sid)) return { status: 400, code: "invalid_body" };
     const b = body && typeof body === "object" ? body : {};
@@ -763,23 +868,25 @@ function createGift(deps) {
       if (idx < 0) return { status: 404, code: "not_found" };
       const slot = c.slots[idx];
       if (slot.status === "cancelled") return { status: 409, code: "cancelled" };
-      if (!slotBelongsToPerson(slot, p)) return { status: 403, code: "not_yours" };
+      const matchKind = slotMatchKind(slot, p);
+      if (!matchKind) return { status: 403, code: "not_yours" };
       if (isSlotLocked(slot)) return { status: 409, code: "choice_locked" };
       const at = new Date(now()).toISOString();
+      const bindOwnAccount = matchKind === "self" && p.linked && p.accountId;
       const updated = {
         ...slot,
-        platform: slot.accountId ? slot.platform : p.platform,
-        accountId: slot.accountId || p.accountId,
-        accountResolved: true,
-        resolveHint: null,
+        platform: slot.accountId ? slot.platform : (bindOwnAccount ? p.platform : slot.platform),
+        accountId: slot.accountId || (bindOwnAccount ? p.accountId : null),
+        accountResolved: bindOwnAccount ? true : !!slot.accountResolved,
+        resolveHint: bindOwnAccount ? null : (slot.resolveHint || null),
         choice: ch.key,
         choiceAt: at,
-        choiceBy: "recipient",
+        choiceBy: matchKind === "proxy" ? "proxy" : "recipient",
       };
       c.slots[idx] = updated;
       await saveCampaign(cid, c);
-      log.log(`[gift] gcup_choice campaign=${cid} slot=${sid} choice=${ch.key}`);
-      return { body: { ok: true, slot: gcupSlotView(updated) } };
+      log.log(`[gift] gcup_choice campaign=${cid} slot=${sid} choice=${ch.key} by=${updated.choiceBy}`);
+      return { body: { ok: true, slot: gcupSlotView(updated, null, { matchKind }) } };
     });
   }
 
@@ -819,7 +926,8 @@ function createGift(deps) {
       const nextSlots = replace ? resolved : [...c.slots, ...resolved];
       const title = typeof b.title === "string" && b.title.trim() ? b.title.trim().slice(0, 60) : c.title;
       const eventId = b.eventId == null || b.eventId === "" ? c.eventId : Number(b.eventId);
-      const saved = await saveCampaign(cid, { ...c, title, eventId, slots: nextSlots });
+      const seedMarker = c.seedApplied || (replace ? "manual_replace" : undefined);
+      const saved = await saveCampaign(cid, { ...c, title, eventId, slots: nextSlots, ...(seedMarker ? { seedApplied: seedMarker } : {}) });
       const giftById = await giftStatesFor(saved.slots);
       const stateMap = Object.fromEntries(Object.entries(giftById).map(([k, v]) => [k, v.state]));
       const tally = tallyGcupSlots(saved.slots, stateMap);
@@ -1090,7 +1198,7 @@ function createGift(deps) {
         const cid = req.query && req.query.campaignId;
         const [gifts, choices] = await Promise.all([listMine(p), listMyChoices(p, cid)]);
         if (choices.code) return fail(res, choices.status, choices.code);
-        return res.json({ linked: !!p.linked, verified: !!p.verified, ign: p.ign || null, isOwner: !!isOwner(req), gifts, choices });
+        return res.json({ linked: !!p.linked, verified: !!p.verified, ign: p.ign || p.siteIgn || null, isOwner: !!isOwner(req), gifts, choices });
       }));
       app.post("/api/gdcup/gifts/me/choices/:slotId", ...mw, ws(async (req, res, p) => send(res, await chooseGcupSlot(p, req.params.slotId, req.body))));
       app.post("/api/gdcup/gifts/me/:id/open", ...mw, ws(async (req, res, p) => send(res, await open(p, req.params.id))));
@@ -1127,6 +1235,7 @@ module.exports = {
   createGift, giftInput, giftView, purgeDue, notifyTargets, accrueText, arrivedText,
   NOTIFIED_KEY, PENDING_KEY, BUCKET, SIGN_SECONDS,
   GCUP_KEY_PREFIX, GCUP_DEFAULT_CAMPAIGN, GCUP_CHOICES, GCUP_CHOICE_LIST, GCUP_CATEGORIES, GCUP_CATEGORY_KEYS,
+  GCUP_2026_12_20_SEED_VERSION, GCUP_2026_12_20_CONFIRMED_11, GCUP_CONFIRMED_SEEDS, materializeSeedSlots,
   normCampaignId, gcupOpsKey, normalizeChoice, buildGcupPresetSlots, buildSingleGcupSlot,
-  isSlotLocked, slotState, slotBelongsToPerson, gcupSlotView, tallyGcupSlots,
+  isSlotLocked, slotState, slotMatchKind, slotBelongsToPerson, gcupSlotView, tallyGcupSlots,
 };
