@@ -59,6 +59,8 @@ const { isTestStudent } = require("./test-accounts.cjs");
 const gv = require("./games-view.cjs");
 // 이어 읽기 표지 한 벌(계약 §9.33.1) — 목록마다 이름을 달리해 묶는다
 const { signPage, readPage, pageLimit } = require("./page-cursor.cjs");
+// 「완료 확인 필요」 자동 정리가 남긴 줄(원장 「AI가 판단한 것」) — 읽기만(ops_state 'pending-review-auto')
+const pendingReviewAuto = require("./pending-review-auto.cjs");
 
 // ── 규모 대비(계약 §9.33 · 2026-10-04) ── 수강생 300 · 트레이너 10 · 하루 수업 50 에서도 한 번에 다 싣지 않게.
 const LIST_STATES = ["active", "hold", "done"];                       // 목록 탭(games-view listState)
@@ -983,6 +985,12 @@ module.exports = function mountTrainerPortal(app, deps) {
     const sids = [...new Set([...lessons.flatMap((l) => l.studentIds), ...low.map((r) => r.studentId),
                               ...changeRows.map((a) => Number(a.detail.student_id)),
                               ...linkRows.map((r) => r.studentId).filter((x) => x != null)])];
+    // 「AI가 판단한 것」(pending-review-auto) — 최근 7일 자동 완료 · 자동 취소 줄. 못 읽으면 빈 목록(대시보드는 내린다)
+    const aiState = await sbSelect("ops_state", `select=value&key=eq.${pendingReviewAuto.STATE_KEY}&limit=1`)
+      .then((r) => (r && r[0] && r[0].value) || null)
+      .catch((e) => { console.error("dashboard_ai_decisions", e?.status || e?.message); return null; });
+    const aiRaw = pendingReviewAuto.decisionsOf(aiState, nowMs);
+    for (const l of aiRaw) if (l.studentId != null && !sids.includes(Number(l.studentId))) sids.push(Number(l.studentId));
     const stu = await namesOf(sids);
     const apiLesson = (l) => lessonOut(l, book, stu);
     // 「전체 수업」 목록(§9.33.5) — trainerKey 면 그 트레이너 수업만 · lessonsPerDay 면 날짜마다 앞 N건 + 그날 이어 읽기 표지.
@@ -1064,6 +1072,15 @@ module.exports = function mountTrainerPortal(app, deps) {
           claimedName: d.claimed_name || null,
         };
       }),
+      // 「AI가 판단한 것」(pending-review-auto · 최근 7일 · 최대 20) — 자동 완료(맞춘 기록 번호) · 72시간 무응답 자동 취소 한 줄씩
+      aiDecisions: pendingReviewAuto.decisionsOf(aiState, nowMs,
+        Object.fromEntries(aiRaw.map((l) => [l.studentId, stu[l.studentId]?.name || null]))).map((l) => ({
+        at: l.at, kind: l.kind, line: l.line,
+        trainer: { trainerKey: l.trainerId == null ? null : opaqueId("trainer", l.trainerId),
+                   trainerName: (l.trainerId != null && book.names[l.trainerId]) || "미배정" },
+        student: l.studentId == null ? null : { id: opaqueId("student", l.studentId), displayName: stu[l.studentId]?.name || "?" },
+        sessionId: l.sessionId ?? null,
+      })),
       thresholds: ops.THRESHOLDS,
     });
   }));

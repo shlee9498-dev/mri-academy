@@ -184,6 +184,7 @@ const crypto = require("crypto");
 const killraceApply = require("./killrace-apply.cjs");
 const unclosedLessons = require("./unclosed-lessons.cjs");   // 닫지 않은 수업 — 세기만(계약 trainer-portal-api §9.34)
 const autoCompleteMod = require("./auto-complete.cjs");       // 개인 레슨 24시간 자동 완료(계약 §9.39 · DDL §86)
+const pendingReviewAutoMod = require("./pending-review-auto.cjs");   // 「완료 확인 필요」 자동 정리(매일 04:00 · DM 실발송 기본 꺼짐)
 const OAUTH_REDIRECT = "https://mri-academy-production.up.railway.app/api/auth/callback";
 const STAFF_IDS = (process.env.STAFF_DISCORD_IDS || "").split(",").map((s) => s.trim()).filter(Boolean);
 const reviewsReady = () =>
@@ -4043,6 +4044,16 @@ if (process.env.DISCORD_TOKEN) {
       !(r.components || []).some((c) => String(c.customId || "").startsWith("payreq_cr:")));
     console.log(`[payreq] cash receipt issued #${reqId}`);
     return itx.update({ content: `${itx.message?.content || ""}\n· 현금영수증 발급함 ${stamp}`, components: keep });
+  });
+
+  // 「완료 확인 필요」 자동 정리 DM 버튼(pending-review-auto.cjs) — 진행함 · 취소. 누른 사람 확인 · 처리는 모듈이 한다.
+  client.on("interactionCreate", async (itx) => {
+    if (!itx.isButton() || !pendingReviewAutoMod.parseButton(itx.customId)) return;
+    let r;
+    try { r = await pendingReviewAuto.onButton(itx.customId, itx.user.id); }
+    catch (e) { console.error("prauto_button", e?.status || e?.message); return itx.reply({ content: "처리하지 못했어요. 잠시 뒤 다시 눌러 주세요", ephemeral: true }).catch(() => {}); }
+    if (!r.ok) return itx.reply({ content: r.reply || "처리하지 못했어요", ephemeral: true }).catch(() => {});
+    return itx.update({ content: `${itx.message?.content || ""}\n· ${r.reply.split("\n")[0]}`, components: [] }).catch(() => {});
   });
 
   // §28 — 승인된 결제 신청의 신고 닉으로 명부 빈칸 채우기(오너 버튼 · 빈칸만 · 덮어쓰기 없음 · admin_audit 기록).
@@ -9099,6 +9110,21 @@ const autoComplete = autoCompleteMod.createAutoComplete({
   stateGet: async (k) => { const rows = await sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(k)}&limit=1`); return rows.length ? rows[0].value : null; },
   stateSet: (k, v) => sbUpsert("ops_state", { key: k, value: v, updated_at: new Date().toISOString() }, "key"),
 });
+// 「완료 확인 필요」 자동 정리(pending-review-auto.cjs) — 기록은 ops_state 'pending-review-auto' 한 줄. 하루 한 번(cronTick 04:00).
+//   트레이너 DM 은 env PENDING_REVIEW_DM_SEND === "1" 일 때만 실제로 보낸다(기본 꺼짐 = 드라이런 기록만).
+const pendingReviewAuto = pendingReviewAutoMod.createPendingReviewAuto({
+  sbSelect, sbPatch,
+  stateGet: async (k) => { const rows = await sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(k)}&limit=1`); return rows.length ? rows[0].value : null; },
+  stateSet: (k, v) => sbUpsert("ops_state", { key: k, value: v, updated_at: new Date().toISOString() }, "key"),
+  sendDM: async (discordId, { content, buttons }) => {
+    if (!botClient || !discordId) return false;
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(buttons.held).setLabel("진행함").setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(buttons.cancel).setLabel("취소").setStyle(ButtonStyle.Secondary));
+    try { const u = await botClient.users.fetch(String(discordId)); await u.send({ content, components: [row] }); return true; }
+    catch (e) { console.error("prauto_dm", String(discordId).slice(0, 4) + "…", e?.message); return false; }
+  },
+});
 require("./booking-api.cjs")(app, {
   sbSelect, sbInsert, sbPatch, sbRpc, limit, discordDM, portal: studentPortal, trainer: trainerPortal,
   onSelfBooked: (sid) => { appSeen.selfBooked(sid).catch(() => {}); },   // §9.75 — 앱에서 직접 잡은 예약(졸업 판정)
@@ -10507,6 +10533,9 @@ async function cronTick() {
     .then((r) => { if (r.studentIds?.length) Promise.resolve(gamesShort.check(r.studentIds)).catch(() => {}); })
     .catch((e) => console.error("auto_complete_tick", e?.status || "", e?.message));
   await maybeRunDaily("autoCompleteDigest", unclosedLessons.ALERT_AT, runAutoCompleteDigest, "자동 완료 원장 목록");
+  // 「완료 확인 필요」 자동 정리 — 매일 04:00 KST 한 번. 기록 맞춤 → 예약만 done · 없으면 트레이너 DM(기본 드라이런) · 72시간 무응답 → 자동 취소
+  if (process.env.SUPABASE_URL)
+    await maybeRunDaily("pendingReviewAuto", pendingReviewAutoMod.RUN_AT, () => pendingReviewAuto.run(), "완료 확인 필요 자동 정리");
   // 트레이너별 판수 부족 알림(§45) — 매 틱. 입금 승인 · 오너 SQL 처럼 코드가 직후 점검을 못 거는 변화도 여기서 잡는다.
   await gamesShort.run({ label: "tick" }).catch((e) => console.error("short_tick", e?.message));
   // 현금영수증 4일 미발급(계약 §9.5 · 오너 판정 9/30) — 낮에 한 번. 신청마다 한 통 · 한 번만.

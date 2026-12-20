@@ -49,7 +49,11 @@
 - *(오너 조치 반영 — 2026-08-14 오너 조치: 새 Supabase 프로젝트(학습 앱 전용) 생성 및 DRAFT 0001 전량 실행 완료. 근거: 지문 프리플라이트 통과(auth.users 존재·학습 테이블 3종 null) → DRAFT 전체 무오류 실행 → 확인쿼리 4종(learner_profiles·learning_tracks·assessment_attempts·assessment_keys) 전부 존재 → 심층검증(attempt_number CHECK 1~2 실재 · RLS 18테이블 활성 · 트랙 3종 command off · 스테이지 F1/F2/F3/O1 시드). 세션은 DB에 접근하지 않았고, 위 근거는 오너 선언과 `main@7c2090b` DRAFT 대조로만 확인했다.)*
 - *(P-08 날짜 층위 — 게이트(정본): 2026-09-03 이후 착수 허용 / 재점검(운영): 2026-09-05 10:00 KST 오너 트리거. 두 날짜는 층위가 다르며 게이트 날짜를 9/5로 바꾸지 않는다.)*
 
-## MRIacademy(수강관리) — 2026-12-05
+## MRIacademy(수강관리) — 2026-12-20
+
+- **진행(12/20 · q_1797593600000 pending_review 자동 정리)**: Draft PR `pending-review-auto.cjs` — 매일 04:00 KST · 시작+3h 지난 「완료 확인 필요」 예약에 같은 학생·트레이너 기록(±3일)이 있으면 예약만 done(기록 읽기만 · 차감 0) · 없으면 트레이너 DM(진행함/취소 · 실발송은 env `PENDING_REVIEW_DM_SEND`=1 일 때만 · 기본 드라이런) · DM 72h 무응답 → cancelled/auto · 원장 대시보드 `aiDecisions`.
+- **대기(12/20)**: 오너 — ① 머지 · 배포 ② DDL §121(cancel_by 에 auto 허용 · 제약 교체 = B) ③ 실발송 스위치 ON ④ 9/4 판정 「자동 done 금지」 뒤집기 확인. 트레이너 앱 「AI가 판단한 것」 화면은 앱 레포 몫.
+- **다음(12/20)**: 드라이런 기록(ops_state `pending-review-auto`) 며칠 확인 → 스위치 ON.
 
 - **진행(12/5 · Item #105 자비스 수업 개폐)**: 12/4 17:30 원장 직강 미종결 #169(권용민 · 녹화 전사로 참석 확인) → 앱 직강 「완료」와 같은 `record_course_attendance` 로 닫음(회차 #41 · 출석 #55 · 남은 7회 · 칸 closed · 복기 카드 #351 · 감사 #192) → 원장 몫 닫지 않은 수업 0건. `jarvis-lessons.cjs` PR — `/api/jarvis/lessons/{unclosed,auto-open,auto-close,reopen}` · 오너 JWT 또는 `x-admin-key`=OWNER_API_KEY · 다른 트레이너 칸 · 그룹은 suggested_review · DDL 없음(`docs/jarvis-lesson-sync.md`).
 - **대기(12/5 · Item #105)**: 오너 — ① 유정현(초급반 #21) 12/4 같은 방송 참석 · 예약 없음 → 출석 넣을지(회차 1 차감) ② 키 방식 쓰려면 Railway `OWNER_API_KEY` 존재 확인(없으면 JWT 만 동작).

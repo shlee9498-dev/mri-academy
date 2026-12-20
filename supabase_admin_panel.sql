@@ -9433,3 +9433,27 @@ ALTER TABLE public.event_captain_reports ENABLE ROW LEVEL SECURITY;
 
 NOTIFY pgrst, 'reload schema';
 -- ============================================================================
+
+-- ============================================================
+-- §121  「완료 확인 필요」 자동 정리 — slot_bookings.cancel_by 에 'auto' 허용 (2026-12-20 · q_1797593600000 · 소관 MRIacademy)
+--   ⚠️ **미실행 · 오너 OK 대상(B 구간 3 — 제약 교체).** Draft PR 에 실려 있을 뿐 운영 DB 에 적용하지 않았다.
+--   왜: pending-review-auto.cjs C 갈래가 72시간 무응답 예약을 cancel_by = 'auto' 로 닫는다.
+--       §107 의 chk_slot_bookings_cancel_by 는 student · trainer · owner · system 만 받아 23514 로 막힌다.
+--   칸 · 표 · 판수 계산식 변경 없음 — 허용값 하나만 넓힌다(cancelled 는 선차감 합계 HELD_STATUSES 밖 · §9.77.1 과 같다).
+--   이 DDL 전에 배포돼도 깨지는 것은 C 갈래의 PATCH 뿐이다(줄에 cancelError 로 남고 다음 날 다시 본다) — 실발송 스위치가 꺼져 있으면 C 는 아예 돌지 않는다.
+-- ============================================================
+-- 121-0) 실행 전 스냅샷:
+--   select pg_get_constraintdef(oid) from pg_constraint where conname = 'chk_slot_bookings_cancel_by';
+--   -- 기대: CHECK (((cancel_by IS NULL) OR (cancel_by = ANY (ARRAY['student'::text, 'trainer'::text, 'owner'::text, 'system'::text]))))
+--   select cancel_by, count(*) from public.slot_bookings group by 1;
+alter table public.slot_bookings drop constraint if exists chk_slot_bookings_cancel_by;
+alter table public.slot_bookings add constraint chk_slot_bookings_cancel_by
+  check (cancel_by is null or cancel_by in ('student','trainer','owner','system','auto'));
+notify pgrst, 'reload schema';
+-- 121a) 검증: select pg_get_constraintdef(oid) from pg_constraint where conname = 'chk_slot_bookings_cancel_by';   -- 'auto' 포함
+-- 되돌리기(cancel_by = 'auto' 줄이 0 일 때만 · 있으면 먼저 'system' 으로 바꾸는 데이터 변경이 필요 = 오너 OK):
+--   alter table public.slot_bookings drop constraint if exists chk_slot_bookings_cancel_by;
+--   alter table public.slot_bookings add constraint chk_slot_bookings_cancel_by
+--     check (cancel_by is null or cancel_by in ('student','trainer','owner','system'));
+--   notify pgrst, 'reload schema';
+-- ============================================================
