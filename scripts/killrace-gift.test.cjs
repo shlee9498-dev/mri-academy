@@ -475,3 +475,146 @@ test("12/20 G드컵 E2E 흐름: 오너 권한 · 15마리 일괄등록 · 중복
   assert.ok(w.routes["GET /api/student-portal/clan/gifts/choices"]);
   assert.ok(w.routes["POST /api/student-portal/clan/gifts/choices/:slotId"]);
 });
+
+// ═══════════════ Item #614: 12/20 G드컵 확정 당첨자 11명 멱등 시드 · 지인 대리선택 · 솔로전 1등 시험 ═══════════════
+test("Item #614: 12/20 확정 당첨자 11명 정본 검증(보류 항목 0 · 개인 디코ID 0 · 솔로전 1등 포함)", () => {
+  const list = G.GCUP_2026_12_20_CONFIRMED_11;
+  assert.equal(list.length, 11);
+  assert.deepEqual(
+    list.map((s) => [s.slotId, s.category, s.ign]),
+    [
+      ["r1-1", "rank1", "Xerath07"],
+      ["r1-2", "rank1", "bhj_04_"],
+      ["r1-3", "rank1", "qwjqiorfjqoi"],
+      ["r1-4", "rank1", "GmI_Shelter"],
+      ["r2-1", "rank2", "Dobal04"],
+      ["r2-2", "rank2", "Sorry_1vs4"],
+      ["r2-3", "rank2", "GODOCY"],
+      ["r3-1", "rank3", "GmI_Hyun"],
+      ["r3-2", "rank3", "OPPA_Hi_OwO"],
+      ["r4-1", "rank4", "GmI_seonw00"],
+      ["s1-1", "solo_rank1", "TERY_-"],
+    ]
+  );
+  // 보류 대상(solo_kill1 · sponsor_team · viewer)은 절대 미리 넣지 않는다
+  assert.equal(list.some((s) => ["solo_kill1", "sponsor_team", "viewer"].includes(s.category)), false);
+  // 외부 지인 2명은 민준07(Xerath07) 대리 선택 설정
+  const guests = list.filter((s) => s.isGuest);
+  assert.deepEqual(guests.map((g) => [g.ign, g.proxyIgn]), [["bhj_04_", "Xerath07"], ["qwjqiorfjqoi", "Xerath07"]]);
+  // 공개 레포 안전: 개인 디스코드 ID(17~19자리 숫자) 미포함
+  assert.doesNotMatch(JSON.stringify(list), /\b\d{17,19}\b/);
+});
+
+test("Item #614: 12/20 확정 11명 멱등 시드 · 민준07 지인 2명 대리선택 · clan_registry 폴백(테리) · 기존 ops_state 비파괴 보존", async () => {
+  const ops = new Map();
+  const minjunAcc = "account." + "1".repeat(32);
+  let curPerson = { linked: true, platform: "steam", accountId: minjunAcc, ign: "Xerath07", verified: true };
+  let curOwner = false;
+
+  const sb = {
+    sbSelect: async (t, q) => {
+      if (t === "ops_state") {
+        const m = q.match(/key=eq\.([^&]+)/);
+        const key = m ? decodeURIComponent(m[1]) : null;
+        return ops.has(key) ? [{ value: structuredClone(ops.get(key)) }] : [];
+      }
+      return [];
+    },
+    sbInsert: async (t, r) => ({ id: 1, ...r }),
+    sbPatch: async (t, f, r) => [r],
+    sbUpsert: async (t, r) => {
+      if (t === "ops_state") ops.set(r.key, structuredClone(r.value));
+      return r;
+    },
+  };
+  const api = G.createGift({
+    ...sb,
+    defaultSeeds: G.GCUP_CONFIRMED_SEEDS,
+    isOwner: () => curOwner,
+    personFromKillrace: async () => curPerson,
+    personFromPortal: async () => curPerson,
+    personFromSite: async () => curPerson,
+    log: { log() {}, warn() {} },
+  });
+  const routes = {};
+  api.mount({
+    get: (p, ...h) => { routes[`GET ${p}`] = h.at(-1); },
+    post: (p, ...h) => { routes[`POST ${p}`] = h.at(-1); },
+  });
+  const call = async (key, body = {}, params = {}, query = {}) => {
+    let out;
+    await routes[key]({ body, params, query, headers: {} }, {
+      status(c) { this.c = c; return this; },
+      json(b) { out = { code: this.c || 200, body: b }; return this; },
+    });
+    return out;
+  };
+
+  // 1) 빈 ops_state에서도 오너 대시보드에 확정 11명이 즉시 표시(쓰기 없음)
+  curOwner = true;
+  const admin0 = await call("GET /api/killrace/gifts/admin/gcup");
+  assert.equal(admin0.code, 200);
+  assert.equal(admin0.body.tally.total, 11);
+  assert.equal(admin0.body.tally.pendingChoice, 11);
+  assert.equal(admin0.body.tally.byCategory.solo_rank1.total, 1);
+  assert.equal(ops.size, 0);
+
+  // 2) 민준07 로그인 → 본인(r1-1) + 지인 수인(r1-2)·세종(r1-3) 총 3슬롯 조회 및 선택
+  curOwner = false;
+  const minjunMe = await call("GET /api/gdcup/gifts/me");
+  assert.equal(minjunMe.code, 200);
+  assert.deepEqual(minjunMe.body.choices.slots.map((s) => s.slotId), ["r1-1", "r1-2", "r1-3"]);
+  assert.equal(minjunMe.body.choices.slots[0].proxyChoice, false);
+  assert.equal(minjunMe.body.choices.slots[1].proxyChoice, true);
+  assert.equal(minjunMe.body.choices.slots[2].proxyChoice, true);
+
+  const p1 = await call("POST /api/gdcup/gifts/me/choices/:slotId", { choice: "bone" }, { slotId: "r1-1" });
+  const p2 = await call("POST /api/gdcup/gifts/me/choices/:slotId", { choice: "boneless" }, { slotId: "r1-2" });
+  assert.equal(p1.code, 200);
+  assert.equal(p2.code, 200);
+  assert.equal(p1.body.slot.choiceBy, "recipient");
+  assert.equal(p2.body.slot.choiceBy, "proxy");
+
+  // 지인 대리선택 시 민준07의 accountId가 지인 슬롯(r1-2)에 덮어써지지 않아야 함!
+  const storedAfterMinjun = ops.get(G.gcupOpsKey("2026-12-20"));
+  assert.equal(storedAfterMinjun.slots.length, 11);
+  assert.equal(storedAfterMinjun.slots.find((s) => s.slotId === "r1-1").accountId, minjunAcc);
+  assert.equal(storedAfterMinjun.slots.find((s) => s.slotId === "r1-2").accountId, null);
+
+  // 3) killrace_members 미연결이지만 clan_registry(siteIgn)로 매칭된 테리(TERY_-) → 솔로전 1등(s1-1) 즉시 선택 가능!
+  curPerson = { linked: false, verified: false, siteIgn: "TERY_-", siteAccountId: null };
+  const terryMe = await call("GET /api/gdcup/gifts/me");
+  assert.equal(terryMe.code, 200);
+  assert.equal(terryMe.body.ign, "TERY_-");
+  assert.deepEqual(terryMe.body.choices.slots.map((s) => s.slotId), ["s1-1"]);
+  const pTerry = await call("POST /api/gdcup/gifts/me/choices/:slotId", { choice: "boneless" }, { slotId: "s1-1" });
+  assert.equal(pTerry.code, 200);
+  assert.equal(pTerry.body.slot.choice, "boneless");
+  // 남의 슬롯(r1-1)은 여전히 403 차단
+  assert.equal((await call("POST /api/gdcup/gifts/me/choices/:slotId", { choice: "bone" }, { slotId: "r1-1" })).code, 403);
+
+  // 4) 오너가 추후 보류 슬롯(solo_kill1)을 추가해도 기존 11명 선택·데이터 유지 + 중복 없음
+  curOwner = true;
+  const added = await call("POST /api/killrace/gifts/admin/gcup", { action: "add_slot", category: "solo_kill1", ign: "GmI_Hyun", note: "클랜장 확정 후 추가" });
+  assert.equal(added.code, 200);
+  assert.equal(added.body.tally.total, 12);
+  assert.equal(added.body.tally.bone, 1);
+  assert.equal(added.body.tally.boneless, 2);
+
+  // 5) 오너가 기존 슬롯을 취소해도 다시 로드 시 시드가 부활시키지 않음(멱등성)
+  const cancelled = await call("POST /api/killrace/gifts/admin/gcup", { action: "cancel_slot", slotId: "r4-1", reason: "테스트 취소" });
+  assert.equal(cancelled.code, 200);
+  const adminAfterCancel = await call("GET /api/killrace/gifts/admin/gcup");
+  assert.equal(adminAfterCancel.body.tally.total, 11);
+  assert.equal(adminAfterCancel.body.tally.cancelled, 1);
+
+  // 6) 이미 기존 ops_state 레코드가 있는 캠페인은 시드가 절대 덮어쓰지 않음
+  ops.set(G.gcupOpsKey("2026-12-20"), {
+    id: "2026-12-20",
+    title: "오너 기존 데이터",
+    slots: [{ slotId: "custom-1", category: "rank1", slotOrder: 1, funding: "clan", recipientType: "clan", ign: "CustomUser", choice: "bone", status: "active" }],
+  });
+  const adminPreserved = await call("GET /api/killrace/gifts/admin/gcup");
+  assert.equal(adminPreserved.body.tally.total, 1);
+  assert.equal(adminPreserved.body.slots[0].slotId, "custom-1");
+});

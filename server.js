@@ -7487,10 +7487,17 @@ async function gmiGuildMember(discordId) {
   const storagePath = (path) => String(path).split("/").map(encodeURIComponent).join("/");
   const killGift = killraceGift.createGift({
     sbSelect, sbInsert, sbPatch, sbUpsert, isOwner: krOwner, personFromKillrace: killCoin.personFromKillrace, personFromPortal: killCoin.personFromPortal,
+    defaultSeeds: killraceGift.GCUP_CONFIRMED_SEEDS,
     personFromSite: async (req) => {
       const u = getUser(req) || (killMembers ? killMembers.userOf(req) : null);
       if (!u) return { status: 401, code: "login_required" };
-      return killCoin.personOfDiscord(u.id);
+      const p = await killCoin.personOfDiscord(u.id);
+      if (p && p.linked) return p;
+      const reg = await sbSelect("clan_registry", `select=account_id,pubg_name&discord_id=eq.${encodeURIComponent(String(u.id))}&limit=1`).catch(() => []);
+      if (reg && reg[0] && (reg[0].pubg_name || reg[0].account_id)) {
+        return { ...p, siteIgn: reg[0].pubg_name || null, siteAccountId: reg[0].account_id || null };
+      }
+      return p;
     },
     storageUpload: async (path, buf, type) => {
       const r = await fetch(`${storageBase()}/object/${killraceGift.BUCKET}/${storagePath(path)}`, { method: "POST", headers: { ...sbHeaders({ "Content-Type": type }), "x-upsert": "false" }, body: buf });

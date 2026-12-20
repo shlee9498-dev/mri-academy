@@ -103,6 +103,10 @@ details.panel summary::-webkit-details-marker{display:none;}
 .hint{font-size:12px;color:var(--dim);}
 .foot{text-align:center;font-size:12px;color:var(--faint);margin-top:18px;}
 .foot a{color:var(--dim);text-decoration:none;}
+.winner-list{list-style:none;display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:13px;}
+.winner-list li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:6px 10px;border-radius:8px;background:var(--elev);border:1px solid var(--line);}
+.winner-list b{color:var(--gold);min-width:118px;}
+.winner-note{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.55;}
 </style>
 </head>
 <body>
@@ -115,20 +119,40 @@ details.panel summary::-webkit-details-marker{display:none;}
     <div class="who" id="who"></div>
   </header>
 
+  <section class="card" id="confirmedBanner">
+    <details open>
+      <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:15.5px;font-weight:800;">🏆 12/20 G드컵 확정 당첨자 11명 안내</span>
+        <span class="tag gold">BBQ 황금올리브 뼈 / 순살 2종 통일</span>
+      </summary>
+      <ul class="winner-list">
+        <li><b>🥇 3R 1등 (4명)</b><span>민준07 · 수인(민준07 지인) · 세종(민준07 지인) · 쉘터</span></li>
+        <li><b>🥈 3R 2등 (3명)</b><span>범석 · 용개 · 위켄드</span></li>
+        <li><b>🥉 3R 3등 (2명)</b><span>현성 · 넓적부리황새</span></li>
+        <li><b>🏅 3R 4등 (1명)</b><span>선우</span></li>
+        <li><b>🎯 솔로전 1등 (1명)</b><span>테리 (태이고 35명)</span></li>
+      </ul>
+      <p class="winner-note">
+        · 외부 지인 당첨자(<b>수인 · 세종</b>)는 초대한 클랜원(<b>민준07</b>)이 로그인하면 뼈/순살 대리 선택을 함께 진행할 수 있어요.<br>
+        · <b>추가 반영 예정(보류)</b>: 솔로전 킬 1등(3킬 공동 6인 동률) 및 진환님(isshoman) 찬조 5마리는 클랜장 확인 후 추가 등록됩니다.
+      </p>
+    </details>
+  </section>
+
   <section class="card" id="gate">
     <div class="empty" id="gateBody"><b>불러오는 중이에요</b>잠깐만 기다려 주세요</div>
   </section>
 
-  <!-- 1. 오너 전용: 12/20 G드컵 15마리 실시간 집계 & 일괄 지급 대시보드 -->
+  <!-- 1. 오너 전용: 12/20 G드컵 실시간 집계 & 일괄 지급 대시보드 -->
   <section class="card" id="adminSec" hidden>
     <div class="card-h">
-      <span>👑 오너 대시보드 — 12/20 G드컵 (15마리)</span>
+      <span>👑 오너 대시보드 — 12/20 G드컵 치킨 지급</span>
       <div class="row">
         <button type="button" class="btn sm" id="btnCopyTally">📋 주문 집계 복사</button>
         <button type="button" class="btn sm" id="btnRefreshAdmin">🔄 새로고침</button>
       </div>
     </div>
-    <p class="card-sub">기본 순위 10마리(1등4·2등3·3등2·4등1) + isshoman(진환) 찬조 5마리(응원팀4 + 시청자1)</p>
+    <p class="card-sub">확정 11명(3R 1~4등 10마리 + 솔로전 1등 1마리) 기본 반영 · 솔로 킬 1등 및 isshoman(진환) 찬조 5마리는 확인 후 추가 등록</p>
 
     <div class="kpi-banner" id="kpiBanner"></div>
 
@@ -207,6 +231,8 @@ details.panel summary::-webkit-details-marker{display:none;}
           <option value="rank2">2등 (팀원 1~3번)</option>
           <option value="rank3">3등 (팀원 1~2번)</option>
           <option value="rank4">4등 (팀원 1번)</option>
+          <option value="solo_rank1">솔로전 1등 (태이고 35명)</option>
+          <option value="solo_kill1">솔로전 킬 1등</option>
           <option value="sponsor_team">isshoman(진환) 응원팀 찬조</option>
           <option value="viewer">isshoman(진환) 시청자 추첨 (비클랜)</option>
         </select>
@@ -374,15 +400,18 @@ details.panel summary::-webkit-details-marker{display:none;}
   // ── 수령인: 뼈/순살 선택 렌더 ──
   function renderChoices() {
     var slots = (ME && ME.choices && ME.choices.slots) || [];
-    if (!ME.linked) {
+    if (!slots.length && !ME.linked) {
       $("choiceBody").innerHTML = '<div class="empty"><b>스팀 닉네임 연결이 필요해요</b>킬내기 앱에서 스팀 닉을 연결하면 내 치킨 선택 카드가 바로 떠요.<div style="margin-top:10px;"><a class="btn main" href="https://kill.mriacademy.gg/killrace/">킬내기 앱에서 연결하기</a></div></div>';
       return;
     }
     if (!slots.length) {
-      $("choiceBody").innerHTML = '<div class="empty"><b>선택 대기 중인 12/20 G드컵 치킨 슬롯이 없어요</b>수상자 등록이 완료되면 여기에 뼈/순살 선택 버튼이 나타나요.</div>';
+      $("choiceBody").innerHTML = '<div class="empty"><b>선택 대기 중인 12/20 G드컵 치킨 슬롯이 없어요</b>확정 당첨자 11명에 포함되어 있는데 카드가 안 보이면 스팀 닉 연결을 확인해 주세요.</div>';
       return;
     }
-    $("choiceBody").innerHTML = slots.map(function (s, idx) {
+    var unlinkedBanner = !ME.linked
+      ? '<p class="hint" style="margin-bottom:10px;color:var(--gold);">✅ 클랜 등록 정보로 당첨 슬롯이 확인되었어요! 지금 바로 뼈/순살을 선택할 수 있으며, 기프티콘 앱 수령은 킬내기 앱 스팀 연결 후 가능합니다.</p>'
+      : "";
+    $("choiceBody").innerHTML = unlinkedBanner + slots.map(function (s, idx) {
       var stClass = s.state === "delivered" ? " delivered" : s.choice ? " chosen" : "";
       var badge = s.state === "delivered"
         ? '<span class="tag blue">지급완료 · 잠금</span>'
@@ -392,10 +421,12 @@ details.panel summary::-webkit-details-marker{display:none;}
       var fundTag = s.funding === "sponsor"
         ? '<span class="tag purple">🎁 ' + esc(s.sponsor || "isshoman") + ' 찬조</span>'
         : '<span class="tag gold">🏆 기본 순위</span>';
+      var proxyTag = (s.isGuest || s.proxyChoice) ? ' <span class="tag purple">👥 지인 대리선택</span>' : "";
       var multiLabel = slots.length > 1 ? " (" + (idx + 1) + "/" + slots.length + ")" : "";
+      var whoSub = s.note ? (' · ' + esc(s.note) + (s.ign ? ' [' + esc(s.ign) + ']' : '')) : "";
       return '<div class="slot-card' + stClass + '">' +
         '<div class="slot-head"><div><div class="slot-title">' + esc(s.reason || s.categoryLabel) + esc(multiLabel) + '</div>' +
-        '<div class="slot-meta">' + fundTag + ' ' + badge + (s.choiceAt ? ' · ' + esc(fmtTime(s.choiceAt)) + ' 선택' : '') + '</div></div></div>' +
+        '<div class="slot-meta">' + fundTag + proxyTag + ' ' + badge + whoSub + (s.choiceAt ? ' · ' + esc(fmtTime(s.choiceAt)) + ' 선택' : '') + '</div></div></div>' +
         '<div class="choice-grid">' +
           '<button type="button" class="choice-btn' + (s.choice === "bone" ? " on" : "") + '" data-pick="' + esc(s.slotId) + '" data-choice="bone"' + (s.canEditChoice ? "" : " disabled") + '>🍗 뼈<small>BBQ 황금올리브 (뼈)</small></button>' +
           '<button type="button" class="choice-btn' + (s.choice === "boneless" ? " on" : "") + '" data-pick="' + esc(s.slotId) + '" data-choice="boneless"' + (s.canEditChoice ? "" : " disabled") + '>🍗 순살<small>BBQ 황금올리브 (순살)</small></button>' +
@@ -497,18 +528,23 @@ details.panel summary::-webkit-details-marker{display:none;}
           : '<span class="tag">선택대기</span>';
       var linkTag = isViewer
         ? '<span class="tag">비클랜 수동</span>'
-        : s.accountResolved
-          ? '<span class="tag green">계정연결됨</span>'
-          : '<span class="tag red">미연결 닉</span>';
+        : s.isGuest
+          ? '<span class="tag purple">외부 지인' + (s.proxyIgn ? ' · 대리 ' + esc(s.proxyIgn) : '') + '</span>'
+          : s.accountResolved
+            ? '<span class="tag green">계정연결됨</span>'
+            : s.resolveHint
+              ? '<span class="tag red">미연결 닉</span>'
+              : '<span class="tag">선택·지급 시 자동연결</span>';
 
       var actions = "";
       if (s.state !== "delivered") {
         actions += '<div class="row" style="margin-top:9px;">' +
           '<button type="button" class="btn sm' + (s.choice === "bone" ? " main" : "") + '" data-admin-choice="' + esc(s.slotId) + '" data-choice="bone">뼈 설정</button>' +
           '<button type="button" class="btn sm' + (s.choice === "boneless" ? " main" : "") + '" data-admin-choice="' + esc(s.slotId) + '" data-choice="boneless">순살 설정</button>' +
-          (isViewer
+          ((isViewer || s.isGuest)
             ? '<button type="button" class="btn green sm" data-manual-deliver="' + esc(s.slotId) + '">✅ 수동 지급 완료</button>'
-            : '<button type="button" class="btn main sm" data-toggle-dispatch="' + esc(s.slotId) + '">' + (dispatchOpen[s.slotId] ? "지급창 닫기" : "🎁 기프티콘 지급") + '</button>') +
+            : '<button type="button" class="btn main sm" data-toggle-dispatch="' + esc(s.slotId) + '">' + (dispatchOpen[s.slotId] ? "지급창 닫기" : "🎁 기프티콘 지급") + '</button>' +
+              (!s.accountResolved ? '<button type="button" class="btn green sm" data-manual-deliver="' + esc(s.slotId) + '">✅ 수동 지급</button>' : '')) +
           '<button type="button" class="btn danger sm" data-cancel-slot="' + esc(s.slotId) + '">취소</button>' +
         '</div>';
       }
