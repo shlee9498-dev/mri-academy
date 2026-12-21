@@ -539,8 +539,7 @@ textarea:focus-visible {
   padding: 18px;
   border-radius: var(--radius);
   background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-left: 3px solid var(--discord);
+  border: 1px solid rgba(88, 101, 242, 0.35);
   margin-bottom: 14px;
 }
 
@@ -1126,7 +1125,7 @@ table.roster-table tr:hover td {
       <div>
         <div class="section-kicker">ONBOARDING · ENCRYPTED REGISTRY</div>
         <h1 class="section-title">입단 · 신상정보 등록</h1>
-        <p class="section-sub">기존 GmI 클랜원 및 45기 신입 입단자 암호화 등록 창구입니다 (가입 기준 삭제 · 입단 누구나 가능). 실명·연락처는 AES-256-GCM 으로 암호화 보관됩니다.</p>
+        <p class="section-sub">기존 GmI 클랜원 및 45기 신입 입단자 암호화 등록 창구입니다. 만 18세 이상 성인 및 배그 총 플레이타임 500시간 이상인 분만 가입 신청이 가능하며, 실명과 연락처는 AES-256-GCM 으로 암호화 보관됩니다.</p>
       </div>
       <div id="headerStatusBadgeWrap"></div>
     </div>
@@ -1170,6 +1169,10 @@ table.roster-table tr:hover td {
               <div id="sumBirthYear" class="summary-val mono">-</div>
             </div>
             <div class="summary-cell">
+              <div class="summary-label">배그 총 플레이타임</div>
+              <div id="sumPlaytime" class="summary-val mono">-</div>
+            </div>
+            <div class="summary-cell">
               <div class="summary-label">배그 본계 닉네임</div>
               <div id="sumPubgNick" class="summary-val">-</div>
             </div>
@@ -1192,7 +1195,7 @@ table.roster-table tr:hover td {
               <div id="formCardTitle" class="card-title">신상정보 1분 등록</div>
               <div class="card-meta">AES-256-GCM · ZERO PLAINTEXT EXPOSURE</div>
             </div>
-            <span class="badge badge-mute">필수 6항목</span>
+            <span class="badge badge-mute">필수 7항목</span>
           </div>
 
           <form id="registerForm" novalidate>
@@ -1212,16 +1215,25 @@ table.roster-table tr:hover td {
                 <p class="field-hint">본인 명의 실명 2~20자</p>
               </div>
               <div class="field">
-                <label for="birthYearInput">출생연도<span class="req">*</span></label>
-                <input id="birthYearInput" class="input mono" type="number" inputmode="numeric" min="1940" max="2015" placeholder="1999" required>
-                <p class="field-hint">4자리 연도 (1940~2015)</p>
+                <label for="birthDateInput">생년월일 (만 18세 이상 필수)<span class="req">*</span></label>
+                <input id="birthDateInput" class="input mono" type="date" min="1940-01-01" required>
+                <p class="field-hint">한국 시간(KST) 기준 만 18세 이상 성인만 가입 신청이 가능합니다</p>
+                <div id="birthDateAlert" class="alert alert-err hidden" role="alert"></div>
               </div>
             </div>
 
-            <div class="field">
-              <label for="phoneInput">휴대폰 번호<span class="req">*</span></label>
-              <input id="phoneInput" class="input mono" type="tel" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="010-1234-5678" required>
-              <p class="field-hint">숫자만 입력해도 010-XXXX-XXXX 형식으로 자동 정리됩니다.</p>
+            <div class="field-row">
+              <div class="field">
+                <label for="playtimeHoursInput">배그 총 플레이타임 (시간)<span class="req">*</span></label>
+                <input id="playtimeHoursInput" class="input mono" type="number" inputmode="numeric" min="0" step="1" placeholder="500 이상 입력 (예: 1200)" required>
+                <p class="field-hint">배그 총 플레이타임 500시간 이상 필수</p>
+                <div id="playtimeAlert" class="alert alert-err hidden" role="alert"></div>
+              </div>
+              <div class="field">
+                <label for="phoneInput">휴대폰 번호<span class="req">*</span></label>
+                <input id="phoneInput" class="input mono" type="tel" inputmode="numeric" maxlength="13" autocomplete="tel" placeholder="010-1234-5678" required>
+                <p class="field-hint">숫자만 입력해도 010-XXXX-XXXX 형식으로 자동 정리됩니다.</p>
+              </div>
             </div>
 
             <div class="field-row">
@@ -1249,8 +1261,8 @@ table.roster-table tr:hover td {
 
             <details class="consent-details">
               <summary>암호화 보관 및 열람 감사 기준 보기</summary>
-              <p><strong>수집 항목:</strong> Discord ID·닉네임, 회원 구분, 실명, 휴대폰 번호, 출생연도, 배그 본계 닉네임 및 플랫폼</p>
-              <p><strong>보안 방식:</strong> 실명과 휴대폰 번호는 AES-256-GCM 암호문으로만 DB에 저장되며, 중복·영구 제명자 재가입 차단을 위해 복원 불가능한 HMAC-SHA256 해시만 교차 대조합니다.</p>
+              <p><strong>수집 항목:</strong> Discord ID, 닉네임, 회원 구분, 실명, 휴대폰 번호, 출생연도, 배그 총 플레이타임, 배그 본계 닉네임 및 플랫폼</p>
+              <p><strong>보안 방식:</strong> 실명과 휴대폰 번호는 AES-256-GCM 암호문으로만 DB에 저장되며, 중복 및 영구 제명자 재가입 차단을 위해 복원 불가능한 HMAC-SHA256 해시만 교차 대조합니다.</p>
               <p><strong>열람 통제:</strong> 클랜장(이무리) 및 승인 운영진 외 열람 불가하며, 사유를 명시한 평문 열람 시 모든 이력이 감사 로그에 영구 기록됩니다.</p>
             </details>
 
@@ -1260,13 +1272,28 @@ table.roster-table tr:hover td {
         </div>
       </div>
 
-      <!-- 우측: 45기 정식 입단 절차 & 보안 안내 -->
+      <!-- 우측: 가입 최소 기준 & 45기 정식 입단 절차 & 보안 안내 -->
       <div>
         <div class="card">
           <div class="card-head">
             <div>
+              <div class="card-title">GmI 클랜 가입 최소 기준</div>
+              <div class="card-meta">MIN AGE 18+ / PLAYTIME 500H+</div>
+            </div>
+            <span class="badge badge-danger">필수 조건</span>
+          </div>
+          <ul class="tier-list" style="margin-top:0;">
+            <li><strong>연령 제한:</strong> 만 18세 이상 성인 필수 (미성년자 가입 신청 불가)</li>
+            <li><strong>플레이타임 제한:</strong> 배그 총 플레이타임 500시간 이상 필수</li>
+            <li><strong>유지 사항:</strong> 구 딜량 컷 폐지, 시즌 기록 등급제(병아리 / I / m / G), 주 2회 접속, 회비 0원, 스배 경쟁전 기본(카배 선택)</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
               <div class="card-title">45기 정식 입단 절차</div>
-              <div class="card-meta">BATCH 45 ONBOARDING · OPEN ENROLLMENT</div>
+              <div class="card-meta">BATCH 45 ONBOARDING</div>
             </div>
             <span class="badge badge-violet">필독</span>
           </div>
@@ -1275,14 +1302,14 @@ table.roster-table tr:hover td {
               <span class="step-num">01</span>
               <div>
                 <div class="step-title">본인 Discord 계정 로그인</div>
-                <div class="step-desc">가입 기준 없이 누구나 입단 가능하며, 본인 Discord 계정으로 포털에 로그인합니다.</div>
+                <div class="step-desc">만 18세 이상 성인 및 배그 총 플레이타임 500시간 이상 충족 시 본인 Discord 계정으로 포털에 로그인합니다.</div>
               </div>
             </li>
             <li class="step-item">
               <span class="step-num">02</span>
               <div>
                 <div class="step-title">「45기 신입 입단」 선택 후 1분 제출</div>
-                <div class="step-desc">실명·010 연락처·출생연도·배그 본계 닉네임을 정확히 제출합니다.</div>
+                <div class="step-desc">실명, 생년월일(만 18세 이상), 배그 총 플레이타임(500시간 이상), 010 연락처, 배그 본계 닉네임을 정확히 제출합니다.</div>
               </div>
             </li>
             <li class="step-item">
@@ -1393,7 +1420,7 @@ table.roster-table tr:hover td {
       <div>
         <div class="section-kicker">PROMOTION · REGISTRY · CLAN POLICY</div>
         <h2 class="section-title">승급심사 · /등록계 · 클랜 규칙</h2>
-        <p class="section-sub">가입 기준 삭제 — 입단 누구나 가능 (경쟁전 100판 · 평균딜 150+ 권장 / 미달이어도 병아리로 입단 가능). GmI 4등급 영구 등급 체계(G / m / I / 병아리 · 강등 없음)와 시즌 <code>/등록계</code> 핵심 운영 규정 요약입니다.</p>
+        <p class="section-sub">최소 가입 기준은 만 18세 이상 성인 및 배그 총 플레이타임 500시간 이상입니다 (구 딜량 컷 폐지, 주 2회 접속, 회비 0원, 스배 경쟁전 기본 / 카배 선택). 최소 기준 충족 시 시즌 기록 등급제(G / m / I / 병아리, 강등 없음)로 배정됩니다.</p>
       </div>
     </div>
 
@@ -1441,7 +1468,7 @@ table.roster-table tr:hover td {
         </div>
         <ul class="tier-list">
           <li>경쟁전 100판 미만 또는 크리스탈 4 미만 / 평균딜 150 미만</li>
-          <li>가입 기준 삭제 — 입단 누구나 가능 (경쟁전 100판 · 평균딜 150+ 권장 / 미달 시 병아리 입단)</li>
+          <li>만 18세 이상 성인 및 배그 총 플레이타임 500시간 이상 충족 시 딜량 컷 없이 병아리 등급으로 입단 가능</li>
           <li>성장 후 시즌 기록 기준 충족 시 I / m / G 영구 등급 승급</li>
         </ul>
       </div>
@@ -1543,12 +1570,13 @@ table.roster-table tr:hover td {
             <th>실명 / 휴대폰 (마스킹)</th>
             <th>배그 본계</th>
             <th>출생</th>
+            <th>플레이타임</th>
             <th>상태 / 플래그</th>
             <th>관리 액션</th>
           </tr>
         </thead>
         <tbody id="adminTableBody">
-          <tr><td colspan="7" style="text-align:center;color:var(--ink-mute);padding:24px;">데이터를 불러오는 중...</td></tr>
+          <tr><td colspan="8" style="text-align:center;color:var(--ink-mute);padding:24px;">데이터를 불러오는 중...</td></tr>
         </tbody>
       </table>
     </div>
@@ -1606,6 +1634,58 @@ table.roster-table tr:hover td {
 
 const API = "https://mri-academy-production.up.railway.app";
 const TOKEN_KEY = "mri_token";
+const MIN_JOIN_AGE = 18;
+const MIN_PLAYTIME_HOURS = 500;
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const UNDERAGE_BLOCK_MESSAGE =
+  "죄송합니다! GmI 클랜은 만 18세 이상 성인분들만 가입 신청이 가능합니다. 성인이 되신 후 다시 찾아와 주세요!";
+const PLAYTIME_BLOCK_MESSAGE =
+  "죄송합니다! GmI 클랜은 원활한 합게임을 위해 배그 총 플레이타임 500시간 이상부터 가입 신청이 가능합니다. 플레이타임을 채우신 뒤 편하게 다시 신청해 주세요!";
+
+function getKstTodayParts() {
+  const d = new Date(Date.now() + KST_OFFSET_MS);
+  return {
+    year: d.getUTCFullYear(),
+    month: d.getUTCMonth() + 1,
+    day: d.getUTCDate(),
+  };
+}
+
+function parseBirthDateClient(raw) {
+  const s = String(raw || "").trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const chk = new Date(Date.UTC(year, month - 1, day));
+  if (chk.getUTCFullYear() !== year || chk.getUTCMonth() + 1 !== month || chk.getUTCDate() !== day) {
+    return null;
+  }
+  return { year, month, day, iso: s };
+}
+
+function calcKstAgeClient(parts, kstToday) {
+  let age = kstToday.year - parts.year;
+  if (kstToday.month < parts.month || (kstToday.month === parts.month && kstToday.day < parts.day)) {
+    age -= 1;
+  }
+  return age;
+}
+
+function parsePlaytimeClient(raw) {
+  const s = String(raw ?? "").trim();
+  if (!s) return null;
+  if (/^\d+$/.test(s)) return Number(s);
+  if (/^\d{1,3}(,\d{3})+$/.test(s)) return Number(s.replace(/,/g, ""));
+  return null;
+}
+
+function formatPlaytimeLabel(hours) {
+  const n = Number(hours);
+  if (!Number.isInteger(n) || n < 0) return "-";
+  return n.toLocaleString("ko-KR") + "시간";
+}
 
 // OAuth 콜백 #token= 수신 → localStorage 저장 후 주소창 해시 즉시 제거
 (function captureOAuthToken() {
@@ -1727,6 +1807,77 @@ el("phoneInput").addEventListener("input", () => {
   if (el("phoneInput").value !== formatted) el("phoneInput").value = formatted;
 });
 
+function syncBirthDateMax() {
+  const kst = getKstTodayParts();
+  el("birthDateInput").max = `${kst.year}-${String(kst.month).padStart(2, "0")}-${String(kst.day).padStart(2, "0")}`;
+}
+
+function checkBirthDateInline(strictEmpty) {
+  const raw = el("birthDateInput").value.trim();
+  if (!raw) {
+    if (strictEmpty) {
+      showAlert(el("birthDateAlert"), "err", "생년월일을 정확히 입력해 주세요.");
+      return { ok: false, message: "생년월일을 정확히 입력해 주세요." };
+    }
+    showAlert(el("birthDateAlert"), "err", "");
+    return { ok: false, empty: true };
+  }
+  const parsed = parseBirthDateClient(raw);
+  const kst = getKstTodayParts();
+  if (
+    !parsed
+    || parsed.year < 1940
+    || parsed.year > kst.year
+    || (parsed.year === kst.year && (parsed.month > kst.month || (parsed.month === kst.month && parsed.day > kst.day)))
+  ) {
+    showAlert(el("birthDateAlert"), "err", "생년월일을 YYYY-MM-DD 형식으로 정확히 입력해 주세요.");
+    return { ok: false, message: "생년월일을 YYYY-MM-DD 형식으로 정확히 입력해 주세요." };
+  }
+  const age = calcKstAgeClient(parsed, kst);
+  if (age < MIN_JOIN_AGE) {
+    showAlert(el("birthDateAlert"), "err", UNDERAGE_BLOCK_MESSAGE);
+    return { ok: false, blocked: true, message: UNDERAGE_BLOCK_MESSAGE };
+  }
+  showAlert(el("birthDateAlert"), "err", "");
+  return { ok: true, birth_date: parsed.iso, birth_year: parsed.year, age_kst: age };
+}
+
+function checkPlaytimeInline(strictEmpty) {
+  const raw = el("playtimeHoursInput").value.trim();
+  if (!raw) {
+    if (strictEmpty) {
+      showAlert(el("playtimeAlert"), "err", PLAYTIME_BLOCK_MESSAGE);
+      return { ok: false, blocked: true, message: PLAYTIME_BLOCK_MESSAGE };
+    }
+    showAlert(el("playtimeAlert"), "err", "");
+    return { ok: false, empty: true };
+  }
+  const hours = parsePlaytimeClient(raw);
+  if (hours === null || hours < MIN_PLAYTIME_HOURS) {
+    showAlert(el("playtimeAlert"), "err", PLAYTIME_BLOCK_MESSAGE);
+    return { ok: false, blocked: true, message: PLAYTIME_BLOCK_MESSAGE };
+  }
+  if (hours > 200000) {
+    showAlert(el("playtimeAlert"), "err", "배그 총 플레이타임은 정상 범위의 시간 숫자로 입력해 주세요.");
+    return { ok: false, message: "배그 총 플레이타임은 정상 범위의 시간 숫자로 입력해 주세요." };
+  }
+  showAlert(el("playtimeAlert"), "err", "");
+  return { ok: true, playtime_hours: hours };
+}
+
+function updateSubmitEligibilityState() {
+  const ageCheck = checkBirthDateInline(false);
+  const ptCheck = checkPlaytimeInline(false);
+  const hardBlocked = Boolean(ageCheck.blocked || ptCheck.blocked);
+  el("registerSubmitBtn").disabled = hardBlocked;
+}
+
+syncBirthDateMax();
+el("birthDateInput").addEventListener("input", updateSubmitEligibilityState);
+el("birthDateInput").addEventListener("change", updateSubmitEligibilityState);
+el("playtimeHoursInput").addEventListener("input", updateSubmitEligibilityState);
+el("playtimeHoursInput").addEventListener("change", updateSubmitEligibilityState);
+
 function startDiscordLogin() {
   const ret = location.origin + location.pathname;
   location.href = API + "/api/auth/login?return=" + encodeURIComponent(ret);
@@ -1789,6 +1940,7 @@ function renderAuthenticated(data) {
     el("sumRealName").textContent = data.real_name_masked || "-";
     el("sumPhone").textContent = data.phone_masked || "-";
     el("sumBirthYear").textContent = data.birth_year ? String(data.birth_year) : "-";
+    el("sumPlaytime").textContent = formatPlaytimeLabel(data.playtime_hours);
     el("sumPubgNick").textContent = data.pubg_nick || "-";
     el("sumPlatform").textContent = platformLabel(data.pubg_platform);
     el("formCardTitle").textContent = "신상정보 수정 등록";
@@ -1848,7 +2000,8 @@ el("registerForm").addEventListener("submit", async (e) => {
 
   const memberType = el("memberTypeInput").value;
   const realName = el("realNameInput").value.trim();
-  const birthYear = Number(el("birthYearInput").value);
+  const ageRes = checkBirthDateInline(true);
+  const ptRes = checkPlaytimeInline(true);
   const phone = formatPhoneDigits(el("phoneInput").value);
   el("phoneInput").value = phone;
   const pubgNick = el("pubgNickInput").value.trim();
@@ -1860,9 +2013,14 @@ el("registerForm").addEventListener("submit", async (e) => {
     el("realNameInput").focus();
     return;
   }
-  if (!Number.isInteger(birthYear) || birthYear < 1940 || birthYear > 2015) {
-    showAlert(el("formAlert"), "err", "출생연도는 1940~2015 사이 4자리 숫자로 입력해 주세요.");
-    el("birthYearInput").focus();
+  if (!ageRes.ok) {
+    showAlert(el("formAlert"), "err", ageRes.message || UNDERAGE_BLOCK_MESSAGE);
+    el("birthDateInput").focus();
+    return;
+  }
+  if (!ptRes.ok) {
+    showAlert(el("formAlert"), "err", ptRes.message || PLAYTIME_BLOCK_MESSAGE);
+    el("playtimeHoursInput").focus();
     return;
   }
   if (!/^010-\d{4}-\d{4}$/.test(phone)) {
@@ -1897,7 +2055,9 @@ el("registerForm").addEventListener("submit", async (e) => {
         member_type: memberType,
         real_name: realName,
         phone,
-        birth_year: birthYear,
+        birth_date: ageRes.birth_date,
+        birth_year: ageRes.birth_year,
+        playtime_hours: ptRes.playtime_hours,
         pubg_nick: pubgNick,
         pubg_platform: pubgPlatform,
         privacy_agreed: true,
@@ -1917,6 +2077,8 @@ el("registerForm").addEventListener("submit", async (e) => {
 
     // 제출 완료 즉시 평문 입력값 비우기 (화면 잔류 PII 방지)
     el("registerForm").reset();
+    showAlert(el("birthDateAlert"), "err", "");
+    showAlert(el("playtimeAlert"), "err", "");
     el("memberTypeInput").value = data.member_type || "existing_clan";
     el("pubgPlatformInput").value = data.pubg_platform || "steam";
     renderAuthenticated({
@@ -1976,7 +2138,7 @@ function renderAdminSummary(data) {
   if (!rows.length) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
-    td.colSpan = 7;
+    td.colSpan = 8;
     td.style.textAlign = "center";
     td.style.padding = "24px";
     td.style.color = "var(--ink-mute)";
@@ -2032,6 +2194,12 @@ function renderAdminSummary(data) {
     tdBirth.className = "mono";
     tdBirth.textContent = String(m.birth_year || "-");
     tr.appendChild(tdBirth);
+
+    // 6) 플레이타임
+    const tdPlaytime = document.createElement("td");
+    tdPlaytime.className = "mono";
+    tdPlaytime.textContent = formatPlaytimeLabel(m.playtime_hours);
+    tr.appendChild(tdPlaytime);
 
     // 6) 상태 / 플래그
     const tdSt = document.createElement("td");
