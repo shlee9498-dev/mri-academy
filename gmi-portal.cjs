@@ -19,6 +19,8 @@ const gmiCrypto = require("./gmi-portal-crypto.cjs");
 
 const REGISTRY_TABLE = "gmi_member_registry";
 const AUDIT_TABLE = "gmi_registry_audit_logs";
+const OPS_STATE_TABLE = "ops_state";
+const META_KEY_PREFIX = "gmi:portal:meta:";
 const PAGE_LIMIT = 2000;
 const REASON_MIN = 3;
 const REASON_MAX = 200;
@@ -56,7 +58,13 @@ function parseIdSet(raw) {
   return set;
 }
 
-function buildMaskedMemberView(row, encKey) {
+function extractPlaytimeHours(meta) {
+  if (!meta || typeof meta !== "object") return null;
+  const n = Number(meta.playtime_hours);
+  return Number.isInteger(n) && n >= 0 ? n : null;
+}
+
+function buildMaskedMemberView(row, encKey, meta = null) {
   let realNameMasked = "***";
   let phoneMasked = "010-****-****";
   try {
@@ -78,6 +86,7 @@ function buildMaskedMemberView(row, encKey) {
     real_name_masked: realNameMasked,
     phone_masked: phoneMasked,
     birth_year: Number(row.birth_year),
+    playtime_hours: extractPlaytimeHours(meta),
     pubg_nick: row.pubg_nick || "",
     pubg_platform: row.pubg_platform,
     onboarding_status: row.onboarding_status || "submitted",
@@ -187,6 +196,82 @@ function mountGmiPortal(app, deps) {
     return ts;
   }
 
+  function metaKey(discordId) {
+    return META_KEY_PREFIX + String(discordId);
+  }
+
+  async function readMemberMeta(discordId) {
+    try {
+      const rows = await sbSelect(
+        OPS_STATE_TABLE,
+        `select=value&key=eq.${encodeURIComponent(metaKey(discordId))}&limit=1`
+      );
+      const val = Array.isArray(rows) && rows.length ? rows[0].value : null;
+      return val && typeof val === "object" ? val : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function readAllMemberMetaMap() {
+    const map = new Map();
+    try {
+      const rows = await sbSelect(
+        OPS_STATE_TABLE,
+        `select=key,value&key=like.${encodeURIComponent(META_KEY_PREFIX + "*")}&limit=${PAGE_LIMIT}`
+      );
+      if (Array.isArray(rows)) {
+        for (const r of rows) {
+          if (r && typeof r.key === "string" && r.key.startsWith(META_KEY_PREFIX) && r.value && typeof r.value === "object") {
+            map.set(r.key.slice(META_KEY_PREFIX.length), r.value);
+          }
+        }
+      }
+    } catch (_) { /* ops_state 미존재/일시 오류 시 null 폴백 */ }
+    return map;
+  }
+
+  async function writeMemberMeta(discordId, playtimeHours, ts) {
+    try {
+      await sbUpsert(
+        OPS_STATE_TABLE,
+        {
+          key: metaKey(discordId),
+          value: {
+            playtime_hours: playtimeHours,
+            updated_at: ts,
+          },
+          updated_at: ts,
+        },
+        "key"
+      );
+    } catch (metaErr) {
+      log.warn(`[gmi-portal] meta_write ${gmiCrypto.maskDiscordId(discordId)} err=${metaErr?.status || "unknown"}`);
+    }
+  }
+
+  // 0) POST /api/gmi/eligibility — 가입 최소 기준(만 18세 이상 · 배그 총 플레이타임 500시간 이상) 서버 사전 검증 (DB 무기록)
+  app.post("/api/gmi/eligibility", mw("gmi_eligibility", 30, 60_000), (req, res) => {
+    setNoStoreHeaders(res);
+    const checked = gmiCrypto.validateEligibility(req.body, now());
+    if (!checked.ok) {
+      return res.status(400).json({
+        ok: false,
+        eligible: false,
+        error: checked.code,
+        message: checked.message,
+      });
+    }
+    return res.json({
+      ok: true,
+      eligible: true,
+      min_age: gmiCrypto.MIN_JOIN_AGE,
+      min_playtime_hours: gmiCrypto.MIN_PLAYTIME_HOURS,
+      birth_year: checked.value.birth_year,
+      playtime_hours: checked.value.playtime_hours,
+    });
+  });
+
   // 1) GET /api/gmi/me — 로그인 본인 상태 + 마스킹 필드만 반환 (타인 행 조회 불가)
   app.get("/api/gmi/me", mw("gmi_me", 40, 60_000), async (req, res) => {
     setNoStoreHeaders(res);
@@ -197,12 +282,13 @@ function mountGmiPortal(app, deps) {
     const uid = String(u.id);
     const admin = isAdminUser(req, u);
     try {
-      const [rows, discordNick] = await Promise.all([
+      const [rows, discordNick, memberMeta] = await Promise.all([
         sbSelect(
           REGISTRY_TABLE,
           `select=discord_id,discord_username,member_type,real_name_enc,phone_enc,birth_year,pubg_nick,pubg_platform,privacy_agreed_at,onboarding_status,created_at,updated_at&discord_id=eq.${encodeURIComponent(uid)}&limit=1`
         ),
         resolveNick(u),
+        readMemberMeta(uid),
       ]);
       const row = Array.isArray(rows) && rows.length ? rows[0] : null;
       if (!row) {
@@ -217,6 +303,7 @@ function mountGmiPortal(app, deps) {
           real_name_masked: null,
           phone_masked: null,
           birth_year: null,
+          playtime_hours: null,
           pubg_nick: null,
           pubg_platform: null,
           onboarding_status: null,
@@ -230,7 +317,7 @@ function mountGmiPortal(app, deps) {
         log.error(`[gmi-portal] me ${gmiCrypto.maskDiscordId(uid)} crypto_unavailable`);
         return res.status(503).json({ error: "crypto_unavailable" });
       }
-      const masked = buildMaskedMemberView(row, encKey);
+      const masked = buildMaskedMemberView(row, encKey, memberMeta);
       return res.json({
         authenticated: true,
         discord_id: uid,
@@ -242,6 +329,7 @@ function mountGmiPortal(app, deps) {
         real_name_masked: masked.real_name_masked,
         phone_masked: masked.phone_masked,
         birth_year: masked.birth_year,
+        playtime_hours: masked.playtime_hours,
         pubg_nick: masked.pubg_nick,
         pubg_platform: masked.pubg_platform,
         onboarding_status: masked.onboarding_status,
@@ -255,14 +343,14 @@ function mountGmiPortal(app, deps) {
     }
   });
 
-  // 2) POST /api/gmi/register — 본인 신상 AES-256-GCM 암호화 등록 (IDOR 원천 차단)
+  // 2) POST /api/gmi/register — 본인 신상 AES-256-GCM 암호화 등록 (IDOR 원천 차단 + 만 18세/500시간 하드 검증)
   app.post("/api/gmi/register", mw("gmi_register", 10, 60_000), async (req, res) => {
     setNoStoreHeaders(res);
     const u = getUser(req);
     if (!u) return res.status(401).json({ error: "login_required" });
     if (!isDbReady()) return res.status(503).json({ error: "unavailable" });
 
-    const validated = gmiCrypto.validateRegistrationInput(req.body);
+    const validated = gmiCrypto.validateRegistrationInput(req.body, now());
     if (!validated.ok) {
       return res.status(400).json({ error: validated.code, message: validated.message });
     }
@@ -337,6 +425,8 @@ function mountGmiPortal(app, deps) {
       };
 
       await sbUpsert(REGISTRY_TABLE, row, "discord_id");
+      // 0-DDL 안전 저장: 비식별 플레이타임 메타데이터를 기존 ops_state JSONB 에 기록
+      await writeMemberMeta(uid, val.playtime_hours, ts);
 
       if (risk.blacklist_flag || risk.duplicate_flag) {
         try {
@@ -348,6 +438,7 @@ function mountGmiPortal(app, deps) {
               flag_reason: risk.flag_reason,
               member_type: val.member_type,
               onboarding_status: onboardingStatus,
+              playtime_hours: val.playtime_hours,
             },
           });
         } catch (auditErr) {
@@ -366,6 +457,7 @@ function mountGmiPortal(app, deps) {
         real_name_masked: gmiCrypto.maskRealName(val.real_name),
         phone_masked: gmiCrypto.maskPhone(val.phone),
         birth_year: val.birth_year,
+        playtime_hours: val.playtime_hours,
         pubg_nick: val.pubg_nick,
         pubg_platform: val.pubg_platform,
         onboarding_status: onboardingStatus,
@@ -390,10 +482,13 @@ function mountGmiPortal(app, deps) {
     if (!encKey) return res.status(503).json({ error: "crypto_unavailable" });
 
     try {
-      const rows = await sbSelect(
-        REGISTRY_TABLE,
-        `select=discord_id,discord_username,member_type,real_name_enc,phone_enc,birth_year,pubg_nick,pubg_platform,privacy_agreed_at,onboarding_status,duplicate_flag,blacklist_flag,flag_reason,created_at,updated_at&order=updated_at.desc&limit=${PAGE_LIMIT}`
-      );
+      const [rows, metaMap] = await Promise.all([
+        sbSelect(
+          REGISTRY_TABLE,
+          `select=discord_id,discord_username,member_type,real_name_enc,phone_enc,birth_year,pubg_nick,pubg_platform,privacy_agreed_at,onboarding_status,duplicate_flag,blacklist_flag,flag_reason,created_at,updated_at&order=updated_at.desc&limit=${PAGE_LIMIT}`
+        ),
+        readAllMemberMetaMap(),
+      ]);
       const list = Array.isArray(rows) ? rows : [];
 
       const counters = {
@@ -425,7 +520,7 @@ function mountGmiPortal(app, deps) {
         return true;
       });
 
-      const members = filtered.map((r) => buildMaskedMemberView(r, encKey));
+      const members = filtered.map((r) => buildMaskedMemberView(r, encKey, metaMap.get(String(r.discord_id)) || null));
       log.log(`[gmi-portal] admin_summary actor=${gmiCrypto.maskDiscordId(auth.user.id)} count=${members.length}`);
 
       return res.json({
@@ -527,10 +622,13 @@ function mountGmiPortal(app, deps) {
     if (!encKey) return res.status(503).json({ error: "crypto_unavailable" });
 
     try {
-      const rows = await sbSelect(
-        REGISTRY_TABLE,
-        `select=discord_id,discord_username,member_type,real_name_enc,phone_enc,birth_year,pubg_nick,pubg_platform,onboarding_status,duplicate_flag,blacklist_flag,flag_reason&discord_id=eq.${encodeURIComponent(targetId)}&limit=1`
-      );
+      const [rows, memberMeta] = await Promise.all([
+        sbSelect(
+          REGISTRY_TABLE,
+          `select=discord_id,discord_username,member_type,real_name_enc,phone_enc,birth_year,pubg_nick,pubg_platform,onboarding_status,duplicate_flag,blacklist_flag,flag_reason&discord_id=eq.${encodeURIComponent(targetId)}&limit=1`
+        ),
+        readMemberMeta(targetId),
+      ]);
       const target = Array.isArray(rows) && rows.length ? rows[0] : null;
       if (!target) return res.status(404).json({ error: "member_not_found" });
 
@@ -572,6 +670,7 @@ function mountGmiPortal(app, deps) {
         real_name: realName,
         phone,
         birth_year: Number(target.birth_year),
+        playtime_hours: extractPlaytimeHours(memberMeta),
         pubg_nick: target.pubg_nick || "",
         pubg_platform: target.pubg_platform,
         onboarding_status: target.onboarding_status,
@@ -592,6 +691,8 @@ function mountGmiPortal(app, deps) {
 module.exports = {
   REGISTRY_TABLE,
   AUDIT_TABLE,
+  OPS_STATE_TABLE,
+  META_KEY_PREFIX,
   REASON_MIN,
   REASON_MAX,
   isSchemaMissingError,
