@@ -31,7 +31,7 @@ const GCUP_CATEGORIES = Object.freeze({
 });
 const GCUP_CATEGORY_KEYS = Object.freeze(Object.keys(GCUP_CATEGORIES));
 // 12/20 G드컵 최종 확정 12명 + 12/10 9회 킬내기(event_id=10) 1등 현성팀 4명 = 총 16마리 정본 시드(0-DDL · 개인 디스코드 ID/실명/연락처 0)
-const GCUP_2026_12_20_SEED_VERSION = "2026-12-20-confirmed-16-v3";
+const GCUP_2026_12_20_SEED_VERSION = "2026-12-20-confirmed-16-v4";
 const GCUP_2026_12_20_PREV_TITLES = Object.freeze([
   "12/20 G드컵 BBQ 황금올리브 지급 (15마리)",
   "12/20 G드컵 BBQ 황금올리브 지급 (확정 11명 + 추가 예정)",
@@ -54,7 +54,7 @@ const GCUP_2026_12_20_CONFIRMED_12 = Object.freeze([
 const KILLRACE_9TH_2026_12_10_WINNERS_4 = Object.freeze([
   Object.freeze({ slotId: "kr9-1", category: "killrace9_rank1", slotOrder: 1, platform: "steam", eventId: 10, ign: "GmI_Hyun", reason: "12/10 9회 킬내기 1등 (현성팀 1번)", note: "현성" }),
   Object.freeze({ slotId: "kr9-2", category: "killrace9_rank1", slotOrder: 2, platform: "steam", eventId: 10, ign: "GmI_Lara", reason: "12/10 9회 킬내기 1등 (현성팀 2번)", note: "라라" }),
-  Object.freeze({ slotId: "kr9-3", category: "killrace9_rank1", slotOrder: 3, platform: "steam", eventId: 10, ign: "GmI_salgu22", reason: "12/10 9회 킬내기 1등 (현성팀 3번)", note: "살구" }),
+  Object.freeze({ slotId: "kr9-3", category: "killrace9_rank1", slotOrder: 3, platform: "steam", eventId: 10, ign: "GmI_salgu2", altIgns: Object.freeze(["GmI_salgu22"]), reason: "12/10 9회 킬내기 1등 (현성팀 3번)", note: "살구 (GmI_salgu22)" }),
   Object.freeze({ slotId: "kr9-4", category: "killrace9_rank1", slotOrder: 4, platform: "steam", eventId: 10, ign: "GmI_MINE", reason: "12/10 9회 킬내기 1등 (현성팀 4번)", note: "민이" }),
 ]);
 const GCUP_2026_12_20_CONFIRMED_16 = Object.freeze([
@@ -180,6 +180,7 @@ function materializeSeedSlots(seedList, nowIso = "2026-12-20T15:04:00.000Z") {
       accountResolved: false,
       resolveHint: null,
       ign: entry.ign || null,
+      ...(Array.isArray(entry.altIgns) && entry.altIgns.length ? { altIgns: [...entry.altIgns] } : {}),
       proxyIgn: entry.proxyIgn || null,
       isGuest: !!entry.isGuest,
       viewerName: entry.viewerName || null,
@@ -216,17 +217,35 @@ function shouldApplySeedMerge(stored, seedCfg) {
 
 function mergeSeedSlots(campaign, seedCfg, { nowIso = "2026-12-20T15:04:00.000Z" } = {}) {
   if (!shouldApplySeedMerge(campaign, seedCfg)) return { campaign, added: 0, upgraded: false };
-  const existingSlots = Array.isArray(campaign && campaign.slots) ? campaign.slots : [];
+  const seedById = new Map((seedCfg.slots || []).filter((e) => e && e.slotId).map((e) => [e.slotId, e]));
+  const existingSlots = (Array.isArray(campaign && campaign.slots) ? campaign.slots : []).map((s) => {
+    if (!s || !s.slotId || s.giftId != null || s.manualDispatchedAt) return s;
+    const seed = seedById.get(s.slotId);
+    if (!seed || !Array.isArray(seed.altIgns) || !seed.altIgns.length) return s;
+    const sIgnLow = String(s.ign || "").toLowerCase();
+    const matchesAlt = seed.altIgns.some((a) => a && String(a).toLowerCase() === sIgnLow);
+    if (!matchesAlt) return s;
+    return {
+      ...s,
+      ign: seed.ign || s.ign,
+      altIgns: [...seed.altIgns],
+      note: seed.note || s.note,
+    };
+  });
   const existingIds = new Set(existingSlots.map((s) => s && s.slotId).filter(Boolean));
-  const existingCatIgn = new Set(
-    existingSlots
-      .filter((s) => s && s.category && s.ign)
-      .map((s) => `${s.category}:${String(s.ign).toLowerCase()}`)
-  );
+  const existingCatIgn = new Set();
+  for (const s of existingSlots) {
+    if (!s || !s.category) continue;
+    if (s.ign) existingCatIgn.add(`${s.category}:${String(s.ign).toLowerCase()}`);
+    if (Array.isArray(s.altIgns)) {
+      for (const a of s.altIgns) if (a) existingCatIgn.add(`${s.category}:${String(a).toLowerCase()}`);
+    }
+  }
   const missingEntries = seedCfg.slots.filter((entry) => {
     if (!entry || !entry.slotId) return false;
     if (existingIds.has(entry.slotId)) return false;
     if (entry.category && entry.ign && existingCatIgn.has(`${entry.category}:${String(entry.ign).toLowerCase()}`)) return false;
+    if (entry.category && Array.isArray(entry.altIgns) && entry.altIgns.some((a) => a && existingCatIgn.has(`${entry.category}:${String(a).toLowerCase()}`))) return false;
     return true;
   });
   const addedSlots = materializeSeedSlots(missingEntries, nowIso);
@@ -454,6 +473,14 @@ function slotState(slot) {
   return "pending_choice";
 }
 
+function slotIgnMatches(slot, targetIgn) {
+  if (!slot || !targetIgn) return false;
+  const low = String(targetIgn).toLowerCase();
+  if (slot.ign && String(slot.ign).toLowerCase() === low) return true;
+  if (Array.isArray(slot.altIgns) && slot.altIgns.some((a) => a && String(a).toLowerCase() === low)) return true;
+  return false;
+}
+
 function slotMatchKind(slot, p) {
   if (!slot || !p || slot.recipientType !== "clan" || slot.status === "cancelled") return null;
   const pAcc = p.linked ? p.accountId : (p.siteAccountId || null);
@@ -461,8 +488,8 @@ function slotMatchKind(slot, p) {
   if (!pAcc && !pIgn) return null;
   if (!slot.isGuest) {
     if (slot.accountId && pAcc && (!p.linked || slot.platform === p.platform) && slot.accountId === pAcc) return "self";
-    if (slot.ign && pIgn && String(slot.ign).toLowerCase() === String(pIgn).toLowerCase()) return "self";
-  } else if (slot.ign && pIgn && String(slot.ign).toLowerCase() === String(pIgn).toLowerCase()) {
+    if (slotIgnMatches(slot, pIgn)) return "self";
+  } else if (slotIgnMatches(slot, pIgn)) {
     return "self";
   }
   if (slot.proxyIgn && pIgn && String(slot.proxyIgn).toLowerCase() === String(pIgn).toLowerCase()) return "proxy";

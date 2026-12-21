@@ -484,7 +484,7 @@ test("Item #623 · #648: 12/20 확정 12명 + 12/10 9회 킬내기 1등 현성�
   assert.equal(list12.length, 12);
   assert.equal(list4.length, 4);
   assert.equal(list16.length, 16);
-  assert.equal(G.GCUP_2026_12_20_SEED_VERSION, "2026-12-20-confirmed-16-v3");
+  assert.equal(G.GCUP_2026_12_20_SEED_VERSION, "2026-12-20-confirmed-16-v4");
   assert.deepEqual(
     list16.map((s) => [s.slotId, s.category, s.ign]),
     [
@@ -502,7 +502,7 @@ test("Item #623 · #648: 12/20 확정 12명 + 12/10 9회 킬내기 1등 현성�
       ["sk-1", "solo_kill1", "GmI_yoonpyo"],
       ["kr9-1", "killrace9_rank1", "GmI_Hyun"],
       ["kr9-2", "killrace9_rank1", "GmI_Lara"],
-      ["kr9-3", "killrace9_rank1", "GmI_salgu22"],
+      ["kr9-3", "killrace9_rank1", "GmI_salgu2"],
       ["kr9-4", "killrace9_rank1", "GmI_MINE"],
     ]
   );
@@ -510,16 +510,17 @@ test("Item #623 · #648: 12/20 확정 12명 + 12/10 9회 킬내기 1등 현성�
   const yoonpyo = list16.find((s) => s.slotId === "sk-1");
   assert.equal(yoonpyo.note, "윤표");
   assert.equal(!!yoonpyo.isGuest, false);
-  // 12/10 9회 킬내기 4명 메타 확인 (eventId=10, steam, reason)
+  // 12/10 9회 킬내기 4명 메타 확인 (eventId=10, steam, reason, 살구 부계 altIgns)
   assert.deepEqual(
     list4.map((s) => [s.slotId, s.eventId, s.platform, s.note, s.reason]),
     [
       ["kr9-1", 10, "steam", "현성", "12/10 9회 킬내기 1등 (현성팀 1번)"],
       ["kr9-2", 10, "steam", "라라", "12/10 9회 킬내기 1등 (현성팀 2번)"],
-      ["kr9-3", 10, "steam", "살구", "12/10 9회 킬내기 1등 (현성팀 3번)"],
+      ["kr9-3", 10, "steam", "살구 (GmI_salgu22)", "12/10 9회 킬내기 1등 (현성팀 3번)"],
       ["kr9-4", 10, "steam", "민이", "12/10 9회 킬내기 1등 (현성팀 4번)"],
     ]
   );
+  assert.deepEqual(list4.find((s) => s.slotId === "kr9-3").altIgns, ["GmI_salgu22"]);
   // 별도 추가 추첨(sponsor_team · viewer)은 통합 정본 16명 시드에 미포함(찬조 상금 풀 통합)
   assert.equal(list16.some((s) => ["sponsor_team", "viewer"].includes(s.category)), false);
   // 외부 지인 2명은 민준07(Xerath07) 대리 선택 설정
@@ -835,7 +836,7 @@ test("Item #648: v2(12명 · 기존 5명 선택 보존) → v3(16명) 비파괴 
   const members = [
     { discord_id: "dH", platform: "steam", account_id: hyunAcc, ign: "GmI_Hyun" },
     { discord_id: "dL", platform: "steam", account_id: laraAcc, ign: "GmI_Lara" },
-    { discord_id: "dS", platform: "steam", account_id: salguAcc, ign: "GmI_salgu22" },
+    { discord_id: "dS", platform: "steam", account_id: salguAcc, ign: "GmI_salgu2" },
     { discord_id: "dM", platform: "steam", account_id: mineAcc, ign: "GmI_MINE" },
   ];
   let curPerson = { linked: true, platform: "steam", accountId: hyunAcc, ign: "GmI_Hyun", verified: true };
@@ -981,11 +982,12 @@ test("Item #648: v2(12명 · 기존 5명 선택 보존) → v3(16명) 비파괴 
   assert.equal(gifts[1].reason, "12/10 9회 킬내기 1등 (현성팀 1번)");
   assert.equal(gifts[1].funding, "owner");
 
-  // 3) 라라(kr9-2) · 살구(kr9-3 · siteIgn 폴백) · 민이(kr9-4) 각각 본인 1슬롯만 조회·선택, 남의 슬롯 403 차단
+  // 3) 라라(kr9-2 · siteIgn) · 살구(kr9-3 · 본계 GmI_salgu2 및 대회계정 GmI_salgu22 모두 매칭) · 민이(kr9-4) 각각 본인 1슬롯만 조회·선택, 남의 슬롯 403 차단
   curOwner = false;
   for (const [person, expectedId, pick] of [
-    [{ linked: true, platform: "steam", accountId: laraAcc, ign: "GmI_Lara", verified: true }, "kr9-2", "boneless"],
-    [{ linked: false, verified: false, siteIgn: "GmI_salgu22", siteAccountId: salguAcc }, "kr9-3", "bone"],
+    [{ linked: false, verified: false, siteIgn: "GmI_Lara", siteAccountId: laraAcc }, "kr9-2", "boneless"],
+    [{ linked: true, platform: "steam", accountId: salguAcc, ign: "GmI_salgu2", verified: true }, "kr9-3", "bone"],
+    [{ linked: false, verified: false, siteIgn: "GmI_salgu22", siteAccountId: null }, "kr9-3", "boneless"],
     [{ linked: true, platform: "steam", accountId: mineAcc, ign: "GmI_MINE", verified: true }, "kr9-4", "boneless"],
   ]) {
     curPerson = person;
@@ -1000,7 +1002,7 @@ test("Item #648: v2(12명 · 기존 5명 선택 보존) → v3(16명) 비파괴 
 
   // 4) 최종 ops_state 검증: 기존 5명 선택·타임스탬프·accountId 1도 훼손 없이 100% 보존 + 신규 4명 + 현성 r3-1 반영
   const finalSaved = ops.get(G.gcupOpsKey("2026-12-20"));
-  assert.equal(finalSaved.seedApplied, "2026-12-20-confirmed-16-v3");
+  assert.equal(finalSaved.seedApplied, "2026-12-20-confirmed-16-v4");
   assert.equal(finalSaved.slots.length, 16);
   const fById = Object.fromEntries(finalSaved.slots.map((s) => [s.slotId, s]));
   assert.deepEqual(
@@ -1021,10 +1023,31 @@ test("Item #648: v2(12명 · 기존 5명 선택 보존) → v3(16명) 비파괴 
   );
   assert.deepEqual(
     [fById["r3-1"].choice, fById["kr9-1"].choice, fById["kr9-2"].choice, fById["kr9-3"].choice, fById["kr9-4"].choice],
-    ["bone", "bone", "boneless", "bone", "boneless"]
+    ["bone", "bone", "boneless", "boneless", "boneless"]
   );
 
-  // 5) 멱등성: 이미 v3 저장 후 kr9-4 취소해도 재조회 시 부활하지 않음
+  // 5) v3(GmI_salgu22) → v4(GmI_salgu2 + altIgns) 비파괴 업그레이드 시 기존 선택 보존 검증
+  const v3Campaign = {
+    id: "2026-12-20",
+    seedApplied: "2026-12-20-confirmed-16-v3",
+    slots: [
+      ...v2Slots,
+      { slotId: "kr9-1", category: "killrace9_rank1", slotOrder: 1, ign: "GmI_Hyun", choice: null, status: "active" },
+      { slotId: "kr9-2", category: "killrace9_rank1", slotOrder: 2, ign: "GmI_Lara", choice: null, status: "active" },
+      { slotId: "kr9-3", category: "killrace9_rank1", slotOrder: 3, ign: "GmI_salgu22", choice: "bone", choiceAt: "2026-12-21T15:05:00.000Z", status: "active" },
+      { slotId: "kr9-4", category: "killrace9_rank1", slotOrder: 4, ign: "GmI_MINE", choice: null, status: "active" },
+    ],
+  };
+  const v4Merged = G.mergeSeedSlots(v3Campaign, G.GCUP_CONFIRMED_SEEDS["2026-12-20"]);
+  assert.equal(v4Merged.added, 0);
+  assert.equal(v4Merged.campaign.slots.length, 16);
+  const kr93Up = v4Merged.campaign.slots.find((s) => s.slotId === "kr9-3");
+  assert.equal(kr93Up.ign, "GmI_salgu2");
+  assert.deepEqual(kr93Up.altIgns, ["GmI_salgu22"]);
+  assert.equal(kr93Up.choice, "bone");
+  assert.equal(kr93Up.choiceAt, "2026-12-21T15:05:00.000Z");
+
+  // 6) 멱등성: 이미 v4 저장 후 kr9-4 취소해도 재조회 시 부활하지 않음
   curOwner = true;
   assert.equal((await call("POST /api/killrace/gifts/admin/gcup", { action: "cancel_slot", slotId: "kr9-4", reason: "멱등 검증" })).code, 200);
   const adminAfter = await call("GET /api/killrace/gifts/admin/gcup");
