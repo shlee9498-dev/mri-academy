@@ -25,15 +25,17 @@ const GCUP_CATEGORIES = Object.freeze({
   rank4: Object.freeze({ key: "rank4", prefix: "r4", label: "4등 (팀원 1번)", maxSlots: 1, defaultFunding: "clan", sponsor: null, recipientType: "clan" }),
   solo_rank1: Object.freeze({ key: "solo_rank1", prefix: "s1", label: "솔로전 1등 (태이고 35명)", maxSlots: 1, defaultFunding: "clan", sponsor: null, recipientType: "clan" }),
   solo_kill1: Object.freeze({ key: "solo_kill1", prefix: "sk", label: "솔로전 킬 1등", maxSlots: 1, defaultFunding: "clan", sponsor: null, recipientType: "clan" }),
+  killrace9_rank1: Object.freeze({ key: "killrace9_rank1", prefix: "kr9", label: "12/10 9회 킬내기 1등 (현성팀)", maxSlots: 4, defaultFunding: "clan", sponsor: null, recipientType: "clan" }),
   sponsor_team: Object.freeze({ key: "sponsor_team", prefix: "sp", label: "isshoman(진환) 응원팀 찬조", maxSlots: 4, defaultFunding: "sponsor", sponsor: "isshoman", recipientType: "clan" }),
   viewer: Object.freeze({ key: "viewer", prefix: "vw", label: "isshoman(진환) 시청자 추첨", maxSlots: 1, defaultFunding: "sponsor", sponsor: "isshoman", recipientType: "viewer" }),
 });
 const GCUP_CATEGORY_KEYS = Object.freeze(Object.keys(GCUP_CATEGORIES));
-// 12/20 G드컵 최종 확정 당첨자 12명 정본 시드(0-DDL · 3R 1~4등 10 + 솔로전 1등 테리 + 솔로전 킬 1등 윤표 · 진환/레드 찬조 상금 풀 통합 · 개인 디스코드 ID/실명/연락처 0)
-const GCUP_2026_12_20_SEED_VERSION = "2026-12-20-confirmed-12-v2";
+// 12/20 G드컵 최종 확정 12명 + 12/10 9회 킬내기(event_id=10) 1등 현성팀 4명 = 총 16마리 정본 시드(0-DDL · 개인 디스코드 ID/실명/연락처 0)
+const GCUP_2026_12_20_SEED_VERSION = "2026-12-20-confirmed-16-v3";
 const GCUP_2026_12_20_PREV_TITLES = Object.freeze([
   "12/20 G드컵 BBQ 황금올리브 지급 (15마리)",
   "12/20 G드컵 BBQ 황금올리브 지급 (확정 11명 + 추가 예정)",
+  "12/20 G드컵 BBQ 황금올리브 지급 (최종 확정 12명)",
 ]);
 const GCUP_2026_12_20_CONFIRMED_12 = Object.freeze([
   Object.freeze({ slotId: "r1-1", category: "rank1", slotOrder: 1, ign: "Xerath07", reason: "3R 1등 (2팀 민준07팀 1번)", note: "민준07" }),
@@ -49,11 +51,21 @@ const GCUP_2026_12_20_CONFIRMED_12 = Object.freeze([
   Object.freeze({ slotId: "s1-1", category: "solo_rank1", slotOrder: 1, ign: "TERY_-", reason: "솔로전 1등 (태이고 35명)", note: "테리" }),
   Object.freeze({ slotId: "sk-1", category: "solo_kill1", slotOrder: 1, ign: "GmI_yoonpyo", reason: "솔로전 킬 1등 (클랜장 최종 확정)", note: "윤표" }),
 ]);
+const KILLRACE_9TH_2026_12_10_WINNERS_4 = Object.freeze([
+  Object.freeze({ slotId: "kr9-1", category: "killrace9_rank1", slotOrder: 1, platform: "steam", eventId: 10, ign: "GmI_Hyun", reason: "12/10 9회 킬내기 1등 (현성팀 1번)", note: "현성" }),
+  Object.freeze({ slotId: "kr9-2", category: "killrace9_rank1", slotOrder: 2, platform: "steam", eventId: 10, ign: "GmI_Lara", reason: "12/10 9회 킬내기 1등 (현성팀 2번)", note: "라라" }),
+  Object.freeze({ slotId: "kr9-3", category: "killrace9_rank1", slotOrder: 3, platform: "steam", eventId: 10, ign: "GmI_salgu22", reason: "12/10 9회 킬내기 1등 (현성팀 3번)", note: "살구" }),
+  Object.freeze({ slotId: "kr9-4", category: "killrace9_rank1", slotOrder: 4, platform: "steam", eventId: 10, ign: "GmI_MINE", reason: "12/10 9회 킬내기 1등 (현성팀 4번)", note: "민이" }),
+]);
+const GCUP_2026_12_20_CONFIRMED_16 = Object.freeze([
+  ...GCUP_2026_12_20_CONFIRMED_12,
+  ...KILLRACE_9TH_2026_12_10_WINNERS_4,
+]);
 const GCUP_CONFIRMED_SEEDS = Object.freeze({
   [GCUP_DEFAULT_CAMPAIGN]: Object.freeze({
     version: GCUP_2026_12_20_SEED_VERSION,
-    title: "12/20 G드컵 BBQ 황금올리브 지급 (최종 확정 12명)",
-    slots: GCUP_2026_12_20_CONFIRMED_12,
+    title: "12/20 G드컵(12명) + 12/10 9회 킬내기(4명) BBQ 황금올리브 지급 (총 16마리)",
+    slots: GCUP_2026_12_20_CONFIRMED_16,
   }),
 });
 const SIGN_SECONDS = 60;
@@ -142,7 +154,7 @@ function normalizeChoice(raw) {
 function defaultCampaign(campaignId) {
   return {
     id: campaignId,
-    title: campaignId === GCUP_DEFAULT_CAMPAIGN ? "12/20 G드컵 BBQ 황금올리브 지급 (최종 확정 12명)" : `G드컵 BBQ 황금올리브 지급 (${campaignId})`,
+    title: campaignId === GCUP_DEFAULT_CAMPAIGN ? "12/20 G드컵(12명) + 12/10 9회 킬내기(4명) BBQ 황금올리브 지급 (총 16마리)" : `G드컵 BBQ 황금올리브 지급 (${campaignId})`,
     eventId: null,
     slots: [],
     createdAt: null,
@@ -153,6 +165,7 @@ function defaultCampaign(campaignId) {
 function materializeSeedSlots(seedList, nowIso = "2026-12-20T15:04:00.000Z") {
   return (seedList || []).map((entry) => {
     const cat = GCUP_CATEGORIES[entry.category] || GCUP_CATEGORIES.rank1;
+    const eventId = entry.eventId != null && Number.isInteger(Number(entry.eventId)) && Number(entry.eventId) > 0 ? Number(entry.eventId) : null;
     return {
       slotId: entry.slotId,
       category: cat.key,
@@ -162,7 +175,7 @@ function materializeSeedSlots(seedList, nowIso = "2026-12-20T15:04:00.000Z") {
       funding: cat.defaultFunding,
       sponsor: cat.sponsor,
       recipientType: cat.recipientType === "viewer" ? "viewer" : "clan",
-      platform: cat.recipientType === "viewer" ? null : "steam",
+      platform: cat.recipientType === "viewer" ? null : (entry.platform === "kakao" ? "kakao" : "steam"),
       accountId: null,
       accountResolved: false,
       resolveHint: null,
@@ -171,7 +184,7 @@ function materializeSeedSlots(seedList, nowIso = "2026-12-20T15:04:00.000Z") {
       isGuest: !!entry.isGuest,
       viewerName: entry.viewerName || null,
       note: entry.note || null,
-      eventId: null,
+      eventId,
       choice: null,
       choiceAt: null,
       choiceBy: null,
@@ -1278,7 +1291,7 @@ module.exports = {
   createGift, giftInput, giftView, purgeDue, notifyTargets, accrueText, arrivedText,
   NOTIFIED_KEY, PENDING_KEY, BUCKET, SIGN_SECONDS,
   GCUP_KEY_PREFIX, GCUP_DEFAULT_CAMPAIGN, GCUP_CHOICES, GCUP_CHOICE_LIST, GCUP_CATEGORIES, GCUP_CATEGORY_KEYS,
-  GCUP_2026_12_20_SEED_VERSION, GCUP_2026_12_20_CONFIRMED_12, GCUP_CONFIRMED_SEEDS, materializeSeedSlots, shouldApplySeedMerge, mergeSeedSlots,
+  GCUP_2026_12_20_SEED_VERSION, GCUP_2026_12_20_CONFIRMED_12, KILLRACE_9TH_2026_12_10_WINNERS_4, GCUP_2026_12_20_CONFIRMED_16, GCUP_CONFIRMED_SEEDS, materializeSeedSlots, shouldApplySeedMerge, mergeSeedSlots,
   normCampaignId, gcupOpsKey, normalizeChoice, buildGcupPresetSlots, buildSingleGcupSlot,
   isSlotLocked, slotState, slotMatchKind, slotBelongsToPerson, gcupSlotView, tallyGcupSlots,
 };
