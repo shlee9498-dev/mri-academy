@@ -237,49 +237,132 @@ module.exports = function mountTrainerPortal(app, deps) {
     }
   }
 
-  // ── 범위: 담당(students.trainer_id) ∪ 최근 90일 내 내가 진행한 수강생 ──
+  // ── 유료 활성 등록(active enrollment) 잔여 회차 가드(Item #680) ──
+  // students.status 가 'done' · 'prospect' 인 채로 새 active lesson_enrollments 가 들어온 경우(또는 다른 트레이너
+  // 담당 수강생이 새 active 등록을 받은 경우) 앱 명부에서 누락되지 않도록, 실제 잔여 회차(> 0) 또는 예정 예약이 있는
+  // 후보만 선별한다. 잔여 ≤ 0 인 구 done 행은 절대 끌어오지 않는다.
+  async function filterActiveEnrollCandidates(candidates, { staffId = null } = {}) {
+    if (!candidates.length) return [];
+    const cIds = candidates.map((s) => s.id).join(",");
+    const nowIso = new Date().toISOString();
+    const [enrolls, sessions, held] = await Promise.all([
+      selectAll(sbSelect, "lesson_enrollments",
+        `select=id,student_id,games_total,trainer_id&student_id=in.(${cIds})&status=in.(${ENROLL_STATUSES.join(",")})`).catch(() => []),
+      selectAll(sbSelect, "lesson_sessions",
+        `select=id,student_id,games,trainer_id&student_id=in.(${cIds})`).catch(() => []),
+      bookingReady
+        ? selectAll(sbSelect, "slot_bookings",
+            `select=id,student_id,games_held,status,span_head_id,trainer_slots!inner(trainer_id,slot_start)`
+            + `&student_id=in.(${cIds})&status=in.(${HELD_STATUSES.join(",")})`).catch(() => [])
+        : Promise.resolve([]),
+    ]);
+    const stats = new Map();
+    const S = (sid) => {
+      if (!stats.has(sid)) stats.set(sid, { reg: 0, used: 0, held: 0, up: false, byT: new Map() });
+      return stats.get(sid);
+    };
+    const BT = (st, tid) => {
+      if (!st.byT.has(tid)) st.byT.set(tid, { reg: 0, used: 0, held: 0, up: false });
+      return st.byT.get(tid);
+    };
+    for (const e of enrolls) {
+      const st = S(e.student_id); const g = Number(e.games_total || 0);
+      st.reg += g;
+      if (e.trainer_id != null) BT(st, Number(e.trainer_id)).reg += g;
+    }
+    for (const r of sessions) {
+      const st = S(r.student_id); const g = Number(r.games || 0);
+      st.used += g;
+      if (r.trainer_id != null) BT(st, Number(r.trainer_id)).used += g;
+    }
+    for (const h of held) {
+      const st = S(h.student_id); const g = Number(h.games_held || 0);
+      const tid = h.trainer_slots?.trainer_id;
+      const isUp = h.status === "booked" && h.span_head_id == null && h.trainer_slots?.slot_start && h.trainer_slots.slot_start >= nowIso;
+      st.held += g;
+      if (isUp) st.up = true;
+      if (tid != null) {
+        const bt = BT(st, Number(tid));
+        bt.held += g;
+        if (isUp) bt.up = true;
+      }
+    }
+    return candidates.filter((s) => {
+      const st = stats.get(s.id);
+      if (!st) return false;
+      if (staffId != null) {
+        const bt = st.byT.get(Number(staffId));
+        if (!bt) return false;
+        return (bt.reg - bt.used - bt.held) > 0 || bt.up;
+      }
+      const totalLeft = Number(s.carry_games || 0) + st.reg - st.used - st.held;
+      if (totalLeft > 0 || st.up) return true;
+      for (const bt of st.byT.values()) {
+        if ((bt.reg - bt.used - bt.held) > 0 || bt.up) return true;
+      }
+      return false;
+    });
+  }
+
+  // ── 범위: 담당(students.trainer_id) ∪ 최근 90일 내 내가 진행한 수강생 ∪ 잔여가 남은 active 등록 수강생 ──
   // 담당은 active·paused 만(종료 수강생은 목록에서 뺀다). 90일 진행분은 상태 무관 — 병행수강·담당 정정
   // 이력이 있어 담당 단일값으로 막으면 실제 운영을 못 담는다(booking-api isMyTrainer 와 같은 판단).
+  // active 등록(games_left > 0) 수강생은 명부 상태가 done·prospect 여도 누락되지 않도록 포함한다(Item #680).
   // 반환: Map<studentId, {id, name, status, carry_games, pubg_name, isPrimary}>
   //   pubg_name = 배그 닉네임(오너 요청 2026-09-25 · 명부 표시 「이름(pubg_name)」). 비어 있으면 null 로 내려간다.
   //   합친 명부(§38 merged_into)는 뺀다 — 이 범위가 수업 기록하기 · 수강생 넣기 · 판수 조정 · 목록의 대상이라,
   //   합친 옛 번호가 남으면 거기에 판수가 쌓인다(2026-10-01 어플 · §38 이름 조회 12경로에서 빠져 있던 자리).
   async function scopedStudents(staffId) {
     const since = kstDate(Date.now() - SCOPE_WINDOW_DAYS * 86400_000);
-    const [own, recent] = await Promise.all([
+    const [own, recent, activeEnrolls] = await Promise.all([
       sbSelect("students",
         `select=id,name,status,carry_games,pubg_name&trainer_id=eq.${staffId}&status=in.(active,paused)&merged_into=is.null&order=name.asc`),
       sbSelect("lesson_sessions",
         `select=student_id&trainer_id=eq.${staffId}&played_at=gte.${since}`),
+      selectAll(sbSelect, "lesson_enrollments",
+        `select=id,student_id&trainer_id=eq.${staffId}&status=eq.active`).catch(() => []),
     ]);
     const map = new Map();
     for (const s of own) map.set(s.id, { ...s, isPrimary: true });
-    const extra = [...new Set(recent.map((r) => r.student_id))].filter((id) => id && !map.has(id));
-    if (extra.length) {
-      const rows = await sbSelect("students", `select=id,name,status,carry_games,pubg_name&id=in.(${extra.join(",")})&merged_into=is.null`);
+    const extraRecent = [...new Set(recent.map((r) => r.student_id))].filter((id) => id && !map.has(id));
+    if (extraRecent.length) {
+      const rows = await sbSelect("students", `select=id,name,status,carry_games,pubg_name&id=in.(${extraRecent.join(",")})&merged_into=is.null`);
       for (const s of rows) map.set(s.id, { ...s, isPrimary: false });
+    }
+    const extraEnroll = [...new Set(activeEnrolls.map((r) => r.student_id))].filter((id) => id && !map.has(id));
+    if (extraEnroll.length) {
+      const rows = await sbSelect("students", `select=id,name,status,carry_games,pubg_name&id=in.(${extraEnroll.join(",")})&merged_into=is.null`);
+      const kept = await filterActiveEnrollCandidates(rows, { staffId });
+      for (const s of kept) map.set(s.id, { ...s, isPrimary: false });
     }
     return map;
   }
   const idList = (map) => [...map.keys()].join(",");
 
-  // ── 오너 범위(계약 §9.12): active · paused 전원(합친 행 · prospect 제외) ∪ 최근 90일 수업 ∪ 진행 중 강의 ──
-  // **목록(GET /students)에만** 쓴다. 일기 · 예약 · 기록 · 복기의 범위는 그대로 scopedStudents(담당 ∪ 90일)다 —
+  // ── 오너 범위(계약 §9.12): active · paused 전원(합친 행 · prospect 제외) ∪ 최근 90일 수업 ∪ 진행 중 강의 ∪ 잔여가 남은 active 등록(Item #680) ──
+  // **목록(GET /students)에만** 쓴다. 일기 · 예약 · 기록 · 복기의 범위는 그대로 scopedStudents(담당 ∪ 90일 ∪ 잔여 active 등록)다 —
   // 남의 수강생을 보는 것과 그 수강생 수업을 대신 기록하는 것은 다른 권한이라, 행마다 inMyScope 로 앱에 알린다.
   // 반환: scopedStudents 와 같은 모양 + trainer_id · discord_id(appLinked 판정용 · 값은 응답에 싣지 않는다) · inMyScope
   async function ownerScope(staffId) {
     const since = kstDate(Date.now() - SCOPE_WINDOW_DAYS * 86400_000);
     const cols = "select=id,name,status,carry_games,pubg_name,trainer_id,discord_id";
-    const [mine, base, recent, courses] = await Promise.all([
+    const [mine, base, recent, courses, activeEnrolls] = await Promise.all([
       scopedStudents(staffId),
       sbSelect("students", `${cols}&status=in.(active,paused)&merged_into=is.null`),
       selectAll(sbSelect, "lesson_sessions", `select=student_id&played_at=gte.${since}`),
       sbSelect("courses", "select=student_id&status=in.(active,paused)"),
+      selectAll(sbSelect, "lesson_enrollments", "select=id,student_id&status=eq.active").catch(() => []),
     ]);
     const map = new Map(base.map((s) => [s.id, s]));
     const extra = [...new Set([...recent, ...courses].map((r) => r.student_id))].filter((id) => id && !map.has(id));
     if (extra.length) {
       for (const s of await sbSelect("students", `${cols}&id=in.(${extra.join(",")})&merged_into=is.null`)) map.set(s.id, s);
+    }
+    const extraEnroll = [...new Set(activeEnrolls.map((r) => r.student_id))].filter((id) => id && !map.has(id));
+    if (extraEnroll.length) {
+      const rows = await sbSelect("students", `${cols}&id=in.(${extraEnroll.join(",")})&merged_into=is.null`);
+      const kept = await filterActiveEnrollCandidates(rows, { staffId: null });
+      for (const s of kept) map.set(s.id, s);
     }
     for (const s of map.values()) {
       s.isPrimary = mine.get(s.id)?.isPrimary === true;     // 담당 = 오너 본인 담당(active · paused) — 트레이너와 같은 뜻

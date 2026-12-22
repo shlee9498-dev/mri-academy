@@ -102,6 +102,8 @@ const linkRules = require("./link-approve.cjs");
 // 통장 입출금 알림 받기(§88 · docs/bank-alerts.md · 지휘 10/7 · 10/28) — 오너 폰 알림 전달 앱이 보낸 은행 알림을 받아 쌓는다(참고 장부) · toss 입금은 짝 후보 + 오너 DM(§9.45).
 //   돈 · 판수 · 신청 상태를 바꾸지 않고 payments · 정산과 잇지 않는다. 시험 scripts/bank-alerts.test.cjs
 const bankAlerts = require("./bank-alerts.cjs");
+// 유료 결제·수강등록 시 done/paused/prospect 수강생 자동 활성 전환 가드(Item #680)
+const { ensureStudentActiveOnPayment, isEligibleKind } = require("./student-reactivate.cjs");
 
 const app = express();
 app.use("/api/killrace/gifts/admin", express.json({ limit: "5mb" })); // 기프티콘 이미지(최대 3MB → base64 ~4MB) 오너 업로드 전용
@@ -3110,9 +3112,12 @@ if (process.env.DISCORD_TOKEN) {
       // 「입금 받음」(계약 §9.40 · 오너 10/19) — 트레이너가 통장 입금을 대신 올린 신청. 버튼 · 승인 뒤 길은 앱 신청과 같다.
       //   머리만 다르다: 누가 올렸는지(트레이너) · 수강생 디코 닉. 레벨 테스트는 kind 「상담」이라 상품 이름을 바꿔 보인다.
       const fromTrainer = opts.from === "trainer" || String(req.requested_by || "").startsWith("trainer:");
+      const fromGroble = opts.from === "groble" || String(req.requested_by || "").startsWith("groble:");
       const head = fromTrainer
         ? `**입금 받음 #${req.id}** (트레이너 ${opts.requesterName || req.trainer_name || "-"}${opts.note ? ` · ${opts.note}` : ""})`
-        : `**${card ? "카드 결제 신청" : "입금 신청"} #${req.id}** (앱${opts.note ? ` · ${opts.note}` : ""})`;
+        : fromGroble
+          ? `**그로블 결제 승인 요청 #${req.id}** (웹훅${opts.note ? ` · ${opts.note}` : ""})`
+          : `**${card ? "카드 결제 신청" : "입금 신청"} #${req.id}** (앱${opts.note ? ` · ${opts.note}` : ""})`;
       const what = req.kind === "상담" ? "레벨 테스트" : payreqIntake.productText(req, units);
       await owner.send({
         // 돈 문구라 이모지를 뺀다(ui-copy §2 — 💰 는 돈을 가볍게 만든다). /결제신청 카드의 💰 는
@@ -3859,9 +3864,13 @@ if (process.env.DISCORD_TOKEN) {
     }
 
     // 「입금 받음」(§9.40)은 트레이너가 명부에서 고른 행이 신청에 실려 있다 — 이름 후보 대신 그 행을 먼저 보인다(대상 변경은 그대로 된다).
-    if (action === "ok" && /^(trainer|go):/.test(String(q.requested_by || "")) && q.student_id) {
+    if (action === "ok" && /^(trainer|go|groble):/.test(String(q.requested_by || "")) && q.student_id) {
       const s = await payreqStudentById(Number(q.student_id));
-      const why = String(q.requested_by).startsWith("go:") ? "/go 레벨 테스트 신청이 만든 예비 명부야(§9.49)." : "트레이너가 명부에서 고른 수강생이야.";
+      const why = String(q.requested_by).startsWith("go:")
+        ? "/go 레벨 테스트 신청이 만든 예비 명부야(§9.49)."
+        : String(q.requested_by).startsWith("groble:")
+          ? "그로블 웹훅이 이름으로 매칭한 기존 수강생이야."
+          : "트레이너가 명부에서 고른 수강생이야.";
       return payreqShowTargets(itx, reqId, q, s ? [s] : await payreqCandidates(q.student_name), s ? why : null);
     }
     if (action === "ok") return payreqShowTargets(itx, reqId, q, await payreqCandidates(q.student_name), null);   // ✅ = 확인 단계(승인 아님)
@@ -3899,8 +3908,20 @@ if (process.env.DISCORD_TOKEN) {
     }
     if (approve) {
       console.log(`[payreq] approve #${reqId} → students.id=${target.id} (승인자 확정)`);
-      // 「입금 받음」으로 같이 등록한 예비 수강생(§9.41.4) — 원장 승인 = 정식 전환(담당 없으면 올린 트레이너). 반려면 예비 그대로.
-      if (String(q.requested_by || "").startsWith("trainer:") && target.status === "prospect") {
+      // 유료 레슨·세트 승인 시 done/paused/prospect 자동 active 전환 + trainer_id 빈칸 채움(Item #680)
+      if (isEligibleKind(q.kind)) {
+        await ensureStudentActiveOnPayment(
+          { sbSelect, sbPatch },
+          {
+            studentId: target.id,
+            kind: q.kind,
+            trainerId: q.trainer_id || null,
+            currentStatus: target.status,
+            currentTrainerId: target.trainer_id ?? null,
+          },
+        );
+      } else if (String(q.requested_by || "").startsWith("trainer:") && target.status === "prospect") {
+        // 「입금 받음」으로 같이 등록한 예비 수강생(§9.41.4) — 상담 승인도 정식 전환(담당 없으면 올린 트레이너). 반려면 예비 그대로.
         try {
           await sbPatch("students", `id=eq.${target.id}&status=eq.prospect`,
             { status: "active", ...(target.trainer_id ? {} : { trainer_id: q.trainer_id }) });
@@ -4010,6 +4031,8 @@ if (process.env.DISCORD_TOKEN) {
       } catch (e) { console.error("payreq_notify_trainer", e?.message); }
       return;
     }
+    // 그로블 웹훅 자동 생성 신청(Item #680) — 디코 유저 ID 가 아니므로 아래 users.fetch 생략
+    if (String(q.requested_by || "").startsWith("groble:")) return;
     // 신청 트레이너에게 결과 통보(best-effort — 실패해도 처리 자체는 완료)
     try {
       const requester = await client.users.fetch(q.requested_by);
@@ -9172,15 +9195,21 @@ if (googleCalendar && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_R
   console.log("[calendar-course-sync] 10분 자동 동기화 활성");
 }
 
-// ── 그로블(Groble) 실시간 결제 웹훅 수신(groble-webhook.cjs · Item #144) ──
+// 그로블 웹훅 전용 pending payment_requests 생성기(Item #680) — payment_requests 단일 테이블만 쓰며
+// payments / students / lesson_enrollments / courses 쓰기는 구조적으로 차단(무사고 원칙 유지).
+const insertGroblePayreq = (row) => sbInsert("payment_requests", row);
+
+// ── 그로블(Groble) 실시간 결제 웹훅 수신(groble-webhook.cjs · Item #144 · #680) ──
 //   POST /api/webhooks/groble (선택 토큰 GROBLE_WEBHOOK_TOKEN · 미설정 시 경고 로그 후 수신 허용)
 //   GET  /api/webhooks/groble/recent (최근 20건 메모리 링버퍼 · 오너 JWT 또는 x-admin-key=OWNER_API_KEY)
-//   무사고 원칙: students 매칭 여부만 읽기전용 조회(sbSelect) · payments/students 자동 쓰기 절대 금지 · 연락처 마스킹.
+//   무사고 원칙: students/payment_requests 읽기전용 조회 + pending payment_requests 1건 생성(오너 승인 카드)만 허용 · payments/students/lesson_enrollments/courses 쓰기 절대 금지 · 연락처 마스킹.
 require("./groble-webhook.cjs").mountGrobleWebhook(app, {
   sbSelect,
   isDbReady: () => !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY),
   stateGet: (k) => opsStateGet(k),
   stateSet: (k, v) => opsStateSet(k, v),
+  createPayreq: insertGroblePayreq,
+  payreqCard: (r, o) => (payreqPortalCard ? payreqPortalCard(r, o) : Promise.resolve(false)),
   fetch: (...a) => fetch(...a),
   limit,
   getUser,
@@ -10540,9 +10569,33 @@ async function cronTick() {
   if (botClient) await consultBoard.remindThinking().catch((e) => console.error("consult_thinking", e?.status || "", e?.message));
   // 오너 승인 카드 다시 띄우기(ops_state 'payreq:resend') — 매 틱. 목록이 비어 있으면 읽기 한 번으로 끝난다.
   await runPayreqResend().catch((e) => console.error("payreq_resend", e?.message));
+  // 통장 입금알림(bank_alerts) 24시간 무수신 Dead-Man's Switch(Item #680) — 매 틱. 24h 쿨다운으로 도배 방지.
+  await runBankAlertSilence().catch((e) => console.error("bank_alert_silence", e?.message));
   // 주간 보류 DM(계약 §9.17 · 오너 확정 9/30) — 월요일 10:00 KST 에 한 번. 날짜 키라 월요일마다 새로 돈다.
   if (new Date(Date.now() + 9 * 3600 * 1000).getUTCDay() === 1)
     await maybeRunDaily("holdDigest", "10:00", runHoldDigest, "주간 보류 DM");
+}
+
+// ── 통장 입금알림 24시간 무수신 감시(bank-alerts.cjs · Item #680) — 비-PII 경고 · 24h 쿨다운 ──
+async function runBankAlertSilence() {
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return;
+  await bankAlerts.checkBankAlertSilence({
+    sbSelect,
+    opsGet: opsStateGet,
+    opsSet: opsStateSet,
+    env: () => process.env,
+    isConfigured: () => String(process.env.BANK_ALERT_SECRET || "").length >= bankAlerts.MIN_SECRET,
+    notify: async (msg) => {
+      let delivered = false;
+      if (botClient && process.env.MRI_OWNER_ID) {
+        delivered = (await discordDM(process.env.MRI_OWNER_ID, msg)) || delivered;
+      }
+      if (bankChannel && typeof bankChannel.post === "function") {
+        delivered = (await bankChannel.post(msg).catch(() => false)) || delivered;
+      }
+      return delivered;
+    },
+  });
 }
 
 // ── 유입 리포트(계약 §9.89) — 숫자만 · 사람 정보 없음. 실패는 throw → maybeRunDaily 가 한 번 더 · 두 번째면 오너 DM

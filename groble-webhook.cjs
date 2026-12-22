@@ -26,6 +26,7 @@ const MAX_SEEN_MEMORY = 5000;
 const MAX_SEEN_DB = 500;
 const MAX_AMOUNT = 1_000_000_000;
 const NOTIFY_TIMEOUT_MS = 5000;
+const PAYREQ_ELIGIBLE_EVENTS = Object.freeze(["payment_completed", "subscription_paid"]);
 
 const EVENT_LABELS = Object.freeze({
   test: "🧪 **[테스트] 그로블 웹훅 수신 확인**",
@@ -298,6 +299,68 @@ function formatWon(amount) {
   return amount == null ? "-" : `${Number(amount).toLocaleString("ko-KR")}원`;
 }
 
+function depositRefOf(orderId, dedupeKey) {
+  if (orderId) return `groble:${orderId}`;
+  if (dedupeKey) return `groble:${dedupeKey}`;
+  return null;
+}
+
+function kstDateOf(iso, fallbackMs = Date.now()) {
+  const ms = Date.parse(str(iso));
+  const at = Number.isFinite(ms) ? ms : fallbackMs;
+  return new Date(at + 9 * 3600_000).toISOString().slice(0, 10);
+}
+
+// 그로블 상품명·옵션명 → payment_requests.kind · games 추론 (미확정 상품은 '기타' 안전 폴백)
+function inferPayreqProduct(productName, optionName) {
+  const text = `${str(productName)} ${str(optionName)}`.trim();
+  if (!text) return { kind: "기타", games: null };
+  if (/(?:레벨\s*테스트|상담)/.test(text) && !/레슨/.test(text)) {
+    return { kind: "상담", games: null };
+  }
+  if (/(?:세트|통합반)/.test(text)) {
+    return { kind: "세트", games: null };
+  }
+  if (/(?:직강|주말|강의)/.test(text)) {
+    return { kind: "강의", games: null };
+  }
+  const m = /(\d{1,3})\s*(?:P|p|판|회)(?![가-힣A-Za-z0-9])/.exec(text);
+  if (m) {
+    const games = Number(m[1]);
+    if (Number.isInteger(games) && games > 0 && games <= 500) {
+      return { kind: "판수", games };
+    }
+  }
+  return { kind: "기타", games: null };
+}
+
+// pending payment_requests INSERT 페이로드 구성 (전화번호·이메일·계좌 원문 절대 미포함)
+function buildPayreqRow(record, { depositRef, trainerId = null, trainerName = "미지정", nowMs = Date.now() } = {}) {
+  const sm = record.studentMatch || {};
+  const unique = sm.checked && sm.matched && sm.count === 1 && !sm.ambiguous && Array.isArray(sm.candidates) && sm.candidates[0]
+    ? sm.candidates[0]
+    : null;
+  const { kind, games } = inferPayreqProduct(record.productName, record.optionName);
+  const studentName = cleanText(lookupNameOf(record.buyerName) || record.buyerName, 80) || "그로블 구매자";
+  const memoParts = [depositRef, record.productName, record.optionName].filter(Boolean);
+  return {
+    status: "pending",
+    pay_channel: "groble",
+    student_id: unique && Number(unique.id) > 0 ? Number(unique.id) : null,
+    student_name: studentName,
+    trainer_id: Number.isInteger(Number(trainerId)) && Number(trainerId) > 0 ? Number(trainerId) : null,
+    trainer_name: cleanText(trainerName, 40) || "미지정",
+    kind,
+    amount: Number(record.amount),
+    games: kind === "판수" && Number(games) > 0 ? Number(games) : null,
+    quantity: 1,
+    paid_on: kstDateOf(record.paidAt || record.receivedAt, nowMs),
+    deposit_ref: depositRef,
+    memo: cleanText(memoParts.join(" · "), 200),
+    requested_by: "groble:webhook",
+  };
+}
+
 function studentMatchSummary(match) {
   if (!match || !match.checked) {
     const reason = match && match.reason ? match.reason : "skipped";
@@ -389,6 +452,9 @@ function createGrobleWebhook(deps = {}) {
     : () => !!sbSelect;
   const stateGet = typeof deps.stateGet === "function" ? deps.stateGet : null;
   const stateSet = typeof deps.stateSet === "function" ? deps.stateSet : null;
+  // pending payment_requests 단일 테이블 전용 생성기 (payments/students/lesson_enrollments/courses 쓰기 절대 금지)
+  const createPayreq = typeof deps.createPayreq === "function" ? deps.createPayreq : null;
+  const payreqCard = typeof deps.payreqCard === "function" ? deps.payreqCard : null;
   const getUser = typeof deps.getUser === "function" ? deps.getUser : null;
   const reqOwner = typeof deps.reqOwner === "function" ? deps.reqOwner : null;
   const ownerKeyOf = typeof deps.ownerKey === "function"
@@ -484,6 +550,87 @@ function createGrobleWebhook(deps = {}) {
     } catch (e) {
       log.warn?.("[groble-webhook] student_lookup_failed", e?.status || e?.message || "error");
       return { checked: false, matched: false, count: 0, ambiguous: false, candidates: [], reason: "lookup_error" };
+    }
+  }
+
+  // 비-테스트 결제 완료(payment_completed / subscription_paid) 시 pending payment_requests 1건 생성 + 오너 승인 카드 발송.
+  // 절대 payments / students / lesson_enrollments / courses 를 쓰지 않으며, 실패해도 웹훅 HTTP 200 을 깨지 않는다.
+  async function maybeCreatePayreq(record, dedupeKey, nowMs) {
+    const empty = { created: false, id: null, cardSent: false, duplicate: false };
+    if (!createPayreq || !isDbReady()) return empty;
+    if (record.isTest || !PAYREQ_ELIGIBLE_EVENTS.includes(record.event)) return empty;
+    if (!(Number(record.amount) > 0)) return empty;
+    const depositRef = depositRefOf(record.orderId, dedupeKey);
+    if (!depositRef) return empty;
+
+    try {
+      // 1) DB 멱등성 검사 — 같은 그로블 주문번호(접두어 유무 모두)가 pending/approved 상태면 중복 생성 금지
+      if (sbSelect) {
+        const refFilter = record.orderId
+          ? `deposit_ref=in.(${encodeURIComponent(depositRef)},${encodeURIComponent(record.orderId)})`
+          : `deposit_ref=eq.${encodeURIComponent(depositRef)}`;
+        const existing = await sbSelect(
+          "payment_requests",
+          `select=id,status,deposit_ref&pay_channel=eq.groble&status=in.(pending,approved)&${refFilter}&limit=1`,
+        ).catch(() => []);
+        if (Array.isArray(existing) && existing.length > 0) {
+          log.log?.(`[groble-webhook] payreq_exists id=${existing[0].id} order=${record.orderId || "-"}`);
+          return { created: false, id: existing[0].id ?? null, cardSent: false, duplicate: true };
+        }
+      }
+
+      // 2) 유일 수강생 매칭 시 담당 트레이너 조회(읽기전용 · 실패 시 "미지정" 안전 폴백)
+      let trainerId = null;
+      let trainerName = "미지정";
+      const sm = record.studentMatch || {};
+      const uniqueId = sm.checked && sm.matched && sm.count === 1 && !sm.ambiguous && sm.candidates?.[0]?.id
+        ? Number(sm.candidates[0].id)
+        : null;
+      if (uniqueId && sbSelect) {
+        try {
+          const stuRows = await sbSelect("students", `select=id,trainer_id&id=eq.${uniqueId}&limit=1`);
+          const tid = stuRows && stuRows[0] ? Number(stuRows[0].trainer_id) : 0;
+          if (Number.isInteger(tid) && tid > 0) {
+            const stRows = await sbSelect("staff", `select=id,name,active&id=eq.${tid}&limit=1`);
+            if (stRows && stRows[0] && stRows[0].active !== false) {
+              trainerId = tid;
+              trainerName = cleanText(stRows[0].name, 40) || "미지정";
+            }
+          }
+        } catch (_) { /* best-effort */ }
+      }
+
+      // 3) pending payment_requests 1행 INSERT (유니크 인덱스 충돌 409/23505 는 중복으로 안전 처리)
+      const payload = buildPayreqRow(record, { depositRef, trainerId, trainerName, nowMs });
+      let inserted;
+      try {
+        inserted = await createPayreq(payload);
+      } catch (e) {
+        if (e && (e.status === 409 || /23505/.test(str(e.body || e.message)))) {
+          log.log?.(`[groble-webhook] payreq_dup_conflict order=${record.orderId || "-"}`);
+          return { created: false, id: null, cardSent: false, duplicate: true };
+        }
+        throw e;
+      }
+      const createdRow = Array.isArray(inserted) ? inserted[0] : inserted;
+      const payreqId = createdRow && createdRow.id != null ? createdRow.id : null;
+
+      // 4) 오너 DM 원클릭 승인 카드 발송 (실패해도 pending 행·HTTP 200 은 유지)
+      let cardSent = false;
+      if (payreqCard && createdRow) {
+        try {
+          cardSent = (await payreqCard(createdRow, { from: "groble" })) === true;
+        } catch (e) {
+          log.warn?.("[groble-webhook] payreq_card_failed", e?.status || e?.message || "error");
+        }
+      }
+      log.log?.(
+        `[groble-webhook] payreq_created id=${payreqId ?? "-"} order=${record.orderId || "-"} amount=${record.amount} card=${cardSent}`,
+      );
+      return { created: true, id: payreqId, cardSent, duplicate: false };
+    } catch (e) {
+      log.warn?.("[groble-webhook] payreq_create_failed", e?.status || e?.message || "error");
+      return empty;
     }
   }
 
@@ -603,8 +750,16 @@ function createGrobleWebhook(deps = {}) {
         status: norm.status,
         paidAt: norm.paidAt,
         studentMatch,
+        payreqCreated: false,
+        payreqId: null,
+        payreqCardSent: false,
         notifications: { discord: "skipped", orca: "skipped" },
       };
+
+      const payreq = await maybeCreatePayreq(record, dedupeKey, nowMs);
+      record.payreqCreated = payreq.created;
+      record.payreqId = payreq.id;
+      record.payreqCardSent = payreq.cardSent;
 
       const summaryText = formatDiscordAlert(record);
       const discordUrl = str(env.GROBLE_ALERT_WEBHOOK_URL || env.DISCORD_APPLY_WEBHOOK).trim();
@@ -621,7 +776,7 @@ function createGrobleWebhook(deps = {}) {
       // 로그에는 개인정보(전화번호·이메일·구매자명 원문) 제외
       log.log?.(
         `[groble-webhook] accepted event=${record.event} test=${record.isTest} order=${record.orderId || "-"}`
-        + ` amount=${record.amount ?? "-"} matched=${studentMatch.matched} discord=${discordRes} orca=${orcaRes}`,
+        + ` amount=${record.amount ?? "-"} matched=${studentMatch.matched} payreq=${payreq.created} discord=${discordRes} orca=${orcaRes}`,
       );
 
       return res.json({
@@ -632,6 +787,8 @@ function createGrobleWebhook(deps = {}) {
         orderId: record.orderId,
         amount: record.amount,
         studentMatched: studentMatch.matched,
+        payreqCreated: payreq.created,
+        ...(payreq.id != null ? { payreqId: payreq.id } : {}),
         notifications: record.notifications,
         receivedAt: record.receivedAt,
       });
@@ -690,6 +847,7 @@ module.exports = {
   STATE_KEY,
   RECENT_MAX,
   EVENT_LABELS,
+  PAYREQ_ELIGIBLE_EVENTS,
   maskPII,
   cleanText,
   timingSafeTokenMatch,
@@ -700,6 +858,10 @@ module.exports = {
   normalizePayload,
   lookupNameOf,
   buildIdempotencyKey,
+  depositRefOf,
+  kstDateOf,
+  inferPayreqProduct,
+  buildPayreqRow,
   formatDiscordAlert,
   buildOrcaPayload,
   createGrobleWebhook,
