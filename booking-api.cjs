@@ -79,6 +79,9 @@ const unitsOf = (v) => (v === null || v === undefined || v === "" ? null : Numbe
 
 module.exports = function mountBookingApi(app, deps) {
   const { sbSelect, sbRpc, limit, discordDM, portal, trainer } = deps;
+  // Item 669 — 유비서 브리지(yubiseo-bridge.cjs · 기본 OFF). 없거나 꺼져 있으면 아무 일도 없다
+  const yubiseo = deps.yubiseoBridge && deps.yubiseoBridge.enabled ? deps.yubiseoBridge : null;
+  const { bookingEvent } = require("./yubiseo-bridge.cjs");
   // 수업 기록 한 벌(lesson-record.cjs) — 「완료」가 취소한 기록만 있는 날을 기록으로 착각할 때 대신 기록한다(§9.29 · 아래)
   const recorder = deps.recorder || null;
   // 회차 정정 기록(admin_audit) — 없는 배포(시험 등)에서는 기록만 건너뛴다.
@@ -430,7 +433,7 @@ module.exports = function mountBookingApi(app, deps) {
         if (d !== undefined) return fail(res, 400, "invalid_body");          // 길이는 칸이 안다
         const out = await sbRpc("book_course_slot", { p_student_id: req.portal.sub, p_slot_id: slotId, p_by_staff: null });
         if (out?.error) return rpcFail(res, out.error);
-        notifyBooking(slotId, req.portal.sub, "booked", 0).catch(() => {});
+        notifyBooking(slotId, req.portal.sub, "booked", 0, out.bookingId).catch(() => {});
         if (typeof deps.onSelfBooked === "function") deps.onSelfBooked(req.portal.sub);   // §9.75 앱에서 직접 예약
         return send(res, { bookingId: opaqueId("booking", out.bookingId), gamesHeld: 0, unitsLeft: unitsOf(out.unitsLeft) });
       }
@@ -441,7 +444,7 @@ module.exports = function mountBookingApi(app, deps) {
       });
       if (out?.error) return rpcFail(res, out.error);
 
-      notifyBooking(slotId, req.portal.sub, "booked", out.gamesHeld).catch(() => {});
+      notifyBooking(slotId, req.portal.sub, "booked", out.gamesHeld, out.bookingId).catch(() => {});
       if (typeof deps.onSelfBooked === "function") deps.onSelfBooked(req.portal.sub);   // §9.75 앱에서 직접 예약
       if (out.gamesHeld > 0) onGamesChanged?.([req.portal.sub]);     // §45 — 선차감으로 트레이너별 잔여가 음수가 됐는지
       send(res, { bookingId: opaqueId("booking", out.bookingId), gamesHeld: out.gamesHeld });
@@ -1611,9 +1614,12 @@ module.exports = function mountBookingApi(app, deps) {
     return { slot, stu, tr, owner };
   }
 
-  async function notifyBooking(slotId, studentId, _kind, gamesHeld) {
+  async function notifyBooking(slotId, studentId, _kind, gamesHeld, bookingId) {
     const p = await slotAndPeople(slotId, studentId);
     if (!p) return;
+    // Item 669 — 유비서에게도 한 번(수강생 「수업 전 복기」 DM 만 · 트레이너 · 담당 DM 은 아래 MRI 봇이 이미 보낸다)
+    if (yubiseo && bookingId != null)
+      yubiseo.emit(bookingEvent({ bookingId, slot: p.slot, student: p.stu, trainer: p.tr })).catch(() => {});
     const when = fmt(p.slot.slot_start), type = typeLabel(p.slot);
     // 수강생 DM — ui-copy. 차감·상담료 문장은 §2(돈 문구 절제)라 담백하게, 첫 줄만 기쁨.
     // 「담당」→「진행」: 담당 밖 트레이너 예약이 생기면서 슬롯 주인이 담당이 아닐 수 있다.

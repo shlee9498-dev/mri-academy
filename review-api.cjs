@@ -475,7 +475,16 @@ module.exports = function mountReviewApi(app, deps) {
   // express 는 마운트 때만 읽는다 — CI 문법 단계(npm run check)는 node_modules 없이 이 파일의 _test 만 불러온다
   const express = require("express");
   const { sbSelect, sbInsert, sbPatch, sbUpsert, sbDelete, sbRpc, limit, portal } = deps;
-  const discordDM = typeof deps.discordDM === "function" ? deps.discordDM : null;   // 연결 수업 변경 알림(§44) · 없으면 DM 만 건너뛴다
+  const discordDM = typeof deps.discordDM === "function" ? deps.discordDM : null;
+  // Item 669 — 유비서 브리지(yubiseo-bridge.cjs · 기본 OFF). 꺼져 있으면 조회 · 호출 0
+  const yubiseo = deps.yubiseoBridge && deps.yubiseoBridge.enabled ? deps.yubiseoBridge : null;
+  const { reviewEvent } = require("./yubiseo-bridge.cjs");
+  async function emitPublished(r, sub, recipient, vis) {
+    if (!yubiseo) return;
+    const [stu] = await sbSelect("students", `select=name,discord_id&id=eq.${Number(sub)}&limit=1`);
+    const [tr] = await sbSelect("staff", `select=name,discord_id&id=eq.${Number(recipient)}&limit=1`);
+    await yubiseo.emit(reviewEvent({ reviewId: r.id, visibility: vis, title: r.title, student: stu, trainer: tr }));
+  }   // 연결 수업 변경 알림(§44) · 없으면 DM 만 건너뛴다
   const { opaqueId, readOpaqueId, fail, scrub, requireStudent, hooks } = portal;
   const P = "/api/student-portal";
   const send = (res, obj) => res.json(scrub(obj));
@@ -1377,6 +1386,7 @@ module.exports = function mountReviewApi(app, deps) {
       if (!rows.length) return NOT_FOUND(res);                                   // 그 사이 삭제·숨김
       const n = await staffNameMap([recipient]);
       console.log(`[review] publish #${r.id} anchor=${r.anchor_kind} visibility=${vis}`);
+      emitPublished(r, sub, recipient, vis).catch((e) => console.error("yubiseo_bridge_review", e?.message));
       send(res, { published: true, recipientDisplayName: n[recipient] || null, visibility: vis });
     }));
 
