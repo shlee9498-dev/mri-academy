@@ -597,14 +597,258 @@ test("외부 알림 실패 및 잘못된 본문 처리 — 알림 장애에도 �
 
 // ═══════════════ 9. server.js 마운트 및 무사고 원칙 정적 가드 ═══════════════
 
-test("server.js: groble-webhook.cjs 마운트 확인 · payments/students 쓰기 함수 미주입(읽기전용 sbSelect만)", () => {
+test("server.js: groble-webhook.cjs 마운트 확인 · payments/students 쓰기 함수 미주입(읽기전용 sbSelect + payment_requests 전용 createPayreq만)", () => {
   const srv = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   const idx = srv.indexOf('require("./groble-webhook.cjs").mountGrobleWebhook');
   assert.ok(idx > 0, "server.js 에 groble-webhook.cjs 마운트 누락");
   const block = srv.slice(idx, idx + 450);
   assert.ok(block.includes("sbSelect"), "sbSelect 주입 필요");
+  assert.ok(block.includes("createPayreq"), "createPayreq 주입 필요");
+  assert.ok(block.includes("payreqCard"), "payreqCard 주입 필요");
   assert.ok(!block.includes("sbInsert"), "sbInsert 주입 금지(무사고 원칙)");
   assert.ok(!block.includes("sbPatch"), "sbPatch 주입 금지(무사고 원칙)");
   assert.ok(!block.includes("sbDelete"), "sbDelete 주입 금지(무사고 원칙)");
   assert.ok(!block.includes("sbRpc"), "sbRpc 주입 금지(무사고 원칙)");
+  // insertGroblePayreq 는 payment_requests 단일 테이블만 쓰도록 고정
+  assert.match(srv, /const insertGroblePayreq = \(row\) => sbInsert\("payment_requests", row\);/);
+});
+
+// ═══════════════ 10. Item #680 pending payment_requests 생성 + 오너 승인 카드 + 멱등성 + PII 마스킹 ═══════════════
+
+function createPayreqHarness({
+  env = { GROBLE_WEBHOOK_TOKEN: WEBHOOK_TOKEN },
+  students = [
+    { id: 101, name: "홍길동", status: "done", trainer_id: 5, merged_into: null },
+    { id: 102, name: "김동명", status: "active", trainer_id: 2, merged_into: null },
+    { id: 103, name: "김동명", status: "paused", trainer_id: 5, merged_into: null },
+  ],
+  staff = [
+    { id: 5, name: "현태", role: "trainer", active: true },
+    { id: 2, name: "준구", role: "trainer", active: true },
+  ],
+  paymentRequests = [],
+  opsState = {},
+  createPayreqImpl = null,
+  payreqCardImpl = null,
+} = {}) {
+  let nextPayreqId = 700;
+  const logs = { log: [], warn: [], error: [] };
+  const log = {
+    log: (...a) => logs.log.push(a.join(" ")),
+    warn: (...a) => logs.warn.push(a.join(" ")),
+    error: (...a) => logs.error.push(a.join(" ")),
+  };
+  const createdPayreqs = [];
+  const cardCalls = [];
+  const touchedWriteTables = [];
+
+  const sbSelect = async (table, query) => {
+    if (table === "students") {
+      const byId = /id=eq\.(\d+)/.exec(query);
+      if (byId) return students.filter((s) => s.id === Number(byId[1]));
+      const byName = /name=eq\.([^&]+)/.exec(query);
+      const targetName = byName ? decodeURIComponent(byName[1]) : null;
+      return students.filter((s) => (!targetName || s.name === targetName) && s.merged_into == null);
+    }
+    if (table === "staff") {
+      const byId = /id=eq\.(\d+)/.exec(query);
+      if (byId) return staff.filter((t) => t.id === Number(byId[1]));
+      return staff;
+    }
+    if (table === "payment_requests") {
+      const inM = /deposit_ref=in\.\(([^)]+)\)/.exec(query);
+      const eqM = /deposit_ref=eq\.([^&]+)/.exec(query);
+      const refs = inM
+        ? inM[1].split(",").map((x) => decodeURIComponent(x))
+        : eqM ? [decodeURIComponent(eqM[1])] : [];
+      return paymentRequests.filter((r) =>
+        r.pay_channel === "groble"
+        && ["pending", "approved"].includes(r.status)
+        && (!refs.length || refs.includes(r.deposit_ref)),
+      );
+    }
+    throw new Error(`unexpected table select: ${table}`);
+  };
+
+  const createPayreq = async (row) => {
+    touchedWriteTables.push("payment_requests");
+    if (createPayreqImpl) return createPayreqImpl(row);
+    const saved = { id: nextPayreqId++, ...row };
+    paymentRequests.push(saved);
+    createdPayreqs.push(saved);
+    return saved;
+  };
+
+  const payreqCard = async (row, opts) => {
+    cardCalls.push({ row, opts });
+    if (payreqCardImpl) return payreqCardImpl(row, opts);
+    return true;
+  };
+
+  const fakeApp = createFakeApp();
+  const instance = mountGrobleWebhook(fakeApp.app, {
+    sbSelect,
+    isDbReady: () => true,
+    stateGet: async (k) => opsState[k] || null,
+    stateSet: async (k, v) => { opsState[k] = v; },
+    createPayreq,
+    payreqCard,
+    fetch: async () => ({ ok: true, status: 200 }),
+    env: () => ({ OWNER_API_KEY: OWNER_KEY, ...env }),
+    now: () => NOW,
+    log,
+  });
+
+  return { ...fakeApp, instance, logs, createdPayreqs, paymentRequests, cardCalls, touchedWriteTables };
+}
+
+test("Item #680: payment_completed → pending payment_requests 1건 + payreqCard 호출 · 본표 쓰기 0건 · test/cancelled 미생성", async () => {
+  const h = createPayreqHarness();
+
+  // 1) test 이벤트 → payment_requests 미생성
+  const rTest = await h.invoke("POST", ENDPOINT, {
+    headers: { "x-groble-token": WEBHOOK_TOKEN },
+    body: { event: "TEST", orderId: "GRB-TEST-1", buyerName: "홍길동", productName: "정규 레슨 30P", amount: 150000 },
+  });
+  assert.equal(rTest.statusCode, 200);
+  assert.equal(rTest.body.payreqCreated, false);
+  assert.equal(h.createdPayreqs.length, 0);
+  assert.equal(h.cardCalls.length, 0);
+
+  // 2) payment_cancelled 이벤트 → payment_requests 미생성
+  const rCancel = await h.invoke("POST", ENDPOINT, {
+    headers: { "x-groble-token": WEBHOOK_TOKEN },
+    body: { event: "PAYMENT_CANCELLED", orderId: "GRB-CANCEL-1", buyerName: "홍길동", productName: "정규 레슨 30P", amount: 150000 },
+  });
+  assert.equal(rCancel.statusCode, 200);
+  assert.equal(rCancel.body.payreqCreated, false);
+  assert.equal(h.createdPayreqs.length, 0);
+  assert.equal(h.cardCalls.length, 0);
+
+  // 3) payment_completed (유일 학생 매칭) → pending payment_requests 1건 + payreqCard({ from: "groble" })
+  const rDone = await h.invoke("POST", ENDPOINT, {
+    headers: { "x-groble-token": WEBHOOK_TOKEN },
+    body: {
+      event: "PAYMENT_COMPLETED",
+      orderId: "GRB-20261223-001",
+      buyerName: "홍길동",
+      productName: "정규 레슨 30P",
+      optionName: "현태 트레이너",
+      amount: 150000,
+      paidAt: "2026-12-23T01:10:00+09:00",
+    },
+  });
+  assert.equal(rDone.statusCode, 200);
+  assert.equal(rDone.body.ok, true);
+  assert.equal(rDone.body.payreqCreated, true);
+  assert.equal(rDone.body.payreqId, 700);
+  assert.equal(h.createdPayreqs.length, 1);
+  assert.deepEqual(h.touchedWriteTables, ["payment_requests"], "오직 payment_requests 만 기록해야 함");
+
+  const pr = h.createdPayreqs[0];
+  assert.equal(pr.status, "pending");
+  assert.equal(pr.pay_channel, "groble");
+  assert.equal(pr.amount, 150000);
+  assert.equal(pr.student_id, 101);
+  assert.equal(pr.student_name, "홍길동");
+  assert.equal(pr.trainer_id, 5);
+  assert.equal(pr.trainer_name, "현태");
+  assert.equal(pr.kind, "판수");
+  assert.equal(pr.games, 30);
+  assert.equal(pr.deposit_ref, "groble:GRB-20261223-001");
+  assert.match(pr.memo, /groble:GRB-20261223-001/);
+  assert.match(pr.memo, /정규 레슨 30P/);
+  assert.equal(pr.requested_by, "groble:webhook");
+
+  assert.equal(h.cardCalls.length, 1);
+  assert.equal(h.cardCalls[0].row.id, 700);
+  assert.deepEqual(h.cardCalls[0].opts, { from: "groble" });
+
+  // 4) 동명이인(김동명 2명) → student_id 는 null 로 안전 저장
+  const rAmb = await h.invoke("POST", ENDPOINT, {
+    headers: { "x-groble-token": WEBHOOK_TOKEN },
+    body: { event: "SUBSCRIPTION_PAID", orderId: "GRB-SUB-002", buyerName: "김동명", productName: "주말 자유반 (월)", amount: 199000 },
+  });
+  assert.equal(rAmb.statusCode, 200);
+  assert.equal(rAmb.body.payreqCreated, true);
+  assert.equal(h.createdPayreqs.length, 2);
+  assert.equal(h.createdPayreqs[1].student_id, null);
+  assert.equal(h.createdPayreqs[1].kind, "강의");
+  assert.equal(h.createdPayreqs[1].deposit_ref, "groble:GRB-SUB-002");
+});
+
+test("Item #680: 중복 orderId 는 payment_requests 0건 추가(메모리 + DB deposit_ref 중복 차단) · DB 장애에도 HTTP 200 유지", async () => {
+  const sharedPayreqs = [];
+  const h1 = createPayreqHarness({ paymentRequests: sharedPayreqs });
+
+  const first = await h1.invoke("POST", ENDPOINT, {
+    headers: { "x-groble-token": WEBHOOK_TOKEN },
+    body: { event: "PAYMENT_COMPLETED", orderId: "GRB-DUP-999", buyerName: "홍길동", productName: "10P", amount: 55000 },
+  });
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.body.payreqCreated, true);
+  assert.equal(sharedPayreqs.length, 1);
+
+  // 같은 인스턴스 재전송 → 메모리 dedupe 차단
+  const dup1 = await h1.invoke("POST", ENDPOINT, {
+    headers: { "x-groble-token": WEBHOOK_TOKEN },
+    body: { event: "PAYMENT_COMPLETED", orderId: "GRB-DUP-999", buyerName: "홍길동", productName: "10P", amount: 55000 },
+  });
+  assert.equal(dup1.statusCode, 200);
+  assert.equal(dup1.body.duplicate, true);
+  assert.equal(sharedPayreqs.length, 1);
+
+  // 새 인스턴스(ops_state 비어 있어도 DB payment_requests.deposit_ref 로 중복 차단)
+  const h2 = createPayreqHarness({ paymentRequests: sharedPayreqs, opsState: {} });
+  const dup2 = await h2.invoke("POST", ENDPOINT, {
+    headers: { "x-groble-token": WEBHOOK_TOKEN },
+    body: { event: "PAYMENT_COMPLETED", orderId: "GRB-DUP-999", buyerName: "홍길동", productName: "10P", amount: 55000 },
+  });
+  assert.equal(dup2.statusCode, 200);
+  assert.equal(dup2.body.payreqCreated, false);
+  assert.equal(sharedPayreqs.length, 1);
+  assert.equal(h2.cardCalls.length, 0);
+
+  // createPayreq DB 에러 시에도 웹훅은 200 OK + payreqCreated=false
+  const hErr = createPayreqHarness({
+    createPayreqImpl: async () => { const e = new Error("db_down"); e.status = 500; throw e; },
+  });
+  const rErr = await hErr.invoke("POST", ENDPOINT, {
+    headers: { "x-groble-token": WEBHOOK_TOKEN },
+    body: { event: "PAYMENT_COMPLETED", orderId: "GRB-ERR-500", buyerName: "홍길동", productName: "10P", amount: 55000 },
+  });
+  assert.equal(rErr.statusCode, 200);
+  assert.equal(rErr.body.ok, true);
+  assert.equal(rErr.body.payreqCreated, false);
+});
+
+test("Item #680: payment_requests memo · student_name · 로그 전 구간 PII 마스킹", async () => {
+  const h = createPayreqHarness();
+  const secrets = ["010-1234-5678", "buyer@example.com", "110-123-456789", "홍길동"];
+  const res = await h.invoke("POST", ENDPOINT, {
+    headers: { "x-groble-token": WEBHOOK_TOKEN },
+    body: {
+      event: "PAYMENT_COMPLETED",
+      orderId: "GRB-PII-777",
+      buyerName: "홍길동 010-1234-5678",
+      buyerPhone: "010-1234-5678",
+      buyerEmail: "buyer@example.com",
+      productName: "레슨 20P (buyer@example.com)",
+      optionName: "계좌 110-123-456789",
+      amount: 105000,
+    },
+  });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.payreqCreated, true);
+
+  const pr = h.createdPayreqs[0];
+  const serializedPayreq = JSON.stringify(pr);
+  for (const pii of ["010-1234-5678", "buyer@example.com", "110-123-456789"]) {
+    assert.ok(!serializedPayreq.includes(pii), `payment_requests 에 PII 노출: ${pii}`);
+  }
+  // 로그에는 구매자명 원문도 절대 남지 않아야 함
+  const allLogs = JSON.stringify(h.logs);
+  for (const s of secrets) {
+    assert.ok(!allLogs.includes(s), `로그에 민감정보 노출: ${s}`);
+  }
 });

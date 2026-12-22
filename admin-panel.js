@@ -9,6 +9,7 @@
 // ============================================================
 
 const { PAY_CHANNELS, feeFor, netFor } = require("./config/fees.cjs");
+const { ensureStudentActiveOnPayment } = require("./student-reactivate.cjs");
 
 module.exports = function mountAdminPanel(app, deps) {
   const { getUser, sbSelect, sbInsert, sbPatch, sbDelete } = deps;
@@ -1001,6 +1002,10 @@ module.exports = function mountAdminPanel(app, deps) {
         payload.net_amount = netFor(pay_channel, amount);
       }
       const row = await sbInsert("payments", payload);
+      await ensureStudentActiveOnPayment(
+        { sbSelect, sbPatch },
+        { studentId: student_id, kind: payload.kind, voided: !!(row && row.voided_at) },
+      );
       await audit(c, "payment.add", `student:${student_id}`, { amount, games, rate, pay_channel });
       res.json(row);
     } catch (e) { console.error(e); res.status(502).json({ error: "db" }); }

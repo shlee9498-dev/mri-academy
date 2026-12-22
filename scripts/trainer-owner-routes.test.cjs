@@ -773,3 +773,63 @@ test("오너 목록 — active 직강이라도 예정 회차·최근 출석 없�
   assert.equal(by["카"].courses[0].completedUnits, 0);
   assert.equal(by["카"].courses[0].remainingUnits, 8);
 });
+
+// ════════ Item #680 — 유료 active enrollment 잔여 회차 명부 누락 방지 가드 ════════
+test("Item #680 가드 — done(90일 초과)·prospect(trainer_id=null) 수강생도 active 등록 잔여>0 이면 트레이너·오너 명부에 포함, 잔여<=0 done 은 미노출", async () => {
+  db = rosterDb();
+  // 1) status='done', 마지막 수업 > 90일 전, 기존 10회 소진 + 신규 active 20회 등록(2일 전) → games_left=20, listState='active'
+  db.students.push(stu(45, "재등록완료생", "done", 5, { created_at: "2025-06-01T00:00:00Z" }));
+  db.lesson_enrollments.push(
+    { id: 451, student_id: 45, trainer_id: 5, games_total: 10, status: "done", started_on: daysAgo(180) },
+    { id: 452, student_id: 45, trainer_id: 5, games_total: 20, status: "active", started_on: daysAgo(2) },
+  );
+  db.lesson_sessions.push(
+    { id: 451, student_id: 45, trainer_id: 5, games: 10, played_at: daysAgo(150), created_by: "portal", memo: null, created_at: "2026-07-19T00:00:00Z" },
+  );
+
+  // 2) status='prospect', students.trainer_id=null, 트레이너 5 active 등록 21회(1일 전) → games_left=21, 트레이너 5 & 오너 명부 포함(트레이너 2 제외)
+  db.students.push(stu(170, "예비결제생", "prospect", null, { created_at: daysAgo(5) + "T00:00:00Z" }));
+  db.lesson_enrollments.push(
+    { id: 1701, student_id: 170, trainer_id: 5, games_total: 21, status: "active", started_on: daysAgo(1) },
+  );
+
+  // 3) status='done', 구 등록이 status='active' 로 남아 있지만 실제 잔여=0(10-10=0) · 최근 90일 수업 없음 → 명부에 새지 않아야 함
+  db.students.push(stu(46, "종료잔여영", "done", 5, { created_at: "2025-01-01T00:00:00Z" }));
+  db.lesson_enrollments.push(
+    { id: 461, student_id: 46, trainer_id: 5, games_total: 10, status: "active", started_on: daysAgo(180) },
+  );
+  db.lesson_sessions.push(
+    { id: 461, student_id: 46, trainer_id: 5, games: 10, played_at: daysAgo(120), created_by: "portal", memo: null, created_at: "2026-06-01T00:00:00Z" },
+  );
+
+  const t5 = await call(5, "/students");
+  assert.equal(t5.status, 200);
+  const byT5 = Object.fromEntries(t5.json.students.map((s) => [s.displayName, s]));
+  assert.ok(byT5["재등록완료생"], "done 상태여도 잔여 20회 active 등록이 있으면 트레이너 명부에 표시");
+  assert.equal(byT5["재등록완료생"].remainingMine, 20);
+  assert.equal(byT5["재등록완료생"].listState, "active");
+  assert.ok(byT5["예비결제생"], "prospect + trainer_id=null 이어도 active 등록(trainer 5)이 있으면 트레이너 5 명부에 표시");
+  assert.equal(byT5["예비결제생"].remainingMine, 21);
+  assert.equal(byT5["예비결제생"].listState, "active");
+  assert.equal(byT5["종료잔여영"], undefined, "잔여 <= 0 인 done 수강생은 active 등록 행이 남아 있어도 노출 금지");
+
+  // 다른 트레이너(2) 명부에는 새지 않아야 함
+  const t2 = await call(2, "/students");
+  assert.equal(t2.status, 200);
+  const namesT2 = t2.json.students.map((s) => s.displayName);
+  assert.equal(namesT2.includes("재등록완료생"), false);
+  assert.equal(namesT2.includes("예비결제생"), false);
+  assert.equal(namesT2.includes("종료잔여영"), false);
+
+  // 오너 명부에서도 두 유료 수강생은 보이고 종료잔여영은 숨김
+  const own = await call(4, "/students");
+  assert.equal(own.status, 200);
+  const byOwn = Object.fromEntries(own.json.students.map((s) => [s.displayName, s]));
+  assert.ok(byOwn["재등록완료생"]);
+  assert.equal(byOwn["재등록완료생"].remainingGames, 20);
+  assert.equal(byOwn["재등록완료생"].listState, "active");
+  assert.ok(byOwn["예비결제생"]);
+  assert.equal(byOwn["예비결제생"].remainingGames, 21);
+  assert.equal(byOwn["예비결제생"].listState, "active");
+  assert.equal(byOwn["종료잔여영"], undefined);
+});

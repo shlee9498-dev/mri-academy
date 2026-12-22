@@ -164,7 +164,7 @@ function mountBankChannel(deps) {
     };
     if (typeof c.isReady === "function" && c.isReady()) go(); else c.once("clientReady", go);
   }
-  return { attach, onSaved, onBadKey, flushBadKey, tick, lineOf };
+  return { attach, onSaved, onBadKey, flushBadKey, tick, lineOf, post };
 }
 
 module.exports = { mountBankChannel, lineOf, badKeyLine, maskLong, PREFIX, CHANNEL_NAME, TEST_TEXT };

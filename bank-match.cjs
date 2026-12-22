@@ -1,4 +1,5 @@
 "use strict";
+const { ensureStudentActiveOnPayment, isEligibleKind } = require("./student-reactivate.cjs");
 // ═══════════════ 입금 알림 → 열린 신청 짝 찾기 · 오너 DM (계약 §9.45 · docs/bank-alerts.md §9 · 지휘 10/28) ═══════════════
 // 통장 알림(bank_alerts 한 줄)이 「입금 · 금액 읽음」이면 열린 신청 셋 중에서 짝 후보를 찾아 오너에게 DM 한 통을 보낸다.
 // ⚠️ payments 행 · 결제 신청 승인은 서버가 혼자 만들지 않는다(통장 1줄 = payments 1행은 지금처럼 회계 대조 · 오너가 지킨다).
@@ -465,7 +466,7 @@ function createBankMatch(deps) {
       const student = (await safe(sbSelect("students", `select=id,name,status,trainer_id&id=eq.${sid}&limit=1`), "students(one)"))[0];
       if (!student) return { ok: false, code: "no_student", why: "명부 행이 없어요" };
       const product = prods.find((p) => Number(p.amount) === Number(q.amount)) || { key: null, label: q.kind, kind: q.kind, games: q.games || 0 };
-      return approve(alert, q.id, student, product, { decidedBy, nowIso, created: false });
+      return approve(alert, q.id, student, product, { decidedBy, nowIso, created: false, trainerId: q.trainer_id || null });
     }
 
     // ② 명부 수강생 · 새 수강생 + 정가표 상품(3 · 4순위)
@@ -503,11 +504,11 @@ function createBankMatch(deps) {
       });
     } catch (e) { log.warn("[bank-match] request", e && e.status ? e.status : "error"); return { ok: false, code: "insert_failed", why: "결제 신청 줄을 못 만들었어요" }; }
     if (created && tr.id) { try { await sbPatch("students", `id=eq.${student.id}&status=eq.prospect`, { trainer_id: tr.id }); } catch (_) {} }
-    return approve(alert, req.id, student, product, { decidedBy, nowIso, created });
+    return approve(alert, req.id, student, product, { decidedBy, nowIso, created, trainerId: tr.id || null });
   }
 
   // 승인(status → approved · §18d) → bank_alerts 짝 기록 → 본표 번호 다시 읽기
-  async function approve(alert, requestId, student, product, { decidedBy, nowIso, created }) {
+  async function approve(alert, requestId, student, product, { decidedBy, nowIso, created, trainerId = null }) {
     let patched;
     try { patched = await sbPatch("payment_requests", `id=eq.${Number(requestId)}&status=eq.pending`, { status: "approved", decided_by: String(decidedBy), decided_at: nowIso, student_id: student.id }); }
     catch (e) {
@@ -520,8 +521,22 @@ function createBankMatch(deps) {
     try { claimed = await sbPatch("bank_alerts", `id=eq.${Number(alert.id)}&match_kind=is.null`, { match_status: "matched", match_kind: "payment_request", match_ref: Number(requestId) }); }
     catch (e) { log.warn("[bank-match] claim-apply", e && e.status ? e.status : "error"); }
     if (!claimed || !claimed.length) log.warn(`[bank-match] alert=${alert.id} already claimed after approve #${requestId}`);
-    // 예비 수강생은 승인 = 정식(§9.41.4 와 같다)
-    if (student.status === "prospect") { try { await sbPatch("students", `id=eq.${student.id}&status=eq.prospect`, { status: "active" }); } catch (_) {} }
+    // 유료 레슨·세트 승인 시 done · paused · prospect 자동 active 전환 + trainer_id 빈칸 채움(Item #680)
+    if (isEligibleKind(product.kind)) {
+      await ensureStudentActiveOnPayment(
+        { sbSelect, sbPatch, log },
+        {
+          studentId: student.id,
+          kind: product.kind,
+          trainerId: trainerId || null,
+          currentStatus: student.status,
+          currentTrainerId: student.trainer_id ?? null,
+        },
+      );
+    } else if (student.status === "prospect") {
+      // 예비 수강생은 강의·상담 승인도 정식(§9.41.4 와 같다)
+      try { await sbPatch("students", `id=eq.${student.id}&status=eq.prospect`, { status: "active" }); } catch (_) {}
+    }
     let paymentId = null, enrollmentId = null;
     try {
       const row = (await sbSelect("payment_requests", `select=payment_id,lesson_enrollment_id&id=eq.${Number(requestId)}&limit=1`))[0] || {};

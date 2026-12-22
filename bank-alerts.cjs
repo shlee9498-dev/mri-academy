@@ -271,4 +271,108 @@ function createBankAlerts(deps = {}) {
   return { handle, mount };
 }
 
-module.exports = { ACCOUNTS, MATCH_ACCOUNTS, MIN_SECRET, maskRaw, normText, dedupeKey, keyOk, readBody, timeOf, parseAlert, shapeOf, rowOf, createBankAlerts };
+// ═══════════════ 24시간 무수신 감시 — Dead-Man's Switch (Item #680) ═══════════════
+// 폰 MacroDroid 알림 접근 권한 해제 · 배터리 최적화 등으로 bank_alerts 수신이 멈춘 상태를 조기에 잡는다.
+//   · 최신 bank_alerts.received_at 과 현재 시각 차가 임계시간(기본 24h · env BANK_ALERT_SILENCE_HOURS) 이상이면
+//     오너 DM / 통장 알림 채널로 비-PII 경고 1회 발송 후 ops_state('bank_alerts:silence_alert_at') 에 24h 쿨다운 기록.
+//   · 새 bank_alerts 행이 들어오면 자동으로 정상(침묵) 복귀.
+//   · env BANK_ALERT_SILENCE_ENABLED=0 이거나 bank_alerts 미설정 · 빈 표 · 표 미존재 시 안전 no-op(절대 throw 안 함).
+const SILENCE_STATE_KEY = "bank_alerts:silence_alert_at";
+const DEFAULT_SILENCE_HOURS = 24;
+const SILENCE_COOLDOWN_MS = 24 * 3600_000;
+
+function silenceHoursFromEnv(env = {}) {
+  const raw = env && env.BANK_ALERT_SILENCE_HOURS;
+  if (raw === undefined || raw === null || String(raw).trim() === "") return DEFAULT_SILENCE_HOURS;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_SILENCE_HOURS;
+}
+
+function formatSilenceAlert(hoursSilent) {
+  const h = Math.max(1, Math.floor(Number(hoursSilent) || DEFAULT_SILENCE_HOURS));
+  return `⚠️ 통장 입금알림(bank_alerts)이 ${h}시간째 수신되지 않았습니다. 폰 MacroDroid 알림 접근·배터리 설정을 확인해 주세요.`;
+}
+
+async function checkBankAlertSilence(deps = {}) {
+  const env = typeof deps.env === "function" ? (deps.env() || {}) : (deps.env || process.env);
+  const log = deps.log || console;
+  const nowMs = typeof deps.now === "function" ? deps.now() : Date.now();
+  const cooldownMs = Number.isFinite(deps.cooldownMs) && deps.cooldownMs > 0 ? deps.cooldownMs : SILENCE_COOLDOWN_MS;
+
+  if (str(env.BANK_ALERT_SILENCE_ENABLED).trim() === "0") {
+    return { status: "disabled", alerted: false };
+  }
+  const configured = typeof deps.isConfigured === "function"
+    ? !!deps.isConfigured()
+    : str(env.BANK_ALERT_SECRET).length >= MIN_SECRET;
+  if (!configured || typeof deps.sbSelect !== "function") {
+    return { status: "unconfigured", alerted: false };
+  }
+
+  let rows;
+  try {
+    rows = await deps.sbSelect("bank_alerts", "select=id,received_at&order=received_at.desc&limit=1");
+  } catch (e) {
+    log.warn?.("[bank-alert-silence] read failed", e && e.status ? e.status : "error");
+    return { status: "error", alerted: false };
+  }
+  if (!Array.isArray(rows) || !rows.length) {
+    return { status: "empty", alerted: false };
+  }
+
+  const lastReceivedAt = rows[0].received_at;
+  const lastMs = Date.parse(str(lastReceivedAt));
+  if (!Number.isFinite(lastMs)) {
+    return { status: "invalid_timestamp", alerted: false };
+  }
+
+  const thresholdHours = silenceHoursFromEnv(env);
+  const elapsedMs = nowMs - lastMs;
+  const hoursSilent = Math.max(0, Math.floor(elapsedMs / 3600_000));
+  if (elapsedMs < thresholdHours * 3600_000) {
+    return { status: "ok", alerted: false, hoursSilent };
+  }
+
+  if (typeof deps.opsGet === "function") {
+    try {
+      const st = await deps.opsGet(SILENCE_STATE_KEY);
+      const prevRaw = st && typeof st === "object" ? (st.alertedAt || st.alertedAtMs) : st;
+      const prevMs = typeof prevRaw === "number" ? prevRaw : Date.parse(str(prevRaw));
+      if (Number.isFinite(prevMs) && nowMs - prevMs < cooldownMs) {
+        return { status: "cooldown", alerted: false, hoursSilent };
+      }
+    } catch (e) {
+      log.warn?.("[bank-alert-silence] state_get failed", e && e.status ? e.status : "error");
+    }
+  }
+
+  const message = formatSilenceAlert(hoursSilent);
+  let delivered = false;
+  if (typeof deps.notify === "function") {
+    try { delivered = !!(await deps.notify(message)); }
+    catch (e) { log.warn?.("[bank-alert-silence] notify failed", e && e.message ? "error" : e); }
+  }
+  if (!delivered) {
+    return { status: "notify_skipped", alerted: false, hoursSilent };
+  }
+
+  if (typeof deps.opsSet === "function") {
+    try {
+      await deps.opsSet(SILENCE_STATE_KEY, {
+        alertedAt: new Date(nowMs).toISOString(),
+        lastReceivedAt,
+        hoursSilent,
+      });
+    } catch (e) {
+      log.warn?.("[bank-alert-silence] state_set failed", e && e.status ? e.status : "error");
+    }
+  }
+  log.warn?.(`[bank-alert-silence] alerted hoursSilent=${hoursSilent}`);
+  return { status: "alerted", alerted: true, hoursSilent, message };
+}
+
+module.exports = {
+  ACCOUNTS, MATCH_ACCOUNTS, MIN_SECRET, SILENCE_STATE_KEY, DEFAULT_SILENCE_HOURS, SILENCE_COOLDOWN_MS,
+  maskRaw, normText, dedupeKey, keyOk, readBody, timeOf, parseAlert, shapeOf, rowOf, createBankAlerts,
+  silenceHoursFromEnv, formatSilenceAlert, checkBankAlertSilence,
+};

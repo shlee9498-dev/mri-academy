@@ -850,3 +850,86 @@ test("Item #261 새 수강생 판수 입금(banknew) — 최근 상담 utm_conte
   await h.click(`banknew:${h.db.bank_alerts[0].id}:direct8`);
   assert.deepEqual([h.db.students[0].trainer_id, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name], [4, 4, "무리"]);
 });
+
+// ════════ Item #680 — bank-match done 수강생 자동 활성 전환 + 24시간 무수신 Dead-Man's Switch ════════
+test("Item #680: bank-match 레슨 결제 승인 시 done 수강생 자동 active 전환 + trainer_id 빈칸 채움", async () => {
+  const h = e2e7({
+    autoKnown: true,
+    tables: {
+      students: [{ id: 45, name: "홍길동", status: "done", trainer_id: null, merged_into: null }],
+    },
+  });
+  await h.send(DEP33);
+  const s = h.db.students.find((x) => x.id === 45);
+  assert.equal(s.status, "active", "done 수강생도 레슨 결제 자동 반영 후 active 로 전환되어야 함");
+  assert.ok(Number(s.trainer_id) > 0, "비어 있던 trainer_id 가 채워져야 함");
+});
+
+test("Item #680 Dead-Man's Switch: <24h 침묵 · >=24h 1회 경고+쿨다운 · 24h 내 중복 0건 · 신규 수신 시 자동 복구 · 빈표/미설정 안전 no-op", async () => {
+  const silent = { log() {}, warn() {}, error() {} };
+  const baseMs = Date.parse("2026-12-23T09:00:00+09:00");
+  const envOk = { BANK_ALERT_SECRET: SECRET };
+  const alertsSent = [];
+  const state = {};
+  let latestRows = [];
+  let nowMs = baseMs;
+
+  const runCheck = (overrides = {}) => b.checkBankAlertSilence({
+    sbSelect: overrides.sbSelect || (async () => latestRows),
+    opsGet: async (k) => state[k] || null,
+    opsSet: async (k, v) => { state[k] = v; },
+    env: () => overrides.env || envOk,
+    now: () => nowMs,
+    log: silent,
+    notify: async (msg) => { alertsSent.push(msg); return true; },
+    ...overrides,
+  });
+
+  // 1) 빈 표 → 안전 no-op
+  let r = await runCheck();
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["empty", false, 0]);
+
+  // 2) 미설정(BANK_ALERT_SECRET 없음) → 안전 no-op
+  r = await runCheck({ env: {} });
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["unconfigured", false, 0]);
+
+  // 3) BANK_ALERT_SILENCE_ENABLED=0 → 비활성
+  r = await runCheck({ env: { BANK_ALERT_SECRET: SECRET, BANK_ALERT_SILENCE_ENABLED: "0" } });
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["disabled", false, 0]);
+
+  // 4) DB 오류(표 미존재 등) → throw 없이 안전 반환
+  r = await runCheck({ sbSelect: async () => { const e = new Error("PGRST205"); e.status = 404; throw e; } });
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["error", false, 0]);
+
+  // 5) 23시간 59분 전 수신 (<24h) → 침묵
+  latestRows = [{ id: 100, received_at: new Date(baseMs - (24 * 3600_000 - 60_000)).toISOString() }];
+  r = await runCheck();
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["ok", false, 0]);
+
+  // 6) 25시간 전 수신 (>=24h) → 1회 경고 + ops_state 쿨다운 기록 (비-PII 문구 확인)
+  latestRows = [{ id: 100, received_at: new Date(baseMs - 25 * 3600_000).toISOString() }];
+  r = await runCheck();
+  assert.equal(r.status, "alerted");
+  assert.equal(r.alerted, true);
+  assert.equal(r.hoursSilent, 25);
+  assert.equal(alertsSent.length, 1);
+  assert.match(alertsSent[0], /25시간째 수신되지 않았습니다/);
+  assert.match(alertsSent[0], /MacroDroid/);
+  assert.ok(state[b.SILENCE_STATE_KEY], "ops_state 쿨다운 키가 저장되어야 함");
+
+  // 7) 2시간 뒤 재틱 (24h 쿨다운 이내) → 중복 경고 0건
+  nowMs = baseMs + 2 * 3600_000;
+  r = await runCheck();
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["cooldown", false, 1]);
+
+  // 8) 25시간 뒤 재틱 (24h 쿨다운 경과, 여전히 미수신) → 1회 추가 경고
+  nowMs = baseMs + 25 * 3600_000;
+  r = await runCheck();
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["alerted", true, 2]);
+  assert.equal(r.hoursSilent, 50);
+
+  // 9) 새 bank_alerts 수신(1시간 전) → 자동 정상 복귀(침묵)
+  latestRows = [{ id: 101, received_at: new Date(nowMs - 3600_000).toISOString() }];
+  r = await runCheck();
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["ok", false, 2]);
+});
