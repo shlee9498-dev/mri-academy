@@ -51,6 +51,10 @@
 
 ## MRIacademy(수강관리) — 2026-12-23
 
+- **진행(12/23 · Item 756 유입 선택지)**: #846 머지 · 라이브 — apply.html 「어디서 보고 오셨어요?」에 인스타그램 · 틱톡 · 네이버 블로그 추가 · `?utm_source=instagram|tiktok|naver_blog` 면 미리 고름. 서버 화이트리스트 `inflow.cjs` · 유입 리포트 분류도 같이 추가(DDL 없음 · 봇 변경 없음).
+- **대기(12/23 · Item 756)**: 없음(감사 결과는 총무에게 넘김 — 유튜브 설명 · 디스코드 링크 UTM 붙이기는 Claude 소관).
+- **다음(12/23 · Item 756)**: 인스타 · 틱톡 · 네이버 블로그 프로필 링크에 위 utm_source 꼬리표를 쓰면 리포트에 따로 잡힌다.
+
 - **진행(12/23 · Item 687 입금 알림)**: 12/4 11:57 KST 이후 bank_alerts 0줄 원인 실측 = **폰 쪽 송신 중단**(Railway HTTP 7일 중 폰발 /hooks/bank-alert · /api/bank-alerts 요청 0건 · 서버 경로 · env · 표 정상 · 12/2~12/6 해당 코드 커밋 없음). 사업자계좌 분리 PR(`scopeAccount` — 개인 토스 → toss_personal · KB → kb · 대사 제외 · 채널 끝 4자리 노출 제거). · 3~5단계 머지·라이브: #838 상담 결제-미배정 감시(63·73 재현 시험 · 그로블 상담 후보) · #840 payment_confirmed 유비서 이벤트(기본 OFF · 봇 #538) · 수강생 앱 #137 인디고 스킨 토큰(기본 라임) · 트레이너 앱 #72 0P 「모자라요」 오표시 수정 + 주 버튼 인디고.
 - **대기(12/23 · Item 687)**: 오너 — 폰 MacroDroid 매크로 켜기 · 알림 접근 권한 · 배터리 최적화 해제 → test=1 한 번(서버 비밀 값은 세션이 못 읽어 서명 시험 불가). 그 밖 오너 승인: 상담 63·73 등 결제-미배정 9건 정리(DB) · env CONSULT_PAID_GUARD_DM · YUBISEO_BRIDGE_PAYMENT + 봇 MRI_STUDENT_EVENT_SEND · 수강생 앱 기본 스킨 인디고 전환 여부.
 - **다음(12/23 · Item 687)**: 폰 첫 수신 실측 → 상담 보드 attention 표시 · booking_cancelled 이벤트 · 「회」/「P」 용어 통일(오너 결정 후).
