@@ -1,4 +1,5 @@
 "use strict";
+const paidGuard = require("./consult-paid-guard.cjs");   // 그로블 상담 결제 → 상담 신청 짝 후보(Item 687)
 // ═══════════════ 그로블(Groble) 실시간 결제 웹훅 수신 (Item #144) ═══════════════
 //   POST /api/webhooks/groble        — 그로블 공식 웹훅(일반결제 완료/취소요청/취소완료, 정기결제 완료/실패/취소/해지 + 테스트 발송)
 //   GET  /api/webhooks/groble/recent — 최근 수신 20건 메모리 링버퍼 조회(오너 JWT 또는 x-admin-key=OWNER_API_KEY)
@@ -393,6 +394,9 @@ function formatDiscordAlert(record) {
     lines.push(`· 상태/이벤트: ${record.status || "-"} (${record.rawEvent || record.event})`);
   }
   if (record.paidAt) lines.push(`· 결제시각: ${record.paidAt}`);
+  if (Array.isArray(record.consultCandidates) && record.consultCandidates.length) {
+    lines.push(`· 상담 신청 후보: ${record.consultCandidates.slice(0, 3).map((id) => `#${id}`).join(", ")}${record.consultCandidates.length > 1 ? " (여럿 — 확인 필요)" : ""} · 입금 확인 뒤 일정 잡기`);
+  }
   if (!record.isTest) {
     lines.push("· ※ 자동 DB 반영 없음 (읽기전용 알림 — 확인 후 수동 반영)");
   }
@@ -555,6 +559,23 @@ function createGrobleWebhook(deps = {}) {
 
   // 비-테스트 결제 완료(payment_completed / subscription_paid) 시 pending payment_requests 1건 생성 + 오너 승인 카드 발송.
   // 절대 payments / students / lesson_enrollments / courses 를 쓰지 않으며, 실패해도 웹훅 HTTP 200 을 깨지 않는다.
+  // 그로블 「상담」 결제 → 열린 상담 신청 짝 후보(읽기만 · Item 687 · 상담 63 · 73 형태 누수 방지). 실패하면 빈 목록.
+  async function lookupConsultCandidates(record, nowMs) {
+    if (!sbSelect || !isDbReady() || record.isTest) return [];
+    if (!PAYREQ_ELIGIBLE_EVENTS.includes(record.event)) return [];
+    if (inferPayreqProduct(record.productName, record.optionName).kind !== "상담") return [];
+    const name = lookupNameOf(record.buyerName);
+    if (!name) return [];
+    try {
+      const since = new Date(nowMs - paidGuard.CANDIDATE_DAYS * 86400_000).toISOString();
+      const rows = await sbSelect("consults", `select=id,status,paid_status,student_name,created_at&paid_status=eq.unpaid&created_at=gte.${encodeURIComponent(since)}&order=id.desc&limit=200`);
+      return paidGuard.consultCandidates(rows, { name, nowMs });
+    } catch (e) {
+      log.warn?.("[groble-webhook] consult_lookup_failed", e?.status || e?.message || "error");
+      return [];
+    }
+  }
+
   async function maybeCreatePayreq(record, dedupeKey, nowMs) {
     const empty = { created: false, id: null, cardSent: false, duplicate: false };
     if (!createPayreq || !isDbReady()) return empty;
@@ -756,6 +777,7 @@ function createGrobleWebhook(deps = {}) {
         notifications: { discord: "skipped", orca: "skipped" },
       };
 
+      record.consultCandidates = await lookupConsultCandidates(record, nowMs);
       const payreq = await maybeCreatePayreq(record, dedupeKey, nowMs);
       record.payreqCreated = payreq.created;
       record.payreqId = payreq.id;
@@ -787,6 +809,7 @@ function createGrobleWebhook(deps = {}) {
         orderId: record.orderId,
         amount: record.amount,
         studentMatched: studentMatch.matched,
+        consultCandidates: record.consultCandidates || [],
         payreqCreated: payreq.created,
         ...(payreq.id != null ? { payreqId: payreq.id } : {}),
         notifications: record.notifications,

@@ -10521,6 +10521,17 @@ async function runPayreqUnreflected() {
   console.log(`[cron] payreqUnreflected: ${unreflected.length}건 (ids ${unreflected.map((r) => r.id).join(",")}) · 반영 ${reflected} — 발송`);
   await ownerDM(payreqMonitor.formatOwnerDM(unreflected, { linkColumn }));
 }
+// 결제 끝난 상담이 일정 없이 「대기」로 남는 누수 감시(Item 687 · 상담 63 · 73 재발 방지) — 판정은 consult-paid-guard.cjs(순수 함수).
+//   env CONSULT_PAID_GUARD_DM=1 일 때만 오너 DM(기본 꺼짐) · 하루 한 번(maybeRunDaily) · 상담 상태는 바꾸지 않는다 · 로그엔 번호만.
+const consultPaidGuard = require("./consult-paid-guard.cjs");
+async function runConsultPaidGuard() {
+  if (!process.env.SUPABASE_URL) return;
+  const rows = await sbSelect("consults", "select=id,status,paid_status,scheduled_at,done_at,source,registered_by,created_at,updated_at&paid_status=eq.paid&status=eq.pending&limit=500");
+  const list = consultPaidGuard.staleList(rows, Date.now(), Number(process.env.CONSULT_PAID_GUARD_HOURS) || consultPaidGuard.STALE_HOURS_DEFAULT);
+  if (!list.length) { console.log("[cron] consultPaidGuard: 0건 — 침묵"); return; }
+  console.log(`[cron] consultPaidGuard: ${list.length}건 (ids ${list.map((r) => r.id).join(",")})${consultPaidGuard.enabled() ? " — 발송" : " — DM 꺼짐(CONSULT_PAID_GUARD_DM)"}`);
+  if (consultPaidGuard.enabled()) await ownerDM(consultPaidGuard.formatOwnerDM(list, Date.now()));
+}
 async function cronTick() {
   if (T2_ENABLED) {
     await maybeRunDaily("stats", "05:00", runStatsSnapshot, "일일 전적 스냅샷");
@@ -10540,6 +10551,7 @@ async function cronTick() {
   // 적체 59건은 복기 3차 이관 D1(docs/lesson-review-server-design.md §2.9)에서 함께 처리한다 —
   // 같은 표를 두 방향에서 만지지 않기 위해서다. 되살릴 때는 이 자리에 같은 한 줄을 다시 넣으면 된다.
   await maybeRunDaily("payreqUnreflected", "05:25", runPayreqUnreflected, "승인 큐 미반영 감시");   // BOT_PAYREQ=1 이면 항상 — 함수가 스스로 스킵
+  await maybeRunDaily("consultPaidGuard", "10:00", runConsultPaidGuard, "결제 끝난 상담 일정 누락 감시");   // DM 은 CONSULT_PAID_GUARD_DM=1 일 때만
   // DIRECT_STATUS 게이트를 타지 않는다 — 게이트를 하나 더 두면 그 게이트가 꺼져서
   // 침묵하는 경우를 또 못 잡는다. 웹훅이 없으면 함수가 스스로 스킵한다.
   await maybeRunDaily("directStale", "05:20", runDirectStale, "직강 기록 정체");

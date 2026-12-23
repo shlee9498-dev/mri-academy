@@ -627,6 +627,7 @@ function createPayreqHarness({
     { id: 2, name: "준구", role: "trainer", active: true },
   ],
   paymentRequests = [],
+  consults = [],
   opsState = {},
   createPayreqImpl = null,
   payreqCardImpl = null,
@@ -655,6 +656,7 @@ function createPayreqHarness({
       if (byId) return staff.filter((t) => t.id === Number(byId[1]));
       return staff;
     }
+    if (table === "consults") return consults;
     if (table === "payment_requests") {
       const inM = /deposit_ref=in\.\(([^)]+)\)/.exec(query);
       const eqM = /deposit_ref=eq\.([^&]+)/.exec(query);
@@ -851,4 +853,21 @@ test("Item #680: payment_requests memo · student_name · 로그 전 구간 PII 
   for (const s of secrets) {
     assert.ok(!allLogs.includes(s), `로그에 민감정보 노출: ${s}`);
   }
+});
+
+test("Item 687: 그로블 「상담」 결제 → 열린 상담 신청 후보 번호(읽기만) · 레슨 결제는 조회 안 함 · 상담 표 쓰기 0", async () => {
+  const at = new Date(NOW - 2 * 86400_000).toISOString();
+  const h = createPayreqHarness({ consults: [{ id: 77, status: "pending", paid_status: "unpaid", student_name: "홍길동", created_at: at }] });
+  const r = await h.invoke("POST", ENDPOINT, {
+    headers: { "x-groble-token": WEBHOOK_TOKEN },
+    body: { event: "PAYMENT_COMPLETED", orderId: "GRB-CONSULT-1", buyerName: "홍길동", productName: "1:1 레벨 테스트 상담", amount: 45000 },
+  });
+  assert.equal(r.statusCode, 200);
+  assert.deepEqual(r.body.consultCandidates, [77], JSON.stringify(h.logs));
+  assert.deepEqual(h.touchedWriteTables, ["payment_requests"], "상담 표는 바꾸지 않는다");
+  const r2 = await h.invoke("POST", ENDPOINT, {
+    headers: { "x-groble-token": WEBHOOK_TOKEN },
+    body: { event: "PAYMENT_COMPLETED", orderId: "GRB-LESSON-9", buyerName: "홍길동", productName: "정규 레슨 30P", amount: 150000 },
+  });
+  assert.deepEqual(r2.body.consultCandidates, []);
 });
