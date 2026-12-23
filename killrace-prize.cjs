@@ -6,6 +6,8 @@
 // 원장 줄은 지우지 않는다(§73 방아쇠). 바꾸는 것은 요청 줄의 상태(requested → paid / cancelled) · 알림 시각 · 메모뿐이다.
 // ⚠️ 응답 · 로그에 디스코드 번호 · PUBG 계정 번호를 싣지 않는다(사람 = key · 스팀 닉).
 
+const { loadEffectiveMerge, aliasGroupOf, followMergeRoot } = require("./killrace-identity.cjs");
+
 const MIN_REQUEST = 30000;                 // 10/7 오너 「3만원 채우면」 — 잔액이 이 이상일 때만 요청이 열린다
 const LEDGER = "killrace_prize_ledger";
 const VERIFY = "killrace_prize_verifications";   // §74 — 회원 · 계정 한 쌍을 진행자가 확인했다는 표시
@@ -97,8 +99,16 @@ function createPrize(deps) {
     const rows = await sbSelect("event_defs", "select=id,name&order=id.asc&limit=500").catch(() => []);
     return Object.fromEntries(rows.map((r) => [Number(r.id), r.name]));
   }
-  const rowsOf = (platform, accountId) =>
-    sbSelect(LEDGER, `select=${LEDGER_COLS}&platform=eq.${enc(platform)}&account_id=eq.${enc(accountId)}&order=created_at.asc,id.asc&limit=500`);
+  const rowsOf = async (platform, accountId) => {
+    if (platform === "steam" && accountId) {
+      const { merge } = await loadEffectiveMerge(sbSelect);
+      const group = aliasGroupOf(accountId, merge);
+      if (group.length > 1) {
+        return sbSelect(LEDGER, `select=${LEDGER_COLS}&platform=eq.${enc(platform)}&account_id=in.(${group.map(enc).join(",")})&order=created_at.asc,id.asc&limit=500`);
+      }
+    }
+    return sbSelect(LEDGER, `select=${LEDGER_COLS}&platform=eq.${enc(platform)}&account_id=eq.${enc(accountId)}&order=created_at.asc,id.asc&limit=500`);
+  };
 
   // 회원 줄의 지금 연결 계정이 확인됐나 — 확인 줄의 계정까지 같아야 한다(다른 계정으로 다시 연결하면 다시 잠긴다)
   async function verifiedOf(member) {
@@ -157,20 +167,35 @@ function createPrize(deps) {
   async function getAdmin(req, res) {
     if (!isOwner(req)) return fail(res, 403, "owner_only");
     try {
-      const [rows, names, members, verifs] = await Promise.all([sbSelect(LEDGER, `select=${LEDGER_COLS}&order=created_at.asc,id.asc&limit=5000`), eventNames(),
+      const [rows, names, members, verifs, eff] = await Promise.all([sbSelect(LEDGER, `select=${LEDGER_COLS}&order=created_at.asc,id.asc&limit=5000`), eventNames(),
         sbSelect("killrace_members", "select=id,display_name,platform,account_id,ign,linked_at&account_id=not.is.null&limit=5000").catch(() => []),
-        sbSelect(VERIFY, "select=member_id,platform,account_id,verified_by,verified_at&limit=5000").catch(() => [])]);
-      const memberByAcc = new Map(members.map((m) => [`${m.platform}|${m.account_id}`, m]));
+        sbSelect(VERIFY, "select=member_id,platform,account_id,verified_by,verified_at&limit=5000").catch(() => []),
+        loadEffectiveMerge(sbSelect)]);
+      const merge = (eff && eff.merge) || {};
+      const rootOf = (plat, acc) => (plat === "steam" && acc ? followMergeRoot(merge, acc) : acc);
+      const memberByAcc = new Map();
+      for (const m of members) {
+        memberByAcc.set(`${m.platform}|${m.account_id}`, m);
+        const canonical = rootOf(m.platform, m.account_id);
+        if (canonical && !memberByAcc.has(`${m.platform}|${canonical}`)) {
+          memberByAcc.set(`${m.platform}|${canonical}`, m);
+        }
+      }
       const verifByMember = new Map(verifs.map((v) => [Number(v.member_id), v]));
       const verifyOf = (m) => { const v = m && verifByMember.get(Number(m.id)); return v && v.platform === m.platform && v.account_id === m.account_id ? v : null; };
       const people = new Map();
       for (const r of rows) {
-        const k = `${r.platform}|${r.account_id}`;
-        if (!people.has(k)) people.set(k, { rows: [], ign: r.ign, account_id: r.account_id });
-        const p = people.get(k); p.rows.push(r); if (r.ign) p.ign = r.ign;
+        const canonicalAcc = rootOf(r.platform, r.account_id);
+        const k = `${r.platform}|${canonicalAcc}`;
+        if (!people.has(k)) people.set(k, { rows: [], ign: r.ign, ownIgn: null, account_id: canonicalAcc });
+        const p = people.get(k);
+        p.rows.push(r);
+        if (r.ign) p.ign = r.ign;
+        if (r.account_id === canonicalAcc && r.ign) p.ownIgn = r.ign;
       }
+      for (const p of people.values()) if (p.ownIgn) p.ign = p.ownIgn;
       const pending = rows.filter((r) => r.kind === "payout" && r.status === "requested").map((r) => {
-        const p = people.get(`${r.platform}|${r.account_id}`);
+        const p = people.get(`${r.platform}|${rootOf(r.platform, r.account_id)}`);
         return { id: r.id, ign: r.ign, key: keyOf(r.account_id), amount: Number(r.amount), requestedAt: r.requested_at, notified: !!r.request_notified_at,
           perEvent: perEventOf(p.rows, names), taxNote: p.rows.some(needsTax) ? TAX_NOTE : null };
       });

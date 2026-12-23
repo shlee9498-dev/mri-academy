@@ -14,6 +14,7 @@ const {
   scoring: { SLOT_PENALTY, TIER_DEATH_PENALTY_NONE, tierDeathPenaltyOf, isZeroContrib, CHICKEN_BONUS, baseScore, raceScore },
   _test: { mapKo },
 } = require("./killrace.cjs");
+const { buildClanRegistryDiscordQuery, resolveRegistryAccounts } = require("./killrace-identity.cjs");
 
 const CAPTAIN_KEY_PREFIX = "killrace:captain:";
 const AUTO_CURRENT_KEY = "killrace:auto:current";
@@ -867,8 +868,10 @@ function createCaptain(deps) {
           if (mem.ign) verifiedIgns.add(String(mem.ign).trim().toLowerCase());
         }
         if (sbSelect) {
-          const regs = await sbSelect("clan_registry", `select=account_id,pubg_name&discord_id=eq.${encodeURIComponent(uid)}&limit=5`).catch(() => []);
-          for (const r of Array.isArray(regs) ? regs : []) {
+          const regs = await sbSelect("clan_registry", buildClanRegistryDiscordQuery(uid)).catch(() => []);
+          const resolvedReg = resolveRegistryAccounts(regs);
+          const regPool = resolvedReg.steamAccounts.length ? resolvedReg.steamAccounts : resolvedReg.accounts;
+          for (const r of regPool) {
             if (r && r.account_id) verifiedAccs.add(String(r.account_id));
             if (r && r.pubg_name) verifiedIgns.add(String(r.pubg_name).trim().toLowerCase());
           }

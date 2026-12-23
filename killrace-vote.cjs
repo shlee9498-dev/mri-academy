@@ -4,6 +4,8 @@
 // **이 모듈은 투표 표(killrace_vote_ballots)만 쓴다** — 코인 원장 · 상금 원장 · 매점 품목 표를 건드리지 않는다.
 // ⚠️ 응답 · 로그에 계정 번호 · 디스코드 번호 · 제안 글(오너 admin 말고)을 싣지 않는다. 마감 전엔 득표 · 참여 인원도 숨긴다.
 
+const { loadEffectiveMerge, followMergeRoot } = require("./killrace-identity.cjs");
+
 const TABLE = "killrace_vote_ballots";
 const POLL_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const LINK_RE = /https?:|www\.|discord\.gg/i;
@@ -112,8 +114,8 @@ function createVote(deps) {
   const opsGet = async (key) => { const r = await sbSelect("ops_state", `select=value&key=eq.${enc(key)}&limit=1`); return r[0] ? r[0].value : null; };
   async function rootOfFn() {
     const v = await opsGet("killrace:people").catch(() => null);
-    const merge = (v && v.merge) || {};
-    return (acc) => { let cur = acc; const seen = new Set([cur]); while (typeof merge[cur] === "string" && !seen.has(merge[cur])) { cur = merge[cur]; seen.add(cur); } return cur; };
+    const { merge } = await loadEffectiveMerge(sbSelect, (v && v.merge) || {});
+    return (acc) => followMergeRoot(merge, acc);
   }
   async function pollOf(id) {
     if (typeof id !== "string" || !POLL_ID_RE.test(id)) return null;

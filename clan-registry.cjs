@@ -6,6 +6,14 @@
 //   - 2계정 보유 상태에서 3번째 새 닉네임 등록 시도 → 차단 + 기존 등록 목록 2개 표시 + 등록 해제 안내
 //   - 등록 해제(닉네임 또는 버튼) + 내 등록계 조회 지원 (SCD-2 registry_history 보존)
 
+const {
+  sortRegistryRows,
+  resolveRegistryAccounts,
+  pickRegisteredAccount,
+  buildClanRegistryDiscordQuery,
+  lookupUserClanRegistry,
+} = require("./killrace-identity.cjs");
+
 const MAX_CLAN_REGISTRY_PER_USER = 2;
 
 const MAX_REGISTRY_BLOCK_MESSAGE =
@@ -544,4 +552,9 @@ module.exports = {
   isLegacyUniqueConstraintError,
   isMaxAccountsTriggerError,
   createRegistryService,
+  sortRegistryRows,
+  resolveRegistryAccounts,
+  pickRegisteredAccount,
+  buildClanRegistryDiscordQuery,
+  lookupUserClanRegistry,
 };

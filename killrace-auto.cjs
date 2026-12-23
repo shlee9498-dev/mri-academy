@@ -21,6 +21,12 @@ const { humanRows } = require("./killrace-detail.cjs");
 const { normSheetUrl, VALID_TIME_CUT_MODES, VALID_PRIZE_SPLIT_MODES, PRIZE_POOL_MAX_KRW, tierDeathPenaltyOf } = require("./killrace.cjs");
 const { computePrizeSplit, reconcileTeamReports, captainKey } = require("./killrace-captain.cjs");
 const { enrichEntryTier, isValidSnowflake, buildDiscordThreadUrl } = require("./killrace-auto-sync.cjs");
+const {
+  lookupUserClanRegistry,
+  lookupPubgNameClanRegistry,
+  pickRegisteredAccount,
+  loadEffectiveMerge,
+} = require("./killrace-identity.cjs");
 
 const AUTO_CURRENT_KEY = "killrace:auto:current";
 const AUTO_SCHEDULE_KEY = "killrace:auto:schedule";
@@ -761,7 +767,7 @@ function createAuto(deps) {
       if (!raw.length || !matches.length) return new Map();
       const rows = humanRows(raw);
       const v = people && people[0] && people[0].value;
-      const merge = v && v.merge;
+      const { merge } = await loadEffectiveMerge(sbSelect, (v && v.merge) || {});
       const exclude = statsExcludeOf(ex && ex[0] && ex[0].value);
       const keyOf = keyMaker("auto-season-career");
       const isOff = (r) => Number(r.event_id) >= OFFICIAL_SINCE_EVENT_ID;
@@ -773,18 +779,55 @@ function createAuto(deps) {
     }
   }
 
-  async function lookupClanRegistry({ discordId, pubgName }) {
+  async function lookupClanRegistry({ discordId, pubgName, preferredIgn } = {}) {
     if (!sbSelect) return null;
     try {
       if (discordId) {
-        const rows = await sbSelect("clan_registry", `select=discord_id,discord_name,pubg_name,account_id&discord_id=eq.${encodeURIComponent(String(discordId))}&limit=1`);
-        if (rows && rows.length) return rows[0];
+        const resolved = await lookupUserClanRegistry(sbSelect, discordId);
+        const chosen = pickRegisteredAccount(resolved, { preferredIgn: preferredIgn || null });
+        if (chosen) {
+          return {
+            ...chosen,
+            steamAccounts: resolved.steamAccounts,
+            accounts: resolved.accounts,
+            accountIds: resolved.accountIds,
+            account_ids: resolved.accountIds,
+            steamAccountIds: resolved.steamAccountIds,
+            igns: resolved.igns,
+            steamIgns: resolved.steamIgns,
+          };
+        }
       }
       if (pubgName) {
-        const pat = encodeURIComponent(String(pubgName).replace(/[\\%_*]/g, (c) => "\\" + c));
-        const rows = await sbSelect("clan_registry", `select=discord_id,discord_name,pubg_name,account_id&pubg_name=ilike.${pat}&limit=5`);
-        const hit = (rows || []).find((r) => String(r.pubg_name || "").toLowerCase() === String(pubgName).toLowerCase());
-        if (hit) return hit;
+        const byIgn = await lookupPubgNameClanRegistry(sbSelect, pubgName);
+        const hit = byIgn.primary;
+        if (hit) {
+          if (hit.discord_id) {
+            const byDc = await lookupUserClanRegistry(sbSelect, hit.discord_id);
+            if (byDc.accounts.length) {
+              return {
+                ...hit,
+                steamAccounts: byDc.steamAccounts,
+                accounts: byDc.accounts,
+                accountIds: byDc.accountIds,
+                account_ids: byDc.accountIds,
+                steamAccountIds: byDc.steamAccountIds,
+                igns: byDc.igns,
+                steamIgns: byDc.steamIgns,
+              };
+            }
+          }
+          return {
+            ...hit,
+            steamAccounts: byIgn.steamAccounts,
+            accounts: byIgn.accounts,
+            accountIds: byIgn.accountIds,
+            account_ids: byIgn.accountIds,
+            steamAccountIds: byIgn.steamAccountIds,
+            igns: byIgn.igns,
+            steamIgns: byIgn.steamIgns,
+          };
+        }
       }
     } catch (_) { /* clan_registry 미존재/오류 시 비차단 */ }
     return null;
@@ -1055,7 +1098,7 @@ function createAuto(deps) {
       }
       const [m, regByDc] = await Promise.all([
         Promise.resolve(memberOf(discordId)).catch(() => null),
-        lookupClanRegistry({ discordId }),
+        lookupClanRegistry({ discordId, preferredIgn: pubgName || null }),
       ]);
       memberRec = m;
       clanRec = regByDc;
@@ -1069,7 +1112,11 @@ function createAuto(deps) {
       const requireRegistered = b.requireRegistered === true || (!pubgName && !!discordId);
       const [m, reg] = await Promise.all([
         discordId ? Promise.resolve(memberOf(discordId)).catch(() => null) : Promise.resolve(null),
-        lookupClanRegistry({ discordId, pubgName: b.requireRegistered === true && discordId ? null : pubgName }),
+        lookupClanRegistry({
+          discordId,
+          pubgName: b.requireRegistered === true && discordId ? null : pubgName,
+          preferredIgn: pubgName || null,
+        }),
       ]);
       memberRec = m;
       clanRec = reg;
@@ -1098,8 +1145,49 @@ function createAuto(deps) {
 
     if (tier == null && lookupTier) {
       const enriched = await enrichEntryTier({ accountId, pubgName, tier: null }, lookupTier);
-      if (enriched && enriched.tier != null) tier = enriched.tier;
+      if (enriched && enriched.tier != null) {
+        tier = enriched.tier;
+      } else {
+        // 2계정 보유 유저: 선택한 스팀 계정에 티어가 없으면 동일 discord_id 의 다른 등록 스팀 계정·연결 회원 계정에서 티어 조회
+        const altCands = [];
+        const seenCand = new Set([`${accountId || ""}|${pubgName.toLowerCase()}`]);
+        const pushCand = (acc, ign) => {
+          const a = acc ? String(acc).trim() : null;
+          const n = ign ? String(ign).trim() : null;
+          if (!a && !n) return;
+          const k = `${a || ""}|${(n || "").toLowerCase()}`;
+          if (seenCand.has(k)) return;
+          seenCand.add(k);
+          altCands.push({ accountId: a, pubgName: n });
+        };
+        if (clanRec && Array.isArray(clanRec.steamAccounts)) {
+          for (const sr of clanRec.steamAccounts) pushCand(sr && sr.account_id, sr && sr.pubg_name);
+        }
+        if (memberRec) pushCand(memberRec.account_id, memberRec.ign);
+        for (const cand of altCands) {
+          const altEnriched = await enrichEntryTier({ accountId: cand.accountId, pubgName: cand.pubgName, tier: null }, lookupTier);
+          if (altEnriched && altEnriched.tier != null) {
+            tier = altEnriched.tier;
+            break;
+          }
+        }
+      }
     }
+
+    const ownLowerIgns = new Set([pubgName.toLowerCase()]);
+    const ownAccountIds = new Set();
+    if (accountId) ownAccountIds.add(accountId);
+    if (clanRec && Array.isArray(clanRec.igns)) {
+      for (const n of clanRec.igns) if (n) ownLowerIgns.add(String(n).trim().toLowerCase());
+    }
+    if (clanRec && Array.isArray(clanRec.accountIds)) {
+      for (const a of clanRec.accountIds) if (a) ownAccountIds.add(String(a).trim());
+    }
+    if (memberRec && memberRec.ign) ownLowerIgns.add(String(memberRec.ign).trim().toLowerCase());
+    if (memberRec && memberRec.account_id) ownAccountIds.add(String(memberRec.account_id).trim());
+    const altSteamIgns = clanRec && Array.isArray(clanRec.steamIgns)
+      ? clanRec.steamIgns.filter((n) => n && String(n).trim().toLowerCase() !== pubgName.toLowerCase())
+      : [];
 
     // 웹앱 JWT · 디코 1-Tap(host=true) 공통 경로에서 최근 전적 활성 검사 (휴면/부계 경고)
     if (checkRecentActivity) {
@@ -1116,7 +1204,8 @@ function createAuto(deps) {
       const entries = Array.isArray(session.entries) ? session.entries.slice() : [];
       const lowIgn = pubgName.toLowerCase();
       const byDcIdx = discordId ? entries.findIndex((e) => e.discordId && String(e.discordId) === String(discordId)) : -1;
-      const byIgnIdx = entries.findIndex((e) => String(e.pubgName || "").toLowerCase() === lowIgn);
+      const byIgnIdx = entries.findIndex((e) => ownLowerIgns.has(String(e.pubgName || "").trim().toLowerCase())
+        || (e.accountId && ownAccountIds.has(String(e.accountId).trim())));
 
       // 다른 디스코드 계정이 이미 같은 인게임 닉으로 신청한 경우 거절
       if (byIgnIdx !== -1 && byIgnIdx !== byDcIdx && discordId && entries[byIgnIdx].discordId && entries[byIgnIdx].discordId !== discordId) {
@@ -1142,11 +1231,12 @@ function createAuto(deps) {
               ? h.teams.flatMap((t) => (Array.isArray(t) ? t : (t && Array.isArray(t.members) ? t.members.map((m) => m && m.ign) : [])))
               : [];
             const hPartIgns = Array.isArray(h.participantIgns) ? h.participantIgns : [];
-            if ([...hTeamIgns, ...hPartIgns].some((n) => n && String(n).trim().toLowerCase() === lowIgn)) return true;
+            if ([...hTeamIgns, ...hPartIgns].some((n) => n && ownLowerIgns.has(String(n).trim().toLowerCase()))) return true;
             const hEntries = Array.isArray(h.entries) ? h.entries : [];
             return hEntries.some((he) =>
               (discordId && he && he.discordId && String(he.discordId) === String(discordId)) ||
-              (he && String(he.pubgName || "").trim().toLowerCase() === lowIgn)
+              (he && ownLowerIgns.has(String(he.pubgName || "").trim().toLowerCase())) ||
+              (he && he.accountId && ownAccountIds.has(String(he.accountId).trim()))
             );
           });
         }
@@ -1171,6 +1261,7 @@ function createAuto(deps) {
           discordName: discordName || prev.discordName || null,
           pubgName,
           ...(accountId || prev.accountId ? { accountId: accountId || prev.accountId } : {}),
+          ...(altSteamIgns.length ? { altIgns: altSteamIgns } : (Array.isArray(prev.altIgns) && prev.altIgns.length ? { altIgns: prev.altIgns } : {})),
           role: effectiveRole,
           checkedIn,
           checkedInAt: checkedIn ? (prev.checkedInAt || at) : null,
@@ -1195,6 +1286,7 @@ function createAuto(deps) {
           discordName: discordName || null,
           pubgName,
           ...(accountId ? { accountId } : {}),
+          ...(altSteamIgns.length ? { altIgns: altSteamIgns } : {}),
           role: effectiveRole,
           checkedIn,
           checkedInAt: checkedIn ? at : null,
@@ -1412,14 +1504,17 @@ function createAuto(deps) {
 
       // 2) ops_state['killrace:tiers'] 티어 prior + 공식 우선(미보유자 베타 폴백) 커리어 전적 보강 + 45기 텟생 안전 기본 티어 후 밸런서 호출
       const enriched = merged.map((p) => {
-        const hit = tierMap[p.ign.toLowerCase()] || null;
+        const altIgnList = Array.isArray(p.altIgns) ? p.altIgns.map((n) => String(n || "").trim().toLowerCase()).filter(Boolean) : [];
+        const hit = tierMap[p.ign.toLowerCase()] || altIgnList.map((n) => tierMap[n]).find(Boolean) || null;
         const hitIsFirst = !!(hit && hit.isFirstParticipation === true);
         let tier = p.tier != null && p.tier !== "" && Number.isFinite(Number(p.tier))
           ? Number(p.tier)
           : (!hitIsFirst && hit && hit.tier != null && hit.tier !== "" && Number.isFinite(Number(hit.tier)) ? Number(hit.tier) : null);
         const hasExplicitBpi = p.cps != null || p.bpiScore != null || p.bpi != null || p.bpiTier != null || p.gdcupTier != null;
         const hasExplicitCareer = p.career != null || (Number(p.games) || 0) > 0;
-        const careerHit = !hasExplicitCareer ? (careerMap.get(p.ign.toLowerCase()) || null) : null;
+        const careerHit = !hasExplicitCareer
+          ? (careerMap.get(p.ign.toLowerCase()) || altIgnList.map((n) => careerMap.get(n)).find(Boolean) || null)
+          : null;
         const hasPriorCareer = hasExplicitCareer
           ? ((p.career && Number(p.career.games) > 0) || (Number(p.games) || 0) > 0)
           : (careerHit != null && (Number(careerHit.games) || 0) > 0);

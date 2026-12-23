@@ -485,14 +485,18 @@ function slotMatchKind(slot, p) {
   if (!slot || !p || slot.recipientType !== "clan" || slot.status === "cancelled") return null;
   const pAcc = p.linked ? p.accountId : (p.siteAccountId || null);
   const pIgn = p.linked ? p.ign : (p.siteIgn || null);
-  if (!pAcc && !pIgn) return null;
+  const extraAccs = Array.isArray(p.accountIds) ? p.accountIds.filter(Boolean) : [];
+  const extraIgns = Array.isArray(p.siteIgns) ? p.siteIgns.filter(Boolean) : [];
+  const allIgns = [pIgn, ...extraIgns].filter(Boolean);
+  if (!pAcc && !extraAccs.length && !allIgns.length) return null;
   if (!slot.isGuest) {
     if (slot.accountId && pAcc && (!p.linked || slot.platform === p.platform) && slot.accountId === pAcc) return "self";
-    if (slotIgnMatches(slot, pIgn)) return "self";
-  } else if (slotIgnMatches(slot, pIgn)) {
+    if (slot.accountId && extraAccs.length && (!slot.platform || slot.platform === "steam") && extraAccs.includes(slot.accountId)) return "self";
+    if (allIgns.some((n) => slotIgnMatches(slot, n))) return "self";
+  } else if (allIgns.some((n) => slotIgnMatches(slot, n))) {
     return "self";
   }
-  if (slot.proxyIgn && pIgn && String(slot.proxyIgn).toLowerCase() === String(pIgn).toLowerCase()) return "proxy";
+  if (slot.proxyIgn && allIgns.some((n) => String(slot.proxyIgn).toLowerCase() === String(n).toLowerCase())) return "proxy";
   return null;
 }
 
@@ -915,7 +919,7 @@ function createGift(deps) {
   }
 
   async function listMyChoices(p, rawCid) {
-    const hasIdentity = !!(p && (p.linked || p.siteIgn || p.siteAccountId));
+    const hasIdentity = !!(p && (p.linked || p.siteIgn || p.siteAccountId || (Array.isArray(p.accountIds) && p.accountIds.length) || (Array.isArray(p.siteIgns) && p.siteIgns.length)));
     if (!hasIdentity) return { linked: false, verified: false, campaign: null, products: GCUP_CHOICE_LIST, slots: [] };
     const loaded = await loadCampaign(rawCid);
     if (loaded.error) return { status: 400, code: loaded.error };
@@ -935,7 +939,7 @@ function createGift(deps) {
   }
 
   async function chooseGcupSlot(p, slotId, body) {
-    const hasIdentity = !!(p && (p.linked || p.siteIgn || p.siteAccountId));
+    const hasIdentity = !!(p && (p.linked || p.siteIgn || p.siteAccountId || (Array.isArray(p.accountIds) && p.accountIds.length) || (Array.isArray(p.siteIgns) && p.siteIgns.length)));
     if (!hasIdentity) return { status: 409, code: "not_linked" };
     const sid = String(slotId || "").trim();
     if (!GCUP_SLOT_ID_RE.test(sid)) return { status: 400, code: "invalid_body" };
