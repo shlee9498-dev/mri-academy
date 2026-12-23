@@ -1,0 +1,26 @@
+{
+  "id": "/jarvis",
+  "name": "JARVIS 라이브 음성 비서",
+  "short_name": "JARVIS",
+  "description": "오너 전용 노룩 핸즈프리 라이브 음성 비서",
+  "start_url": "/jarvis",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080B10",
+  "theme_color": "#080B10",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
