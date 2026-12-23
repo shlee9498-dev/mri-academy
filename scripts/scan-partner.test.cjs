@@ -11,16 +11,39 @@ const SCAN_HTML = fs.readFileSync(path.join(ROOT, "scan.html"), "utf8");
 const PARTNER_HTML = fs.readFileSync(path.join(ROOT, "partner.html"), "utf8");
 
 function extractInlineScript(html) {
-  const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  const lower = html.toLowerCase();
   const blocks = [];
-  let m;
-  while ((m = re.exec(html))) {
-    const attrs = m[1] || "";
-    const body = (m[2] || "").trim();
+  let pos = 0;
+  while (pos < lower.length) {
+    const start = lower.indexOf("<script", pos);
+    if (start === -1) break;
+    const openEnd = lower.indexOf(">", start);
+    if (openEnd === -1) break;
+    const closeStart = lower.indexOf("</script", openEnd + 1);
+    if (closeStart === -1) break;
+    const closeEnd = lower.indexOf(">", closeStart);
+    if (closeEnd === -1) break;
+    const attrs = lower.slice(start + 7, openEnd);
+    const body = html.slice(openEnd + 1, closeStart).trim();
     if (!/\bsrc\s*=/i.test(attrs) && body) blocks.push(body);
+    pos = closeEnd + 1;
   }
   assert.ok(blocks.length >= 1, "인라인 스크립트가 있어야 한다");
   return blocks.join("\n");
+}
+
+function extractXmlLocs(xml) {
+  const locs = new Set();
+  let pos = 0;
+  while (pos < xml.length) {
+    const start = xml.indexOf("<loc>", pos);
+    if (start === -1) break;
+    const end = xml.indexOf("</loc>", start + 5);
+    if (end === -1) break;
+    locs.add(xml.slice(start + 5, end).trim());
+    pos = end + 6;
+  }
+  return locs;
 }
 
 function loadCore(html, globalName, extraGlobals = {}) {
@@ -106,7 +129,7 @@ test("/scan: GA4 이벤트 호출 및 gtag 미로드 시 안전 가드 + Canvas 
     ["scan_start", "scan_complete", "scan_card_save", "scan_cta_click"]
   );
 
-  // 3) Canvas 카드 렌더러가 예외 없이 그려지는지 mock 2d context 로 검증
+  // 3) Canvas 카드 렌더러가 예외 없이 그려지는지 mock 2d context 로 검증 (+ 긴 닉네임 말줄임 · 레이더 · 스탬프)
   const drawnTexts = [];
   const mockCtx = {
     fillStyle: "",
@@ -114,11 +137,14 @@ test("/scan: GA4 이벤트 호출 및 gtag 미로드 시 안전 가드 + Canvas 
     lineWidth: 1,
     font: "",
     textAlign: "left",
+    save() {},
+    restore() {},
     fillRect() {},
     beginPath() {},
     moveTo() {},
     lineTo() {},
     quadraticCurveTo() {},
+    arc() {},
     closePath() {},
     fill() {},
     stroke() {},
@@ -127,13 +153,17 @@ test("/scan: GA4 이벤트 호출 및 gtag 미로드 시 안전 가드 + Canvas 
   };
   const mockCanvas = { width: 0, height: 0, getContext: (k) => (k === "2d" ? mockCtx : null) };
   const evaluation = withGtag.core.evaluateAnswers(["zone_trap", "zone_trap", "zone_trap", "aim_duel", "info_blind"]);
-  assert.equal(withGtag.core.renderShareCard(mockCanvas, evaluation, "GmI_Test"), true);
+  assert.equal(evaluation.topPct, 60);
+  assert.equal(evaluation.severity, "CRITICAL");
+  assert.equal(withGtag.core.renderShareCard(mockCanvas, evaluation, "VeryLongPubgNicknameForEllipsisCheck_123456"), true);
   assert.equal(mockCanvas.width, 1080);
   assert.equal(mockCanvas.height, 1260);
-  assert.ok(drawnTexts.some((t) => t.includes("GmI_Test")));
+  assert.ok(drawnTexts.some((t) => t.startsWith("PLAYER · ") && t.endsWith("…")), "긴 닉네임 자동 말줄임");
   assert.ok(drawnTexts.some((t) => t.includes("자기장 지각·동선 고립형")));
+  assert.ok(drawnTexts.some((t) => t.includes("MRI-02 · LATE CIRCLE")));
   assert.ok(drawnTexts.some((t) => t.includes("290,000원")));
-  assert.ok(drawnTexts.some((t) => t.includes("mriacademy.gg/scan")));
+  assert.ok(drawnTexts.includes("mriacademy.gg/scan"));
+  assert.ok(drawnTexts.includes("VERIFIED"));
 });
 
 test("/partner: 정본 수치 100% 반영 · 3티어 견적 계산기 · 문의 메일 템플릿", () => {
@@ -213,6 +243,7 @@ test("보안·정적배포·카피 레드라인: 키·개인계좌·전화번호
   assert.match(redirects, /^\/partner\s+\/partner\.html\s+200$/m);
 
   const sitemap = fs.readFileSync(path.join(ROOT, "sitemap.xml"), "utf8");
-  assert.ok(sitemap.includes("https://mriacademy.gg/scan"));
-  assert.ok(sitemap.includes("https://mriacademy.gg/partner"));
+  const sitemapLocs = extractXmlLocs(sitemap);
+  assert.ok(sitemapLocs.has("https://mriacademy.gg/scan"));
+  assert.ok(sitemapLocs.has("https://mriacademy.gg/partner"));
 });

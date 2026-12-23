@@ -46,9 +46,10 @@
   --accent-soft: #EEF2FF;
   --accent-line: #C7D2FE;
   --ok: #047857;
-  --ok-soft: #ECFDF5;
+  --sig: #4F46E5;
+  --sig-soft: #EEF2FF;
+  --sig-line: #C7D2FE;
   --radius: 20px;
-  --radius-sm: 12px;
   --sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
   --disp: "Saira Condensed", "Pretendard Variable", Pretendard, sans-serif;
 }
@@ -85,7 +86,7 @@ p { margin: 0; }
 }
 
 .wrap {
-  max-width: 760px;
+  max-width: 780px;
   margin: 0 auto;
   padding-left: max(18px, env(safe-area-inset-left, 0px));
   padding-right: max(18px, env(safe-area-inset-right, 0px));
@@ -100,7 +101,7 @@ p { margin: 0; }
   border-bottom: 1px solid var(--line);
 }
 .topbar-in {
-  max-width: 760px;
+  max-width: 780px;
   margin: 0 auto;
   min-height: 60px;
   padding: 0 max(18px, env(safe-area-inset-left, 0px));
@@ -200,22 +201,19 @@ main {
   justify-content: center;
   gap: 8px;
   width: 100%;
-  min-height: 50px;
+  min-height: 52px;
   padding: 0 20px;
   border: 1px solid var(--line-strong);
   border-radius: 14px;
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 15px;
+  background: var(--ink);
+  color: #FFFFFF;
+  font-size: 15.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: border-color 160ms ease, background 160ms ease;
+  transition: background 160ms ease, transform 160ms ease;
 }
-.btn-secondary:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-}
+.btn-secondary:hover { background: #1F2937; }
+.btn-secondary:active { transform: translateY(1px); }
 
 .btn-ghost {
   display: inline-flex;
@@ -284,8 +282,9 @@ main {
   color: var(--sub);
 }
 .axis-idx {
-  font-size: 12px;
-  font-weight: 800;
+  font-family: var(--disp);
+  font-size: 14px;
+  font-weight: 700;
   color: var(--accent);
 }
 .intro-note {
@@ -304,12 +303,13 @@ main {
   margin-bottom: 12px;
 }
 .quiz-cat {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--accent);
 }
 .quiz-step {
-  font-size: 14px;
+  font-family: var(--disp);
+  font-size: 16px;
   font-weight: 700;
   color: var(--ink);
 }
@@ -376,8 +376,9 @@ main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
-  font-weight: 800;
+  font-family: var(--disp);
+  font-size: 14px;
+  font-weight: 700;
   margin-top: 1px;
 }
 .choice-btn:hover .choice-tag,
@@ -398,61 +399,192 @@ main {
   color: var(--muted);
 }
 
-/* Result Screen */
+/* Result Screen — VLR Pro Report x Swiss Editorial */
 .result-stack {
   display: flex;
   flex-direction: column;
   gap: 18px;
 }
-.result-code {
-  display: inline-flex;
+.report-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.report-banner {
+  background: var(--ink);
+  color: #FFFFFF;
+  padding: 16px 24px;
+  display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.report-banner-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.report-kicker {
+  font-family: var(--disp);
   font-size: 13px;
   font-weight: 700;
-  color: var(--accent);
+  letter-spacing: 0.08em;
+  color: #D1D5DB;
+}
+.report-official {
+  font-size: 14px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+.report-code-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--sig);
+  color: #FFFFFF;
+  font-family: var(--disp);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.report-body {
+  padding: 26px 24px;
+}
+.report-hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
 }
 .result-title {
-  margin-top: 10px;
-  font-size: 28px;
+  font-size: 32px;
+  line-height: 1.18;
 }
 .result-sub {
   margin-top: 6px;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--muted);
 }
-.result-metaphor {
-  margin: 16px 0 0;
+.risk-meter {
+  flex-shrink: 0;
+  text-align: right;
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+}
+.risk-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.risk-pct {
+  display: block;
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--sig);
+  letter-spacing: -0.03em;
+  margin-top: 2px;
+}
+.risk-grade {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--sig-soft);
+  color: var(--sig);
+  font-family: var(--disp);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.result-fact {
+  margin: 20px 0 0;
   padding: 16px 18px;
-  border: 1px solid var(--accent-line);
-  background: var(--accent-soft);
+  border: 1px solid var(--sig-line);
+  background: var(--sig-soft);
   border-radius: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.fact-badge {
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: #FFFFFF;
+  font-family: var(--disp);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  margin-top: 2px;
+}
+.fact-text {
   color: var(--ink);
   font-size: 15.5px;
-  font-weight: 600;
-  line-height: 1.55;
+  font-weight: 700;
+  line-height: 1.5;
 }
 
 .section-label {
   margin-top: 24px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   padding-top: 20px;
   border-top: 1px solid var(--line);
-  font-size: 14px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.section-label-ko {
+  font-size: 14.5px;
   font-weight: 800;
   color: var(--ink);
 }
+.section-label-en {
+  font-family: var(--disp);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
 
-/* 4-axis breakdown */
+/* Telemetry Grid (Radar SVG + Bars) */
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 20px;
+  align-items: center;
+}
+.radar-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px;
+}
+.radar-svg {
+  width: 100%;
+  max-width: 200px;
+  height: auto;
+  display: block;
+}
 .axis-bars {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 .axis-row {
   display: grid;
-  grid-template-columns: 112px 1fr 42px;
+  grid-template-columns: 88px 1fr 70px;
   align-items: center;
   gap: 10px;
   font-size: 13.5px;
@@ -466,7 +598,7 @@ main {
   font-weight: 800;
 }
 .axis-track {
-  height: 8px;
+  height: 10px;
   border-radius: 999px;
   background: var(--surface-alt);
   overflow: hidden;
@@ -477,15 +609,17 @@ main {
   background: var(--line-strong);
 }
 .axis-row.is-top .axis-fill {
-  background: var(--accent);
+  background: var(--sig);
 }
 .axis-pct {
   text-align: right;
   font-weight: 700;
   color: var(--muted);
+  white-space: nowrap;
 }
 .axis-row.is-top .axis-pct {
-  color: var(--accent);
+  color: var(--sig);
+  font-weight: 800;
 }
 
 /* Prescriptions */
@@ -504,27 +638,28 @@ main {
 }
 .rx-num {
   flex-shrink: 0;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 8px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 13px;
-  font-weight: 800;
+  background: var(--ink);
+  color: #FFFFFF;
+  font-family: var(--disp);
+  font-size: 14px;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-top: 2px;
+  margin-top: 1px;
 }
 .rx-title {
   display: block;
   font-size: 15.5px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--ink);
 }
 .rx-desc {
   display: block;
-  margin-top: 3px;
+  margin-top: 2px;
   font-size: 14.5px;
   color: var(--sub);
 }
@@ -538,7 +673,7 @@ main {
   flex-wrap: wrap;
 }
 .share-head h2 {
-  font-size: 19px;
+  font-size: 20px;
 }
 .share-desc {
   margin-top: 6px;
@@ -554,7 +689,7 @@ main {
 .nick-input {
   flex: 1;
   min-width: 0;
-  min-height: 44px;
+  min-height: 46px;
   padding: 0 14px;
   border: 1px solid var(--line-strong);
   border-radius: 12px;
@@ -568,7 +703,7 @@ main {
   border: 1px solid var(--line);
   border-radius: 16px;
   overflow: hidden;
-  background: var(--bg);
+  background: #F2F4F8;
 }
 .canvas-frame canvas {
   display: block;
@@ -683,15 +818,30 @@ footer {
 
 [hidden] { display: none !important; }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .panel { padding: 22px 18px; }
+  .report-banner { padding: 14px 18px; }
+  .report-body { padding: 22px 18px; }
   .intro-title { font-size: 26px; }
   .quiz-q { font-size: 19px; }
-  .result-title { font-size: 24px; }
+  .report-hero { flex-direction: column; gap: 14px; }
+  .risk-meter {
+    width: 100%;
+    text-align: left;
+    padding-left: 0;
+    padding-top: 12px;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .result-title { font-size: 26px; }
+  .telemetry-grid { grid-template-columns: 1fr; }
   .axes-list { grid-template-columns: 1fr; }
   .intro-metrics { gap: 8px; }
   .metric-val { font-size: 18px; }
-  .axis-row { grid-template-columns: 98px 1fr 38px; font-size: 13px; }
+  .axis-row { grid-template-columns: 78px 1fr 64px; font-size: 13px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -767,28 +917,61 @@ footer {
 
     <!-- 3. 결과 화면 -->
     <section id="viewResult" class="result-stack" hidden aria-labelledby="resultTitle">
-      <article class="panel">
-        <span id="resultCode" class="result-code num">MRI-01 · 30초 배그 MRI 진단 결과</span>
-        <h2 id="resultTitle" class="result-title"></h2>
-        <p id="resultSub" class="result-sub"></p>
-        <blockquote id="resultMetaphor" class="result-metaphor"></blockquote>
+      <article id="reportCard" class="report-card">
+        <div class="report-banner">
+          <div class="report-banner-left">
+            <span class="report-kicker">PUBG TACTICAL MRI REPORT</span>
+            <span class="report-official">MRI ACADEMY · RANK #1 공식 진단</span>
+          </div>
+          <span id="resultCodePill" class="report-code-pill num">MRI-01 · OVERDRIVE</span>
+        </div>
 
-        <h3 class="section-label">내 사망 패턴 비중</h3>
-        <div id="axisBars" class="axis-bars"></div>
+        <div class="report-body">
+          <div class="report-hero">
+            <div>
+              <h2 id="resultTitle" class="result-title"></h2>
+              <p id="resultSub" class="result-sub"></p>
+            </div>
+            <div class="risk-meter">
+              <span class="risk-label">주원인 비중</span>
+              <span id="resultTopPct" class="risk-pct num">60%</span>
+              <span id="resultSeverity" class="risk-grade">CRITICAL</span>
+            </div>
+          </div>
 
-        <h3 class="section-label">당장 다음 판에 적용할 실전 처방 2가지</h3>
-        <ol id="rxList" class="rx-list"></ol>
+          <div class="result-fact">
+            <span class="fact-badge">FACT</span>
+            <p id="resultMetaphor" class="fact-text"></p>
+          </div>
+
+          <h3 class="section-label">
+            <span class="section-label-ko">4축 교전 사망 패턴 스캔</span>
+            <span class="section-label-en">4-AXIS TELEMETRY</span>
+          </h3>
+          <div class="telemetry-grid">
+            <div class="radar-wrap">
+              <svg id="radarSvg" class="radar-svg" viewBox="0 0 240 240" role="img" aria-label="4축 사망 패턴 레이더 차트"></svg>
+            </div>
+            <div id="axisBars" class="axis-bars"></div>
+          </div>
+
+          <h3 class="section-label">
+            <span class="section-label-ko">당장 다음 판에 적용할 핵심 처방 2가지</span>
+            <span class="section-label-en">PRESCRIPTION</span>
+          </h3>
+          <ol id="rxList" class="rx-list"></ol>
+        </div>
       </article>
 
       <!-- HTML5 Canvas PNG 공유 카드 -->
       <article class="panel" aria-labelledby="shareTitle">
         <div class="share-head">
-          <h2 id="shareTitle">디코·클랜방에 내 배그 MRI 공유하기</h2>
+          <h2 id="shareTitle">디코·클랜방에 내 배그 MRI 리포트 공유하기</h2>
         </div>
-        <p class="share-desc">닉네임을 적으면 결과 카드에 함께 새겨져요. 입력하지 않아도 바로 이미지로 저장할 수 있어요.</p>
+        <p class="share-desc">배그 닉네임을 입력하면 공식 리포트 카드에 바로 반영돼요. 입력하지 않아도 PNG 이미지로 저장할 수 있어요.</p>
         <div class="nick-row">
-          <label for="nickInput" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">배그 닉네임 (선택)</label>
-          <input id="nickInput" class="nick-input" type="text" maxlength="20" placeholder="배그 닉네임 입력 (선택 · 서버 저장 안 함)" autocomplete="off">
+          <label for="nickInput" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">배그 닉네임 (선택)</label>
+          <input id="nickInput" class="nick-input" type="text" maxlength="24" placeholder="배그 닉네임 입력 (선택 · 서버 저장 안 함)" autocomplete="off">
         </div>
         <div class="canvas-frame">
           <canvas id="shareCanvas" width="1080" height="1260" aria-label="배그 MRI 진단 결과 공유 카드 미리보기"></canvas>
@@ -907,18 +1090,26 @@ footer {
     overpush: {
       slug: "overpush",
       code: "MRI-01",
+      callsign: "OVERDRIVE",
       axisLabel: "교전 타이밍",
+      shortAxis: "타이밍",
+      theme: {
+        main: "#E11D48",
+        soft: "#FFF1F2",
+        line: "#FECDD3",
+        fillRgba: "rgba(225, 29, 72, 0.20)"
+      },
       title: "교전 타이밍 과속형",
-      subtitle: "선진입 · 무리한 확킬 · 팀 커버 거리 이탈",
-      metaphor: "브레이크 없는 스포츠카처럼 팀보다 반 박자 먼저 튀어나가 킬각을 사망각으로 바꾸는 타입이에요",
+      subtitle: "선진입 독주 · 확킬 욕심 · 팀 커버 이탈",
+      metaphor: "핑 찍고 0.5초 만에 문 따고 들어가서,\n팀원 오기도 전에 관전석 1열 예매하는 타입",
       prescriptions: [
         {
-          title: "진입 전 2초, 팀 사선 거리부터 확인하기",
-          desc: "발소리가 들려도 바로 문으로 들어가지 말고, 팀원이 같이 쏴 줄 수 있는 거리인지 미니맵 한 번만 먼저 확인하세요."
+          title: "들어가기 전 미니맵 1초 체크",
+          desc: "팀원이 같이 쏴 줄 거리 안일 때만 1선으로 들어가세요."
         },
         {
-          title: "기절 직후 확킬 대신 한 발 빠져 재정렬하기",
-          desc: "한 명을 눕힌 순간 상대 팀원이 트레이드 각을 봅니다. 확킬 욕심을 끊고 엄폐 뒤로 빠져 두 번째 적을 먼저 잡으세요."
+          title: "기절시키면 확킬 금지, 각 전환부터",
+          desc: "한 명 눕힌 직후 엄폐 뒤로 빠져 트레이드 각부터 끊으세요."
         }
       ],
       cta: {
@@ -933,18 +1124,26 @@ footer {
     zone_trap: {
       slug: "zone_trap",
       code: "MRI-02",
+      callsign: "LATE CIRCLE",
       axisLabel: "자기장 동선",
+      shortAxis: "자기장",
+      theme: {
+        main: "#B45309",
+        soft: "#FFFBEB",
+        line: "#FDE68A",
+        fillRgba: "rgba(180, 83, 9, 0.20)"
+      },
       title: "자기장 지각·동선 고립형",
       subtitle: "외곽 잔류 · 늦은 인서클 · 3파전 포위",
-      metaphor: "막차 놓친 출근길처럼 매 페이즈 한 박자 늦게 출발해 남들이 깔아 둔 포위망으로 걸어 들어가는 타입이에요",
+      metaphor: "파밍 10초 더 하다 블루존 등에 업고 뛰어들어,\n남들 포위망에 킬 배달 가는 타입",
       prescriptions: [
         {
-          title: "1페이즈 끝나기 전에 차량과 다음 거점 확정하기",
-          desc: "파밍 욕심을 30초만 줄이고 2페이즈가 뜨자마자 중심부 빈 능선이나 집단지부터 먼저 선점하세요."
+          title: "1페이즈 끝나기 전 차량·거점 확정",
+          desc: "파밍 30초만 줄이고 2페이즈 뜨자마자 중심 빈 능선부터 선점하세요."
         },
         {
-          title: "외곽 교전은 15초 안에 정리, 길어지면 바로 이탈하기",
-          desc: "블루존을 등지고 길게 싸우면 이겨도 다음 이동이 막힙니다. 킬 욕심을 끊고 차를 돌려 인서클부터 확보하세요."
+          title: "외곽 교전 15초 컷, 길어지면 바로 이탈",
+          desc: "블루존 등진 싸움은 이겨도 막힙니다. 킬 욕심 끊고 바로 차에 타세요."
         }
       ],
       cta: {
@@ -959,18 +1158,26 @@ footer {
     aim_duel: {
       slug: "aim_duel",
       code: "MRI-03",
+      callsign: "RECOIL DRIFT",
       axisLabel: "초탄 교전",
+      shortAxis: "초탄",
+      theme: {
+        main: "#4F46E5",
+        soft: "#EEF2FF",
+        line: "#C7D2FE",
+        fillRgba: "rgba(79, 70, 229, 0.20)"
+      },
       title: "초탄 흔들림·교전 손해형",
-      subtitle: "초탄 조준 이탈 · 중거리 연사 반동 · 불리한 각 맞딜",
-      metaphor: "먼저 칼을 뽑고도 첫 합에서 손목이 흔들려 유리한 선공 교전을 매번 아쉽게 내주는 타입이에요",
+      subtitle: "초탄 이탈 · 중거리 연사 반동 · 불리한 각 맞딜",
+      metaphor: "먼저 보고 먼저 쐈는데 에임이 하늘로 치솟아,\n상대한테 짜릿한 역전킬 퍼 주는 타입",
       prescriptions: [
         {
-          title: "첫 5발이 빗나가면 탄창 비우지 말고 바로 숨기",
-          desc: "선공을 놓친 채 끝까지 연사하면 반동이 커져 역전당합니다. 5~7발 끊어 쏘고 엄폐 뒤에서 각을 리셋하세요."
+          title: "첫 5발 빗나가면 탄창 비우지 말고 숨기",
+          desc: "반동 튄 채 버티면 역전당합니다. 5~7발 끊어 쏘고 엄폐 뒤에서 리셋하세요."
         },
         {
-          title: "피킹 전 크로스헤어를 미리 적 가슴·머리 높이에 두기",
-          desc: "적을 보고 에임을 크게 옮기면 초탄이 튑니다. 벽 뒤에서 미리 조준 높이를 맞춰 두고 짧게 피킹하세요."
+          title: "피킹 전 크로스헤어 가슴·머리선 고정",
+          desc: "벽 뒤에서 조준 높이를 미리 맞춰 두고 짧게 빼꼼해 초탄을 박으세요."
         }
       ],
       cta: {
@@ -985,18 +1192,26 @@ footer {
     info_blind: {
       slug: "info_blind",
       code: "MRI-04",
+      callsign: "BLIND FLANK",
       axisLabel: "정보·오더",
+      shortAxis: "정보",
+      theme: {
+        main: "#0F766E",
+        soft: "#F0FDFA",
+        line: "#99F6E4",
+        fillRgba: "rgba(15, 118, 110, 0.20)"
+      },
       title: "정보·오더 공백형",
-      subtitle: "사운드 누락 · 주변 팀 카운팅 실패 · 사각지대 피격",
-      metaphor: "사이드미러 없이 차선을 바꾸듯 정면 한 팀만 보다가 사각지대 사선에 허무하게 무너지는 타입이에요",
+      subtitle: "사운드 누락 · 주변 팀 카운팅 실패 · 뒷치기 피격",
+      metaphor: "앞에 1명 잡겠다고 줌만 쪼다가,\n옆 능선 총알에 '어디야?' 외치고 바로 눕는 타입",
       prescriptions: [
         {
-          title: "교전 전 3초, 양옆 사선과 킬로그 먼저 훑기",
-          desc: "눈앞 적만 쪼지 말고 방금 들린 총소리 방향과 킬로그로 근처에 몇 팀이 남았는지부터 확인하세요."
+          title: "교전 전 3초, 양옆 사선과 킬로그 스캔",
+          desc: "정면 1팀만 보지 말고 총소리 방향과 킬로그로 주변 생존 팀 수부터 세세요."
         },
         {
-          title: "방향 · 인원 · 거리 3단어 브리핑 습관 들이기",
-          desc: "길게 설명하려다 타이밍을 놓치지 말고 짧은 3단어 브리핑만 먼저 던져도 팀 전체가 뒷치기를 같이 막아 줘요."
+          title: "방향 · 인원 · 거리 3단어 브리핑 먼저",
+          desc: "짧은 3단어 콜만 먼저 던져도 팀 전체가 사각지대 뒷치기를 같이 막아 줘요."
         }
       ],
       cta: {
@@ -1042,16 +1257,21 @@ footer {
       return {
         slug: slug,
         label: DIAGNOSIS_TYPES[slug].axisLabel,
+        shortLabel: DIAGNOSIS_TYPES[slug].shortAxis,
         count: counts[slug],
         pct: pct,
         isTop: slug === winner
       };
     });
+    var topPct = total > 0 ? Math.round((counts[winner] / total) * 100) : 0;
+    var severity = topPct >= 60 ? "CRITICAL" : "WARNING";
     return {
       winner: winner,
       result: DIAGNOSIS_TYPES[winner],
       counts: counts,
       total: total,
+      topPct: topPct,
+      severity: severity,
       breakdown: breakdown,
       ctaUrl: buildCtaUrl(winner)
     };
@@ -1071,20 +1291,53 @@ footer {
     return false;
   }
 
-  function wrapCanvasText(ctx, text, maxWidth) {
-    var words = String(text || "").split(" ");
-    var lines = [];
-    var current = "";
-    for (var i = 0; i < words.length; i++) {
-      var test = current ? current + " " + words[i] : words[i];
-      if (ctx.measureText(test).width > maxWidth && current) {
-        lines.push(current);
-        current = words[i];
-      } else {
-        current = test;
-      }
+  function truncateCanvasText(ctx, text, maxWidth) {
+    var s = String(text || "").trim();
+    if (!s) return "";
+    if (ctx.measureText(s).width <= maxWidth) return s;
+    var ellipsis = "…";
+    var out = s;
+    while (out.length > 1 && ctx.measureText(out + ellipsis).width > maxWidth) {
+      out = out.slice(0, -1);
     }
-    if (current) lines.push(current);
+    return out + ellipsis;
+  }
+
+  function wrapCanvasText(ctx, text, maxWidth) {
+    var paragraphs = String(text || "").split("\n");
+    var lines = [];
+    for (var pi = 0; pi < paragraphs.length; pi++) {
+      var words = paragraphs[pi].split(" ");
+      var current = "";
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i];
+        var test = current ? current + " " + w : w;
+        if (ctx.measureText(test).width > maxWidth) {
+          if (current) {
+            lines.push(current);
+            current = "";
+          }
+          if (ctx.measureText(w).width > maxWidth) {
+            var chunk = "";
+            for (var c = 0; c < w.length; c++) {
+              var nextChunk = chunk + w[c];
+              if (ctx.measureText(nextChunk).width > maxWidth && chunk) {
+                lines.push(chunk);
+                chunk = w[c];
+              } else {
+                chunk = nextChunk;
+              }
+            }
+            current = chunk;
+          } else {
+            current = w;
+          }
+        } else {
+          current = test;
+        }
+      }
+      if (current) lines.push(current);
+    }
     return lines;
   }
 
@@ -1102,6 +1355,120 @@ footer {
     ctx.closePath();
   }
 
+  function drawTopRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawCanvasRadar(ctx, cx, cy, maxR, breakdown, theme, fontStack) {
+    var rings = [0.25, 0.5, 0.75, 1.0];
+    var dirs = [
+      { dx: 0, dy: -1, align: "center", lx: 0, ly: -20 },
+      { dx: 1, dy: 0, align: "left", lx: 16, ly: 6 },
+      { dx: 0, dy: 1, align: "center", lx: 0, ly: 30 },
+      { dx: -1, dy: 0, align: "right", lx: -16, ly: 6 }
+    ];
+
+    // Concentric diamond grid rings
+    for (var ri = 0; ri < rings.length; ri++) {
+      var r = maxR * rings[ri];
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r);
+      ctx.lineTo(cx + r, cy);
+      ctx.lineTo(cx, cy + r);
+      ctx.lineTo(cx - r, cy);
+      ctx.closePath();
+      ctx.lineWidth = ri === rings.length - 1 ? 2 : 1.5;
+      ctx.strokeStyle = ri === rings.length - 1 ? "#CBD5E1" : "#E5E7EB";
+      ctx.stroke();
+    }
+
+    // Crosshairs
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - maxR);
+    ctx.lineTo(cx, cy + maxR);
+    ctx.moveTo(cx - maxR, cy);
+    ctx.lineTo(cx + maxR, cy);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#E5E7EB";
+    ctx.stroke();
+
+    // Data polygon (scaled cleanly so 60% peaks at 75% radius for instant 25% thumbnail readability)
+    var pts = [];
+    for (var i = 0; i < 4; i++) {
+      var item = breakdown[i] || { pct: 0, shortLabel: "", isTop: false };
+      var norm = item.pct > 0 ? Math.max(0.24, Math.min(1, item.pct / 80)) : 0.14;
+      pts.push({
+        x: cx + dirs[i].dx * maxR * norm,
+        y: cy + dirs[i].dy * maxR * norm,
+        item: item
+      });
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (var p = 1; p < pts.length; p++) {
+      ctx.lineTo(pts[p].x, pts[p].y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = theme.fillRgba;
+    ctx.fill();
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = theme.main;
+    ctx.stroke();
+
+    // Vertex dots and axis labels
+    for (var k = 0; k < pts.length; k++) {
+      ctx.beginPath();
+      ctx.arc(pts[k].x, pts[k].y, pts[k].item.isTop ? 7.5 : 5, 0, Math.PI * 2);
+      ctx.fillStyle = pts[k].item.isTop ? theme.main : "#64748B";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.stroke();
+
+      var lx = cx + dirs[k].dx * maxR + dirs[k].lx;
+      var ly = cy + dirs[k].dy * maxR + dirs[k].ly;
+      ctx.textAlign = dirs[k].align;
+      ctx.fillStyle = pts[k].item.isTop ? "#111827" : "#4B5563";
+      ctx.font = (pts[k].item.isTop ? "800 " : "600 ") + "20px " + fontStack;
+      ctx.fillText(pts[k].item.shortLabel, lx, ly);
+    }
+    ctx.textAlign = "left";
+  }
+
+  function drawVerifiedSeal(ctx, cx, cy, theme, dispStack) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+    ctx.fillStyle = theme.soft;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = theme.main;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 27, 0, Math.PI * 2);
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = theme.line;
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = theme.main;
+    ctx.font = "700 17px " + dispStack;
+    ctx.fillText("MRI", cx, cy - 2);
+    ctx.font = "700 12px " + dispStack;
+    ctx.fillText("VERIFIED", cx, cy + 14);
+    ctx.restore();
+  }
+
   function renderShareCard(canvas, evaluation, nickname) {
     if (!canvas || typeof canvas.getContext !== "function" || !evaluation) return false;
     var ctx = canvas.getContext("2d");
@@ -1113,162 +1480,292 @@ footer {
     canvas.height = H;
 
     var res = evaluation.result;
-    var fontStack = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+    var theme = res.theme;
+    var fontStack = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif';
+    var dispStack = '"Saira Condensed", "Pretendard Variable", Pretendard, sans-serif';
 
-    // Clean off-white ground
-    ctx.fillStyle = "#F7F8FA";
+    // 1. Crisp Swiss light slate ground
+    ctx.fillStyle = "#EEF1F6";
     ctx.fillRect(0, 0, W, H);
 
-    // Outer white report card
-    drawRoundedRect(ctx, 56, 56, W - 112, H - 112, 32);
+    // 2. Main white dossier frame
+    var cardX = 40;
+    var cardY = 40;
+    var cardW = W - 80;
+    var cardH = H - 80;
+    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 28);
     ctx.fillStyle = "#FFFFFF";
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = "#E5E7EB";
+    ctx.strokeStyle = "#DCE1E9";
     ctx.stroke();
 
-    // Top indigo hairline bar inside card
-    drawRoundedRect(ctx, 108, 108, 148, 40, 20);
-    ctx.fillStyle = "#EEF2FF";
+    // 3. Official VLR x Esports dark slate header band
+    var headH = 114;
+    drawTopRoundedRect(ctx, cardX, cardY, cardW, headH, 28);
+    ctx.fillStyle = "#111827";
     ctx.fill();
-    ctx.fillStyle = "#4F46E5";
-    ctx.font = "700 20px " + fontStack;
-    ctx.fillText(res.code + " · SCAN", 128, 135);
 
-    ctx.fillStyle = "#525C6B";
-    ctx.font = "600 22px " + fontStack;
-    ctx.textAlign = "right";
-    ctx.fillText("MRI ACADEMY · PUBG 자가진단", W - 108, 136);
+    // Type accent stripe dot + kicker
+    ctx.beginPath();
+    ctx.arc(cardX + 54, cardY + 42, 6, 0, Math.PI * 2);
+    ctx.fillStyle = theme.main;
+    ctx.fill();
+
+    ctx.fillStyle = "#CBD5E1";
+    ctx.font = "700 20px " + dispStack;
+    ctx.fillText("PUBG TACTICAL MRI REPORT · OFFICIAL SCAN", cardX + 72, cardY + 49);
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "800 26px " + fontStack;
+    ctx.fillText("MRI ACADEMY · RANK #1 공식 진단", cardX + 48, cardY + 88);
+
+    // Right code pill in signature color
+    var pillText = res.code + " · " + res.callsign;
+    ctx.font = "700 22px " + dispStack;
+    var pillW = Math.max(210, Math.ceil(ctx.measureText(pillText).width) + 44);
+    var pillX = cardX + cardW - 48 - pillW;
+    drawRoundedRect(ctx, pillX, cardY + 34, pillW, 46, 23);
+    ctx.fillStyle = theme.main;
+    ctx.fill();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.textAlign = "center";
+    ctx.fillText(pillText, pillX + pillW / 2, cardY + 65);
     ctx.textAlign = "left";
 
-    // Optional nickname line
-    var nick = String(nickname || "").trim();
-    var y = 212;
-    if (nick) {
-      ctx.fillStyle = "#4B5563";
-      ctx.font = "700 26px " + fontStack;
-      ctx.fillText(nick + " 님의 배그 MRI 진단 결과", 108, y);
-      y += 64;
-    } else {
-      ctx.fillStyle = "#4B5563";
-      ctx.font = "700 26px " + fontStack;
-      ctx.fillText("내 배그 사망원인 MRI 진단 결과", 108, y);
-      y += 64;
-    }
+    // 4. Hero Diagnosis Block (Left: player + giant title + tags / Right: Risk % & Grade)
+    var padX = cardX + 52;
+    var innerW = cardW - 104;
+    var y = cardY + headH + 54;
 
-    // Main Type Title
+    var cleanNick = String(nickname || "").trim();
+    ctx.font = "700 23px " + fontStack;
+    var playerLabel = cleanNick
+      ? "PLAYER · " + truncateCanvasText(ctx, cleanNick, 460)
+      : "PLAYER · PUBG 배틀그라운드 진단 리포트";
+    ctx.fillStyle = "#4B5563";
+    ctx.fillText(playerLabel, padX, y);
+
+    // Giant Diagnosis Title
     ctx.fillStyle = "#111827";
     ctx.font = "800 58px " + fontStack;
-    ctx.fillText(res.title, 108, y);
-    y += 46;
+    ctx.fillText(res.title, padX, y + 72);
 
-    // Subtitle
+    // Subtitle symptoms
     ctx.fillStyle = "#525C6B";
-    ctx.font = "600 25px " + fontStack;
-    ctx.fillText(res.subtitle, 108, y);
-    y += 44;
+    ctx.font = "600 24px " + fontStack;
+    ctx.fillText(res.subtitle, padX, y + 114);
 
-    // Metaphor callout block
-    var metaphorLines = wrapCanvasText(ctx, res.metaphor, W - 264);
-    var boxH = 44 + metaphorLines.length * 40;
-    drawRoundedRect(ctx, 108, y, W - 216, boxH, 16);
-    ctx.fillStyle = "#EEF2FF";
+    // Right-anchored Risk Score Box
+    var scoreBoxW = 204;
+    var scoreBoxH = 132;
+    var scoreBoxX = padX + innerW - scoreBoxW;
+    var scoreBoxY = y - 18;
+    drawRoundedRect(ctx, scoreBoxX, scoreBoxY, scoreBoxW, scoreBoxH, 18);
+    ctx.fillStyle = theme.soft;
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = "#C7D2FE";
+    ctx.strokeStyle = theme.line;
     ctx.stroke();
 
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#4B5563";
+    ctx.font = "700 18px " + fontStack;
+    ctx.fillText("주원인 비중", scoreBoxX + scoreBoxW / 2, scoreBoxY + 32);
+
+    ctx.fillStyle = theme.main;
+    ctx.font = "800 54px " + fontStack;
+    ctx.fillText(evaluation.topPct + "%", scoreBoxX + scoreBoxW / 2, scoreBoxY + 90);
+
+    ctx.fillStyle = theme.main;
+    ctx.font = "700 17px " + dispStack;
+    ctx.fillText(evaluation.severity + " RISK", scoreBoxX + scoreBoxW / 2, scoreBoxY + 116);
+    ctx.textAlign = "left";
+
+    // 5. Punchy 1-Line PUBG FACT Callout Box (balanced 2-line wrap, vertically centered, zero orphans)
+    y = scoreBoxY + scoreBoxH + 28;
+    ctx.font = "800 26px " + fontStack;
+    var factTextMaxW = innerW - 156;
+    var factLines = wrapCanvasText(ctx, res.metaphor, factTextMaxW);
+    var lineStep = 38;
+    var factH = Math.max(108, 44 + factLines.length * lineStep);
+    drawRoundedRect(ctx, padX, y, innerW, factH, 16);
+    ctx.fillStyle = "#F8FAFC";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#E2E8F0";
+    ctx.stroke();
+
+    // FACT badge pill vertically centered
+    var badgeY = Math.round(y + (factH - 38) / 2);
+    drawRoundedRect(ctx, padX + 22, badgeY, 76, 38, 9);
     ctx.fillStyle = "#111827";
-    ctx.font = "700 26px " + fontStack;
-    for (var m = 0; m < metaphorLines.length; m++) {
-      ctx.fillText(metaphorLines[m], 136, y + 44 + m * 40);
+    ctx.fill();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "700 19px " + dispStack;
+    ctx.textAlign = "center";
+    ctx.fillText("FACT", padX + 60, badgeY + 26);
+    ctx.textAlign = "left";
+
+    // Draw wrapped FACT lines vertically centered with guaranteed inner margin
+    ctx.fillStyle = "#111827";
+    ctx.font = "800 26px " + fontStack;
+    var textBlockH = factLines.length * lineStep;
+    var firstBaseline = Math.round(y + (factH - textBlockH) / 2 + 27);
+    for (var fi = 0; fi < factLines.length; fi++) {
+      ctx.fillText(factLines[fi], padX + 118, firstBaseline + fi * lineStep);
     }
-    y += boxH + 46;
 
-    // 4-axis breakdown section
+    // 6. Mid-Section: 2-Column Tactical MRI Telemetry (Radar Left + Precision Bars Right)
+    y += factH + 34;
+    ctx.fillStyle = "#E5E7EB";
+    ctx.fillRect(padX, y, innerW, 2);
+    y += 34;
+
     ctx.fillStyle = "#111827";
-    ctx.font = "800 24px " + fontStack;
-    ctx.fillText("4대 교전 사망 패턴 비중", 108, y);
-    y += 38;
+    ctx.font = "800 23px " + fontStack;
+    ctx.fillText("4축 교전 사망 패턴 스캔", padX, y);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#525C6B";
+    ctx.font = "700 19px " + dispStack;
+    ctx.fillText("4-AXIS TACTICAL TELEMETRY", padX + innerW, y);
+    ctx.textAlign = "left";
 
+    y += 22;
+    var telH = 264;
+
+    // Left Radar Panel
+    var radarPanelW = 356;
+    drawRoundedRect(ctx, padX, y, radarPanelW, telH, 16);
+    ctx.fillStyle = "#F8FAFC";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#E5E7EB";
+    ctx.stroke();
+    drawCanvasRadar(ctx, padX + radarPanelW / 2, y + telH / 2 + 4, 84, evaluation.breakdown, theme, fontStack);
+
+    // Right 4-Axis Stat Bars
+    var barAreaX = padX + radarPanelW + 34;
+    var barAreaW = innerW - radarPanelW - 34;
+    var rowY = y + 26;
     for (var b = 0; b < evaluation.breakdown.length; b++) {
       var item = evaluation.breakdown[b];
       ctx.fillStyle = item.isTop ? "#111827" : "#4B5563";
-      ctx.font = (item.isTop ? "800 " : "600 ") + "23px " + fontStack;
-      ctx.fillText(item.label, 108, y + 20);
+      ctx.font = (item.isTop ? "800 " : "600 ") + "22px " + fontStack;
+      ctx.fillText(item.label, barAreaX, rowY + 12);
 
-      var barX = 280;
-      var barW = 580;
-      drawRoundedRect(ctx, barX, y + 4, barW, 18, 9);
-      ctx.fillStyle = "#F3F4F6";
+      ctx.textAlign = "right";
+      ctx.fillStyle = item.isTop ? theme.main : "#525C6B";
+      ctx.font = (item.isTop ? "800 " : "700 ") + "22px " + fontStack;
+      ctx.fillText(item.count + "/5  (" + item.pct + "%)", barAreaX + barAreaW, rowY + 12);
+      ctx.textAlign = "left";
+
+      // Track
+      var trackY = rowY + 24;
+      drawRoundedRect(ctx, barAreaX, trackY, barAreaW, 16, 8);
+      ctx.fillStyle = "#EEF1F6";
       ctx.fill();
 
-      var fillW = Math.max(18, Math.round((barW * item.pct) / 100));
       if (item.pct > 0) {
-        drawRoundedRect(ctx, barX, y + 4, fillW, 18, 9);
-        ctx.fillStyle = item.isTop ? "#4F46E5" : "#D1D5DB";
+        var fillW = Math.max(20, Math.round((barAreaW * item.pct) / 100));
+        drawRoundedRect(ctx, barAreaX, trackY, fillW, 16, 8);
+        ctx.fillStyle = item.isTop ? theme.main : "#CBD5E1";
         ctx.fill();
       }
-
-      ctx.fillStyle = item.isTop ? "#4F46E5" : "#525C6B";
-      ctx.font = "700 23px " + fontStack;
-      ctx.textAlign = "right";
-      ctx.fillText(item.pct + "%", W - 108, y + 21);
-      ctx.textAlign = "left";
-      y += 48;
+      rowY += 62;
     }
 
-    // Divider
-    y += 14;
+    // 7. Actionable Prescriptions (2 sharp items)
+    y += telH + 30;
     ctx.fillStyle = "#E5E7EB";
-    ctx.fillRect(108, y, W - 216, 2);
-    y += 46;
+    ctx.fillRect(padX, y, innerW, 2);
+    y += 34;
 
-    // 2 Prescriptions
     ctx.fillStyle = "#111827";
-    ctx.font = "800 24px " + fontStack;
-    ctx.fillText("실전 처방 2가지", 108, y);
-    y += 40;
+    ctx.font = "800 23px " + fontStack;
+    ctx.fillText("당장 다음 판 핵심 처방 2가지", padX, y);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#525C6B";
+    ctx.font = "700 19px " + dispStack;
+    ctx.fillText("NEXT MATCH PRESCRIPTION", padX + innerW, y);
+    ctx.textAlign = "left";
+    y += 34;
 
-    for (var p = 0; p < res.prescriptions.length; p++) {
-      var rx = res.prescriptions[p];
-      drawRoundedRect(ctx, 108, y - 22, 34, 34, 9);
-      ctx.fillStyle = "#EEF2FF";
+    for (var pi = 0; pi < res.prescriptions.length; pi++) {
+      var rx = res.prescriptions[pi];
+      drawRoundedRect(ctx, padX, y - 22, 36, 36, 9);
+      ctx.fillStyle = "#111827";
       ctx.fill();
-      ctx.fillStyle = "#4F46E5";
-      ctx.font = "800 20px " + fontStack;
-      ctx.fillText(String(p + 1), 119, y + 2);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "700 20px " + dispStack;
+      ctx.textAlign = "center";
+      ctx.fillText("0" + (pi + 1), padX + 18, y + 3);
+      ctx.textAlign = "left";
 
       ctx.fillStyle = "#111827";
-      ctx.font = "700 25px " + fontStack;
-      ctx.fillText(rx.title, 156, y + 2);
-      y += 38;
+      ctx.font = "800 24px " + fontStack;
+      ctx.fillText(rx.title, padX + 52, y + 3);
 
       ctx.fillStyle = "#4B5563";
       ctx.font = "500 21px " + fontStack;
-      var rxLines = wrapCanvasText(ctx, rx.desc, W - 296).slice(0, 2);
-      for (var rl = 0; rl < rxLines.length; rl++) {
-        ctx.fillText(rxLines[rl], 156, y + rl * 30);
+      var descLines = wrapCanvasText(ctx, rx.desc, innerW - 60).slice(0, 2);
+      for (var dl = 0; dl < descLines.length; dl++) {
+        ctx.fillText(descLines[dl], padX + 52, y + 35 + dl * 28);
       }
-      y += rxLines.length * 30 + 26;
+      y += 40 + descLines.length * 28 + 18;
     }
 
-    // Footer bar inside card
-    var footY = H - 144;
+    // 8. Official Verification Seal + Viral Share Footer CTA Band
+    var footY = cardY + cardH - 118;
     ctx.fillStyle = "#E5E7EB";
-    ctx.fillRect(108, footY - 26, W - 216, 2);
+    ctx.fillRect(padX, footY - 18, innerW, 2);
 
-    ctx.fillStyle = "#4F46E5";
-    ctx.font = "700 22px " + fontStack;
-    ctx.fillText("추천 처방: " + res.cta.name + " (" + res.cta.priceText + ")", 108, footY + 14);
+    // Verified MRI Stamp
+    drawVerifiedSeal(ctx, padX + 36, footY + 42, theme, dispStack);
 
+    // Recommended MRI Program
     ctx.fillStyle = "#525C6B";
-    ctx.font = "600 22px " + fontStack;
-    ctx.textAlign = "right";
-    ctx.fillText("mriacademy.gg/scan", W - 108, footY + 14);
+    ctx.font = "700 18px " + fontStack;
+    ctx.fillText("맞춤 MRI 처방 프로그램", padX + 90, footY + 30);
+
+    ctx.fillStyle = "#111827";
+    ctx.font = "800 24px " + fontStack;
+    ctx.fillText(res.cta.name + " · " + res.cta.priceText, padX + 90, footY + 64);
+
+    // High-contrast Viral Share CTA Pill on right
+    var ctaW = 356;
+    var ctaH = 68;
+    var ctaX = padX + innerW - ctaW;
+    var ctaY = footY + 8;
+    drawRoundedRect(ctx, ctaX, ctaY, ctaW, ctaH, 16);
+    ctx.fillStyle = "#111827";
+    ctx.fill();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#CBD5E1";
+    ctx.font = "600 16px " + fontStack;
+    ctx.fillText("나도 30초 무료 배그 MRI 스캔하기", ctaX + ctaW / 2, ctaY + 26);
+
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "800 22px " + fontStack;
+    ctx.fillText("mriacademy.gg/scan", ctaX + ctaW / 2, ctaY + 54);
     ctx.textAlign = "left";
 
     return true;
+  }
+
+  function ensureFontsReady() {
+    try {
+      if (typeof document !== "undefined" && document.fonts) {
+        var loads = [document.fonts.ready];
+        if (typeof document.fonts.load === "function") {
+          loads.push(document.fonts.load('800 56px "Pretendard Variable"'));
+          loads.push(document.fonts.load('700 22px "Saira Condensed"'));
+        }
+        return Promise.all(loads).then(function () { return true; }).catch(function () { return false; });
+      }
+    } catch (e) {}
+    return Promise.resolve(false);
   }
 
   // Export core for unit testing without side effects
@@ -1280,7 +1777,10 @@ footer {
     buildCtaUrl: buildCtaUrl,
     evaluateAnswers: evaluateAnswers,
     trackScanEvent: trackScanEvent,
-    renderShareCard: renderShareCard
+    truncateCanvasText: truncateCanvasText,
+    wrapCanvasText: wrapCanvasText,
+    renderShareCard: renderShareCard,
+    ensureFontsReady: ensureFontsReady
   };
 
   if (typeof document === "undefined") return;
@@ -1298,6 +1798,7 @@ footer {
   var nickInput = document.getElementById("nickInput");
   var shareCanvas = document.getElementById("shareCanvas");
   var saveStatus = document.getElementById("saveStatus");
+  var reportCard = document.getElementById("reportCard");
 
   var quizCategory = document.getElementById("quizCategory");
   var quizStep = document.getElementById("quizStep");
@@ -1359,6 +1860,49 @@ footer {
     });
   }
 
+  function renderWebRadarSvg(evaluation) {
+    var svg = document.getElementById("radarSvg");
+    if (!svg || !evaluation) return;
+    var cx = 120;
+    var cy = 120;
+    var maxR = 72;
+    var theme = evaluation.result.theme;
+    var dirs = [
+      { dx: 0, dy: -1, anchor: "middle", lx: 0, ly: -14 },
+      { dx: 1, dy: 0, anchor: "start", lx: 10, ly: 4 },
+      { dx: 0, dy: 1, anchor: "middle", lx: 0, ly: 20 },
+      { dx: -1, dy: 0, anchor: "end", lx: -10, ly: 4 }
+    ];
+    var parts = [];
+    [0.25, 0.5, 0.75, 1].forEach(function (f, idx) {
+      var r = maxR * f;
+      parts.push('<polygon points="' + [
+        cx + "," + (cy - r),
+        (cx + r) + "," + cy,
+        cx + "," + (cy + r),
+        (cx - r) + "," + cy
+      ].join(" ") + '" fill="none" stroke="' + (idx === 3 ? "#CBD5E1" : "#E5E7EB") + '" stroke-width="' + (idx === 3 ? "1.5" : "1") + '"/>');
+    });
+    parts.push('<line x1="' + cx + '" y1="' + (cy - maxR) + '" x2="' + cx + '" y2="' + (cy + maxR) + '" stroke="#E5E7EB" stroke-width="1"/>');
+    parts.push('<line x1="' + (cx - maxR) + '" y1="' + cy + '" x2="' + (cx + maxR) + '" y2="' + cy + '" stroke="#E5E7EB" stroke-width="1"/>');
+
+    var poly = [];
+    var dots = [];
+    var labels = [];
+    evaluation.breakdown.forEach(function (item, i) {
+      var norm = item.pct > 0 ? Math.max(0.24, Math.min(1, item.pct / 80)) : 0.14;
+      var px = (cx + dirs[i].dx * maxR * norm).toFixed(1);
+      var py = (cy + dirs[i].dy * maxR * norm).toFixed(1);
+      poly.push(px + "," + py);
+      dots.push('<circle cx="' + px + '" cy="' + py + '" r="' + (item.isTop ? "4.5" : "3") + '" fill="' + (item.isTop ? theme.main : "#64748B") + '" stroke="#FFFFFF" stroke-width="1.5"/>');
+      var lx = (cx + dirs[i].dx * maxR + dirs[i].lx).toFixed(1);
+      var ly = (cy + dirs[i].dy * maxR + dirs[i].ly).toFixed(1);
+      labels.push('<text x="' + lx + '" y="' + ly + '" text-anchor="' + dirs[i].anchor + '" font-size="11.5" font-weight="' + (item.isTop ? "800" : "600") + '" fill="' + (item.isTop ? "#111827" : "#4B5563") + '">' + item.shortLabel + "</text>");
+    });
+    parts.push('<polygon points="' + poly.join(" ") + '" fill="' + theme.fillRgba + '" stroke="' + theme.main + '" stroke-width="2.5"/>');
+    svg.innerHTML = parts.concat(dots, labels).join("");
+  }
+
   function renderAllPlans() {
     var container = document.getElementById("allPlansList");
     if (!container) return;
@@ -1367,8 +1911,11 @@ footer {
       var row = document.createElement("div");
       row.className = "plan-row";
       var left = document.createElement("span");
-      left.innerHTML = '<span class="plan-row-name"></span> · ' + p.note;
-      left.querySelector(".plan-row-name").textContent = p.name;
+      var strong = document.createElement("span");
+      strong.className = "plan-row-name";
+      strong.textContent = p.name;
+      left.appendChild(strong);
+      left.appendChild(document.createTextNode(" · " + p.note));
       var right = document.createElement("span");
       right.className = "plan-row-price num";
       right.textContent = p.priceText;
@@ -1378,14 +1925,35 @@ footer {
     });
   }
 
+  function renderCanvasWithFonts() {
+    if (!state.evaluation) return;
+    var nick = nickInput ? nickInput.value : "";
+    renderShareCard(shareCanvas, state.evaluation, nick);
+    ensureFontsReady().then(function () {
+      if (state.evaluation) {
+        renderShareCard(shareCanvas, state.evaluation, nickInput ? nickInput.value : "");
+      }
+    });
+  }
+
   function finishScan() {
     state.evaluation = evaluateAnswers(state.answers);
     var res = state.evaluation.result;
 
-    document.getElementById("resultCode").textContent = res.code + " · 30초 배그 MRI 진단 결과";
+    if (reportCard) {
+      reportCard.style.setProperty("--sig", res.theme.main);
+      reportCard.style.setProperty("--sig-soft", res.theme.soft);
+      reportCard.style.setProperty("--sig-line", res.theme.line);
+    }
+
+    document.getElementById("resultCodePill").textContent = res.code + " · " + res.callsign;
     document.getElementById("resultTitle").textContent = res.title;
     document.getElementById("resultSub").textContent = res.subtitle;
-    document.getElementById("resultMetaphor").textContent = res.metaphor;
+    document.getElementById("resultTopPct").textContent = state.evaluation.topPct + "%";
+    document.getElementById("resultSeverity").textContent = state.evaluation.severity + " RISK";
+    document.getElementById("resultMetaphor").textContent = res.metaphor.replace(/\n/g, " ");
+
+    renderWebRadarSvg(state.evaluation);
 
     var bars = document.getElementById("axisBars");
     bars.innerHTML = "";
@@ -1406,7 +1974,7 @@ footer {
 
       var pct = document.createElement("span");
       pct.className = "axis-pct num";
-      pct.textContent = item.pct + "%";
+      pct.textContent = item.count + "/5 · " + item.pct + "%";
 
       row.appendChild(name);
       row.appendChild(track);
@@ -1422,7 +1990,7 @@ footer {
 
       var num = document.createElement("span");
       num.className = "rx-num num";
-      num.textContent = String(idx + 1);
+      num.textContent = "0" + (idx + 1);
 
       var body = document.createElement("div");
       var t = document.createElement("span");
@@ -1448,7 +2016,7 @@ footer {
 
     saveStatus.textContent = "";
     showView("result");
-    renderShareCard(shareCanvas, state.evaluation, nickInput ? nickInput.value : "");
+    renderCanvasWithFonts();
     window.scrollTo({ top: 0, behavior: "auto" });
 
     trackScanEvent("scan_complete", {
@@ -1461,9 +2029,7 @@ footer {
     state.step = 0;
     state.answers = [];
     state.evaluation = null;
-    if (!state.started) {
-      state.started = true;
-    }
+    if (!state.started) state.started = true;
     trackScanEvent("scan_start", { page: "/scan" });
     showView("quiz");
     renderQuestion();
@@ -1486,23 +2052,26 @@ footer {
 
   btnSaveCard.addEventListener("click", function () {
     if (!state.evaluation) return;
-    renderShareCard(shareCanvas, state.evaluation, nickInput ? nickInput.value : "");
-    var slug = state.evaluation.winner;
-    var filename = "mri-scan-" + slug + ".png";
-    try {
-      var dataUrl = shareCanvas.toDataURL("image/png");
-      var link = document.createElement("a");
-      link.download = filename;
-      link.href = dataUrl;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      saveStatus.textContent = "결과 카드를 저장했어요. 디코나 클랜방에 바로 공유해 보세요.";
-    } catch (e) {
-      saveStatus.textContent = "이미지 저장이 막혔다면 카드를 길게 눌러 저장해 보세요.";
-    }
-    trackScanEvent("scan_card_save", {
-      diagnosis_type: slug
+    ensureFontsReady().then(function () {
+      if (!state.evaluation) return;
+      renderShareCard(shareCanvas, state.evaluation, nickInput ? nickInput.value : "");
+      var slug = state.evaluation.winner;
+      var filename = "mri-scan-" + slug + ".png";
+      try {
+        var dataUrl = shareCanvas.toDataURL("image/png");
+        var link = document.createElement("a");
+        link.download = filename;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        saveStatus.textContent = "결과 카드를 저장했어요. 디코나 클랜방에 바로 공유해 보세요.";
+      } catch (e) {
+        saveStatus.textContent = "이미지 저장이 막혔다면 카드를 길게 눌러 저장해 보세요.";
+      }
+      trackScanEvent("scan_card_save", {
+        diagnosis_type: slug
+      });
     });
   });
 
