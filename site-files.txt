@@ -29,6 +29,8 @@ settings.html
 trainer-apply.html
 trainer-recruit.html
 pubg-app.html
+scan.html
+partner.html
 
 # ── 운영 화면(로그인 · 키로 막힌 화면 · _headers 가 검색 제외) ──
 staff-panel.html
