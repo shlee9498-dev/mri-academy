@@ -18,12 +18,13 @@ test("이동 · 잔액 · 출금 줄엔 상대 이름 없음", () => {
   assert.equal(l, "[방지턱] 출금 50,000원 · 11/27 14:00 · 잔액 1,000원 · 이동");
 });
 
-test("가리기 — 10자리 넘는 숫자는 끝 4자리만 · 금액은 그대로 · 못 읽은 알림은 가린 원문", () => {
-  assert.equal(c.maskLong("계좌 1234567890123 끝"), "계좌 ****0123 끝");
-  assert.equal(c.maskLong("100-2003-004005"), "****4005");
+test("가리기 — 10자리 넘는 숫자는 통째로 [계좌] · 금액은 그대로 · 못 읽은 알림은 가린 원문", () => {
+  assert.equal(c.maskLong("계좌 1234567890123 끝"), "계좌 [계좌] 끝");
+  assert.equal(c.maskLong("100-2003-004005"), "[계좌]");
   assert.equal(c.maskLong("10,000원 123456789"), "10,000원 123456789");
   const l = c.lineOf({ account_key: "ibk", parse_status: "partial", raw_masked: "알림 98765432109876" });
-  assert.match(l, /\n> 알림 \*\*\*\*9876$/);
+  assert.match(l, /\n> 알림 \[계좌\]$/);
+  assert.ok(!/9876/.test(l), "끝 4자리도 남기지 않는다(Item 687)");
   assert.doesNotMatch(l, /98765432109876/);
 });
 
