@@ -106,6 +106,11 @@ const bankAlerts = require("./bank-alerts.cjs");
 const { ensureStudentActiveOnPayment, isEligibleKind } = require("./student-reactivate.cjs");
 
 const app = express();
+const igWebhookRaw = express.raw({ type: "*/*", limit: "256kb" });
+app.use("/api/webhooks/instagram", (req, res, next) => {
+  if (req.method !== "POST" || (req.path !== "/" && req.path !== "")) return next();
+  return igWebhookRaw(req, res, next);
+});
 app.use("/api/killrace/gifts/admin", express.json({ limit: "5mb" })); // 기프티콘 이미지(최대 3MB → base64 ~4MB) 오너 업로드 전용
 app.use(express.json({ limit: "256kb" }));
 
@@ -9224,6 +9229,20 @@ require("./groble-webhook.cjs").mountGrobleWebhook(app, {
   stateSet: (k, v) => opsStateSet(k, v),
   createPayreq: insertGroblePayreq,
   payreqCard: (r, o) => (payreqPortalCard ? payreqPortalCard(r, o) : Promise.resolve(false)),
+  fetch: (...a) => fetch(...a),
+  limit,
+  getUser,
+  reqOwner,
+});
+
+// ── Meta 공식 Instagram 댓글→팔로우 확인→개인 DM 자동화 Webhook(lib/ig-comment-dm.cjs · Item #724) ──
+//   GET  /api/webhooks/instagram        (Meta Webhook 구독 검증 · IG_WEBHOOK_VERIFY_TOKEN 상수시간 비교)
+//   POST /api/webhooks/instagram        (원본 바이트 HMAC-SHA256 X-Hub-Signature-256 검증 · 기본 Dry-Run OFF)
+//   GET  /api/webhooks/instagram/status (최근 20건 링버퍼·카운터 · 오너 JWT 또는 x-admin-key=OWNER_API_KEY)
+require("./lib/ig-comment-dm.cjs").mountIgCommentDm(app, {
+  isDbReady: () => !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY),
+  stateGet: (k) => opsStateGet(k),
+  stateSet: (k, v) => opsStateSet(k, v),
   fetch: (...a) => fetch(...a),
   limit,
   getUser,
