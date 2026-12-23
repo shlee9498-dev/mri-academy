@@ -250,6 +250,7 @@ function statusForNewRow(stage) {
   return stage === "applied" ? "pending" : stage === "closed" ? "cancelled" : "scheduled";
 }
 
+const paidGuard = require("./consult-paid-guard.cjs");
 module.exports = function mountConsultBoard(app, deps) {
   const { sbSelect, sbInsert, sbPatch, limit, portal, trainer } = deps;
   const discordDM = typeof deps.discordDM === "function" ? deps.discordDM : async () => false;
@@ -438,6 +439,8 @@ module.exports = function mountConsultBoard(app, deps) {
     const out = {
       id: opaqueId(c.key.kind, c.key.id),
       type: c.type, stage: c.stage, deposit: c.deposit,
+      // 결제 끝났는데 일정 없는 상담(Item 687 · 63 · 73 재발 방지) — 화면이 맨 위로 올린다 · 읽기만
+      attention: c.stage === "applied" && c.row && paidGuard.isPaidUnscheduled(c.row) ? "paid_unscheduled" : null,
       result: c.result, resultNote: c.resultNote, resultAt: c.resultAt,
       target: {
         displayName: displayOf(c, students),
