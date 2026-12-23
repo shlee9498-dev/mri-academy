@@ -596,6 +596,19 @@ module.exports = function mountTrainerPortal(app, deps) {
   function rowOut(r, owner, book) {
     const { s, a } = r;
     const reg = r.carry + a.reg;
+    const remainingGames = reg - a.played - a.held;
+    // Item #693: 원장 전체 목록(scope=all)에서 원장 본인 몫이 0인 타 트레이너 수강생에게 remainingMine: 0 을 내려주면
+    // 트레이너 앱의 `remainingMine ?? remainingGames` 가 0 으로 평가돼 53P · 49P · 40P 수강생까지
+    // 「포인트 모자라요 · 결제 안내」가 오표시된다. 잔여 계산식은 손대지 않고, 표시용 응답에서 원장 본인 몫이 0이면
+    // remainingMine 키를 생략해 앱이 합계(remainingGames) 기준으로 판단하게 한다.
+    const includeRemainingMine = !owner || r.remainingMine !== 0;
+    const pointsAlert = gv.pointsAlert({
+      registeredGames: reg,
+      playedGames: a.played,
+      courses: r.courses,
+      remainingGames,
+      remainingMine: includeRemainingMine ? r.remainingMine : null,
+    });
     const per = owner ? perTrainerOf(r).filter((t) => t.remaining !== 0) : [];
     const ownerOnly = owner ? {
       remainingByTrainer: per.map((t) => ({ ...trainerRef(book.names, t.tid), remaining: t.remaining })),
@@ -611,9 +624,11 @@ module.exports = function mountTrainerPortal(app, deps) {
       playedGames: a.played,
       playedWithMe: r.mine.used,        // 내가 진행한 판수(병행수강 가시화 · 조정 포함 · 종전 뜻 그대로)
       heldGames: a.held,                // 예약 선차감(개인 1:1 대기분)
-      remainingGames: reg - a.played - a.held,    // 음수 그대로(0 클램프 금지 · 정본 B-4) — **합계**다
-      // 내 판수만(§41 · 계약 §9.2). 예약 판정이 보는 숫자가 이것이다.
-      remainingMine: r.remainingMine,
+      remainingGames,                   // 음수 그대로(0 클램프 금지 · 정본 B-4) — **합계**다
+      // 내 판수만(§41 · 계약 §9.2). 예약 판정이 보는 숫자가 이것이다. 원장 전체 목록에서 본인 몫 0 인 행은 생략(Item #693).
+      ...(includeRemainingMine ? { remainingMine: r.remainingMine } : {}),
+      lowPoints: pointsAlert !== null,
+      pointsAlert,
       lastLessonOn: r.lastClassAny,     // 마지막 수업일(누구와든 · 판수 조정 행 제외 · 직강 출석 포함 §61 — 이관 묶음은 날짜가 없어 안 든다)
       // 직강 회차(§9.12) — attendanceKnown=false 면 completedUnits · remainingUnits 를 그리지 말 것(구 체계 = 미상)
       courses: r.courses,

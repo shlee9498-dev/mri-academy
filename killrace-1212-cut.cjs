@@ -775,10 +775,10 @@ function create1212CutResolver({
   // 1순위: Supabase event_defs / event_matches / event_match_players 에서 12/12 이벤트 조회
   async function tryResolveFromSupabase() {
     if (typeof sbSelect !== "function") return null;
-    const evs = await safeSelect("event_defs", "select=id,name,start_at,end_at&order=id.desc&limit=20");
+    const evs = await safeSelect("event_defs", "select=id,name,window_start,window_end&order=id.desc&limit=20");
     const targetEv = evs.find((e) => {
       const name = String(e && e.name || "");
-      const start = String(e && e.start_at || "");
+      const start = String(e && e.window_start || "");
       return name.includes("깐부") || name.includes("12/12") || start.startsWith("2026-12-12");
     });
     if (!targetEv) return null;
