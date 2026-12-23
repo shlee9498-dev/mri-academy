@@ -833,3 +833,86 @@ test("Item #680 가드 — done(90일 초과)·prospect(trainer_id=null) 수강�
   assert.equal(byOwn["예비결제생"].listState, "active");
   assert.equal(byOwn["종료잔여영"], undefined);
 });
+
+// ════════ Item #693 — 트레이너 앱 원장 전체 목록 "포인트 모자라요 · 결제 안내" 오표시 방지 ════════
+test("Item #693 오너 전체 목록·상세 — 타 트레이너 담당 53P/49P/40P 는 remainingMine 생략·lowPoints=false, 3P/0P/-2P 만 경고, 직강만 false", async () => {
+  db = rosterDb();
+  // 53P · 49P · 40P(넉넉함) · 3P(#111 임박) · 0P(다 씀) · -2P(#116 부족) — 모두 트레이너 5 담당(원장 몫 0)
+  db.students.push(
+    stu(201, "넉넉53", "active", 5),
+    stu(202, "넉넉49", "active", 5),
+    stu(203, "넉넉40", "active", 5),
+    stu(204, "임박3", "active", 5),
+    stu(205, "소진0", "active", 5),
+    stu(206, "부족마2", "active", 5),
+  );
+  db.lesson_enrollments.push(
+    { id: 2011, student_id: 201, trainer_id: 5, games_total: 60, status: "active", started_on: daysAgo(10) },
+    { id: 2021, student_id: 202, trainer_id: 5, games_total: 54, status: "active", started_on: daysAgo(10) },
+    { id: 2031, student_id: 203, trainer_id: 5, games_total: 50, status: "active", started_on: daysAgo(10) },
+    { id: 2041, student_id: 204, trainer_id: 5, games_total: 10, status: "active", started_on: daysAgo(10) },
+    { id: 2051, student_id: 205, trainer_id: 5, games_total: 10, status: "active", started_on: daysAgo(10) },
+    { id: 2061, student_id: 206, trainer_id: 5, games_total: 10, status: "active", started_on: daysAgo(10) },
+  );
+  db.lesson_sessions.push(
+    { id: 2011, student_id: 201, trainer_id: 5, games: 7, played_at: daysAgo(2), created_by: "portal", memo: null, created_at: "2026-12-20T00:00:00Z" },
+    { id: 2021, student_id: 202, trainer_id: 5, games: 5, played_at: daysAgo(2), created_by: "portal", memo: null, created_at: "2026-12-20T00:00:00Z" },
+    { id: 2031, student_id: 203, trainer_id: 5, games: 10, played_at: daysAgo(2), created_by: "portal", memo: null, created_at: "2026-12-20T00:00:00Z" },
+    { id: 2041, student_id: 204, trainer_id: 5, games: 7, played_at: daysAgo(2), created_by: "portal", memo: null, created_at: "2026-12-20T00:00:00Z" },
+    { id: 2051, student_id: 205, trainer_id: 5, games: 10, played_at: daysAgo(2), created_by: "portal", memo: null, created_at: "2026-12-20T00:00:00Z" },
+    { id: 2061, student_id: 206, trainer_id: 5, games: 12, played_at: daysAgo(2), created_by: "portal", memo: null, created_at: "2026-12-20T00:00:00Z" },
+  );
+
+  // 1) 원장(4) 전체 목록 — 원장 본인 몫이 0 인 타 트레이너 수강생은 remainingMine 키를 생략해 앱의 `remainingMine ?? remainingGames` 오표시 차단
+  const own = await call(4, "/students");
+  assert.equal(own.status, 200);
+  const byOwn = Object.fromEntries(own.json.students.map((s) => [s.displayName, s]));
+  for (const [name, rem] of [["넉넉53", 53], ["넉넉49", 49], ["넉넉40", 40]]) {
+    assert.equal(byOwn[name].remainingGames, rem);
+    assert.equal(byOwn[name].remainingMine, undefined, `${name}: 원장 몫 0 → remainingMine 생략`);
+    assert.equal(byOwn[name].remainingMine ?? byOwn[name].remainingGames, rem);
+    assert.equal(byOwn[name].lowPoints, false);
+    assert.equal(byOwn[name].pointsAlert, null);
+  }
+  // 3P · 0P · -2P → 진짜 경고 대상
+  assert.equal(byOwn["임박3"].remainingMine, undefined);
+  assert.equal(byOwn["임박3"].lowPoints, true);
+  assert.deepEqual(byOwn["임박3"].pointsAlert, { kind: "low", remaining: 3 });
+
+  assert.equal(byOwn["소진0"].remainingMine, undefined);
+  assert.equal(byOwn["소진0"].lowPoints, true);
+  assert.deepEqual(byOwn["소진0"].pointsAlert, { kind: "empty", remaining: 0 });
+
+  assert.equal(byOwn["부족마2"].remainingMine, undefined);
+  assert.equal(byOwn["부족마2"].lowPoints, true);
+  assert.deepEqual(byOwn["부족마2"].pointsAlert, { kind: "short", remaining: -2 });
+
+  // 직강만 듣는 수강생("사") → 경고 없음
+  assert.equal(byOwn["사"].lowPoints, false);
+  assert.equal(byOwn["사"].pointsAlert, null);
+
+  // 원장 상세(/students/:id)에서도 동일 — 53P 는 경고 없음 · -2P 는 short
+  const det53 = await call(4, `/students/${S(201)}`);
+  assert.equal(det53.status, 200);
+  assert.equal(det53.json.student.remainingMine, undefined);
+  assert.equal(det53.json.student.lowPoints, false);
+  assert.equal(det53.json.student.pointsAlert, null);
+  assert.equal(det53.json.games.remainingGames, 53);
+
+  const detM2 = await call(4, `/students/${S(206)}`);
+  assert.equal(detM2.status, 200);
+  assert.equal(detM2.json.student.remainingMine, undefined);
+  assert.equal(detM2.json.student.lowPoints, true);
+  assert.deepEqual(detM2.json.student.pointsAlert, { kind: "short", remaining: -2 });
+
+  // 2) 담당 트레이너(5) 목록 — remainingMine 그대로 숫자로 유지, 판수 계산식 무변경, 경고 조건 동일
+  const t5 = await call(5, "/students");
+  assert.equal(t5.status, 200);
+  const byT5 = Object.fromEntries(t5.json.students.map((s) => [s.displayName, s]));
+  assert.deepEqual([byT5["넉넉53"].remainingMine, byT5["넉넉53"].lowPoints], [53, false]);
+  assert.deepEqual([byT5["넉넉49"].remainingMine, byT5["넉넉49"].lowPoints], [49, false]);
+  assert.deepEqual([byT5["넉넉40"].remainingMine, byT5["넉넉40"].lowPoints], [40, false]);
+  assert.deepEqual([byT5["임박3"].remainingMine, byT5["임박3"].lowPoints, byT5["임박3"].pointsAlert], [3, true, { kind: "low", remaining: 3 }]);
+  assert.deepEqual([byT5["소진0"].remainingMine, byT5["소진0"].lowPoints, byT5["소진0"].pointsAlert], [0, true, { kind: "empty", remaining: 0 }]);
+  assert.deepEqual([byT5["부족마2"].remainingMine, byT5["부족마2"].lowPoints, byT5["부족마2"].pointsAlert], [-2, true, { kind: "short", remaining: -2 }]);
+});

@@ -229,8 +229,30 @@ function newlyHeld(rows, today) {
   return rows.filter((r) => r.listState === "hold" && r.holdSince && r.holdSince >= from && r.holdSince <= today);
 }
 
+// ── 포인트 부족 · 재충전 임박 표시 조건(Item #693 · 계약 §9.88.4 lowGames.threshold · mri-trainer-app LOW_POINTS 와 같은 3) ──
+//   판수/잔여 계산식은 건드리지 않고, 이미 계산된 잔여값의 표시 여부만 판정한다.
+//   - 직강만 듣는 수강생(레슨 등록 · 진행 0 + 직강 있음) → null(경고 없음)
+//   - remainingMine 이 명시된 경우 그 값, 없으면(원장 전체 목록에서 본인 몫 0인 타 트레이너 수강생 등) remainingGames(합계)
+//   - n < 0 → { kind: "short", remaining: n } (빚 · 「포인트 모자라요 · 결제 안내」)
+//   - n === 0 → 레슨 등록 이력이 있으면 { kind: "empty", remaining: 0 } (다 씀), 등록 0이면 null(예비 · 상담만)
+//   - 1 <= n <= LOW_POINTS(3) → { kind: "low", remaining: n } (「재충전 임박」)
+//   - n > LOW_POINTS → null(정상 · 경고 없음)
+const LOW_POINTS = 3;
+function isCourseOnly({ registeredGames = 0, playedGames = 0, courses = [] } = {}) {
+  return Array.isArray(courses) && courses.length > 0 && Number(registeredGames || 0) === 0 && Number(playedGames || 0) === 0;
+}
+function pointsAlert({ registeredGames = 0, playedGames = 0, courses = [], remainingGames = 0, remainingMine = null } = {}) {
+  if (isCourseOnly({ registeredGames, playedGames, courses })) return null;
+  const n = remainingMine != null ? Number(remainingMine) : Number(remainingGames);
+  if (!Number.isFinite(n)) return null;
+  if (n < 0) return { kind: "short", remaining: n };
+  if (n === 0) return Number(registeredGames || 0) > 0 ? { kind: "empty", remaining: 0 } : null;
+  return n <= LOW_POINTS ? { kind: "low", remaining: n } : null;
+}
+
 module.exports = {
-  HOLD_DAYS, LEVELS, COURSE_LEVEL, ADJ_LABEL, CARRY_ON,
+  HOLD_DAYS, LEVELS, COURSE_LEVEL, ADJ_LABEL, CARRY_ON, LOW_POINTS,
   addDays, maxDate, kstClock, isAdjustRow, adjreqRef, effectiveLevel, listState, currentPack, packBar, ledgerRows, newlyHeld,
+  isCourseOnly, pointsAlert,
   P_SWITCH_ON, enrollLabel, entrySource, markSameDay, ledgerTotals, monthOfTrainer,
 };
