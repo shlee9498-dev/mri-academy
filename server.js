@@ -5874,7 +5874,7 @@ app.post("/api/apply", async (req, res) => {
       //   playtime·focus·stats_consent 를 전부 null 로 저장하고 memo 폴백만 남겼다. REQUIRED 는 부팅 점검이
       //   실재를 보장하므로 존재로 본다. (관제탑 9/17 UTM 집계 경로 확인에서 드러남)
       const has = (c) => schemaOptional[`consults.${c}`] === true || (REQUIRED_SCHEMA.consults || []).includes(c);
-      // 폼의 「어디서 보고 오셨어요?」(inflow.cjs 7개 중 하나 · 오너 10/19) — 저장 값은 화면 이름. 목록 밖(옛 페이지)은 「기타」 + 원래 값 memo.
+      // 폼의 「어디서 보고 오셨어요?」(inflow.cjs 10개 중 하나 · 오너 10/19 · 12/23 인스타 · 틱톡 · 네이버 블로그 추가) — 저장 값은 화면 이름. 목록 밖(옛 페이지)은 「기타」 + 원래 값 memo.
       const inflowPick = inflowMod.normalizeInflow(b.source);
       const inflow = inflowPick?.label || "";
       // UTM(index.html 트레이너 CTA → apply.html 진입 시 캡처 → 제출 payload). 종전에는 디스코드 embed 에만 실리고
