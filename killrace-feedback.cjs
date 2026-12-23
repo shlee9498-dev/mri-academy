@@ -3,6 +3,7 @@
 // 소관 GmI(카지노 트랙 휴면 중 MRIacademy 대행 · 지휘 10/12). 학교 건의함 — 열쇠는 오너만, 글쓴이 이름표는 처음부터 안 붙인다.
 // ⚠️ 표 · 응답 · 로그에 디스코드 번호 · 계정 번호 · 닉을 싣지 않는다 — 키 건 지문(HMAC)만 쓴다. 지우기 길 없음(숨김만).
 const crypto = require("crypto");
+const { loadEffectiveMerge, followMergeRoot } = require("./killrace-identity.cjs");
 
 const TABLE = "killrace_feedback";
 const CATEGORIES = ["rule", "balance", "match", "app", "etc"];
@@ -77,8 +78,8 @@ function createFeedback(deps) {
   const opsGet = async (k) => { const r = await sbSelect("ops_state", `select=value&key=eq.${enc(k)}&limit=1`); return r[0] ? r[0].value : null; };
   async function rootOfFn() {
     const v = await opsGet("killrace:people").catch(() => null);
-    const merge = (v && v.merge) || {};
-    return (acc) => { let cur = acc; const seen = new Set([cur]); while (typeof merge[cur] === "string" && !seen.has(merge[cur])) { cur = merge[cur]; seen.add(cur); } return cur; };
+    const { merge } = await loadEffectiveMerge(sbSelect, (v && v.merge) || {});
+    return (acc) => followMergeRoot(merge, acc);
   }
   // 글쓴이 지문 두 개 — 디스코드 · (연결돼 있으면) 본계 계정
   async function prints(discordId) {

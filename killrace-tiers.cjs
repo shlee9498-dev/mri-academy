@@ -13,6 +13,7 @@
 //     POST /api/killrace/tiers/sync-sheet   → 진행자/오너 전용: 동주 시트 'GMI티어표' 탭 동기화 (env 미설정 시 안전 dry-run)
 //   개인정보 경계: 공개 응답에는 닉네임 · 디코 표시명 · 전적 · 티어만 포함 (실명 · discord_id · account_id 절대 제외).
 const { tiers: { tierRowsByMerge } } = require("./killrace.cjs");
+const { loadEffectiveMerge, buildRegistryIgnRows, isSteamRow } = require("./killrace-identity.cjs");
 const {
   FORMULA_VERSION,
   TEAM_SCORE_WEIGHT,
@@ -970,8 +971,23 @@ function createTiers({
       sbSelect("event_match_players", `select=account_id,ign&ign=ilike.${pat}&limit=50`),
       sbSelect("ops_state", "select=value&key=eq.killrace%3Apeople&limit=1").catch(() => []),
     ]);
-    const accountsOfIgn = [...new Set(hits.filter((r) => String(r.ign).toLowerCase() === q.toLowerCase()).map((r) => r.account_id))];
-    const merge = (people[0] && people[0].value && people[0].value.merge) || {};
+    const rawMerge = (people[0] && people[0].value && people[0].value.merge) || {};
+    const { merge, registryRows, memberRows } = await loadEffectiveMerge(sbSelect, rawMerge);
+    const qLow = q.toLowerCase();
+    const accSet = new Set(
+      (hits || []).filter((r) => String(r.ign || "").toLowerCase() === qLow && r.account_id).map((r) => r.account_id)
+    );
+    for (const r of registryRows) {
+      if (isSteamRow(r) && String(r.pubg_name || "").trim().toLowerCase() === qLow && r.account_id) {
+        accSet.add(String(r.account_id).trim());
+      }
+    }
+    for (const m of memberRows) {
+      if (isSteamRow(m) && String(m.ign || "").trim().toLowerCase() === qLow && m.account_id) {
+        accSet.add(String(m.account_id).trim());
+      }
+    }
+    const accountsOfIgn = [...accSet];
     if (!accountsOfIgn.length) {
       return t.canonical
         ? formatFirstParticipationLookup(q, t.firstMap && t.firstMap[q.toLowerCase()])
@@ -986,7 +1002,9 @@ function createTiers({
       }
     }
     const accs = [...group].filter((a) => /^account\.[0-9a-f]{32}$/.test(a));
-    const ignRows = accs.length ? await sbSelect("event_match_players", `select=account_id,ign,started_at&account_id=in.(${accs.join(",")})&order=started_at.desc&limit=2000`) : [];
+    const matchIgnRows = accs.length ? await sbSelect("event_match_players", `select=account_id,ign,started_at&account_id=in.(${accs.join(",")})&order=started_at.desc&limit=2000`) : [];
+    const fallbackIgnRows = buildRegistryIgnRows(registryRows, memberRows).filter((r) => group.has(r.account_id));
+    const ignRows = [...(Array.isArray(matchIgnRows) ? matchIgnRows : []), ...fallbackIgnRows];
     return lookup({ ign: q, list: t.list, firstMap: t.firstMap, merge, accountsOfIgn, ignRows, isCanonical: t.canonical });
   }
 
@@ -1002,7 +1020,8 @@ function createTiers({
         : { ign: q || null, found: false };
     }
     const people = await sbSelect("ops_state", "select=value&key=eq.killrace%3Apeople&limit=1").catch(() => []);
-    const merge = (people[0] && people[0].value && people[0].value.merge) || {};
+    const rawMerge = (people[0] && people[0].value && people[0].value.merge) || {};
+    const { merge, registryRows, memberRows } = await loadEffectiveMerge(sbSelect, rawMerge);
     const group = new Set([accountId]);
     for (let grew = true; grew;) {
       grew = false;
@@ -1012,7 +1031,9 @@ function createTiers({
       }
     }
     const accs = [...group].filter((a) => /^account\.[0-9a-f]{32}$/.test(a));
-    const ignRows = await sbSelect("event_match_players", `select=account_id,ign,started_at&account_id=in.(${accs.join(",")})&order=started_at.desc&limit=2000`);
+    const matchIgnRows = await sbSelect("event_match_players", `select=account_id,ign,started_at&account_id=in.(${accs.join(",")})&order=started_at.desc&limit=2000`);
+    const fallbackIgnRows = buildRegistryIgnRows(registryRows, memberRows).filter((r) => group.has(r.account_id));
+    const ignRows = [...(Array.isArray(matchIgnRows) ? matchIgnRows : []), ...fallbackIgnRows];
     const by = tierRowsByMerge(t.list, merge, ignRows);
     if (by[accountId]) return formatLookupHit(q || null, by[accountId], "merge", t.canonical);
     const own = ignRows.find((r) => r.account_id === accountId && r.ign && t.list[String(r.ign).toLowerCase()]);

@@ -7,6 +7,7 @@
 // 같은 사람 합치기 = ops_state 'killrace:people' { merge: { 옛 계정: 기준 계정 } } — 계정 번호는 그 설정 줄(DB)에만 있다.
 // 갱신 = 수요일 09:00 KST · 회차 window_end + 45분 뒤 한 번. 결과는 ops_state 'killrace:leaderboard' 저장본으로 낸다.
 const { keyMaker, reviveOut, mergeRootOf, statsExcludeOf, STATS_EXCLUDE_KEY } = require("./killrace-career.cjs");
+const { loadEffectiveMerge } = require("./killrace-identity.cjs");
 const crypto = require("crypto");
 const { humanRows } = require("./killrace-detail.cjs");   // §1.24 봇 킬 · 딜 빼기(2회부터 소급 · 저장된 bot_kills · bot_dmg 칸)
 
@@ -185,7 +186,8 @@ function createLeaderboard(deps) {
     ]);
     const season = seasonAt(seasonRow, t, seasons);
     const rows = humanRows(raw);
-    const merge = people && people.merge && typeof people.merge === "object" ? people.merge : {};
+    const rawMerge = people && people.merge && typeof people.merge === "object" ? people.merge : {};
+    const { merge } = await loadEffectiveMerge(sbSelect, rawMerge);
     const exclude = statsExcludeOf(exRow && exRow[0] && exRow[0].value);
     const built = buildLeaderboard({ rows, matches, merge, now: t, season, exclude });
     const rules = { minGames: MIN_GAMES, recentDays: season ? null : RECENT_DAYS, season: seasonPublic(season), seasonTag: seasonTag(season) };
@@ -241,7 +243,8 @@ function createLeaderboard(deps) {
   // 한 사람의 리더보드 자리 — 「내 순위」(앱 계약 §19). 부계 계정이 와도 본계(합치기 사슬 끝)로 읽는다. 저장본에서만 읽는다(다시 계산하지 않는다)
   async function standingOf(account) {
     const people = await readState(PEOPLE_KEY);
-    const rootAccount = account ? mergeRootOf((people && people.merge) || {})(account) : null;
+    const { merge } = await loadEffectiveMerge(sbSelect, (people && people.merge) || {});
+    const rootAccount = account ? mergeRootOf(merge)(account) : null;
     let state = await readState(STATE_KEY);
     if (!state || !Array.isArray(state.list)) state = await refresh({ reason: "first" });
     const rules = publicRules(state.rules);

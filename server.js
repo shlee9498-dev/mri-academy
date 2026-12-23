@@ -60,6 +60,7 @@ const killracePreset = require("./killrace-preset.cjs");
 // 킬내기 무인 자동화 엔진 · 앱↔디스코드 양방향 동기화(DDL 0건 · ops_state 저장) — 시험 scripts/killrace-auto.test.cjs
 const killraceAuto = require("./killrace-auto.cjs");
 const killAutoSync = require("./killrace-auto-sync.cjs");
+const killraceIdentity = require("./killrace-identity.cjs");
 // 킬내기 v4 팀장 실시간 입력 · PUBG API 대조 · 차등 상금 분배(ops_state 저장 · DDL §120 선택) — 시험 scripts/killrace-captain.test.cjs
 const killraceCaptain = require("./killrace-captain.cjs");
 // 킬내기 판별 상세 기록 채우기(§1.12 · DDL §67) — 대회 시간 밖에 1분에 매치 하나. 시험 scripts/killrace-detail.test.cjs
@@ -7461,18 +7462,26 @@ async function gmiGuildMember(discordId) {
       if (gdcupAdmin(req) || krOwner(req)) return true;
       const u = getUser(req) || killMembers.userOf(req);
       if (!u) return false;
-      const m = await killMembers.memberOf(u.id).catch(() => null);
-      let accId = m && m.account_id ? m.account_id : null;
-      let ign = m && m.ign ? m.ign : null;
-      if (!accId) {
-        const reg = await sbSelect("clan_registry", `select=account_id,pubg_name&discord_id=eq.${encodeURIComponent(String(u.id))}&limit=1`).catch(() => []);
-        if (reg && reg[0]) {
-          accId = reg[0].account_id || null;
-          ign = ign || reg[0].pubg_name || null;
-        }
-      }
-      if (accId || ign) {
-        const t = await killTiers.lookupAccount(accId, ign).catch(() => null);
+      const [m, reg] = await Promise.all([
+        killMembers.memberOf(u.id).catch(() => null),
+        killraceIdentity.lookupUserClanRegistry(sbSelect, u.id),
+      ]);
+      const cands = [];
+      const seenCand = new Set();
+      const pushCand = (accId, ign) => {
+        const a = accId ? String(accId).trim() : null;
+        const n = ign ? String(ign).trim() : null;
+        if (!a && !n) return;
+        const key = `${a || ""}|${(n || "").toLowerCase()}`;
+        if (seenCand.has(key)) return;
+        seenCand.add(key);
+        cands.push({ accId: a, ign: n });
+      };
+      if (m) pushCand(m.account_id, m.ign);
+      const regPool = reg.steamAccounts.length ? reg.steamAccounts : reg.accounts;
+      for (const r of regPool) pushCand(r.account_id, r.pubg_name);
+      for (const cand of cands) {
+        const t = await killTiers.lookupAccount(cand.accId, cand.ign).catch(() => null);
         if (t && t.found && t.tier != null && t.tier !== "" && Number.isFinite(Number(t.tier)) && Number(t.tier) > 0 && Number(t.tier) <= 2) return true;
       }
       const g = await gmiGuildMember(u.id).catch(() => null);
@@ -7520,11 +7529,23 @@ async function gmiGuildMember(discordId) {
     personFromSite: async (req) => {
       const u = getUser(req) || (killMembers ? killMembers.userOf(req) : null);
       if (!u) return { status: 401, code: "login_required" };
-      const p = await killCoin.personOfDiscord(u.id);
-      if (p && p.linked) return p;
-      const reg = await sbSelect("clan_registry", `select=account_id,pubg_name&discord_id=eq.${encodeURIComponent(String(u.id))}&limit=1`).catch(() => []);
-      if (reg && reg[0] && (reg[0].pubg_name || reg[0].account_id)) {
-        return { ...p, siteIgn: reg[0].pubg_name || null, siteAccountId: reg[0].account_id || null };
+      const [p, reg] = await Promise.all([
+        killCoin.personOfDiscord(u.id),
+        killraceIdentity.lookupUserClanRegistry(sbSelect, u.id),
+      ]);
+      const primary = reg.primary;
+      const extra = {};
+      if (reg.steamAccounts.length) {
+        extra.steamAccounts = reg.steamAccounts;
+        extra.accountIds = reg.steamAccountIds;
+        extra.siteIgns = reg.steamIgns;
+      } else if (reg.accounts.length) {
+        extra.accountIds = reg.accountIds;
+        extra.siteIgns = reg.igns;
+      }
+      if (p && p.linked) return Object.keys(extra).length ? { ...p, ...extra } : p;
+      if (primary && (primary.pubg_name || primary.account_id)) {
+        return { ...p, ...extra, siteIgn: primary.pubg_name || null, siteAccountId: primary.account_id || null };
       }
       return p;
     },
