@@ -3908,6 +3908,7 @@ if (process.env.DISCORD_TOKEN) {
     }
     if (approve) {
       console.log(`[payreq] approve #${reqId} → students.id=${target.id} (승인자 확정)`);
+      emitPaymentConfirmed({ requestId: reqId, kind: q.kind, games: q.games, studentId: target.id, trainerId: q.trainer_id || null }).catch(() => {});   // Item 687 · 기본 OFF
       // 유료 레슨·세트 승인 시 done/paused/prospect 자동 active 전환 + trainer_id 빈칸 채움(Item #680)
       if (isEligibleKind(q.kind)) {
         await ensureStudentActiveOnPayment(
@@ -7563,6 +7564,7 @@ async function gmiGuildMember(discordId) {
 //   자동 치환(오너 확정 12/2 「29만원 외 레슨 금액은 다 트레이너 P로 · 폭시만 예외」): 명부 한 명 + 레슨 P 상품 하나면 버튼 없이 바로 반영 — 기본 켬.
 //   끄기 = env AUTO_MATCH_KNOWN_STUDENT=0 · 원장이 직접 맡는 수강생 = env BANK_AUTO_EXCLUDE_STUDENTS=명부번호,…(둘 다 선택 · 넣는 건 오너). 직강(회) · 세트는 버튼.
 const bankMatch = require("./bank-match.cjs").createBankMatch({
+  afterApprove: (info) => emitPaymentConfirmed(info),   // 통장 짝 반영 승인 → 유비서 결제 확인 안내(Item 687 · 기본 OFF)
   sbSelect, sbPatch, sbInsert, levelTestFee: () => require("./intake-api.cjs").levelTestWon(),
   products: async () => (await import("./config/payments.js")).DEPOSIT_PRODUCTS,
   lowRemaining: async () => (await remainFromDB()).lessons,            // 잔여 P(아래 remainFromDB · 수료 · 중지 제외)
@@ -8975,6 +8977,18 @@ intakeApi.hooks.onSubmitted = (row) => (intakeFlow ? intakeFlow.onSubmitted(row)
 // discordDM = 보낸 복기의 연결 수업이 바뀌면 답한 트레이너에게 알린다(§44 · 2026-09-30).
 // Item 669 — 수강생 앱 이벤트 → GmI 유비서 브리지. YUBISEO_BRIDGE_ENABLED=1 · URL · KEY 가 다 있어야 켜진다(기본 OFF)
 const yubiseoBridge = require("./yubiseo-bridge.cjs").createYubiseoBridge();
+// 결제 확정 → 유비서 안내(Item 687) — 결제 신청이 승인되면(디코 버튼 · 통장 짝 반영) 한 번. 기본 OFF(YUBISEO_BRIDGE_PAYMENT=1 + 브리지 켜짐).
+//   멱등: eventId payment_confirmed:<신청번호> — 봇이 anon_meta 로 대상마다 1회. 실패해도 승인 흐름에 영향 없음.
+async function emitPaymentConfirmed({ requestId, kind, games, studentId, trainerId }) {
+  try {
+    const yb = require("./yubiseo-bridge.cjs");
+    if (!yb.paymentEnabled() || !yubiseoBridge.enabled || requestId == null || studentId == null) return;
+    const [stu] = await sbSelect("students", `select=id,name,discord_id&id=eq.${Number(studentId)}&limit=1`).catch(() => []);
+    if (!stu || !stu.discord_id) return;
+    const tr = trainerId ? (await sbSelect("staff", `select=id,name,discord_id&id=eq.${Number(trainerId)}&limit=1`).catch(() => []))[0] : null;
+    await yubiseoBridge.emit(yb.paymentEvent({ requestId, kind, games, student: stu, trainer: tr || null }));
+  } catch (e) { console.error("[yubiseo-bridge] payment_emit", e?.name || "error"); }
+}
 const reviewApi = require("./review-api.cjs")(app, { sbSelect, sbInsert, sbPatch, sbUpsert, sbDelete, sbRpc, limit, discordDM, portal: studentPortal, yubiseoBridge });
 
 // ── 예약·슬롯 (S1-b · /api/student-portal/{availability,bookings} + /api/trainer-portal/*) ──
