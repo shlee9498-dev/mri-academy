@@ -1,7 +1,8 @@
 "use strict";
 // yubiseo-bridge.cjs — 수강생 앱 이벤트 → GmI 유비서(gmi-casino-bot /api/mri/student-event) 브리지 (Item 669)
 //
-// 이벤트 두 가지: review_published(복기 보내기 = 피드백 요청) · booking_created(앱에서 직접 잡은 예약)
+// 이벤트 세 가지: review_published(복기 보내기 = 피드백 요청) · booking_created(앱에서 직접 잡은 예약)
+//   · payment_confirmed(결제 신청 승인 = 결제 확정 · Item 687 · 따로 YUBISEO_BRIDGE_PAYMENT=1 이어야 켜진다)
 // 누구에게 · 어디로 보낼지(무리 · 트레이너 · 수강생 DM · 공용 채널)는 봇이 정한다. 여기는 「사실」만 넘긴다.
 //
 // 안전선
@@ -46,6 +47,22 @@ function bookingEvent({ bookingId, slot, student, trainer }) {
   };
 }
 
+/** 결제 확인 이벤트(Item 687) — 결제 신청 승인 = 결제 확정. 등록 P 만 싣고 금액 · 이름 외 정보는 싣지 않는다 */
+function paymentEvent({ requestId, kind, games, student, trainer }) {
+  const n = Number(games);
+  return {
+    eventId: `payment_confirmed:${requestId}`, type: "payment_confirmed",
+    student: { discordId: sid(student?.discord_id), name: cleanName(student?.name) },
+    trainer: trainer ? { discordId: sid(trainer.discord_id), name: cleanName(trainer.name) } : null,
+    kind: cleanName(kind) || null, ...(Number.isInteger(n) && n > 0 && n <= 500 ? { games: n } : {}),
+  };
+}
+
+/** 결제 확인 이벤트는 따로 한 번 더 켠다 — YUBISEO_BRIDGE_PAYMENT=1(기본 OFF). 브리지 자체가 꺼져 있으면 당연히 꺼짐 */
+function paymentEnabled(env = process.env) {
+  return config(env).enabled && String(env.YUBISEO_BRIDGE_PAYMENT || "").trim() === "1";
+}
+
 function createYubiseoBridge({ env = process.env, fetchImpl = globalThis.fetch, log = console } = {}) {
   const cfg = config(env);
   const seen = new Set();
@@ -77,4 +94,4 @@ function createYubiseoBridge({ env = process.env, fetchImpl = globalThis.fetch, 
   return { enabled: cfg.enabled, emit };
 }
 
-module.exports = { createYubiseoBridge, reviewEvent, bookingEvent, config };
+module.exports = { createYubiseoBridge, reviewEvent, bookingEvent, paymentEvent, paymentEnabled, config };

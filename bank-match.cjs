@@ -543,7 +543,7 @@ function createBankMatch(deps) {
       paymentId = row.payment_id || null; enrollmentId = row.lesson_enrollment_id || null;
     } catch (_) {}
     log.log(`[bank-match] alert=${alert.id} apply payreq#${requestId} student#${student.id} pay=${paymentId || "-"} by=${decidedBy === "auto" ? "auto" : "owner"}`);
-    if (deps.afterApprove) { try { await deps.afterApprove({ studentId: student.id, trainerId: null, requestedBy: `bank:${alert.id}`, kind: product.kind, created }); } catch (_) {} }
+    if (deps.afterApprove) { try { await deps.afterApprove({ requestId: Number(requestId), studentId: student.id, trainerId: trainerId || null, requestedBy: `bank:${alert.id}`, kind: product.kind, games: product.games ?? null, created }); } catch (_) {} }
     return { ok: true, requestId: Number(requestId), paymentId, enrollmentId, student: { id: student.id, name: student.name }, product, created };
   }
 

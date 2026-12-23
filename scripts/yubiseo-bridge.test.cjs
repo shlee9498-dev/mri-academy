@@ -77,3 +77,17 @@ test("로그엔 단계 · 코드만 — 이름 · 디코 id · 키 · URL 없음
   assert.equal(lines.length, 1);
   for (const s of ["김무독", STU.discord_id, "bot.example", '"k"']) assert.ok(!lines[0].includes(s));
 });
+
+test("결제 확인 이벤트(Item 687) — eventId 고정 · 등록 P 만 · 금액 없음 · 따로 켜야 켜진다", () => {
+  const ev = m.paymentEvent({ requestId: 701, kind: "판수", games: 20, amount: 105000,
+    student: { discord_id: "100000000000000001", name: "홍길동", phone: "010" }, trainer: { discord_id: "100000000000000002", name: "트레이너 A" } });
+  assert.equal(ev.eventId, "payment_confirmed:701");
+  assert.equal(ev.type, "payment_confirmed");
+  assert.equal(ev.games, 20);
+  assert.ok(!JSON.stringify(ev).includes("105000") && !JSON.stringify(ev).includes("010"), "금액 · 연락처 없음");
+  assert.equal(m.paymentEvent({ requestId: 1, games: 9999, student: {} }).games, undefined, "범위 밖 P 는 싣지 않는다");
+  const on = { YUBISEO_BRIDGE_ENABLED: "1", YUBISEO_BRIDGE_URL: "https://bot.example", YUBISEO_BRIDGE_KEY: "k" };
+  assert.equal(m.paymentEnabled(on), false, "브리지가 켜져도 결제 이벤트는 기본 OFF");
+  assert.equal(m.paymentEnabled({ ...on, YUBISEO_BRIDGE_PAYMENT: "1" }), true);
+  assert.equal(m.paymentEnabled({ YUBISEO_BRIDGE_PAYMENT: "1" }), false, "브리지가 꺼져 있으면 꺼짐");
+});
