@@ -9465,6 +9465,33 @@ require("./gmi-portal.cjs").mountGmiPortal(app, {
   require("./pubg-app.cjs").mountPubgAppScenes(app, { limit });
 }
 
+// ── 오너 전용 「아이언맨 자비스」 라이브 음성 MVP (/api/jarvis/* + /jarvis) ──
+require("./lib/jarvis-live.cjs").mountJarvisLive(app, { limit });
+{
+  let jarvisHtml = null;
+  let jarvisManifest = null;
+  try { jarvisHtml = require("node:fs").readFileSync(nodePath.join(__dirname, "jarvis.html"), "utf8"); }
+  catch (e) { console.error("jarvis_html_load", e?.message); }
+  try { jarvisManifest = require("node:fs").readFileSync(nodePath.join(__dirname, "jarvis.webmanifest"), "utf8"); }
+  catch (e) { console.error("jarvis_manifest_load", e?.message); }
+  const jarvisPageLimit = limit("jarvis_page", 60, 60_000);
+  const sendJarvisHtml = (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    if (!jarvisHtml) return res.status(503).send("page_unavailable");
+    res.type("html").send(jarvisHtml);
+  };
+  const sendJarvisManifest = (_req, res) => {
+    res.setHeader("Cache-Control", "no-cache");
+    if (!jarvisManifest) return res.status(404).send("manifest_unavailable");
+    res.type("application/manifest+json").send(jarvisManifest);
+  };
+  app.get("/jarvis", jarvisPageLimit, sendJarvisHtml);
+  app.get("/jarvis/", jarvisPageLimit, sendJarvisHtml);
+  app.get("/jarvis.html", jarvisPageLimit, sendJarvisHtml);
+  app.get("/jarvis.webmanifest", jarvisPageLimit, sendJarvisManifest);
+}
+
 // ── 트레이너 앱 「수업 기록하기(예약 없이)」·「판수 조정 요청」(계약 §9.9 · §9.10 · 오너 최우선 2026-09-30) ──
 // 수업 기록은 봇 /수업등록 과 같은 함수(lessonRecorder)로 쓴다. 조정은 요청만 남기고 오너 카드 승인(§46)이 판수를 움직인다.
 // 이 두 화면이 운영에 나간 날 /수업등록 레슨 · /판수정정 잠금을 켠다(계약 §9.7 · LESSON_LOCK_*).

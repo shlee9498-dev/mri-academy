@@ -40,6 +40,7 @@ yubi-test.html
 live-coach.html
 clan-verify.html
 gmi.html
+jarvis.html
 
 # ── G드컵 · 킬내기(카지노 트랙 소관 · 파일 내용은 그 트랙이 고친다 · 여기서는 올리기만) ──
 briefing.html
@@ -189,6 +190,7 @@ pubg-app-media-manifest.json
 site.webmanifest
 panel.webmanifest
 pubg-app.webmanifest
+jarvis.webmanifest
 # /pubg-app 오프라인 서비스워커(Phase 4) — 브라우저에서 도는 앱 셸 캐시 스크립트(서버 코드 아님 · site-files.test 예외 목록에 이름으로만 허용)
 sw-pubg-app.js
 .well-known/assetlinks.json
