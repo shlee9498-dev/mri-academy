@@ -933,3 +933,36 @@ test("Item #680 Dead-Man's Switch: <24h 침묵 · >=24h 1회 경고+쿨다운 ·
   r = await runCheck();
   assert.deepEqual([r.status, r.alerted, alertsSent.length], ["ok", false, 2]);
 });
+
+// ── 사업자계좌 분리(Item 687) — 가짜 푸시 모양 · 계좌 번호 없음 ──
+const BIZ_IN = "290,000원 입금\n홍길동 → 내 토스뱅크 개인사업자 통장";
+const PERSONAL_IN = "50,000원 입금\n홍길동 → 내 토스뱅크 통장";
+const PERSONAL_OUT = "30,000원 출금\n내 토스뱅크 통장 → 홍길동";
+const KB_IN = "[KB]12/20 10:00\n홍길동\n전자금융입금\n10,000\n잔액100,000";
+
+test("사업자계좌 분리 — 도착 통장이 사업자면 toss · 다른 내 통장이면 toss_personal · KB 면 kb · 단서 없으면 그대로", () => {
+  assert.equal(b.scopeAccount("toss", BIZ_IN, {}), "toss");
+  assert.equal(b.scopeAccount("toss", PERSONAL_IN, {}), "toss_personal");
+  assert.equal(b.scopeAccount("toss", PERSONAL_OUT, {}), "toss_personal");
+  assert.equal(b.scopeAccount("toss", KB_IN, {}), "kb");
+  assert.equal(b.scopeAccount("toss", "홍길동님이 10,000원을 보냈어요", {}), "toss", "단서 없는 옛 모양은 종전대로");
+  assert.equal(b.scopeAccount("sabi", PERSONAL_IN, {}), "sabi", "toss 가 아니면 손대지 않는다");
+  assert.equal(b.scopeAccount("toss", "10,000원 입금\n홍길동 → 내 토스뱅크 MRI 통장", { BANK_BUSINESS_HINT: "MRI, 개인사업자" }), "toss", "env 로 사업자 표시 낱말 지정");
+  assert.equal(b.scopeAccount("toss", BIZ_IN, { BANK_BUSINESS_HINT: "MRI" }), "toss_personal", "env 를 주면 기본 낱말 대신 그것만");
+});
+
+test("사업자계좌 분리 — 개인 토스 · KB 입금은 저장만 하고 짝 찾기(대사)에 들어가지 않는다 · 사업자 입금은 들어간다", async () => {
+  const silent = { log() {}, warn() {}, error() {} };
+  const rows = []; const matched = [];
+  const api = b.createBankAlerts({ secret: () => SECRET, now: () => RECV, log: silent, env: {},
+    insert: async (r) => { rows.push(r); return { id: rows.length, ...r }; }, afterSave: async (row) => { matched.push(row.account_key); return { match_status: "none" }; } });
+  const send = async (content) => {
+    const res = { code: 200, body: null, status(c) { this.code = c; return this; }, json(o) { this.body = o; return this; } };
+    await api.handle({ body: `account=toss\n---\n${content}`, headers: { "x-bank-alert-key": SECRET } }, res);
+    return res;
+  };
+  for (const t of [PERSONAL_IN, KB_IN, BIZ_IN]) assert.equal((await send(t)).code, 200);
+  assert.deepEqual(rows.map((r) => r.account_key), ["toss_personal", "kb", "toss"]);
+  assert.deepEqual(matched, ["toss"], "사업자 통장 줄만 대사로");
+  for (const r of rows) assert.match(r.account_key, /^[a-z][a-z0-9_]{1,23}$/, "표 check 제약 모양");
+});
