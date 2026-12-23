@@ -11,6 +11,7 @@ const POST_AT = "09:05";                    // KST · 주말 포함 매일
 // 분류 순서 = 글에 찍히는 순서
 const BUCKETS = Object.freeze([
   ["discord", "디코"], ["youtube", "유튜브"], ["soop", "SOOP"], ["soomgo", "숨고"],
+  ["instagram", "인스타"], ["tiktok", "틱톡"], ["naver_blog", "네이버 블로그"],   // Item 756(12/23)
   ["site", "사이트"], ["kakao", "카카오"], ["other", "기타"], ["none", "없음"],
 ]);
 const YT_SUB = Object.freeze([["longform", "롱폼"], ["shorts", "쇼츠"], ["qr", "QR"], ["etc", "기타"]]);
@@ -26,6 +27,9 @@ function bucketOf(row) {
     if (u === "soomgo") return "soomgo";
     if (u === "site") return "site";
     if (u === "kakao") return "kakao";
+    if (u === "instagram" || u === "ig") return "instagram";
+    if (u === "tiktok") return "tiktok";
+    if (u === "naver_blog" || u === "naverblog" || u === "blog.naver") return "naver_blog";
     return "other";
   }
   const s = String((row && row.source) || "").trim().toLowerCase();
