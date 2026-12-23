@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-GP1RBE148D"></script>
+<script src="/ga.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>30초 배그 MRI 자가진단 — 내가 교전에서 지는 이유 | MRI ACADEMY</title>
+<meta name="description" content="초반 교전, 자기장 동선, 엄폐 포지션, 초탄 에임, 스쿼드 오더 5문항으로 배틀그라운드 사망 원인을 30초 만에 진단하고 결과 카드를 저장해 보세요.">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="format-detection" content="telephone=no">
+<link rel="canonical" href="https://mriacademy.gg/scan">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MRI ACADEMY">
+<meta property="og:title" content="30초 배그 MRI 자가진단 — 내가 매번 교전에서 지는 이유">
+<meta property="og:description" content="5개 실전 상황으로 내 배그 사망 원인을 4가지 유형 중 하나로 정밀 진단하고 PNG 결과 카드를 저장하세요.">
+<meta property="og:url" content="https://mriacademy.gg/scan">
+<meta property="og:image" content="https://mriacademy.gg/og-banner.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="30초 배그 MRI 자가진단 | MRI ACADEMY">
+<meta name="twitter:description" content="5개 실전 상황으로 내 배그 사망 원인을 30초 만에 진단하고 결과 카드를 저장하세요.">
+<meta name="twitter:image" content="https://mriacademy.gg/og-banner.png">
+
+<meta name="theme-color" content="#F7F8FA">
+<link rel="icon" href="favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700&display=swap">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #F7F8FA;
+  --surface: #FFFFFF;
+  --surface-alt: #F3F4F6;
+  --ink: #111827;
+  --sub: #4B5563;
+  --muted: #525C6B;
+  --line: #E5E7EB;
+  --line-strong: #D1D5DB;
+  --accent: #4F46E5;
+  --accent-hover: #4338CA;
+  --accent-soft: #EEF2FF;
+  --accent-line: #C7D2FE;
+  --ok: #047857;
+  --ok-soft: #ECFDF5;
+  --radius: 20px;
+  --radius-sm: 12px;
+  --sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  --disp: "Saira Condensed", "Pretendard Variable", Pretendard, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--sub);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
+  overflow-x: clip;
+}
+a { color: inherit; text-decoration: none; }
+button, input { font: inherit; color: inherit; }
+h1, h2, h3 {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 800;
+  line-height: 1.24;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+p { margin: 0; }
+.num { font-variant-numeric: tabular-nums; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.wrap {
+  max-width: 760px;
+  margin: 0 auto;
+  padding-left: max(18px, env(safe-area-inset-left, 0px));
+  padding-right: max(18px, env(safe-area-inset-right, 0px));
+}
+
+/* Header */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(247, 248, 250, 0.94);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-in {
+  max-width: 760px;
+  margin: 0 auto;
+  min-height: 60px;
+  padding: 0 max(18px, env(safe-area-inset-left, 0px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  min-height: 44px;
+}
+.brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+.top-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.top-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sub);
+  transition: background 160ms ease, color 160ms ease;
+}
+.top-link:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+main {
+  padding: 28px 0 64px;
+}
+
+/* Shared surface */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 28px 24px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-family: var(--disp);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+/* Buttons */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 54px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--accent);
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 160ms ease, transform 160ms ease;
+}
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-primary:active { transform: translateY(1px); }
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+.btn-secondary:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sub);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+.btn-ghost:hover { background: var(--surface-alt); color: var(--ink); }
+.btn-ghost:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Intro Screen */
+.intro-title {
+  margin-top: 14px;
+  font-size: 32px;
+}
+.intro-lead {
+  margin-top: 12px;
+  font-size: 16px;
+  color: var(--sub);
+  max-width: 560px;
+}
+.intro-metrics {
+  margin: 24px 0;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.metric-val {
+  display: block;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.metric-lbl {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.axes-list {
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px 16px;
+}
+.axes-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--sub);
+}
+.axis-idx {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.intro-note {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Quiz Screen */
+.quiz-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.quiz-cat {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.quiz-step {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.progress-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transform-origin: left center;
+  transform: scaleX(0.2);
+  transition: transform 220ms ease-out;
+}
+.quiz-q {
+  font-size: 22px;
+  margin-bottom: 20px;
+}
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.choice-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 15px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+.choice-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.choice-btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+.choice-tag {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: var(--surface-alt);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  margin-top: 1px;
+}
+.choice-btn:hover .choice-tag,
+.choice-btn[aria-pressed="true"] .choice-tag {
+  background: var(--accent);
+  color: #FFFFFF;
+}
+.quiz-foot {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.quiz-hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Result Screen */
+.result-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.result-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.result-title {
+  margin-top: 10px;
+  font-size: 28px;
+}
+.result-sub {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.result-metaphor {
+  margin: 16px 0 0;
+  padding: 16px 18px;
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  border-radius: 14px;
+  color: var(--ink);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.section-label {
+  margin-top: 24px;
+  margin-bottom: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+/* 4-axis breakdown */
+.axis-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.axis-row {
+  display: grid;
+  grid-template-columns: 112px 1fr 42px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+}
+.axis-name {
+  font-weight: 600;
+  color: var(--sub);
+}
+.axis-row.is-top .axis-name {
+  color: var(--ink);
+  font-weight: 800;
+}
+.axis-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  overflow: hidden;
+}
+.axis-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--line-strong);
+}
+.axis-row.is-top .axis-fill {
+  background: var(--accent);
+}
+.axis-pct {
+  text-align: right;
+  font-weight: 700;
+  color: var(--muted);
+}
+.axis-row.is-top .axis-pct {
+  color: var(--accent);
+}
+
+/* Prescriptions */
+.rx-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.rx-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.rx-num {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+}
+.rx-title {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.rx-desc {
+  display: block;
+  margin-top: 3px;
+  font-size: 14.5px;
+  color: var(--sub);
+}
+
+/* Share Card Section */
+.share-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.share-head h2 {
+  font-size: 19px;
+}
+.share-desc {
+  margin-top: 6px;
+  font-size: 14.5px;
+  color: var(--sub);
+}
+.nick-row {
+  margin-top: 14px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.nick-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14.5px;
+}
+.nick-input::placeholder { color: var(--muted); }
+.canvas-frame {
+  margin: 16px 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.canvas-frame canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.save-status {
+  margin-top: 10px;
+  min-height: 20px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ok);
+}
+
+/* Prescription CTA */
+.cta-panel {
+  border-color: var(--accent-line);
+}
+.cta-kicker {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.cta-top {
+  margin-top: 8px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.cta-name {
+  font-size: 22px;
+}
+.cta-price {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.cta-reason {
+  margin-top: 8px;
+  margin-bottom: 18px;
+  font-size: 15px;
+  color: var(--sub);
+}
+.other-plans {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.other-plans-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.plan-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.plan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 14px;
+}
+.plan-row-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+.plan-row-price {
+  font-weight: 700;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.result-actions {
+  display: flex;
+  justify-content: center;
+}
+
+/* Footer */
+footer {
+  border-top: 1px solid var(--line);
+  padding: 28px 0 40px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.foot-in {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.foot-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.foot-links a {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+}
+.foot-links a:hover { color: var(--ink); text-decoration: underline; }
+
+[hidden] { display: none !important; }
+
+@media (max-width: 600px) {
+  .panel { padding: 22px 18px; }
+  .intro-title { font-size: 26px; }
+  .quiz-q { font-size: 19px; }
+  .result-title { font-size: 24px; }
+  .axes-list { grid-template-columns: 1fr; }
+  .intro-metrics { gap: 8px; }
+  .metric-val { font-size: 18px; }
+  .axis-row { grid-template-columns: 98px 1fr 38px; font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="/">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span>MRI ACADEMY</span>
+    </a>
+    <nav class="top-links" aria-label="주요 메뉴">
+      <a class="top-link" href="/">아카데미 홈</a>
+      <a class="top-link" href="/partner">공식 파트너</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <!-- 1. 인트로 화면 -->
+    <section id="viewIntro" class="panel" aria-labelledby="introTitle">
+      <span class="eyebrow num">PUBG MRI SELF-SCAN · 5문항 · 약 30초</span>
+      <h1 id="introTitle" class="intro-title">내가 왜 매번 교전에서 지는지<br>30초 만에 MRI 스캔</h1>
+      <p class="intro-lead">초반 교전부터 자기장 동선, 엄폐 싸움, 초탄 에임, 스쿼드 오더까지 실제 배그 매치 장면을 고르면 반복되는 사망 원인과 실전 처방을 바로 정리해 드려요.</p>
+
+      <div class="intro-metrics" aria-label="진단 개요">
+        <div>
+          <span class="metric-val num">5문항</span>
+          <span class="metric-lbl">실전 상황 선택</span>
+        </div>
+        <div>
+          <span class="metric-val num">4유형</span>
+          <span class="metric-lbl">사망 원인 정밀 판정</span>
+        </div>
+        <div>
+          <span class="metric-val">PNG 카드</span>
+          <span class="metric-lbl">디코·클랜 공유 저장</span>
+        </div>
+      </div>
+
+      <ul class="axes-list" aria-label="스캔 항목">
+        <li><span class="axis-idx num">01</span><span>교전 타이밍 · 선진입과 팀 커버 거리</span></li>
+        <li><span class="axis-idx num">02</span><span>자기장 동선 · 인서클 시점과 외곽 이탈</span></li>
+        <li><span class="axis-idx num">03</span><span>초탄 에임 · 선공 교전 승률과 반동 리셋</span></li>
+        <li><span class="axis-idx num">04</span><span>정보·오더 · 사운드·킬로그·사각지대 파악</span></li>
+      </ul>
+
+      <button type="button" id="btnStartScan" class="btn-primary">30초 배그 MRI 스캔 시작하기</button>
+      <p class="intro-note">로그인이나 개인정보 입력 없이 바로 결과를 확인할 수 있어요</p>
+    </section>
+
+    <!-- 2. 5문항 진단 화면 -->
+    <section id="viewQuiz" class="panel" hidden aria-labelledby="quizQuestion">
+      <div class="quiz-head">
+        <span id="quizCategory" class="quiz-cat">01 · 초반 교전</span>
+        <span id="quizStep" class="quiz-step num">1 / 5</span>
+      </div>
+      <div class="progress-track" role="progressbar" aria-label="진단 진행률" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1" id="quizProgress">
+        <div class="progress-fill" id="quizProgressFill"></div>
+      </div>
+      <h2 id="quizQuestion" class="quiz-q"></h2>
+      <div id="quizChoices" class="choices" role="group" aria-label="상황 선택지"></div>
+      <div class="quiz-foot">
+        <button type="button" id="btnPrev" class="btn-ghost" disabled>이전 문항</button>
+        <span class="quiz-hint">가장 자주 겪는 장면을 골라 주세요</span>
+      </div>
+    </section>
+
+    <!-- 3. 결과 화면 -->
+    <section id="viewResult" class="result-stack" hidden aria-labelledby="resultTitle">
+      <article class="panel">
+        <span id="resultCode" class="result-code num">MRI-01 · 30초 배그 MRI 진단 결과</span>
+        <h2 id="resultTitle" class="result-title"></h2>
+        <p id="resultSub" class="result-sub"></p>
+        <blockquote id="resultMetaphor" class="result-metaphor"></blockquote>
+
+        <h3 class="section-label">내 사망 패턴 비중</h3>
+        <div id="axisBars" class="axis-bars"></div>
+
+        <h3 class="section-label">당장 다음 판에 적용할 실전 처방 2가지</h3>
+        <ol id="rxList" class="rx-list"></ol>
+      </article>
+
+      <!-- HTML5 Canvas PNG 공유 카드 -->
+      <article class="panel" aria-labelledby="shareTitle">
+        <div class="share-head">
+          <h2 id="shareTitle">디코·클랜방에 내 배그 MRI 공유하기</h2>
+        </div>
+        <p class="share-desc">닉네임을 적으면 결과 카드에 함께 새겨져요. 입력하지 않아도 바로 이미지로 저장할 수 있어요.</p>
+        <div class="nick-row">
+          <label for="nickInput" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">배그 닉네임 (선택)</label>
+          <input id="nickInput" class="nick-input" type="text" maxlength="20" placeholder="배그 닉네임 입력 (선택 · 서버 저장 안 함)" autocomplete="off">
+        </div>
+        <div class="canvas-frame">
+          <canvas id="shareCanvas" width="1080" height="1260" aria-label="배그 MRI 진단 결과 공유 카드 미리보기"></canvas>
+        </div>
+        <button type="button" id="btnSaveCard" class="btn-secondary">PNG 결과 카드 저장하기</button>
+        <p id="saveStatus" class="save-status" role="status" aria-live="polite"></p>
+      </article>
+
+      <!-- 맞춤 처방 CTA -->
+      <article class="panel cta-panel" aria-labelledby="ctaProductName">
+        <span class="cta-kicker">내 유형 맞춤 MRI 처방 프로그램</span>
+        <div class="cta-top">
+          <h2 id="ctaProductName" class="cta-name"></h2>
+          <span id="ctaProductPrice" class="cta-price num"></span>
+        </div>
+        <p id="ctaProductReason" class="cta-reason"></p>
+        <a id="btnCtaApply" class="btn-primary" href="https://mriacademy.gg/apply.html?utm_source=mri_scan&utm_medium=diagnosis&utm_content=overpush" data-pos="mri_scan">맞춤 처방 신청하기</a>
+
+        <div class="other-plans">
+          <p class="other-plans-title">MRI 아카데미 공식 프로그램 정가 안내</p>
+          <div class="plan-rows" id="allPlansList"></div>
+        </div>
+      </article>
+
+      <div class="result-actions">
+        <button type="button" id="btnRestart" class="btn-ghost">처음부터 다시 진단하기</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot-in">
+    <span>MRI ACADEMY · PUBG 경쟁전 전문 코칭</span>
+    <div class="foot-links">
+      <a href="/">홈</a>
+      <a href="/partner">공식 파트너</a>
+      <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">Discord</a>
+      <a href="https://www.youtube.com/@mriacademy-w6v" target="_blank" rel="noopener">YouTube</a>
+      <a href="/terms.html">이용약관</a>
+      <a href="/privacy.html">개인정보처리방침</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var QUESTIONS = [
+    {
+      id: "q1",
+      category: "01 · 초반 교전",
+      prompt: "초반 파밍 끝나고 옆 집에서 발소리가 들려요. 팀원은 아직 뒤에서 넘어오는 중일 때 나는?",
+      options: [
+        { key: "A", type: "overpush", text: "기절각 보이면 먼저 들어가서 따고 본다. 내가 먼저 뚫어야 판이 열린다" },
+        { key: "B", type: "zone_trap", text: "싸움은 피하고 차부터 찾다가 자기장 줄어들 때쯤 급하게 움직인다" },
+        { key: "C", type: "aim_duel", text: "문 앞 각 잡고 먼저 쐈는데 상대가 돌아서 쏜 총에 오히려 먼저 눕는다" },
+        { key: "D", type: "info_blind", text: "발소리 쪽만 보고 들어갔다가 반대쪽 창문에서 쏘는 팀원한테 끊긴다" }
+      ]
+    },
+    {
+      id: "q2",
+      category: "02 · 자기장 동선",
+      prompt: "자기장이 멀리 튀었어요. 인서클 들어가야 하는데 능선 위에서 총소리가 여기저기 들리면?",
+      options: [
+        { key: "A", type: "overpush", text: "능선에서 쏘는 팀부터 밀고 자리 뺏으려다 옆 팀 3파전에 같이 휩쓸린다" },
+        { key: "B", type: "zone_trap", text: "외곽에서 눈치 보며 버티다 블루존 밀릴 때 뛰어들어 사방에서 맞는다" },
+        { key: "C", type: "aim_duel", text: "차 세우고 내려서 먼저 쏘는데 연사 반동이 튀어서 기절을 못 시킨다" },
+        { key: "D", type: "info_blind", text: "비어 보이던 집단지로 들어갔다가 미리 자리 잡은 팀 정보를 놓쳐 순삭된다" }
+      ]
+    },
+    {
+      id: "q3",
+      category: "03 · 엄폐 포지션",
+      prompt: "바위나 능선 끼고 대치 중이에요. 연막도 몇 개 있고 서로 위치는 아는데 주로 어떻게 눕나요?",
+      options: [
+        { key: "A", type: "overpush", text: "대치가 답답해서 연막 치고 혼자 각 벌리다 팀 커버 못 받고 잘린다" },
+        { key: "B", type: "zone_trap", text: "자기장 바깥쪽 바위에 계속 묶여 있다가 뒤늦게 뛰어가면서 눕는다" },
+        { key: "C", type: "aim_duel", text: "내가 먼저 피킹해서 초탄을 잡았는데 맞딜 싸움에서 매번 아깝게 진다" },
+        { key: "D", type: "info_blind", text: "정면 팀만 쪼고 있다가 옆 능선이나 뒤쪽 사선에 옆구리가 뚫린다" }
+      ]
+    },
+    {
+      id: "q4",
+      category: "04 · 초탄 에임",
+      prompt: "근~중거리에서 적을 먼저 발견했어요. 유리하게 시작했는데 결과가 아쉬웠던 장면을 떠올리면?",
+      options: [
+        { key: "A", type: "overpush", text: "한 명 기절시키자마자 확킬 내러 튀어나가다 남은 팀원한테 바로 트레이드 당한다" },
+        { key: "B", type: "zone_trap", text: "자리 잡을 틈 없이 개활지 뛰어가다 멈춰 쏘느라 자세와 에임이 흔들린다" },
+        { key: "C", type: "aim_duel", text: "초탄 조준점이 살짝 빗나가거나 반동이 위로 튀어 먼저 쏘고도 맞딜에서 진다" },
+        { key: "D", type: "info_blind", text: "눈앞 한 명만 보고 쏘느라 주변에 몇 명 있는지 파악이 안 돼 다굴 맞는다" }
+      ]
+    },
+    {
+      id: "q5",
+      category: "05 · 스쿼드 오더",
+      prompt: "게임 끝나고 로비로 나왔을 때, 팀원들이나 내 머릿속에 제일 자주 남는 말은?",
+      options: [
+        { key: "A", type: "overpush", text: "아 내가 먼저 들어갔는데 커버가 안 왔네, 한 템포만 참을걸" },
+        { key: "B", type: "zone_trap", text: "아 자기장 또 반대로 튀었네, 외곽에서 끌려다니다 끝났다" },
+        { key: "C", type: "aim_duel", text: "아니 내가 먼저 쐈는데 왜 내가 눕지, 초탄만 박혔으면 이겼는데" },
+        { key: "D", type: "info_blind", text: "저기 적이 있었어? 소리도 못 들었는데 대체 어디서 쏜 거지" }
+      ]
+    }
+  ];
+
+  var CANONICAL_PRODUCTS = [
+    { key: "levelTest", name: "레벨테스트", price: 20000, priceText: "20,000원", note: "60~90분 리플레이 정밀 진단" },
+    { key: "beginner", name: "배린이반", price: 99000, priceText: "월 99,000원", note: "초탄·감도·교전 기본기 집중" },
+    { key: "weekend", name: "주말 자유반", price: 199000, priceText: "월 199,000원", note: "토·일 13~18시 실전 경쟁전 합류" },
+    { key: "direct8", name: "이무리 직강 8회", price: 290000, priceText: "290,000원", note: "주도권·포지션·운영 4단계 직강" }
+  ];
+
+  var DIAGNOSIS_TYPES = {
+    overpush: {
+      slug: "overpush",
+      code: "MRI-01",
+      axisLabel: "교전 타이밍",
+      title: "교전 타이밍 과속형",
+      subtitle: "선진입 · 무리한 확킬 · 팀 커버 거리 이탈",
+      metaphor: "브레이크 없는 스포츠카처럼 팀보다 반 박자 먼저 튀어나가 킬각을 사망각으로 바꾸는 타입이에요",
+      prescriptions: [
+        {
+          title: "진입 전 2초, 팀 사선 거리부터 확인하기",
+          desc: "발소리가 들려도 바로 문으로 들어가지 말고, 팀원이 같이 쏴 줄 수 있는 거리인지 미니맵 한 번만 먼저 확인하세요."
+        },
+        {
+          title: "기절 직후 확킬 대신 한 발 빠져 재정렬하기",
+          desc: "한 명을 눕힌 순간 상대 팀원이 트레이드 각을 봅니다. 확킬 욕심을 끊고 엄폐 뒤로 빠져 두 번째 적을 먼저 잡으세요."
+        }
+      ],
+      cta: {
+        key: "weekend",
+        name: "주말 자유반",
+        price: 199000,
+        priceText: "월 199,000원",
+        reason: "혼자 앞서는 습관은 이론보다 실전 스쿼드 합에서 가장 빨리 잡혀요. 토·일 경쟁전에 바로 합류해 진입 타이밍을 교정해 보세요.",
+        buttonLabel: "주말 자유반으로 진입 타이밍 교정하기"
+      }
+    },
+    zone_trap: {
+      slug: "zone_trap",
+      code: "MRI-02",
+      axisLabel: "자기장 동선",
+      title: "자기장 지각·동선 고립형",
+      subtitle: "외곽 잔류 · 늦은 인서클 · 3파전 포위",
+      metaphor: "막차 놓친 출근길처럼 매 페이즈 한 박자 늦게 출발해 남들이 깔아 둔 포위망으로 걸어 들어가는 타입이에요",
+      prescriptions: [
+        {
+          title: "1페이즈 끝나기 전에 차량과 다음 거점 확정하기",
+          desc: "파밍 욕심을 30초만 줄이고 2페이즈가 뜨자마자 중심부 빈 능선이나 집단지부터 먼저 선점하세요."
+        },
+        {
+          title: "외곽 교전은 15초 안에 정리, 길어지면 바로 이탈하기",
+          desc: "블루존을 등지고 길게 싸우면 이겨도 다음 이동이 막힙니다. 킬 욕심을 끊고 차를 돌려 인서클부터 확보하세요."
+        }
+      ],
+      cta: {
+        key: "direct8",
+        name: "이무리 직강 8회",
+        price: 290000,
+        priceText: "290,000원",
+        reason: "자기장 동선과 거점 선점은 매 판 달라 보여도 공식이 있어요. 주도권·우선순위·포지션·강제 4단계로 운영을 통째로 정리해 드려요.",
+        buttonLabel: "이무리 직강 8회로 운영 공식 잡기"
+      }
+    },
+    aim_duel: {
+      slug: "aim_duel",
+      code: "MRI-03",
+      axisLabel: "초탄 교전",
+      title: "초탄 흔들림·교전 손해형",
+      subtitle: "초탄 조준 이탈 · 중거리 연사 반동 · 불리한 각 맞딜",
+      metaphor: "먼저 칼을 뽑고도 첫 합에서 손목이 흔들려 유리한 선공 교전을 매번 아쉽게 내주는 타입이에요",
+      prescriptions: [
+        {
+          title: "첫 5발이 빗나가면 탄창 비우지 말고 바로 숨기",
+          desc: "선공을 놓친 채 끝까지 연사하면 반동이 커져 역전당합니다. 5~7발 끊어 쏘고 엄폐 뒤에서 각을 리셋하세요."
+        },
+        {
+          title: "피킹 전 크로스헤어를 미리 적 가슴·머리 높이에 두기",
+          desc: "적을 보고 에임을 크게 옮기면 초탄이 튑니다. 벽 뒤에서 미리 조준 높이를 맞춰 두고 짧게 피킹하세요."
+        }
+      ],
+      cta: {
+        key: "beginner",
+        name: "배린이반",
+        price: 99000,
+        priceText: "월 99,000원",
+        reason: "초탄 정확도와 반동 제어는 내 손에 맞는 감도와 피킹 습관부터 잡아야 바로 올라요. 기초 교전 루틴을 부담 없이 다져 보세요.",
+        buttonLabel: "배린이반으로 초탄·교전 기본기 잡기"
+      }
+    },
+    info_blind: {
+      slug: "info_blind",
+      code: "MRI-04",
+      axisLabel: "정보·오더",
+      title: "정보·오더 공백형",
+      subtitle: "사운드 누락 · 주변 팀 카운팅 실패 · 사각지대 피격",
+      metaphor: "사이드미러 없이 차선을 바꾸듯 정면 한 팀만 보다가 사각지대 사선에 허무하게 무너지는 타입이에요",
+      prescriptions: [
+        {
+          title: "교전 전 3초, 양옆 사선과 킬로그 먼저 훑기",
+          desc: "눈앞 적만 쪼지 말고 방금 들린 총소리 방향과 킬로그로 근처에 몇 팀이 남았는지부터 확인하세요."
+        },
+        {
+          title: "방향 · 인원 · 거리 3단어 브리핑 습관 들이기",
+          desc: "길게 설명하려다 타이밍을 놓치지 말고 짧은 3단어 브리핑만 먼저 던져도 팀 전체가 뒷치기를 같이 막아 줘요."
+        }
+      ],
+      cta: {
+        key: "levelTest",
+        name: "1:1 정밀 레벨테스트",
+        price: 20000,
+        priceText: "20,000원",
+        reason: "내가 무엇을 놓치고 있는지 혼자서는 보이지 않아요. 트레이너가 실제 리플레이를 함께 보며 사각지대와 정보 루틴을 60~90분 동안 짚어 드려요.",
+        buttonLabel: "20,000원 1:1 정밀 레벨테스트 신청하기"
+      }
+    }
+  };
+
+  var TYPE_ORDER = ["overpush", "zone_trap", "aim_duel", "info_blind"];
+
+  function buildCtaUrl(slug) {
+    var safeSlug = Object.prototype.hasOwnProperty.call(DIAGNOSIS_TYPES, slug) ? slug : "overpush";
+    return "https://mriacademy.gg/apply.html?utm_source=mri_scan&utm_medium=diagnosis&utm_content=" + encodeURIComponent(safeSlug);
+  }
+
+  function evaluateAnswers(answers) {
+    var counts = { overpush: 0, zone_trap: 0, aim_duel: 0, info_blind: 0 };
+    var list = Array.isArray(answers) ? answers : [];
+    var total = 0;
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i];
+      if (Object.prototype.hasOwnProperty.call(counts, t)) {
+        counts[t] += 1;
+        total += 1;
+      }
+    }
+    var winner = TYPE_ORDER[0];
+    var best = -1;
+    for (var j = 0; j < TYPE_ORDER.length; j++) {
+      var slug = TYPE_ORDER[j];
+      if (counts[slug] > best) {
+        best = counts[slug];
+        winner = slug;
+      }
+    }
+    var breakdown = TYPE_ORDER.map(function (slug) {
+      var pct = total > 0 ? Math.round((counts[slug] / total) * 100) : 0;
+      return {
+        slug: slug,
+        label: DIAGNOSIS_TYPES[slug].axisLabel,
+        count: counts[slug],
+        pct: pct,
+        isTop: slug === winner
+      };
+    });
+    return {
+      winner: winner,
+      result: DIAGNOSIS_TYPES[winner],
+      counts: counts,
+      total: total,
+      breakdown: breakdown,
+      ctaUrl: buildCtaUrl(winner)
+    };
+  }
+
+  function trackScanEvent(eventName, params) {
+    try {
+      if (typeof window !== "undefined" && typeof window.gtag === "function") {
+        window.gtag("event", eventName, params || {});
+        return true;
+      }
+      if (typeof window !== "undefined" && typeof window.mriTrack === "function") {
+        window.mriTrack(eventName, params || {});
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function wrapCanvasText(ctx, text, maxWidth) {
+    var words = String(text || "").split(" ");
+    var lines = [];
+    var current = "";
+    for (var i = 0; i < words.length; i++) {
+      var test = current ? current + " " + words[i] : words[i];
+      if (ctx.measureText(test).width > maxWidth && current) {
+        lines.push(current);
+        current = words[i];
+      } else {
+        current = test;
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  }
+
+  function drawRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function renderShareCard(canvas, evaluation, nickname) {
+    if (!canvas || typeof canvas.getContext !== "function" || !evaluation) return false;
+    var ctx = canvas.getContext("2d");
+    if (!ctx) return false;
+
+    var W = 1080;
+    var H = 1260;
+    canvas.width = W;
+    canvas.height = H;
+
+    var res = evaluation.result;
+    var fontStack = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+
+    // Clean off-white ground
+    ctx.fillStyle = "#F7F8FA";
+    ctx.fillRect(0, 0, W, H);
+
+    // Outer white report card
+    drawRoundedRect(ctx, 56, 56, W - 112, H - 112, 32);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#E5E7EB";
+    ctx.stroke();
+
+    // Top indigo hairline bar inside card
+    drawRoundedRect(ctx, 108, 108, 148, 40, 20);
+    ctx.fillStyle = "#EEF2FF";
+    ctx.fill();
+    ctx.fillStyle = "#4F46E5";
+    ctx.font = "700 20px " + fontStack;
+    ctx.fillText(res.code + " · SCAN", 128, 135);
+
+    ctx.fillStyle = "#525C6B";
+    ctx.font = "600 22px " + fontStack;
+    ctx.textAlign = "right";
+    ctx.fillText("MRI ACADEMY · PUBG 자가진단", W - 108, 136);
+    ctx.textAlign = "left";
+
+    // Optional nickname line
+    var nick = String(nickname || "").trim();
+    var y = 212;
+    if (nick) {
+      ctx.fillStyle = "#4B5563";
+      ctx.font = "700 26px " + fontStack;
+      ctx.fillText(nick + " 님의 배그 MRI 진단 결과", 108, y);
+      y += 64;
+    } else {
+      ctx.fillStyle = "#4B5563";
+      ctx.font = "700 26px " + fontStack;
+      ctx.fillText("내 배그 사망원인 MRI 진단 결과", 108, y);
+      y += 64;
+    }
+
+    // Main Type Title
+    ctx.fillStyle = "#111827";
+    ctx.font = "800 58px " + fontStack;
+    ctx.fillText(res.title, 108, y);
+    y += 46;
+
+    // Subtitle
+    ctx.fillStyle = "#525C6B";
+    ctx.font = "600 25px " + fontStack;
+    ctx.fillText(res.subtitle, 108, y);
+    y += 44;
+
+    // Metaphor callout block
+    var metaphorLines = wrapCanvasText(ctx, res.metaphor, W - 264);
+    var boxH = 44 + metaphorLines.length * 40;
+    drawRoundedRect(ctx, 108, y, W - 216, boxH, 16);
+    ctx.fillStyle = "#EEF2FF";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#C7D2FE";
+    ctx.stroke();
+
+    ctx.fillStyle = "#111827";
+    ctx.font = "700 26px " + fontStack;
+    for (var m = 0; m < metaphorLines.length; m++) {
+      ctx.fillText(metaphorLines[m], 136, y + 44 + m * 40);
+    }
+    y += boxH + 46;
+
+    // 4-axis breakdown section
+    ctx.fillStyle = "#111827";
+    ctx.font = "800 24px " + fontStack;
+    ctx.fillText("4대 교전 사망 패턴 비중", 108, y);
+    y += 38;
+
+    for (var b = 0; b < evaluation.breakdown.length; b++) {
+      var item = evaluation.breakdown[b];
+      ctx.fillStyle = item.isTop ? "#111827" : "#4B5563";
+      ctx.font = (item.isTop ? "800 " : "600 ") + "23px " + fontStack;
+      ctx.fillText(item.label, 108, y + 20);
+
+      var barX = 280;
+      var barW = 580;
+      drawRoundedRect(ctx, barX, y + 4, barW, 18, 9);
+      ctx.fillStyle = "#F3F4F6";
+      ctx.fill();
+
+      var fillW = Math.max(18, Math.round((barW * item.pct) / 100));
+      if (item.pct > 0) {
+        drawRoundedRect(ctx, barX, y + 4, fillW, 18, 9);
+        ctx.fillStyle = item.isTop ? "#4F46E5" : "#D1D5DB";
+        ctx.fill();
+      }
+
+      ctx.fillStyle = item.isTop ? "#4F46E5" : "#525C6B";
+      ctx.font = "700 23px " + fontStack;
+      ctx.textAlign = "right";
+      ctx.fillText(item.pct + "%", W - 108, y + 21);
+      ctx.textAlign = "left";
+      y += 48;
+    }
+
+    // Divider
+    y += 14;
+    ctx.fillStyle = "#E5E7EB";
+    ctx.fillRect(108, y, W - 216, 2);
+    y += 46;
+
+    // 2 Prescriptions
+    ctx.fillStyle = "#111827";
+    ctx.font = "800 24px " + fontStack;
+    ctx.fillText("실전 처방 2가지", 108, y);
+    y += 40;
+
+    for (var p = 0; p < res.prescriptions.length; p++) {
+      var rx = res.prescriptions[p];
+      drawRoundedRect(ctx, 108, y - 22, 34, 34, 9);
+      ctx.fillStyle = "#EEF2FF";
+      ctx.fill();
+      ctx.fillStyle = "#4F46E5";
+      ctx.font = "800 20px " + fontStack;
+      ctx.fillText(String(p + 1), 119, y + 2);
+
+      ctx.fillStyle = "#111827";
+      ctx.font = "700 25px " + fontStack;
+      ctx.fillText(rx.title, 156, y + 2);
+      y += 38;
+
+      ctx.fillStyle = "#4B5563";
+      ctx.font = "500 21px " + fontStack;
+      var rxLines = wrapCanvasText(ctx, rx.desc, W - 296).slice(0, 2);
+      for (var rl = 0; rl < rxLines.length; rl++) {
+        ctx.fillText(rxLines[rl], 156, y + rl * 30);
+      }
+      y += rxLines.length * 30 + 26;
+    }
+
+    // Footer bar inside card
+    var footY = H - 144;
+    ctx.fillStyle = "#E5E7EB";
+    ctx.fillRect(108, footY - 26, W - 216, 2);
+
+    ctx.fillStyle = "#4F46E5";
+    ctx.font = "700 22px " + fontStack;
+    ctx.fillText("추천 처방: " + res.cta.name + " (" + res.cta.priceText + ")", 108, footY + 14);
+
+    ctx.fillStyle = "#525C6B";
+    ctx.font = "600 22px " + fontStack;
+    ctx.textAlign = "right";
+    ctx.fillText("mriacademy.gg/scan", W - 108, footY + 14);
+    ctx.textAlign = "left";
+
+    return true;
+  }
+
+  // Export core for unit testing without side effects
+  window.MriScanCore = {
+    QUESTIONS: QUESTIONS,
+    DIAGNOSIS_TYPES: DIAGNOSIS_TYPES,
+    CANONICAL_PRODUCTS: CANONICAL_PRODUCTS,
+    TYPE_ORDER: TYPE_ORDER,
+    buildCtaUrl: buildCtaUrl,
+    evaluateAnswers: evaluateAnswers,
+    trackScanEvent: trackScanEvent,
+    renderShareCard: renderShareCard
+  };
+
+  if (typeof document === "undefined") return;
+
+  var viewIntro = document.getElementById("viewIntro");
+  var viewQuiz = document.getElementById("viewQuiz");
+  var viewResult = document.getElementById("viewResult");
+  if (!viewIntro || !viewQuiz || !viewResult) return;
+
+  var btnStart = document.getElementById("btnStartScan");
+  var btnPrev = document.getElementById("btnPrev");
+  var btnRestart = document.getElementById("btnRestart");
+  var btnSaveCard = document.getElementById("btnSaveCard");
+  var btnCtaApply = document.getElementById("btnCtaApply");
+  var nickInput = document.getElementById("nickInput");
+  var shareCanvas = document.getElementById("shareCanvas");
+  var saveStatus = document.getElementById("saveStatus");
+
+  var quizCategory = document.getElementById("quizCategory");
+  var quizStep = document.getElementById("quizStep");
+  var quizProgress = document.getElementById("quizProgress");
+  var quizProgressFill = document.getElementById("quizProgressFill");
+  var quizQuestion = document.getElementById("quizQuestion");
+  var quizChoices = document.getElementById("quizChoices");
+
+  var state = {
+    step: 0,
+    answers: [],
+    evaluation: null,
+    started: false
+  };
+
+  function showView(name) {
+    viewIntro.hidden = name !== "intro";
+    viewQuiz.hidden = name !== "quiz";
+    viewResult.hidden = name !== "result";
+  }
+
+  function renderQuestion() {
+    var q = QUESTIONS[state.step];
+    var stepNum = state.step + 1;
+    quizCategory.textContent = q.category;
+    quizStep.textContent = stepNum + " / " + QUESTIONS.length;
+    quizProgress.setAttribute("aria-valuenow", String(stepNum));
+    quizProgressFill.style.transform = "scaleX(" + (stepNum / QUESTIONS.length).toFixed(3) + ")";
+    quizQuestion.textContent = q.prompt;
+    btnPrev.disabled = state.step === 0;
+
+    quizChoices.innerHTML = "";
+    var currentAns = state.answers[state.step] || "";
+    q.options.forEach(function (opt) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "choice-btn";
+      btn.setAttribute("data-type", opt.type);
+      btn.setAttribute("aria-pressed", currentAns === opt.type ? "true" : "false");
+
+      var tag = document.createElement("span");
+      tag.className = "choice-tag";
+      tag.textContent = opt.key;
+      var txt = document.createElement("span");
+      txt.textContent = opt.text;
+
+      btn.appendChild(tag);
+      btn.appendChild(txt);
+      btn.addEventListener("click", function () {
+        state.answers[state.step] = opt.type;
+        if (state.step < QUESTIONS.length - 1) {
+          state.step += 1;
+          renderQuestion();
+        } else {
+          finishScan();
+        }
+      });
+      quizChoices.appendChild(btn);
+    });
+  }
+
+  function renderAllPlans() {
+    var container = document.getElementById("allPlansList");
+    if (!container) return;
+    container.innerHTML = "";
+    CANONICAL_PRODUCTS.forEach(function (p) {
+      var row = document.createElement("div");
+      row.className = "plan-row";
+      var left = document.createElement("span");
+      left.innerHTML = '<span class="plan-row-name"></span> · ' + p.note;
+      left.querySelector(".plan-row-name").textContent = p.name;
+      var right = document.createElement("span");
+      right.className = "plan-row-price num";
+      right.textContent = p.priceText;
+      row.appendChild(left);
+      row.appendChild(right);
+      container.appendChild(row);
+    });
+  }
+
+  function finishScan() {
+    state.evaluation = evaluateAnswers(state.answers);
+    var res = state.evaluation.result;
+
+    document.getElementById("resultCode").textContent = res.code + " · 30초 배그 MRI 진단 결과";
+    document.getElementById("resultTitle").textContent = res.title;
+    document.getElementById("resultSub").textContent = res.subtitle;
+    document.getElementById("resultMetaphor").textContent = res.metaphor;
+
+    var bars = document.getElementById("axisBars");
+    bars.innerHTML = "";
+    state.evaluation.breakdown.forEach(function (item) {
+      var row = document.createElement("div");
+      row.className = "axis-row" + (item.isTop ? " is-top" : "");
+
+      var name = document.createElement("span");
+      name.className = "axis-name";
+      name.textContent = item.label;
+
+      var track = document.createElement("div");
+      track.className = "axis-track";
+      var fill = document.createElement("div");
+      fill.className = "axis-fill";
+      fill.style.width = Math.max(item.pct, item.pct > 0 ? 8 : 0) + "%";
+      track.appendChild(fill);
+
+      var pct = document.createElement("span");
+      pct.className = "axis-pct num";
+      pct.textContent = item.pct + "%";
+
+      row.appendChild(name);
+      row.appendChild(track);
+      row.appendChild(pct);
+      bars.appendChild(row);
+    });
+
+    var rxList = document.getElementById("rxList");
+    rxList.innerHTML = "";
+    res.prescriptions.forEach(function (rx, idx) {
+      var li = document.createElement("li");
+      li.className = "rx-item";
+
+      var num = document.createElement("span");
+      num.className = "rx-num num";
+      num.textContent = String(idx + 1);
+
+      var body = document.createElement("div");
+      var t = document.createElement("span");
+      t.className = "rx-title";
+      t.textContent = rx.title;
+      var d = document.createElement("span");
+      d.className = "rx-desc";
+      d.textContent = rx.desc;
+
+      body.appendChild(t);
+      body.appendChild(d);
+      li.appendChild(num);
+      li.appendChild(body);
+      rxList.appendChild(li);
+    });
+
+    document.getElementById("ctaProductName").textContent = res.cta.name;
+    document.getElementById("ctaProductPrice").textContent = res.cta.priceText;
+    document.getElementById("ctaProductReason").textContent = res.cta.reason;
+    btnCtaApply.textContent = res.cta.buttonLabel;
+    btnCtaApply.href = state.evaluation.ctaUrl;
+    renderAllPlans();
+
+    saveStatus.textContent = "";
+    showView("result");
+    renderShareCard(shareCanvas, state.evaluation, nickInput ? nickInput.value : "");
+    window.scrollTo({ top: 0, behavior: "auto" });
+
+    trackScanEvent("scan_complete", {
+      diagnosis_type: res.slug,
+      diagnosis_label: res.title
+    });
+  }
+
+  btnStart.addEventListener("click", function () {
+    state.step = 0;
+    state.answers = [];
+    state.evaluation = null;
+    if (!state.started) {
+      state.started = true;
+    }
+    trackScanEvent("scan_start", { page: "/scan" });
+    showView("quiz");
+    renderQuestion();
+  });
+
+  btnPrev.addEventListener("click", function () {
+    if (state.step > 0) {
+      state.step -= 1;
+      renderQuestion();
+    }
+  });
+
+  if (nickInput) {
+    nickInput.addEventListener("input", function () {
+      if (state.evaluation) {
+        renderShareCard(shareCanvas, state.evaluation, nickInput.value);
+      }
+    });
+  }
+
+  btnSaveCard.addEventListener("click", function () {
+    if (!state.evaluation) return;
+    renderShareCard(shareCanvas, state.evaluation, nickInput ? nickInput.value : "");
+    var slug = state.evaluation.winner;
+    var filename = "mri-scan-" + slug + ".png";
+    try {
+      var dataUrl = shareCanvas.toDataURL("image/png");
+      var link = document.createElement("a");
+      link.download = filename;
+      link.href = dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      saveStatus.textContent = "결과 카드를 저장했어요. 디코나 클랜방에 바로 공유해 보세요.";
+    } catch (e) {
+      saveStatus.textContent = "이미지 저장이 막혔다면 카드를 길게 눌러 저장해 보세요.";
+    }
+    trackScanEvent("scan_card_save", {
+      diagnosis_type: slug
+    });
+  });
+
+  btnCtaApply.addEventListener("click", function () {
+    if (!state.evaluation) return;
+    var res = state.evaluation.result;
+    trackScanEvent("scan_cta_click", {
+      diagnosis_type: res.slug,
+      product_key: res.cta.key,
+      price_krw: res.cta.price
+    });
+  });
+
+  btnRestart.addEventListener("click", function () {
+    state.step = 0;
+    state.answers = [];
+    state.evaluation = null;
+    if (nickInput) nickInput.value = "";
+    saveStatus.textContent = "";
+    showView("intro");
+    window.scrollTo({ top: 0, behavior: "auto" });
+  });
+})();
+</script>
+</body>
+</html>
