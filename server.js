@@ -193,7 +193,7 @@ const crypto = require("crypto");
 const killraceApply = require("./killrace-apply.cjs");
 const unclosedLessons = require("./unclosed-lessons.cjs");   // 닫지 않은 수업 — 세기만(계약 trainer-portal-api §9.34)
 const autoCompleteMod = require("./auto-complete.cjs");       // 개인 레슨 24시간 자동 완료(계약 §9.39 · DDL §86)
-const pendingReviewAutoMod = require("./pending-review-auto.cjs");   // 「완료 확인 필요」 자동 정리(매일 04:00 · DM 실발송 기본 꺼짐)
+const pendingReviewAutoMod = require("./pending-review-auto.cjs");   // 「완료 확인 필요」 자동 정리(매일 04:00 · 자동 완료 · DM 둘 다 기본 꺼짐)
 const OAUTH_REDIRECT = "https://mri-academy-production.up.railway.app/api/auth/callback";
 const STAFF_IDS = (process.env.STAFF_DISCORD_IDS || "").split(",").map((s) => s.trim()).filter(Boolean);
 const reviewsReady = () =>
@@ -9191,9 +9191,10 @@ const autoComplete = autoCompleteMod.createAutoComplete({
   stateSet: (k, v) => sbUpsert("ops_state", { key: k, value: v, updated_at: new Date().toISOString() }, "key"),
 });
 // 「완료 확인 필요」 자동 정리(pending-review-auto.cjs) — 기록은 ops_state 'pending-review-auto' 한 줄. 하루 한 번(cronTick 04:00).
-//   트레이너 DM 은 env PENDING_REVIEW_DM_SEND === "1" 일 때만 실제로 보낸다(기본 꺼짐 = 드라이런 기록만).
+//   스위치 둘 다 기본 꺼짐 — PENDING_REVIEW_AUTO_DONE === "1"(자동 완료) · PENDING_REVIEW_DM_SEND === "1" + DDL §121 확인(트레이너 DM · 자동 취소).
+//   둘 다 꺼져 있으면 예약은 안 건드리고 건수 · 칸 번호만 적는다.
 const pendingReviewAuto = pendingReviewAutoMod.createPendingReviewAuto({
-  sbSelect, sbPatch,
+  sbSelect, sbPatch, sbRpc,
   stateGet: async (k) => { const rows = await sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(k)}&limit=1`); return rows.length ? rows[0].value : null; },
   stateSet: (k, v) => sbUpsert("ops_state", { key: k, value: v, updated_at: new Date().toISOString() }, "key"),
   sendDM: async (discordId, { content, buttons }) => {
@@ -10681,7 +10682,8 @@ async function cronTick() {
     .then((r) => { if (r.studentIds?.length) Promise.resolve(gamesShort.check(r.studentIds)).catch(() => {}); })
     .catch((e) => console.error("auto_complete_tick", e?.status || "", e?.message));
   await maybeRunDaily("autoCompleteDigest", unclosedLessons.ALERT_AT, runAutoCompleteDigest, "자동 완료 원장 목록");
-  // 「완료 확인 필요」 자동 정리 — 매일 04:00 KST 한 번. 기록 맞춤 → 예약만 done · 없으면 트레이너 DM(기본 드라이런) · 72시간 무응답 → 자동 취소
+  // 「완료 확인 필요」 자동 정리 — 매일 04:00 KST 한 번. 자동 완료 · 트레이너 DM · 자동 취소는 스위치를 켜야 돈다(기본은 세기만).
+  //   04:00 뒤에 배포하면 기동 첫 틱이 그날 몫을 바로 돌린다 — 그때도 같은 스위치를 본다
   if (process.env.SUPABASE_URL)
     await maybeRunDaily("pendingReviewAuto", pendingReviewAutoMod.RUN_AT, () => pendingReviewAuto.run(), "완료 확인 필요 자동 정리");
   // 트레이너별 판수 부족 알림(§45) — 매 틱. 입금 승인 · 오너 SQL 처럼 코드가 직후 점검을 못 거는 변화도 여기서 잡는다.

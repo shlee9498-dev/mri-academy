@@ -63,9 +63,9 @@
 - **대기(12/23 · Item 687)**: 오너 — 폰 MacroDroid 매크로 켜기 · 알림 접근 권한 · 배터리 최적화 해제 → test=1 한 번(서버 비밀 값은 세션이 못 읽어 서명 시험 불가). 그 밖 오너 승인: 상담 63·73 등 결제-미배정 9건 정리(DB) · env CONSULT_PAID_GUARD_DM · YUBISEO_BRIDGE_PAYMENT + 봇 MRI_STUDENT_EVENT_SEND · 수강생 앱 기본 스킨 인디고 전환 여부.
 - **다음(12/23 · Item 687)**: 폰 첫 수신 실측 → 상담 보드 attention 표시 · booking_cancelled 이벤트 · 「회」/「P」 용어 통일(오너 결정 후).
 
-- **진행(12/20 · q_1797593600000 pending_review 자동 정리)**: Draft PR `pending-review-auto.cjs` — 매일 04:00 KST · 시작+3h 지난 「완료 확인 필요」 예약에 같은 학생·트레이너 기록(±3일)이 있으면 예약만 done(기록 읽기만 · 차감 0) · 없으면 트레이너 DM(진행함/취소 · 실발송은 env `PENDING_REVIEW_DM_SEND`=1 일 때만 · 기본 드라이런) · DM 72h 무응답 → cancelled/auto · 원장 대시보드 `aiDecisions`.
-- **대기(12/20)**: 오너 — ① 머지 · 배포 ② DDL §121(cancel_by 에 auto 허용 · 제약 교체 = B) ③ 실발송 스위치 ON ④ 9/4 판정 「자동 done 금지」 뒤집기 확인. 트레이너 앱 「AI가 판단한 것」 화면은 앱 레포 몫.
-- **다음(12/20)**: 드라이런 기록(ops_state `pending-review-auto`) 며칠 확인 → 스위치 ON.
+- **진행(12/20 · q_1797593600000 pending_review 자동 정리)**: Draft PR `pending-review-auto.cjs` — 매일 04:00 KST · 시작+3h 지난 「완료 확인 필요」 예약에 다른 예약이 안 쓴 같은 학생·트레이너 기록(±3일)이 하나로 정해지면 예약만 done(env `PENDING_REVIEW_AUTO_DONE`=1 일 때만) · 나머지는 트레이너 DM(진행함/취소) · DM 72h 무응답 → cancelled/auto(둘 다 env `PENDING_REVIEW_DM_SEND`=1 이고 DDL §121 확인됐을 때만) · 기본은 둘 다 꺼짐 = 예약 안 건드리고 건수만 기록 · 원장 대시보드 `aiDecisions`.
+- **대기(12/20)**: 오너 — ① 머지 · 배포 ② DDL §121(cancel_by 에 auto 허용 + 확인 함수 · 제약 교체 = B) ③ 그 뒤 DM 스위치 ON(자동 완료 스위치는 따로) ④ 9/4 판정 「자동 done 금지」 뒤집기 확인. 트레이너 앱 「AI가 판단한 것」 화면은 앱 레포 몫.
+- **다음(12/20)**: ops_state `pending-review-auto` 의 lastRun(건수 · 칸 번호) 며칠 확인 → DDL → DM 스위치.
 
 - **진행(12/5 · Item #105 자비스 수업 개폐)**: 12/4 17:30 원장 직강 미종결 #169(권용민 · 녹화 전사로 참석 확인) → 앱 직강 「완료」와 같은 `record_course_attendance` 로 닫음(회차 #41 · 출석 #55 · 남은 7회 · 칸 closed · 복기 카드 #351 · 감사 #192) → 원장 몫 닫지 않은 수업 0건. `jarvis-lessons.cjs` PR — `/api/jarvis/lessons/{unclosed,auto-open,auto-close,reopen}` · 오너 JWT 또는 `x-admin-key`=OWNER_API_KEY · 다른 트레이너 칸 · 그룹은 suggested_review · DDL 없음(`docs/jarvis-lesson-sync.md`).
 - **대기(12/5 · Item #105)**: 오너 — ① 유정현(초급반 #21) 12/4 같은 방송 참석 · 예약 없음 → 출석 넣을지(회차 1 차감) ② 키 방식 쓰려면 Railway `OWNER_API_KEY` 존재 확인(없으면 JWT 만 동작).
