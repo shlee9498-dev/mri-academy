@@ -276,6 +276,9 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
           <option value="discord">디스코드</option>
           <option value="friend">지인 소개</option>
           <option value="search">검색</option>
+          <option value="instagram">인스타그램</option>
+          <option value="tiktok">틱톡</option>
+          <option value="naver_blog">네이버 블로그</option>
           <option value="etc">기타</option>
         </select>
       </div>
@@ -600,6 +603,11 @@ function applyDiscount(base){
     const el = document.getElementById(k);
     if (el) el.value = vals[i] || "";
   });
+  // Item 756 — 바깥 꼬리표가 인스타 · 틱톡 · 네이버 블로그면 「어디서 보고 오셨어요?」를 미리 고른다(바꿀 수 있음)
+  const PRESET_INFLOW = { instagram: "instagram", tiktok: "tiktok", naver_blog: "naver_blog" };
+  const pick = PRESET_INFLOW[String(vals[0] || "").trim().toLowerCase()];
+  const sel = document.getElementById("inflow");
+  if (pick && sel && !sel.value && sel.querySelector(`option[value="${pick}"]`)) sel.value = pick;
 })();
 
 // ===== 유비서 AI 초진 차트 자동 첨부 (?diag=YUBI_xxx · 일반 진입 시 무동작) =====

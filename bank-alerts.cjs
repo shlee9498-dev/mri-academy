@@ -13,6 +13,27 @@ const crypto = require("crypto");
 //   toss = MRI 아카데미 입금 받는 토스뱅크 통장(계약 §9.45 · 지휘 10/28) — 입금은 열린 신청과 짝을 찾아 오너 DM(bank-match.cjs)
 const ACCOUNTS = Object.freeze({ sabi: "사비 방지턱 통장", toss: "토스뱅크 통장", ibk: "개인 IBK 통장" });   // ibk = 주문함 11/27 「입금알림 연동」(쌓기 · 채널 한 줄만)
 const MATCH_ACCOUNTS = Object.freeze(["toss"]);   // 짝 찾기 · 오너 DM 을 하는 통장(킬내기 sabi 는 쌓기만)
+// 사업자계좌 분리(Item 687) — 폰 매크로가 토스뱅크 알림을 모두 account=toss 로 보내도, 글에 「→ 내 … 통장」 도착 통장이 사업자 통장이 아니면
+//   개인 통장(toss_personal)으로 · KB 알림이면 kb 로 이름표를 바꿔 저장한다. 바뀐 줄은 짝 찾기 · 결제 대사에 들어가지 않는다(쌓기 · 채널 한 줄만).
+//   사업자 통장 표시 낱말은 env BANK_BUSINESS_HINT(쉼표 구분 · 기본 「개인사업자」) — 계좌 번호는 쓰지 않는다.
+const SCOPED_ACCOUNTS = Object.freeze({ toss_personal: "개인 토스뱅크 통장", kb: "KB 통장" });
+const KB_WORD = /\[KB\]|KB국민|국민은행|스타뱅킹/;
+const DEST_RE = /(?:→|->|=>|➔|➜|▶)\s*(내\s[^\n]{0,40}?통장)/;
+const DEST_SRC_RE = /(내\s[^\n]{0,40}?통장)\s*(?:→|->|=>|➔|➜|▶)/;
+function businessHints(env) {
+  const raw = str(env && env.BANK_BUSINESS_HINT).trim();
+  const list = (raw ? raw.split(",") : ["개인사업자"]).map((x) => x.trim()).filter(Boolean);
+  return list.length ? list : ["개인사업자"];
+}
+// 받은 이름표 + 알림 글 → 저장 이름표. toss 가 아니면 그대로 · 판단할 단서가 없으면 그대로(종전 동작)
+function scopeAccount(account, rawText, env = process.env) {
+  if (account !== "toss") return account;
+  const text = normText(rawText);
+  if (KB_WORD.test(text)) return "kb";
+  const m = DEST_RE.exec(text) || DEST_SRC_RE.exec(text);
+  if (!m) return account;
+  return businessHints(env).some((h) => m[1].includes(h)) ? "toss" : "toss_personal";
+}   // 짝 찾기 · 오너 DM 을 하는 통장(킬내기 sabi 는 쌓기만)
 const MIN_SECRET = 24;
 const MAX_TEXT = 1000;       // 알림 글을 이 길이까지만 읽는다
 const NAME_MAX = 20;
@@ -210,6 +231,7 @@ function createBankAlerts(deps = {}) {
   const secretOf = deps.secret || (() => process.env.BANK_ALERT_SECRET);
   const now = deps.now || (() => Date.now());
   const log = deps.log || console;
+  const envOf = deps.env ? (typeof deps.env === "function" ? deps.env : () => deps.env) : () => process.env;
   const afterSave = deps.afterSave || null;   // (저장된 줄) → 짝 찾기 결과 — bank-match.cjs onSaved
   const onSaved = deps.onSaved || null;       // (저장된 줄) → 통장 알림 채널 한 줄 — 모든 통장 · 기다리지 않는다(bank-channel.cjs)
   const onTest = deps.onTest || null;         // (저장 안 한 시험 줄) → 채널에 [시험] 한 줄 — test=1 에 글이 있을 때만
@@ -236,18 +258,19 @@ function createBankAlerts(deps = {}) {
       const content = normText(b.content);
       if (!content) return fail(res, 400, "empty_text");
       const parsed = parseAlert(content, now());
-      const row = rowOf(b.account, content, parsed, b);
+      const account = scopeAccount(b.account, content, envOf());   // 사업자 통장이 아닌 토스 · KB 알림은 이름표를 바꿔 대사에서 뺀다(Item 687)
+      const row = rowOf(account, content, parsed, b);
       let saved;
       try { saved = await insert(row); }
       catch (e) {
-        if (isDup(e)) { log.log(`[bank-alert] duplicate account=${b.account}`); return res.json({ ok: true, saved: false, duplicate: true }); }
+        if (isDup(e)) { log.log(`[bank-alert] duplicate account=${account}`); return res.json({ ok: true, saved: false, duplicate: true }); }
         if (isMissing(e)) { log.warn("[bank-alert] table_missing — §88 실행 전"); return fail(res, 503, "table_missing"); }
         throw e;
       }
-      log.log(`[bank-alert] saved account=${b.account} parse=${parsed.status} dir=${parsed.direction || "-"}`);   // 금액 · 이름은 로그에 없다
+      log.log(`[bank-alert] saved account=${account}${account !== b.account ? ` (from=${b.account})` : ""} parse=${parsed.status} dir=${parsed.direction || "-"}`);   // 금액 · 이름은 로그에 없다
       // 짝 찾기 · 오너 DM(§9.45) — 새로 저장된 줄에서만 한 번(중복 알림은 위에서 끝난다) · 실패해도 받기 응답은 그대로
       let match = null;
-      if (afterSave && MATCH_ACCOUNTS.includes(b.account)) {
+      if (afterSave && MATCH_ACCOUNTS.includes(account)) {
         const one = Array.isArray(saved) ? saved[0] : saved;
         try { match = await afterSave({ ...row, ...(one || {}) }); }
         catch (e) { log.error("[bank-alert] match failed", e && e.message ? "error" : e); }
@@ -271,4 +294,112 @@ function createBankAlerts(deps = {}) {
   return { handle, mount };
 }
 
-module.exports = { ACCOUNTS, MATCH_ACCOUNTS, MIN_SECRET, maskRaw, normText, dedupeKey, keyOk, readBody, timeOf, parseAlert, shapeOf, rowOf, createBankAlerts };
+// ═══════════════ 48시간 무수신 감시 — Dead-Man's Switch (Item #680 · 48시간 = 주문함 12/24) ═══════════════
+// 폰 MacroDroid 알림 접근 권한 해제 · 배터리 최적화 등으로 bank_alerts 수신이 멈춘 상태를 조기에 잡는다.
+//   · 최신 bank_alerts.received_at 과 현재 시각 차가 임계시간(기본 48h · env BANK_ALERT_SILENCE_HOURS) 이상이면
+//     통장 알림 채널에 비-PII 경고 한 줄(멘션 없음). ops_state('bank_alerts:silence_alert_at') 에 적어 같은 끊김엔 24h 에 한 번.
+//   · 새 bank_alerts 행이 들어오면 자동으로 정상 복귀 — 쿨다운은 「마지막 수신」이 같은 끊김에만 건다.
+//   · 기록을 먼저 적고 보낸다. 기록을 못 읽거나 못 적으면 보내지 않는다(10분마다 되풀이되는 도배 방지) · 못 보내면 기록을 되돌린다.
+//   · env BANK_ALERT_SILENCE_ENABLED=0 이거나 bank_alerts 미설정 · 빈 표 · 표 미존재 시 안전 no-op(절대 throw 안 함).
+const SILENCE_STATE_KEY = "bank_alerts:silence_alert_at";
+const DEFAULT_SILENCE_HOURS = 48;
+const SILENCE_COOLDOWN_MS = 24 * 3600_000;
+
+function silenceHoursFromEnv(env = {}) {
+  const raw = env && env.BANK_ALERT_SILENCE_HOURS;
+  if (raw === undefined || raw === null || String(raw).trim() === "") return DEFAULT_SILENCE_HOURS;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_SILENCE_HOURS;
+}
+
+function formatSilenceAlert(hoursSilent) {
+  const h = Math.max(1, Math.floor(Number(hoursSilent) || DEFAULT_SILENCE_HOURS));
+  return `⚠️ 통장 입금알림(bank_alerts)이 ${h}시간째 수신되지 않았습니다. 폰 MacroDroid 알림 접근·배터리 설정을 확인해 주세요.`;
+}
+
+async function checkBankAlertSilence(deps = {}) {
+  const env = typeof deps.env === "function" ? (deps.env() || {}) : (deps.env || process.env);
+  const log = deps.log || console;
+  const nowMs = typeof deps.now === "function" ? deps.now() : Date.now();
+  const cooldownMs = Number.isFinite(deps.cooldownMs) && deps.cooldownMs > 0 ? deps.cooldownMs : SILENCE_COOLDOWN_MS;
+
+  if (str(env.BANK_ALERT_SILENCE_ENABLED).trim() === "0") {
+    return { status: "disabled", alerted: false };
+  }
+  const configured = typeof deps.isConfigured === "function"
+    ? !!deps.isConfigured()
+    : str(env.BANK_ALERT_SECRET).length >= MIN_SECRET;
+  if (!configured || typeof deps.sbSelect !== "function") {
+    return { status: "unconfigured", alerted: false };
+  }
+
+  let rows;
+  try {
+    rows = await deps.sbSelect("bank_alerts", "select=id,received_at&order=received_at.desc&limit=1");
+  } catch (e) {
+    log.warn?.("[bank-alert-silence] read failed", e && e.status ? e.status : "error");
+    return { status: "error", alerted: false };
+  }
+  if (!Array.isArray(rows) || !rows.length) {
+    return { status: "empty", alerted: false };
+  }
+
+  const lastReceivedAt = rows[0].received_at;
+  const lastMs = Date.parse(str(lastReceivedAt));
+  if (!Number.isFinite(lastMs)) {
+    return { status: "invalid_timestamp", alerted: false };
+  }
+
+  const thresholdHours = silenceHoursFromEnv(env);
+  const elapsedMs = nowMs - lastMs;
+  const hoursSilent = Math.max(0, Math.floor(elapsedMs / 3600_000));
+  if (elapsedMs < thresholdHours * 3600_000) {
+    return { status: "ok", alerted: false, hoursSilent };
+  }
+
+  let prev = null;
+  if (typeof deps.opsGet === "function") {
+    try {
+      const st = prev = await deps.opsGet(SILENCE_STATE_KEY);
+      const prevRaw = st && typeof st === "object" ? (st.alertedAt || st.alertedAtMs) : st;
+      const prevMs = typeof prevRaw === "number" ? prevRaw : Date.parse(str(prevRaw));
+      const sameOutage = !(st && st.lastReceivedAt) || Date.parse(str(st.lastReceivedAt)) === lastMs;
+      if (sameOutage && Number.isFinite(prevMs) && nowMs - prevMs < cooldownMs) {
+        return { status: "cooldown", alerted: false, hoursSilent };
+      }
+    } catch (e) {
+      log.warn?.("[bank-alert-silence] state_get failed", e && e.status ? e.status : "error");
+      return { status: "error", alerted: false, hoursSilent };
+    }
+  }
+  if (typeof deps.opsSet === "function") {
+    try {
+      await deps.opsSet(SILENCE_STATE_KEY, { alertedAt: new Date(nowMs).toISOString(), lastReceivedAt, hoursSilent });
+    } catch (e) {
+      log.warn?.("[bank-alert-silence] state_set failed", e && e.status ? e.status : "error");
+      return { status: "error", alerted: false, hoursSilent };
+    }
+  }
+
+  const message = formatSilenceAlert(hoursSilent);
+  let delivered = false;
+  if (typeof deps.notify === "function") {
+    try { delivered = !!(await deps.notify(message)); }
+    catch (e) { log.warn?.("[bank-alert-silence] notify failed", e && e.message ? "error" : e); }
+  }
+  if (!delivered) {
+    if (typeof deps.opsSet === "function") {
+      try { await deps.opsSet(SILENCE_STATE_KEY, prev || {}); }
+      catch (e) { log.warn?.("[bank-alert-silence] state_restore failed", e && e.status ? e.status : "error"); }
+    }
+    return { status: "notify_skipped", alerted: false, hoursSilent };
+  }
+  log.warn?.(`[bank-alert-silence] alerted hoursSilent=${hoursSilent}`);
+  return { status: "alerted", alerted: true, hoursSilent, message };
+}
+
+module.exports = {
+  ACCOUNTS, MATCH_ACCOUNTS, SCOPED_ACCOUNTS, scopeAccount, MIN_SECRET, SILENCE_STATE_KEY, DEFAULT_SILENCE_HOURS, SILENCE_COOLDOWN_MS,
+  maskRaw, normText, dedupeKey, keyOk, readBody, timeOf, parseAlert, shapeOf, rowOf, createBankAlerts,
+  silenceHoursFromEnv, formatSilenceAlert, checkBankAlertSilence,
+};

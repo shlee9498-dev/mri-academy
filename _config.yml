@@ -23,6 +23,7 @@ exclude:
   - server.js
   - admin-panel.js
   - "*.cjs"
+  - lib
   - config
   - data
   - scripts

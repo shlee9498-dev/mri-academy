@@ -21,10 +21,20 @@ const PUBG_PLATFORMS = Object.freeze(["steam", "kakao"]);
 const ONBOARDING_STATUSES = Object.freeze(["submitted", "verified", "blocked"]);
 const BIRTH_YEAR_MIN = 1940;
 const BIRTH_YEAR_MAX = 2015;
+const MIN_JOIN_AGE = 18;
+const MIN_PLAYTIME_HOURS = 500;
+const MAX_PLAYTIME_HOURS = 200000;
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const REAL_NAME_MIN = 2;
 const REAL_NAME_MAX = 20;
 const PUBG_NICK_MIN = 2;
 const PUBG_NICK_MAX = 32;
+
+// 2026-12-21 확정 GmI 가입 최소 기준 차단 안내 정본 (중점 0개)
+const UNDERAGE_BLOCK_MESSAGE =
+  "죄송합니다! GmI 클랜은 만 18세 이상 성인분들만 가입 신청이 가능합니다. 성인이 되신 후 다시 찾아와 주세요!";
+const PLAYTIME_BLOCK_MESSAGE =
+  "죄송합니다! GmI 클랜은 원활한 합게임을 위해 배그 총 플레이타임 500시간 이상부터 가입 신청이 가능합니다. 플레이타임을 채우신 뒤 편하게 다시 신청해 주세요!";
 
 // 영구 블랙리스트 Discord Snowflake ID (덕구 포함 — 해제 불가 하드 가드)
 const PERMANENT_BLACKLIST_DISCORD_IDS = Object.freeze([
@@ -270,10 +280,266 @@ function evaluateRiskFlags({
   };
 }
 
+function getKstDateParts(nowMs = Date.now()) {
+  const ms = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  const d = new Date(ms + KST_OFFSET_MS);
+  return {
+    year: d.getUTCFullYear(),
+    month: d.getUTCMonth() + 1,
+    day: d.getUTCDate(),
+  };
+}
+
+/**
+ * 생년월일 문자열 엄격 파싱 (YYYY-MM-DD / YYYY.MM.DD / YYYY/MM/DD).
+ * 실제 달력에 존재하지 않는 날짜(예: 2007-02-29, 2008-13-01)는 null 반환.
+ */
+function parseStrictBirthDate(raw) {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  const m = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})$/);
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return null;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year
+    || check.getUTCMonth() + 1 !== month
+    || check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  const iso = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return { year, month, day, iso };
+}
+
+/**
+ * KST 현재 날짜 기준 정밀 만 나이 계산.
+ */
+function calculateKstAge(birthDateParts, kstNow) {
+  let age = kstNow.year - birthDateParts.year;
+  if (
+    kstNow.month < birthDateParts.month
+    || (kstNow.month === birthDateParts.month && kstNow.day < birthDateParts.day)
+  ) {
+    age -= 1;
+  }
+  return age;
+}
+
+/**
+ * 배그 총 플레이타임(시간) 안전 파싱.
+ * 500, "500", "1,200" 등 정수/천단위 콤마 허용; 빈값·NaN·음수·소수·비숫자 차단(null).
+ */
+function parsePlaytimeHours(raw) {
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw) || !Number.isInteger(raw)) return null;
+    return raw;
+  }
+  if (typeof raw === "string") {
+    const s = raw.trim();
+    if (!s) return null;
+    if (/^\d+$/.test(s)) return Number(s);
+    if (/^\d{1,3}(,\d{3})+$/.test(s)) return Number(s.replace(/,/g, ""));
+    return null;
+  }
+  return null;
+}
+
+/**
+ * KST 기준 만 18세 이상 하드 검증 (출생연도 · 생년월일 · 명시적 age 필드 전수 검사).
+ * 경계 연도(예: 2026년 기준 2008년생)는 생년월일 없이 연도만 넘기면 Fail-Closed 차단.
+ */
+function validateAgeEligibility(body, nowMs = Date.now()) {
+  const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
+  const kstNow = getKstDateParts(nowMs);
+  const boundaryYear = kstNow.year - MIN_JOIN_AGE;
+
+  // 1) 명시적 age 필드가 전달된 경우 최우선 검증
+  if (b.age !== undefined && b.age !== null && String(b.age).trim() !== "") {
+    const rawAge = typeof b.age === "number"
+      ? b.age
+      : (typeof b.age === "string" && /^-?\d+$/.test(b.age.trim()) ? Number(b.age.trim()) : NaN);
+    if (!Number.isInteger(rawAge) || rawAge < 0 || rawAge > 120) {
+      return { ok: false, code: "invalid_age", message: UNDERAGE_BLOCK_MESSAGE };
+    }
+    if (rawAge < MIN_JOIN_AGE) {
+      return { ok: false, code: "underage_blocked", message: UNDERAGE_BLOCK_MESSAGE };
+    }
+  }
+
+  const hasBirthDate = b.birth_date !== undefined && b.birth_date !== null && String(b.birth_date).trim() !== "";
+  const hasBirthYear = b.birth_year !== undefined && b.birth_year !== null && String(b.birth_year).trim() !== "";
+
+  let parsedDate = null;
+  if (hasBirthDate) {
+    parsedDate = parseStrictBirthDate(String(b.birth_date));
+    if (!parsedDate || parsedDate.year < BIRTH_YEAR_MIN || parsedDate.year > kstNow.year) {
+      return {
+        ok: false,
+        code: "invalid_birth_date",
+        message: "생년월일을 YYYY-MM-DD 형식으로 정확히 입력해 주세요.",
+      };
+    }
+    // 미래 날짜 차단
+    if (
+      parsedDate.year === kstNow.year
+      && (parsedDate.month > kstNow.month || (parsedDate.month === kstNow.month && parsedDate.day > kstNow.day))
+    ) {
+      return {
+        ok: false,
+        code: "invalid_birth_date",
+        message: "생년월일을 YYYY-MM-DD 형식으로 정확히 입력해 주세요.",
+      };
+    }
+  }
+
+  let parsedYear = null;
+  if (hasBirthYear) {
+    const rawBirth = b.birth_year;
+    const y = typeof rawBirth === "number"
+      ? rawBirth
+      : (typeof rawBirth === "string" && /^\d{4}$/.test(rawBirth.trim()) ? Number(rawBirth.trim()) : NaN);
+    if (!Number.isInteger(y) || y < BIRTH_YEAR_MIN || y > kstNow.year) {
+      return {
+        ok: false,
+        code: "invalid_birth_year",
+        message: `출생연도는 ${BIRTH_YEAR_MIN}~${boundaryYear} 사이 4자리 숫자로 입력해 주세요.`,
+      };
+    }
+    parsedYear = y;
+  }
+
+  if (!parsedDate && parsedYear === null) {
+    return {
+      ok: false,
+      code: "birth_info_required",
+      message: "생년월일 또는 출생연도를 정확히 입력해 주세요.",
+    };
+  }
+
+  if (parsedDate && parsedYear !== null && parsedDate.year !== parsedYear) {
+    return {
+      ok: false,
+      code: "birth_year_mismatch",
+      message: "생년월일과 출생연도가 일치하지 않습니다.",
+    };
+  }
+
+  if (parsedDate) {
+    const kstAge = calculateKstAge(parsedDate, kstNow);
+    if (kstAge < MIN_JOIN_AGE) {
+      return {
+        ok: false,
+        code: "underage_blocked",
+        message: UNDERAGE_BLOCK_MESSAGE,
+      };
+    }
+    if (parsedDate.year > BIRTH_YEAR_MAX) {
+      return {
+        ok: false,
+        code: "invalid_birth_year",
+        message: `출생연도는 ${BIRTH_YEAR_MIN}~${Math.min(boundaryYear, BIRTH_YEAR_MAX)} 사이 4자리 숫자로 입력해 주세요.`,
+      };
+    }
+    return {
+      ok: true,
+      birth_year: parsedDate.year,
+      birth_date: parsedDate.iso,
+      age_kst: kstAge,
+    };
+  }
+
+  // birth_year 단독 입력 시: 경계 연도 초과(미성년 확정) 및 경계 연도 생일 미확인(Fail-Closed) 전부 차단
+  if (parsedYear > boundaryYear) {
+    return {
+      ok: false,
+      code: "underage_blocked",
+      message: UNDERAGE_BLOCK_MESSAGE,
+    };
+  }
+  if (parsedYear === boundaryYear && !(kstNow.month === 12 && kstNow.day === 31)) {
+    return {
+      ok: false,
+      code: "underage_blocked",
+      message: UNDERAGE_BLOCK_MESSAGE,
+    };
+  }
+  if (parsedYear > BIRTH_YEAR_MAX) {
+    return {
+      ok: false,
+      code: "invalid_birth_year",
+      message: `출생연도는 ${BIRTH_YEAR_MIN}~${Math.min(boundaryYear, BIRTH_YEAR_MAX)} 사이 4자리 숫자로 입력해 주세요.`,
+    };
+  }
+
+  return {
+    ok: true,
+    birth_year: parsedYear,
+    birth_date: null,
+    age_kst: kstNow.year - parsedYear,
+  };
+}
+
+/**
+ * 배그 총 플레이타임 500시간 이상 하드 검증.
+ */
+function validatePlaytimeEligibility(body) {
+  const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
+  const parsed = parsePlaytimeHours(b.playtime_hours);
+  if (parsed === null || parsed < 0) {
+    return {
+      ok: false,
+      code: "invalid_playtime_hours",
+      message: PLAYTIME_BLOCK_MESSAGE,
+    };
+  }
+  if (parsed > MAX_PLAYTIME_HOURS) {
+    return {
+      ok: false,
+      code: "invalid_playtime_hours",
+      message: "배그 총 플레이타임은 정상 범위의 시간 숫자로 입력해 주세요.",
+    };
+  }
+  if (parsed < MIN_PLAYTIME_HOURS) {
+    return {
+      ok: false,
+      code: "playtime_insufficient",
+      message: PLAYTIME_BLOCK_MESSAGE,
+    };
+  }
+  return {
+    ok: true,
+    playtime_hours: parsed,
+  };
+}
+
+/**
+ * GmI 가입 최소 기준 통합 검증 (만 18세 이상 + 플레이타임 500시간 이상).
+ */
+function validateEligibility(body, nowMs = Date.now()) {
+  const ageRes = validateAgeEligibility(body, nowMs);
+  if (!ageRes.ok) return ageRes;
+  const ptRes = validatePlaytimeEligibility(body);
+  if (!ptRes.ok) return ptRes;
+  return {
+    ok: true,
+    value: {
+      birth_year: ageRes.birth_year,
+      birth_date: ageRes.birth_date,
+      age_kst: ageRes.age_kst,
+      playtime_hours: ptRes.playtime_hours,
+    },
+  };
+}
+
 /**
  * 등록 폼 입력 엄격 검증 — 클라이언트 전달 discord_id/status/flag 필드는 무시한다.
  */
-function validateRegistrationInput(body) {
+function validateRegistrationInput(body, nowMs = Date.now()) {
   const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
 
   if (b.privacy_agreed !== true) {
@@ -317,16 +583,14 @@ function validateRegistrationInput(body) {
     };
   }
 
-  const rawBirth = b.birth_year;
-  const birthYear = typeof rawBirth === "number"
-    ? rawBirth
-    : (typeof rawBirth === "string" && /^\d{4}$/.test(rawBirth.trim()) ? Number(rawBirth.trim()) : NaN);
-  if (!Number.isInteger(birthYear) || birthYear < BIRTH_YEAR_MIN || birthYear > BIRTH_YEAR_MAX) {
-    return {
-      ok: false,
-      code: "invalid_birth_year",
-      message: `출생연도는 ${BIRTH_YEAR_MIN}~${BIRTH_YEAR_MAX} 사이 4자리 숫자로 입력해 주세요.`,
-    };
+  const ageCheck = validateAgeEligibility(b, nowMs);
+  if (!ageCheck.ok) {
+    return ageCheck;
+  }
+
+  const playtimeCheck = validatePlaytimeEligibility(b);
+  if (!playtimeCheck.ok) {
+    return playtimeCheck;
   }
 
   const pubgNick = normalizeText(b.pubg_nick);
@@ -359,7 +623,9 @@ function validateRegistrationInput(body) {
       member_type: memberType,
       real_name: realName,
       phone,
-      birth_year: birthYear,
+      birth_year: ageCheck.birth_year,
+      birth_date: ageCheck.birth_date,
+      playtime_hours: playtimeCheck.playtime_hours,
       pubg_nick: pubgNick,
       pubg_platform: pubgPlatform,
       privacy_agreed: true,
@@ -381,8 +647,17 @@ module.exports = {
   ONBOARDING_STATUSES,
   BIRTH_YEAR_MIN,
   BIRTH_YEAR_MAX,
+  MIN_JOIN_AGE,
+  MIN_PLAYTIME_HOURS,
+  MAX_PLAYTIME_HOURS,
+  UNDERAGE_BLOCK_MESSAGE,
+  PLAYTIME_BLOCK_MESSAGE,
   PERMANENT_BLACKLIST_DISCORD_IDS,
   normalizeText,
+  getKstDateParts,
+  parseStrictBirthDate,
+  calculateKstAge,
+  parsePlaytimeHours,
   parseEncryptionKey,
   parseHashSalt,
   encryptField,
@@ -395,6 +670,9 @@ module.exports = {
   getBlacklistDiscordIds,
   getBlacklistPhoneHashes,
   evaluateRiskFlags,
+  validateAgeEligibility,
+  validatePlaytimeEligibility,
+  validateEligibility,
   validateRegistrationInput,
   isValidSnowflake,
 };

@@ -145,3 +145,23 @@ test("§9.29 판수 내역 — 취소한 기록은 0판 · voided 줄(두 줄 �
   assert.equal(corrected.remaining, 30 - 8);
   assert.equal(corrected.rows.at(-1).balance, corrected.remaining);
 });
+
+test("Item #693 포인트 부족 표시 조건 — 53/49/40P 는 경고 없음 · 3/0/-2P 는 경고 · 직강만/미구매 0P 는 경고 없음", () => {
+  assert.equal(gv.LOW_POINTS, 3);
+  // 넉넉한 잔여(53P · 49P · 40P) → null (오표시 금지)
+  for (const rem of [53, 49, 40, 4]) {
+    assert.equal(gv.pointsAlert({ registeredGames: rem + 10, playedGames: 10, remainingGames: rem, remainingMine: null }), null, `${rem}P`);
+    assert.equal(gv.pointsAlert({ registeredGames: rem + 10, playedGames: 10, remainingGames: rem, remainingMine: rem }), null, `mine ${rem}P`);
+  }
+  // 진짜 임박 · 소진 · 빚(3P · 0P · -2P) → 경고
+  assert.deepEqual(gv.pointsAlert({ registeredGames: 10, playedGames: 7, remainingGames: 3, remainingMine: null }), { kind: "low", remaining: 3 });
+  assert.deepEqual(gv.pointsAlert({ registeredGames: 10, playedGames: 9, remainingGames: 1, remainingMine: null }), { kind: "low", remaining: 1 });
+  assert.deepEqual(gv.pointsAlert({ registeredGames: 10, playedGames: 10, remainingGames: 0, remainingMine: null }), { kind: "empty", remaining: 0 });
+  assert.deepEqual(gv.pointsAlert({ registeredGames: 10, playedGames: 12, remainingGames: -2, remainingMine: null }), { kind: "short", remaining: -2 });
+  // 미구매(등록 0 · 진행 0 · 잔여 0) → 경고 없음
+  assert.equal(gv.pointsAlert({ registeredGames: 0, playedGames: 0, remainingGames: 0, remainingMine: null }), null);
+  // 직강만 듣는 수강생(레슨 등록 0 · 진행 0 + 직강 있음) → 경고 없음
+  const course = [{ level: "심화반", status: "active", unitsTotal: 8, completedUnits: 3, remainingUnits: 5, attendanceKnown: true }];
+  assert.equal(gv.pointsAlert({ registeredGames: 0, playedGames: 0, courses: course, remainingGames: 0, remainingMine: null }), null);
+  assert.equal(gv.pointsAlert({ registeredGames: 0, playedGames: 0, courses: course, remainingGames: 0, remainingMine: 0 }), null);
+});

@@ -4,12 +4,14 @@
 //   ① 채널 만들기 — ops_state `bank_alerts:channel` { go: true, test?: true } 가 있고 `bank_alerts:channel_result` 가 없을 때 한 번(2분마다 확인).
 //      같은 이름 채널이 있으면 새로 만들지 않고 그 채널을 쓴다. test: true 면 만든 뒤 가짜 알림 한 줄(가린 모양 확인용 · 표에 저장 안 함)을 올린다.
 //   ② 한 줄 — 통장 이름표별 앞머리 [사업] toss · [개인] ibk · [방지턱] sabi. 금액 · 입출금 · 시각 · 입금자 이름(입금 줄만) · 다 못 읽은 알림은 가린 원문 앞부분.
-//      계좌 모양 숫자는 bank-alerts maskRaw 를 지난 뒤라 이미 「[계좌]」 — 이 모듈은 다시 한 번 10자리 넘는 숫자를 끝 4자리만 남기고 가린다(이중 안전).
+//      계좌 모양 숫자는 bank-alerts maskRaw 를 지난 뒤라 이미 「[계좌]」 — 이 모듈은 다시 한 번 10자리 넘는 숫자를 통째로 가린다(이중 안전 · 끝 4자리도 안 남김).
 //   ③ 「이동」 — 방지턱 ↔ 사업 통장 사이에 같은 금액이 반대 방향으로 15분 안에 오가면 그 줄에 「이동」을 붙인다(매출 대조에서 뺄 줄 표시).
 // ⚠️ payments · 정산 · 신청 상태는 건드리지 않는다(정본은 통장 거래내역). 채널에 못 올려도 받기 응답은 그대로(로그만).
 
+const { classifyBankAlertForDiscord, createUnclassifiedDigest } = require("./lib/bank-alert-filter.cjs");
+
 const CHANNEL_NAME = "💰│입금알림";
-const PREFIX = Object.freeze({ toss: "[사업]", ibk: "[개인]", sabi: "[방지턱]" });
+const PREFIX = Object.freeze({ toss: "[사업]", ibk: "[개인]", sabi: "[방지턱]", toss_personal: "[개인 토스]", kb: "[KB]" });   // toss_personal · kb = 사업자계좌 분리(Item 687)
 const PAIR = Object.freeze({ toss: "sabi", sabi: "toss" });     // 「이동」을 찾는 짝 통장
 const MOVE_WINDOW_MS = 15 * 60_000;
 const RAW_SHOW = 120;
@@ -17,11 +19,11 @@ const BADKEY_EVERY_MS = 10 * 60_000;   // 「⚠ 키 불일치」는 10분에 �
 
 const str = (v) => (v == null ? "" : String(v));
 const won = (n) => `${Number(n).toLocaleString("en-US")}원`;
-// 10자리 넘는 숫자(하이픈 · 공백 섞인 것 포함)는 끝 4자리만 — 금액은 쉼표가 있어 걸리지 않는다
+// 10자리 넘는 숫자(하이픈 · 공백 섞인 것 포함)는 통째로 [계좌] — 끝 4자리도 남기지 않는다(Item 687) · 금액은 쉼표가 있어 걸리지 않는다
 function maskLong(s) {
   return str(s).replace(/\d[\d -]{8,}\d/g, (m) => {
     const d = m.replace(/\D/g, "");
-    return d.length >= 10 ? `****${d.slice(-4)}` : m;
+    return d.length >= 10 ? "[계좌]" : m;
   });
 }
 function kst(iso) {
@@ -38,6 +40,7 @@ function lineOf(row, { moved = false, test = false } = {}) {
   const when = kst(row.occurred_at || row.posted_at || row.received_at);
   const parts = [];
   if (row.direction && row.amount) parts.push(`${row.direction === "in" ? "입금" : "출금"} ${won(row.amount)}`);
+  else if (row.direction) parts.push(`${row.direction === "in" ? "입금" : "출금"} · 금액 못 읽음`);
   else if (row.amount) parts.push(`금액 ${won(row.amount)} · 입출금 못 읽음`);
   if (row.direction === "in" && row.counterparty) parts.push(maskLong(row.counterparty));
   if (when) parts.push(when);
@@ -79,6 +82,9 @@ function mountBankChannel(deps) {
     await ch.send({ content: text, allowedMentions: { parse: [] } });
     return true;
   }
+  // 분류 못 한 알림 건수 — 읽기 · 쓰기 실패를 던지는 stateGet · stateSet 을 쓴다(opsGet 은 실패를 null 로 삼킨다)
+  const unclassified = createUnclassifiedDigest({ get: deps.stateGet || deps.opsGet, set: deps.stateSet || deps.opsSet, post, now: deps.now, log });
+
   async function movedOf(row) {
     const other = PAIR[row.account_key];
     if (!other || !row.amount || !row.direction || !deps.sbSelect) return false;
@@ -92,8 +98,13 @@ function mountBankChannel(deps) {
   // bank-alerts 가 새 줄을 저장한 뒤 부른다(중복 알림은 여기 오지 않는다)
   async function onSaved(row, { test = false } = {}) {
     try {
-      // 금액을 못 읽은 알림(은행 일반 안내 · 점검 공지 등)은 저장만 하고 채널에는 올리지 않는다(주문함 11/27 17:1x 총무 「② 서버 쪽」)
-      if (!test && !(Number(row.amount) > 0)) { log.log(`[bank-channel] skip(no amount) account=${row.account_key}`); return false; }
+      // 거르기(주문함 12/24 · lib/bank-alert-filter.cjs) — 저장은 이미 끝났고 여기서는 올릴지만 정한다. 종전 「금액 없으면 안 올림」을 대신한다
+      const kind = test ? "post" : classifyBankAlertForDiscord(row);
+      if (kind !== "post") {
+        log.log(`[bank-channel] skip(${kind}) account=${row.account_key}`);
+        if (kind === "unclassified") await unclassified.add();
+        return false;
+      }
       const moved = test ? false : await movedOf(row);
       const ok = await post(lineOf(row, { moved, test }));
       log.log(`[bank-channel] ${ok ? "posted" : "skip(no channel)"} account=${row.account_key}`);   // 금액 · 이름은 로그에 없다
@@ -164,7 +175,7 @@ function mountBankChannel(deps) {
     };
     if (typeof c.isReady === "function" && c.isReady()) go(); else c.once("clientReady", go);
   }
-  return { attach, onSaved, onBadKey, flushBadKey, tick, lineOf };
+  return { attach, onSaved, onBadKey, flushBadKey, tick, lineOf, post, digest: unclassified.digest };
 }
 
 module.exports = { mountBankChannel, lineOf, badKeyLine, maskLong, PREFIX, CHANNEL_NAME, TEST_TEXT };

@@ -850,3 +850,151 @@ test("Item #261 새 수강생 판수 입금(banknew) — 최근 상담 utm_conte
   await h.click(`banknew:${h.db.bank_alerts[0].id}:direct8`);
   assert.deepEqual([h.db.students[0].trainer_id, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name], [4, 4, "무리"]);
 });
+
+// ════════ Item #680 — bank-match done 수강생 자동 활성 전환 + 24시간 무수신 Dead-Man's Switch ════════
+test("Item #680: bank-match 레슨 결제 승인 시 done 수강생 자동 active 전환 + trainer_id 빈칸 채움", async () => {
+  const h = e2e7({
+    autoKnown: true,
+    tables: {
+      students: [{ id: 45, name: "홍길동", status: "done", trainer_id: null, merged_into: null }],
+    },
+  });
+  await h.send(DEP33);
+  const s = h.db.students.find((x) => x.id === 45);
+  assert.equal(s.status, "active", "done 수강생도 레슨 결제 자동 반영 후 active 로 전환되어야 함");
+  assert.ok(Number(s.trainer_id) > 0, "비어 있던 trainer_id 가 채워져야 함");
+});
+
+test("Item #680 Dead-Man's Switch: <48h 침묵 · >=48h 1회 경고+쿨다운 · 24h 내 중복 0건 · 신규 수신 시 자동 복구 · 빈표/미설정 안전 no-op", async () => {
+  const silent = { log() {}, warn() {}, error() {} };
+  const baseMs = Date.parse("2026-12-23T09:00:00+09:00");
+  const envOk = { BANK_ALERT_SECRET: SECRET };
+  const alertsSent = [];
+  const state = {};
+  let latestRows = [];
+  let nowMs = baseMs;
+
+  const runCheck = (overrides = {}) => b.checkBankAlertSilence({
+    sbSelect: overrides.sbSelect || (async () => latestRows),
+    opsGet: async (k) => state[k] || null,
+    opsSet: async (k, v) => { state[k] = v; },
+    env: () => overrides.env || envOk,
+    now: () => nowMs,
+    log: silent,
+    notify: async (msg) => { alertsSent.push(msg); return true; },
+    ...overrides,
+  });
+
+  // 1) 빈 표 → 안전 no-op
+  let r = await runCheck();
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["empty", false, 0]);
+
+  // 2) 미설정(BANK_ALERT_SECRET 없음) → 안전 no-op
+  r = await runCheck({ env: {} });
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["unconfigured", false, 0]);
+
+  // 3) BANK_ALERT_SILENCE_ENABLED=0 → 비활성
+  r = await runCheck({ env: { BANK_ALERT_SECRET: SECRET, BANK_ALERT_SILENCE_ENABLED: "0" } });
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["disabled", false, 0]);
+
+  // 4) DB 오류(표 미존재 등) → throw 없이 안전 반환
+  r = await runCheck({ sbSelect: async () => { const e = new Error("PGRST205"); e.status = 404; throw e; } });
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["error", false, 0]);
+
+  // 5) 47시간 59분 전 수신 (<48h) → 침묵
+  latestRows = [{ id: 100, received_at: new Date(baseMs - (48 * 3600_000 - 60_000)).toISOString() }];
+  r = await runCheck();
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["ok", false, 0]);
+
+  // 6) 49시간 전 수신 (>=48h) → 1회 경고 + ops_state 쿨다운 기록 (비-PII 문구 확인)
+  latestRows = [{ id: 100, received_at: new Date(baseMs - 49 * 3600_000).toISOString() }];
+  r = await runCheck();
+  assert.equal(r.status, "alerted");
+  assert.equal(r.alerted, true);
+  assert.equal(r.hoursSilent, 49);
+  assert.equal(alertsSent.length, 1);
+  assert.match(alertsSent[0], /49시간째 수신되지 않았습니다/);
+  assert.doesNotMatch(alertsSent[0], /<@|@everyone|@here/, "멘션 없음");
+  assert.match(alertsSent[0], /MacroDroid/);
+  assert.ok(state[b.SILENCE_STATE_KEY], "ops_state 쿨다운 키가 저장되어야 함");
+
+  // 7) 2시간 뒤 재틱 (24h 쿨다운 이내) → 중복 경고 0건
+  nowMs = baseMs + 2 * 3600_000;
+  r = await runCheck();
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["cooldown", false, 1]);
+
+  // 8) 25시간 뒤 재틱 (24h 쿨다운 경과, 여전히 미수신) → 1회 추가 경고
+  nowMs = baseMs + 25 * 3600_000;
+  r = await runCheck();
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["alerted", true, 2]);
+  assert.equal(r.hoursSilent, 74);
+
+  // 9) 새 bank_alerts 수신(1시간 전) → 자동 정상 복귀(침묵)
+  latestRows = [{ id: 101, received_at: new Date(nowMs - 3600_000).toISOString() }];
+  r = await runCheck();
+  assert.deepEqual([r.status, r.alerted, alertsSent.length], ["ok", false, 2]);
+});
+
+test("무수신 감시 — 같은 끊김엔 10분 틱이 사흘 돌아도 하루 한 번 · 다시 끊기면 새로 센다", async () => {
+  const state = {}, sent = [], H = 3600_000;
+  let last = Date.parse("2026-12-20T00:00:00Z"), nowMs = last;
+  const tick = () => b.checkBankAlertSilence({ sbSelect: async () => [{ id: 1, received_at: new Date(last).toISOString() }],
+    opsGet: async (k) => state[k] || null, opsSet: async (k, v) => { state[k] = v; }, env: () => ({ BANK_ALERT_SECRET: SECRET }),
+    now: () => nowMs, log: { warn() {} }, notify: async () => { sent.push((nowMs - last) / H); return true; } });
+  for (; nowMs < last + 5 * 24 * H; nowMs += 600_000) await tick();
+  assert.deepEqual(sent, [48, 72, 96]);
+  // 다시 받음 → 정상 → 새 끊김(짧은 임계여도 옛 쿨다운에 안 묶인다)
+  last = nowMs; assert.equal((await tick()).status, "ok");
+  state[b.SILENCE_STATE_KEY].alertedAt = new Date(last + 47 * H).toISOString();
+  nowMs = last + 48 * H; assert.equal((await tick()).status, "alerted");
+  assert.equal(sent.length, 4);
+});
+
+test("무수신 감시 — 기록을 못 읽거나 못 적으면 보내지 않는다 · 채널에 못 올리면 기록을 되돌려 다음 틱에 다시", async () => {
+  const nowMs = Date.parse("2026-12-24T00:00:00Z"), sent = [];
+  let state = null, ok = true;
+  const run = (o = {}) => b.checkBankAlertSilence({ sbSelect: async () => [{ id: 1, received_at: "2026-12-20T00:00:00Z" }],
+    opsGet: async () => state, opsSet: async (_, v) => { state = v; }, env: () => ({ BANK_ALERT_SECRET: SECRET }), now: () => nowMs, log: { warn() {} },
+    notify: async (m) => { if (ok) sent.push(m); return ok; }, ...o });
+  const boom = async () => { throw new Error("db"); };
+  assert.equal((await run({ opsGet: boom })).status, "error");
+  assert.equal((await run({ opsSet: boom })).status, "error");
+  assert.equal(sent.length, 0);
+  ok = false; assert.equal((await run()).status, "notify_skipped");
+  ok = true; assert.equal((await run()).status, "alerted");
+  assert.equal((await run()).status, "cooldown");
+  assert.equal(sent.length, 1);
+});
+
+// ── 사업자계좌 분리(Item 687) — 가짜 푸시 모양 · 계좌 번호 없음 ──
+const BIZ_IN = "290,000원 입금\n홍길동 → 내 토스뱅크 개인사업자 통장";
+const PERSONAL_IN = "50,000원 입금\n홍길동 → 내 토스뱅크 통장";
+const PERSONAL_OUT = "30,000원 출금\n내 토스뱅크 통장 → 홍길동";
+const KB_IN = "[KB]12/20 10:00\n홍길동\n전자금융입금\n10,000\n잔액100,000";
+
+test("사업자계좌 분리 — 도착 통장이 사업자면 toss · 다른 내 통장이면 toss_personal · KB 면 kb · 단서 없으면 그대로", () => {
+  assert.equal(b.scopeAccount("toss", BIZ_IN, {}), "toss");
+  assert.equal(b.scopeAccount("toss", PERSONAL_IN, {}), "toss_personal");
+  assert.equal(b.scopeAccount("toss", PERSONAL_OUT, {}), "toss_personal");
+  assert.equal(b.scopeAccount("toss", KB_IN, {}), "kb");
+  assert.equal(b.scopeAccount("toss", "홍길동님이 10,000원을 보냈어요", {}), "toss", "단서 없는 옛 모양은 종전대로");
+  assert.equal(b.scopeAccount("sabi", PERSONAL_IN, {}), "sabi", "toss 가 아니면 손대지 않는다");
+  assert.equal(b.scopeAccount("toss", "10,000원 입금\n홍길동 → 내 토스뱅크 MRI 통장", { BANK_BUSINESS_HINT: "MRI, 개인사업자" }), "toss", "env 로 사업자 표시 낱말 지정");
+  assert.equal(b.scopeAccount("toss", BIZ_IN, { BANK_BUSINESS_HINT: "MRI" }), "toss_personal", "env 를 주면 기본 낱말 대신 그것만");
+});
+
+test("사업자계좌 분리 — 개인 토스 · KB 입금은 저장만 하고 짝 찾기(대사)에 들어가지 않는다 · 사업자 입금은 들어간다", async () => {
+  const silent = { log() {}, warn() {}, error() {} };
+  const rows = []; const matched = [];
+  const api = b.createBankAlerts({ secret: () => SECRET, now: () => RECV, log: silent, env: {},
+    insert: async (r) => { rows.push(r); return { id: rows.length, ...r }; }, afterSave: async (row) => { matched.push(row.account_key); return { match_status: "none" }; } });
+  const send = async (content) => {
+    const res = { code: 200, body: null, status(c) { this.code = c; return this; }, json(o) { this.body = o; return this; } };
+    await api.handle({ body: `account=toss\n---\n${content}`, headers: { "x-bank-alert-key": SECRET } }, res);
+    return res;
+  };
+  for (const t of [PERSONAL_IN, KB_IN, BIZ_IN]) assert.equal((await send(t)).code, 200);
+  assert.deepEqual(rows.map((r) => r.account_key), ["toss_personal", "kb", "toss"]);
+  assert.deepEqual(matched, ["toss"], "사업자 통장 줄만 대사로");
+  for (const r of rows) assert.match(r.account_key, /^[a-z][a-z0-9_]{1,23}$/, "표 check 제약 모양");
+});

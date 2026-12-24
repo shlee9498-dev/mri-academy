@@ -29,6 +29,8 @@ settings.html
 trainer-apply.html
 trainer-recruit.html
 pubg-app.html
+scan.html
+partner.html
 
 # ── 운영 화면(로그인 · 키로 막힌 화면 · _headers 가 검색 제외) ──
 staff-panel.html
@@ -38,11 +40,13 @@ yubi-test.html
 live-coach.html
 clan-verify.html
 gmi.html
+jarvis.html
 
 # ── G드컵 · 킬내기(카지노 트랙 소관 · 파일 내용은 그 트랙이 고친다 · 여기서는 올리기만) ──
 briefing.html
 gdcup-add.html
 gdcup-admin.html
+gdcup-gifts.html
 gdcup-history.html
 gdcup-s2.html
 gdcup-s3.html
@@ -186,6 +190,7 @@ pubg-app-media-manifest.json
 site.webmanifest
 panel.webmanifest
 pubg-app.webmanifest
+jarvis.webmanifest
 # /pubg-app 오프라인 서비스워커(Phase 4) — 브라우저에서 도는 앱 셸 캐시 스크립트(서버 코드 아님 · site-files.test 예외 목록에 이름으로만 허용)
 sw-pubg-app.js
 .well-known/assetlinks.json

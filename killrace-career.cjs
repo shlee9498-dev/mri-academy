@@ -8,6 +8,7 @@
 const crypto = require("crypto");
 const { humanRows } = require("./killrace-detail.cjs");   // §1.24 봇 킬 · 딜 빼기(2회부터 소급 · 저장된 bot_kills · bot_dmg 칸)
 const killraceTier = require("./killrace-tier.cjs");      // Phase 1A 7단계 티어 사다리 & 승급 감지 연동
+const { loadEffectiveMerge } = require("./killrace-identity.cjs");
 
 const MIN_GAMES = 10;
 const OFFICIAL_SINCE_EVENT_ID = 10;   // 공식 시즌 시작 회차 정본(9회 약식 GmI 킬내기 = event_defs.id 10 · 1~9는 베타/지난 시즌)
@@ -278,9 +279,10 @@ function createCareer(deps) {
     const matches = mode === "all" ? matchesAll : matchesAll.filter((m) => seasonMatches(m.event_id, mode));
     const rows = humanRows(raw);
     const v = people && people[0] && people[0].value;
+    const { merge } = await loadEffectiveMerge(sbSelect, (v && v.merge) || {});
     const exclude = statsExcludeOf(ex && ex[0] && ex[0].value);
     const excludedMatches = excludedMatchesOf(exMatchesRow && exMatchesRow[0] && exMatchesRow[0].value);
-    const players = buildCareer({ rows, matches, keyOf, merge: v && v.merge, exclude, excludedMatches });
+    const players = buildCareer({ rows, matches, keyOf, merge, exclude, excludedMatches });
     const evs = (effIds || [...new Set(rows.map((r) => Number(r.event_id)))].sort((a, b) => a - b)).filter((id) => !exclude.has(id));
     return {
       season: mode,

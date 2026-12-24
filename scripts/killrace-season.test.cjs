@@ -355,8 +355,15 @@ test("BLOCK-4 회귀: 12/12 eventId 동적 반영 · seq==null 제외 · 봇 스
   assert.equal(cutCustom.eventId, 12);
 
   // 2) Supabase 경로: seq==null 무효 판 제외 + 봇 킬/딜 이중 차감 금지 (10K-2bot=8K, 1000D-200bot=800D 가 toCareerInputsFrom1212 후에도 8K/800D 유지!)
-  const sbSelect = async (table) => {
-    if (table === "event_defs") return [{ id: 15, name: "12/12 깐부전", start_at: "2026-12-12T11:35:00Z" }];
+  //    + Item #694: event_defs 실제 컬럼(window_start, window_end)만 조회(start_at/end_at 금지)
+  const eventDefQueries = [];
+  const sbSelect = async (table, query) => {
+    if (table === "event_defs") {
+      eventDefQueries.push(String(query || ""));
+      assert.equal(/start_at|end_at/.test(String(query || "")), false, "event_defs must not query start_at/end_at");
+      assert.equal(String(query || "").includes("window_start") && String(query || "").includes("window_end"), true);
+      return [{ id: 15, name: "이벤트", window_start: "2026-12-12T11:35:00Z", window_end: "2026-12-12T14:35:00Z" }];
+    }
     if (table === "event_matches") {
       return [
         { event_id: 15, team_name: "현태팀", match_id: "m_ok", seq: 1, created_at: "2026-12-12T11:36:00Z", score: 95, leave_flag: false, win_place: 1 },

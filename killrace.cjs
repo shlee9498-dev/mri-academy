@@ -54,6 +54,8 @@
 //   회차마다 선수별 = ops_state 'killrace:roster:<event id>' = { players:[{ ign, team, slot, tier, price, captain, gem, platform, kda, avgDmg }] } (경매 → 팀 등록 때 저장)
 //   신청 당시 경쟁전 전적(티어 · 평딜 · KDA)은 신청 명단 줄('killrace:apply:r2')에 남아 있다.
 
+const { loadEffectiveMerge, buildRegistryIgnRows } = require("./killrace-identity.cjs");
+
 const SLOT_PENALTY = [4, 3, 2, 1];              // 1번(최상위 티어) 사망 = −4 … 4번 = −1 · 전원 = −10
 // 공식 시즌 시작 회차 정본(9회 약식 GmI 킬내기 = event_defs.id 10 · id 1~9 = 1~8회 및 번외 베타 시즌)
 const OFFICIAL_SINCE_EVENT_ID = 10;
@@ -1562,11 +1564,14 @@ function createKillrace(deps) {
   async function mergedTierRows(list) {
     try {
       const pr = await sbSelect("ops_state", "select=value&key=eq.killrace%3Apeople&limit=1");
-      const merge = (pr[0] && pr[0].value && pr[0].value.merge) || {};
+      const rawMerge = (pr[0] && pr[0].value && pr[0].value.merge) || {};
+      const { merge, registryRows, memberRows } = await loadEffectiveMerge(sbSelect, rawMerge);
       const targets = [...new Set(Object.entries(merge).flat().filter((a) => typeof a === "string" && /^account\.[0-9a-f]{32}$/.test(a)))];
       if (!targets.length) return {};
-      const igns = await sbSelect("event_match_players", `select=account_id,ign,started_at&account_id=in.(${targets.join(",")})&order=started_at.desc&limit=2000`);
-      return tierRowsByMerge(list, merge, igns);
+      const matchIgns = await sbSelect("event_match_players", `select=account_id,ign,started_at&account_id=in.(${targets.join(",")})&order=started_at.desc&limit=2000`);
+      const targetSet = new Set(targets);
+      const fallbackIgns = buildRegistryIgnRows(registryRows, memberRows).filter((r) => targetSet.has(r.account_id));
+      return tierRowsByMerge(list, merge, [...(Array.isArray(matchIgns) ? matchIgns : []), ...fallbackIgns]);
     } catch (e) { log.warn("[killrace] tiers_merge_failed", shortErr(e)); return {}; }
   }
   const loadTeams = async (evId) =>

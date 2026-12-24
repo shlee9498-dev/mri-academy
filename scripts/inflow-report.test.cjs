@@ -10,6 +10,9 @@ test("utm_source 가 정본 · 없으면 접수 채널 · site 인데 꼬리표 
   assert.equal(R.bucketOf({ utm_source: "soop" }), "soop");
   assert.equal(R.bucketOf({ utm_source: "soomgo" }), "soomgo");
   assert.equal(R.bucketOf({ utm_source: "site" }), "site");
+  assert.equal(R.bucketOf({ utm_source: "instagram" }), "instagram");
+  assert.equal(R.bucketOf({ utm_source: "TikTok" }), "tiktok");
+  assert.equal(R.bucketOf({ utm_source: "naver_blog" }), "naver_blog");
   assert.equal(R.bucketOf({ utm_source: "test" }), "other");
   assert.equal(R.bucketOf({ utm_source: null, source: "soomgo" }), "soomgo");
   assert.equal(R.bucketOf({ utm_source: "", source: "discord" }), "discord");

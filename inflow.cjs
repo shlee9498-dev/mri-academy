@@ -10,6 +10,10 @@ const INFLOW_OPTIONS = Object.freeze([
   Object.freeze({ key: "discord", label: "디스코드" }),
   Object.freeze({ key: "friend", label: "지인 소개" }),
   Object.freeze({ key: "search", label: "검색" }),
+  // Item 756(12/23) — 키 = 바깥 링크의 utm_source 값 그대로. apply.html 이 ?utm_source= 로 미리 고른다
+  Object.freeze({ key: "instagram", label: "인스타그램" }),
+  Object.freeze({ key: "tiktok", label: "틱톡" }),
+  Object.freeze({ key: "naver_blog", label: "네이버 블로그" }),
   Object.freeze({ key: "etc", label: "기타" }),
 ]);
 

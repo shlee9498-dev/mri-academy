@@ -13,7 +13,7 @@ const gmiCrypto = require("../gmi-portal-crypto.cjs");
 const gmiPortal = require("../gmi-portal.cjs");
 
 const ROOT = path.join(__dirname, "..");
-const FIXED_NOW = Date.parse("2026-12-13T10:00:00Z");
+const FIXED_NOW = Date.parse("2026-12-21T13:26:00Z"); // 2026-12-21 22:26:00 KST
 
 // 테스트 전용 가상 키·솔트 (실운영 비밀 아님 · 로그 미출력 검증 대상)
 const TEST_ENC_KEY_HEX = crypto.randomBytes(32).toString("hex");
@@ -92,10 +92,12 @@ function createHarness({
   blacklistDiscordIds = "",
   blacklistPhoneHashes = "",
   initialRows = [],
+  nowMs = FIXED_NOW,
 } = {}) {
   const db = {
     gmi_member_registry: initialRows.map((r) => ({ ...r })),
     gmi_registry_audit_logs: [],
+    ops_state: [],
   };
   let auditSeq = 1;
   const logs = [];
@@ -124,6 +126,10 @@ function createHarness({
     if (expr === "is.null") return val == null;
     if (expr === "not.is.null") return val != null;
     if (expr.startsWith("eq.")) return String(val) === expr.slice(3);
+    if (expr.startsWith("like.")) {
+      const pat = expr.slice(5).replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+      return new RegExp(`^${pat}$`).test(String(val || ""));
+    }
     return true;
   }
 
@@ -205,7 +211,7 @@ function createHarness({
     blacklistDiscordIds: () => blacklistDiscordIds,
     blacklistPhoneHashes: () => blacklistPhoneHashes,
     isDbReady: () => true,
-    now: () => FIXED_NOW,
+    now: () => nowMs,
     log,
   });
 
@@ -366,6 +372,7 @@ test("IDOR prevention: POST /api/gmi/register ignores spoofed discord_id/status 
         real_name: SYNTH_NAME_A,
         phone: "01012345678",
         birth_year: 1998,
+        playtime_hours: 1200,
         pubg_nick: "GmI_AlphaMain",
         pubg_platform: "steam",
         privacy_agreed: true,
@@ -376,10 +383,11 @@ test("IDOR prevention: POST /api/gmi/register ignores spoofed discord_id/status 
     assert.equal(regA.json.onboarding_status, "submitted", "클라이언트 verified 스푸핑 무시");
     assert.equal(regA.json.real_name_masked, "홍*동");
     assert.equal(regA.json.phone_masked, "010-****-5678");
+    assert.equal(regA.json.playtime_hours, 1200);
     assert.equal(regA.text.includes(SYNTH_NAME_A), false, "응답에 원문 실명 미포함");
     assert.equal(regA.text.includes(SYNTH_PHONE_A), false, "응답에 원문 휴대폰 미포함");
 
-    // DB 행은 반드시 Member A ID 로만 저장 + 암호문 저장 확인
+    // DB 행은 반드시 Member A ID 로만 저장 + 암호문 저장 확인 + ops_state 0-DDL 메타 저장 확인
     assert.equal(h.db.gmi_member_registry.length, 1);
     const saved = h.db.gmi_member_registry[0];
     assert.equal(saved.discord_id, "111122223333444455");
@@ -387,6 +395,12 @@ test("IDOR prevention: POST /api/gmi/register ignores spoofed discord_id/status 
     assert.ok(saved.phone_enc.startsWith("v1:"));
     assert.equal(saved.real_name_enc.includes(SYNTH_NAME_A), false);
     assert.equal(saved.phone_enc.includes("1234"), false);
+    assert.equal(saved.playtime_hours, undefined, "0-DDL 원칙: gmi_member_registry 에 미존재 컬럼 미삽입");
+    const metaRow = h.db.ops_state.find((r) => r.key === "gmi:portal:meta:111122223333444455");
+    assert.ok(metaRow, "0-DDL ops_state 에 플레이타임 메타 기록");
+    assert.equal(metaRow.value.playtime_hours, 1200);
+    assert.equal(JSON.stringify(metaRow).includes(SYNTH_NAME_A), false, "ops_state 에 평문 PII 미포함");
+    assert.equal(JSON.stringify(metaRow).includes(SYNTH_PHONE_A), false, "ops_state 에 평문 휴대폰 미포함");
 
     // Member B 가 GET /api/gmi/me 조회 시 Member A 정보 전혀 노출 안 됨
     const meB = await h.req("GET", "/api/gmi/me", {
@@ -406,6 +420,7 @@ test("IDOR prevention: POST /api/gmi/register ignores spoofed discord_id/status 
     assert.equal(meA.json.submitted, true);
     assert.equal(meA.json.real_name_masked, "홍*동");
     assert.equal(meA.json.phone_masked, "010-****-5678");
+    assert.equal(meA.json.playtime_hours, 1200);
     assert.equal(meA.json.real_name_enc, undefined);
     assert.equal(meA.json.phone_hash, undefined);
     assert.equal(meA.text.includes(SYNTH_NAME_A), false);
@@ -428,6 +443,7 @@ test("Permanent blacklist (338410761577693184) auto-blocks & duplicate phone_has
         real_name: SYNTH_NAME_BL,
         phone: SYNTH_PHONE_BL,
         birth_year: 1995,
+        playtime_hours: 800,
         pubg_nick: "BlockedMain",
         pubg_platform: "steam",
         privacy_agreed: true,
@@ -448,6 +464,7 @@ test("Permanent blacklist (338410761577693184) auto-blocks & duplicate phone_has
         real_name: "우회시도",
         phone: SYNTH_PHONE_BL,
         birth_year: 1995,
+        playtime_hours: 700,
         pubg_nick: "AltMain",
         pubg_platform: "kakao",
         privacy_agreed: true,
@@ -469,6 +486,7 @@ test("Permanent blacklist (338410761577693184) auto-blocks & duplicate phone_has
         real_name: SYNTH_NAME_A,
         phone: SYNTH_PHONE_A,
         birth_year: 1999,
+        playtime_hours: 650,
         pubg_nick: "AlphaOne",
         pubg_platform: "steam",
         privacy_agreed: true,
@@ -481,6 +499,7 @@ test("Permanent blacklist (338410761577693184) auto-blocks & duplicate phone_has
         real_name: SYNTH_NAME_B,
         phone: SYNTH_PHONE_A,
         birth_year: 2000,
+        playtime_hours: 500,
         pubg_nick: "BetaTwo",
         pubg_platform: "kakao",
         privacy_agreed: true,
@@ -515,6 +534,7 @@ test("Admin summary masks PII, status update logs audit, reveal requires reason 
         real_name: SYNTH_NAME_A,
         phone: SYNTH_PHONE_A,
         birth_year: 1998,
+        playtime_hours: 1200,
         pubg_nick: "GmI_Alpha",
         pubg_platform: "steam",
         privacy_agreed: true,
@@ -527,6 +547,7 @@ test("Admin summary masks PII, status update logs audit, reveal requires reason 
         real_name: SYNTH_NAME_B,
         phone: SYNTH_PHONE_B,
         birth_year: 2001,
+        playtime_hours: "500",
         pubg_nick: "GmI_Beta45",
         pubg_platform: "kakao",
         privacy_agreed: true,
@@ -542,6 +563,10 @@ test("Admin summary masks PII, status update logs audit, reveal requires reason 
     assert.equal(sumRes.json.counters.existing_clan, 1);
     assert.equal(sumRes.json.counters.batch_45_pass, 1);
     assert.equal(sumRes.json.counters.submitted, 2);
+    const alphaSummary = sumRes.json.members.find((m) => m.discord_id === "111122223333444455");
+    const betaSummary = sumRes.json.members.find((m) => m.discord_id === "222233334444555566");
+    assert.equal(alphaSummary.playtime_hours, 1200);
+    assert.equal(betaSummary.playtime_hours, 500);
     assert.equal(sumRes.text.includes(SYNTH_NAME_A), false);
     assert.equal(sumRes.text.includes(SYNTH_PHONE_A), false);
     assert.equal(sumRes.text.includes(SYNTH_NAME_B), false);
@@ -578,6 +603,7 @@ test("Admin summary masks PII, status update logs audit, reveal requires reason 
     assert.match(revRes.headers.get("cache-control") || "", /no-store/);
     assert.equal(revRes.json.real_name, SYNTH_NAME_A);
     assert.equal(revRes.json.phone, SYNTH_PHONE_A);
+    assert.equal(revRes.json.playtime_hours, 1200);
     assert.equal(revRes.json.audit_logged, true);
 
     const revealLog = h.db.gmi_registry_audit_logs.find((l) => l.action === "reveal_pii");
@@ -609,6 +635,7 @@ test("Fail-Closed: reveal refuses to return plaintext if audit log write fails, 
         real_name: SYNTH_NAME_A,
         phone: SYNTH_PHONE_A,
         birth_year: 1998,
+        playtime_hours: 600,
         pubg_nick: "GmI_Alpha",
         pubg_platform: "steam",
         privacy_agreed: true,
@@ -687,4 +714,198 @@ test("Migration SQL & gmi.html satisfy schema, RLS, UI tab & noindex contracts",
   assert.doesNotMatch(html, /45기 합격 시 I 자동 부여|45기 합격 \+ 신상등록 승인 완료 시 부여/);
   assert.doesNotMatch(html, /팀장 자격/);
   assert.doesNotMatch(html, /50판|140딜|조준|부서장|3400|44기/);
+
+  // Item #642 (2026-12-21 확정): 만 18세 이상 · 배그 총 플레이타임 500시간 이상 최소 기준 계약
+  assert.match(html, /만 18세 이상/);
+  assert.match(html, /500시간 이상/);
+  assert.match(html, /id="birthDateInput"/);
+  assert.match(html, /id="playtimeHoursInput"/);
+  assert.ok(html.includes(gmiCrypto.UNDERAGE_BLOCK_MESSAGE), "gmi.html 에 정본 미성년자 차단 문구 포함");
+  assert.ok(html.includes(gmiCrypto.PLAYTIME_BLOCK_MESSAGE), "gmi.html 에 정본 플레이타임 차단 문구 포함");
+  assert.doesNotMatch(html, /부모님 통화|증인|보증|가입 기준 삭제|가입 기준 없이 누구나 입단/);
+});
+
+// ═══ 7. Item #642 (2026-12-21) 최소 기준 하드 검증 (만 18세 이상 · 플레이타임 500시간 이상 · 중점 0개 · DB 무오염) ═══
+
+test("Item #642 canonical block messages contain zero middle dots and match exact text", () => {
+  assert.equal(
+    gmiCrypto.UNDERAGE_BLOCK_MESSAGE,
+    "죄송합니다! GmI 클랜은 만 18세 이상 성인분들만 가입 신청이 가능합니다. 성인이 되신 후 다시 찾아와 주세요!"
+  );
+  assert.equal(
+    gmiCrypto.PLAYTIME_BLOCK_MESSAGE,
+    "죄송합니다! GmI 클랜은 원활한 합게임을 위해 배그 총 플레이타임 500시간 이상부터 가입 신청이 가능합니다. 플레이타임을 채우신 뒤 편하게 다시 신청해 주세요!"
+  );
+  assert.equal(gmiCrypto.UNDERAGE_BLOCK_MESSAGE.includes("·"), false, "미성년자 차단 문구 중점 0개");
+  assert.equal(gmiCrypto.PLAYTIME_BLOCK_MESSAGE.includes("·"), false, "플레이타임 차단 문구 중점 0개");
+});
+
+test("Item #642 unit: KST age boundary (2010/16yo, 17yo, 18yo before/on/after birthday, KST midnight) & playtime parsing", () => {
+  const kstDec21 = Date.parse("2026-12-21T13:26:00Z"); // 2026-12-21 22:26:00 KST
+
+  // 2010년생 16살 썸머 케이스 (birth_year / birth_date / age 전부 차단)
+  for (const payload of [
+    { birth_year: 2010, playtime_hours: 1200 },
+    { birth_date: "2010-06-15", birth_year: 2010, playtime_hours: 1200 },
+    { birth_year: 1998, age: 16, playtime_hours: 1200 },
+  ]) {
+    const r = gmiCrypto.validateEligibility(payload, kstDec21);
+    assert.equal(r.ok, false);
+    assert.equal(r.code, "underage_blocked");
+    assert.equal(r.message, gmiCrypto.UNDERAGE_BLOCK_MESSAGE);
+  }
+
+  // 만 17세 (2009년생 / explicit age 17)
+  for (const payload of [
+    { birth_year: 2009, playtime_hours: 600 },
+    { birth_date: "2009-01-01", playtime_hours: 600 },
+    { birth_year: 2000, age: 17, playtime_hours: 600 },
+  ]) {
+    const r = gmiCrypto.validateEligibility(payload, kstDec21);
+    assert.equal(r.ok, false);
+    assert.equal(r.code, "underage_blocked");
+    assert.equal(r.message, gmiCrypto.UNDERAGE_BLOCK_MESSAGE);
+  }
+
+  // 경계 연도 2008: 생일 1일 전(2008-12-22) 및 생년월일 누락 우회(birth_year: 2008 단독) 차단
+  for (const payload of [
+    { birth_date: "2008-12-22", birth_year: 2008, playtime_hours: 500 },
+    { birth_year: 2008, playtime_hours: 500 },
+  ]) {
+    const r = gmiCrypto.validateEligibility(payload, kstDec21);
+    assert.equal(r.ok, false);
+    assert.equal(r.code, "underage_blocked");
+    assert.equal(r.message, gmiCrypto.UNDERAGE_BLOCK_MESSAGE);
+  }
+
+  // 경계 연도 2008: 생일 당일(2008-12-21) · 생일 경과(2008-12-20) 통과
+  for (const bd of ["2008-12-21", "2008-12-20", "2008-01-01"]) {
+    const r = gmiCrypto.validateEligibility({ birth_date: bd, birth_year: 2008, playtime_hours: 500 }, kstDec21);
+    assert.equal(r.ok, true, `${bd} 는 만 18세 이상 통과`);
+    assert.equal(r.value.birth_year, 2008);
+    assert.equal(r.value.age_kst, 18);
+  }
+
+  // KST 자정 정밀 경계 (UTC 2026-12-20T14:59:59Z = KST 12/20 23:59:59 vs UTC 15:00:00Z = KST 12/21 00:00:00)
+  const beforeKstMidnight = Date.parse("2026-12-20T14:59:59Z");
+  const atKstMidnight = Date.parse("2026-12-20T15:00:00Z");
+  assert.equal(
+    gmiCrypto.validateEligibility({ birth_date: "2008-12-21", playtime_hours: 500 }, beforeKstMidnight).ok,
+    false,
+    "KST 12/20 23:59:59 시점에는 2008-12-21 생일 미경과 차단"
+  );
+  assert.equal(
+    gmiCrypto.validateEligibility({ birth_date: "2008-12-21", playtime_hours: 500 }, atKstMidnight).ok,
+    true,
+    "KST 12/21 00:00:00 시점에는 2008-12-21 만 18세 통과"
+  );
+
+  // 플레이타임 경계 & 안전 파싱
+  for (const badPt of [0, 100, 499, "499"]) {
+    const r = gmiCrypto.validateEligibility({ birth_year: 1998, playtime_hours: badPt }, kstDec21);
+    assert.equal(r.ok, false);
+    assert.equal(r.code, "playtime_insufficient");
+    assert.equal(r.message, gmiCrypto.PLAYTIME_BLOCK_MESSAGE);
+  }
+  for (const invalidPt of ["", null, undefined, NaN, -10, "-500", "abc", "500시간", 499.9, true, {}]) {
+    const r = gmiCrypto.validateEligibility({ birth_year: 1998, playtime_hours: invalidPt }, kstDec21);
+    assert.equal(r.ok, false);
+    assert.equal(r.code, "invalid_playtime_hours");
+    assert.equal(r.message, gmiCrypto.PLAYTIME_BLOCK_MESSAGE);
+  }
+  for (const [raw, expected] of [[500, 500], ["500", 500], [1200, 1200], ["1,200", 1200], [" 12,345 ", 12345]]) {
+    const r = gmiCrypto.validateEligibility({ birth_year: 1998, playtime_hours: raw }, kstDec21);
+    assert.equal(r.ok, true, `playtime ${JSON.stringify(raw)} 통과`);
+    assert.equal(r.value.playtime_hours, expected);
+  }
+});
+
+test("Item #642 API hard gate: POST /api/gmi/register & /api/gmi/eligibility return 400 with zero DB rows on minor or <500h", async () => {
+  const h = await createHarness({ nowMs: Date.parse("2026-12-21T13:26:00Z") });
+  try {
+    const baseValid = {
+      member_type: "batch_45_pass",
+      real_name: SYNTH_NAME_A,
+      phone: SYNTH_PHONE_A,
+      birth_date: "1998-05-10",
+      birth_year: 1998,
+      playtime_hours: 500,
+      pubg_nick: "GmI_Adult500",
+      pubg_platform: "steam",
+      privacy_agreed: true,
+    };
+
+    // 1) POST /api/gmi/register 미성년자 차단 케이스 (전부 400 + DB 0행)
+    for (const override of [
+      { birth_date: "2010-07-01", birth_year: 2010 },
+      { birth_date: undefined, birth_year: 2010 },
+      { birth_date: "2009-01-15", birth_year: 2009 },
+      { birth_date: "2008-12-22", birth_year: 2008 },
+      { birth_date: undefined, birth_year: 2008 },
+      { age: 16 },
+    ]) {
+      const res = await h.req("POST", "/api/gmi/register", {
+        headers: { Authorization: "Bearer tok-member-a" },
+        body: { ...baseValid, ...override },
+      });
+      assert.equal(res.status, 400);
+      assert.equal(res.json.error, "underage_blocked");
+      assert.equal(res.json.message, gmiCrypto.UNDERAGE_BLOCK_MESSAGE);
+      assert.equal(h.db.gmi_member_registry.length, 0, "차단 시 DB 레지스트리 insert 0건");
+      assert.equal(h.db.ops_state.length, 0, "차단 시 ops_state 메타 insert 0건");
+    }
+
+    // 2) POST /api/gmi/register 플레이타임 미달/비정상 차단 케이스 (전부 400 + DB 0행)
+    for (const badPt of [0, 100, 499, "", null, "abc", -5]) {
+      const res = await h.req("POST", "/api/gmi/register", {
+        headers: { Authorization: "Bearer tok-member-a" },
+        body: { ...baseValid, playtime_hours: badPt },
+      });
+      assert.equal(res.status, 400);
+      assert.equal(res.json.message, gmiCrypto.PLAYTIME_BLOCK_MESSAGE);
+      assert.equal(h.db.gmi_member_registry.length, 0, "플레이타임 미달 시 DB insert 0건");
+      assert.equal(h.db.ops_state.length, 0, "플레이타임 미달 시 ops_state insert 0건");
+    }
+
+    // 3) POST /api/gmi/eligibility 공개 사전 검증 (DB 무오염)
+    const eMinor = await h.req("POST", "/api/gmi/eligibility", {
+      body: { birth_year: 2010, playtime_hours: 600 },
+    });
+    assert.equal(eMinor.status, 400);
+    assert.equal(eMinor.json.error, "underage_blocked");
+    assert.equal(eMinor.json.message, gmiCrypto.UNDERAGE_BLOCK_MESSAGE);
+
+    const ePt = await h.req("POST", "/api/gmi/eligibility", {
+      body: { birth_year: 1998, playtime_hours: 100 },
+    });
+    assert.equal(ePt.status, 400);
+    assert.equal(ePt.json.error, "playtime_insufficient");
+    assert.equal(ePt.json.message, gmiCrypto.PLAYTIME_BLOCK_MESSAGE);
+
+    const eOk = await h.req("POST", "/api/gmi/eligibility", {
+      body: { birth_date: "2008-12-21", playtime_hours: "1,200" },
+    });
+    assert.equal(eOk.status, 200);
+    assert.equal(eOk.json.eligible, true);
+    assert.equal(eOk.json.playtime_hours, 1200);
+    assert.equal(h.db.gmi_member_registry.length, 0, "사전 검증은 DB 행 0건 유지");
+
+    // 4) 만 18세 생일 당일(2008-12-21) + 1,200시간 정상 등록 성공
+    const okRes = await h.req("POST", "/api/gmi/register", {
+      headers: { Authorization: "Bearer tok-member-a" },
+      body: {
+        ...baseValid,
+        birth_date: "2008-12-21",
+        birth_year: 2008,
+        playtime_hours: "1,200",
+      },
+    });
+    assert.equal(okRes.status, 200);
+    assert.equal(okRes.json.ok, true);
+    assert.equal(okRes.json.birth_year, 2008);
+    assert.equal(okRes.json.playtime_hours, 1200);
+    assert.equal(h.db.gmi_member_registry.length, 1);
+  } finally {
+    await h.close();
+  }
 });

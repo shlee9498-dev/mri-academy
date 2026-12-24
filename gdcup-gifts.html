@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>GmI 치킨 기프티콘함 (12/20 G드컵 + 12/10 9회 킬내기)</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0b0e;--card:#14161c;--elev:#1c1f28;--line:#272b36;
+  --ink:#f4f5f7;--dim:#a1a7b5;--faint:#707787;
+  --gold:#f5c518;--gold-bg:rgba(245,197,24,.13);
+  --green:#10b981;--green-bg:rgba(16,185,129,.14);
+  --blue:#38bdf8;--blue-bg:rgba(56,189,248,.14);
+  --amber:#f59e0b;--amber-bg:rgba(245,158,11,.14);
+  --red:#ef4444;--red-bg:rgba(239,68,68,.14);
+  --purple:#a78bfa;--purple-bg:rgba(167,139,250,.15);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,sans-serif;line-height:1.5;padding:16px 14px 48px;}
+.wrap{max-width:780px;margin:0 auto;}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap;}
+.brand{display:flex;flex-direction:column;gap:2px;}
+.brand h1{font-size:19px;font-weight:800;letter-spacing:-.02em;}
+.brand h1 span{color:var(--gold);}
+.brand p{font-size:12.5px;color:var(--dim);}
+.who{display:flex;align-items:center;gap:8px;font-size:13px;}
+.who b{color:var(--gold);}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;}
+.card-h{font-size:16px;font-weight:800;margin-bottom:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.card-sub{font-size:12.5px;color:var(--dim);margin-bottom:12px;}
+.btn{border:1px solid var(--line);border-radius:9px;padding:10px 14px;font-weight:700;font-size:13.5px;cursor:pointer;background:var(--elev);color:var(--ink);transition:opacity .12s,border-color .12s,background .12s;font-family:inherit;}
+.btn:disabled{opacity:.45;cursor:not-allowed;}
+.btn.main{background:var(--gold);color:#0a0b0e;border-color:var(--gold);}
+.btn.green{background:var(--green);color:#04150e;border-color:var(--green);}
+.btn.danger{border-color:var(--red);color:#fca5a5;background:var(--red-bg);}
+.btn.sm{padding:6px 10px;font-size:12px;border-radius:7px;}
+.btn.wide{width:100%;}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.tag{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--elev);color:var(--dim);white-space:nowrap;}
+.tag.gold{background:var(--gold-bg);color:var(--gold);}
+.tag.green{background:var(--green-bg);color:var(--green);}
+.tag.blue{background:var(--blue-bg);color:var(--blue);}
+.tag.amber{background:var(--amber-bg);color:var(--amber);}
+.tag.purple{background:var(--purple-bg);color:var(--purple);}
+.tag.red{background:var(--red-bg);color:#fca5a5;}
+.msg{font-size:13px;margin-top:8px;min-height:18px;color:#fca5a5;}
+.msg.ok{color:var(--green);}
+.empty{text-align:center;padding:24px 12px;color:var(--dim);font-size:13.5px;}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px;}
+
+/* Choice cards */
+.slot-card{background:var(--elev);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;}
+.slot-card.chosen{border-color:rgba(16,185,129,.45);}
+.slot-card.delivered{border-color:rgba(56,189,248,.45);}
+.slot-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+.slot-title{font-size:15px;font-weight:800;}
+.slot-meta{font-size:12px;color:var(--dim);margin-top:2px;}
+.choice-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;}
+.choice-btn{border:2px solid var(--line);border-radius:11px;padding:13px 10px;background:var(--card);color:var(--ink);font-weight:800;font-size:14.5px;cursor:pointer;text-align:center;font-family:inherit;transition:border-color .12s,background .12s,transform .08s;}
+.choice-btn:active{transform:scale(.98);}
+.choice-btn small{display:block;font-weight:500;font-size:11.5px;color:var(--dim);margin-top:2px;}
+.choice-btn.on{border-color:var(--gold);background:var(--gold-bg);color:var(--gold);}
+.choice-btn.on small{color:var(--ink);}
+.choice-btn:disabled{opacity:.55;cursor:not-allowed;}
+
+/* Existing gift box items */
+.gift-item{background:var(--elev);border:1px solid var(--line);border-radius:12px;padding:13px;margin-bottom:9px;}
+.gift-item-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;}
+.code-box{margin-top:10px;padding:12px;border-radius:10px;background:#0d0f14;border:1px dashed var(--gold);text-align:center;font-size:18px;font-weight:800;letter-spacing:.04em;word-break:break-all;}
+.code-box img{max-width:100%;border-radius:8px;display:block;margin:0 auto;}
+
+/* Admin KPI banner */
+.kpi-banner{background:linear-gradient(135deg,rgba(245,197,24,.14),rgba(16,185,129,.1));border:1px solid rgba(245,197,24,.4);border-radius:12px;padding:14px;margin-bottom:12px;}
+.kpi-headline{font-size:17px;font-weight:800;color:var(--ink);margin-bottom:8px;line-height:1.4;}
+.kpi-headline .hl-gold{color:var(--gold);}
+.kpi-headline .hl-green{color:var(--green);}
+.kpi-headline .hl-amber{color:var(--amber);}
+.kpi-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;}
+@media (max-width:560px){.kpi-grid{grid-template-columns:repeat(3,1fr);}}
+.kpi-box{background:rgba(10,11,14,.72);border:1px solid var(--line);border-radius:9px;padding:8px 6px;text-align:center;}
+.kpi-box b{display:block;font-size:18px;font-weight:800;}
+.kpi-box span{font-size:11px;color:var(--dim);}
+
+/* Admin forms */
+.filter-bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+.filter-btn{border:1px solid var(--line);background:var(--elev);color:var(--dim);padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;}
+.filter-btn.on{background:var(--gold);color:#0a0b0e;border-color:var(--gold);}
+details.panel{background:var(--elev);border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:12px;}
+details.panel summary{cursor:pointer;font-weight:800;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;}
+details.panel summary::-webkit-details-marker{display:none;}
+.preset-group{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);}
+.preset-label{font-size:12.5px;font-weight:700;color:var(--gold);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;}
+.preset-label span{color:var(--dim);font-weight:500;font-size:11.5px;}
+.input-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;}
+@media (max-width:480px){.input-grid{grid-template-columns:1fr;}}
+.input{width:100%;background:var(--card);border:1px solid var(--line);color:var(--ink);padding:9px 11px;border-radius:8px;font-size:13px;font-family:inherit;}
+.input:focus{outline:none;border-color:var(--gold);}
+.dispatch-box{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:8px;}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+@media (max-width:520px){.field-row{grid-template-columns:1fr;}}
+.hint{font-size:12px;color:var(--dim);}
+.foot{text-align:center;font-size:12px;color:var(--faint);margin-top:18px;}
+.foot a{color:var(--dim);text-decoration:none;}
+.winner-list{list-style:none;display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:13px;}
+.winner-list li{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:6px 10px;border-radius:8px;background:var(--elev);border:1px solid var(--line);}
+.winner-list b{color:var(--gold);min-width:118px;}
+.winner-note{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.55;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <h1>🍗 GmI <span>BBQ 기프티콘함</span></h1>
+      <p>12/20 G드컵 확정 12명 + 12/10 9회 킬내기 1등 현성팀 4명 (총 16마리) — BBQ 황금올리브 뼈/순살 선택</p>
+    </div>
+    <div class="who" id="who"></div>
+  </header>
+
+  <section class="card" id="confirmedBanner">
+    <details open>
+      <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:15.5px;font-weight:800;">🏆 당첨자 총 16마리 안내 (12/20 G드컵 12명 + 12/10 9회 킬내기 4명)</span>
+        <span class="tag gold">BBQ 황금올리브 뼈/순살 2종 통일</span>
+      </summary>
+      <p class="hint" style="margin-top:10px;font-weight:700;color:var(--gold);">12/20 G드컵 확정 12명</p>
+      <ul class="winner-list">
+        <li><b>🥇 3R 1등 (4명)</b><span>민준07, 수인(민준07 지인), 세종(민준07 지인), 쉘터</span></li>
+        <li><b>🥈 3R 2등 (3명)</b><span>범석, 용개, 위켄드</span></li>
+        <li><b>🥉 3R 3등 (2명)</b><span>현성, 넓적부리황새</span></li>
+        <li><b>🏅 3R 4등 (1명)</b><span>선우</span></li>
+        <li><b>🎯 솔로전 1등 (1명)</b><span>테리 (태이고 35명)</span></li>
+        <li><b>🔥 솔로전 킬 1등 (1명)</b><span>윤표 (클랜장 최종 확정)</span></li>
+      </ul>
+      <p class="hint" style="margin-top:12px;font-weight:700;color:var(--blue);">12/10 9회 킬내기 1등 현성팀 4명</p>
+      <ul class="winner-list">
+        <li><b>👑 9회 킬내기 1등 (4명)</b><span>현성, 라라, 살구, 민이</span></li>
+      </ul>
+      <p class="winner-note">
+        12/20 G드컵 확정 12명과 12/10 9회 킬내기 1등 현성팀 4명, 총 16마리가 통합 지급됩니다. (진환님, 레드님 찬조 상금 풀 통합)<br>
+        중복 당첨자(<b>현성</b>)는 로그인 시 12/20 G드컵 1건과 12/10 9회 킬내기 1건, 총 2건 모두 각각 뼈/순살을 선택할 수 있어요.<br>
+        외부 지인 당첨자(<b>수인, 세종</b>)는 초대한 클랜원(<b>민준07</b>)이 로그인하면 뼈/순살 대리 선택을 함께 진행할 수 있어요.
+      </p>
+    </details>
+  </section>
+
+  <section class="card" id="gate">
+    <div class="empty" id="gateBody"><b>불러오는 중이에요</b>잠깐만 기다려 주세요</div>
+  </section>
+
+  <!-- 1. 오너 전용: 12/20 G드컵 + 12/10 9회 킬내기 실시간 집계 & 일괄 지급 대시보드 -->
+  <section class="card" id="adminSec" hidden>
+    <div class="card-h">
+      <span>👑 오너 대시보드 — 치킨 지급 (총 16마리)</span>
+      <div class="row">
+        <button type="button" class="btn sm" id="btnCopyTally">📋 주문 집계 복사</button>
+        <button type="button" class="btn sm" id="btnRefreshAdmin">🔄 새로고침</button>
+      </div>
+    </div>
+    <p class="card-sub">12/20 G드컵 확정 12명 + 12/10 9회 킬내기 1등 현성팀 4명 (총 16마리) 기본 반영</p>
+
+    <div class="kpi-banner" id="kpiBanner"></div>
+
+    <details class="panel" id="presetPanel">
+      <summary><span>⚡ 12/20 G드컵 15마리 프리셋 일괄 등록 (10 + 5)</span><span class="tag gold">열기 / 닫기</span></summary>
+      <p class="hint" style="margin-top:8px;">팀 내 티어순 1~4번 닉네임을 입력하세요. <b>기본 순위 + isshoman 찬조팀 중복 수령</b>도 독립 슬롯 2건으로 자동 생성됩니다. 비어 있는 칸은 건너뛰어 분할 등록도 가능합니다.</p>
+
+      <div class="preset-group">
+        <div class="preset-label">🥇 1등 (4마리 · 팀원 1~4번 전원)<span>기본 순위 · 클랜</span></div>
+        <div class="input-grid">
+          <input class="input" id="p_r1_1" placeholder="1등 1번 닉 (최상위 티어)" maxlength="40">
+          <input class="input" id="p_r1_2" placeholder="1등 2번 닉" maxlength="40">
+          <input class="input" id="p_r1_3" placeholder="1등 3번 닉" maxlength="40">
+          <input class="input" id="p_r1_4" placeholder="1등 4번 닉" maxlength="40">
+        </div>
+      </div>
+
+      <div class="preset-group">
+        <div class="preset-label">🥈 2등 (3마리 · 팀원 1~3번 · 4번 저티어 제외)<span>기본 순위 · 클랜</span></div>
+        <div class="input-grid">
+          <input class="input" id="p_r2_1" placeholder="2등 1번 닉" maxlength="40">
+          <input class="input" id="p_r2_2" placeholder="2등 2번 닉" maxlength="40">
+          <input class="input" id="p_r2_3" placeholder="2등 3번 닉" maxlength="40">
+        </div>
+      </div>
+
+      <div class="preset-group">
+        <div class="preset-label">🥉 3등 (2마리 · 팀원 1~2번)<span>기본 순위 · 클랜</span></div>
+        <div class="input-grid">
+          <input class="input" id="p_r3_1" placeholder="3등 1번 닉" maxlength="40">
+          <input class="input" id="p_r3_2" placeholder="3등 2번 닉" maxlength="40">
+        </div>
+      </div>
+
+      <div class="preset-group">
+        <div class="preset-label">🏅 4등 (1마리 · 팀원 1번 단독)<span>기본 순위 · 클랜</span></div>
+        <div class="input-grid">
+          <input class="input" id="p_r4_1" placeholder="4등 1번 닉" maxlength="40">
+        </div>
+      </div>
+
+      <div class="preset-group">
+        <div class="preset-label">🎁 isshoman(진환) 응원팀 찬조 (4마리 · 팀원 전원)<span>후원 · 중복 수령 가능</span></div>
+        <div class="input-grid">
+          <input class="input" id="p_sp_1" placeholder="찬조팀 1번 닉" maxlength="40">
+          <input class="input" id="p_sp_2" placeholder="찬조팀 2번 닉" maxlength="40">
+          <input class="input" id="p_sp_3" placeholder="찬조팀 3번 닉" maxlength="40">
+          <input class="input" id="p_sp_4" placeholder="찬조팀 4번 닉" maxlength="40">
+        </div>
+      </div>
+
+      <div class="preset-group">
+        <div class="preset-label">📺 isshoman(진환) 방송 시청자 정답 추첨 (1마리 · 비클랜원 수동 슬롯)<span>PUBG/디코 UID 불필요</span></div>
+        <div class="input-grid">
+          <input class="input" id="p_vw_name" placeholder="시청자 닉네임 / 이름" maxlength="40">
+          <select class="input" id="p_vw_choice">
+            <option value="">선택 미정 (나중에 설정)</option>
+            <option value="bone">BBQ 황금올리브 (뼈)</option>
+            <option value="boneless">BBQ 황금올리브 (순살)</option>
+          </select>
+        </div>
+        <input class="input" id="p_vw_note" style="margin-top:6px;" placeholder="전달 메모 (예: 유튜브 닉 / 오픈채팅 / DM 등)" maxlength="80">
+      </div>
+
+      <div class="row" style="margin-top:12px;">
+        <button type="button" class="btn main" id="btnBatchAward" style="flex:1;">✅ 슬롯 일괄 등록</button>
+      </div>
+      <p class="msg" id="presetMsg" role="status"></p>
+    </details>
+
+    <details class="panel">
+      <summary><span>➕ 개별 슬롯 1건 추가 (클랜원 / 비클랜 시청자)</span><span class="tag">추가</span></summary>
+      <div class="field-row" style="margin-top:10px;">
+        <select class="input" id="s_cat">
+          <option value="rank1">1등 (팀원 1~4번)</option>
+          <option value="rank2">2등 (팀원 1~3번)</option>
+          <option value="rank3">3등 (팀원 1~2번)</option>
+          <option value="rank4">4등 (팀원 1번)</option>
+          <option value="solo_rank1">솔로전 1등 (태이고 35명)</option>
+          <option value="solo_kill1">솔로전 킬 1등</option>
+          <option value="killrace9_rank1">12/10 9회 킬내기 1등 (현성팀)</option>
+          <option value="sponsor_team">isshoman(진환) 응원팀 찬조</option>
+          <option value="viewer">isshoman(진환) 시청자 추첨 (비클랜)</option>
+        </select>
+        <input class="input" id="s_name" placeholder="스팀 닉네임 (시청자는 이름)" maxlength="40">
+      </div>
+      <div class="field-row" style="margin-top:8px;">
+        <select class="input" id="s_choice">
+          <option value="">미선택 (수령인이 직접 선택)</option>
+          <option value="bone">BBQ 황금올리브 (뼈)</option>
+          <option value="boneless">BBQ 황금올리브 (순살)</option>
+        </select>
+        <input class="input" id="s_note" placeholder="메모 (선택)" maxlength="80">
+      </div>
+      <button type="button" class="btn main wide" id="btnAddSlot" style="margin-top:8px;">슬롯 추가</button>
+      <p class="msg" id="addSlotMsg" role="status"></p>
+    </details>
+
+    <div class="filter-bar" id="filterBar">
+      <button type="button" class="filter-btn on" data-filter="all">전체</button>
+      <button type="button" class="filter-btn" data-filter="pending_choice">미선택</button>
+      <button type="button" class="filter-btn" data-filter="chosen">선택완료·지급대기</button>
+      <button type="button" class="filter-btn" data-filter="delivered">지급완료</button>
+    </div>
+
+    <div id="adminSlots"></div>
+    <p class="msg" id="adminMsg" role="status"></p>
+  </section>
+
+  <!-- 2. 수령인 전용: 치킨 뼈/순살 1클릭 선택 -->
+  <section class="card" id="choiceSec" hidden>
+    <div class="card-h"><span>🍗 치킨 선택 (BBQ 황금올리브 뼈 / 순살)</span></div>
+    <p class="card-sub">BBQ 황금올리브 <b>뼈</b> 또는 <b>순살</b> 중 1가지만 골라 주세요. 중복 당첨된 경우 카드별로 각각 선택할 수 있으며, 오너가 기프티콘을 등록하기 전까지 언제든 바꿀 수 있어요.</p>
+    <div id="choiceBody"></div>
+    <p class="msg" id="choiceMsg" role="status"></p>
+  </section>
+
+  <!-- 3. 기존 기프티콘함 (100% 호환 — 1분 서명 URL · 코드 · 받았어요) -->
+  <section class="card" id="giftSec" hidden>
+    <div class="card-h"><span>🎁 내 기프티콘함</span><a class="btn sm" href="https://kill.mriacademy.gg/killrace/gifts.html">킬내기 앱 선물함</a></div>
+    <p class="card-sub">등록된 기프티콘은 본인만 열 수 있어요. 사진 주소는 1분 뒤 자동으로 닫혀요.</p>
+    <div id="giftBody"></div>
+    <p class="msg" id="giftMsg" role="status"></p>
+  </section>
+
+  <p class="foot"><a href="https://kill.mriacademy.gg/killnaegi-app.html#gift">킬내기 앱 선물함</a> · <a href="https://mriacademy.gg/gdcup-admin.html">G드컵 운영</a></p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var LOCAL = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  var API = LOCAL ? location.origin : "https://mri-academy-production.up.railway.app";
+  var SAFE_ORIGINS = ["https://mriacademy.gg", "https://www.mriacademy.gg", "https://kill.mriacademy.gg", "https://gmi.mriacademy.gg"];
+  var RETURN_URL = LOCAL ? (location.origin + location.pathname) : (SAFE_ORIGINS.indexOf(location.origin) >= 0 ? (location.origin + location.pathname) : "https://mriacademy.gg/gdcup-gifts.html");
+  var TOKEN_KEY = "mri_gdcup_gift_token";
+  var CAMPAIGN_ID = (new URLSearchParams(location.search).get("campaign") || "2026-12-20").replace(/[^A-Za-z0-9_-]/g, "") || "2026-12-20";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  };
+  function fmtTime(iso) {
+    if (!iso) return "";
+    var t = Date.parse(iso);
+    if (!isFinite(t)) return "";
+    var d = new Date(t + 9 * 3600000);
+    var p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes());
+  }
+  function defaultExpiryDay() {
+    var d = new Date(Date.now() + 9 * 3600000 + 90 * 86400000);
+    return d.toISOString().slice(0, 10);
+  }
+  function getToken() {
+    try { return localStorage.getItem(TOKEN_KEY) || localStorage.getItem("mri_token") || localStorage.getItem("kr_token") || ""; }
+    catch (e) { return ""; }
+  }
+  function setToken(t) {
+    try { localStorage.setItem(TOKEN_KEY, t); } catch (e) {}
+  }
+  function clearToken() {
+    try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+  }
+  (function takeHashToken() {
+    var h = location.hash || "";
+    if (h.indexOf("token=") < 0) return;
+    var q = new URLSearchParams(h.replace(/^#/, ""));
+    var tok = q.get("token");
+    history.replaceState(null, "", location.pathname + location.search);
+    if (tok) setToken(tok);
+  })();
+
+  function login() {
+    location.href = API + "/api/auth/login?return=" + encodeURIComponent(RETURN_URL);
+  }
+  function api(path, body, method) {
+    var headers = { "Content-Type": "application/json" };
+    var tok = getToken();
+    if (tok) headers.Authorization = "Bearer " + tok;
+    var m = method || (body ? "POST" : "GET");
+    var opt = { method: m, headers: headers, cache: "no-store" };
+    if (body) opt.body = JSON.stringify(body);
+    return fetch(API + path, opt).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 401) clearToken();
+        return { ok: r.ok, status: r.status, body: j, code: j && j.error && j.error.code ? j.error.code : null };
+      });
+    }, function () {
+      return { ok: false, status: 0, body: {}, code: "network" };
+    });
+  }
+  function setMsg(id, text, ok) {
+    var el = $(id);
+    if (!el) return;
+    el.className = "msg" + (ok ? " ok" : "");
+    el.textContent = text || "";
+  }
+
+  var ERR = {
+    login_required: "디스코드로 로그인해 주세요",
+    not_linked: "킬내기 앱에서 스팀 닉을 먼저 연결해 주세요",
+    not_verified: "진행자 본인 확인 뒤에 기프티콘을 열 수 있어요",
+    not_yours: "본인의 슬롯/기프티콘만 이용할 수 있어요",
+    invalid_choice: "뼈 또는 순살 2종 중 하나만 고를 수 있어요",
+    choice_locked: "기프티콘이 이미 지급되어 변경할 수 없어요",
+    need_choice: "먼저 뼈 또는 순살을 선택해 주세요",
+    need_expiry: "만료일(YYYY-MM-DD)을 입력해 주세요",
+    need_payload: "기프티콘 이미지 또는 쿠폰 번호 중 하나를 입력해 주세요",
+    already_expired: "이미 지난 만료일이에요",
+    already_dispatched: "이미 지급 완료된 슬롯이에요",
+    not_found: "해당 닉네임 계정을 찾지 못했어요 (킬내기 앱 연결 여부 확인)",
+    ambiguous: "동일 닉네임 계정이 둘 이상이에요",
+    bad_image: "이미지는 PNG/JPG/WEBP 3MB 이하만 가능해요",
+    slot_limit_exceeded: "순위별 최대 슬롯 수를 초과했어요 (1등4·2등3·3등2·4등1·찬조4)",
+    empty_slots: "등록할 닉네임이나 시청자를 1명 이상 입력해 주세요",
+    open_first: "먼저 기프티콘을 열어 주세요",
+    already_received: "이미 받았다고 확인했어요",
+    owner_only: "오너만 이용할 수 있어요",
+    network: "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요"
+  };
+
+  var ME = null, ADMIN = null, OPENED = {}, currentFilter = "all", busy = false;
+  var dispatchOpen = {}, dispatchImages = {};
+
+  function renderHeader() {
+    var el = $("who");
+    if (!getToken()) {
+      el.innerHTML = '<button type="button" class="btn main sm" data-act="login">디스코드 로그인</button>';
+      return;
+    }
+    var name = ME && ME.ign ? esc(ME.ign) : (ME && ME.isOwner ? "오너" : "로그인됨");
+    el.innerHTML = '<b>' + name + '</b><button type="button" class="btn sm" data-act="logout">로그아웃</button>';
+  }
+
+  function showGate(title, html) {
+    $("gate").hidden = false;
+    $("choiceSec").hidden = true;
+    $("giftSec").hidden = true;
+    $("adminSec").hidden = true;
+    $("gateBody").innerHTML = "<b>" + esc(title) + "</b>" + html;
+  }
+
+  // ── 수령인: 뼈/순살 선택 렌더 ──
+  function renderChoices() {
+    var slots = (ME && ME.choices && ME.choices.slots) || [];
+    if (!slots.length && !ME.linked) {
+      $("choiceBody").innerHTML = '<div class="empty"><b>스팀 닉네임 연결이 필요해요</b>킬내기 앱에서 스팀 닉을 연결하면 내 치킨 선택 카드가 바로 떠요.<div style="margin-top:10px;"><a class="btn main" href="https://kill.mriacademy.gg/killrace/">킬내기 앱에서 연결하기</a></div></div>';
+      return;
+    }
+    if (!slots.length) {
+      $("choiceBody").innerHTML = '<div class="empty"><b>선택 대기 중인 치킨 슬롯이 없어요</b>12/20 G드컵 확정 12명 또는 12/10 9회 킬내기 1등 현성팀 4명에 포함되어 있는데 카드가 안 보이면 스팀 닉 연결을 확인해 주세요.</div>';
+      return;
+    }
+    var unlinkedBanner = !ME.linked
+      ? '<p class="hint" style="margin-bottom:10px;color:var(--gold);">✅ 클랜 등록 정보로 당첨 슬롯이 확인되었어요! 지금 바로 뼈/순살을 선택할 수 있으며, 기프티콘 앱 수령은 킬내기 앱 스팀 연결 후 가능합니다.</p>'
+      : "";
+    $("choiceBody").innerHTML = unlinkedBanner + slots.map(function (s, idx) {
+      var stClass = s.state === "delivered" ? " delivered" : s.choice ? " chosen" : "";
+      var badge = s.state === "delivered"
+        ? '<span class="tag blue">지급완료 (잠금)</span>'
+        : s.choice
+          ? '<span class="tag green">선택완료: ' + esc(s.choiceShort) + '</span>'
+          : '<span class="tag amber">미선택</span>';
+      var fundTag = s.funding === "sponsor"
+        ? '<span class="tag purple">🎁 ' + esc(s.sponsor || "isshoman") + ' 찬조</span>'
+        : s.category === "killrace9_rank1"
+          ? '<span class="tag blue">👑 12/10 9회 킬내기</span>'
+          : '<span class="tag gold">🏆 12/20 G드컵</span>';
+      var proxyTag = (s.isGuest || s.proxyChoice) ? ' <span class="tag purple">👥 지인 대리선택</span>' : "";
+      var multiLabel = slots.length > 1 ? " (" + (idx + 1) + "/" + slots.length + ")" : "";
+      var whoSub = s.note ? (' · ' + esc(s.note) + (s.ign ? ' [' + esc(s.ign) + ']' : '')) : "";
+      return '<div class="slot-card' + stClass + '">' +
+        '<div class="slot-head"><div><div class="slot-title">' + esc(s.reason || s.categoryLabel) + esc(multiLabel) + '</div>' +
+        '<div class="slot-meta">' + fundTag + proxyTag + ' ' + badge + whoSub + (s.choiceAt ? ' · ' + esc(fmtTime(s.choiceAt)) + ' 선택' : '') + '</div></div></div>' +
+        '<div class="choice-grid">' +
+          '<button type="button" class="choice-btn' + (s.choice === "bone" ? " on" : "") + '" data-pick="' + esc(s.slotId) + '" data-choice="bone"' + (s.canEditChoice ? "" : " disabled") + '>🍗 뼈<small>BBQ 황금올리브 (뼈)</small></button>' +
+          '<button type="button" class="choice-btn' + (s.choice === "boneless" ? " on" : "") + '" data-pick="' + esc(s.slotId) + '" data-choice="boneless"' + (s.canEditChoice ? "" : " disabled") + '>🍗 순살<small>BBQ 황금올리브 (순살)</small></button>' +
+        '</div>' +
+        '<p class="hint" style="margin-top:8px;">' + (s.canEditChoice
+          ? (s.choice ? "오너 지급 전까지 언제든 변경할 수 있어요." : "위 버튼 중 하나를 눌러 주세요.")
+          : "기프티콘이 지급되어 선택이 확정되었어요. 아래 내 기프티콘함에서 열어 주세요.") + '</p>' +
+      '</div>';
+    }).join("");
+  }
+
+  // ── 수령인: 기존 기프티콘함 렌더 ──
+  function renderGifts() {
+    var g = ME && ME.gifts ? ME.gifts : { linked: false, verified: false, items: [] };
+    var items = g.items || [];
+    if (!g.linked) {
+      $("giftBody").innerHTML = '<div class="empty"><b>연결된 계정이 없어요</b>스팀 닉네임을 연결하면 선물함이 열려요.</div>';
+      return;
+    }
+    if (!items.length) {
+      $("giftBody").innerHTML = '<div class="empty"><b>아직 도착한 기프티콘이 없어요</b>오너가 기프티콘을 등록하면 이곳에 바로 표시돼요.</div>';
+      return;
+    }
+    $("giftBody").innerHTML = items.map(function (it) {
+      var o = OPENED[it.id];
+      var stTag = it.state === "received" ? '<span class="tag green">받았어요</span>'
+        : it.state === "opened" ? '<span class="tag blue">열어 봄</span>'
+        : it.state === "expired" ? '<span class="tag">기간 지남</span>'
+        : '<span class="tag gold">새 선물</span>';
+      var meta = [it.event && it.event.name ? it.event.name : "", it.reason || "", it.expiresOn ? it.expiresOn + "까지" : "", it.createdAt ? fmtTime(it.createdAt) + " 도착" : ""].filter(Boolean).join(" · ");
+      var body = "";
+      if (it.kind === "physical") {
+        body = '<p class="hint" style="margin-top:6px;">실물 경품은 <a href="https://kill.mriacademy.gg/killrace/gifts.html" style="color:var(--gold);">킬내기 앱 기프티콘함</a>에서 배송지를 입력해 주세요.</p>';
+      } else if (it.state === "registered" || it.state === "opened") {
+        if (o) {
+          var safeImg = o.imageUrl && /^https:\/\//i.test(o.imageUrl) ? o.imageUrl : null;
+          body += '<div class="code-box">' +
+            (safeImg ? '<img src="' + esc(safeImg) + '" alt="' + esc(it.item) + ' 기프티콘">' : "") +
+            (o.code ? '<div style="margin-top:' + (safeImg ? "8px" : "0") + ';">' + esc(o.code) + '</div>' : "") +
+          '</div><p class="hint" style="margin-top:6px;">' + (safeImg ? "사진 링크는 1분 뒤 닫혀요. 필요하면 다시 열어 주세요." : "매장에서 이 쿠폰 번호를 보여 주세요.") + '</p>';
+        }
+        if (g.verified === false) {
+          body += '<p class="hint" style="margin-top:8px;color:var(--amber);">진행자 본인 확인이 끝나면 열 수 있어요.</p>';
+        } else {
+          body += '<div class="row" style="margin-top:10px;">' +
+            (!o ? '<button type="button" class="btn main sm" data-open="' + esc(it.id) + '">' + (it.state === "opened" ? "다시 열기" : "기프티콘 열기") + '</button>' : "") +
+            (it.state === "opened" || o ? '<button type="button" class="btn green sm" data-received="' + esc(it.id) + '">받았어요</button>' : "") +
+          '</div>';
+        }
+      } else if (it.purged) {
+        body = '<p class="hint" style="margin-top:6px;">보안을 위해 코드/이미지가 정리되었어요.</p>';
+      }
+      return '<div class="gift-item"><div class="gift-item-h"><b>' + esc(it.item) + '</b>' + stTag + '</div><div class="slot-meta">' + esc(meta) + '</div>' + body + '</div>';
+    }).join("");
+  }
+
+  // ── 오너: 실시간 2종 집계 + 슬롯 목록 렌더 ──
+  function renderAdmin() {
+    if (!ADMIN) return;
+    var t = ADMIN.tally || {};
+    var clanF = (t.byFunding && t.byFunding.clan) || { total: 0 };
+    var spF = (t.byFunding && t.byFunding.sponsor) || { total: 0 };
+    var kr9Cnt = (t.byCategory && t.byCategory.killrace9_rank1 && t.byCategory.killrace9_rank1.total) || 0;
+    var gcupClanCnt = Math.max(0, (clanF.total || 0) - kr9Cnt);
+    $("kpiBanner").innerHTML =
+      '<div class="kpi-headline">🍗 <span class="hl-gold">뼈 ' + esc(t.bone || 0) + '개</span> / <span class="hl-green">순살 ' + esc(t.boneless || 0) + '개</span> / <span class="hl-amber">미선택 ' + esc(t.pendingChoice || 0) + '명</span> — 총 ' + esc(t.total || 0) + '건</div>' +
+      '<div class="kpi-grid">' +
+        '<div class="kpi-box"><b style="color:var(--gold);">' + esc(t.bone || 0) + '</b><span>뼈 주문</span></div>' +
+        '<div class="kpi-box"><b style="color:var(--green);">' + esc(t.boneless || 0) + '</b><span>순살 주문</span></div>' +
+        '<div class="kpi-box"><b style="color:var(--amber);">' + esc(t.pendingChoice || 0) + '</b><span>미선택</span></div>' +
+        '<div class="kpi-box"><b style="color:var(--blue);">' + esc(t.delivered || 0) + '</b><span>지급완료</span></div>' +
+        '<div class="kpi-box"><b>' + esc(t.undelivered || 0) + '</b><span>지급대기</span></div>' +
+      '</div>' +
+      '<p class="hint" style="margin-top:8px;">12/20 G드컵 ' + esc(gcupClanCnt) + '건, 12/10 9회 킬내기 ' + esc(kr9Cnt) + '건, 찬조 ' + esc(spF.total) + '건 (시청자 ' + esc(t.viewerTotal || 0) + '건) / 선택완료 지급대기 <b>' + esc(t.readyToDeliver || 0) + '건</b></p>';
+
+    var allSlots = (ADMIN.slots || []).filter(function (s) { return s.state !== "cancelled"; });
+    var filtered = allSlots.filter(function (s) {
+      if (currentFilter === "all") return true;
+      return s.state === currentFilter;
+    });
+    if (!filtered.length) {
+      $("adminSlots").innerHTML = '<div class="empty"><b>' + (allSlots.length ? "이 필터에 해당하는 슬롯이 없어요" : "등록된 슬롯이 아직 없어요") + '</b>' + (allSlots.length ? "다른 상태 탭을 눌러 보세요." : "위 「12/20 G드컵 15마리 프리셋 일괄 등록」으로 바로 시작하세요.") + '</div>';
+      return;
+    }
+
+    $("adminSlots").innerHTML = filtered.map(function (s) {
+      var isViewer = s.recipientType === "viewer";
+      var whoLabel = isViewer ? ("📺 시청자: " + s.viewerName) : (s.ign || "?");
+      var fundTag = s.funding === "sponsor"
+        ? '<span class="tag purple">isshoman 찬조</span>'
+        : s.category === "killrace9_rank1"
+          ? '<span class="tag blue">12/10 9회 킬내기</span>'
+          : '<span class="tag gold">12/20 G드컵</span>';
+      var choiceTag = s.choice === "bone"
+        ? '<span class="tag gold">🍗 뼈</span>'
+        : s.choice === "boneless"
+          ? '<span class="tag green">🍗 순살</span>'
+          : '<span class="tag amber">⏳ 미선택</span>';
+      var statusTag = s.state === "delivered"
+        ? '<span class="tag blue">' + (isViewer ? "수동지급완료" : ("지급완료 #" + s.giftId + (s.giftState === "received" ? " · 받음" : s.giftState === "opened" ? " · 열어봄" : ""))) + '</span>'
+        : s.choice
+          ? '<span class="tag green">지급대기</span>'
+          : '<span class="tag">선택대기</span>';
+      var linkTag = isViewer
+        ? '<span class="tag">비클랜 수동</span>'
+        : s.isGuest
+          ? '<span class="tag purple">외부 지인' + (s.proxyIgn ? ' · 대리 ' + esc(s.proxyIgn) : '') + '</span>'
+          : s.accountResolved
+            ? '<span class="tag green">계정연결됨</span>'
+            : s.resolveHint
+              ? '<span class="tag red">미연결 닉</span>'
+              : '<span class="tag">선택·지급 시 자동연결</span>';
+
+      var actions = "";
+      if (s.state !== "delivered") {
+        actions += '<div class="row" style="margin-top:9px;">' +
+          '<button type="button" class="btn sm' + (s.choice === "bone" ? " main" : "") + '" data-admin-choice="' + esc(s.slotId) + '" data-choice="bone">뼈 설정</button>' +
+          '<button type="button" class="btn sm' + (s.choice === "boneless" ? " main" : "") + '" data-admin-choice="' + esc(s.slotId) + '" data-choice="boneless">순살 설정</button>' +
+          ((isViewer || s.isGuest)
+            ? '<button type="button" class="btn green sm" data-manual-deliver="' + esc(s.slotId) + '">✅ 수동 지급 완료</button>'
+            : '<button type="button" class="btn main sm" data-toggle-dispatch="' + esc(s.slotId) + '">' + (dispatchOpen[s.slotId] ? "지급창 닫기" : "🎁 기프티콘 지급") + '</button>' +
+              (!s.accountResolved ? '<button type="button" class="btn green sm" data-manual-deliver="' + esc(s.slotId) + '">✅ 수동 지급</button>' : '')) +
+          '<button type="button" class="btn danger sm" data-cancel-slot="' + esc(s.slotId) + '">취소</button>' +
+        '</div>';
+      }
+
+      var drawer = "";
+      if (!isViewer && s.state !== "delivered" && dispatchOpen[s.slotId]) {
+        var imgInfo = dispatchImages[s.slotId];
+        drawer = '<div class="dispatch-box">' +
+          '<div class="field-row">' +
+            '<div><label class="hint">만료일 (필수)</label><input type="date" class="input" id="exp_' + esc(s.slotId) + '" value="' + esc(defaultExpiryDay()) + '"></div>' +
+            '<div><label class="hint">쿠폰 번호 (사진 없을 때)</label><input type="text" class="input" id="code_' + esc(s.slotId) + '" placeholder="1234-5678-9012" maxlength="120" autocomplete="off"></div>' +
+          '</div>' +
+          '<div><label class="hint">기프티콘 이미지 업로드 (PNG/JPG/WEBP · 3MB 이하)</label><input type="file" class="input" accept="image/png,image/jpeg,image/webp" data-img-for="' + esc(s.slotId) + '">' +
+            (imgInfo ? '<p class="hint" style="color:var(--green);margin-top:4px;">✅ 이미지 준비됨: ' + esc(imgInfo.name) + ' (' + esc(Math.round(imgInfo.size / 1024)) + 'KB)</p>' : '') +
+          '</div>' +
+          '<button type="button" class="btn green wide" data-do-dispatch="' + esc(s.slotId) + '">🚀 ' + esc(whoLabel) + ' 님 선물함으로 지급 (' + esc(s.choiceLabel || "뼈/순살 선택 필요") + ')</button>' +
+        '</div>';
+      }
+
+      var extraNote = [s.note ? ("메모: " + s.note) : "", s.manualNote ? ("지급메모: " + s.manualNote) : "", s.dispatchedAt ? (fmtTime(s.dispatchedAt) + " 지급") : s.manualDispatchedAt ? (fmtTime(s.manualDispatchedAt) + " 수동지급") : ""].filter(Boolean).join(" · ");
+      return '<div class="slot-card' + (s.state === "delivered" ? " delivered" : s.choice ? " chosen" : "") + '">' +
+        '<div class="slot-head"><div><div class="slot-title">' + esc(whoLabel) + ' <span class="hint" style="font-weight:500;">(' + esc(s.reason || s.categoryLabel) + ')</span></div>' +
+        '<div class="row" style="margin-top:5px;">' + fundTag + choiceTag + statusTag + linkTag + '</div>' +
+        (extraNote ? '<div class="slot-meta" style="margin-top:5px;">' + esc(extraNote) + '</div>' : '') +
+        '</div></div>' + actions + drawer +
+      '</div>';
+    }).join("");
+  }
+
+  function loadAdmin() {
+    return api("/api/killrace/gifts/admin/gcup?campaignId=" + encodeURIComponent(CAMPAIGN_ID)).then(function (r) {
+      if (!r.ok) { $("adminSec").hidden = true; return; }
+      ADMIN = r.body;
+      $("adminSec").hidden = false;
+      renderAdmin();
+    });
+  }
+
+  function loadAll() {
+    if (!getToken()) {
+      renderHeader();
+      showGate("디스코드 로그인이 필요해요", '<p style="margin:6px 0 14px;">로그인하면 12/20 G드컵 및 12/10 9회 킬내기 BBQ 황금올리브(뼈/순살) 선택과 내 기프티콘함을 바로 이용할 수 있어요.</p><button type="button" class="btn main" data-act="login">디스코드로 로그인</button>');
+      return;
+    }
+    api("/api/gdcup/gifts/me?campaignId=" + encodeURIComponent(CAMPAIGN_ID)).then(function (r) {
+      if (r.status === 401) {
+        renderHeader();
+        showGate("로그인이 만료되었어요", '<button type="button" class="btn main" data-act="login" style="margin-top:10px;">다시 로그인</button>');
+        return;
+      }
+      if (!r.ok) {
+        showGate("불러오지 못했어요", '<p style="margin:6px 0 12px;">' + esc(ERR[r.code] || "잠시 뒤 다시 시도해 주세요.") + '</p><button type="button" class="btn" data-act="reload">다시 시도</button>');
+        return;
+      }
+      ME = r.body;
+      renderHeader();
+      $("gate").hidden = true;
+      $("choiceSec").hidden = false;
+      $("giftSec").hidden = false;
+      renderChoices();
+      renderGifts();
+      if (ME.isOwner) loadAdmin();
+      else $("adminSec").hidden = true;
+    });
+  }
+
+  // 이미지 파일 → base64 (큰 모바일 캡처는 바코드 선명도 유지하며 안전하게 압축)
+  function readImageFile(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || ["image/png", "image/jpeg", "image/webp"].indexOf(file.type) < 0) return reject(new Error("bad_image"));
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error("bad_image")); };
+      reader.onload = function () {
+        var dataUrl = String(reader.result || "");
+        if (file.size <= 2 * 1024 * 1024) {
+          var b64 = dataUrl.split(",")[1] || "";
+          return resolve({ base64: b64, type: file.type, name: file.name, size: file.size });
+        }
+        var img = new Image();
+        img.onerror = function () { reject(new Error("bad_image")); };
+        img.onload = function () {
+          var maxW = 1400;
+          var scale = img.width > maxW ? (maxW / img.width) : 1;
+          var w = Math.max(1, Math.round(img.width * scale));
+          var h = Math.max(1, Math.round(img.height * scale));
+          var canvas = document.createElement("canvas");
+          canvas.width = w; canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          var outType = "image/jpeg";
+          var outUrl = canvas.toDataURL(outType, 0.88);
+          var outB64 = outUrl.split(",")[1] || "";
+          resolve({ base64: outB64, type: outType, name: file.name, size: Math.round(outB64.length * 0.75) });
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  document.addEventListener("change", function (ev) {
+    var input = ev.target.closest("[data-img-for]");
+    if (!input) return;
+    var sid = input.getAttribute("data-img-for");
+    var f = input.files && input.files[0];
+    if (!f) { delete dispatchImages[sid]; renderAdmin(); return; }
+    readImageFile(f).then(function (info) {
+      dispatchImages[sid] = info;
+      setMsg("adminMsg", "");
+      renderAdmin();
+    }).catch(function () {
+      delete dispatchImages[sid];
+      setMsg("adminMsg", ERR.bad_image);
+    });
+  });
+
+  document.addEventListener("click", function (ev) {
+    var actEl = ev.target.closest("[data-act]");
+    if (actEl) {
+      var act = actEl.getAttribute("data-act");
+      if (act === "login") login();
+      if (act === "logout") { clearToken(); location.reload(); }
+      if (act === "reload") loadAll();
+      return;
+    }
+
+    var filterEl = ev.target.closest("[data-filter]");
+    if (filterEl) {
+      currentFilter = filterEl.getAttribute("data-filter");
+      var btns = $("filterBar").querySelectorAll("[data-filter]");
+      for (var i = 0; i < btns.length; i++) btns[i].classList.toggle("on", btns[i] === filterEl);
+      renderAdmin();
+      return;
+    }
+
+    // 수령인 뼈/순살 선택
+    var pickEl = ev.target.closest("[data-pick]");
+    if (pickEl && !busy) {
+      var sid = pickEl.getAttribute("data-pick");
+      var choice = pickEl.getAttribute("data-choice");
+      busy = true;
+      setMsg("choiceMsg", "");
+      api("/api/gdcup/gifts/me/choices/" + encodeURIComponent(sid), { choice: choice, campaignId: CAMPAIGN_ID }).then(function (r) {
+        busy = false;
+        if (!r.ok) return setMsg("choiceMsg", ERR[r.code] || "선택 저장에 실패했어요");
+        setMsg("choiceMsg", (choice === "bone" ? "🍗 BBQ 황금올리브 (뼈)" : "🍗 BBQ 황금올리브 (순살)") + "로 선택했어요!", true);
+        loadAll();
+      });
+      return;
+    }
+
+    // 수령인 기프티콘 열기 / 받았어요
+    var openEl = ev.target.closest("[data-open]");
+    if (openEl && !busy) {
+      var oid = openEl.getAttribute("data-open");
+      busy = true;
+      setMsg("giftMsg", "");
+      api("/api/gdcup/gifts/me/" + encodeURIComponent(oid) + "/open", {}).then(function (r) {
+        busy = false;
+        if (!r.ok) return setMsg("giftMsg", ERR[r.code] || "열지 못했어요");
+        OPENED[oid] = r.body;
+        loadAll();
+      });
+      return;
+    }
+    var recvEl = ev.target.closest("[data-received]");
+    if (recvEl && !busy) {
+      var rid = recvEl.getAttribute("data-received");
+      if (!confirm("기프티콘을 받았다고 확인할까요?")) return;
+      busy = true;
+      api("/api/gdcup/gifts/me/" + encodeURIComponent(rid) + "/received", {}).then(function (r) {
+        busy = false;
+        if (!r.ok) return setMsg("giftMsg", ERR[r.code] || "처리하지 못했어요");
+        delete OPENED[rid];
+        setMsg("giftMsg", "받았어요 확인이 완료되었어요!", true);
+        loadAll();
+      });
+      return;
+    }
+
+    // 오너: 슬롯 뼈/순살 대리 설정
+    var acEl = ev.target.closest("[data-admin-choice]");
+    if (acEl && !busy) {
+      var asid = acEl.getAttribute("data-admin-choice");
+      var ach = acEl.getAttribute("data-choice");
+      busy = true;
+      api("/api/killrace/gifts/admin/gcup", { action: "update_slot", campaignId: CAMPAIGN_ID, slotId: asid, choice: ach }).then(function (r) {
+        busy = false;
+        if (!r.ok) return setMsg("adminMsg", ERR[r.code] || "선택 변경 실패");
+        setMsg("adminMsg", "선택을 " + (ach === "bone" ? "뼈" : "순살") + "로 반영했어요", true);
+        loadAdmin();
+      });
+      return;
+    }
+
+    // 오너: 지급창 토글
+    var tdEl = ev.target.closest("[data-toggle-dispatch]");
+    if (tdEl) {
+      var tsid = tdEl.getAttribute("data-toggle-dispatch");
+      dispatchOpen[tsid] = !dispatchOpen[tsid];
+      renderAdmin();
+      return;
+    }
+
+    // 오너: 클랜원 슬롯 기프티콘 실제 지급
+    var ddEl = ev.target.closest("[data-do-dispatch]");
+    if (ddEl && !busy) {
+      var dsid = ddEl.getAttribute("data-do-dispatch");
+      var expEl = $("exp_" + dsid);
+      var codeEl = $("code_" + dsid);
+      var expVal = expEl ? expEl.value.trim() : "";
+      var codeVal = codeEl ? codeEl.value.trim() : "";
+      var imgObj = dispatchImages[dsid] || null;
+      if (!expVal) return setMsg("adminMsg", ERR.need_expiry);
+      if (!codeVal && !imgObj) return setMsg("adminMsg", ERR.need_payload);
+      if (!confirm("기프티콘을 선물함에 등록하고 수령인에게 도착 알림을 보낼까요?")) return;
+      busy = true;
+      setMsg("adminMsg", "");
+      api("/api/killrace/gifts/admin/gcup", {
+        action: "dispatch",
+        campaignId: CAMPAIGN_ID,
+        slotId: dsid,
+        expiresOn: expVal,
+        code: codeVal || null,
+        image: imgObj ? { base64: imgObj.base64, type: imgObj.type } : null
+      }).then(function (r) {
+        busy = false;
+        if (!r.ok) return setMsg("adminMsg", ERR[r.code] || "지급 실패 (" + (r.code || r.status) + ")");
+        if (codeEl) codeEl.value = "";
+        delete dispatchImages[dsid];
+        delete dispatchOpen[dsid];
+        setMsg("adminMsg", "지급 완료! 기프티콘 #" + r.body.giftId + " · DM 알림 " + (r.body.notified ? "발송됨" : "미발송(직접 안내)"), true);
+        loadAll();
+      });
+      return;
+    }
+
+    // 오너: 비클랜 시청자 수동 지급 체크
+    var mdEl = ev.target.closest("[data-manual-deliver]");
+    if (mdEl && !busy) {
+      var msid = mdEl.getAttribute("data-manual-deliver");
+      var note = prompt("수동 전달 메모를 적어 주세요 (예: 유튜브 답글/디코 DM 전달 완료)", "수동 전달 완료");
+      if (note === null) return;
+      busy = true;
+      api("/api/killrace/gifts/admin/gcup", { action: "manual_deliver", campaignId: CAMPAIGN_ID, slotId: msid, note: note.trim() }).then(function (r) {
+        busy = false;
+        if (!r.ok) return setMsg("adminMsg", ERR[r.code] || "수동 지급 처리 실패");
+        setMsg("adminMsg", "시청자 수동 지급 완료로 기록했어요", true);
+        loadAdmin();
+      });
+      return;
+    }
+
+    // 오너: 슬롯 취소
+    var csEl = ev.target.closest("[data-cancel-slot]");
+    if (csEl && !busy) {
+      var csid = csEl.getAttribute("data-cancel-slot");
+      var why = prompt("이 슬롯을 취소할까요? 사유를 입력하세요", "명단 정정");
+      if (!why || !why.trim()) return;
+      busy = true;
+      api("/api/killrace/gifts/admin/gcup", { action: "cancel_slot", campaignId: CAMPAIGN_ID, slotId: csid, reason: why.trim() }).then(function (r) {
+        busy = false;
+        if (!r.ok) return setMsg("adminMsg", ERR[r.code] || "취소 실패");
+        setMsg("adminMsg", "슬롯을 취소했어요", true);
+        loadAdmin();
+      });
+    }
+  });
+
+  $("btnRefreshAdmin").addEventListener("click", function () { loadAdmin(); });
+  $("btnCopyTally").addEventListener("click", function () {
+    if (!ADMIN || !ADMIN.tally) return;
+    var t = ADMIN.tally;
+    var txt = "[BBQ 황금올리브 집계 (12/20 G드컵 + 12/10 9회 킬내기)] 뼈 " + t.bone + "개, 순살 " + t.boneless + "개, 미선택 " + t.pendingChoice + "명 / 총 " + t.total + "건 (지급완료 " + t.delivered + ", 대기 " + t.undelivered + ")";
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () { setMsg("adminMsg", "집계 요약을 클립보드에 복사했어요", true); });
+    } else {
+      prompt("복사해서 사용하세요", txt);
+    }
+  });
+
+  $("btnBatchAward").addEventListener("click", function () {
+    if (busy) return;
+    var vals = function (ids) { return ids.map(function (id) { return $(id).value.trim(); }).filter(Boolean); };
+    var payload = {
+      action: "batch_award",
+      campaignId: CAMPAIGN_ID,
+      rank1: vals(["p_r1_1", "p_r1_2", "p_r1_3", "p_r1_4"]),
+      rank2: vals(["p_r2_1", "p_r2_2", "p_r2_3"]),
+      rank3: vals(["p_r3_1", "p_r3_2"]),
+      rank4: vals(["p_r4_1"]),
+      sponsorTeam: vals(["p_sp_1", "p_sp_2", "p_sp_3", "p_sp_4"]),
+    };
+    var vwName = $("p_vw_name").value.trim();
+    if (vwName) {
+      payload.viewer = { name: vwName, choice: $("p_vw_choice").value || null, note: $("p_vw_note").value.trim() || null };
+    }
+    var cnt = payload.rank1.length + payload.rank2.length + payload.rank3.length + payload.rank4.length + payload.sponsorTeam.length + (payload.viewer ? 1 : 0);
+    if (!cnt) return setMsg("presetMsg", ERR.empty_slots);
+    if (!confirm("총 " + cnt + "건의 12/20 G드컵 치킨 슬롯을 등록할까요?")) return;
+    busy = true;
+    setMsg("presetMsg", "");
+    api("/api/killrace/gifts/admin/gcup", payload).then(function (r) {
+      busy = false;
+      if (!r.ok) return setMsg("presetMsg", ERR[r.code] || "등록 실패 (" + (r.code || r.status) + ")");
+      setMsg("presetMsg", r.body.added + "건 등록 완료! (현재 총 " + r.body.tally.total + "건)", true);
+      $("presetPanel").open = false;
+      ["p_r1_1","p_r1_2","p_r1_3","p_r1_4","p_r2_1","p_r2_2","p_r2_3","p_r3_1","p_r3_2","p_r4_1","p_sp_1","p_sp_2","p_sp_3","p_sp_4","p_vw_name","p_vw_note"].forEach(function (id) { $(id).value = ""; });
+      $("p_vw_choice").value = "";
+      loadAll();
+    });
+  });
+
+  $("btnAddSlot").addEventListener("click", function () {
+    if (busy) return;
+    var cat = $("s_cat").value;
+    var name = $("s_name").value.trim();
+    if (!name) return setMsg("addSlotMsg", "닉네임 또는 시청자 이름을 입력하세요");
+    var payload = {
+      action: "add_slot",
+      campaignId: CAMPAIGN_ID,
+      category: cat,
+      choice: $("s_choice").value || null,
+      note: $("s_note").value.trim() || null
+    };
+    if (cat === "viewer") payload.viewerName = name;
+    else payload.ign = name;
+    busy = true;
+    setMsg("addSlotMsg", "");
+    api("/api/killrace/gifts/admin/gcup", payload).then(function (r) {
+      busy = false;
+      if (!r.ok) return setMsg("addSlotMsg", ERR[r.code] || "추가 실패");
+      $("s_name").value = "";
+      $("s_note").value = "";
+      $("s_choice").value = "";
+      setMsg("addSlotMsg", "슬롯 1건을 추가했어요", true);
+      loadAll();
+    });
+  });
+
+  loadAll();
+})();
+</script>
+</body>
+</html>

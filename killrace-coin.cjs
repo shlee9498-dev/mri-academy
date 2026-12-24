@@ -5,6 +5,8 @@
 // 스위치(killrace:switches)는 전부 꺼진 채 배포한다 — 꺼진 쓰기 길은 409 switch_off. 기본값은 코드 상수에도 같다(설정 줄이 깨지면 꺼짐).
 // ⚠️ 응답 · 로그 · 카드에 계정 번호 · 디스코드 번호 · 주소 · 연락처를 싣지 않는다. 사비(krw_cost)는 오너 길에만.
 
+const { loadEffectiveMerge, followMergeRoot } = require("./killrace-identity.cjs");
+
 const SWITCH_KEY = "killrace:switches";
 const SWITCH_DEFAULTS = Object.freeze({ coin_shop: false, casino_link: false, deposit: false, clan_room: false, shop_vote: false, feedback: false, monthly_budget_krw: 200000 });
 const SWITCH_BOOL = ["coin_shop", "casino_link", "deposit", "clan_room", "shop_vote", "feedback"];
@@ -206,8 +208,8 @@ function createCoin(deps) {
   async function coinCfg() { try { return normCoin(await opsGet(COIN_KEY)); } catch (_) { return normCoin(null); } }
   async function rootOfFn() {
     const v = await opsGet("killrace:people").catch(() => null);
-    const merge = (v && v.merge) || {};
-    return (acc) => { let cur = acc; const seen = new Set([cur]); while (typeof merge[cur] === "string" && !seen.has(merge[cur])) { cur = merge[cur]; seen.add(cur); } return cur; };
+    const { merge } = await loadEffectiveMerge(sbSelect, (v && v.merge) || {});
+    return (acc) => followMergeRoot(merge, acc);
   }
 
   // 예산 계기판(§18.3) — 매점 사비(그달 · 거절 · 취소 뺌) · 상금(그달 적립 · 보이기만)
