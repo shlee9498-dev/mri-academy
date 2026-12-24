@@ -16,6 +16,7 @@
 // 건드리지 않는 것: lesson_sessions 쓰기 · games_held · 판수 · 결제 · 정산 · 테스트 계정 · done/no_show/cancelled 로 이미 닫힌 예약.
 // 기록 = ops_state 'pending-review-auto' 한 줄(DDL 없음) — { asked, done, cancelled, log }. 30일 지나면 지운다.
 const { isTestStudent } = require("./test-accounts.cjs");
+const { lessonRowsOf } = require("./ops-status.cjs");   // 수업 기록 행 판정 한 벌 — 판수 조정 · 정정 · 취소한 기록(§9.29)은 수업이 아니다
 
 const STATE_KEY = "pending-review-auto";
 const RUN_AT = "04:00";                      // 매일 04:00 KST(maybeRunDaily 와 같은 축)
@@ -64,6 +65,7 @@ function plan(books, slots, sessions, st, nowMs, { send = false } = {}) {
   const asked = st.asked || {}, done = st.done || {}, cancelled = st.cancelled || {};
   const used = new Set(Object.values(done).map((d) => d && d.sessionId).filter((x) => x != null));
   const out = { done: [], ask: [], expire: [] };
+  const lessons = lessonRowsOf(sessions);                                              // 조정 행 · 취소된 기록에 맞추면 안 한 수업이 완료로 닫힌다
   const rows = (books || []).filter((b) => b && b.status === "pending_review" && b.span_head_id == null
     && !isTestStudent(b.student_id) && !done[b.id] && !cancelled[b.id]);
   rows.sort((a, b) => a.id - b.id);
@@ -73,7 +75,7 @@ function plan(books, slots, sessions, st, nowMs, { send = false } = {}) {
     const start = Date.parse(s.slot_start);
     if (!Number.isFinite(start) || nowMs < start + SETTLE_AFTER_MS) continue;         // A · B 공통 — 시작 + 3시간 전이면 손대지 않는다
     const base = { bookingId: b.id, slotId: b.slot_id, trainerId: s.trainer_id, studentId: b.student_id, startAt: s.slot_start };
-    const m = matchSession(b, s, sessions, used);
+    const m = matchSession(b, s, lessons, used);
     if (m) { used.add(m.id); out.done.push({ ...base, sessionId: m.id, playedAt: String(m.played_at).slice(0, 10) }); continue; }
     const a = asked[b.id];
     if (a && a.reply) continue;                                                        // 트레이너가 답함 — 사람 몫
@@ -164,7 +166,7 @@ function createPendingReviewAuto(deps) {
       const shift = (ymd, n) => new Date(Date.parse(`${ymd}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
       const sids = [...new Set(live.map((b) => b.student_id))];
       sessions = await deps.sbSelect("lesson_sessions",
-        `select=id,student_id,trainer_id,played_at&student_id=in.(${sids.join(",")})`
+        `select=id,student_id,trainer_id,played_at,games,created_by,memo,created_at&student_id=in.(${sids.join(",")})`
         + `&played_at=gte.${shift(days[0], -MATCH_DAYS)}&played_at=lte.${shift(days[days.length - 1], MATCH_DAYS)}&order=id.asc&limit=5000`);
     }
     const p = plan(books, slots, sessions, st, t0, { send });

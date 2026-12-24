@@ -11,7 +11,7 @@ const iso = (ms) => new Date(ms).toISOString();
 const START = Date.parse("2026-12-08T13:00:00Z");                 // KST 12/8 22:00
 const slot = (id, startMs, o = {}) => ({ id, trainer_id: 2, slot_start: iso(startMs), duration_min: 60, lesson_type: "personal", ...o });
 const bk = (id, slotId, o = {}) => ({ id, slot_id: slotId, student_id: 10, status: "pending_review", span_head_id: null, ...o });
-const ses = (id, playedAt, o = {}) => ({ id, student_id: 10, trainer_id: 2, played_at: playedAt, ...o });
+const ses = (id, playedAt, o = {}) => ({ id, student_id: 10, trainer_id: 2, played_at: playedAt, games: 5, created_by: "portal", memo: null, ...o });
 
 // ── A ──
 test("A — 시작 + 3시간 경계: 2:59:59 는 손대지 않고 3:00 부터 대상", () => {
@@ -43,6 +43,25 @@ test("A — 가장 가까운 날 기록 · 기록 하나는 예약 하나에만 
   assert.deepEqual(p.done.map((d) => [d.bookingId, d.sessionId]), [[11, 902], [12, 901]]);
   const p2 = P.plan([bk(12, 2)], slots, sessions, { done: { 11: { at: iso(START), sessionId: 902 } } }, START + 5 * D);
   assert.deepEqual(p2.done.map((d) => d.sessionId), [901]);
+});
+
+test("A — 수업이 아닌 행(판수 조정 · 정정 · 0 이하 · 취소한 기록)에는 안 맞춤 · 되살린 기록에는 맞춤", () => {
+  const slots = new Map([[1, slot(1, START)]]);
+  const run = (sessions) => P.plan([bk(11, 1)], slots, sessions, {}, START + D);
+  const voided = [ses(900, "2026-12-08"), ses(901, "2026-12-08", { games: -5, created_by: "void:900" })];
+  for (const rows of [
+    [ses(900, "2026-12-08", { created_by: "adjreq:29" })],
+    [ses(900, "2026-12-08", { memo: "정정: 5판" })],
+    [ses(900, "2026-12-08", { games: 0 })],
+    voided,
+  ]) {
+    const p = run(rows);
+    assert.equal(p.done.length, 0);
+    assert.equal(p.ask.length, 1);
+  }
+  assert.deepEqual(run([...voided, ses(902, "2026-12-08", { created_by: "void:900:rev" })]).done.map((d) => d.sessionId), [900]);
+  // 조정 행이 더 가까워도 진짜 수업 기록을 고른다
+  assert.deepEqual(run([ses(900, "2026-12-08", { created_by: "adjreq:29" }), ses(901, "2026-12-10")]).done.map((d) => d.sessionId), [901]);
 });
 
 test("A — 대상 아님: 꼬리 줄 · 이미 닫힌 상태 · 테스트 계정 · 칸 없음", () => {
