@@ -81,7 +81,7 @@ test("키 불일치 — 첫 건은 바로 한 줄 · 10분 안 추가분은 묶�
   assert.equal(st, 401); assert.deepEqual(kinds, ["bank-alert"]);
 });
 
-test("금액 없는 알림 — 채널에 안 올린다 · 시험 줄은 올린다", async () => {
+test("금액 없는 안내 알림 — 채널에 안 올린다 · 시험 줄은 올린다", async () => {
   const sent = [];
   const ch = { send: async (m) => { sent.push(m.content); } };
   const m = c.mountBankChannel({ log: { log() {}, error() {} }, env: {}, opsGet: async () => ({ channelId: "1" }), opsSet: async () => {} });
