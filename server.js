@@ -9673,7 +9673,10 @@ async function opsStateGetStrict(key) {
   const r = await sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(key)}&limit=1`);
   return r[0]?.value || null;
 }
-const opsStateSetStrict = (key, value) => sbUpsert("ops_state", { key, value, updated_at: new Date().toISOString() }, "key");
+// 함수 선언이어야 한다(끌어올림) — 위쪽 mountBankChannel 이 기동 중에 먼저 읽는다. const 화살표면 ReferenceError 로 서버가 못 뜬다
+async function opsStateSetStrict(key, value) {
+  return sbUpsert("ops_state", { key, value, updated_at: new Date().toISOString() }, "key");
+}
 // 임의 사용자 DM. 봇이 없거나 DM 차단이면 조용히 넘어간다 — 알림 실패가
 // 예약 자체를 되돌리면 안 된다(예약은 이미 커밋됐다).
 async function discordDM(discordId, msg) {
