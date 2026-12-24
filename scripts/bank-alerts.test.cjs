@@ -865,7 +865,7 @@ test("Item #680: bank-match 레슨 결제 승인 시 done 수강생 자동 activ
   assert.ok(Number(s.trainer_id) > 0, "비어 있던 trainer_id 가 채워져야 함");
 });
 
-test("Item #680 Dead-Man's Switch: <24h 침묵 · >=24h 1회 경고+쿨다운 · 24h 내 중복 0건 · 신규 수신 시 자동 복구 · 빈표/미설정 안전 no-op", async () => {
+test("Item #680 Dead-Man's Switch: <48h 침묵 · >=48h 1회 경고+쿨다운 · 24h 내 중복 0건 · 신규 수신 시 자동 복구 · 빈표/미설정 안전 no-op", async () => {
   const silent = { log() {}, warn() {}, error() {} };
   const baseMs = Date.parse("2026-12-23T09:00:00+09:00");
   const envOk = { BANK_ALERT_SECRET: SECRET };
@@ -901,19 +901,20 @@ test("Item #680 Dead-Man's Switch: <24h 침묵 · >=24h 1회 경고+쿨다운 ·
   r = await runCheck({ sbSelect: async () => { const e = new Error("PGRST205"); e.status = 404; throw e; } });
   assert.deepEqual([r.status, r.alerted, alertsSent.length], ["error", false, 0]);
 
-  // 5) 23시간 59분 전 수신 (<24h) → 침묵
-  latestRows = [{ id: 100, received_at: new Date(baseMs - (24 * 3600_000 - 60_000)).toISOString() }];
+  // 5) 47시간 59분 전 수신 (<48h) → 침묵
+  latestRows = [{ id: 100, received_at: new Date(baseMs - (48 * 3600_000 - 60_000)).toISOString() }];
   r = await runCheck();
   assert.deepEqual([r.status, r.alerted, alertsSent.length], ["ok", false, 0]);
 
-  // 6) 25시간 전 수신 (>=24h) → 1회 경고 + ops_state 쿨다운 기록 (비-PII 문구 확인)
-  latestRows = [{ id: 100, received_at: new Date(baseMs - 25 * 3600_000).toISOString() }];
+  // 6) 49시간 전 수신 (>=48h) → 1회 경고 + ops_state 쿨다운 기록 (비-PII 문구 확인)
+  latestRows = [{ id: 100, received_at: new Date(baseMs - 49 * 3600_000).toISOString() }];
   r = await runCheck();
   assert.equal(r.status, "alerted");
   assert.equal(r.alerted, true);
-  assert.equal(r.hoursSilent, 25);
+  assert.equal(r.hoursSilent, 49);
   assert.equal(alertsSent.length, 1);
-  assert.match(alertsSent[0], /25시간째 수신되지 않았습니다/);
+  assert.match(alertsSent[0], /49시간째 수신되지 않았습니다/);
+  assert.doesNotMatch(alertsSent[0], /<@|@everyone|@here/, "멘션 없음");
   assert.match(alertsSent[0], /MacroDroid/);
   assert.ok(state[b.SILENCE_STATE_KEY], "ops_state 쿨다운 키가 저장되어야 함");
 
@@ -926,12 +927,43 @@ test("Item #680 Dead-Man's Switch: <24h 침묵 · >=24h 1회 경고+쿨다운 ·
   nowMs = baseMs + 25 * 3600_000;
   r = await runCheck();
   assert.deepEqual([r.status, r.alerted, alertsSent.length], ["alerted", true, 2]);
-  assert.equal(r.hoursSilent, 50);
+  assert.equal(r.hoursSilent, 74);
 
   // 9) 새 bank_alerts 수신(1시간 전) → 자동 정상 복귀(침묵)
   latestRows = [{ id: 101, received_at: new Date(nowMs - 3600_000).toISOString() }];
   r = await runCheck();
   assert.deepEqual([r.status, r.alerted, alertsSent.length], ["ok", false, 2]);
+});
+
+test("무수신 감시 — 같은 끊김엔 10분 틱이 사흘 돌아도 하루 한 번 · 다시 끊기면 새로 센다", async () => {
+  const state = {}, sent = [], H = 3600_000;
+  let last = Date.parse("2026-12-20T00:00:00Z"), nowMs = last;
+  const tick = () => b.checkBankAlertSilence({ sbSelect: async () => [{ id: 1, received_at: new Date(last).toISOString() }],
+    opsGet: async (k) => state[k] || null, opsSet: async (k, v) => { state[k] = v; }, env: () => ({ BANK_ALERT_SECRET: SECRET }),
+    now: () => nowMs, log: { warn() {} }, notify: async () => { sent.push((nowMs - last) / H); return true; } });
+  for (; nowMs < last + 5 * 24 * H; nowMs += 600_000) await tick();
+  assert.deepEqual(sent, [48, 72, 96]);
+  // 다시 받음 → 정상 → 새 끊김(짧은 임계여도 옛 쿨다운에 안 묶인다)
+  last = nowMs; assert.equal((await tick()).status, "ok");
+  state[b.SILENCE_STATE_KEY].alertedAt = new Date(last + 47 * H).toISOString();
+  nowMs = last + 48 * H; assert.equal((await tick()).status, "alerted");
+  assert.equal(sent.length, 4);
+});
+
+test("무수신 감시 — 기록을 못 읽거나 못 적으면 보내지 않는다 · 채널에 못 올리면 기록을 되돌려 다음 틱에 다시", async () => {
+  const nowMs = Date.parse("2026-12-24T00:00:00Z"), sent = [];
+  let state = null, ok = true;
+  const run = (o = {}) => b.checkBankAlertSilence({ sbSelect: async () => [{ id: 1, received_at: "2026-12-20T00:00:00Z" }],
+    opsGet: async () => state, opsSet: async (_, v) => { state = v; }, env: () => ({ BANK_ALERT_SECRET: SECRET }), now: () => nowMs, log: { warn() {} },
+    notify: async (m) => { if (ok) sent.push(m); return ok; }, ...o });
+  const boom = async () => { throw new Error("db"); };
+  assert.equal((await run({ opsGet: boom })).status, "error");
+  assert.equal((await run({ opsSet: boom })).status, "error");
+  assert.equal(sent.length, 0);
+  ok = false; assert.equal((await run()).status, "notify_skipped");
+  ok = true; assert.equal((await run()).status, "alerted");
+  assert.equal((await run()).status, "cooldown");
+  assert.equal(sent.length, 1);
 });
 
 // ── 사업자계좌 분리(Item 687) — 가짜 푸시 모양 · 계좌 번호 없음 ──

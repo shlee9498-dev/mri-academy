@@ -294,14 +294,15 @@ function createBankAlerts(deps = {}) {
   return { handle, mount };
 }
 
-// ═══════════════ 24시간 무수신 감시 — Dead-Man's Switch (Item #680) ═══════════════
+// ═══════════════ 48시간 무수신 감시 — Dead-Man's Switch (Item #680 · 48시간 = 주문함 12/24) ═══════════════
 // 폰 MacroDroid 알림 접근 권한 해제 · 배터리 최적화 등으로 bank_alerts 수신이 멈춘 상태를 조기에 잡는다.
-//   · 최신 bank_alerts.received_at 과 현재 시각 차가 임계시간(기본 24h · env BANK_ALERT_SILENCE_HOURS) 이상이면
-//     오너 DM / 통장 알림 채널로 비-PII 경고 1회 발송 후 ops_state('bank_alerts:silence_alert_at') 에 24h 쿨다운 기록.
-//   · 새 bank_alerts 행이 들어오면 자동으로 정상(침묵) 복귀.
+//   · 최신 bank_alerts.received_at 과 현재 시각 차가 임계시간(기본 48h · env BANK_ALERT_SILENCE_HOURS) 이상이면
+//     통장 알림 채널에 비-PII 경고 한 줄(멘션 없음). ops_state('bank_alerts:silence_alert_at') 에 적어 같은 끊김엔 24h 에 한 번.
+//   · 새 bank_alerts 행이 들어오면 자동으로 정상 복귀 — 쿨다운은 「마지막 수신」이 같은 끊김에만 건다.
+//   · 기록을 먼저 적고 보낸다. 기록을 못 읽거나 못 적으면 보내지 않는다(10분마다 되풀이되는 도배 방지) · 못 보내면 기록을 되돌린다.
 //   · env BANK_ALERT_SILENCE_ENABLED=0 이거나 bank_alerts 미설정 · 빈 표 · 표 미존재 시 안전 no-op(절대 throw 안 함).
 const SILENCE_STATE_KEY = "bank_alerts:silence_alert_at";
-const DEFAULT_SILENCE_HOURS = 24;
+const DEFAULT_SILENCE_HOURS = 48;
 const SILENCE_COOLDOWN_MS = 24 * 3600_000;
 
 function silenceHoursFromEnv(env = {}) {
@@ -356,16 +357,27 @@ async function checkBankAlertSilence(deps = {}) {
     return { status: "ok", alerted: false, hoursSilent };
   }
 
+  let prev = null;
   if (typeof deps.opsGet === "function") {
     try {
-      const st = await deps.opsGet(SILENCE_STATE_KEY);
+      const st = prev = await deps.opsGet(SILENCE_STATE_KEY);
       const prevRaw = st && typeof st === "object" ? (st.alertedAt || st.alertedAtMs) : st;
       const prevMs = typeof prevRaw === "number" ? prevRaw : Date.parse(str(prevRaw));
-      if (Number.isFinite(prevMs) && nowMs - prevMs < cooldownMs) {
+      const sameOutage = !(st && st.lastReceivedAt) || Date.parse(str(st.lastReceivedAt)) === lastMs;
+      if (sameOutage && Number.isFinite(prevMs) && nowMs - prevMs < cooldownMs) {
         return { status: "cooldown", alerted: false, hoursSilent };
       }
     } catch (e) {
       log.warn?.("[bank-alert-silence] state_get failed", e && e.status ? e.status : "error");
+      return { status: "error", alerted: false, hoursSilent };
+    }
+  }
+  if (typeof deps.opsSet === "function") {
+    try {
+      await deps.opsSet(SILENCE_STATE_KEY, { alertedAt: new Date(nowMs).toISOString(), lastReceivedAt, hoursSilent });
+    } catch (e) {
+      log.warn?.("[bank-alert-silence] state_set failed", e && e.status ? e.status : "error");
+      return { status: "error", alerted: false, hoursSilent };
     }
   }
 
@@ -376,19 +388,11 @@ async function checkBankAlertSilence(deps = {}) {
     catch (e) { log.warn?.("[bank-alert-silence] notify failed", e && e.message ? "error" : e); }
   }
   if (!delivered) {
-    return { status: "notify_skipped", alerted: false, hoursSilent };
-  }
-
-  if (typeof deps.opsSet === "function") {
-    try {
-      await deps.opsSet(SILENCE_STATE_KEY, {
-        alertedAt: new Date(nowMs).toISOString(),
-        lastReceivedAt,
-        hoursSilent,
-      });
-    } catch (e) {
-      log.warn?.("[bank-alert-silence] state_set failed", e && e.status ? e.status : "error");
+    if (typeof deps.opsSet === "function") {
+      try { await deps.opsSet(SILENCE_STATE_KEY, prev || {}); }
+      catch (e) { log.warn?.("[bank-alert-silence] state_restore failed", e && e.status ? e.status : "error"); }
     }
+    return { status: "notify_skipped", alerted: false, hoursSilent };
   }
   log.warn?.(`[bank-alert-silence] alerted hoursSilent=${hoursSilent}`);
   return { status: "alerted", alerted: true, hoursSilent, message };

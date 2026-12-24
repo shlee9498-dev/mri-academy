@@ -9560,7 +9560,7 @@ if (process.env.DISCORD_TOKEN) {
   const t2 = setInterval(() => { if (botClient) { clearInterval(t2); lessonRooms.attach(botClient, require("discord.js")); } }, 3000);
   t2.unref?.();
   // 통장 알림 채널(주문함 11/27 · 무리 「가」) — ops_state 'bank_alerts:channel' { go: true, test?: true } 이면 「💰│입금알림」(무리 · 봇만 보기)을 한 번 만든다
-  bankChannel = require("./bank-channel.cjs").mountBankChannel({ opsGet: opsStateGet, opsSet: opsStateSet, sbSelect, env: process.env,
+  bankChannel = require("./bank-channel.cjs").mountBankChannel({ opsGet: opsStateGet, opsSet: opsStateSet, stateGet: opsStateGetStrict, stateSet: opsStateSetStrict, sbSelect, env: process.env,
     ownerIds: [...new Set([process.env.MRI_OWNER_ID, ...OWNER_IDS_T].filter(Boolean))] });
   const t3 = setInterval(() => { if (botClient) { clearInterval(t3); bankChannel.attach(botClient, require("discord.js")); } }, 3000);
   t3.unref?.();
@@ -9668,6 +9668,12 @@ async function opsStateSet(key, value) {
   try { await sbUpsert("ops_state", { key, value, updated_at: new Date().toISOString() }, "key"); }
   catch (e) { console.error("ops_state_set", key, e?.message); }
 }
+// 실패를 던지는 짝 — 읽기 실패를 「값 없음」으로 보면 건수가 지워지거나 경보가 되풀이되는 곳에서 쓴다(통장 알림 · bank-channel.cjs)
+async function opsStateGetStrict(key) {
+  const r = await sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(key)}&limit=1`);
+  return r[0]?.value || null;
+}
+const opsStateSetStrict = (key, value) => sbUpsert("ops_state", { key, value, updated_at: new Date().toISOString() }, "key");
 // 임의 사용자 DM. 봇이 없거나 DM 차단이면 조용히 넘어간다 — 알림 실패가
 // 예약 자체를 되돌리면 안 된다(예약은 이미 커밋됐다).
 async function discordDM(discordId, msg) {
@@ -10662,32 +10668,25 @@ async function cronTick() {
   if (botClient) await consultBoard.remindThinking().catch((e) => console.error("consult_thinking", e?.status || "", e?.message));
   // 오너 승인 카드 다시 띄우기(ops_state 'payreq:resend') — 매 틱. 목록이 비어 있으면 읽기 한 번으로 끝난다.
   await runPayreqResend().catch((e) => console.error("payreq_resend", e?.message));
-  // 통장 입금알림(bank_alerts) 24시간 무수신 Dead-Man's Switch(Item #680) — 매 틱. 24h 쿨다운으로 도배 방지.
+  // 통장 입금알림(bank_alerts) 48시간 무수신 Dead-Man's Switch(Item #680) — 매 틱. 같은 끊김엔 24h 에 한 번.
   await runBankAlertSilence().catch((e) => console.error("bank_alert_silence", e?.message));
+  // 분류 못 한 통장 알림 하루 한 줄(주문함 12/24) — 매 틱 · 21시가 지난 첫 틱에 건수만. 0건이면 침묵.
+  if (botClient && bankChannel) await bankChannel.digest().catch((e) => console.error("bank_unclassified", e?.status || "", e?.message));
   // 주간 보류 DM(계약 §9.17 · 오너 확정 9/30) — 월요일 10:00 KST 에 한 번. 날짜 키라 월요일마다 새로 돈다.
   if (new Date(Date.now() + 9 * 3600 * 1000).getUTCDay() === 1)
     await maybeRunDaily("holdDigest", "10:00", runHoldDigest, "주간 보류 DM");
 }
 
-// ── 통장 입금알림 24시간 무수신 감시(bank-alerts.cjs · Item #680) — 비-PII 경고 · 24h 쿨다운 ──
+// ── 통장 입금알림 48시간 무수신 감시(bank-alerts.cjs · Item #680) — 「💰│입금알림」 한 줄 · 멘션 없음 · 같은 끊김엔 24h 에 한 번 ──
 async function runBankAlertSilence() {
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return;
   await bankAlerts.checkBankAlertSilence({
     sbSelect,
-    opsGet: opsStateGet,
-    opsSet: opsStateSet,
+    opsGet: opsStateGetStrict,
+    opsSet: opsStateSetStrict,
     env: () => process.env,
     isConfigured: () => String(process.env.BANK_ALERT_SECRET || "").length >= bankAlerts.MIN_SECRET,
-    notify: async (msg) => {
-      let delivered = false;
-      if (botClient && process.env.MRI_OWNER_ID) {
-        delivered = (await discordDM(process.env.MRI_OWNER_ID, msg)) || delivered;
-      }
-      if (bankChannel && typeof bankChannel.post === "function") {
-        delivered = (await bankChannel.post(msg).catch(() => false)) || delivered;
-      }
-      return delivered;
-    },
+    notify: (msg) => (bankChannel ? bankChannel.post(msg) : false),
   });
 }
 
