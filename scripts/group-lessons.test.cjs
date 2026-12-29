@@ -155,3 +155,10 @@ test("고치기 — 그때 규칙으로 다시 센다 · 옛 앱이 빠진 P 를
   assert.equal(w.g.recount(row, { ...meta, rule: "by_length" }, { games: 3 }).plan.games, 8);
   assert.equal(w.g.recount(row, null, { games: 3 }), null);
 });
+
+test("서버 두 대가 겹친 사이 다른 쪽에서 같은 날 기록이 끼어들면 원장에게 알린다", async () => {
+  const w = world({ enroll: OLD2_NEW10, slots: [slot(1, "18:00", 120)], bookings: [{ id: 21, slot_id: 1 }] }), push = w.db.lesson_sessions.push.bind(w.db.lesson_sessions);
+  w.db.lesson_sessions.push = (r) => { push(r); return push({ ...r, id: 1 }); };                // 같은 순간 다른 서버가 쓴 줄
+  await w.done(21, { matches: 3 });
+  assert.deepEqual([w.told.length, w.told[0].twice], [1, true]);
+});

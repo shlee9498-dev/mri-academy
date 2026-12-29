@@ -74,7 +74,7 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
     const [near, { live, voidedOn }] = await Promise.all([neighbors(h), liveRows(studentId, trainerId, day)]);
     const partner = near.find((n) => OPEN.has(n.status) && pairable(h, n)) || null;
     const own = Number(h.s.duration_min || 0) || null;
-    const base = { h, day, partner, partners: [], voided: false };
+    const base = { h, day, partner, partners: [], voided: false, seen: live.map((r) => Number(r.id)) };
 
     if (live.some((r) => bookingsOf(r.meta).includes(id))) return { ...base, kind: "covered", plan: null, day: live.find((r) => bookingsOf(r.meta).includes(id)).played_at };
 
@@ -183,6 +183,11 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
         const mine = d.kind === "second" ? { ...p, matches, minutes: d.minutes } : p;
         await vouchers.linkSession(mine, sessionId, { staff, ...extra, ...(d.kind === "second" ? { pair_with: bookingsOf(d.prior.meta) } : {}) });
       }
+      // 줄 세우기는 서버 한 대 안에서만 된다 — 배포로 두 대가 겹친 사이 다른 쪽에서 같은 날 기록이 들어왔으면 원장이 보게 한다(P 는 여기서 되돌리지 않는다)
+      try {
+        const now2 = (await liveRows(studentId, trainerId, d.day)).live.map((r) => Number(r.id));
+        if (now2.some((x) => x !== Number(sessionId) && !d.seen.includes(x))) await tell({ bookingId: id, trainerId, studentId, day: d.day, twice: true });
+      } catch (e) { console.error("group_after_check", id, e?.status || e?.message); }
       let pairClosed;
       if (d.partners.length) {
         pairClosed = true;

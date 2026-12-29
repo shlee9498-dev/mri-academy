@@ -9224,7 +9224,9 @@ require("./booking-api.cjs")(app, {
   autoComplete,                                                     // §9.39 [수업 안 함] → hold
   recorder: lessonRecorder,                                         // §9.29 — 취소한 기록만 있는 날의 「완료」를 대신 기록
   // §9.91.5 — 같은 날 기록이 어느 수업 것인지 확실하지 않아 P 를 빼지 않고 멈춘 그룹 레슨. 이름은 안 싣는다
-  onGroupUnclear: ({ bookingId, day }) => ownerDM(`⚠️ 그룹 레슨 완료가 멈췄어 — 예약 #${bookingId} · ${day}\n같은 날 기록이 이 수업 것인지 확실하지 않아서 P 는 안 뺐어. 앱에서 그날 기록을 확인해줘`),
+  onGroupUnclear: ({ bookingId, day, twice }) => ownerDM(twice
+    ? `⚠️ 그룹 레슨이 거의 동시에 두 번 기록됐어 — 예약 #${bookingId} · ${day}\nP 가 두 번 빠졌을 수 있어. 앱에서 그날 기록을 보고 하나를 취소해줘`
+    : `⚠️ 그룹 레슨 완료가 멈췄어 — 예약 #${bookingId} · ${day}\n같은 날 기록이 이 수업 것인지 확실하지 않아서 P 는 안 뺐어. 앱에서 그날 기록을 확인해줘`),
   onGamesChanged: (studentIds) => gamesShort.check(studentIds),   // §45 — 「완료」 · 예약(선차감) 직후
   onConsultDone: onLevelTestDone,                                  // 레벨 테스트 「완료」 → 상담 기록
   // 레벨 테스트 「완료」의 레벨(계약 §9.16) — 명부 레벨 칸 · 직강생이면 false(반 레벨이 따라간다)
