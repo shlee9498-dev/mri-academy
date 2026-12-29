@@ -52,7 +52,8 @@ h1{font-family:var(--display);font-weight:800;font-size:clamp(24px,6vw,32px);mar
 .back{display:inline-block;margin-top:20px;color:var(--gold);text-decoration:none;font-weight:700;font-size:14px}
 /* 쓰는 횟수 — 가격 옆에 늘 보인다. 접거나 숨기지 않는다 */
 .per-use{font-size:14px;font-weight:700;color:var(--ink);line-height:1.55;word-break:keep-all}
-.pay-box .per-use,#payStep .per-use,#depositStep .per-use{margin:0 0 10px}
+.unit-note{font-size:14px;font-weight:700;color:var(--ink);line-height:1.55;word-break:keep-all}
+.pay-box .per-use,#payStep .per-use,#depositStep .per-use{margin:0 0 10px}#payStep .unit-note,#depositStep .unit-note{margin:0 0 2px}
 .use-box{margin-top:12px;padding:14px;background:var(--bg);border:1px solid var(--line);font-size:13px;line-height:1.6;color:var(--ink-dim);word-break:keep-all}
 .use-box p{margin:0 0 6px}.use-box p:last-child{margin:0}
 .use-box a{color:var(--gold);font-weight:700;text-decoration:underline;text-underline-offset:3px}
@@ -329,6 +330,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
           <label><input type="radio" name="applyType" value="통합반">통합반 (지정 8회 + 주말 자유반 4주 · 429,000원)</label>
         </div>
         <div class="use-box">
+          <p class="unit-note">1회는 수업 한 번이 아니라, 수업 시간에 따라 빠지는 단위예요</p>
           <p class="per-use">개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</p>
           <p>1월 9일 결제분부터 그룹 레슨은 2시간 5회, 3시간 8회, 4시간 10회를 써요</p>
           <p data-rule-old>1월 8일까지 결제하면 그룹 레슨은 1판에 1회예요. 2시간 5회, 3시간 8회, 4시간 10회를 넘지 않아요</p>
@@ -513,6 +515,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <span id="payName" style="font-weight:700"></span>
       <span id="payAmount" style="color:var(--gold);font-weight:800;font-size:18px;white-space:nowrap"></span>
     </div>
+    <p class="unit-note" data-use hidden>1회는 수업 한 번이 아니라, 수업 시간에 따라 빠지는 단위예요</p>
     <p class="per-use" data-use hidden>개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</p>
     <p class="member-note" id="payMemberNote" hidden></p>
     <p class="hint" style="margin:8px 0 16px">카드·토스페이·간편결제 중 편한 방법으로 결제해요. 결제가 끝나면 원장이 디스코드로 일정을 잡아 드려요</p>
@@ -542,6 +545,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <span id="depName" style="font-weight:700"></span>
       <span class="dep-final" id="depFinal"></span>
     </div>
+    <p class="unit-note" data-use hidden>1회는 수업 한 번이 아니라, 수업 시간에 따라 빠지는 단위예요</p>
     <p class="per-use" data-use hidden>개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</p>
     <p class="member-note" id="depMemberNote" hidden></p>
     <div class="dep-line">

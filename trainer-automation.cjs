@@ -349,7 +349,7 @@ function computeVoiceDraft({
     const draftGames = Math.max(0, rawGames - lateWaiveGames);
     const parts = [isLateCancel ? "늦은 취소 · 최대 1시간분" : "노쇼 · 최대 1시간분"];
     if (trainerLateMin > 0 && lateWaiveGames > 0) {
-      parts.push(`트레이너 ${trainerLateMin}분 지각 · ${lateWaiveGames}P 감면`);
+      parts.push(`트레이너 ${trainerLateMin}분 지각 · ${lateWaiveGames}회 감면`);
     }
     return {
       ...baseObj,
@@ -388,11 +388,11 @@ function computeVoiceDraft({
 
   const overMin = Math.max(0, Math.round((overlapLeftMs - effectiveEndMs) / MIN_MS));
   const extraGames = overMin <= GRACE_OVER_MIN ? 0 : Math.ceil((overMin - GRACE_OVER_MIN) / intervalMin);
-  if (extraGames > 0) parts.push(`초과 ${overMin}분 · +${extraGames}P`);
+  if (extraGames > 0) parts.push(`초과 ${overMin}분 · +${extraGames}회`);
   else if (overMin > 0) parts.push(`초과 ${overMin}분 (무료)`);
 
   if (trainerLateMin > 0 && lateWaiveGames > 0) {
-    parts.push(`트레이너 ${trainerLateMin}분 지각 · ${lateWaiveGames}P 감면`);
+    parts.push(`트레이너 ${trainerLateMin}분 지각 · ${lateWaiveGames}회 감면`);
   }
 
   const draftGames = Math.max(0, baseGames + extraGames - lateWaiveGames);

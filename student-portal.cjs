@@ -25,6 +25,7 @@ const courseProgress = require("./course-progress.cjs");
 const { isClosedId, isLessonKind } = require("./closed-trainers.cjs");
 const { NEW_RULES_FROM } = require("./lesson-rules.js");
 const { voucherRules } = require("./voucher-rules.cjs");    // 산 P 묶음 · 이용 기간(§9.91.5)
+const { neverStudied } = require("./study-records.cjs");   // 레벨 테스트를 먼저 받을 분인가(§9.91.8)
 const lessonIntake = require("./lesson-intake.cjs");       // 새 신청의 담당(§9.91)
 // 「내 성장」(개편 2단계 명세 §3 · §8) — 최근 30일 RP 변화. 같은 시즌 · 같은 계정끼리만 뺀다.
 const growthCalc = require("./growth.cjs");
@@ -396,9 +397,11 @@ module.exports = function mountStudentPortal(app, deps) {
 
   // GET /pay-info — 계좌 · 상품 목록. 신청 전에 화면이 읽는다.
   app.get(`${PREFIX}/pay-info`, requireStudent, wrap(async (req, res) => {
-    const [list, stu] = await Promise.all([
+    const [list, stu, levelTestFirst] = await Promise.all([
       products(),
       sbSelect("students", `select=name,trainer_id&id=eq.${req.portal.sub}`),
+      // 1월 9일부터, 어떤 기록도 없는 분에게만. 기록을 못 읽었으면 보내지 않는다. 신청은 막지 않는다.
+      vouchers.today() >= NEW_RULES_FROM ? neverStudied(sbSelect, req.portal.sub).catch((e) => { console.error("[pay-info] level_test_first", e?.status || e?.message); return false; }) : false,
     ]);
     const bank = bankInfo();
     // 담당 트레이너(계약 §9.5 · 반장 요청 9/30) — 입금 신청에서 「담당 트레이너」를 고르면 이 trainerId 를 싣는다.
@@ -424,6 +427,7 @@ module.exports = function mountStudentPortal(app, deps) {
       // 입금자명 기본값 — 명부 이름. 다른 이름으로 보냈으면 화면에서 고쳐 보낸다.
       depositorHint: stu[0]?.name || null,
       assignedTrainer,
+      ...(levelTestFirst ? { levelTestFirst: true } : {}),
     });
   }));
 

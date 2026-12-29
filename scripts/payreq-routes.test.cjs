@@ -30,8 +30,10 @@ const deps = {
     }
     if (t === "payment_requests" && q.includes("pay_channel=eq.groble")) { st.lastUsedQ = q; return st.used; }
     if (t === "payment_requests" && q.includes("&student_id=eq.") && q.includes("limit=20")) { st.lastListQ = q; return st.list; }
+    if (st.records) { st.recordReads++; if (st.records === "down") throw Object.assign(new Error("db"), { status: 500 }); return st.records[t] || []; }
     throw new Error(`unexpected select ${t} ${q}`);
   },
+  now: () => st.now ?? Date.now(),
   sbInsert: async (t, row) => {
     if (st.insertThrow) { const e = new Error("insert"); e.body = JSON.stringify({ code: st.insertThrow }); throw e; }
     st.inserts.push({ t, row });
@@ -88,6 +90,27 @@ test("GET /pay-info — 단가 · 수량 한도 · 현금영수증 권함 금액
   assert.deepEqual(r.json.card, { links: { lesson30: "https://example.test/p/30" } });
   delete process.env.GROBLE_LINK_LESSON30;
   delete process.env.GROBLE_LINK_LESSON100;
+});
+
+test("GET /pay-info levelTestFirst — 1월 9일부터 아무 기록도 없는 분에게만 · 못 읽으면 보내지 않는다", async () => {
+  reset();
+  const none = { students: undefined };
+  const at = async (iso, records) => { Object.assign(st, { now: Date.parse(iso), records, recordReads: 0 }); const r = await call("GET", "/pay-info", undefined, { session: portal.issueSession({ provider: "discord", pid: "stu-d", sub: 7, scope: "student" }, 3600 * 24 * 60) }); return r; };
+  try {
+    let r = await at("2027-01-08T23:59:59+09:00", none);
+    assert.deepEqual([r.status, "levelTestFirst" in r.json, st.recordReads], [200, false, 0], "1월 9일 전에는 기록도 읽지 않는다");
+    r = await at("2027-01-09T00:00:00+09:00", none);
+    assert.deepEqual([r.status, r.json.levelTestFirst], [200, true]);
+    for (const t of ["lesson_enrollments", "lesson_sessions", "payments", "consults", "intake_applications", "courses"]) {
+      r = await at("2027-01-09T00:00:00+09:00", { [t]: [{ id: 1, student_id: 7 }] });
+      assert.equal("levelTestFirst" in r.json, false, t);
+    }
+    r = await at("2027-01-09T00:00:00+09:00", "down");
+    assert.deepEqual([r.status, "levelTestFirst" in r.json, r.json.products.length], [200, false, 4], "기록을 못 읽어도 나머지는 그대로 온다");
+    // 막지 않는다 — 기록이 없는 분도 신청은 그대로 된다
+    await at("2027-01-09T00:00:00+09:00", none);
+    assert.equal((await call("POST", "/payment-requests", { productKey: "lesson10", depositorName: "가나다" }, { session: portal.issueSession({ provider: "discord", pid: "stu-d", sub: 7, scope: "student" }, 3600 * 24 * 60) })).status, 200);
+  } finally { delete st.now; delete st.records; }
 });
 
 test("POST — 수량 3 = 450,000원 · 90회(서버 계산) · 계좌이체 · 트레이너 DM 에 수량", async () => {

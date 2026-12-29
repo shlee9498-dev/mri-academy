@@ -68,11 +68,11 @@ test("§9.80.7 개인 레슨 1시간(5P) — 정시 · 8분 무료 · 15분 +1P 
 
   const d3 = run("2026-12-09T15:15:00"); // 초과 15분 → ceil(5/12)=1 → 6P
   assert.equal(d3.draftGames, 6);
-  assert.match(d3.rule, /초과 15분 · \+1P/);
+  assert.match(d3.rule, /초과 15분 · \+1회/);
 
   const d4 = run("2026-12-09T15:35:00"); // 초과 35분 → ceil(25/12)=3 → 8P
   assert.equal(d4.draftGames, 8);
-  assert.match(d4.rule, /초과 35분 · \+3P/);
+  assert.match(d4.rule, /초과 35분 · \+3회/);
 });
 
 test("§9.80.7 그룹 레슨 — 1시간(3P) 10분 무료 · 25분 +1P · 2시간 연강(5P) 5분 무료", () => {

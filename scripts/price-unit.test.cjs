@@ -30,10 +30,24 @@ test("가격이 있는 화면마다 쓰는 횟수 한 줄이 접히지 않고 �
   }
 });
 
+// 「1회 = 수업 한 번」으로 읽히지 않게 — 가격 가까이에 한 번, 접히지 않은 채로. 카드마다 되풀이하지 않는다.
+test("1회가 수업 시간에 따라 빠지는 단위라는 말이 가격 가까이에 한 번 보인다", () => {
+  const near = { "index.html": ['id="planH"', '<div class="pl first">'], "apply.html": ['aria-label="신청 방식"', "<h2>결제 안내</h2>"], "terms.html": ['id="notice"', "</section>"] };
+  for (const [p, [from, to]] of Object.entries(near)) {
+    const h = read(p), part = h.slice(h.indexOf(from), h.indexOf(to, h.indexOf(from)));
+    assert.equal(count(shown(part), R.UNIT_NOTE), 1, p);
+  }
+  const index = read("index.html");
+  assert.match(index, /<div class="rule"><b class="unit-note">[^\n]*<\/div>\n<div class="plans">/, "가격 카드 바로 위");
+  assert.ok(!index.slice(index.indexOf('<div class="plans">'), index.indexOf("추가 구매")).includes(R.UNIT_NOTE), "카드마다 되풀이하지 않는다");
+  assert.equal(count(read("apply.html"), `<p class="unit-note" data-use hidden>${R.UNIT_NOTE}</p>`), 2, "결제창 · 입금 안내");
+  assert.ok(read("payment-success.html").includes(R.UNIT_NOTE) && read("yubi-test.html").includes(R.UNIT_NOTE));
+});
+
 test("이 줄을 숨기거나 접는 모양이 없다(휴대폰 포함)", () => {
   for (const p of priced) {
     const css = (read(p).match(/<style\b[\s\S]*?<\/style>/g) || []).join("\n");
-    for (const m of css.matchAll(/([^{}]*\.per-use[^{}]*)\{([^}]*)\}/g))
+    for (const m of css.matchAll(/([^{}]*\.(?:per-use|unit-note)[^{}]*)\{([^}]*)\}/g))
       assert.doesNotMatch(m[2], /display\s*:\s*none|visibility\s*:\s*hidden|line-clamp|text-overflow|max-height|font-size\s*:\s*(?:0|[1-9]|1[01])px/, `${p} ${m[1].trim()}`);
   }
 });
@@ -62,7 +76,7 @@ test("신청서 — 고르는 자리에는 늘 보이고, 수강권을 고르면
 
 test("결제 결과 화면 — 레슨 수강권이면 같이 보인다", () => {
   const h = read("payment-success.html");
-  assert.ok(h.includes(`id="useNote" hidden>${R.PERSONAL_USE}</p>`));
+  assert.ok(h.includes(`id="useNote" hidden>${R.UNIT_NOTE}<br>${R.PERSONAL_USE}</p>`));
   const re = h.match(/useNote"\)\.hidden = !(\/.+?\/)\.test/)[1];
   const isLesson = new RegExp(re.slice(1, -1));
   assert.ok(isLesson.test("레슨 10회 수강권 (첫날 진단 포함)") && !isLesson.test("1:1 정밀 레벨 테스트 (단품)") && !isLesson.test("주말 자유반 (월)"));

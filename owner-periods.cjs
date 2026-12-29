@@ -7,6 +7,7 @@
 //   /api/admin/* 밖에 둔다 — 패널 읽기전용 게이트와 무관하게 원장만 쓰는 길.
 const R = require("./lesson-rules.js");
 const { voucherRules } = require("./voucher-rules.cjs");
+const { otherRecords } = require("./study-records.cjs");
 
 const NO_TEST = "레벨 테스트 기록 없음, 배린이반이나 주말 자유반을 들었는지 확인";
 const MAX_EXTEND_MONTHS = 24, OLDEST_PAID_DAYS = 400, PAGE = 100, EARLY_DAYS = 31;
@@ -73,15 +74,13 @@ function mountOwnerPeriods(app, deps) {
 
     const stuIds = [...enr, ...lengthless].map((r) => Number(r.student_id));
     const newStu = enr.map((e) => Number(e.student_id));
-    const [students, staff, all, consults, intakes] = await Promise.all([
+    const [students, staff, all, other] = await Promise.all([
       stuIds.length ? byIds("students", "id,name,carry_games", "id", stuIds) : [],
       sbSelect("staff", "select=id,name"),
       newStu.length ? byIds("lesson_enrollments", "id,student_id", "student_id", newStu) : [],
-      newStu.length ? byIds("consults", "student_id", "student_id", newStu, "&kind=eq.consult&status=eq.done") : [],
-      newStu.length ? byIds("intake_applications", "student_id", "student_id", newStu, "&tested_at=not.is.null") : [],
+      otherRecords(sbSelect, newStu),                              // 앱 pay-info 의 levelTestFirst 와 같은 판단
     ]);
     const stu = new Map(students.map((s) => [Number(s.id), s])), tr = new Map(staff.map((s) => [Number(s.id), s.name]));
-    const tested = new Set([...consults, ...intakes].map((r) => Number(r.student_id)));
     const first = new Map();                                       // 수강생 → 가장 먼저 등록된 수강권
     for (const e of all) { const k = Number(e.student_id); if (!first.has(k) || Number(e.id) < first.get(k)) first.set(k, Number(e.id)); }
     const who = (r) => ({ studentId: Number(r.student_id), studentName: stu.get(Number(r.student_id))?.name || null, trainerName: tr.get(Number(r.trainer_id)) || null });
@@ -89,7 +88,7 @@ function mountOwnerPeriods(app, deps) {
       today, newRulesFrom: R.NEW_RULES_FROM, validMonths: R.VALID_MONTHS,
       packs: enr.map((e, i) => {
         const p = packs[i], sid = Number(e.student_id);
-        const noTest = !p.old && first.get(sid) === Number(e.id) && !Number(stu.get(sid)?.carry_games || 0) && !tested.has(sid);
+        const noTest = !p.old && first.get(sid) === Number(e.id) && !Number(stu.get(sid)?.carry_games || 0) && !other.has(sid);
         return { enrollmentId: Number(e.id), ...who(e), games: Number(e.games_total), registeredOn: kstDate(e.created_at), ...(kstDate(e.created_at) < R.NEW_RULES_FROM ? { early: true } : {}), ...view(p, today), ...(noTest ? { check: NO_TEST } : {}) };
       }),
       lengthless: lengthless.map((s) => ({ lessonId: Number(s.id), ...who(s), playedAt: s.played_at, points: Number(s.games), gamesPlayed: meta.get(Number(s.id))?.matches ?? null })),

@@ -32,7 +32,8 @@ async function sbSelect(table, query) {
     if (["select", "limit"].includes(k)) continue;
     if (k === "order") { const [c, d] = v.split("."); rows = [...rows].sort((a, b) => (d === "desc" ? b[c] - a[c] : a[c] - b[c])); continue; }
     const get = (r) => (k === "detail->>unknown_length" ? (r.detail?.unknown_length == null ? null : String(r.detail.unknown_length)) : r[k]);
-    if (v === "not.is.null") rows = rows.filter((r) => get(r) != null);
+    if (v === "is.null") rows = rows.filter((r) => get(r) == null);
+    else if (v === "not.is.null") rows = rows.filter((r) => get(r) != null);
     else if (v.startsWith("eq.")) rows = rows.filter((r) => String(get(r)) === v.slice(3));
     else if (v.startsWith("gte.")) rows = rows.filter((r) => Date.parse(get(r)) >= Date.parse(v.slice(4)));
     else if (v.startsWith("in.(")) { const set = v.slice(4, -1).split(",").map((s) => s.replace(/^"|"$/g, "")); rows = rows.filter((r) => set.includes(String(get(r)))); }
@@ -80,6 +81,12 @@ test("레벨 테스트 표시 — 처음 산 분에게만 · 기록이 있으면
   assert.equal(pack((await get()).json, 13).check, undefined);
   db.consults = []; db.intake_applications = [{ id: 1, student_id: 3, tested_at: at("2027-01-11") }];
   assert.equal(pack((await get()).json, 13).check, undefined);
+  db.intake_applications = []; db.courses = [{ id: 1, student_id: 3 }];
+  assert.equal(pack((await get()).json, 13).check, undefined, "직강");
+  db.courses = []; db.payments.push({ student_id: 3, kind: "etc", voided_at: null });
+  assert.equal(pack((await get()).json, 13).check, undefined, "배린이반 · 주말 자유반 결제");
+  db.payments.at(-1).voided_at = at("2027-01-12");
+  assert.equal(pack((await get()).json, 13).check, NO_TEST, "무효로 한 결제는 기록이 아니다");
 });
 
 test("길이 없이 적힌 그룹 수업 — 고친 것과 취소한 것은 빠진다", async () => {

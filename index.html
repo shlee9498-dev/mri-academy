@@ -316,7 +316,7 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:66p
 [data-personal="closed"] [data-closed-if="personal"],[data-group="closed"] [data-closed-if="group"]{display:block}
 /* 가격 — 승인 4건 정본 감성·구조 100% 유지 · 숫자·문구 불변 · 토스 심사 대상 */
 .price-top{display:grid;gap:14px;margin-bottom:16px}
-.rule{background:#FFFFFF;color:var(--ink);border:1.5px solid var(--line);border-radius:18px;padding:14px 18px;font-weight:700;font-size:14.5px}
+.rule{margin:0 0 16px;background:#FFFFFF;color:var(--ink);border:1.5px solid var(--line);border-radius:18px;padding:14px 18px;font-weight:700;font-size:14.5px}
 .rule b{color:var(--pri)}
 .rule span{display:block;font-weight:500;color:var(--sub);font-size:13.5px;margin-top:3px}
 .free-lt{margin:0 0 14px;background:var(--mint);border:1px solid #A7F3D0;border-radius:18px;padding:15px 18px;color:var(--ink);font-size:15px}
@@ -324,7 +324,8 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:66p
 .free-lt p{margin:4px 0 0}
 .per-use{word-break:keep-all}
 [data-rule-old][hidden]{display:none!important}
-.rule .per-use{display:block;font-weight:800}
+.rule .unit-note{display:block;font-weight:800;font-size:16px;word-break:keep-all}
+.rule .per-use{color:var(--ink);font-weight:700;font-size:14.5px}
 /* 레슨 카드 버튼 스위치 — <main data-lesson-card> */
 main:not([data-lesson-card="on"]) .card-buy,main[data-lesson-card="on"] .card-off{display:none}
 .card-unit{flex:1 1 100%;font-size:13px;font-weight:700;color:var(--ink)}
@@ -740,17 +741,17 @@ html.vr-lock{overflow:hidden}
 </div>
 <div class="price-top">
 <div><span class="eyebrow">레슨 수강권 가격</span><h2 class="sec-t" id="planH">레슨 수강권, 10회 55,000원부터</h2><p class="sec-s" style="margin:0">이무리 원장과 둘이 하는 개인레슨과 그룹 레슨에 써요. 레슨 수강권은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이에요. 정해진 상품 버튼으로만 구매해요</p></div>
-<div class="rule"><b class="per-use">개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</b><span>1월 9일 결제분부터 그룹 레슨은 2시간 5회, 3시간 8회, 4시간 10회를 써요</span><span data-rule-old>1월 8일까지 결제하면 그룹 레슨은 1판에 1회예요. 2시간 5회, 3시간 8회, 4시간 10회를 넘지 않아요</span></div>
 </div>
 <div class="free-lt"><b>1월 9일 결제분부터 처음 사는 분은 레벨 테스트(20,000원) 먼저</b><p>레슨, 직강, 배린이반, 주말 자유반, 레벨 테스트 가운데 하나라도 받은 적이 있으면 레벨 테스트 없이 이어서 사요</p><p data-rule-old>1월 8일까지 결제하면 처음이어도 바로 시작해요. 첫 수업에서 진단과 코칭을 같이 해요</p></div>
 <div class="mem-bar" id="membershipDiscount">
 <div class="mem-bar-txt"><b>30회 수강권부터 멤버십 첫 결제 할인</b><span>이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 30회 · 100회 수강권 첫 결제 1회 10% 할인 · 10회 · 20회 할인 없음</span></div>
 <a class="mem-join" href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a>
 </div>
+<div class="rule"><b class="unit-note">1회는 수업 한 번이 아니라, 수업 시간에 따라 빠지는 단위예요</b><span class="per-use">개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</span><span>1월 9일 결제분부터 그룹 레슨은 2시간 5회, 3시간 8회, 4시간 10회를 써요</span><span data-rule-old>1월 8일까지 결제하면 그룹 레슨은 1판에 1회예요. 2시간 5회, 3시간 8회, 4시간 10회를 넘지 않아요</span></div>
 <div class="plans">
-<div class="pl first"><span class="badge">입문 추천</span><span class="p">10<small>회</small></span><span class="h"><b>레슨 10회 수강권</b>개인레슨 2시간</span><span class="won">55,000원</span><span class="mem off">멤버십 할인 없음 · 30회부터 적용</span><div class="per"><span>1회당</span><em>5,500원</em></div><div class="pl-acts card-buy"><span class="card-unit">10회(앱에서 10P)</span><a class="pl-pay" href="https://groble.im/products/gD3mTv" target="_blank" rel="noopener" aria-label="레슨 10회 카드로 결제하기">카드로 결제하기</a></div><div class="pl-acts" data-open-if="personal"><a class="pl-pay sub" href="apply.html?track=10p&amp;utm_source=site&amp;utm_medium=price_10" aria-label="레슨 10회 원장에게 신청">원장에게 신청</a></div></div>
-<div class="pl"><span class="p">20<small>회</small></span><span class="h"><b>레슨 20회 수강권</b>개인레슨 4시간</span><span class="won">105,000원</span><span class="mem off">멤버십 할인 없음 · 30회부터 적용</span><div class="per"><span>1회당</span><em>5,250원</em></div><div class="pl-acts card-buy"><span class="card-unit">20회(앱에서 20P)</span><a class="pl-pay" href="https://groble.im/products/9tTaRh" target="_blank" rel="noopener" aria-label="레슨 20회 카드로 결제하기">카드로 결제하기</a></div><div class="pl-acts" data-open-if="personal"><a class="pl-pay sub" href="apply.html?track=20p&amp;utm_source=site&amp;utm_medium=price_20" aria-label="레슨 20회 원장에게 신청">원장에게 신청</a></div></div>
-<div class="pl"><span class="p">30<small>회</small></span><span class="h"><b>레슨 30회 수강권</b>개인레슨 6시간</span><span class="won">150,000원</span><span class="mem">이무리 유튜브 멤버십 가입 시 첫 결제 135,000원</span><div class="per"><span>1회당</span><em>5,000원</em></div><div class="pl-acts card-buy"><span class="card-unit">30회(앱에서 30P)</span><a class="pl-pay" href="https://groble.im/products/fKprge" target="_blank" rel="noopener" aria-label="레슨 30회 카드로 결제하기">카드로 결제하기</a></div><div class="pl-acts" data-open-if="personal"><a class="pl-pay sub" href="apply.html?track=30p&amp;utm_source=site&amp;utm_medium=price_30" aria-label="레슨 30회 원장에게 신청">원장에게 신청</a></div></div>
+<div class="pl first"><span class="badge">입문 추천</span><span class="p">10<small>회</small></span><span class="h"><b>레슨 10회 수강권</b>개인레슨 2시간</span><span class="won">55,000원</span><span class="mem off">멤버십 할인 없음 · 30회부터 적용</span><div class="per"><span>1회당</span><em>5,500원</em></div><div class="pl-acts card-buy"><span class="card-unit">10회</span><a class="pl-pay" href="https://groble.im/products/gD3mTv" target="_blank" rel="noopener" aria-label="레슨 10회 카드로 결제하기">카드로 결제하기</a></div><div class="pl-acts" data-open-if="personal"><a class="pl-pay sub" href="apply.html?track=10p&amp;utm_source=site&amp;utm_medium=price_10" aria-label="레슨 10회 원장에게 신청">원장에게 신청</a></div></div>
+<div class="pl"><span class="p">20<small>회</small></span><span class="h"><b>레슨 20회 수강권</b>개인레슨 4시간</span><span class="won">105,000원</span><span class="mem off">멤버십 할인 없음 · 30회부터 적용</span><div class="per"><span>1회당</span><em>5,250원</em></div><div class="pl-acts card-buy"><span class="card-unit">20회</span><a class="pl-pay" href="https://groble.im/products/9tTaRh" target="_blank" rel="noopener" aria-label="레슨 20회 카드로 결제하기">카드로 결제하기</a></div><div class="pl-acts" data-open-if="personal"><a class="pl-pay sub" href="apply.html?track=20p&amp;utm_source=site&amp;utm_medium=price_20" aria-label="레슨 20회 원장에게 신청">원장에게 신청</a></div></div>
+<div class="pl"><span class="p">30<small>회</small></span><span class="h"><b>레슨 30회 수강권</b>개인레슨 6시간</span><span class="won">150,000원</span><span class="mem">이무리 유튜브 멤버십 가입 시 첫 결제 135,000원</span><div class="per"><span>1회당</span><em>5,000원</em></div><div class="pl-acts card-buy"><span class="card-unit">30회</span><a class="pl-pay" href="https://groble.im/products/fKprge" target="_blank" rel="noopener" aria-label="레슨 30회 카드로 결제하기">카드로 결제하기</a></div><div class="pl-acts" data-open-if="personal"><a class="pl-pay sub" href="apply.html?track=30p&amp;utm_source=site&amp;utm_medium=price_30" aria-label="레슨 30회 원장에게 신청">원장에게 신청</a></div></div>
 <div class="pl"><span class="p">100<small>회</small></span><span class="h"><b>레슨 100회 수강권</b>개인레슨 20시간</span><span class="won">480,000원</span><span class="mem">이무리 유튜브 멤버십 가입 시 첫 결제 432,000원</span><div class="per"><span>1회당</span><em>4,800원</em></div><div class="pl-acts" data-open-if="personal"><a class="pl-pay sub" href="apply.html?track=100p&amp;utm_source=site&amp;utm_medium=price_100" aria-label="레슨 100회 원장에게 신청">원장에게 신청</a></div></div>
 </div>
 <p class="again card-off"><b>결제는 계좌이체</b>로 받아요. 신청하면 계좌와 입금자명을 알려 드려요</p>

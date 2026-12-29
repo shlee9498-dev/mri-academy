@@ -5952,7 +5952,7 @@ PUBG 리플 한 판 폴더는 보통 수십 MB 라 디스코드 첨부 한도(�
 - 기준 시각 = 트레이너의 **음성방 입장 시각**(KST · `lesson_voice_spans.joined_at`). 수강생 지각 규칙과 따로 계산하고, 둘 다 있으면 수강생 규칙을 먼저 적용한 뒤 트레이너 감면을 뺀다.
 - 지급은 **빠진 P 만큼 자동으로 줄어든다**(지급 = 세션 P × 단가 × 요율 · 계산식 그대로 · 세션 P 가 줄어든 것). 수강생 손해 0.
 - 트레이너의 [맞음] · [고치기] 로 이 감면은 **지울 수 없다** — 서버가 기록 함수에 넘기기 전에 뺀다. 바꾸는 건 총무 · 오너만(판수 조정 요청 §9.7 · 사유 필수).
-- 수강생 앱 내역에 한 줄: 「트레이너 n분 지각 · nP 감면」. `slot_bookings.trainer_late_min int` · `slot_bookings.late_waive_games int`(§110 · 더하기만).
+- 수강생 앱 내역에 한 줄: 「트레이너 n분 지각 · n회 감면」(2026-12-30 부터 회로 적는다). `slot_bookings.trainer_late_min int` · `slot_bookings.late_waive_games int`(§110 · 더하기만).
 - 정산 화면(staff-panel · 원장)에 **트레이너별 월 지각 횟수** · 감면 P 합계 표시 — 총무 월간 보고용. 읽기 전용 집계(`trainer_late_min > 0` 인 예약 수).
 
 | # | 상황 | 원래 | 감면 | 최종 |
@@ -6557,6 +6557,7 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
   - `newRulesFrom` `"2027-01-09"`. 앱은 기준일을 이 값으로 쓴다.
   - `periods` = `[{ remaining, endsOn, ended }]`, 쓰는 순서대로(기간 없는 P 가 먼저, 그다음 끝나는 날이 이른 것). `endsOn` 은 쓸 수 있는 마지막 날(KST) · 없으면 null. 미룬 날이 있으면 그날. 못 읽으면 키가 없다.
   - `remainingGames` · `status` · 맨 위 `remainingByTrainer` 는 끝난 P 를 뺀 값이다. 끝난 P 가 있는 트레이너의 `byTrainer` 줄에는 `endedGames` 가 온다(등록 − 수업 − 조정 − 예약 − 끝남 = 남음).
+- `GET /pay-info` `levelTestFirst: true` = 1월 9일부터, 레슨 · 직강 · 배린이반 · 주말 자유반 · 레벨 테스트 기록이 하나도 없는 분에게만 온다. 1월 9일 전이거나 기록을 못 읽었으면 키가 없다. 판단은 원장 화면의 `check`(§9.91.8)와 같은 함수(`study-records.cjs`)다. 신청은 막지 않는다.
 - `GET /sessions` `gamesPlayed` = 트레이너가 적은 판수. `games` 는 종전대로 빠진 P. 모르는 줄에는 키가 없다.
 
 ### 9.91.5 P 규칙과 트레이너 앱
@@ -6640,7 +6641,7 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 서버 `owner-periods.cjs` · 화면 `staff-panel.html` 도구 탭. 오너 토큰만(401 · 403). `/api/admin/*` 밖이라 읽기전용 게이트와 무관하다.
 - `GET /api/owner/lesson-periods` → `{ today, newRulesFrom, validMonths, packs, lengthless }`
   - `packs` = 1월 9일부터 등록된 수강권 + 그 직전 한 달에 등록됐거나 결제일을 고친 것(`early: true` = 1월 8일까지 등록). `paidOn` 이 null 이면 결제일을 모르는 것이고, 1월 8일까지 산 것으로 친다.
-  - `check` = 레벨 테스트 기록이 없는 분의 첫 수강권에 붙는 한 줄. 처음 사는 분이라고 단정하지 않는다. 돈과 회차는 막지 않는다.
+  - `check` = 레벨 테스트 · 직강 · 배린이반 · 주말 자유반 기록이 없는 분의 첫 수강권에 붙는 한 줄. 배린이반과 주말 자유반은 결제 기록(`payments.kind` = `etc`)으로만 안다. 처음 사는 분이라고 단정하지 않는다. 돈과 회차는 막지 않는다.
   - `lengthless` = 옛 앱이 길이 없이 적은 그룹 수업. `POST /lessons/:id/correct` 의 `durationMin` 으로 고치면 빠진다.
 - `POST` `{ enrollmentId, field: "paidOn" | "endsOn", date }` → `{ ok, changed, paidOn, endsOn, extended, … }`. `admin_audit` 한 줄만 쓴다.
   - 규칙은 등록한 날이 아니라 결제한 날이 정한다. 고친 결제일은 언제 등록됐든 그대로 쓴다.
