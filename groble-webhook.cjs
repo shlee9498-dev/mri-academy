@@ -524,18 +524,17 @@ function payreqDiffText({ id, status, diff, held, orderId }) {
 
 // 카드에 덧붙이는 확인할 것(server.js payreqPortalCard 가 부른다) — 읽기만 한다
 async function cardNotes(sbSelect, row) {
-  const out = [], by = str(row.requested_by), qty = Number(row.quantity || 1), day = Date.parse(`${str(row.paid_on).slice(0, 10)}T00:00:00Z`);
+  const out = [], by = str(row.requested_by), qty = Number(row.quantity || 1);
+  const dayOf = (r) => (dayUnknown(r) ? NaN : Date.parse(`${str(r.paid_on).slice(0, 10)}T00:00:00Z`)), day = dayOf(row);
   if (by === "groble:webhook" && row.student_id) out.push("그로블 별명으로 찾은 사람이라 다를 수 있어");
   const item = GROBLE_LESSONS.find((l) => l.games * qty === Number(row.games));
   if (by.startsWith("groble:") && item && Number(row.amount) < item.won * qty) out.push(`정가는 ${formatWon(item.won * qty)}인데 더 적게 냈어. 쿠폰인지 확인해줘`);
-  if (Number.isFinite(day)) {
-    const on = (n) => new Date(day + n * 86400_000).toISOString().slice(0, 10);
-    const rows = await sbSelect("payment_requests", `select=id,student_id,deposit_ref&pay_channel=eq.groble&status=in.(pending,approved)&amount=eq.${Number(row.amount)}`
-      + `&paid_on=gte.${on(-1)}&paid_on=lte.${on(1)}&order=id.desc&limit=20`);
-    const near = rows.filter((r) => Number(r.id) !== Number(row.id) && r.deposit_ref !== row.deposit_ref
-      && (r.student_id == null || row.student_id == null || Number(r.student_id) === Number(row.student_id))).slice(0, 3);
-    if (near.length) out.push(`비슷한 신청 ${near.map((r) => `#${r.id}`).join(", ")}이 있어. 같은 결제를 두 번 올린 건지 확인해줘`);
-  }
+  // 비슷한 신청 — 결제한 날이 하루 안이거나, 어느 한쪽이라도 결제한 날을 모르면 날짜와 관계없이
+  const rows = await sbSelect("payment_requests", `select=id,student_id,deposit_ref,paid_on,memo&pay_channel=eq.groble&status=in.(pending,approved)&amount=eq.${Number(row.amount)}&order=id.desc&limit=100`);
+  const near = rows.filter((r) => Number(r.id) !== Number(row.id) && r.deposit_ref !== row.deposit_ref
+    && (r.student_id == null || row.student_id == null || Number(r.student_id) === Number(row.student_id))
+    && !(Math.abs(dayOf(r) - day) > 86400_000)).slice(0, 3);
+  if (near.length) out.push(`비슷한 신청 ${near.map((r) => `#${r.id}`).join(", ")}이 있어. 같은 결제를 두 번 올린 건지 확인해줘`);
   return out;
 }
 
@@ -875,9 +874,11 @@ function createGrobleWebhook(deps = {}) {
     }
     const diff = diffOf(existing, payload, record);
     if (diff.length) {
-      const now = await holdNow(existing, payload.deposit_ref, `그로블 내용과 달라(${diff.map((d) => `${d.what} ${d.was} → ${d.now}`).join(" · ")})`.slice(0, 280));
+      let now = { status: "pending", held: false };                             // 멈추지 못했어도 DM 은 보낸다 — 응답은 503 이라 다시 오면 또 멈춰 본다
+      try { now = await holdNow(existing, payload.deposit_ref, `그로블 내용과 달라(${diff.map((d) => `${d.what} ${d.was} → ${d.now}`).join(" · ")})`.slice(0, 280)); }
+      catch (e) { log.warn?.("[groble-webhook] payreq_hold_failed", e?.status || e?.message || "error"); }
       if (now.status === "rejected") throw new Error("payreq_changed");        // 방금 반려됐다 — 다시 오면 새로 만든다
-      return { created: false, id: existing.id ?? null, cardSent: false, needCard: false, diff, notice: payreqDiffText({ id: existing.id, diff, orderId: record.orderId, ...now }) };
+      return { created: false, id: existing.id ?? null, cardSent: false, needCard: false, diff, notHeld: now.status === "pending" && !now.held, notice: payreqDiffText({ id: existing.id, diff, orderId: record.orderId, ...now }) };
     }
     // 우리가 만든 대기 행인데 여기까지 왔다면 지난번에 카드를 못 보낸 것이라 카드만 다시 보낸다.
     const mine = existing.status === "pending" && String(existing.requested_by || "") === "groble:webhook";
@@ -1085,11 +1086,14 @@ function createGrobleWebhook(deps = {}) {
       if (payreq.diff) {
         record.payreqDiff = payreq.diff;
         dm = await sendDM(payreq.notice);
-        if (dm !== "sent") done = false;                                            // 다르다는 것은 DM 으로 닿아야 끝이다
+        if (dm !== "sent" || payreq.notHeld) done = false;                          // 다르다는 것은 DM 으로 닿고 승인도 멈춰야 끝이다
       }
     } else if (!norm.isTest) {
       if (!paid) record.linkedPayreq = await linkedPayreqOf(record);
       dm = await sendDM(ownerNoticeText(record), verified ? {} : { kind: "unverified", budget: 10 });
+      // 환불됐는데 승인을 못 멈췄거나 신청을 못 읽었으면 끝이 아니다 — 503 으로 다시 받는다
+      const p = record.linkedPayreq;
+      if (verified && record.event === "payment_cancelled" && (p === "unknown" || (p?.status === "pending" && !p.held))) done = false;
     }
 
     const prev = dedupeKey ? channelDone.get(dedupeKey) : null;

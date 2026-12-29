@@ -568,7 +568,7 @@ test("§9.45.7 DM 문안 — 후보 줄 + 버튼 안내 · 짝(matched) 문안�
 });
 
 // 가짜 DB(PostgREST 필터 흉내: eq · in · gte · is.null · neq) + 가짜 §18d 트리거(판수 승인 → payments · 등록 행) — 추론 끝까지
-function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "owner1", products = PRODUCTS, newPriceSince } = {}) {
+function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "owner1", products = PRODUCTS } = {}) {
   const db = { bank_alerts: [], payment_requests: [], intake_applications: [], consults: [], students: [], student_aliases: [], lesson_sessions: [], staff: [{ id: 4, name: "무리", role: "owner", active: true }, { id: 5, name: "현태", role: "trainer", active: true }], payments: [], lesson_enrollments: [], ...tables };
   const dms = [];
   const ids = {};
@@ -626,7 +626,7 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
     return out;
   };
   const silent = { log() {}, warn() {}, error() {} };
-  const match = m.createBankMatch({ sbSelect, sbPatch, sbInsert, now: () => T12, log: silent, levelTestFee: async () => 20000, products: async () => products, newPriceSince,
+  const match = m.createBankMatch({ sbSelect, sbPatch, sbInsert, now: () => T12, log: silent, levelTestFee: async () => 20000, products: async () => products,
     lowRemaining: async () => (db.students || []).filter((s) => s.status === "active" && Number.isFinite(s.remain)).map((s) => ({ id: s.id, name: s.name, remain: s.remain })),
     autoKnown: () => autoKnown, autoExclude: () => autoExclude,
     notifyOwner: async (text, extra) => { dms.push({ text, components: (extra && extra.components) || [] }); return true; } });
@@ -778,41 +778,82 @@ test("§9.45.7 자동 치환(오너 확정 · server 기본 켬) — 명부 한 
   assert.deepEqual([h.db.payment_requests.length, h.dms[0].components.length], [0, 1]);
 });
 
-test("§9.92 옛 가격 입금 — 새 가격을 연 시각 1분 전 입금은 저절로 · 그 시각과 1분 뒤는 원장에게 묻는다 · 신청해 둔 분은 뒤에 들어와도 그대로", async () => {
+test("§9.92 옛 가격 입금 — 12월 31일 23:59 까지 통장에 들어온 돈은 저절로 · 1월 1일 0시부터와 시각을 못 읽은 돈은 원장에게 · 알림이 온 때로는 가르지 않는다", async () => {
   const { DEPOSIT_PRODUCTS } = await import("../config/payments.js");
-  const paid = Date.parse("2026-12-02T09:14:00+09:00");                    // DEP33 이 들어온 시각
-  const run = async (since, { text = DEP33, tables = {} } = {}) => {
-    const h = e2e7({ autoKnown: true, products: DEPOSIT_PRODUCTS, newPriceSince: since, tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5 }], ...tables } });
-    await h.send(text);
+  const LATE = "2027-01-02T15:00:00+09:00";                                 // 알림이 늦게 온 때(개편 뒤)
+  const run = async (occurred_at, { amount = 140000, posted_at = null, received_at = LATE, tables = {} } = {}) => {
+    const h = e2e7({ autoKnown: true, products: DEPOSIT_PRODUCTS, tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5 }], ...tables } });
+    const row = { id: 1, direction: "in", amount, counterparty: "홍길동", occurred_at, posted_at, received_at, notified_at: null, match_kind: null };
+    h.db.bank_alerts.push(row);
+    await h.match.onSaved({ ...row });
     return h;
   };
-  // 새 가격을 열기 1분 전에 들어온 돈 — 옛 가격 33회로 저절로
-  let h = await run(async () => paid + 60_000);
-  assert.deepEqual([h.db.payment_requests.length, h.db.payment_requests[0].games, h.db.payment_requests[0].amount], [1, 33, 140000]);
-  // 연 바로 그 시각 · 연 지 1분 뒤 — 넣지 않고 DM · 버튼은 남는다
-  for (const since of [paid, paid - 60_000]) {
-    h = await run(async () => since);
-    assert.equal(h.db.payment_requests.length + h.db.payments.length, 0);
+  // 12월 31일 23:59 에 넣은 돈 — 알림이 1월 2일에 와도 옛 가격 33회 · 결제한 날은 31일
+  let h = await run("2026-12-31T23:59:00+09:00");
+  assert.deepEqual([h.db.payments.length, h.db.payments[0].games, h.db.payment_requests[0].paid_on], [1, 33, "2026-12-31"]);
+  // 0시부터 — 넣지 않고 DM · 버튼은 남는다
+  for (const t of ["2027-01-01T00:00:00+09:00", "2027-01-01T00:01:00+09:00", "2027-01-05T10:00:00+09:00"]) {
+    h = await run(t);
+    assert.equal(h.db.payment_requests.length + h.db.payments.length, 0, t);
     assert.equal(h.dms.length, 1);
-    assert.match(h.dms[0].text, /참고 · 새 가격으로 바뀐 뒤에 들어온 옛 가격이라 저절로 넣지 않았어요/);
+    assert.match(h.dms[0].text, /참고 · 1월 1일부터 들어온 옛 가격이라 저절로 넣지 않았어요/);
     assert.equal(h.dms[0].components[0].components[0].label, "33P 로 반영");
   }
-  // 원장이 확인하고 누르면 들어간다
-  await h.click(`bankok:${h.db.bank_alerts[0].id}:99:lesson33`);
+  await h.click("bankok:1:99:lesson33");                                     // 원장이 받기로 하고 누르면 들어간다
   assert.deepEqual([h.db.payments.length, h.db.payments[0].games], [1, 33]);
-  // 시각을 못 읽거나 비었으면 묻는 쪽
-  for (const f of [async () => null, async () => { throw new Error("db"); }]) {
-    h = await run(f);
+  // 은행 시각을 못 읽었다 — 알림이 뜬 때 · 받은 때가 31일이어도 묻는다
+  for (const x of [{}, { posted_at: "2026-12-31T20:00:00+09:00" }, { received_at: "2026-12-31T20:00:00+09:00" }]) for (const t of [null, "모름"]) {
+    h = await run(t, x);
     assert.equal(h.db.payment_requests.length, 0);
-    assert.match(h.dms[0].text, /새 가격을 언제 열었는지 못 읽어서/);
+    assert.match(h.dms[0].text, /통장에 들어온 시각을 못 읽어서/);
   }
-  // 새 가격 금액은 연 뒤에도 저절로
-  h = await run(async () => paid - 60_000, { text: "150,000원 입금\n홍길동 → 내 토스뱅크 개인사업자 통장" });
+  // 새 가격 금액은 시각과 관계없이 저절로
+  for (const t of [null, "2027-01-01T00:00:00+09:00"]) assert.equal((await run(t, { amount: 150000 })).db.payments[0].games, 30);
+  // 옛 가격으로 신청해 둔 분 — 신청은 그대로 짝이 되고 1월부터면 한 줄이 붙는다. 승인하면 신청에 적힌 옛 회차가 들어간다
+  const req = (created_at) => ({ payment_requests: [{ id: 41, status: "pending", student_id: 99, student_name: "홍길동", kind: "판수", games: 33, amount: 140000, paid_on: "2026-12-31", pay_channel: "transfer", hold_note: null, created_at }] });
+  h = await run("2026-12-31T23:59:00+09:00", { tables: req("2026-12-31T14:50:00Z") });
+  assert.match(h.dms[0].text, /짝: 결제 신청 #41/);
+  assert.doesNotMatch(h.dms[0].text, /옛 가격/);
+  h = await run("2027-01-01T00:00:00+09:00", { tables: req("2026-12-31T14:50:00Z") });
+  assert.match(h.dms[0].text, /짝: 결제 신청 #41 · 판수\n참고 · 1월 1일부터 들어온 옛 가격이라/);
+  h = await run("2027-01-01T00:00:00+09:00", { tables: req("2026-12-27T00:00:00Z") });
+  assert.match(h.dms[0].text, /참고 · 1월 1일부터 들어온 옛 가격이라/);
+  assert.equal(h.dms[0].components[0].components[0].custom_id, "bankreq:1:41");
+  await h.click("bankreq:1:41");
+  assert.deepEqual([h.db.payment_requests[0].status, h.db.payments[0].games, h.db.payments[0].amount], ["approved", 33, 140000]);
+});
+
+test("§9.92.1 통장 입금으로 카드 결제 신청을 승인하지 않는다 — 짝 후보에서 빼고 · 전에 보낸 버튼도 누를 때 막는다 · 멈춘 신청과 결제한 날을 모르는 신청도", async () => {
+  const card = { id: 50, status: "pending", student_id: 7, student_name: "김철수", kind: "판수", games: 30, amount: 150000, paid_on: "2026-11-29", pay_channel: "groble", hold_note: null, memo: "앱 카드 결제 신청" };
+  const students = [{ id: 7, name: "김철수", status: "active", trainer_id: 5 }];
+  // 후보 — 이름 없는 입금(7일) · 이름 같은 신청(48시간 · 14일) 어디에도 안 나온다
+  for (const [text, days] of [["토스뱅크 입금 150,000원", 3], ["150,000원 입금\n김철수 → 내 토스뱅크 개인사업자 통장", 1], ["150,000원 입금\n김철수 → 내 토스뱅크 개인사업자 통장", 5]]) {
+    const h = e2e7({ tables: { students, payment_requests: [{ ...card, created_at: agoD(days) }] } });
+    const r = await h.send(text);
+    assert.equal(r.body.match, "none");
+    assert.ok(!JSON.stringify(h.dms).includes("#50") && !JSON.stringify(h.dms).includes("bankreq"), text);
+  }
+  // 전에 보낸 버튼
+  const unknown = "앱 카드 결제 신청 · 결제일 안 적음";
+  for (const [x, want] of [[{}, /그로블 카드 결제라/], [{ hold_note: "그로블에서 환불된 결제야" }, /그로블 카드 결제라/], [{ memo: unknown }, /그로블 카드 결제라/],
+    [{ pay_channel: "transfer", hold_note: "금액 정정 중" }, /승인이 멈춰 있어요\(금액 정정 중\)/], [{ pay_channel: null, memo: unknown }, /결제한 날을 몰라요/]]) {
+    const h = e2e7({ tables: { students, payment_requests: [{ ...card, created_at: agoD(3), ...x }], bank_alerts: [{ id: 1, direction: "in", amount: 150000, counterparty: null, match_kind: null }] } });
+    const c = await h.click("bankreq:1:50");
+    assert.match(c.ephemeral, want);
+    assert.doesNotMatch(c.ephemeral, /\n/, "한 줄");
+    assert.equal(c.content, undefined, "입금 글과 버튼은 그대로 둔다");
+    assert.deepEqual([h.db.payment_requests[0].status, h.db.payments.length, h.db.bank_alerts[0].match_kind], ["pending", 0, null]);
+  }
+  // 계좌이체 신청은 종전대로 · 읽은 뒤 승인 직전에 멈춰도 넣지 않는다
+  const ok = { ...card, pay_channel: "transfer", memo: "앱 입금 신청 · 입금자 김철수", created_at: agoD(3) };
+  let h = e2e7({ tables: { students, payment_requests: [{ ...ok }] } });
+  await h.send("토스뱅크 입금 150,000원");
+  await h.click(`bankreq:${h.db.bank_alerts[0].id}:50`);
   assert.equal(h.db.payments[0].games, 30);
-  // 옛 가격으로 신청해 둔 분(5일 전) — 연 뒤에 들어와도 그 신청과 짝
-  h = await run(async () => paid - 60_000, { tables: { payment_requests: [{ id: 41, status: "pending", student_id: 99, student_name: "홍길동", kind: "판수", games: 33, amount: 140000, created_at: agoD(5) }] } });
-  assert.doesNotMatch(h.dms[0].text, /옛 가격이라/);
-  assert.equal(h.dms[0].components[0].components[0].custom_id, `bankreq:${h.db.bank_alerts[0].id}:41`);
+  h = e2e7({ tables: { payment_requests: [{ ...ok }], bank_alerts: [{ id: 1, direction: "in", amount: 150000, counterparty: null, match_kind: null }] } });
+  Object.defineProperty(h.db, "students", { get() { h.db.payment_requests[0].hold_note = "방금 멈춤"; return students; } });
+  assert.match((await h.click("bankreq:1:50")).content, /방금 처리됐거나 승인이 멈췄어요/);
+  assert.equal(h.db.payments.length, 0);
 });
 
 test("§9.45.7 48시간 짝이 있으면 종전 그대로 — 후보 · 버튼 없음 · 추론 재료 표가 없어도 DM 은 간다", async () => {

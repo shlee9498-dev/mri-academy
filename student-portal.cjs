@@ -611,18 +611,17 @@ module.exports = function mountStudentPortal(app, deps) {
         // 카드가 못 가도 신청 행은 남긴다 — 막으면 이미 보낸 돈이 어디에도 안 남는다.
         // Discord DM(payreqCard) 대기 때문에 BFF 10초 타임아웃 → 재시도 중복 신청이 나지 않게 비동기로 분리한다.
         const hasPayreqCard = typeof deps.payreqCard === "function";
-        if (hasPayreqCard) {
-          Promise.resolve()
-            .then(() => deps.payreqCard?.(row))
-            .catch((e) => console.error("payreq_card_async", e?.message || e));
-        }
+        const cardSent = hasPayreqCard
+          ? Promise.resolve().then(() => deps.payreqCard?.(row)).catch((e) => { console.error("payreq_card_async", e?.message || e); return false; })
+          : Promise.resolve(false);
         // 담당 트레이너에게도 한 통(계약 §9.6). 운영진 대상이라 반말, 돈 문구라 이모지 없이.
         // 승인은 오너가 하고 트레이너는 알고만 있으면 된다 — 실패해도 신청은 끝난 것이다.
         // ⚠️ 현금영수증 번호는 트레이너 DM 에 싣지 않는다(계약 §9.5).
         const what = parsed.quantity > 1 ? `${p.label} × ${parsed.quantity}(${parsed.games}회)` : p.label;
         if (typeof deps.discordDM === "function") {
-          Promise.resolve()
-            .then(() => deps.discordDM?.(trainerDiscord, isCard
+          // 카드 신청의 담당은 늘 원장이다 — 승인 글이 갔으면 같은 내용을 한 번 더 보내지 않는다
+          (isCard ? cardSent : Promise.resolve(false))
+            .then((sent) => sent === true || deps.discordDM?.(trainerDiscord, isCard
               ? `카드 결제 신청이 들어왔어 — ${stu.name} ${what} ${parsed.won.toLocaleString("ko-KR")}원, 오너가 그로블 주문 확인 중이야`
               : `입금 신청이 들어왔어 — ${stu.name} ${what} ${parsed.won.toLocaleString("ko-KR")}원, 오너가 통장 확인 중이야`))
             .catch(() => {});

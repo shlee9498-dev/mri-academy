@@ -57,22 +57,4 @@ function chatbotPriceFacts(P, validityMonths = null, weekendPrices = loadedWeeke
   ].join("\n");
 }
 
-// ── 새 가격을 연 시각(§9.92) — ops_state 'price:new_since' { at } 한 줄. 새 가격 서버가 처음 켜질 때 스스로 적고, 그 뒤로는 고치지 않는다.
-//   날짜를 코드에 박지 않는다 — 올리는 때가 늦어져도 맞다. 실제로 연 때와 다르면 원장이 그 줄의 at 만 고치면 된다(1분 안에 따라온다).
-//   못 읽거나 못 적으면 던진다 — 부르는 쪽(bank-match)이 「모름」으로 보고 원장에게 묻는다.
-const PRICE_SINCE_KEY = "price:new_since";
-function createNewPriceSince({ stateGet, stateSet, now = () => Date.now(), cacheMs = 60_000 }) {
-  const bootAt = now();
-  let got = null, readAt = 0;
-  return async function newPriceSince() {
-    if (got != null && now() - readAt < cacheMs) return got;
-    const row = await stateGet(PRICE_SINCE_KEY);
-    const saved = Date.parse((row || {}).at || "");
-    if (row && !Number.isFinite(saved)) return null;                       // 손으로 고치다 틀린 값 — 덮어쓰지 않는다
-    if (!row) await stateSet(PRICE_SINCE_KEY, { at: new Date(bootAt).toISOString() });
-    got = row ? saved : bootAt; readAt = now();
-    return got;
-  };
-}
-
-module.exports = { loadPrices, chatbotPriceFacts, won, PRICE_SINCE_KEY, createNewPriceSince };
+module.exports = { loadPrices, chatbotPriceFacts, won };

@@ -172,6 +172,15 @@ test("POST 카드 — 링크 없으면 400 · 주문번호 저장 · 같은 주�
   assert.equal(ok.json.method, "card");
   const row = st.inserts[0].row;
   assert.deepEqual([row.pay_channel, row.deposit_ref, row.memo], ["groble", "G0001", "앱 카드 결제 신청 · 결제일 안 적음"]);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual([st.cards.length, st.dms.length], [1, 0], "승인 글이 갔으면 원장에게 같은 글을 또 보내지 않는다");
+  for (const cardHandler of [async () => false, async () => { throw new Error("dm"); }]) {   // 승인 글이 안 갔으면 이 글이라도 간다
+    Object.assign(st, { cardHandler, dms: [], inserts: [] });
+    assert.equal((await call("POST", "/payment-requests", { productKey: "lesson30", method: "card", orderNo: "G0001", confirmDuplicate: true })).status, 200);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(st.dms.length, 1);
+  }
+  st.cardHandler = null;
   assert.match(st.dms[0].text, /카드 결제 신청이 들어왔어/);
   // 카드 상품은 모두 이무리 것 — 듣던 담당(2)이나 고른 담당과 관계없이 원장 앞으로
   assert.deepEqual([row.trainer_id, row.trainer_name, st.dms[0].id], [1, "이무리", "lead-d"]);

@@ -621,7 +621,7 @@ test("server.js: groble-webhook.cjs 마운트 확인 · payments/students 쓰기
   assert.match(srv, /const insertGroblePayreq = \(row\) => sbInsert\("payment_requests", row\);/);
   // 승인을 멈추는 것은 대기 중이고 아직 안 멈춘 한 줄의 hold_note 뿐이다
   assert.ok(srv.includes('const holdGroblePayreq = (id, note) => sbPatch("payment_requests", `id=eq.${Number(id)}&status=eq.pending&hold_note=is.null`, { hold_note: note });'));
-  assert.ok(srv.includes('const fillGroblePaidOn = (id, paid_on, memo) => sbPatch("payment_requests", `id=eq.${Number(id)}&status=eq.pending`, { paid_on, memo });'));
+  assert.ok(srv.includes('const fillGroblePaidOn = (id, paid_on, memo) => sbPatch("payment_requests", `id=eq.${Number(id)}&status=eq.pending&memo=like.${encodeURIComponent(`*${payreqPaidOn.DAY_UNKNOWN}*`)}`, { paid_on, memo });'));
   assert.ok(srv.slice(idx, idx + 800).includes("holdPayreq: holdGroblePayreq") && srv.slice(idx, idx + 800).includes("fillPaidOn: fillGroblePaidOn"));
 });
 
@@ -720,7 +720,7 @@ function createPayreqHarness({
     holdPayreq,
     fillPaidOn: async (id, paid_on, memo) => {
       if (fillImpl) await fillImpl(id, paymentRequests);
-      const r = paymentRequests.find((x) => x.id === id && x.status === "pending");
+      const r = paymentRequests.find((x) => x.id === id && x.status === "pending" && /결제일 안 적음/.test(x.memo));
       return r ? [Object.assign(r, { paid_on, memo })] : [];
     },
     isDbReady: () => true,
@@ -928,9 +928,15 @@ test("같은 주문번호 신청과 그로블 내용이 다르면 승인을 멈�
   const no = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", games: 10 }], holdImpl: async (_id, rows) => { rows[0].status = "rejected"; } });
   assert.equal((await no.send(official())).statusCode, 503);
   assert.equal((await no.send(official())).body.payreqCreated, true);
-  // 멈추기가 실패하면 200 을 주지 않는다
-  const bad = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", games: 10 }], holdImpl: async () => { throw new Error("db"); } });
+  // 멈추기가 실패하면 503 이지만 원장에게는 바로 알린다 · 다시 오면 멈춘다
+  let down = true;
+  const bad = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", games: 10 }], holdImpl: async () => { if (down) throw new Error("db"); } });
   assert.equal((await bad.send(official())).statusCode, 503);
+  assert.match(bad.dms[0], /신청 #5과 그로블 내용이 달라/);
+  assert.doesNotMatch(bad.dms[0], /승인을 멈춰 뒀어/);
+  down = false;
+  assert.equal((await bad.send(official())).statusCode, 200);
+  assert.match(bad.dms[1], /승인을 멈춰 뒀어/);
 });
 
 test("결제한 날을 모르던 앱 신청 — 알림이 오면 그 날로 채우고 멈추지 않는다 · 다른 것이 다르면 채우고 멈춘다", async () => {
@@ -946,6 +952,11 @@ test("결제한 날을 모르던 앱 신청 — 알림이 오면 그 날로 채�
   const mid = createPayreqHarness({ paymentRequests: [{ ...unknown }], fillImpl: async (_id, rows) => { Object.assign(rows[0], { status: "approved", paid_on: "2026-12-29", memo: "" }); } });
   assert.equal((await mid.send(official())).statusCode, 200);
   assert.match(mid.dms[0], /결제한 날: 신청 2026-12-29 \/ 그로블 2026-12-23[\s\S]*이미 승인된/);
+  // 채우려는 순간에 원장이 다른 날을 적었다 — 덮지 않고 멈춘다
+  const typed = createPayreqHarness({ paymentRequests: [{ ...unknown }], fillImpl: async (_id, rows) => { Object.assign(rows[0], { paid_on: "2026-12-27", memo: "앱 카드 결제 신청" }); } });
+  assert.equal((await typed.send(official())).statusCode, 200);
+  assert.deepEqual([typed.paymentRequests[0].paid_on, typed.holds.length], ["2026-12-27", 1]);
+  assert.match(typed.dms[0], /결제한 날: 신청 2026-12-27 \/ 그로블 2026-12-23/);
   const no = createPayreqHarness({ paymentRequests: [{ ...unknown }], fillImpl: async (_id, rows) => { rows[0].status = "rejected"; } });
   assert.equal((await no.send(official())).statusCode, 503);
 });
@@ -968,6 +979,14 @@ test("원장에게 실제로 닿았을 때만 200 — 읽지 못한 알림 · �
   await r2.send(refund); r2.sw.dm = true;
   assert.equal((await r2.send(refund)).statusCode, 200);
   assert.match(r2.dms.at(-1), /#5 로 이미 승인됐어/);
+  // 환불인데 승인을 못 멈췄다 — DM 은 가고 503 · 다시 오면 멈추고 200
+  let down = true;
+  const r3 = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101" }], holdImpl: async () => { if (down) throw new Error("db"); } });
+  assert.equal((await r3.send(refund)).statusCode, 503);
+  assert.match(r3.dms[0], /#5 가 아직 승인 전이야/);
+  down = false;
+  assert.equal((await r3.send(refund)).statusCode, 200);
+  assert.deepEqual([r3.holds.length, /승인을 멈춰 뒀어/.test(r3.dms[1])], [1, true]);
   // 비밀값도 채널도 없을 때 10분 안에 11번째부터 — DM 을 아낀 것은 닿은 것이 아니다
   const many = createPayreqHarness({ env: { GROBLE_ALERT_WEBHOOK_URL: "" } });
   const codes = [];
@@ -1062,11 +1081,17 @@ test("승인 카드에 덧붙는 확인할 것 — 별명으로 찾은 사람 ·
   const row = { ...SAME, id: 5, requested_by: "groble:webhook", deposit_ref: "ABCD-1234" };
   const q = []; const sel = (rows) => async (_t, s) => { q.push(s); return rows; };
   assert.deepEqual(await mod.cardNotes(sel([row]), row), ["그로블 별명으로 찾은 사람이라 다를 수 있어"], "자기 자신은 빼고 본다");
-  assert.match(q[0], /pay_channel=eq\.groble&status=in\.\(pending,approved\)&amount=eq\.150000&paid_on=gte\.2026-12-22&paid_on=lte\.2026-12-24/);
+  assert.match(q[0], /pay_channel=eq\.groble&status=in\.\(pending,approved\)&amount=eq\.150000&order=id\.desc/);
   const app = { ...SAME, id: 4, requested_by: "app:101", deposit_ref: "abcd-1234" };
   assert.match((await mod.cardNotes(sel([app]), row))[1], /비슷한 신청 #4이 있어/);
   assert.match((await mod.cardNotes(sel([row]), app))[0], /비슷한 신청 #5이 있어/);
   assert.deepEqual(await mod.cardNotes(sel([{ ...app, student_id: 102 }]), app), [], "다른 사람");
+  // 결제한 날이 이틀 넘게 다르면 다른 결제 · 어느 한쪽이라도 모르면 날짜와 관계없이 알린다
+  assert.equal((await mod.cardNotes(sel([{ ...app, paid_on: "2026-12-25" }]), row)).length, 1);
+  assert.equal((await mod.cardNotes(sel([{ ...app, paid_on: "2026-12-24" }]), row)).length, 2);
+  const late = { ...app, paid_on: "2026-12-30", memo: "앱 카드 결제 신청 · 결제일 안 적음" };
+  assert.match((await mod.cardNotes(sel([late]), row))[1], /비슷한 신청 #4이 있어/);
+  assert.match((await mod.cardNotes(sel([row]), late))[0], /비슷한 신청 #5이 있어/);
   assert.match((await mod.cardNotes(sel([]), { ...row, amount: 100 }))[1], /정가는 150,000원인데 더 적게 냈어/);
   assert.match(fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8"), /groble-webhook\.cjs"\)\.cardNotes\(sbSelect, req\)\.catch/);
 });

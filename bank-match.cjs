@@ -2,6 +2,7 @@
 const { ensureStudentActiveOnPayment, isEligibleKind } = require("./student-reactivate.cjs");
 const { loadTrace, settleTrainer } = require("./lesson-intake.cjs");
 const { isClosedId, isClosedUtm, isLessonKind, clearedTrainer, UNASSIGNED_NAME } = require("./closed-trainers.cjs");
+const { dayUnknown } = require("./payreq-paid-on.cjs");
 // ═══════════════ 입금 알림 → 열린 신청 짝 찾기 · 오너 DM (계약 §9.45 · docs/bank-alerts.md §9 · 지휘 10/28) ═══════════════
 // 통장 알림(bank_alerts 한 줄)이 「입금 · 금액 읽음」이면 열린 신청 셋 중에서 짝 후보를 찾아 오너에게 DM 한 통을 보낸다.
 // ⚠️ payments 행 · 결제 신청 승인은 서버가 혼자 만들지 않는다(통장 1줄 = payments 1행은 지금처럼 회계 대조 · 오너가 지킨다).
@@ -114,6 +115,22 @@ const kstHm = (iso) => {
 };
 const kstMd = (iso) => { const d = new Date(Date.parse(iso) + 9 * 3600_000); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
 const kstDate = (ms) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
+// 옛 가격은 2026-12-31 까지 통장에 들어온 돈만(오너 결정 · §9.92). 은행이 적은 입금 시각(occurred_at)으로만 가른다 — 알림이 온 때는 입금한 때가 아니다.
+//   그 뒤에 들어왔거나 시각을 못 읽었으면 까닭 한 줄(저절로 넣지 않는다) · 옛 가격이 아니거나 31일까지면 null
+const OLD_PRICE_END = Date.parse("2027-01-01T00:00:00+09:00");
+function oldPriceNote(alert, products) {
+  if (!(products || []).some((p) => p.oldPrice)) return null;
+  const at = Date.parse(alert.occurred_at || "");
+  if (!Number.isFinite(at)) return "통장에 들어온 시각을 못 읽어서 옛 가격을 저절로 넣지 않았어요 · 12월 31일까지 들어온 돈이면 옛 가격이 맞아요";
+  return at < OLD_PRICE_END ? null : "1월 1일부터 들어온 옛 가격이라 저절로 넣지 않았어요 · 옛 가격으로 받을지 정해 주세요";
+}
+// 통장 입금으로 승인하면 안 되는 신청이면 까닭과 할 일 한 줄 — 카드 결제 · 멈춘 신청 · 결제한 날을 모르는 신청(§9.92.1). 전에 보낸 버튼도 누를 때 여기서 막힌다
+function requestStop(q) {
+  if (q.pay_channel === "groble") return `결제 신청 #${q.id} 은 그로블 카드 결제라 통장 입금으로 승인할 수 없어요. 카드 결제 승인 글에서 처리하고 이 입금은 따로 확인해 주세요`;
+  if (q.hold_note) return `결제 신청 #${q.id} 은 승인이 멈춰 있어요(${String(q.hold_note).slice(0, 120)}). 내용을 확인하고 그 신청 글에서 처리해 주세요`;
+  if (dayUnknown(q)) return `결제 신청 #${q.id} 은 결제한 날을 몰라요. 그 신청 글의 「결제한 날 고치기」에 적고 승인해 주세요`;
+  return null;
+}
 const alertAt = (alert, now) => Date.parse(alert.occurred_at || alert.posted_at || alert.received_at || "") || now;
 
 // ═══════════════ 추론(§9.45.7) — 순수 함수 ═══════════════
@@ -268,10 +285,10 @@ function dmText(alert, d, auto = null, inf = null, applied = null) {
   }
   if (d.status === "matched") {
     const p = d.pick;
-    return `💰 입금 확인 · ${head}\n짝: ${ref(p)} · ${p.product || KIND_LABEL[p.kind]}\n→ 상담 진행해 주세요\n(결제 기록은 지금처럼 회계 대조 · 승인으로 확정)`;
+    return `💰 입금 확인 · ${head}\n짝: ${ref(p)} · ${p.product || KIND_LABEL[p.kind]}${d.note ? `\n참고 · ${d.note}` : ""}\n→ 상담 진행해 주세요\n(결제 기록은 지금처럼 회계 대조 · 승인으로 확정)`;
   }
   if (d.status === "multiple") {
-    return `💰 입금 확인 · ${head}\n짝 후보가 ${d.others.length}개라 못 골랐어요: ${d.others.map(ref).join(", ")}\n→ 통장 보고 맞는 신청을 골라 진행해 주세요`;
+    return `💰 입금 확인 · ${head}\n짝 후보가 ${d.others.length}개라 못 골랐어요: ${d.others.map(ref).join(", ")}${d.note ? `\n참고 · ${d.note}` : ""}\n→ 통장 보고 맞는 신청을 골라 진행해 주세요`;
   }
   if (auto === "known" && applied && applied.ok) {
     return `💰 입금 확인 · ${head}\n이름이 명부에 하나뿐이고 레슨 금액이라 트레이너 P로 자동 반영했어요\n${appliedLine(applied)}`;
@@ -285,7 +302,6 @@ function dmText(alert, d, auto = null, inf = null, applied = null) {
 
 // ═══════════════ DB 읽기 · 기록 · DM ═══════════════
 // deps: sbSelect, sbPatch, sbInsert, notifyOwner(text, { components }) → true/false, levelTestFee, products() → DEPOSIT_PRODUCTS,
-//       newPriceSince() → 새 가격을 연 시각 ms | null(ops_state price:new_since · §9.92),
 //       lowRemaining() → [{ id, name, remain }], autoKnown() → bool(env AUTO_MATCH_KNOWN_STUDENT ≠ "0"), autoExclude() → [명부 번호](원장 직접 담당),
 //       afterApprove(info), now, log
 function createBankMatch(deps) {
@@ -299,6 +315,7 @@ function createBankMatch(deps) {
   const autoExcluded = (id) => { try { const l = typeof deps.autoExclude === "function" ? deps.autoExclude() : deps.autoExclude; return Array.isArray(l) && l.map(Number).includes(Number(id)); } catch (_) { return false; } };
   const safe = (p, what) => p.catch((e) => { log.warn(`[bank-match] read ${what}`, e && e.status ? e.status : "error"); return []; });
   const enc = (s) => encodeURIComponent(String(s));
+  const NOT_CARD = "or=(pay_channel.is.null,pay_channel.neq.groble)";   // 카드 결제 신청은 통장 입금의 짝이 아니다
 
   async function candidates(alert, { windowMs = WINDOW_MS } = {}) {
     const at = Date.parse(alert.occurred_at || alert.posted_at || "") || now();
@@ -306,7 +323,7 @@ function createBankMatch(deps) {
     const amt = Number(alert.amount);
     const levelFee = await fee();
     const [pr, ia, co] = await Promise.all([
-      safe(sbSelect("payment_requests", `select=id,student_name,kind,amount,created_at,memo,student_id&status=eq.pending&amount=eq.${amt}&created_at=gte.${since}&limit=20`), "payment_requests"),
+      safe(sbSelect("payment_requests", `select=id,student_name,kind,amount,created_at,memo,student_id&status=eq.pending&amount=eq.${amt}&created_at=gte.${since}&${NOT_CARD}&limit=20`), "payment_requests"),
       levelFee === amt
         ? safe(sbSelect("intake_applications", `select=id,real_name,display_name,created_at&status=in.(booked,tested)&deposit_confirmed_at=is.null&created_at=gte.${since}&limit=20`), "intake")
         : Promise.resolve([]),
@@ -372,19 +389,16 @@ function createBankMatch(deps) {
   // 4순위 — 최근 7일 대기 결제 신청(금액 같음)
   async function recentRequests(alert, at) {
     const since = new Date(at - RECENT_MS).toISOString();
-    const rows = await safe(sbSelect("payment_requests", `select=id,student_name,kind,amount,created_at,memo,student_id&status=eq.pending&amount=eq.${Number(alert.amount)}&created_at=gte.${since}&order=created_at.desc&limit=10`), "payment_requests(recent)");
+    const rows = await safe(sbSelect("payment_requests", `select=id,student_name,kind,amount,created_at,memo,student_id&status=eq.pending&amount=eq.${Number(alert.amount)}&created_at=gte.${since}&${NOT_CARD}&order=created_at.desc&limit=10`), "payment_requests(recent)");
     return rows.map((r) => ({ kind: "payment_request", id: r.id, name: depositorName(r), amount: r.amount, created_at: r.created_at, product: r.kind || null, student_id: r.student_id || null }));
   }
 
-  // 옛 가격 입금(§9.92) — 새 가격을 연 시각 전에 들어온 돈은 종전대로(명부 한 명이면 저절로), 그 시각부터는 저절로 넣지 않고 원장에게 묻는다(버튼은 그대로).
-  //   옛 가격으로 신청해 둔 분은 여기까지 안 온다(신청과 짝이 먼저 맞는다). 시각을 못 읽거나 아직 안 적혔으면 묻는 쪽으로.
-  async function askOldPrice(inf, at) {
-    if (!deps.newPriceSince || !inf || !inf.products.some((p) => p.oldPrice) || inf.picks.some((p) => p.kind === "request")) return inf;
-    let since = null;
-    try { since = await deps.newPriceSince(); } catch (e) { log.warn("[bank-match] price_since", e && e.status ? e.status : "error"); }
-    if (Number.isFinite(since) && at < since) return inf;
+  // 옛 가격 입금(§9.92) — 12월 31일까지 들어온 돈은 종전대로(명부 한 명이면 저절로) · 그 뒤거나 시각을 못 읽었으면 저절로 넣지 않고 원장에게 묻는다(버튼은 그대로).
+  function askOldPrice(inf, alert) {
+    const note = inf && oldPriceNote(alert, inf.products);
+    if (!note) return inf;
     inf.ambiguous.push({ kind: "old_price" });
-    inf.hints.push(Number.isFinite(since) ? "새 가격으로 바뀐 뒤에 들어온 옛 가격이라 저절로 넣지 않았어요" : "새 가격을 언제 열었는지 못 읽어서 옛 가격은 저절로 넣지 않았어요");
+    inf.hints.push(note);
     return inf;
   }
 
@@ -408,7 +422,7 @@ function createBankMatch(deps) {
         ctx.low = low.map((r) => ({ id: Number(r.id), name: r.name, remain: Number(r.remain), trainer_id: tr.get(Number(r.id)) || null, trainerName: tn.get(Number(tr.get(Number(r.id)))) || null }));
       }
     }
-    return askOldPrice(infer(alert, d, ctx), at);
+    return askOldPrice(infer(alert, d, ctx), alert);
   }
 
   // 판수가 들어갈 트레이너 — ① 수강생 담당(살아 있는 staff) ② 판수 상품이고 담당 미지정이면 최근 14일 상담(trainer_id · utm_content) ·
@@ -478,10 +492,12 @@ function createBankMatch(deps) {
 
     // ① 대기 결제 신청 승인(2 · 4순위) — 명부 번호가 없으면 이름 정확 일치 한 명으로 잇는다
     if (Number(requestId) > 0) {
-      const q = (await safe(sbSelect("payment_requests", `select=id,status,student_id,student_name,kind,amount,games,trainer_id,requested_by&id=eq.${Number(requestId)}&limit=1`), "payment_requests(one)"))[0];
+      const q = (await safe(sbSelect("payment_requests", `select=id,status,student_id,student_name,kind,amount,games,trainer_id,requested_by,pay_channel,hold_note,memo&id=eq.${Number(requestId)}&limit=1`), "payment_requests(one)"))[0];
       if (!q) return { ok: false, code: "no_request", why: "결제 신청을 못 찾았어요" };
       if (q.status !== "pending") return { ok: false, code: "not_pending", why: `결제 신청 #${q.id} 은 이미 ${q.status} 이에요` };
       if (Number(q.amount) !== Number(alert.amount)) return { ok: false, code: "amount_mismatch", why: "신청 금액과 입금 금액이 달라요" };
+      const stop = requestStop(q);
+      if (stop) return { ok: false, code: "stopped", why: stop };
       let sid = Number(q.student_id) || 0;
       if (!sid) {
         const studs = await studentsByName(q.student_name);
@@ -542,13 +558,13 @@ function createBankMatch(deps) {
   // 승인(status → approved · §18d) → bank_alerts 짝 기록 → 본표 번호 다시 읽기
   async function approve(alert, requestId, student, product, { decidedBy, nowIso, created, trainerId = null }) {
     let patched;
-    try { patched = await sbPatch("payment_requests", `id=eq.${Number(requestId)}&status=eq.pending`, { status: "approved", decided_by: String(decidedBy), decided_at: nowIso, student_id: student.id }); }
+    try { patched = await sbPatch("payment_requests", `id=eq.${Number(requestId)}&status=eq.pending&hold_note=is.null`, { status: "approved", decided_by: String(decidedBy), decided_at: nowIso, student_id: student.id }); }
     catch (e) {
       let why = ""; try { why = String(JSON.parse(e && e.body || "{}").message || ""); } catch (_) {}
       log.warn("[bank-match] approve", e && e.status ? e.status : "error");
       return { ok: false, code: "db_rejected", why: `DB 가 승인을 거부했어요${why ? ` — ${why.slice(0, 200)}` : ""} · 결제 신청 #${requestId} 은 대기 그대로`, requestId };
     }
-    if (!Array.isArray(patched) || !patched.length) return { ok: false, code: "not_pending", why: `결제 신청 #${requestId} 은 이미 처리됐어요`, requestId };
+    if (!Array.isArray(patched) || !patched.length) return { ok: false, code: "not_pending", why: `결제 신청 #${requestId} 은 방금 처리됐거나 승인이 멈췄어요. 그 신청 글을 확인해 주세요`, requestId };
     let claimed = [];
     try { claimed = await sbPatch("bank_alerts", `id=eq.${Number(alert.id)}&match_kind=is.null`, { match_status: "matched", match_kind: "payment_request", match_ref: Number(requestId) }); }
     catch (e) { log.warn("[bank-match] claim-apply", e && e.status ? e.status : "error"); }
@@ -597,6 +613,7 @@ function createBankMatch(deps) {
     }
     if (r && r.ok) return { content: `✅ 반영했어요\n${appliedLine(r)}`, components: [], result: r };
     const why = (r && r.why) || "반영하지 못했어요";
+    if (r && r.code === "stopped") return { ephemeral: why, result: r };          // 입금 글과 「직접 처리」 버튼은 그대로 둔다
     // 이미 처리됐거나 신청이 남아 있으면 버튼을 거두고, 일시 오류면 버튼을 그대로 둔다(다시 누를 수 있게)
     const final = r && ["already", "not_pending", "duplicate", "amount_mismatch", "no_product", "unlinked", "name_exists"].includes(r.code);
     return final ? { content: `반영 안 함 · ${why}`, components: [], result: r } : { ephemeral: `${why} · 잠시 뒤 다시 눌러 주세요`, result: r };
@@ -609,6 +626,7 @@ function createBankMatch(deps) {
     let d;
     try { d = decide(row, await candidates(row), { now: now() }); }
     catch (e) { log.error("[bank-match] decide", e && e.message); d = { status: "none", pick: null, others: [], amountOnly: [] }; }
+    if (d.status !== "none") d.note = oldPriceNote(row, productsFor(await products(), row.amount));
     const patch = {
       match_status: d.status,
       match_kind: d.pick ? d.pick.kind : null,
@@ -656,5 +674,5 @@ function createBankMatch(deps) {
   return { candidates, onSaved, buildInference, applyInferred, onButton, studentsByName };
 }
 
-module.exports = { codeScore, consultCode, depositorName, WINDOW_MS, WIDE_MS, RECENT_MS, LOW_REMAIN, KIND_LABEL, AUTO_AMOUNT, autoConfirmable, nameParts, nameScore, nameVariants,
+module.exports = { OLD_PRICE_END, oldPriceNote, requestStop, codeScore, consultCode, depositorName, WINDOW_MS, WIDE_MS, RECENT_MS, LOW_REMAIN, KIND_LABEL, AUTO_AMOUNT, autoConfirmable, nameParts, nameScore, nameVariants,
   TRAINER_UTM_NAME, trainerNameFromUtm, productsFor, productFor, prodLabel, decide, infer, inferLines, buttonsFor, appliedLine, dmText, kstDate, createBankMatch };

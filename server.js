@@ -7680,8 +7680,6 @@ const trainerPick = require("./trainer-pick.cjs").createTrainerPick({
     const u = await botClient.users.fetch(String(oid)); await u.send({ content: text, components }); return true;
   },
 });
-const newPriceSince = require("./price-book.cjs").createNewPriceSince({ stateGet: opsStateGetStrict, stateSet: opsStateSetStrict });
-if (process.env.SUPABASE_URL) newPriceSince().catch((e) => console.error("price_since", e?.status || e?.message));   // 켜질 때 한 번 — 입금이 없어도 연 시각을 남긴다
 const bankMatch = require("./bank-match.cjs").createBankMatch({
   // 통장 짝 반영 승인 → 담당이 비었으면 고르기 DM(§9.90) · 유비서 결제 확인 안내(Item 687 · 기본 OFF)
   afterApprove: (info) => {
@@ -7690,7 +7688,6 @@ const bankMatch = require("./bank-match.cjs").createBankMatch({
   },
   sbSelect, sbPatch, sbInsert, levelTestFee: () => require("./intake-api.cjs").levelTestWon(),
   products: async () => (await import("./config/payments.js")).DEPOSIT_PRODUCTS,
-  newPriceSince: () => newPriceSince(),                              // 옛 가격 입금을 가르는 시각(§9.92)
   lowRemaining: async () => (await remainFromDB()).lessons,            // 잔여 P(아래 remainFromDB · 수료 · 중지 제외)
   autoKnown: () => process.env.AUTO_MATCH_KNOWN_STUDENT !== "0",
   autoExclude: () => String(process.env.BANK_AUTO_EXCLUDE_STUDENTS || "").split(",").map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0),
@@ -9350,8 +9347,8 @@ if (googleCalendar && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_R
 // 그로블 웹훅 전용 pending payment_requests 생성기(Item #680) — payment_requests 단일 테이블만 쓰며
 // payments / students / lesson_enrollments / courses 쓰기는 구조적으로 차단(무사고 원칙 유지).
 const insertGroblePayreq = (row) => sbInsert("payment_requests", row);
-// 결제한 날을 모르던 카드 신청에 그로블 결제 날을 채운다 — 대기 중인 한 줄의 paid_on · memo 만
-const fillGroblePaidOn = (id, paid_on, memo) => sbPatch("payment_requests", `id=eq.${Number(id)}&status=eq.pending`, { paid_on, memo });
+// 결제한 날을 모르던 카드 신청에 그로블 결제 날을 채운다 — 대기 중이고 **아직 모름인** 한 줄의 paid_on · memo 만(원장이 그 사이 적은 날을 덮지 않는다)
+const fillGroblePaidOn = (id, paid_on, memo) => sbPatch("payment_requests", `id=eq.${Number(id)}&status=eq.pending&memo=like.${encodeURIComponent(`*${payreqPaidOn.DAY_UNKNOWN}*`)}`, { paid_on, memo });
 // 그로블 내용과 다르거나 환불된 신청의 승인을 멈춘다 — 대기 중이고 아직 안 멈춘 한 줄의 hold_note 만 적는다(정정 대기 §48 과 같은 칸 · 반려는 그대로 된다)
 const holdGroblePayreq = (id, note) => sbPatch("payment_requests", `id=eq.${Number(id)}&status=eq.pending&hold_note=is.null`, { hold_note: note });
 

@@ -76,23 +76,6 @@ test("챗봇 가격 — 정본(config/payments.js)에서 만든다 · 옛 금액
   }
 });
 
-test("새 가격을 연 시각(§9.92) — 처음 켜질 때 한 번 적고 다시 켜져도 그대로 · 원장이 고치면 따라온다 · 틀린 값은 덮지 않는다", async () => {
-  const db = new Map(); let t = Date.parse("2027-01-02T03:00:00Z");
-  const make = () => priceBook.createNewPriceSince({ stateGet: async (k) => db.get(k) || null, stateSet: async (k, v) => { db.set(k, v); }, now: () => t });
-  const opened = t, first = make();
-  t += 5_000;
-  assert.equal(await first(), opened);                                       // 적은 때가 아니라 켜진 때
-  t += 3600_000;
-  assert.equal(await make()(), opened);                                      // 다시 배포해도 안 바뀐다
-  db.set(priceBook.PRICE_SINCE_KEY, { at: "2027-01-02T12:30:00+09:00" });
-  t += 61_000;
-  assert.equal(await first(), Date.parse("2027-01-02T03:30:00Z"));
-  db.set(priceBook.PRICE_SINCE_KEY, { at: "내일" });
-  assert.equal(await make()(), null);
-  assert.deepEqual(db.get(priceBook.PRICE_SINCE_KEY), { at: "내일" });
-  await assert.rejects(priceBook.createNewPriceSince({ stateGet: async () => { throw new Error("db"); }, stateSet: async () => {} })());
-});
-
 test("테스트 계정 표 — 한 벌(공개 지표 · 트레이너 명부 isTest)", () => {
   assert.equal(isTestStudent(106), true);
   assert.equal(isTestStudent("106"), true);
