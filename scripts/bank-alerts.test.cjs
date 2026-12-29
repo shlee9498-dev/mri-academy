@@ -2176,6 +2176,22 @@ test("§9.45.8 × §9.91.8 신청 카드 — 승인하면서 이을 입금의 �
   assert.match(card.screen.content, /\*\*2027-01-09\*\* → 새 규칙[^]*결제한 날이 바뀌었어/);
 });
 
+test("§9.45.8 넷째 새 수강생 버튼이 서버 둘에 갔고, 신청을 만든 직후 다른 서버가 그 신청을 입금에 이어 두기만 했어도 — 만든 쪽이 끝까지 넣는다 · 한 번만", async () => {
+  for (const kind of ["banknew", "bankok"]) {
+    const hook = {}, [a, c, t] = twoServers({}, { hook, autoKnown: false }), who = kind === "banknew" ? "김새봄" : "홍길동";
+    await a.send(dep(55000, who));
+    const btn = idsOf(a).find((x) => x.startsWith(kind));
+    let other = null;
+    hook.inserted = async (tb) => { if (tb === "payment_requests" && !other) { other = c.click(btn); await other; } };
+    const r = await a.click(btn);
+    assert.ok(other, kind);
+    assert.match(r.content, /^✅ 반영했어요|이미 .*처리됐어요/, kind);
+    assert.deepEqual([t.payments.length, a.points(), t.payment_requests.filter((q) => q.status === "pending").length], [1, 10, 0], kind);
+    await a.click(btn); await c.click(btn);
+    assert.equal(a.points(), 10, kind);
+  }
+});
+
 // ── 무작위 순서 — 한 번 낸 돈(55,000원) · 신청 0~3건 · 끊김 · 꺼짐 · 겹쳐 누름. 원장은 정직하다(통장에 한 번 찍힌 것을 안다).
 //   셋 가운데 하나(번호가 3의 배수)는 알림이 며칠씩 늦는다 — 시작한 때부터 많아야 13일쯤이라 늘 14일 안이다.
 //   또 하나(나머지가 1)는 입금이 온 뒤 이틀을 넘겨 다른 금액 신청이 들어온다 — 옛 입금 글이 답 없이 남아 있을 때.
