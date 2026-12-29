@@ -914,10 +914,12 @@ function createBankMatch(deps) {
       let claimed = false;
       try {
         claimed = ((await sbPatch("bank_alerts", `id=eq.${Number(alert.id)}&match_kind=is.null`, { match_status: "matched", match_kind: "payment_request", match_ref: rid })) || []).length > 0;
-        if (!claimed) {                                               // 다른 서버가 같은 신청을 이어서 넣는 중이면 그 신청을 거두지 않는다
+        if (!claimed) {
           const a = await readAlert(alert.id).catch(() => null);
-          if (a && Number(a.match_ref) !== rid) await dropFresh();
-          return { ok: false, code: "already", why: "이 입금은 이미 처리됐어요" };
+          // 방금 만든 신청에 다른 서버가 이어 두기만 했다(adopt) — 승인은 대기 중일 때만 되니 이어서 넣어도 한 번이다
+          const mine = !!a && a.match_kind === "payment_request" && Number(a.match_ref) === rid;
+          if (a && !mine) await dropFresh();
+          if (!mine || !fresh) return { ok: false, code: "already", why: "이 입금은 이미 처리됐어요" };
         }
       } catch (e) {
         log.warn("[bank-match] claim-apply", e && e.status ? e.status : "error");
