@@ -75,7 +75,7 @@ test("화면에 보인 규칙 = 실제로 들어가는 규칙 — 신청 1월 8�
   await assert.rejects(dayOf({ sbSelect: async () => { throw new Error("db down"); } }, { id: 7, kind: "판수", paid_on: D8 }), "읽지 못하면 어림하지 않는다");
   // 승인 저장 앞에서 — 보인 줄과 다르면 다시 보인다 · 갈렸으면 승인 버튼이 없다
   const srv = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "server.js"), "utf8");
-  const again = srv.indexOf('if ((action === "go" || action === "sure") && !q.hold_note) {\n'.replace("\n", srv.includes("\r\n") ? "\r\n" : "\n"));      // 「따로 들어온 돈이 맞아요」(sure)도 같은 확인을 거친다
+  const again = srv.indexOf('if ((action === "go" || action === "sure") && !q.hold_note) {\n'.replace(/\n/g, srv.includes("\r\n") ? "\r\n" : "\n"));      // 「따로 들어온 돈이 맞아요」(sure)도 같은 확인을 거친다
   assert.ok(srv.includes('return !line || (!/못 정함/.test(line) && String(itx.message?.content || "").includes(line));'));
   assert.ok(again > 0 && again < srv.indexOf('const approve = action === "go"'));
   assert.match(srv, /payreqButtons\(reqId, pickDay \? null : sid\)/);

@@ -1482,7 +1482,7 @@ function showReport(rep) {
   }
   if (rep.nextStep === "lesson") {
     $("ctaTitle").textContent = "한 번 더 다지고 가요";
-    $("ctaText").textContent = "기준선까지 조금 남았어요. 트레이너와 기초를 잡은 뒤 직강으로 넘어가면 훨씬 빨라요";
+    $("ctaText").textContent = "기준선까지 조금 남았어요. 개인레슨으로 기초를 잡은 뒤 직강으로 넘어가면 훨씬 빨라요";
   }
   const code = rep.reportCode ? encodeURIComponent(rep.reportCode) : "";
   if (code) { $("ctaDirect").href = `apply.html?coach=${code}`; $("ctaLesson").href = `apply.html?coach=${code}`; }

@@ -1,6 +1,6 @@
 "use strict";
 // 손님에게 보이는 수업 소개를 세 가지(레벨테스트 · 개인레슨 · 스쿼드 강의)로 나눈다(오너 2026-12-29).
-// 결제 상품명 「1:1 정밀 레벨 테스트 (단품)」과 가격표 · 약관은 토스 심사 대상이라 그대로여야 한다.
+// 결제창과 영수증에 나가는 이름 「1:1 정밀 레벨 테스트 (단품)」과 약관은 그대로 두고, 화면에 보이는 이름만 「레벨테스트」로 적는다(2026-12-30).
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -49,9 +49,14 @@ test("설정집 · 수강 후기 · 강의 일정의 신청 버튼도 레벨테�
   }
 });
 
-test("결제 상품명은 그대로다", () => {
-  assert.match(read("apply.html"), /name: "1:1 정밀 레벨 테스트 \(단품\)"/);
-  assert.match(read("index.html"), /<h3>1:1 정밀 레벨 테스트 \(단품\)<\/h3>/);
+test("결제창에 보내는 이름은 그대로고 화면에는 「레벨테스트」로 보인다", () => {
+  const apply = read("apply.html"), seen = (h) => h.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[\s\S]*?<\/\1>/g, "");
+  assert.match(apply, /name: "1:1 정밀 레벨 테스트 \(단품\)", label: "레벨테스트"/);
+  assert.match(apply, /orderName: currentFee\.name,/);
+  assert.match(apply, /currentFee = \{ name: fee\.name,/);
+  for (const id of ["payName", "depName"]) for (const m of apply.matchAll(new RegExp(`getElementById\\("${id}"\\)\\.textContent = ([^;]+);`, "g"))) assert.match(m[1], /^shownName\(/, id);
+  assert.match(read("index.html"), /<h3>레벨테스트<\/h3>/);
+  for (const f of ["index.html", "apply.html"]) assert.doesNotMatch(seen(read(f)), /1:1 정밀 레벨 ?테스트|트레이너 레슨/, f);
 });
 
 test("상담 챗봇은 1:1 문의를 개인레슨으로 알아듣는다", () => {

@@ -43,7 +43,10 @@ test("「너 어디서 자꾸 죽어?」 — 다섯 가지 모두 수업 하나 
     assert.ok($("askWhy").textContent.length > 20 && $("askGo").a.href);
     assert.ok(fs.existsSync(path.join(__dirname, "..", $("askPic").src)), $("askPic").src);
     assert.equal(o.a["aria-pressed"], "true");
+    // 자기장 · 차는 그 장면의 그림이 나온다(첫 카드와 같은 그림이 되풀이되지 않게)
+    if (["zone", "car"].includes(o.a["data-ask"])) assert.match($("askPic").src, /^assets\/pubg-app\/tactical\/view_0[17]\.webp$/);
   }
+  assert.match(INDEX, /id="askPic" src="assets\/pubg-app\/tactical\/view_07\.webp"/);
   // 첫 화면 카드의 가격도 같다
   for (const [n, w] of Object.entries(expect)) assert.ok(INDEX.includes(`<span class="nm">${n}</span><span class="won">${w}</span>`), n);
 });
@@ -70,6 +73,9 @@ test("카드 버튼 — 회차 · 금액 · 상품 주소가 한 줄에서 맞�
 
 test("막힌 시간 — 서버 표와 화면 글이 같다", () => {
   assert.deepEqual(BLOCKED.map((b) => ({ ...b })), [{ day: "wed", from: "18:00", to: "21:00" }, { day: "sun", from: "18:00", to: "21:00" }]);
+  // 직강 안내 글도 신청 화면과 같은 시간을 말한다(두 곳)
+  for (const t of ["토요일 07~12시, 18시 이후", "일요일 07~12시, 21시 이후", "평일 저녁(수요일은 21시 이후)"]) assert.equal(INDEX.split(t).length - 1, 2, t);
+  assert.ok(!/주말 07~12시/.test(INDEX));
   for (const [n, h] of [["index", INDEX], ["apply", APPLY]]) assert.ok(h.includes("수요일과 일요일 오후 6시부터 9시는 고를 수 없어요"), n);
 });
 

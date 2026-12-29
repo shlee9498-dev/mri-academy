@@ -112,6 +112,7 @@ test("신청서 9개 상품(기존 5종 + 주말 자유반·통합반 4종) = �
 
 test("신청 직후 토스 결제위젯이 기본 · 계좌이체 전환이 살아 있다", () => {
   assert.ok(/const PAYMENT_LIVE = true;/.test(APPLY), "PAYMENT_LIVE = true (오너 12/4 · PG 심사원이 결제창을 바로 봐야 함)");
+  assert.ok(APPLY.includes(".pay-switch[hidden],.contact-box[hidden]{display:none}"), "숨긴 버튼과 연락 칸이 display 때문에 다시 보이면 안 된다(주소 없는 그로블 버튼이 레슨 결제 화면에 보였다)");
   for (const id of ['id="payStep"', 'id="payment-method"', 'id="agreement"', 'id="payBtn"', 'id="depositStep"', 'id="toDeposit"', 'id="toCard"'])
     assert.ok(APPLY.includes(id), id);
   assert.ok(APPLY.includes("계좌이체(무통장 입금)로 신청하기"), "전환 버튼 문구");
