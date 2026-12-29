@@ -6536,3 +6536,83 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 
 ### 9.90.5 시험
 - `scripts/closed-trainer.test.cjs` — 통장 · 앱 각각 세 갈래(담당 · 모자란 쪽 · 신청 때 고른 값), 버튼 한 번만 · 동시 누름 · DM 실패 재발송 · 재시작, 예약 문구, 칸.
+
+## 9.91 1월 9일 결제분부터의 그룹 레슨 규칙 · 이용 기간 · 원하는 시간 (2026-12-30 오너 확정) · 서버(`lesson-rules.js` · `voucher-rules.cjs` · `group-lessons.cjs` · `lesson-intake.cjs` · `lesson-wish.cjs`) · DDL 없음 · env 없음
+
+### 9.91.1 새 신청이 가는 곳
+- 처음 온 분의 개인레슨 · 그룹 레슨 신청은 어느 길로 와도 원장 앞으로 간다(`lesson-intake.cjs`). 듣던 분의 담당 · 예약 · 구매는 그대로다.
+
+### 9.91.2 고를 수 없는 시간
+- 원장 칸은 수요일 · 일요일 18:00~21:00(KST)에 1분이라도 걸치면 안 보이고, 보내면 거절한다(`blocked_time`). 직강 칸은 예외.
+
+### 9.91.3 원하는 시간 남기기
+- 수강생 앱 `GET · POST /api/student-portal/lesson-wish`. 예약이 아니라 원장에게 남기는 신청이다.
+
+### 9.91.4 수강생 앱에 보이는 값
+- `GET /availability` 그룹 칸: `groupRule` `per_match`(1판 1P · `groupGames` 는 최대) · `by_length`(`groupGames` 가 빠지는 P) · `null`(못 읽음). 맨 위 `groupLengths` = `[{ min, games }]`.
+
+### 9.91.5 P 규칙과 트레이너 앱
+**규칙** — 결제일(KST 날짜)로 가른다. 기준일은 `lesson-rules.js` `NEW_RULES_FROM` 한 곳.
+
+| 결제한 날 | 그룹 레슨 | 이용 기간 |
+|---|---|---|
+| 1월 8일까지 | 1판 1P · 최대 2시간 5P · 3시간 8P · 4시간 10P | 없음 |
+| 1월 9일부터 | 2시간 5P · 3시간 8P · 4시간 10P | 결제일부터 6개월 |
+
+- 1월 8일까지 산 P 가 1P 라도 남아 있으면 그 수업은 통째로 앞 줄의 규칙이다. P 는 먼저 산 것부터 쓴다.
+- 4시간은 붙은 두 칸이어도 **수업 하나**다. 규칙은 첫 칸을 완료할 때 정하고, 판수와 최대는 두 칸을 합쳐 센다. 예: 전에 산 2P + 새 10P, 4시간에 3판 → 3P.
+- 트레이너가 적은 판수는 P 와 상관없이 그대로 남긴다(`admin_audit` `group.matches`). 못 남기면 P 도 안 뺀다.
+- 이미 빠진 P 와 끝난 수업은 다시 세지 않는다. 기간이 끝난 P 는 지우지 않고 새 예약만 막는다(409 `period_ended`).
+- 개인레슨은 바뀌는 것이 없다.
+
+**이름** — `games` 는 종전 뜻(빠진 P) 그대로다. 완료 요청의 `games` 만 「적은 판수」다(종전과 같다).
+
+| 칸 | 뜻 |
+|---|---|
+| `points` | 빠진 P. `games` 와 같은 값 |
+| `pointsEarlier` · `pointsNew` | 1월 8일까지 산 P 에서 · 1월 9일부터 산 P 에서 |
+| `gamesPlayed` | 트레이너가 적은 판수. 안 적었으면 null |
+| `durationMin` | 수업 길이(두 칸이면 합) |
+| `rule` · `maxPoints` | `per_match` · `by_length` / 그 길이의 최대 |
+
+**① 새 서버 표시** `GET /slots` 맨 위 `groupRule: { lengths: [120, 180, 240] }`. 없으면 옛 서버다. 새로 여는 화면은 이 길이만 보여 준다. 서버는 30~180분을 종전대로 받는다.
+
+**② 붙은 두 칸** `GET /slots` 그룹 칸의 `linkKey` — 두 칸이 맞닿고, 같은 수강생이 양쪽에 있고, 합쳐 4시간 이하면 같은 값. 아니면 null. 예약은 두 칸에 다 실린다(`studentKey` 가 같다).
+
+**③ 완료 전 보기** `POST /bookings/:id/complete/preview` `{ games?, playedAt?, pair? }` — 쓰는 것 없음.
+```json
+{ "previewKey": "…", "code": null, "bookingId": "…", "status": "booked", "startAt": "…", "lessonType": "participate",
+  "playedAt": "2027-01-20", "durationMin": 240, "games": 3, "gamesPlayed": 3, "rule": "per_match", "maxPoints": 10,
+  "needsGames": false, "alreadyRecorded": false, "secondOfPair": false,
+  "pair": { "bookingId": "…", "startAt": "…", "durationMin": 120 },
+  "rows": [{ "student": { "id": "…", "displayName": "…" }, "points": 3, "pointsEarlier": 2, "pointsNew": 1,
+             "remainingBefore": 12, "remainingAfter": 9, "remainingWasShort": false }] }
+```
+- `pair` = 같이 닫을 수 있는 옆 칸(없으면 null). 옆 칸이 있으면 `pair: true` 로 한 번 더 부르면 두 칸을 합친 값이 온다.
+- `code` 가 있으면 완료해도 안 된다: `games_required`(판수를 적어야 한다 · `needsGames: true`) · `same_day_unclear`. 이때 `points` 는 null, `previewKey` 도 null.
+- `alreadyRecorded: true` = 이 수업의 P 는 이미 빠져 있다. 완료를 누르면 예약만 닫힌다.
+- `secondOfPair: true` = 옆 칸을 먼저 완료한 둘째 칸. `points` 는 더 빠질 나머지다.
+- 개인레슨 예약에도 된다(원장 화면용). `previewKey` · `rule` 은 null.
+
+**④ 완료** `POST /bookings/:id/complete` `{ games, playedAt?, pair?, previewKey?, requestKey? }`
+- `pair: true` 면 옆 칸은 서버가 찾아 함께 닫는다. 옆 칸 번호는 보내지 않는다. 판수는 두 칸을 합쳐 한 번만 적는다. 응답 `pairClosed`(false 면 옆 칸 완료를 한 번 더 — P 는 또 안 빠진다).
+- `requestKey` = 앱이 만드는 `[A-Za-z0-9_-]` 8~64자. 같은 값이 다시 오면 빼지 않고 처음 결과를 `repeated: true` 로 준다.
+- 409 `preview_changed`(그 사이 달라졌다 · 다시 보기) · `pair_not_found`(옆 칸이 없다) · `same_day_unclear`(같은 날 기록이 이 수업 것인지 모른다 · P 를 안 빼고 예약도 그대로 · 원장에게 알림) · `already_recorded` / 400 `games_required`. 앞의 셋과 400 은 아무것도 쓰지 않은 상태다.
+- 옛 앱이 칸마다 `{ games, playedAt }` 만 보내도 그대로 받는다. 붙은 둘째 칸은 첫 칸 때의 규칙으로 합쳐 세고 나머지만 뺀다. 둘째 칸 판수를 비우면 첫 칸에 적은 것이 전부다.
+- 두 칸이 함께 되는 것은 **완료뿐**이다. 노쇼 · 예약 취소 · 시간 취소 · 다시 열기 · 수강생 넣기는 칸마다라 앱이 두 번 부른다.
+
+**⑤ 예약 없이 적기** `POST /lessons/preview` `{ kind: "group", studentIds, playedAt, durationMin?, games? }` → ③ 과 같은 `rows`(사람마다 `rule` · `maxPoints` · `recordedToday` 도). `POST /lessons` 의 그룹에 `durationMin`(30~240분) · `previewKey` · `requestKey` 를 더 받는다. 응답 `recorded[]` 에 위 이름들이 붙는다. 여러 명 중 한 명이라도 판수가 필요하면 400 `games_required`. `durationMin` 이 없으면(옛 앱) 최대를 정할 수 없어 적은 판수 그대로 뺀다.
+
+**⑥ 목록 · 고치기** `GET /students/:id/lessons` · `GET /lessons` 의 그룹 줄에 `gamesPlayed` · `points` · `pointsEarlier` · `pointsNew` · `durationMin`. 이 규칙 전에 적은 줄에는 없다. `POST /lessons/:id/correct` 의 그룹 줄은 `games`(판수) · `durationMin` 을 받아 그때 규칙으로 다시 센다.
+
+**⑦ 4시간 열기** `POST /slots` 를 120분으로 두 번. 정기 시간표도 두 줄. 새 그룹 칸은 `lessonType: "participate"`, 정기 시간표는 `group_join`. `spectate` 로 적힌 옛 칸도 같은 규칙이다. 둘째가 실패하면 첫 칸은 열린 채 남으니 앱이 알려야 한다.
+
+### 9.91.6 원장이 다른 트레이너의 끝난 수업을 닫는다
+- `complete/preview` 와 `complete` 를 원장이 부르면 다른 트레이너 칸도 된다. P · 기록 · 정산은 그 수업의 트레이너 것으로 간다. 끝나지 않은 수업은 409 `not_ended`.
+- 원장의 미리보기에는 `trainerName` 과 `nearby`(앞뒤 3일의 그 수강생 수업 기록)가 더 온다.
+- 남은 P 가 음수가 되면 409 `negative_confirm` `{ points, remaining, remainingAfter }`. 그래도 닫으려면 `negativeOk: true`. 누가 눌렀는지는 `admin_audit` `booking.complete_for`.
+- 레벨 테스트 칸도 닫힌다. 직강 칸은 출석으로만 닫는다.
+
+### 9.91.7 시험
+- `scripts/group-lessons.test.cjs`(규칙 · 두 칸 · 두 번 누름 · 같은 날 기록) · `scripts/group-lessons-routes.test.cjs`(위 ①~⑥ 과 9.91.6).
+- 줄 세우기는 서버 한 대 안에서만 된다. 배포가 겹치는 짧은 사이에 두 칸을 동시에 누르면 DB 함수가 한 번만 빼고, 나머지는 `already_recorded` 로 멈추며 원장에게 알린다.

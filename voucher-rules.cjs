@@ -160,11 +160,13 @@ function voucherRules({ sbSelect, sbInsert, now = Date.now }) {
     isClosedId(trainerId) ? [] : CLOSED.map((c) => sides.get(c.id)).filter(Boolean), today());
 
   // 그룹 레슨 한 건 — 아무것도 쓰지 않는다(미리보기와 실제가 같은 함수). 읽기 실패는 던진다(P 를 어림해서 빼지 않는다).
-  async function plan({ studentId, trainerId, minutes = null, matches = null }) {
+  //   rule · already = 붙은 두 칸의 둘째 — 첫 칸 때 정한 규칙으로 합쳐 세고, 이미 빠진 P 를 뺀 나머지만
+  async function plan({ studentId, trainerId, minutes = null, matches = null, rule: fixed = null, already = 0 }) {
     const sides = await load(studentId);
     const own = sides.get(Number(trainerId)) || EMPTY();
-    const rule = ruleIn(sides, trainerId);
+    const rule = fixed || ruleIn(sides, trainerId);
     const d = deduct({ rule, minutes, matches });
+    if (d.ok && already) d.games = Math.max(0, d.games - already);
     const oldLeft = own.packs.filter((p) => p.old).reduce((n, p) => n + p.left, 0);
     const remaining = own.packs.reduce((n, p) => n + p.left, 0) - own.debt;
     const base = { rule, minutes, matches, cap: groupGamesForMinutes(minutes) ?? null, remaining };

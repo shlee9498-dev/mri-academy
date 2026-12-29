@@ -20,7 +20,9 @@
 // ============================================================
 "use strict";
 
-const { gamesForMinutes, PERSONAL_DURATIONS } = require("./lesson-lengths.cjs");   // 개인 레슨 길이 → 판수 정본(§47 · 계산식 그대로)
+const { voucherRules } = require("./voucher-rules.cjs");
+const { groupLessons, REQUEST_KEY } = require("./group-lessons.cjs");          // 그룹 레슨 판수 → P(§9.91.5) — 예약 「완료」와 같은 한 벌
+const { gamesForMinutes, PERSONAL_DURATIONS, GROUP_RECORD_MINUTES } = require("./lesson-lengths.cjs");   // 개인 레슨 길이 → 판수 정본(§47 · 계산식 그대로)
 const { isLessonRow, voidState, kstStartIso } = require("./ops-status.cjs");   // 수업 기록 판정 한 벌 — 조정 · 취소(§9.29) 행 빼기
 const { signPage, readPage, pageLimit } = require("./page-cursor.cjs");        // 이어 읽기 표지(§9.33.1)
 
@@ -45,15 +47,19 @@ const ADJ_REVERT_MS = 24 * 3600_000;                      // 바로 반영 뒤 �
 
 // ── 순수 함수(테스트: scripts/trainer-lessons.test.cjs) ─────────────────────────
 
-// 판수 고르기(§9.29.2) — 개인은 길이(durationMin)로 서버가 계산 · 그룹(관전형)은 진행한 판 수(games).
-//   personal: durationMin 또는 games 중 하나(둘 다면 같은 값일 때만) · group: games 만(durationMin 은 400).
+// 판수 고르기(§9.29.2) — 개인은 길이(durationMin)로 서버가 계산 · 그룹은 진행한 판 수(games)와 수업 길이(§9.91.5).
+//   personal: durationMin 또는 games 중 하나(둘 다면 같은 값일 때만)
+//   group: games(적은 판수) · durationMin(30~240분). 옛 앱은 games 만 보낸다. 길이만 오면 games null — 판수가 꼭 필요한 규칙인지는 서버가 수강생마다 본다
 //   반환 { ok:true, games, durationMin } | { ok:false }
 function pickGames(kind, b) {
   const hasDur = b.durationMin !== undefined && b.durationMin !== null;
   const hasGames = b.games !== undefined && b.games !== null;
   let games = b.games;
-  if (hasDur) {
-    if (kind !== "personal" || !Number.isInteger(b.durationMin)) return { ok: false };
+  if (kind === "group") {
+    if (hasDur && !GROUP_RECORD_MINUTES.includes(b.durationMin)) return { ok: false };
+    if (!hasGames && hasDur) return { ok: true, games: null, durationMin: b.durationMin };
+  } else if (hasDur) {
+    if (!Number.isInteger(b.durationMin)) return { ok: false };
     const g = gamesForMinutes(b.durationMin);
     if (g == null || (hasGames && b.games !== g)) return { ok: false };
     games = g;
@@ -77,8 +83,11 @@ function parseLessonBody(b, today) {
   if (b.sameDayOk !== undefined && typeof b.sameDayOk !== "boolean") return { ok: false };
   // 출처(§9.41.1) — "just_done" = 트레이너봇 「방금 한 수업」. 감사 줄에만 남는다(정산 · 판수 계산 변경 없음).
   if (b.via !== undefined && b.via !== null && !VIA.includes(b.via)) return { ok: false };
+  // 미리보기 열쇠 · 다시 누름 열쇠(§9.91.5) — 그룹에만
+  for (const k of ["previewKey", "requestKey"]) if (b[k] !== undefined && b[k] !== null && (kind !== "group" || typeof b[k] !== "string" || b[k].length > 64)) return { ok: false };
+  if (b.requestKey && !REQUEST_KEY.test(b.requestKey)) return { ok: false };
   const memo = typeof b.memo === "string" && b.memo.trim() ? b.memo.trim() : null;
-  return { ok: true, value: { kind, studentIds: ids, playedAt: b.playedAt, games: g.games, durationMin: g.durationMin,
+  return { ok: true, value: { previewKey: b.previewKey || null, requestKey: b.requestKey || null, kind, studentIds: ids, playedAt: b.playedAt, games: g.games, durationMin: g.durationMin,
                               memo, sameDayOk: b.sameDayOk === true, via: b.via || "app" } };
 }
 
@@ -96,15 +105,20 @@ function readEditReason(v) {
 // POST /lessons/:id/correct 본문 판정(§9.29.4). 옛 기록 row 와 비교해 바뀌는 게 있어야 한다.
 //   날짜 = 미래 불가(잠긴 달은 라우트가 본다 · 날짜 창은 없다 — 결정 B「잠기기 전까지」).
 //   판수 = durationMin(개인 길이 → 서버 계산) 또는 games 1~50 · 둘 다면 같은 값일 때만.
-function parseCorrectBody(b, row, today) {
+//   group = 규칙이 남아 있는 그룹 레슨 기록(§9.91.5) — 판수 · 길이를 보낸 그대로 돌려주고(안 보내면 null) P 는 라우트가 그때 규칙으로 다시 센다.
+function parseCorrectBody(b, row, today, group = false) {
   if (!b || typeof b !== "object") return { ok: false };
   const hasDate = b.playedAt !== undefined && b.playedAt !== null;
   const hasDur = b.durationMin !== undefined && b.durationMin !== null;
   const hasGames = b.games !== undefined && b.games !== null;
   if (!hasDate && !hasDur && !hasGames) return { ok: false };
   if (hasDate && (!isRealDate(b.playedAt) || b.playedAt > today)) return { ok: false };
-  let games = Number(row.games), durationMin = null;
-  if (hasDur || hasGames) {
+  let games = group ? null : Number(row.games), durationMin = null;
+  if (group) {
+    if (hasGames && (!Number.isInteger(b.games) || b.games < GAMES_MIN || b.games > GAMES_MAX)) return { ok: false };
+    if (hasDur && !GROUP_RECORD_MINUTES.includes(b.durationMin)) return { ok: false };
+    games = hasGames ? b.games : null; durationMin = hasDur ? b.durationMin : null;
+  } else if (hasDur || hasGames) {
     const g = pickGames(hasDur ? "personal" : "group", b);
     if (!g.ok) return { ok: false };
     games = g.games; durationMin = g.durationMin;
@@ -112,7 +126,7 @@ function parseCorrectBody(b, row, today) {
   const reason = readEditReason(b.reason);
   if (reason === undefined) return { ok: false };
   const playedAt = hasDate ? b.playedAt : row.played_at;
-  if (playedAt === row.played_at && games === Number(row.games)) return { ok: false };   // 바뀌는 게 없다
+  if (!group && playedAt === row.played_at && games === Number(row.games)) return { ok: false };   // 바뀌는 게 없다
   return { ok: true, value: { playedAt, games, durationMin, reason } };
 }
 
@@ -219,6 +233,9 @@ module.exports = function mountTrainerLessons(app, deps) {
   // 판수 부족 점검(§45) — 바로 반영 · 되돌림 직후. 응답은 기다리지 않는다.
   const onGamesChanged = typeof deps.onGamesChanged === "function" ? deps.onGamesChanged : () => {};
 
+  const vouchers = voucherRules({ sbSelect, sbInsert });
+  const groups = groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers });
+
   const rateLimit = (name, max, windowMs) => limit(name, max, windowMs, (res) => fail(res, 429, "rate_limited"));
   // 409 에 싣는 추가 필드는 error 안에 둔다(계약 §9.9 · §9.10).
   const failWith = (res, status, code, extra) => res.status(status).json({ error: { code, ...extra } });
@@ -322,12 +339,38 @@ module.exports = function mountTrainerLessons(app, deps) {
       }
       return null;
     };
-    return resolveKinds(rows.map((r) => r.id), known, corr, app, booked);
+    const out = resolveKinds(rows.map((r) => r.id), known, corr, app, booked);
+    // 그룹 레슨의 판수 · 길이 · 빠진 P(§9.91.5) — 표시가 남아 있는 줄만. games 는 종전대로 빠진 P 다
+    const meta = await vouchers.sessionsMeta(rows.map((r) => r.id)).catch((e) => { console.error("lesson_group_meta", e?.status || e?.message); return new Map(); });
+    for (const [id, m] of meta) if (m.rule) out.set(id, { kind: "group", durationMin: m.minutes ?? null, gamesPlayed: m.matches ?? null,
+      points: Number(known.get(id)?.games || 0), pointsEarlier: Number(m.from_old || 0), pointsNew: Number(m.from_new || 0) });
+    return out;
   }
 
   // ════════════════ POST /lessons — 수업 기록하기(예약 없이) · 계약 §9.9 ════════════════
+  // POST /lessons/preview — 그룹 레슨을 적으면 누구에게서 몇 P 가 빠지는지(§9.91.5). 쓰는 것 없음.
+  app.post(`${TRAINER}/lessons/preview`, rateLimit("trainerRead", 120, 60_000),
+    bodyOnly(["kind", "studentIds", "playedAt", "games", "durationMin"]), requireTrainer, wrap(async (req, res) => {
+      const v = parseLessonBody(req.body, kstDate(Date.now()));
+      if (!v.ok || v.value.kind !== "group") return fail(res, 400, "invalid_body");
+      const { studentIds, playedAt, games, durationMin } = v.value;
+      const sids = studentIds.map((x) => readOpaqueId("student", x));
+      if (sids.some((x) => x == null) || new Set(sids).size !== sids.length) return fail(res, 400, "invalid_body");
+      const scope = await scopedStudents(req.staff.id);
+      if (sids.some((id) => !scope.has(id))) return fail(res, 403, "scope_denied");
+      const [p, have] = await Promise.all([groups.previewDirect({ trainerId: req.staff.id, studentIds: sids, day: playedAt, minutes: durationMin, matches: games }),
+        recorder.recordedOn(req.staff.id, sids, playedAt)]);
+      sendTrainer(res, { previewKey: p.previewKey, code: p.code, playedAt, durationMin, gamesPlayed: games, needsGames: p.code === "games_required",
+        rows: p.plans.map(({ sid, plan }) => {
+          const after = plan.ok ? plan.remaining - plan.games : null;
+          return { student: { id: opaqueId("student", sid), displayName: scope.get(sid)?.name || null }, rule: plan.rule, maxPoints: plan.cap,
+            points: plan.ok ? plan.games : null, pointsEarlier: plan.ok ? plan.fromOld : null, pointsNew: plan.ok ? plan.fromNew : null,
+            remainingBefore: plan.remaining, remainingAfter: after, remainingWasShort: after != null && after < 0, recordedToday: have.has(sid) };
+        }) });
+    }));
+
   app.post(`${TRAINER}/lessons`, rateLimit("trainerLessons", 30, 60_000),
-    bodyOnly(["kind", "studentIds", "playedAt", "games", "durationMin", "memo", "sameDayOk", "via"]), requireTrainer, wrap(async (req, res) => {
+    bodyOnly(["kind", "studentIds", "playedAt", "games", "durationMin", "memo", "sameDayOk", "via", "previewKey", "requestKey"]), requireTrainer, wrap(async (req, res) => {
       const today = kstDate(Date.now());
       const v = parseLessonBody(req.body, today);
       if (!v.ok) return fail(res, 400, "invalid_body");
@@ -343,8 +386,26 @@ module.exports = function mountTrainerLessons(app, deps) {
         if (locked) return failWith(res, 409, "period_locked", { period: locked });
       }
 
+      // 그룹 레슨(§9.91.5) — 적은 판수는 그대로 남기고 P 는 수강생마다 결제한 날의 규칙으로 뺀다. 같은 날 판정은 줄 세운 안에서 한다.
+      const group = v.value.kind === "group";
+      let done = null;
+      if (group) {
+        try {
+          done = await groups.direct({ staff: req.staff, trainerId: req.staff.id, studentIds: sids, day: playedAt, minutes: v.value.durationMin, matches: games, memo,
+            previewKey: v.value.previewKey, requestKey: v.value.requestKey, dup: async (force) => {
+              if (sameDayOk && !force) return;
+              const have = await recorder.recordedOn(req.staff.id, sids, playedAt);
+              if (have.size) throw Object.assign(new Error("already_recorded_today"), { stop: true, status: 409, code: "already_recorded_today",
+                extra: { students: sids.filter((id) => have.has(id)).map((id) => opaqueId("student", id)) } });
+            } });
+        } catch (e) {
+          if (!e?.stop) throw e;
+          return failWith(res, e.status || 409, e.code, e.extra);
+        }
+      }
+
       // 그 날짜에 내 수업 기록이 이미 있으면 묻는다(아무것도 안 쓰고). 하루 두 타임이면 sameDayOk 로 다시 온다.
-      if (!sameDayOk) {
+      if (!group && !sameDayOk) {
         const have = await recorder.recordedOn(req.staff.id, sids, playedAt);
         if (have.size)
           return failWith(res, 409, "already_recorded_today", { students: sids.filter((id) => have.has(id)).map((id) => opaqueId("student", id)) });
@@ -352,13 +413,16 @@ module.exports = function mountTrainerLessons(app, deps) {
 
       // 기록 본체 = 봇 /수업등록 과 같은 함수(등록 귀속 → 기록 → 같은 날 예약 닫기 → 부족 점검).
       // created_by 'portal' — 앱 기록이다. 봇 /수업등록 이 같은 날 같은 수업을 또 넣으려 하면 이걸 보고 건너뛴다.
-      const out = await recorder.writeLessonRows({
-        trainerId: req.staff.id, entries: sids.map((sid) => ({ sid, games })), playedAt, memo, createdBy: "portal",
-      });
+      const plans = new Map((done?.rows || []).map((r) => [Number(r.sid), r.plan]));
+      const out = done ? { closed: done.closed, unattachedSids: done.unattachedSids,
+        inserted: done.rows.map((r) => ({ id: r.sessionId, student_id: r.sid, games: r.plan.games, played_at: r.day })) }
+        : await recorder.writeLessonRows({
+          trainerId: req.staff.id, entries: sids.map((sid) => ({ sid, games })), playedAt, memo, createdBy: "portal",
+        });
       if (out.error) return fail(res, 503, "portal_unavailable");
       if (out.unattachedSids.length) console.error("app_lesson_unattached", req.staff.id, out.unattachedSids.join(","));
 
-      try {
+      if (!done?.repeated) try {
         await sbInsert("admin_audit", {
           actor_id: `staff:${req.staff.id}`, actor_name: req.staff.name,
           action: "session.app_record", target: `students:${sids.join(",")}`,
@@ -373,14 +437,16 @@ module.exports = function mountTrainerLessons(app, deps) {
         const row = bySid.get(sid);
         if (!row) continue;
         const rem = await remainingFor(sid, req.staff.id);
+        const p = plans.get(sid);
         recorded.push({
           student: { id: opaqueId("student", sid), displayName: scope.get(sid)?.name || null },
           sessionId: opaqueId("session", row.id),
           games: Number(row.games), durationMin: v.value.durationMin, playedAt: row.played_at,
+          ...(p ? { gamesPlayed: p.matches ?? null, points: Number(p.games), pointsEarlier: Number(p.fromOld || 0), pointsNew: Number(p.fromNew || 0), rule: p.rule } : {}),
           remainingAfter: rem, remainingWasShort: rem != null && rem < 0,
         });
       }
-      sendTrainer(res, { recorded, closedBookings: out.closed || 0 });
+      sendTrainer(res, { recorded, closedBookings: out.closed || 0, ...(done?.repeated ? { repeated: true } : {}) });
     }));
 
   // ════════════════ GET /students/:id/lessons — 내 수업 기록 최근 20건 ════════════════
@@ -590,17 +656,27 @@ module.exports = function mountTrainerLessons(app, deps) {
       await serial(id, async () => {
         const t = await editTarget(req, id);
         if (t.err || t.lock) return sendEditErr(res, t);
-        const v = parseCorrectBody(req.body, t.row, kstDate(Date.now()));
+        // 규칙이 남아 있는 그룹 레슨 기록이면 그때 규칙으로 다시 센다(§9.91.5) — 못 읽으면 고치지 않는다(503)
+        const meta = (await vouchers.sessionsMeta([id])).get(id) || null, group = !!meta?.rule;
+        const v = parseCorrectBody(req.body, t.row, kstDate(Date.now()), group);
         if (!v.ok) return fail(res, 400, "invalid_body");
         if (t.voided) return fail(res, 409, "already_voided");
-        const { playedAt, games, durationMin, reason } = v.value;
+        const { playedAt, durationMin, reason } = v.value;
+        const re = group ? groups.recount(t.row, meta, { games: v.value.games, durationMin }) : null;
+        if (re && !re.ok) return fail(res, 400, re.code);
+        if (re && playedAt === t.row.played_at && re.plan.games === Number(t.row.games) && re.plan.matches === (meta.matches ?? null) && re.plan.minutes === (meta.minutes ?? null))
+          return fail(res, 400, "invalid_body");                                             // 바뀌는 게 없다
+        const games = re ? re.plan.games : v.value.games;
         if (playedAt !== t.row.played_at) {
           const lock = await lockedFor(playedAt);
           if (lock) return failWith(res, 409, "period_locked", { period: lock });
         }
+        const link = re ? { staff: req.staff, ...re.keep, played_at: playedAt, corrected_from: id } : null;
+        if (re) await vouchers.saveMatches(re.plan, { target: `lesson_sessions:${id}`, ...link });
         const mark = await insertMark(t.row, `void:${id}`, -Number(t.row.games));
         const out = await recorder.writeLessonRows({
           trainerId: t.row.trainer_id, entries: [{ sid: t.row.student_id, games }], playedAt, memo: null, createdBy: "portal",
+          closeBookings: !re,                                                                 // 그룹 — 같은 날 다른 칸의 예약을 P 없이 닫지 않는다
         });
         const row = out.inserted?.[0];
         if (out.error || !row) {
@@ -609,12 +685,15 @@ module.exports = function mountTrainerLessons(app, deps) {
           catch (e) { console.error("lesson_correct_rollback", id, e?.status || e?.message); }
           return fail(res, 503, "portal_unavailable");
         }
+        if (re) await vouchers.linkSession(re.plan, row.id, link);
         await auditEdit(req.staff, "session.correct", t.row, { reason, mark_id: mark?.id ?? null, new_session_id: row.id,
-          games_before: Number(t.row.games), games_after: games, played_at_after: playedAt, duration_min: durationMin });
+          games_before: Number(t.row.games), games_after: games, played_at_after: playedAt, duration_min: re ? null : durationMin,
+          ...(re ? { matches_before: meta.matches ?? null, matches_after: re.plan.matches, minutes_after: re.plan.minutes } : {}) });
         const rem = await remainingFor(t.row.student_id, t.row.trainer_id);
         sendTrainer(res, {
           voided: { sessionId: opaqueId("session", id), playedAt: t.row.played_at, games: Number(t.row.games) },
-          recorded: { sessionId: opaqueId("session", row.id), playedAt: row.played_at, games: Number(row.games), durationMin,
+          recorded: { sessionId: opaqueId("session", row.id), playedAt: row.played_at, games: Number(row.games), durationMin: re ? re.plan.minutes : durationMin,
+                      ...(re ? { gamesPlayed: re.plan.matches, points: Number(row.games), pointsEarlier: re.plan.fromOld, pointsNew: re.plan.fromNew } : {}),
                       remainingAfter: rem, remainingWasShort: rem != null && rem < 0 },
         });
       });

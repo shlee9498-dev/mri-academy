@@ -21,6 +21,7 @@
 const { PERSONAL_LENGTHS, PERSONAL_DURATIONS, GROUP_LENGTHS, LEVEL_TEST_LENGTHS, groupGamesForMinutes, GROUP_PRICES } = require("./lesson-lengths.cjs");
 const { computeAutoConfirmAt } = require("./trainer-automation.cjs");
 const { voucherRules } = require("./voucher-rules.cjs");
+const { groupLessons, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN } = require("./group-lessons.cjs");
 const { isClosedId } = require("./closed-trainers.cjs");
 const { isCurrentOnlyId, blockedLeadSlot, BLOCKED_TEXT } = require("./lesson-intake.cjs");   // 듣던 분만 받는 트레이너 · 원장 직강 시간(§9.91)
 const DURATION_MIN = PERSONAL_DURATIONS;
@@ -52,7 +53,7 @@ const kstDate = (iso) => new Date(Date.parse(iso) + 9 * 3600_000).toISOString().
 //   반 키 ↔ DB 값 · 남은 회차 표시 · 강의 고르기 사본은 course-progress.cjs 한 벌이다(판정은 DB 함수가 한다).
 const courseProgress = require("./course-progress.cjs");
 const { COURSE_LEVEL_BY_KEY, COURSE_KEY_BY_LEVEL, pickCourse, CLASS_LEVELS } = courseProgress;
-const { voidRef, voidState } = require("./ops-status.cjs");   // 수업 기록 취소(§9.29) 판정 한 벌
+const { voidRef, voidState, isLessonRow } = require("./ops-status.cjs");   // 수업 기록 취소(§9.29) 판정 한 벌
 const COURSE_SPAN_DEFAULT = 180;     // 원장 강의 기본 길이(3시간)
 const COURSE_CAP_DEFAULT = 3;        // 기본 정원 — 원장이 「참여형」으로 열던 칸과 같은 값
 const ATTEND_MAX = 12;               // 출석 한 번에 받는 인원 상한(정원 상한 8 + 칸 없이 기록하는 날의 여유)
@@ -93,6 +94,9 @@ module.exports = function mountBookingApi(app, deps) {
   const sbPatch = typeof deps.sbPatch === "function" ? deps.sbPatch : null;
   // 산 P 묶음 · 그룹 레슨 차감 · 이용 기간(계약 §9.91.5) — 완료 · 미리보기 · 앱 표시가 같은 판정을 쓴다
   const vouchers = voucherRules({ sbSelect, sbInsert });
+  // 그룹 레슨 「완료」 — 판수 → P · 4시간 두 칸 · 미리보기(§9.91.5). 같은 날 기록이 애매하면 멈추고 원장에게 알린다(이름은 안 싣는다)
+  const groups = groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers,
+    notifyOwner: typeof deps.onGroupUnclear === "function" ? deps.onGroupUnclear : null });
   // 판수가 움직인 뒤 부르는 훅(§45 판수 부족 알림 · server.js 가 준다) — 없으면 부르지 않는다(10분 점검이 대신 잡는다)
   const onGamesChanged = typeof deps.onGamesChanged === "function" ? deps.onGamesChanged : null;
   // 레벨 테스트(상담 예약) 「완료」 뒤 부르는 훅 — 상담 기록(consults) 자동 생성(server.js 가 준다 · 오너 OK 2026-09-30)
@@ -187,6 +191,8 @@ module.exports = function mountBookingApi(app, deps) {
     // 「완료」가 아무것도 하지 않은 경우(§37 · 2026-09-28). 성공으로 답하면 판수가 안 들어갔는데
     // 들어간 것처럼 보인다 — 둘을 갈라 앱이 문구를 나눌 수 있게 한다.
     already_recorded: 409, registration_missing: 409,
+    // 그룹 레슨 「완료」(§9.91.5) — 셋 다 아무것도 쓰지 않았다
+    pair_not_found: 409, preview_changed: 409, same_day_unclear: 409, not_ended: 409,
     period_ended: 409,                                    // 남은 P 의 이용 기간이 수업 날보다 먼저 끝난다(§9.91.5)
     // 그룹 「완료」에 판수가 없다(§42). 예약은 닫히지 않았다 — 앱이 판수 입력칸을 띄우고 다시 보낸다.
     // invalid_body 와 코드를 가른다: 이건 「고쳐서 다시」가 정답인 상태라 화면이 할 일이 다르다.
@@ -768,6 +774,8 @@ module.exports = function mountBookingApi(app, deps) {
     // + 레벨 테스트 칸 길이 · 봇 기록 입구 · 신청 창구 오픈일(계약 §9.25) — 안내문의 「(10/8)」 하드코딩 대신 쓴다.
     const lengths = {
       personalLengths: PERSONAL_LENGTHS, groupLengths: GROUP_LENGTHS,
+      // 새로 여는 그룹 시간(§9.91.5) — 이 칸이 있으면 새 규칙을 아는 서버다. 4시간은 붙은 120분 칸 둘로 연다. 옛 길이(1시간 · 1시간 30분)도 서버는 그대로 받는다
+      groupRule: { lengths: GROUP_PRICES.map((g) => g.min) },
       levelTest: { lengths: LEVEL_TEST_LENGTHS, botRecordOpen: botRecordOpen() },
       intake: intakeNow(),
     };
@@ -916,6 +924,18 @@ module.exports = function mountBookingApi(app, deps) {
     const unclosed = unclosedLessons.trainerSummary(
       unclosedLessons.unclosedOf(books, new Map(slots.map((s) => [s.id, s])), Date.now()), opaqueId);
 
+    // 붙은 두 그룹 칸(4시간)의 짝 — 같은 수강생이 양쪽에 있고 합쳐 4시간을 안 넘을 때만 같은 값(§9.91.5)
+    const linkOf = new Map(), bookedIn = (id) => new Set((by[id] || []).filter((x) => x.status !== "no_show").map((x) => x.studentKey));
+    const groupSlots = slots.filter((s) => GROUP_TYPES.has(s.lesson_type) && s.status !== "cancelled" && s.duration_min)
+      .sort((a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start));
+    for (const a of groupSlots) {
+      if (linkOf.has(a.id)) continue;
+      const endA = Date.parse(a.slot_start) + Number(a.duration_min) * 60_000, mine = bookedIn(a.id);
+      const b = groupSlots.find((x) => !linkOf.has(x.id) && Date.parse(x.slot_start) === endA
+        && Number(a.duration_min) + Number(x.duration_min) <= PAIR_MAX_MIN && [...bookedIn(x.id)].some((k) => mine.has(k)));
+      if (b) { linkOf.set(a.id, opaqueId("slot_link", a.id)); linkOf.set(b.id, linkOf.get(a.id)); }
+    }
+
     const nowMs = Date.now();
     sendTrainer(res, {
       unclosed,
@@ -929,6 +949,7 @@ module.exports = function mountBookingApi(app, deps) {
         takenCount: taken[s.id] || 0,
         seatsLeft: Math.max(0, s.capacity - (taken[s.id] || 0)),
         bookings: by[s.id] || [],
+        ...(GROUP_TYPES.has(s.lesson_type) ? { linkKey: linkOf.get(s.id) || null } : {}),
         // 직강 반 수업 칸만(§59 · 계약 §9.21)
         ...(s.lesson_type === "course" ? {
           courseLevel: COURSE_KEY_BY_LEVEL[s.course_level] || null,
@@ -939,42 +960,30 @@ module.exports = function mountBookingApi(app, deps) {
     });
   }));
 
-  // 「완료」가 already:'session' 으로 닫혔는데 그 판정이 이 수업을 놓친 경우 — P 를 대신 기록한다. 그 밖(진짜 기록이 있다)은 null(종전대로).
-  //   ① 그날 이 트레이너 · 수강생의 기록이 **취소한 기록뿐**(§9.29)  ② 그룹 레슨이고 그날 기록이 모두 **다른 칸의 수업**(§9.91.5 —
-  //      4시간을 2시간 칸 둘로 열면 둘째 칸이 여기로 온다. DB 함수는 같은 날 기록이 있으면 예약만 닫고 P 를 안 뺀다)
-  //   판수 = 보낸 games, 없으면 예약이 잡았던 선차감분. 못 쓰면 예약을 다시 연다(P 없이 닫힌 채로 두지 않는다).
-  async function recordOverVoided(bookingId, playedAt, games, staff, trainerId = staff.id, deductPlan = null) {
+  // 「완료」가 already:'session' 으로 닫혔는데 그날 이 트레이너 · 수강생의 기록이 **취소한 기록뿐**이면 여기서 판수를 대신 기록한다(§9.29).
+  //   그 밖(진짜 기록이 있다)은 null — 종전대로 already_recorded. 판수 = 보낸 games, 없으면 예약이 잡았던 선차감분(개인 5 · 8 · 10).
+  //   그룹 레슨은 group-lessons.cjs 가 따로 한다(같은 날 다른 칸 · 4시간 두 칸).
+  async function recordOverVoided(bookingId, playedAt, games, trainerId) {
     if (!playedAt) return null;
     const bk = (await sbSelect("slot_bookings", `select=student_id,games_held&id=eq.${bookingId}&limit=1`))[0];
     if (!bk) return null;
     const rows = await sbSelect("lesson_sessions",
       `select=id,games,created_by&student_id=eq.${bk.student_id}&trainer_id=eq.${trainerId}&played_at=eq.${playedAt}`);
     const { voided } = voidState(rows);
-    const live = rows.filter((r) => Number(r.games) > 0 && !String(r.created_by || "").startsWith("adjreq:")
+    const live = rows.some((r) => Number(r.games) > 0 && !String(r.created_by || "").startsWith("adjreq:")
       && !voidRef(r) && !voided.has(Number(r.id)));
-    if (live.length) {
-      if (!deductPlan) return null;
-      const meta = await vouchers.sessionsMeta(live.map((r) => r.id));
-      if (!live.every((r) => { const from = meta.get(Number(r.id))?.booking_id; return from != null && Number(from) !== Number(bookingId); })) return null;
-    } else if (!rows.some((r) => voided.has(Number(r.id)))) return null;
+    if (live || !rows.some((r) => voided.has(Number(r.id)))) return null;
     const g = Number.isInteger(games) ? games : Number(bk.games_held || 0);
     if (!(g > 0)) return null;
     const w = await recorder.writeLessonRows({
-      trainerId, entries: [{ sid: bk.student_id, games: g }], playedAt, memo: null, createdBy: "portal", closeBookings: false,
+      trainerId, entries: [{ sid: bk.student_id, games: g }], playedAt, memo: null, createdBy: "portal",
     });
-    if (w.error || !w.inserted?.length) {
-      console.error("booking_record_over", bookingId, "기록 실패 — 예약을 다시 연다");
-      if (sbPatch) await sbPatch("slot_bookings", `id=eq.${bookingId}&status=eq.done`, { status: "booked" })
-        .catch((e) => console.error("booking_reopen", bookingId, e?.status || e?.message));
-      throw Object.assign(new Error("lesson_write_failed"), { status: 503 });
-    }
-    if (deductPlan) await vouchers.linkSession(deductPlan, w.inserted[0].id, { staff, booking_id: bookingId });
-    console.log("[booking] 완료 — 같은 날 다른 칸이나 취소한 기록만 있던 날이라 P 를 대신 기록", bookingId);
+    if (w.error || !w.inserted?.length) return null;
+    console.log("[booking] 완료 — 취소한 기록만 있던 날이라 판수를 대신 기록", bookingId);
     let rem = null;
     try { const v = await sbRpc("portal_remaining_for_trainer", { p_student_id: bk.student_id, p_trainer_id: trainerId }); rem = v == null ? null : Number(v); }
     catch { rem = null; }
     return { resolved: true, status: "done", outcome: "recorded", games: g, playedAt,
-             ...(deductPlan ? { gamesPlayed: deductPlan.matches, rule: deductPlan.rule, maxGames: deductPlan.cap } : {}),
              remainingAfter: rem, remainingWasShort: rem != null && rem < 0 };
   }
 
@@ -1027,7 +1036,6 @@ module.exports = function mountBookingApi(app, deps) {
     } catch (e) { console.error("course_slot_close", slotId, e?.status || e?.message); }
   }
 
-  const GROUP_TYPES = new Set(["participate", "spectate"]);
   // 앱에 보일 규칙(계약 §9.91.4) — 트레이너마다 따로. 못 읽으면 null(앱은 숫자 대신 「수업 후 차감」). 완료할 때와 같은 함수다.
   async function groupRulesFor(studentId, trainerIds) {
     const ids = [...new Set(trainerIds)];
@@ -1049,56 +1057,86 @@ module.exports = function mountBookingApi(app, deps) {
   const actingTrainer = (staff, trainerId) => (Number(trainerId) === Number(staff.id) ? Number(staff.id)
     : staff.role === "owner" ? Number(trainerId) : null);
 
-  // 완료하면 P 가 얼마나 빠지는지 — 아무것도 쓰지 않는다. h = pastHead 모양 · games = 트레이너가 적은 값(없으면 null)
-  async function previewDeduct(h, games) {
-    const { b, s } = h, group = GROUP_TYPES.has(s.lesson_type);
-    let out;
-    if (group) {
-      const p = await vouchers.plan({ studentId: b.student_id, trainerId: s.trainer_id, minutes: s.duration_min, matches: games });
-      out = { rule: p.rule, maxGames: p.cap, games: p.ok ? p.games : null, needsGames: !p.ok, remaining: p.remaining };
-    } else {
-      const v = await sbRpc("portal_remaining_for_trainer", { p_student_id: b.student_id, p_trainer_id: s.trainer_id });
-      out = { rule: null, maxGames: null, games: games ?? Number(b.games_held || 0), needsGames: false,
-              remaining: v == null ? null : Number(v) + Number(b.games_held || 0) };
-    }
-    const after = out.games == null || out.remaining == null ? null : out.remaining - out.games;
-    return { ...out, remainingAfter: after, goesNegative: after != null && after < 0 };
+  // 개인 레슨을 닫으면 P 가 얼마나 빠지는지 — 아무것도 쓰지 않는다. games = 트레이너가 적은 값(없으면 선차감분)
+  async function previewPersonal({ b, s }, games) {
+    const v = await sbRpc("portal_remaining_for_trainer", { p_student_id: b.student_id, p_trainer_id: s.trainer_id });
+    const held = Number(b.games_held || 0), g = games ?? held, remaining = v == null ? null : Number(v) + held;
+    return { games: g, remaining, remainingAfter: remaining == null ? null : remaining - g };
   }
+  // 판수 · 날짜 · 묶음 표시 · 열쇠의 모양 — 완료와 미리보기가 같이 쓴다. 틀리면 false
+  function groupBody(b) {
+    if (b.games !== undefined && b.games !== null && (!Number.isInteger(b.games) || b.games < GAMES_MIN || b.games > GAMES_MAX)) return false;
+    if (b.playedAt !== undefined && b.playedAt !== null && !isRealDate(b.playedAt)) return false;
+    if (b.pair !== undefined && typeof b.pair !== "boolean") return false;
+    if (b.previewKey !== undefined && b.previewKey !== null && !(typeof b.previewKey === "string" && b.previewKey.length <= 64)) return false;
+    return b.requestKey === undefined || b.requestKey === null || (typeof b.requestKey === "string" && REQUEST_KEY.test(b.requestKey));
+  }
+  // 정해 둔 까닭으로 멈춘 것만 그 코드로 답하고, 나머지 오류는 종전대로(wrap → 503)
+  const stopped = (res, e) => {
+    if (!e?.stop) throw e;
+    if (e.code === "negative_confirm") return res.status(409).json(scrubTrainer({ error: { code: e.code, ...e.extra } }));
+    return fail(res, e.status || STATUS[e.code] || 400, e.code);
+  };
 
-  // GET /bookings/:id/deduct?games= — 완료 전 미리보기(계약 §9.91.6). 그 칸 트레이너 · 원장만. 앞뒤 3일의 그 수강생 수업 기록을 같이 준다.
-  app.get(`${TRAINER}/bookings/:id/deduct`, rateLimit("trainerRead", 120, 60_000), requireTrainer, wrap(async (req, res) => {
-    const bookingId = readOpaqueId("booking", req.params.id);
-    const raw = req.query.games, games = raw === undefined || raw === "" ? null : Number(raw);
-    if (bookingId == null || (games != null && (!Number.isInteger(games) || games < GAMES_MIN || games > GAMES_MAX))) return fail(res, 400, "invalid_body");
-    const h = await pastHead(bookingId);
-    if (!h) return fail(res, 404, "not_found");
-    if (actingTrainer(req.staff, h.s.trainer_id) == null) return fail(res, 403, "scope_denied");
-    if (h.s.lesson_type === "course" || h.s.lesson_type === "consult") return fail(res, 400, "invalid_body");
-    const day = kstDate(h.s.slot_start), at = (n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
-    const rows = await sbSelect("lesson_sessions", `select=id,played_at,games,trainer_id,created_by,memo&student_id=eq.${h.b.student_id}`
-      + `&played_at=gte.${at(-3)}&played_at=lte.${at(3)}&order=played_at.asc,id.asc`);
-    const { voided } = voidState(rows);
-    const near = rows.filter((r) => isLessonRow(r) && !voided.has(Number(r.id)));
-    const [meta, names, p] = await Promise.all([near.length ? vouchers.sessionsMeta(near.map((r) => r.id)) : new Map(),
-      sbSelect("staff", "select=id,name"), previewDeduct(h, games)]);
-    sendTrainer(res, {
-      bookingId: opaqueId("booking", bookingId), status: h.b.status, startAt: h.s.slot_start, lessonType: h.s.lesson_type,
-      durationMin: Number(h.b.duration_min || h.s.duration_min || 0) || null, trainerName: names.find((n) => n.id === h.s.trainer_id)?.name || "미배정",
-      gamesPlayed: games, ...p,
-      nearby: near.map((r) => ({ sessionId: opaqueId("session", r.id), playedAt: r.played_at, games: Number(r.games),
-        ...(meta.get(Number(r.id))?.matches != null ? { gamesPlayed: meta.get(Number(r.id)).matches } : {}),
-        trainerName: names.find((n) => n.id === r.trainer_id)?.name || "미배정" })),
-    });
-  }));
+  // POST /bookings/:id/complete/preview — 완료 전 미리보기(계약 §9.91.5). 쓰는 것 없음. 그 칸 트레이너 · 원장만.
+  //   원장에게는 앞뒤 3일의 그 수강생 수업 기록(nearby)을 같이 준다 — 다른 트레이너 예약을 닫기 전에 겹치는지 본다(§9.91.6).
+  app.post(`${TRAINER}/bookings/:id/complete/preview`, rateLimit("trainerRead", 120, 60_000),
+    bodyOnly(["games", "playedAt", "pair"]), requireTrainer, wrap(async (req, res) => {
+      const bookingId = readOpaqueId("booking", req.params.id), body = req.body || {};
+      if (bookingId == null || !groupBody(body)) return fail(res, 400, "invalid_body");
+      const h = await groups.head(bookingId);
+      if (!h) return fail(res, 404, "not_found");
+      if (actingTrainer(req.staff, h.s.trainer_id) == null) return fail(res, 403, "scope_denied");
+      const isGroup = GROUP_TYPES.has(h.s.lesson_type);
+      if (!isGroup && (h.s.lesson_type !== "personal" || body.pair === true)) return fail(res, 400, "invalid_body");
+      const games = body.games ?? null, day = body.playedAt || kstDate(h.s.slot_start);
+      const at = (n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
+      let out;
+      try {
+        if (isGroup) {
+          const p = await groups.preview({ h, matches: games, playedAt: body.playedAt || null, pair: body.pair === true });
+          const known = !!p.plan?.ok;
+          const after = known ? p.plan.remaining - p.plan.games : null;
+          out = { previewKey: p.previewKey, code: p.code, playedAt: p.day, durationMin: p.minutes, gamesPlayed: games, rule: p.plan?.rule ?? null,
+            maxPoints: p.plan?.cap ?? null, needsGames: p.code === "games_required", alreadyRecorded: p.kind === "legacy" || p.kind === "covered", secondOfPair: p.kind === "second",
+            pair: p.partner ? { bookingId: opaqueId("booking", p.partner.bookingId), startAt: p.partner.startAt, durationMin: p.partner.durationMin } : null,
+            row: { points: known ? p.plan.games : null, pointsEarlier: known ? p.plan.fromOld : null, pointsNew: known ? p.plan.fromNew : null,
+              remainingBefore: p.plan?.remaining ?? null, remainingAfter: after, remainingWasShort: after != null && after < 0 } };
+        } else {
+          const p = await previewPersonal(h, games);
+          out = { previewKey: null, code: null, playedAt: day, durationMin: Number(h.b.duration_min || 0) || null, gamesPlayed: null, rule: null, maxPoints: null,
+            needsGames: false, alreadyRecorded: false, secondOfPair: false, pair: null,
+            row: { points: p.games, pointsEarlier: null, pointsNew: null, remainingBefore: p.remaining, remainingAfter: p.remainingAfter,
+              remainingWasShort: p.remainingAfter != null && p.remainingAfter < 0 } };
+        }
+      } catch (e) { return stopped(res, e); }
+      const [stu] = await sbSelect("students", `select=id,name&id=eq.${Number(h.b.student_id)}&limit=1`);
+      const { row, ...rest } = out;
+      const reply = { bookingId: opaqueId("booking", bookingId), status: h.b.status, startAt: h.s.slot_start, lessonType: h.s.lesson_type, ...rest,
+        games: row.points, rows: [{ student: { id: opaqueId("student", h.b.student_id), displayName: stu?.name || null }, ...row }] };
+      if (req.staff.role === "owner") {
+        const rows = await sbSelect("lesson_sessions", `select=id,played_at,games,trainer_id,created_by,memo&student_id=eq.${Number(h.b.student_id)}`
+          + `&played_at=gte.${at(-3)}&played_at=lte.${at(3)}&order=played_at.asc,id.asc`);
+        const { voided } = voidState(rows);
+        const near = rows.filter((r) => isLessonRow(r) && !voided.has(Number(r.id)));
+        const [meta, names] = await Promise.all([near.length ? vouchers.sessionsMeta(near.map((r) => r.id)) : new Map(), sbSelect("staff", "select=id,name")]);
+        const nameOf = (id) => names.find((n) => Number(n.id) === Number(id))?.name || "미배정";
+        reply.trainerName = nameOf(h.s.trainer_id);
+        reply.nearby = near.map((r) => ({ sessionId: opaqueId("session", r.id), playedAt: r.played_at, points: Number(r.games),
+          gamesPlayed: meta.get(Number(r.id))?.matches ?? null, trainerName: nameOf(r.trainer_id) }));
+      }
+      sendTrainer(res, reply);
+    }));
 
   app.post(`${TRAINER}/bookings/:id/complete`, rateLimit("trainerResolve", 60, 60_000),
-    bodyOnly(["games", "playedAt", "level", "sameDayOk", "negativeOk"]), requireTrainer, wrap(async (req, res) => {
+    bodyOnly(["games", "playedAt", "level", "sameDayOk", "negativeOk", "pair", "previewKey", "requestKey"]), requireTrainer, wrap(async (req, res) => {
       const bookingId = readOpaqueId("booking", req.params.id);
       if (bookingId == null) return fail(res, 400, "invalid_body");
       const games = req.body?.games, playedAt = req.body?.playedAt;
       const sameDayOk = req.body?.sameDayOk;
       if (sameDayOk !== undefined && typeof sameDayOk !== "boolean") return fail(res, 400, "invalid_body");
       if (req.body?.negativeOk !== undefined && typeof req.body.negativeOk !== "boolean") return fail(res, 400, "invalid_body");
+      const { pair, previewKey, requestKey } = req.body || {};
       if (playedAt !== undefined && !(typeof playedAt === "string" && DATE_RE.test(playedAt)))
         return fail(res, 400, "invalid_body");
 
@@ -1143,44 +1181,56 @@ module.exports = function mountBookingApi(app, deps) {
       const asTrainer = slotTrainer == null ? Number(req.staff.id) : actingTrainer(req.staff, slotTrainer) ?? Number(req.staff.id);   // 남의 칸이면 아래 함수가 403
       const isGroup = GROUP_TYPES.has(bk0?.trainer_slots?.lesson_type);
       // 원장이 다른 트레이너 예약을 닫는 길(§9.91.6) — 끝난 수업만 · 음수가 되면 한 번 더 묻는다 · 누가 눌렀는지 먼저 남긴다
-      if (asTrainer !== Number(req.staff.id)) {
-        const h = await pastHead(bookingId);
-        if (!h) return fail(res, 404, "not_found");
-        if (!["booked", "pending_review"].includes(h.b.status)) return rpcFail(res, "already_recorded");
-        if (!(unclosedLessons.endMsOf(h.s.slot_start, h.b.duration_min, h.s.duration_min) <= Date.now())) return fail(res, 409, "not_ended");
-        if (h.s.lesson_type !== "consult") {
-          const p = await previewDeduct(h, games ?? null);
-          if (p.needsGames) return rpcFail(res, "games_required");
-          if (p.goesNegative && req.body?.negativeOk !== true)
-            return res.status(409).json(scrubTrainer({ error: { code: "negative_confirm", games: p.games, remaining: p.remaining, remainingAfter: p.remainingAfter } }));
-        }
-        if (!sbInsert) return fail(res, 503, "unavailable");
+      const forOther = asTrainer !== Number(req.staff.id);
+      const confirmOther = async (h, p) => {
+        if (!sbInsert) throw Object.assign(new Error("no_audit"), { status: 503 });
+        if (p && p.remainingAfter != null && p.remainingAfter < 0 && req.body?.negativeOk !== true)
+          throw Object.assign(new Error("negative_confirm"), { stop: true, code: "negative_confirm",
+            extra: { points: p.games, remaining: p.remaining, remainingAfter: p.remainingAfter } });
         await sbInsert("admin_audit", { actor_id: `staff:${req.staff.id}`, actor_name: req.staff.name, action: "booking.complete_for",
           target: `slot_bookings:${bookingId}`, detail: { trainer_id: asTrainer, student_id: h.b.student_id, slot_start: h.s.slot_start, games: games ?? null } });
+      };
+      if (forOther) {
+        const h = await groups.head(bookingId);
+        if (!h) return fail(res, 404, "not_found");
+        if (!["booked", "pending_review"].includes(h.b.status)) return rpcFail(res, "already_recorded");
+        if (!(unclosedLessons.endMsOf(h.s.slot_start, h.b.duration_min, h.s.duration_min) <= Date.now())) return rpcFail(res, "not_ended");
+        if (!isGroup) {
+          try { await confirmOther(h, h.s.lesson_type === "personal" ? await previewPersonal(h, games ?? null) : null); }
+          catch (e) { return stopped(res, e); }
+        }
       }
-      // 그룹 레슨 차감(§9.91.5) — 적은 판수는 그대로 남기고 P 는 결제한 날의 규칙으로 뺀다. 판수를 먼저 저장한다(못 남기면 P 도 안 빠진다).
-      let ruleGames = games, deductPlan = null;
+      // 그룹 레슨(§9.91.5) — 적은 판수는 그대로 남기고 P 는 결제한 날의 규칙으로 뺀다. 붙은 두 칸은 pair:true 로 한 번에 닫는다.
+      //   옛 앱(칸마다 { games, playedAt })도 그대로 받는다 — 둘째 칸은 첫 칸 때 정한 규칙으로 합쳐 센다.
       if (isGroup && actingTrainer(req.staff, slotTrainer) != null) {
-        const [gs] = await sbSelect("trainer_slots", `select=duration_min&id=eq.${Number(bk0.slot_id)}&limit=1`);
-        deductPlan = await vouchers.plan({ studentId: bk0.student_id, trainerId: asTrainer, minutes: gs?.duration_min ?? null, matches: games ?? null });
-        if (!deductPlan.ok) return rpcFail(res, deductPlan.code);
-        await vouchers.saveMatches(deductPlan, { target: `slot_bookings:${bookingId}`, staff: req.staff, student_id: bk0.student_id, trainer_id: asTrainer });
-        ruleGames = deductPlan.games;
+        if (!groupBody(req.body || {})) return fail(res, 400, "invalid_body");
+        const h = await groups.head(bookingId);
+        if (!h) return fail(res, 404, "not_found");
+        let out;
+        try {
+          out = await groups.complete({ staff: req.staff, h, matches: games ?? null, playedAt: playedAt ?? null, pair: pair === true,
+            previewKey: previewKey || null, requestKey: requestKey || null,
+            confirm: forOther ? (d) => confirmOther(h, d.plan ? { games: d.plan.games, remaining: d.plan.remaining, remainingAfter: d.plan.remaining - d.plan.games } : null) : null });
+        } catch (e) { return stopped(res, e); }
+        if (onGamesChanged && !out.repeated) { try { onGamesChanged([h.b.student_id]); } catch (e) { console.error("short_hook", e?.message); } }
+        const { sessionId, ...rest } = out;
+        return sendTrainer(res, { ...rest, ...(sessionId ? { sessionId: opaqueId("session", sessionId) } : {}) });
       }
+      if (pair !== undefined || previewKey !== undefined) return fail(res, 400, "invalid_body");    // 그룹 레슨에만 있는 칸이다
       // 날짜는 **형식**만 위에서 봤다. 슬롯 날짜 ±1일 판정은 §42 함수가 한다 — 슬롯 시각을
       // 아는 쪽이 거기라서, 여기서 또 재면 두 곳이 갈라진다.
       // §37 미실행 배포에서는 PostgREST 가 404 를 주고 sbRpc 가 throw 한다 — wrap 이 500 으로
       // 감싼다. 조용히 「완료됨」으로 답하지 않는다.
       const out = await sbRpc("record_lesson_from_booking", {
         p_trainer_id: asTrainer, p_booking_id: bookingId,
-        p_games: ruleGames ?? null, p_played_at: playedAt ?? null,
+        p_games: games ?? null, p_played_at: playedAt ?? null,
       });
       if (out?.error) return rpcFail(res, out.error);
       if (out?.already) {
         // §9.29 — 그날 기록이 「취소한 기록」뿐인데 §50 함수가 그걸 기록으로 보고 판수 없이 닫은 경우(함수는 취소를 모른다 ·
         //   함수 교체는 오너 OK 대기). 여기서 같은 기록 함수로 넣어 판수가 0회 빠지지 않게 한다 — 그 밖은 종전 그대로.
         if (out.already === "session" && recorder) {
-          const fixed = await recordOverVoided(bookingId, out.playedAt, ruleGames, req.staff, asTrainer, deductPlan);
+          const fixed = await recordOverVoided(bookingId, out.playedAt, games, asTrainer);
           if (fixed) return sendTrainer(res, fixed);
         }
         // already:'session' 은 예약을 닫는 일까지 했지만 판수는 안 넣었다 — 성공으로 답하지 않는다.
@@ -1196,7 +1246,6 @@ module.exports = function mountBookingApi(app, deps) {
         try { levelApplied = setLevel ? !!(await setLevel(levelStudentId, level, req.staff)) : false; }
         catch (e) { console.error("leveltest_level", e?.status || e?.message); levelApplied = false; }
       }
-      if (deductPlan && out?.recorded) await vouchers.linkSession(deductPlan, out.sessionId, { staff: req.staff, booking_id: bookingId });
       // §45 판수 부족 알림 — 기록으로 그 트레이너 잔여가 음수가 됐는지 본다. 응답은 기다리지 않는다.
       if (out?.recorded && onGamesChanged)
         sbSelect("slot_bookings", `select=student_id&id=eq.${bookingId}&limit=1`)
@@ -1207,7 +1256,6 @@ module.exports = function mountBookingApi(app, deps) {
         outcome: out?.recorded ? "recorded" : "closed_no_games",
         games: Number(out?.games || 0),
         playedAt: out?.playedAt || null,
-        ...(deductPlan ? { gamesPlayed: deductPlan.matches, rule: deductPlan.rule, maxGames: deductPlan.cap } : {}),
         // 기록 뒤 **그 트레이너 기준** 잔여(§41). 음수일 수 있다 — 막지 않았다는 뜻이다.
         remainingAfter: out?.remainingAfter ?? null,
         remainingWasShort: out?.remainingWasShort === true,
