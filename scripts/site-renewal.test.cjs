@@ -73,6 +73,9 @@ test("카드 버튼 — 회차 · 금액 · 상품 주소가 한 줄에서 맞�
 
 test("막힌 시간 — 서버 표와 화면 글이 같다", () => {
   assert.deepEqual(BLOCKED.map((b) => ({ ...b })), [{ day: "wed", from: "18:00", to: "21:00" }, { day: "sun", from: "18:00", to: "21:00" }]);
+  // 직강 안내 글도 신청 화면과 같은 시간을 말한다(두 곳)
+  for (const t of ["토요일 07~12시, 18시 이후", "일요일 07~12시, 21시 이후", "평일 저녁(수요일은 21시 이후)"]) assert.equal(INDEX.split(t).length - 1, 2, t);
+  assert.ok(!/주말 07~12시/.test(INDEX));
   for (const [n, h] of [["index", INDEX], ["apply", APPLY]]) assert.ok(h.includes("수요일과 일요일 오후 6시부터 9시는 고를 수 없어요"), n);
 });
 
