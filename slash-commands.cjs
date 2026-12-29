@@ -55,17 +55,17 @@ const LESSON_CMD = {
       { name: "강의(직강)", value: "강의" },
       { name: "진단상담", value: "진단상담" } ] },
     // ⚠️ 순서가 곧 기본값이다 — 디스코드 슬래시 명령에는 choices 기본 선택 기능이 없어서,
-    //    목록 맨 위 항목이 사실상 기본으로 눌린다. 종전엔 그룹 2종이 위에 있고 「개인 1:1」이
+    //    목록 맨 위 항목이 사실상 기본으로 눌린다. 종전엔 그룹 2종이 위에 있고 「개인 1:1」(지금 이름 「개인레슨」)이
     //    맨 밑이라 1:1 수업이 참여형으로 찍히는 오등록이 났다(1판 차감 → 과소차감).
     //    미선택 시 서버가 "개인"으로 폴백하는 것과 짝이다(아래 lessonKind).
-    { name: "유형", description: "레슨 유형(미선택 시 개인 1:1). 그룹은 반드시 직접 고를 것", type: 3, required: false, choices: [
-      { name: "개인 1:1 (기본)", value: "개인" },
+    { name: "유형", description: "레슨 유형(미선택 시 개인레슨). 그룹은 반드시 직접 고를 것", type: 3, required: false, choices: [
+      { name: "개인레슨 (기본)", value: "개인" },
       { name: "그룹 관전형(최대 4명)", value: "관전형" },
       { name: "그룹 참여형(최대 3명)", value: "참여형" } ] },
     { name: "판수", description: "그룹 수업 진행 판수(기본 1, 여러 판 한 번에 등록)", type: 4, required: false, min_value: 1, max_value: 100 },
     // 차감표에 있는 값만 고르게 한다(30분 폐기 · 최대 2시간). 자유 입력이던 시절엔 오타 한 번에 대량 차감이 났다.
     // choices로 클라이언트를 막고, 서버에서도 LESSON_HOURS_TO_GAMES 조회로 한 번 더 막는다.
-    { name: "시간", description: "개인 1:1 수업 시간(그룹은 판수 칸 사용)", type: 10, required: false,
+    { name: "시간", description: "개인레슨 수업 시간(그룹은 판수 칸 사용)", type: 10, required: false,
       min_value: 1, max_value: 3,
       choices: Object.keys(LESSON_HOURS_TO_GAMES).map(Number).sort((a, b) => a - b)
         .map((h) => ({ name: `${LESSON_HOURS_LABEL(h)} (${LESSON_HOURS_TO_GAMES[h]}판)`, value: h })) },

@@ -184,7 +184,7 @@ function render(data){
     list.innerHTML = `<div class="empty">
       <div class="em">🗓️</div>
       <p>이번 주 ${state.kind==="lesson"?"레슨":"직강"} 일정이 아직 없어요.<br>다른 주를 확인하거나, 레벨 테스트를 신청하면 맞는 자리로 안내해 드려요.</p>
-      <a class="cta" href="apply.html">레벨 테스트 신청 →</a>
+      <a class="cta" href="apply.html">레벨테스트 신청 →</a>
     </div>`;
     return;
   }
@@ -232,7 +232,7 @@ async function load(){
     if(d.week){ const e=new Date(d.week.end+"T00:00:00Z"); e.setUTCDate(e.getUTCDate()-1); d.__endLabel = e.toISOString().slice(0,10).replace(/-/g,"."); }
     render(d);
   }catch(e){
-    $("#list").innerHTML = `<div class="empty"><div class="em">⚠️</div><p>일정을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</p><a class="cta" href="apply.html">레벨 테스트 신청 →</a></div>`;
+    $("#list").innerHTML = `<div class="empty"><div class="em">⚠️</div><p>일정을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</p><a class="cta" href="apply.html">레벨테스트 신청 →</a></div>`;
     $("#range").textContent = "";
   }
 }

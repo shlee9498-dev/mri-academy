@@ -65,6 +65,12 @@ h1{font-family:var(--display);font-weight:800;font-size:clamp(24px,6vw,32px);mar
 .copy-btn:active{transform:scale(.97)}
 .dep-warn{font-size:12.5px;color:var(--ink);background:rgba(154,59,18,.08);border:1px solid rgba(154,59,18,.3);border-radius:0;padding:12px 14px;margin:4px 0 12px;line-height:1.6}
 .dep-note{font-size:12.5px;color:var(--ink-dim);line-height:1.6}
+/* 세 가지 수업 안내(오너 12/29) */
+.kinds{list-style:none;margin:18px 0 0;padding:0;text-align:left;border-top:1px solid var(--line)}
+.kinds li{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--line)}
+.kinds b{font-size:14.5px;font-weight:800;color:var(--ink)}
+.kinds span{font-size:13.5px;line-height:1.55;color:var(--ink-dim);word-break:keep-all}
+.top h1{word-break:keep-all;text-wrap:balance}
 /* 레벨 테스트 신청서(계약 §9.61) */
 .lbl{display:block;font-size:12.5px;font-weight:700;margin-bottom:7px;color:var(--ink)}
 .lbl .req{color:var(--red);margin-left:3px}
@@ -226,9 +232,14 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="kick">Level Test</div>
-    <h1>레벨 테스트 신청</h1>
-    <p class="sub">문항은 모두 고르기 위주라 1분이면 끝나요. 레벨 테스트(20,000원 단품) · 레슨 수강권 · 주말 자유반 · 통합반 중 골라 신청해요</p>
+    <div class="kick">Lesson</div>
+    <h1>레벨테스트, 개인레슨, 스쿼드 강의 신청</h1>
+    <p class="sub">문항은 모두 고르기 위주라 1분이면 끝나요. 레벨테스트(20,000원 단품) · 레슨 수강권 · 주말 자유반 · 통합반 중 골라 신청해요</p>
+    <ul class="kinds" aria-label="수업 세 가지">
+      <li><b>레벨테스트</b><span>내 판 다시보기로 어디서 막히는지 같이 찾아요</span></li>
+      <li><b>개인레슨</b><span>서바이버 트레이너와 같이 게임하면서 나한테 맞춰 배워요. 신청 방식에서 레슨 수강권을 골라요</span></li>
+      <li><b>스쿼드 강의</b><span>팀으로 같이 뛰면서 배워요. 주말 자유반과 통합반은 여기서 신청하고, 이무리 원장 직강과 친구끼리 신청하는 팀 수업은 <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">디스코드로 문의</a>해요. 트레이너 그룹 레슨은 레슨 수강권으로 들어요</span></li>
+    </ul>
   </div>
 
   <!-- 유비서 AI 초진 차트 자동 첨부 배지 (?diag=YUBI_xxx 진입 시에만 표시 · 일반 진입 시 숨김) -->
