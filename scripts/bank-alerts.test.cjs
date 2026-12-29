@@ -2020,3 +2020,51 @@ test("§9.45.8 무작위 순서 — 신청이 여럿이고 입금자 이름이 �
   assert.deepEqual(Object.entries(bad).map(([k, v]) => `${k} ${v.length}건\n${v.slice(0, 2).join("\n")}`), []);
   if (runs >= 400) assert.ok(slow >= 5, `이틀 넘게 늦은 순서가 ${slow}가지뿐`);
 });
+
+// ═══════════════ 두 막기를 함께 — §9.45.8(먼저 승인한 신청의 돈) × §9.92.1(통장으로 승인하면 안 되는 신청) ═══════════════
+test("§9.45.8 × §9.92.1 카드 신청은 언제 온 입금이든 승인 버튼이 달리지 않고, 「따로 들어온 돈」 번호까지 만들어 눌러도 승인되지 않는다", async () => {
+  const card = reqRow(41, 55000, 10, { pay_channel: "groble", requested_by: "groble:owner" });
+  for (const wait of [1, 47, 49, 72, 240]) for (const first of [null, 55000, 45000]) {
+    const h = guard7([...(first ? [reqRow(40, first, 10)] : []), { ...card }]), what = `${wait}시간 · 먼저 승인 ${first}`;
+    if (first) await h.card(40);
+    h.tick(wait * HR); await h.send(dep(55000));
+    assert.deepEqual(idsOf(h).filter((x) => x.startsWith("bankreq:")), [], what);
+    const before = h.points();
+    for (const id of ["bankreq:101:41", "bankreq:101:41:go:40", "bankreq:101:41:go:40,41"]) await h.click(id);
+    assert.equal(h.db.payment_requests.find((q) => q.id === 41).status, "pending", what);
+    assert.equal(h.points(), before, what);
+  }
+});
+test("§9.45.8 × §9.92.1 「따로 들어온 돈」 버튼도 멈춘 신청과 결제한 날을 모르는 신청은 승인하지 않는다 — 풀리면 같은 버튼으로 된다", async () => {
+  const { DAY_UNKNOWN } = require("../payreq-paid-on.cjs");
+  for (const [stop, clear, why] of [[{ hold_note: "금액 정정 중" }, { hold_note: null }, /승인이 멈춰 있어요/], [{ memo: DAY_UNKNOWN }, { memo: null }, /결제한 날을 몰라요/]]) for (const first of [55000, 45000]) {
+    const h = guard7([reqRow(40, first, 10, { hold_note: null }), reqRow(41, 55000, 10, { hold_note: null })]);
+    await h.card(40); h.tick(HR); await h.send(dep(55000));
+    const go = idsOf(h).find((x) => x.startsWith("bankreq:101:41:go:"));
+    assert.ok(go, String(first));
+    Object.assign(h.db.payment_requests[1], stop);
+    const r = await h.click(go);
+    assert.match(r.ephemeral, why);
+    assert.deepEqual([h.db.payment_requests[1].status, h.db.bank_alerts[0].match_kind || null, h.points()], ["pending", null, 10]);
+    Object.assign(h.db.payment_requests[1], clear);
+    await h.click(go);
+    assert.deepEqual([h.db.payment_requests[1].status, h.points()], ["approved", 20]);
+  }
+});
+test("§9.45.8 × §9.92 12월 31일에 넣은 옛 가격 — 알림이 1월에 와도 저절로 들어가지만, 먼저 승인한 신청이 있으면 묻는다", async () => {
+  const pay = async (occurred, late, first) => {
+    const h = guard7(first ? [reqRow(40, first, 10, { created_at: "2026-12-31T10:00:00Z" })] : [], { start: KST("2026-12-31T20:00:00") });
+    if (first) await h.card(40);
+    h.tick(Date.parse(occurred) - KST("2026-12-31T20:00:00") + late);
+    const row = { id: 101, account_key: "toss", direction: "in", amount: 45000, counterparty: "홍길동", occurred_at: new Date(Date.parse(occurred)).toISOString(), posted_at: null,
+      received_at: new Date(Date.parse(occurred) + late).toISOString(), notified_at: null, match_kind: null };
+    h.db.bank_alerts.push(row); await h.match.onSaved({ ...row });
+    return h;
+  };
+  const LAST = "2026-12-31T23:59:59+09:00", NEW = "2027-01-01T00:00:00+09:00";
+  for (const late of [1000, 49 * HR, 5 * DY]) {
+    assert.equal((await pay(LAST, late)).points(), 10, `31일 · ${late}`);
+    assert.equal((await pay(NEW, late)).points(), 0, `1일 · ${late}`);
+    for (const first of [45000, 55000]) for (const at of [LAST, NEW]) assert.equal((await pay(at, late, first)).points(), 10, `먼저 승인 ${first} · ${at} · ${late}`);
+  }
+});
