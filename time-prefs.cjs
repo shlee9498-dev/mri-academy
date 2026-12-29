@@ -8,6 +8,7 @@
 // ⚠️ 판수 · 결제 · 정산 · 예약 · 칸 · 취소 규칙은 읽지도 바꾸지도 않는다. 로그에는 건수만.
 
 const { isClosedId } = require("./closed-trainers.cjs");
+const { isCurrentOnlyId, isCurrentStudentOf, loadTrace } = require("./lesson-intake.cjs");
 const DAYS = Object.freeze(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
 const DAY_KO = Object.freeze({ mon: "월", tue: "화", wed: "수", thu: "목", fri: "금", sat: "토", sun: "일" });
 // 시간 덩어리(KST) — 「심야」는 다음 날 새벽 2시까지
@@ -77,6 +78,13 @@ function mountTimePrefs(app, deps) {
   });
   const staffAll = () => sbSelect("staff", "select=id,name,role,active&order=id.asc");
   const pickable = (s) => s.active !== false && (s.role === "trainer" || s.role === "owner") && !isClosedId(s.id);   // §9.90
+  // 듣던 분만 받는 트레이너는 듣던 분에게만 보인다(§9.91) — 자취를 못 읽으면 안 보인다
+  async function staffFor(sid) {
+    const staff = await staffAll();
+    if (!staff.some((s) => pickable(s) && isCurrentOnlyId(s.id))) return staff;
+    const trace = await loadTrace(sbSelect, sid, { now: now() }).catch(() => null);
+    return staff.map((s) => (isCurrentOnlyId(s.id) && !isCurrentStudentOf(trace, s.id) ? { ...s, hidden: true } : s));
+  }
   // 응답 키에 name · memo 를 쓰지 않는다(수강생 scrub · 트레이너 scrubTrainer 금지어) — label · displayName · note
   const label = (s) => (s.role === "owner" ? `${s.name}(원장)` : s.name);
   const ANY = Object.freeze({ key: "any", label: "누구든" });
@@ -85,26 +93,26 @@ function mountTimePrefs(app, deps) {
     days: DAYS.map((d) => ({ key: d, label: DAY_KO[d] })),
     blocks: BLOCKS,
     kinds: Object.entries(KINDS).map(([key, label]) => ({ key, label })),
-    trainers: [ANY, ...staff.filter(pickable).map((s) => ({ key: opaqueId("staff", s.id), label: label(s) }))],
+    trainers: [ANY, ...staff.filter((s) => pickable(s) && !s.hidden).map((s) => ({ key: opaqueId("staff", s.id), label: label(s) }))],
   });
   const mineOf = async (sid) => (await sbSelect("student_time_prefs", `select=id,slots,kinds,trainer_id,memo,created_at&student_id=eq.${Number(sid)}&active=is.true&limit=1`))[0] || null;
   const shape = (row, staff) => (row ? { slots: row.slots, kinds: row.kinds, trainer: row.trainer_id ? trainerOut(staff, row.trainer_id) : ANY, note: row.memo || null, updatedAt: row.created_at } : null);
 
   // 수강생 — 내 희망 시간 + 고를 수 있는 값
   app.get(P, readLimit, requireStudent, wrap(async (req, res) => {
-    const staff = await staffAll();
+    const staff = await staffFor(req.portal.sub);
     res.json(scrub({ mine: shape(await mineOf(req.portal.sub), staff), options: options(staff) }));
   }));
   // 수강생 — 저장(덮어쓰기 · 지난 건 기록으로 남긴다)
   app.put(P, writeLimit, requireStudent, wrap(async (req, res) => {
     const v = readBody(req.body);
     if (v.error) return fail(res, 400, v.error);
-    const staff = await staffAll();
+    const staff = await staffFor(req.portal.sub);
     let trainerId = null;
     if (v.trainerKey) {
       trainerId = readOpaqueId("staff", v.trainerKey);
       const s = staff.find((x) => x.id === Number(trainerId));
-      if (!s || !pickable(s)) return fail(res, 400, "invalid_trainer");
+      if (!s || !pickable(s) || s.hidden) return fail(res, 400, "invalid_trainer");
       trainerId = s.id;
     }
     const sid = Number(req.portal.sub);

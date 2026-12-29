@@ -21,6 +21,7 @@
 const { PERSONAL_LENGTHS, PERSONAL_DURATIONS, GROUP_LENGTHS, LEVEL_TEST_LENGTHS, GROUP_HOURLY_FROM, groupGamesForMinutes, isHourlyGroupSlot, usesNewGroupRule } = require("./lesson-lengths.cjs");
 const { computeAutoConfirmAt } = require("./trainer-automation.cjs");
 const { isClosedId } = require("./closed-trainers.cjs");
+const { isCurrentOnlyId, blockedLeadSlot, BLOCKED_TEXT } = require("./lesson-intake.cjs");   // 듣던 분만 받는 트레이너 · 원장 직강 시간(§9.91)
 const DURATION_MIN = PERSONAL_DURATIONS;
 const SLOT_MIN = 30;                 // 슬롯 단위. §23 trainer_slots 의 전개 간격과 같다.
 // 슬롯 한 덩어리의 길이(§40 · 계약 §9.3). 그룹·레벨 테스트는 **1행이 이 길이를 통째로** 차지한다 —
@@ -274,6 +275,30 @@ module.exports = function mountBookingApi(app, deps) {
     catch (e) { console.error("booking_unassigned", e?.status || e?.message); return false; }
   }
 
+  // 살아 있는 등록이 있는 트레이너만 추린다(§9.91) — 조회가 안 되면 빈 목록(= 새 칸은 안 보이고 이미 잡은 예약은 그대로 보인다)
+  async function enrolledTrainers(sid, ids) {
+    try { return [...new Set((await sbSelect("lesson_enrollments", `select=trainer_id&student_id=eq.${Number(sid)}&trainer_id=in.(${ids.join(",")})&status=in.(active,paused)`)).map((r) => r.trainer_id))]; }
+    catch (e) { console.error("booking_enrolled", e?.status || e?.message); return []; }
+  }
+  // 이 수강생이 그 칸을 새로 잡아도 되나(§9.91) — null = 된다 · 아니면 오류 코드. 이미 잡은 예약 · 취소는 여기를 안 지난다.
+  async function refuseNew(sid, slot) {
+    if (!slot) return null;
+    if (isCurrentOnlyId(slot.trainer_id)) {
+      const since = kstDate(new Date(Date.now() - MY_TRAINER_WINDOW_DAYS * 86400_000).toISOString());
+      const [stu, sess, enr] = await Promise.all([
+        sbSelect("students", `select=trainer_id&id=eq.${sid}`),
+        sbSelect("lesson_sessions", `select=trainer_id&student_id=eq.${sid}&played_at=gte.${since}`),
+        enrolledTrainers(sid, [slot.trainer_id]),
+      ]);
+      if (stu[0]?.trainer_id !== slot.trainer_id && !sess.some((r) => r.trainer_id === slot.trainer_id) && !enr.length) return "slot_not_found";
+    }
+    if (slot.lesson_type !== "course" && slot.slot_start) {
+      const lead = (await sbSelect("staff", `select=id,role&id=eq.${slot.trainer_id}`))[0];
+      if (lead?.role === "owner" && blockedLeadSlot(slot, lead.id)) return "blocked_time";
+    }
+    return null;
+  }
+
   // GET /availability?days=14 — **활성 트레이너 전원**의 open 슬롯
   //   (오너 지시 2026-09-10 ②: 담당 밖 트레이너도 예약 허용 — 차단이 아니라 안내. 병행수강 8명과
   //   담당 정정 이력이 있어 students.trainer_id 단일값으로 막으면 실제 운영을 못 담는다.
@@ -310,7 +335,13 @@ module.exports = function mountBookingApi(app, deps) {
 
     // 슬롯 주인 중 비활성 staff 는 뺀다 — 퇴사한 트레이너의 미정리 슬롯이 수강생에게 보이면 안 된다.
     const tids = [...new Set(slots.map((s) => s.trainer_id))];
-    const staff = await sbSelect("staff", `select=id,name,active&id=in.(${tids.join(",")})`);
+    const staff = await sbSelect("staff", `select=id,name,active,role&id=in.(${tids.join(",")})`);
+    const leads = new Set(staff.filter((r) => r.role === "owner").map((r) => r.id));
+    // 듣던 분만 받는 트레이너의 빈 칸은 그 트레이너 수강생에게만(§9.91) — 담당 · 최근 90일 수업 · 살아 있는 등록 중 하나
+    const only = tids.filter((id) => isCurrentOnlyId(id) && !myTrainers.has(id));
+    const learns = new Set(only.length ? await enrolledTrainers(sid, only) : []);
+    const canSee = (s) => !isClosedId(s.trainer_id) && (!only.includes(s.trainer_id) || learns.has(s.trainer_id))
+      && !(leads.has(s.trainer_id) && blockedLeadSlot(s, s.trainer_id));
     const nameOf = Object.fromEntries(staff.filter((r) => r.active !== false).map((r) => [r.id, r.name]));
     const live = slots.filter((s) => nameOf[s.trainer_id]);
     if (!live.length) return send(res, { slots: [] });
@@ -336,7 +367,7 @@ module.exports = function mountBookingApi(app, deps) {
     // 직강 칸은 그 반 강의가 있는 수강생에게만 — 강의가 없는 사람에게 보이면 누를 때마다 no_course 다.
     const courseOf = (s) => (s.lesson_type === "course" ? pickCourse(myCourses, s.course_level) : null);
     const visible = live.filter((s) =>
-      mine.has(s.id) || (s.status === "open" && Date.parse(s.slot_start) >= bookCutoff && !isClosedId(s.trainer_id)
+      mine.has(s.id) || (s.status === "open" && Date.parse(s.slot_start) >= bookCutoff && canSee(s)
         && (s.lesson_type !== "course" || courseOf(s))));
 
     // §9.84.1 가예약 확정 상태(confirmState · autoConfirmAt) · 그룹 정기 칸(scheduleId · recurring) 선택 보강
@@ -436,8 +467,11 @@ module.exports = function mountBookingApi(app, deps) {
       if (d !== undefined && !DURATION_MIN.includes(d)) return fail(res, 400, "invalid_body");
 
       // 직강 반 수업 칸(§59)은 판수가 아니라 남은 회차로 잡는다 — book_slot 으로 보내면 판수 게이트에 막힌다.
-      const [slot] = await sbSelect("trainer_slots", `select=id,lesson_type,trainer_id&id=eq.${slotId}`);
+      const [slot] = await sbSelect("trainer_slots", `select=id,lesson_type,trainer_id,slot_start,duration_min&id=eq.${slotId}`);
       if (isClosedId(slot?.trainer_id)) return fail(res, 404, "slot_not_found");      // 예전 화면에 남은 칸(§9.90)
+      const refused = await refuseNew(req.portal.sub, slot && d ? { ...slot, duration_min: d } : slot);
+      if (refused === "blocked_time") return res.status(409).json({ error: { code: "blocked_time", message: BLOCKED_TEXT } });
+      if (refused) return fail(res, 404, refused);
       if (slot?.lesson_type === "course") {
         if (d !== undefined) return fail(res, 400, "invalid_body");          // 길이는 칸이 안다
         const out = await sbRpc("book_course_slot", { p_student_id: req.portal.sub, p_slot_id: slotId, p_by_staff: null });

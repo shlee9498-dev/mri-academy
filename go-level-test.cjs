@@ -7,7 +7,7 @@
 // ⚠️ 로그 · 알림에 손님 이름 · 연락처 · 이메일을 쓰지 않는다(#신청 번호 · 시각만).
 // 상태 바꾸기 규칙: **조건부 갱신(lt_state=eq.<지금>)이 먼저 이기고, 이긴 쪽만 부수 작업(예약 취소 · DM · 요청 거절)을 한다**
 //   — 점검과 손님 버튼이 같은 행을 동시에 만져도 한쪽만 움직인다(검수 11/2).
-const { openStaff } = require("./closed-trainers.cjs");
+const { openForNew } = require("./lesson-intake.cjs");
 const GO_AUTO_CONFIRM = false;
 const LT_MIN = 90;                       // 칸 길이 — 오너 「칸은 90분을 막음」 · 손님 안내 「보통 60분 · 최대 90분」
 const LENGTH_NOTE = "보통 60분 · 최대 90분";
@@ -76,7 +76,7 @@ function mountGoLevelTest(app, deps) {
 
   async function activeStaff() {
     const rows = await sbSelect("staff", "select=id,name,role,discord_id,active&role=in.(owner,trainer)");
-    return openStaff(rows.filter((r) => r.active !== false));     // 새로 받지 않는 트레이너의 칸은 안 보이고 못 고른다(§9.90)
+    return rows.filter((r) => r.active !== false && openForNew(r.id));     // 새로 안 받는 트레이너 · 듣던 분만 받는 트레이너의 칸은 안 보이고 못 고른다(§9.90 · §9.91)
   }
   async function rowById(id) {
     return (await sbSelect("go_applications", `select=${ROW}&id=eq.${Number(id)}&limit=1`))[0] || null;

@@ -88,6 +88,7 @@ const inflowMod = require("./inflow.cjs");
 const morningDigest = require("./morning-digest.cjs");   // 아침 보고 2종 — 어제와 달라진 것만(11-11)
 const levelTestIntakeMod = require("./level-test-intake.cjs");
 const closedTrainers = require("./closed-trainers.cjs");   // 새로 받지 않는 트레이너(§9.90)
+const lessonIntake = require("./lesson-intake.cjs");       // 새 신청은 누구 앞으로 · 언제 못 받나(§9.91)
 const bankMatchMod = require("./bank-match.cjs");   // 입금자명 번호(§9.64.3)
 const bpiTextMod = require("./bpi-text.cjs");   // 웹 신청 BPI 줄 경쟁전 · 일반 나눔(계약 §9.64.7)   // 레벨 테스트 신청 v2(계약 §9.64)
 // 「입금 받음」(계약 §9.40) — 트레이너가 올리는 입금 신청 · 결과 DM 문구 · 화면 이름(디코 닉)
@@ -5756,9 +5757,14 @@ const DISCOUNT_CODES = {
     validUntil: "2026-07-19T14:00:00+09:00",
   },
 };
+// 끝난 할인 — 코드가 붙은 옛 링크로 와도 신청은 정가로 그대로 받는다(§9.91). 여기 없는 코드는 막지 않는다.
+const ENDED_CODES = new Set(["현태영상", "오더10", "SHORTS10", "SHORTS21", "SHORTS33"]);
+const ENDED_CODE_TEXT = "끝난 할인이에요";
 // 공용 기간 판정 (제출 수신 시 서버 시각 기준 재검증) — state: ok|before|after|unknown
 function codeStatus(code, now) {
-  const def = DISCOUNT_CODES[String(code || "").trim().toUpperCase()];
+  const key = String(code || "").trim().toUpperCase();
+  const def = DISCOUNT_CODES[key];
+  if (ENDED_CODES.has(key)) return { state: "after", def: def || null };
   if (!def) return { state: "unknown", def: null };
   const t = now.getTime();
   if (def.validFrom && t < new Date(def.validFrom).getTime()) return { state: "before", def };
@@ -5820,13 +5826,13 @@ app.post("/api/apply", async (req, res) => {
     const clip = (s, n) => String(s || "").slice(0, n);
 
     // 할인코드 — 서버 시각(KST 오프셋 기준) 재검증 후 운영진용 표기 (제출 자체는 거부 안 함)
-    let discountText = "—";
+    let discountText = "—", discountNote = null;
     if (b.discount_code && String(b.discount_code).trim()) {
       const code = clip(String(b.discount_code).trim().toUpperCase(), 30);
       const st = codeStatus(code, new Date());
       if (st.state === "ok") discountText = `${code} ✅ (기간 내)`;
       else if (st.state === "before") discountText = `${code} ⚠️ 기간 외 제출 (시작 전)`;
-      else if (st.state === "after") discountText = `${code} ⚠️ 기간 외 제출 (만료)`;
+      else if (st.state === "after") { discountText = `${code} · 끝난 할인 · 정가`; discountNote = { state: "ended", message: ENDED_CODE_TEXT }; }
       else discountText = `${code} ⚠️ 미등록 코드`;
     }
 
@@ -5836,6 +5842,8 @@ app.post("/api/apply", async (req, res) => {
       bpiText = await diagnoseBpi(b.platform, clip(b.nickname, 40));
     }
 
+    // 새 신청은 무엇을 적었든 원장 앞으로 · 「이미 배우고 있어요」는 표시만 남겨 사람이 명부와 견준다(§9.91)
+    const route = lessonIntake.applyRoute(b);
     const embed = {
       title: "📥 새 수강 신청 — " + clip(b.name, 30),
       color: 0xf5c518,
@@ -5848,8 +5856,9 @@ app.post("/api/apply", async (req, res) => {
         { name: "플레이 시간", value: v2p ? (levelTestIntakeMod.playText(v2p.fields.play_slots) || "—").slice(0, 200) : clip(b.playtime, 80), inline: true },
         ...(v2p ? [{ name: "📅 가능 일정(입금 대기)", value: levelTestIntakeMod.windowsText(v2p.fields.avail_windows).slice(0, 900), inline: false }] : []),
         { name: "집중 교정", value: clip(b.focus, 100), inline: false },
-        { name: "추천 트레이너", value: clip(b.trainer, 30) || "—", inline: true },
-        ...closedTrainers.applyNotice(b),   // 새 신청을 안 받는 트레이너를 고르고 온 신청(§9.90)
+        { name: "받는 사람", value: route.trainerName || "명부 확인", inline: true },
+        ...route.note,
+        ...(route.returning ? closedTrainers.applyNotice(b) : []),   // 새 신청을 안 받는 트레이너를 고르고 온 신청(§9.90)
         { name: "성별", value: clip(b.gender, 10) || "—", inline: true },   // 생년월일 칸 제거(오너 §28 판정 2026-09-25 — 받지 않는다)
         ...(b.friendRequested !== undefined ? [{ name: "🤝 e_muri 친구 추가", value: (b.friendRequested === true || b.friendRequested === "true") ? "보냈어요(신청자 체크)" : "아직(신청자 체크 안 함)", inline: true }] : []),   // §9.67 선택 칸
         { name: "💬 디스코드 아이디", value: clip(String(b.discord || "").trim(), 40) || "⚠️ 디스코드 아이디 없음 · 전화로 연락", inline: true },   // §9.66 — 연락처 위
@@ -5893,7 +5902,7 @@ app.post("/api/apply", async (req, res) => {
       const row = {
         kind: /직강|강의|주말\s*자유반|통합반/.test(String(b.applyType || "")) ? "direct_lecture" : "consult",
         student_name: clip(b.name, 30),
-        trainer_name: clip(b.trainer, 30) || null,
+        trainer_name: route.trainerName,
         status: "pending",
       };
       // consults.source는 '유입 경로'가 아니라 '접수 채널'이다(site|discord|kakao|soomgo).
@@ -5907,7 +5916,7 @@ app.post("/api/apply", async (req, res) => {
       if (has("stats_consent")) row.stats_consent = String(b.statsConsent) === "동의";
       // 디코 계정 — 신청서 필수 칸인데 종전에는 웹훅 · 시트로만 나가고 DB 에 없었다(§9.55 · 11/3 #28 입금 손님에게 먼저 연락할 길이 없었음)
       if (has("discord_handle")) row.discord_handle = clip(String(b.discord).trim(), 40) || null;
-      const memoParts = [];
+      const memoParts = route.memo ? [route.memo] : [];
       if (has("inflow")) row.inflow = inflow || null;
       else if (inflow) memoParts.push(`유입: ${inflow}`);
       if (inflowPick?.legacy) memoParts.push(`유입(옛 선택지): ${inflowPick.legacy}`);
@@ -5942,6 +5951,14 @@ app.post("/api/apply", async (req, res) => {
     } catch (e) {
       // 값은 로그에 남기지 않는다(신청자 개인정보). 실패 사실과 코드만.
       console.error("apply_consult_save_failed", e?.message);
+    }
+
+    // 원장에게 바로 한 통(§9.91) — 신청이 채널 글로만 가면 늦게 본다. 실명 · 연락처는 쓰지 않는다. 기다리지 않는다(신청 응답을 늦추지 않음).
+    if (process.env.MRI_OWNER_ID) {
+      Promise.resolve(discordDM(process.env.MRI_OWNER_ID, lessonIntake.ownerNotice({ id: savedConsultId, applyType: clip(b.applyType, 50), nick: clip(b.nickname, 40),
+        windows: v2p ? levelTestIntakeMod.windowsText(v2p.fields.avail_windows) : "", returning: route.returning })))
+        .then((ok) => { if (!ok) console.error(`[apply] #${savedConsultId ?? "-"} 원장 알림 실패`); })
+        .catch((e) => console.error("apply_owner_notice", e?.status || e?.message));
     }
 
     // wait=true — 카드 글 번호(id · channel_id)를 받아 §9.57 이 같은 글에 「봇 DM 보냄」 한 줄을 고쳐 단다
@@ -5981,8 +5998,8 @@ app.post("/api/apply", async (req, res) => {
       }).catch((e) => console.error("consult_sheet_error", e?.message));
     }
     // 완료 화면 연락 길(§9.67) — 디코 초대 · 원장 디코 아이디(친구 추가) · 옛 화면에도 같이 실어 둔다(안 쓰면 무시)
-    res.json(v2p ? { ok: true, depositDueAt: v2p.fields.deposit_due_at, consultNo: savedConsultId, depositorName: depositorCode, contact: levelTestIntakeMod.CONTACT }
-      : { ok: true, contact: levelTestIntakeMod.CONTACT });
+    res.json(v2p ? { ok: true, depositDueAt: v2p.fields.deposit_due_at, consultNo: savedConsultId, depositorName: depositorCode, contact: levelTestIntakeMod.CONTACT, received: lessonIntake.RECEIVED_TEXT, ...(discountNote ? { discount: discountNote } : {}) }
+      : { ok: true, contact: levelTestIntakeMod.CONTACT, received: lessonIntake.RECEIVED_TEXT, ...(discountNote ? { discount: discountNote } : {}) });
   } catch (e) {
     console.error("apply_error", e);
     res.status(500).json({ error: "server_error" });

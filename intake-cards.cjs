@@ -17,6 +17,7 @@
 
 const { TIERS, SLOTS, OPEN, levelTestWon: defaultLevelTestWon } = require("./intake-api.cjs");
 const { isClosedId } = require("./closed-trainers.cjs");
+const { openForNew } = require("./lesson-intake.cjs");       // 듣던 분만 받는 트레이너(§9.91)
 
 const STATUS_KO = Object.freeze({
   new: "새 신청", claimed: "맡음", booked: "레벨 테스트 잡힘", paid: "입금 확인",
@@ -118,11 +119,11 @@ function recipientsFor(app, staff, ownerDiscordId) {
   const out = [];
   const owner = ownerOf(staff, ownerDiscordId);
   if (owner) out.push({ staffId: owner.id, discordId: owner.discord_id, view: "owner" });
-  // 새로 받지 않는 트레이너(§9.90)를 골랐으면 「누구든」과 같다 — 원장 카드에 「담당을 정해줘」가 붙는다.
-  const pref = app.preferred_trainer_id != null ? live.find((s) => s.id === app.preferred_trainer_id && !isClosedId(s.id)) : null;
+  // 새로 받지 않는 트레이너(§9.90) · 듣던 분만 받는 트레이너(§9.91 · 새 신청은 원장)를 골랐으면 「누구든」과 같다 — 원장 카드에 「담당을 정해줘」가 붙는다.
+  const pref = app.preferred_trainer_id != null ? live.find((s) => s.id === app.preferred_trainer_id && openForNew(s.id)) : null;
   // 신규 배정 중지(ops_state 'assign:paused' · 오너 11/4)인 트레이너는 「누구든」 신청 카드를 받지 않는다.
-  //   단 신청자가 그 트레이너를 직접 골랐으면 그 사람에게 간다(오너 11/5 「준구를찾는사람있으면 그건 준구가할거야」).
-  const open = live.filter((s) => s.role === "trainer" && !s.paused && !isClosedId(s.id));
+  //   (종전 「직접 골랐으면 그 사람에게」는 듣던 분만 받는 트레이너에게는 끝났다 — 오너 12/29 「새 신청은 이무리가 직접」)
+  const open = live.filter((s) => s.role === "trainer" && !s.paused && openForNew(s.id));
   const trainers = pref ? [pref] : open;
   for (const t of trainers) {
     if (!out.some((o) => o.staffId === t.id)) out.push({ staffId: t.id, discordId: t.discord_id, view: "trainer" });
@@ -170,7 +171,7 @@ function renderCard(app, ctx) {
   const slots = (app.slots || []).map((s) => SLOTS[s] || s);
   lines.push(`· 시간대: ${slots.length ? slots.join(", ") : "안 고름"}${app.slots_note ? ` (${md(app.slots_note)})` : ""}`);
   lines.push(`· 원하는 트레이너: ${nameOf(app.preferred_trainer_id) || "누구든"}`
-    + (isClosedId(app.preferred_trainer_id) ? " · ⚠️ 새 신청은 안 받는 트레이너라 담당을 정해줘" : ""));
+    + (app.preferred_trainer_id != null && !openForNew(app.preferred_trainer_id) ? " · ⚠️ 새 신청은 안 받는 트레이너라 담당을 정해줘" : ""));
   if (app.event_code) lines.push(`· 이벤트 ${app.event_code}${ctx.eventTitle ? ` (${md(ctx.eventTitle)})` : ""}`);
   if (ctx.view === "owner" && app.guild_join === "failed") lines.push("· ⚠️ 디스코드 서버 자동 입장 실패 — DM 이 안 닿을 수 있어");
   if (app.dm_failed_at) lines.push(`· ⚠️ 신청자에게 DM 이 안 닿음(${fmtWhen(app.dm_failed_at)}) — 디스코드에서 직접 찾아서 연락해줘`);
@@ -340,7 +341,7 @@ function mountIntakeFlow(deps) {
   async function claim({ appId, actorDiscordId, actorStaffId }) {
     const actor = await actorOf({ actorDiscordId, actorStaffId });
     if (!actor) return { ok: false, code: "not_staff" };
-    if (isClosedId(actor.id)) return { ok: false, code: "paused" };   // 새로 받지 않는 트레이너(§9.90) — 자기를 고른 신청도 안 맡는다
+    if (!openForNew(actor.id)) return { ok: false, code: "paused" };   // 새로 안 받는 트레이너(§9.90) · 듣던 분만 받는 트레이너(§9.91) — 자기를 고른 신청도 안 맡는다
     // 신규 배정 중지 트레이너는 자기를 직접 고른 신청만 맡는다(오너 11/5)
     if ((await pausedIds()).has(Number(actor.id))) {
       const cur = await loadApp(appId);

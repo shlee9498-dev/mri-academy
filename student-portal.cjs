@@ -22,7 +22,8 @@ const crypto = require("crypto");
 const payreqIntake = require("./payreq-intake.cjs");
 // 직강 회차 요약 — 트레이너 앱 /students(계약 §9.12)와 같은 함수(2026-09-30 · 두 벌 금지).
 const courseProgress = require("./course-progress.cjs");
-const { isClosedId } = require("./closed-trainers.cjs");
+const { isClosedId, isLessonKind } = require("./closed-trainers.cjs");
+const lessonIntake = require("./lesson-intake.cjs");       // 새 신청의 담당(§9.91)
 // 「내 성장」(개편 2단계 명세 §3 · §8) — 최근 30일 RP 변화. 같은 시즌 · 같은 계정끼리만 뺀다.
 const growthCalc = require("./growth.cjs");
 // 판수 조정 행 판별 · 지금 쓰는 묶음 · 판수 내역 — 트레이너 앱 §9.14~9.15 와 같은 함수(계약 §7.3 · §7.4 · 두 벌 금지).
@@ -534,7 +535,14 @@ module.exports = function mountStudentPortal(app, deps) {
         }
         // 마지막에 정해진 사람이 새로 받지 않는 트레이너면 비운다(§9.90) — 고른 값 · 부족한 쪽 · 담당 어느 길로 왔든 여기서 한 번에.
         //   신청은 그대로 받는다. 승인되면 포인트가 들어가고 원장이 버튼으로 담당을 고른다.
-        if (isClosedId(targetTrainer)) targetTrainer = null;
+        //   듣던 분만 받는 트레이너를 고른 다른 분 · 담당이 없는 새 분은 원장 앞으로(§9.91). 상담 · 직강은 등록 트레이너를 만들지 않으니 종전대로.
+        if (isLessonKind(p.kind)) {
+          const [trace, lead] = await Promise.all([
+            lessonIntake.loadTrace(sbSelect, req.portal.sub).catch((e) => { console.error("portal_trace", e?.status || e?.message); return null; }),
+            sbSelect("staff", "select=id&role=eq.owner&active=eq.true&order=id.asc&limit=1"),
+          ]);
+          targetTrainer = lessonIntake.settleTrainer({ target: targetTrainer, trace, leadId: lead[0]?.id ?? null });
+        } else if (isClosedId(targetTrainer)) targetTrainer = null;
         let trainerName = "미배정", trainerDiscord = null;
         if (targetTrainer) {
           const t = await sbSelect("staff", `select=name,discord_id&id=eq.${targetTrainer}`);

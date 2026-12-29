@@ -1,5 +1,6 @@
 "use strict";
 const { ensureStudentActiveOnPayment, isEligibleKind } = require("./student-reactivate.cjs");
+const { loadTrace, settleTrainer } = require("./lesson-intake.cjs");
 const { isClosedId, isClosedUtm, isLessonKind, clearedTrainer, UNASSIGNED_NAME } = require("./closed-trainers.cjs");
 // ═══════════════ 입금 알림 → 열린 신청 짝 찾기 · 오너 DM (계약 §9.45 · docs/bank-alerts.md §9 · 지휘 10/28) ═══════════════
 // 통장 알림(bank_alerts 한 줄)이 「입금 · 금액 읽음」이면 열린 신청 셋 중에서 짝 후보를 찾아 오너에게 DM 한 통을 보낸다.
@@ -437,12 +438,17 @@ function createBankMatch(deps) {
     const assigned = await activeStaffById(student && student.trainer_id);
     if (assigned && !isClosedId(assigned.id)) return assigned;
     if (assigned && lesson) return NO_TRAINER;
-    if (!assigned && product && product.kind === "판수") {
-      const hinted = await trainerFromApplication(student, alert);
-      if (hinted) return isClosedId(hinted.id) ? NO_TRAINER : hinted;
-    }
     const o = (await safe(sbSelect("staff", `select=id,name&role=eq.owner&active=eq.true&order=id.asc&limit=1`), "staff(owner)"))[0];
-    return o ? { id: Number(o.id), name: o.name } : { id: null, name: "원장" };
+    const lead = o ? { id: Number(o.id), name: o.name } : { id: null, name: "원장" };
+    if (!lesson) return lead;
+    // 담당이 없는 분 — 신청서에 적힌 사람을 보되, 새로 안 받거나 듣던 분만 받는 사람이면 그 자리에서 정한다(§9.91). 새 분은 원장.
+    const hinted = product.kind === "판수" ? await trainerFromApplication(student, alert) : null;
+    // 명부에 없는 새 분은 자취도 없다. 명부에 있는데 못 읽었으면(null) 비우고 원장이 고른다.
+    const trace = student && Number(student.id) ? await loadTrace(sbSelect, student.id, { now: now() }).catch((e) => { log.error?.("bank_trace", e?.status || e?.message); return null; })
+      : { assigned: null, trainers: new Set(), closed: false };
+    const id = settleTrainer({ target: hinted && hinted.id, trace, leadId: lead.id });
+    if (id == null) return NO_TRAINER;
+    return hinted && id === hinted.id ? hinted : lead;
   }
 
   // 추정대로 반영 — 결제 신청 한 줄 만들고 바로 승인(§18d 트리거가 본표에 넣는다) · bank_alerts 줄에 짝 기록.

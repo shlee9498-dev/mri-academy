@@ -2,7 +2,7 @@
 // ═══════════════ 새 신청은 누구 앞으로 가나 · 언제 못 받나 — 한 곳 (계약 trainer-portal-api §9.91) ═══════════════
 // 개인레슨 · 그룹 레슨 새 신청은 원장(이무리)이 직접 받는다. 어느 길로 들어오든(사이트 · 앱 · 입금 · 상담) **마지막에 정해진 트레이너**를 보고 여기서 정한다.
 // ⚠️ 이미 있는 담당 · 예약 · 지난 수업 · 정산은 이 파일을 보지 않는다. 바꾸는 것은 새로 들어오는 것뿐이다.
-const { isClosedId } = require("./closed-trainers.cjs");
+const { isClosedId, isClosedName, isClosedUtm } = require("./closed-trainers.cjs");
 
 // 받는지 — "open" | "closed". index.html <main data-personal data-group> 과 같은 값이어야 한다(scripts/site-renewal.test.cjs 가 견준다)
 const INTAKE = Object.freeze({ personal: "open", group: "open" });
@@ -60,14 +60,13 @@ async function loadTrace(sbSelect, studentId, { now = Date.now() } = {}) {
 const isCurrentStudentOf = (trace, id) => !!trace && trace.trainers.has(Number(id));
 
 // 새 결제 · 새 신청의 담당 — 마지막에 정해진 사람(target)을 보고 한 번에 정한다. null = 비워 두고 원장이 버튼으로 고른다(§9.90)
-//   ① 새로 안 받는 사람 → 비움  ② 듣던 분만 받는 사람 → 듣던 분이면 그대로 · 아니면 원장  ③ 아무도 없음 → 원장
-//   ②③에서 전에 새로 안 받는 사람에게 배운 자취가 있으면 비운다(원장이 정하기 전에 이름을 먼저 보이지 않는다). 자취를 못 읽었으면(trace=null) 비운다.
+//   ① 새 신청을 받는 사람 → 그대로  ② 듣던 분만 받는 사람 → 듣던 분이면 그대로  ③ 그 밖(새로 안 받는 사람 · 아무도 없음) → 원장
+//   ③에서 전에 새로 안 받는 사람에게 배운 자취가 있으면 비운다(원장이 정하기 전에 이름을 먼저 보이지 않는다). 자취를 못 읽었으면(trace=null) 비운다.
 function settleTrainer({ target, trace, leadId }) {
   const t = target == null || target === "" ? null : Number(target);
-  if (isClosedId(t)) return null;
-  if (t != null && !isCurrentOnlyId(t)) return t;
+  if (openForNew(t)) return t;
   if (!trace) return null;
-  if (t != null && isCurrentStudentOf(trace, t)) return t;
+  if (isCurrentOnlyId(t) && isCurrentStudentOf(trace, t)) return t;
   return trace.closed ? null : (leadId ?? null);
 }
 
@@ -80,11 +79,18 @@ function applyRoute(b) {
   if (returning) return { returning, trainerName: typed || null, typed, memo: RETURNING_MARK,
     note: [{ name: "↩️ 이미 배우고 있어요", value: `${typed ? `지금 배우는 트레이너로 「${typed}」 이라고 적었어요. ` : ""}명부에서 담당을 확인해 주세요`, inline: false }] };
   const other = typed && typed !== LEAD_NAME ? typed : null;
-  const only = isCurrentOnlyName(typed) || isCurrentOnlyUtm(b && b.utm_content);
+  const utm = b && b.utm_content;
+  const only = isCurrentOnlyName(typed) || isCurrentOnlyUtm(utm) || isClosedName(typed) || isClosedUtm(utm);
   return { returning, trainerName: LEAD_NAME, typed, memo: other ? `신청서에 적은 트레이너: ${other}` : null,
-    note: only ? [{ name: "↪️ 새 신청", value: "듣던 분만 받는 트레이너를 고르고 왔어요. 원장이 받는 신청으로 넣었어요", inline: false }] : [] };
+    note: only ? [{ name: "↪️ 새 신청", value: "고르고 온 트레이너는 새 신청을 안 받아요. 원장이 받는 신청으로 넣었어요", inline: false }] : [] };
 }
 
-module.exports = { INTAKE, LEAD_NAME, CURRENT_ONLY, isCurrentOnlyId, isCurrentOnlyName, isCurrentOnlyUtm, openForNew,
+// 원장 DM(운영진용 말투) · 수강생 완료 화면 한 줄 — 시간이 정해졌다고 말하지 않는다
+const ownerNotice = ({ id, applyType, nick, windows, returning }) => [
+  `📥 새 신청${id ? ` #${id}` : ""} · ${applyType || "구분 없음"}${returning ? " · 이미 배우는 분이라고 적음(명부 확인)" : ""}`,
+  nick ? `닉 ${nick}` : null, windows ? `원하는 시간 ${windows}`.slice(0, 900) : null, "시간은 아직 안 정해졌어"].filter(Boolean).join("\n");
+const RECEIVED_TEXT = "받았어요. 확인하고 알려 드릴게요";
+
+module.exports = { ownerNotice, RECEIVED_TEXT, INTAKE, LEAD_NAME, CURRENT_ONLY, isCurrentOnlyId, isCurrentOnlyName, isCurrentOnlyUtm, openForNew,
   BLOCKED, BLOCKED_TEXT, toMin, dayOfYmd, overlapsBlocked, blockedAt, blockedLeadSlot,
   loadTrace, isCurrentStudentOf, settleTrainer, applyRoute, RETURNING_MARK };

@@ -11,7 +11,7 @@ const SLOT_MIN = 30;
 const ACTIVE_BOOKING = ["booked", "pending_review"];
 const TYPES = new Set(["personal", "participate", "spectate", "course"]);
 const { COURSE_KEY_BY_LEVEL } = require("./course-progress.cjs");   // 「초급반」 → beginner(앱 · 예약 응답과 같은 키)
-const { isClosedId } = require("./closed-trainers.cjs");
+const { openForNew } = require("./lesson-intake.cjs");
 
 // ═══════════════ 순수 함수 (scripts/public-schedule.test.cjs) ═══════════════
 const DAY = 86400_000, KST = 9 * 3600_000;
@@ -44,7 +44,7 @@ function buildSnapshot({ slots, bookings, staff, nowMs }) {
     return { start: ymd(s + KST), end: ymd(s + 7 * DAY + KST), slots: [] };   // end = 다음 주 월요일(미포함)
   });
   const out = [...(slots || [])]
-    .filter((s) => s.status === "open" && TYPES.has(s.lesson_type) && nameOf.has(Number(s.trainer_id)) && !isClosedId(s.trainer_id))
+    .filter((s) => s.status === "open" && TYPES.has(s.lesson_type) && nameOf.has(Number(s.trainer_id)) && openForNew(s.trainer_id))
     .filter((s) => { const t = Date.parse(s.slot_start); return t >= nowMs && t < start0 + WEEKS * 7 * DAY; })
     .sort((a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start) || Number(a.id) - Number(b.id));
   for (const s of out) {
