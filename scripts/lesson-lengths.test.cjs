@@ -44,15 +44,15 @@ test("레벨 테스트 칸 길이 — 60 · 90분 · 그룹 길이표 안(DB 칸
   for (const m of L.LEVEL_TEST_LENGTHS) assert.ok(L.GROUP_LENGTHS.includes(m), `${m}분`);
 });
 
-test("그룹 레슨 길이별 P(§9.91.5) — 1시간 3 · 2시간 5 · 3시간 8 · 4시간 10 · 2시간마다 새로", () => {
-  const g = L.groupGamesForMinutes;
-  assert.deepEqual([60, 120, 180, 240].map(g), [3, 5, 8, 10]);
-  assert.deepEqual([30, 90, 150].map(g), [3, 5, 8]);                      // 이미 있는 1시간 · 1시간 30분 칸도 서버는 그대로 센다
+test("그룹 레슨 길이별 P(§9.91.5) — 2 · 3 · 4시간은 표 그대로 · 1시간은 3시간과 2시간의 차이", () => {
+  const g = L.groupGamesForMinutes, [A, B, C] = L.GROUP_PRICES.map((x) => x.games);
+  assert.deepEqual([60, 120, 180, 240].map(g), [B - A, A, B, C]);
+  assert.deepEqual([30, 90, 150].map(g), [B - A, A, B]);                    // 이미 있는 1시간 · 1시간 30분 칸도 서버는 그대로 센다
   assert.deepEqual([g(0), g("x"), g(null)], [null, null, null]);
   assert.deepEqual([...L.GROUP_RECORD_MINUTES], [30, 60, 90, 120, 150, 180, 240]);
 });
 
-test("앱에 보일 그룹 레슨 차감표(§9.91.4) — 2시간 5P · 3시간 8P · 4시간 10P · 완료할 때와 같은 식", () => {
-  assert.deepEqual(L.GROUP_PRICES.map((g) => [g.min, g.games]), [[120, 5], [180, 8], [240, 10]]);
+test("앱에 보일 그룹 레슨 차감표(§9.91.4) — 2 · 3 · 4시간 · 완료할 때와 같은 식", () => {
+  assert.deepEqual(L.GROUP_PRICES.map((g) => g.min), [120, 180, 240]);
   for (const g of L.GROUP_PRICES) assert.equal(L.groupGamesForMinutes(g.min), g.games);
 });

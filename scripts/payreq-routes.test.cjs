@@ -75,6 +75,7 @@ const reset = () => { Object.assign(st, { recent: [], used: [], list: [], insert
 test("GET /pay-info — 단가 · 수량 한도 · 현금영수증 권함 금액 · 카드 링크는 env 가 있을 때만", async () => {
   reset();
   let r = await call("GET", "/pay-info");
+  assert.deepEqual(r.json.groupLengths, require("../lesson-rules.js").GROUP_P);          // 그룹 레슨 회차 — /availability 와 같은 값 · 같은 모양
   assert.equal(r.status, 200);
   assert.equal(r.json.quantityMax, 5);
   assert.deepEqual(r.json.cashReceipt, { recommendFromWon: 100000 });

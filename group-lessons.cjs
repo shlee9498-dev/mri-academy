@@ -434,7 +434,9 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
     const minutes = parts.some((p) => p.meta.minutes == null) ? null : sum("minutes"), matches = sum("matches") || null;
     const d = parts.length ? deduct({ rule, minutes, matches }) : { ok: true, games: 0, cap: null };
     if (!d.ok) return d;
-    const want = parts.map((p) => p.games ?? null), P = d.games;
+    // 날짜만 고치는 것은 새로 세지 않는다 — 회차 숫자가 바뀌어도 이미 빠진 만큼 그대로다
+    const asWas = parts.some((p) => p.dateOnly) && parts.every((p) => p.games != null);
+    const want = parts.map((p) => p.games ?? null), P = asWas ? want.reduce((n, g) => n + g, 0) : d.games;
     if (parts.length && want.reduce((n, g) => n + (g ?? NaN), 0) !== P) {
       const i = Math.max(0, parts.findIndex((p) => p.self)), rest = want.reduce((n, g, k) => n + (k === i ? 0 : Number(g || 0)), 0);
       if (P - rest >= 1) want[i] = P - rest;

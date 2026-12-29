@@ -983,6 +983,7 @@ GET /api/student-portal/reviews → { "reviews": [ { …요약 §8.3…, "thumbU
     { "key": "lesson99", "label": "99판 패키지", "won": 420000, "games": 99, "quantityMax": 1 }
   ],
   "quantityMax": 5,
+  "groupLengths": [{ "min": 120, "games": 5 }, { "min": 180, "games": 7 }, { "min": 240, "games": 9 }],
   "cashReceipt": { "recommendFromWon": 100000 },
   "card": { "links": { "lesson33": "https://…" } },
   "depositorHint": "홍길동",
@@ -997,6 +998,7 @@ GET /api/student-portal/reviews → { "reviews": [ { …요약 §8.3…, "thumbU
 - `quantityMax` — 수량 선택 상한(지금 5 · 공통). 🆕 **2026-10-02 상품마다 `products[].quantityMax` 가 온다** —
   99판은 **1**(오너 결정 · 한 번에 1개까지 · 더 필요하면 신청을 한 번 더), 나머지는 5. 앱은 수량 선택을 **그 상품의 `quantityMax`** 로 막는다.
   넘겨 보내면 400 `invalid_body`(수량 칸 규칙과 같다). 맨 위 `quantityMax` 는 종전 키라 그대로 둔다.
+- `groupLengths` — 🆕 2027-01-02. 그룹 레슨 길이별 회차. `GET /availability` 의 `groupLengths` 와 같은 값 · 같은 모양이다(§9.91.5). 앱에 숫자를 박지 말 것.
 - `cashReceipt.recommendFromWon` — **계좌이체 합계**가 이 금액 이상이면 현금영수증 번호 입력을 권한다(필수 아님).
 - `card` — 그로블 결제 링크. **링크가 있는 상품만** 실린다. 하나도 없으면 **`card` 키 자체가 없다** → 앱은 카드 선택지를 숨긴다.
   링크는 env `GROBLE_LINK_LESSON10` · `21` · `33` · `99`(오너가 그로블 상품을 만들어 넣는다 · 99판은 2026-10-02 추가 · 없으면 99판만 카드가 숨는다). 가격은 계좌이체와 같다(카드 할증 없음).
@@ -6572,9 +6574,12 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 
 | 결제한 날 | 그룹 레슨 | 이용 기간 |
 |---|---|---|
-| 1월 8일까지 | 1판 1P · 최대 2시간 5P · 3시간 8P · 4시간 10P | 없음 |
-| 1월 9일부터 | 2시간 5P · 3시간 8P · 4시간 10P | 결제일부터 6개월 |
+| 1월 8일까지 | 1판 1P · 최대 2시간 5P · 3시간 7P · 4시간 9P | 없음 |
+| 1월 9일부터 | 2시간 5P · 3시간 7P · 4시간 9P | 결제일부터 6개월 |
 
+- **숫자는 `lesson-rules.js` `GROUP_P` 한 줄이다**(오너 2026-12-30 · 3시간 7 · 4시간 9). 서버 계산 · 앱 응답 · 챗봇은 그 줄을 읽는다. 화면 · 공지 · 약관 · 위 표의 글은 `node scripts/set-group-numbers.cjs` 가 맞추고, 안 맞으면 시험이 멈춘다. 개인레슨 표(`PERSONAL_LENGTHS`)는 따로다.
+- 표에 없는 길이는 1시간까지 2P(3시간과 2시간의 차이) · 2시간까지 5P · 3시간까지 7P · 4시간까지 9P. §9.70.2 와 §9.80.7 에 적힌 그룹 1시간 3P · 3시간 8P · 4시간 10P 는 옛 숫자다. 음성 초안으로는 그룹을 빼지 않는다.
+- 숫자가 바뀌어도 이미 빠진 P 는 그대로다. 날짜만 고쳐도 새로 세지 않고, 판수나 길이를 고치면 그때 숫자로 센다.
 - 1월 8일까지 산 P 가 1P 라도 남아 있으면 그 수업은 통째로 앞 줄의 규칙이다. P 는 먼저 산 것부터 쓴다.
 - 4시간은 붙은 두 칸이어도 **수업 하나**다. 규칙은 첫 칸을 완료할 때 정하고, 판수와 최대는 두 칸을 합쳐 센다. 예: 전에 산 2P + 새 10P, 4시간에 3판 → 3P.
 - 트레이너가 적은 판수는 P 와 상관없이 그대로 남긴다(`admin_audit` `group.matches`). 못 남기면 P 도 안 뺀다.
@@ -6602,7 +6607,7 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 **③ 완료 전 보기** `POST /bookings/:id/complete/preview` `{ games?, playedAt?, pair? }` — 쓰는 것 없음.
 ```json
 { "previewKey": "…", "code": null, "bookingId": "…", "status": "booked", "startAt": "…", "lessonType": "participate",
-  "playedAt": "2027-01-20", "durationMin": 240, "games": 3, "gamesPlayed": 3, "rule": "per_match", "maxPoints": 10,
+  "playedAt": "2027-01-20", "durationMin": 240, "games": 3, "gamesPlayed": 3, "rule": "per_match", "maxPoints": 9,
   "needsGames": false, "alreadyRecorded": false, "secondOfPair": false,
   "pair": { "bookingId": "…", "startAt": "…", "durationMin": 120 },
   "rows": [{ "student": { "id": "…", "displayName": "…" }, "points": 3, "pointsEarlier": 2, "pointsNew": 1,
