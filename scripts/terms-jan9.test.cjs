@@ -54,7 +54,7 @@ test("정해진 글 — 관전형 · 제5조 · 처음 사는 분 · 문의처",
   for (const s of [NOTICE, NEXT]) for (const w of ["배린이반", "주말 자유반"]) assert.ok(s.includes(w), w);
   assert.ok(/배린이반, 주말 자유반, 레벨 테스트 가운데 하나라도 받은 적이/.test(NOTICE));
   assert.ok(/배린이반, 주말 자유반, 레벨 테스트 가운데 하나라도 받은 적이/.test(NEXT));
-  assert.ok(!/010-\d{4}-\d{4}/.test(NOTICE) && NOTICE.includes("https://discord.gg/"));
+  assert.ok(!/010-\d{4}-\d{4}/.test(NOTICE) && /href="https:\/\/discord\.gg\/[A-Za-z0-9]+"/.test(NOTICE));
   assert.ok(NEXT.includes("고객센터 또는 디스코드로 알리고"));
   assert.ok(NEXT.includes("고객센터: 010-5264-9498"), "사업자 정보의 번호는 그대로");
 });
