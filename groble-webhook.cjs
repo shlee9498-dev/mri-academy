@@ -14,8 +14,11 @@ const paidGuard = require("./consult-paid-guard.cjs");   // 그로블 상담 결
 //       비밀값이 없으면 전부 「확인되지 않은 알림」이다 — P 승인 카드를 만들지 않고 오너에게 알리기만 한다.
 //       그동안 GROBLE_WEBHOOK_TOKEN 이 있으면 토큰이 틀린 요청은 받지 않는다(주소에 붙어 다니는 값이라 맞아도 확인으로 치지 않는다).
 //     - P 승인 카드는 이무리 개인레슨 세 상품(GROBLE_LESSONS)만 만든다. 누가 사든 담당은 이무리다. 나머지는 「무엇이 팔렸다」 DM 만 보낸다.
-//     - 저장(승인 카드가 될 신청 행) · 알림이 끝난 다음에만 200 이다. 못 했으면 503 — 그로블이 약 44시간 동안 7번 다시 보낸다.
-//     - 읽지 못한 알림은 값 없이 칸 이름만 ops_state('groble_webhook:unread')에 남기고 오너에게 DM 한다.
+//       비밀값이 16자보다 짧으면 없는 것과 똑같이 다루고 오너에게 알린다. 켜졌는지 · 길이가 되는지만 시작 기록과 /recent 에 예 · 아니요로 보인다.
+//     - 저장(승인 카드가 될 신청 행)을 마치고 오너에게 실제로 닿은 다음에만 200 이다(승인 카드 · DM · 채널 글 중 하나). 못 했으면 503 — 그로블이 약 44시간 동안 7번 다시 보낸다.
+//     - 같은 주문번호 신청이 이미 있으면 회차 · 금액 · 결제한 날 · 담당을 견준다. 다르면 승인을 멈추고(hold_note) 오너에게 DM 한다.
+//     - 주문번호에는 전화 · 계좌 가리기를 쓰지 않는다(숫자만 19자리다). 영문 · 숫자 · - · _ 만 받고 그 밖은 읽지 못한 알림으로 본다.
+//     - 읽지 못한 알림은 값 없이 칸 이름만 ops_state('groble_webhook:unread')에 남기고 오너에게 DM 한다. 기록만 남은 것은 끝난 것이 아니다.
 //     - 즉시 알림:
 //       1) GROBLE_ALERT_WEBHOOK_URL (미설정 시 기존 DISCORD_APPLY_WEBHOOK 재사용) → Discord 요약 알림
 //       2) GROBLE_ORCA_WEBHOOK_URL → Orca 요약 JSON POST
@@ -28,6 +31,7 @@ const RECENT_ENDPOINT = "/api/webhooks/groble/recent";
 const STATE_KEY = "groble_webhook:seen";
 const UNREAD_KEY = "groble_webhook:unread";
 const UNREAD_MAX = 5;                  // 읽지 못한 알림은 최근 5건의 칸 이름만
+const SECRET_MIN = 16;                 // 이보다 짧은 비밀값은 없는 것으로 본다(맞힐 수 있다)
 const SIGN_WINDOW_SEC = 300;           // 서명 시각 ±5분(공식 문서)
 const DM_WINDOW_MS = 10 * 60_000;      // 확인 안 된 요청이 오너 DM 을 도배하지 못하게 10분 단위로 센다
 // P 가 들어가는 카드 상품 — 이무리 개인레슨 세 개뿐이다(판매 주소의 상품 번호 · 가격은 config/payments.js PRICES 와 같다: 시험이 견준다).
@@ -82,6 +86,27 @@ function cleanText(value, maxLen = 120) {
   const s = maskPII(str(value).replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim());
   return s ? s.slice(0, maxLen) : null;
 }
+
+// 주문번호 · 알림 번호 — 글자 그대로 쓴다(가리면 다른 주문이 같은 번호가 된다). 모양이 다르거나 자리가 잘린 숫자면 null(→ 읽지 못한 알림)
+const ORDER_ID = /^[A-Za-z0-9_-]{1,100}$/;
+function orderIdOf(v) {
+  if (typeof v === "number") return Number.isSafeInteger(v) && v > 0 ? String(v) : null;
+  const s = typeof v === "string" ? v.trim() : "";
+  return ORDER_ID.test(s) ? s : null;
+}
+
+// 원본 본문에서 따옴표 없는 16자리 이상 정수를 글자로 바꿔 읽는다 — JSON.parse 는 이런 숫자의 끝자리를 바꾼다(19자리 주문번호)
+function parseRaw(rawBody, fallback) {
+  if (!Buffer.isBuffer(rawBody)) return fallback;
+  const text = rawBody.toString("utf8");
+  if (!/\d{16}/.test(text)) return fallback;
+  try {
+    return JSON.parse(text.replace(/("(?:\\.|[^"\\])*")|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g, (all, quoted, num) => (!quoted && /^\d{16,}$/.test(num) ? `"${num}"` : all)));
+  } catch { return fallback; }
+}
+
+// 여러 줄 알림 가리기 — 주문번호 줄만 그대로 둔다(값은 orderIdOf 를 지난 것뿐이다)
+const maskLines = (lines) => lines.map((l) => (/^· (?:그로블 )?주문번호: /.test(l) ? l : maskPII(l))).join("\n");
 
 // jarvis-lessons.cjs / calendar-course-sync.cjs 와 동일한 상수시간 토큰 비교
 function timingSafeTokenMatch(given, expected) {
@@ -236,8 +261,8 @@ function normalizeOfficial(body, nowMs) {
   const obj = (v) => (isPlainObject(v) ? v : {});
   const content = obj(o.content), pricing = obj(o.pricing), refund = obj(o.refund), cancel = obj(o.cancelRequest);
   const type = body.type.trim();
-  const eventId = cleanText(body.id, 100);
-  const orderId = cleanText(o.merchantUid, 100);
+  const eventId = orderIdOf(body.id);
+  const orderId = orderIdOf(o.merchantUid);
   const isTest = /^evt_test_/.test(str(body.id)) || /^test_merchant_/.test(str(o.merchantUid));
   const event = isTest ? "test" : (OFFICIAL_EVENTS[type] || "unknown");
   const lines = (Array.isArray(o.options) ? o.options : []).filter(isPlainObject).map((x) => ({
@@ -317,7 +342,7 @@ function normalizePayload(rawBody, nowMs = Date.now()) {
     "cancelledAt", "canceledAt", "createdAt", "created_at", "timestamp", "occurredAt",
   ]);
 
-  const orderId = cleanText(rawOrderId, 100);
+  const orderId = orderIdOf(rawOrderId);
   const buyerName = cleanText(rawBuyerName, 80);
   const productName = cleanText(rawProductName, 140);
   const optionName = cleanText(rawOptionName, 120);
@@ -423,7 +448,7 @@ function lessonOf(norm) {
   const m = /^이무리\s*개인\s*레슨\s*(\d{1,3})\s*(?:P|회(?:\s*\((\d{1,2})\s*시간\))?)$/i.exec(title);
   const byName = m ? GROBLE_LESSONS.find((l) => l.games === Number(m[1])) : null;
   if (byName && m[2] && Number(m[2]) !== byName.hours) return { reason: "mismatch" };
-  if (!byId && !byName) return { reason: "not_lesson" };
+  if (!byId && !byName) return { reason: /이무리\s*개인\s*레슨/.test(title) ? "maybe" : "not_lesson" };
   if (byId && byName && byId !== byName) return { reason: "mismatch" };
   const item = byId || byName;
   let quantity;
@@ -435,7 +460,7 @@ function lessonOf(norm) {
     quantity = Number(norm.amount) / item.won;
   }
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > LESSON_QUANTITY_MAX) return { reason: "mismatch" };
-  if (!(Number(norm.amount) > 0)) return { reason: "mismatch" };
+  if (!(Number(norm.amount) > 0) || Number(norm.amount) > item.won * quantity) return { reason: "mismatch" };     // 추가 상품이 섞였으면 사람이 본다
   return { games: item.games * quantity, quantity };
 }
 
@@ -462,6 +487,12 @@ function keyPaths(value, prefix = "", out = [], depth = 0) {
   return out;
 }
 
+// 서명 비밀값 — 짧으면 없는 것과 같다. value 는 쓸 수 있을 때만 준다
+function secretOf(env) {
+  const v = str(env.GROBLE_WEBHOOK_SECRET).trim(), ready = v.length >= SECRET_MIN;
+  return { set: !!v, ready, short: !!v && !ready, value: ready ? v : "" };
+}
+
 // 공식 서명 확인 — HEX(HMAC-SHA256(secret, "{timestamp}.{raw_body}")). 비밀값을 바꾼 뒤 24시간은 이전 값 서명도 함께 온다.
 function verifySignature({ secret, headers = {}, rawBody, nowMs }) {
   const ts = str(headers["x-groble-timestamp"]).trim();
@@ -470,6 +501,41 @@ function verifySignature({ secret, headers = {}, rawBody, nowMs }) {
   const want = crypto.createHmac("sha256", secret).update(`${ts}.`).update(rawBody).digest("hex");
   return ["x-groble-signature", "x-groble-signature-previous"]
     .some((h) => timingSafeTokenMatch(str(headers[h]).toLowerCase(), want));
+}
+
+// 같은 주문번호로 이미 있는 신청과 그로블 내용이 다른 곳 — [{ what, was, now }]
+//   결제한 날은 알림에 결제 시각이 있을 때만 견준다. 웹훅이 만든 신청은 원장이 날을 고쳤을 수 있어 날을 빼고 본다.
+function diffOf(row, want, { paidAt }) {
+  const out = [], games = (v) => (Number(v) > 0 ? `${Number(v)}회` : "없음");
+  if (row.kind !== want.kind || Number(row.games || 0) !== Number(want.games)) out.push({ what: "회차", was: games(row.games), now: games(want.games) });
+  if (Number(row.amount) !== Number(want.amount)) out.push({ what: "금액", was: formatWon(row.amount), now: formatWon(want.amount) });
+  if (paidAt && row.requested_by !== "groble:webhook" && str(row.paid_on).slice(0, 10) !== want.paid_on) out.push({ what: "결제한 날", was: str(row.paid_on).slice(0, 10) || "없음", now: want.paid_on });
+  if (Number(row.trainer_id || 0) !== Number(want.trainer_id)) out.push({ what: "담당", was: cleanText(row.trainer_name, 40) || "없음", now: want.trainer_name });
+  return out;
+}
+const diffLines = (diff) => diff.map((d) => `· ${d.what}: 신청 ${d.was} / 그로블 ${d.now}`);
+
+function payreqDiffText({ id, status, diff, held, orderId }) {
+  return maskLines([`**신청 #${id}과 그로블 내용이 달라**`, `· 그로블 주문번호: ${orderId}`, ...diffLines(diff),
+    status === "approved" ? "· 이미 승인된 신청이라 멈추지 못했어. 회차와 결제 기록을 직접 정리해줘"
+      : `· ${held ? "승인을 멈춰 뒀어. " : ""}그 카드를 반려하고, 관리 화면 도구 탭의 「카드 결제 넣기」로 그로블 내용대로 다시 올려줘`]);
+}
+
+// 카드에 덧붙이는 확인할 것(server.js payreqPortalCard 가 부른다) — 읽기만 한다
+async function cardNotes(sbSelect, row) {
+  const out = [], by = str(row.requested_by), qty = Number(row.quantity || 1), day = Date.parse(`${str(row.paid_on).slice(0, 10)}T00:00:00Z`);
+  if (by === "groble:webhook" && row.student_id) out.push("그로블 별명으로 찾은 사람이라 다를 수 있어");
+  const item = GROBLE_LESSONS.find((l) => l.games * qty === Number(row.games));
+  if (by.startsWith("groble:") && item && Number(row.amount) < item.won * qty) out.push(`정가는 ${formatWon(item.won * qty)}인데 더 적게 냈어. 쿠폰인지 확인해줘`);
+  if (Number.isFinite(day)) {
+    const on = (n) => new Date(day + n * 86400_000).toISOString().slice(0, 10);
+    const rows = await sbSelect("payment_requests", `select=id,student_id,deposit_ref&pay_channel=eq.groble&status=in.(pending,approved)&amount=eq.${Number(row.amount)}`
+      + `&paid_on=gte.${on(-1)}&paid_on=lte.${on(1)}&order=id.desc&limit=20`);
+    const near = rows.filter((r) => Number(r.id) !== Number(row.id) && r.deposit_ref !== row.deposit_ref
+      && (r.student_id == null || row.student_id == null || Number(r.student_id) === Number(row.student_id))).slice(0, 3);
+    if (near.length) out.push(`비슷한 신청 ${near.map((r) => `#${r.id}`).join(", ")}이 있어. 같은 결제를 두 번 올린 건지 확인해줘`);
+  }
+  return out;
 }
 
 // 오너 DM 문구 — 승인 카드가 나가지 않는 모든 알림(운영진 대상 기존 말투)
@@ -482,6 +548,7 @@ function ownerNoticeText(record) {
     if (record.cancelledFirst) lines.push("· 이 주문은 취소 알림이 먼저 왔어. 그래서 P 승인 카드는 만들지 않았어");
     else if (!record.verified) lines.push("· 보낸 곳을 확인하지 못한 알림이라 P 승인 카드는 만들지 않았어. 그로블 판매 내역을 확인하고, 이무리 개인레슨이면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘");
     else if (record.lessonReason === "mismatch") lines.push("· 레슨 상품인데 가격이나 수량이 가격표와 달라서 P 승인 카드는 만들지 않았어. 확인하고 맞으면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘");
+    else if (record.lessonReason === "maybe") lines.push("· 이무리 개인레슨 같은데 모르는 상품 이름이라 P 승인 카드는 만들지 않았어. 확인하고 맞으면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘");
     else lines.push("· P가 들어가는 상품이 아니라서 승인 카드는 만들지 않았어");
     if (record.consultCandidates?.length) lines.push(`· 상담 신청 후보: ${record.consultCandidates.slice(0, 3).map((id) => `#${id}`).join(", ")}`);
   } else {
@@ -494,9 +561,10 @@ function ownerNoticeText(record) {
     const p = record.linkedPayreq;
     if (p === "unknown") lines.push("· 이 주문으로 P가 들어갔는지 확인하지 못했어");
     else if (p?.status === "approved") lines.push(`· 이 주문은 결제 신청 #${p.id} 로 이미 승인됐어. P와 결제 기록은 그대로니까 직접 정리해줘`);
+    else if (p?.held) lines.push(`· 결제 신청 #${p.id} 는 아직 승인 전이라 승인을 멈춰 뒀어. 그 카드에서 반려를 눌러줘`);
     else if (p?.status === "pending") lines.push(`· 결제 신청 #${p.id} 가 아직 승인 전이야. 환불할 거면 그 카드에서 반려를 눌러줘`);
   }
-  return maskPII(lines.join("\n"));
+  return maskLines(lines);
 }
 
 // pending payment_requests INSERT 페이로드 구성 (전화번호·이메일·계좌 원문 절대 미포함)
@@ -508,7 +576,7 @@ function buildPayreqRow(record, { depositRef, trainerId = null, trainerName = "�
   const { kind, games } = lesson ? { kind: "판수", games: lesson.games } : inferPayreqProduct(record.productName, record.optionName);
   const studentName = cleanText(lookupNameOf(record.buyerName) || record.buyerName, 80) || "그로블 구매자";
   // 결제 시각이 없으면 받은 날을 적고 표시한다 — 승인 단계가 「실제로 결제한 날인지 확인」을 보인다(payreq-paid-on.cjs)
-  const memoParts = [`그로블 ${depositRef}`, record.paidAt ? null : "결제일 안 적음", record.productName, record.optionName].filter(Boolean);
+  const memoParts = [record.paidAt ? null : "결제일 안 적음", record.productName, record.optionName].filter(Boolean);
   return {
     status: "pending",
     pay_channel: "groble",
@@ -522,7 +590,7 @@ function buildPayreqRow(record, { depositRef, trainerId = null, trainerName = "�
     quantity: lesson ? lesson.quantity : 1,
     paid_on: kstDateOf(record.paidAt || record.receivedAt, nowMs),
     deposit_ref: depositRef,
-    memo: cleanText(memoParts.join(" · "), 200),
+    memo: [`그로블 ${depositRef}`, cleanText(memoParts.join(" · "), 160)].filter(Boolean).join(" · ").slice(0, 200),
     requested_by: "groble:webhook",
   };
 }
@@ -562,10 +630,14 @@ function formatDiscordAlert(record) {
   if (Array.isArray(record.consultCandidates) && record.consultCandidates.length) {
     lines.push(`· 상담 신청 후보: ${record.consultCandidates.slice(0, 3).map((id) => `#${id}`).join(", ")}${record.consultCandidates.length > 1 ? " (여럿 — 확인 필요)" : ""} · 입금 확인 뒤 일정 잡기`);
   }
-  if (!record.isTest) {
+  const p = record.linkedPayreq;
+  if (record.payreqDiff?.length) lines.push(`· 결제 신청 #${record.payreqId} 과 내용이 달라`, ...diffLines(record.payreqDiff));
+  else if (record.payreqId != null) lines.push(`· 결제 신청 #${record.payreqId} 으로 올렸어. 승인 카드에서 처리해줘`);
+  else if (p && p !== "unknown") lines.push(`· 이 주문의 결제 신청 #${p.id} — ${p.status === "approved" ? "이미 승인됐어. 회차와 결제 기록을 직접 정리해줘" : p.held ? "승인 전이라 멈춰 뒀어. 그 카드를 반려해줘" : "아직 승인 전이야"}`);
+  else if (!record.isTest) {
     lines.push("· ※ 자동 DB 반영 없음 (읽기전용 알림 — 확인 후 수동 반영)");
   }
-  return maskPII(lines.join("\n"));
+  return maskLines(lines);
 }
 
 // Orca 웹훅용 요약 JSON (전화번호 · 이메일 절대 미포함)
@@ -592,7 +664,7 @@ function buildOrcaPayload(record, summaryText) {
         ? record.studentMatch.candidates
         : [],
     },
-    summary: maskPII(summaryText),
+    summary: summaryText,                 // formatDiscordAlert 가 이미 가렸다
   };
 }
 
@@ -603,6 +675,7 @@ function buildOrcaPayload(record, summaryText) {
 //   stateGet(key)          — 선택, ops_state 읽기(중복방지 DB 영속)
 //   stateSet(key, value)   — 선택, ops_state 쓰기(중복방지 DB 영속)
 //   createPayreq(row)      — payment_requests 단일 테이블 INSERT · payreqCard(row, opts) — 오너 승인 카드(보냈으면 true)
+//   holdPayreq(id, note)   — 대기 중 · 아직 안 멈춘 신청 한 줄의 hold_note 만 적는다. 바뀐 줄 목록을 돌려준다
 //   ownerDM(text)          — 오너 DM(보냈으면 true) · req.rawBody — 서명 확인용 원본 바이트(server.js express.json verify)
 //   fetch                  — HTTP POST 발송 (기본 globalThis.fetch)
 //   env()                  — 환경변수 공급자 (기본 () => process.env)
@@ -626,6 +699,7 @@ function createGrobleWebhook(deps = {}) {
   // pending payment_requests 단일 테이블 전용 생성기 (payments/students/lesson_enrollments/courses 쓰기 절대 금지)
   const createPayreq = typeof deps.createPayreq === "function" ? deps.createPayreq : null;
   const payreqCard = typeof deps.payreqCard === "function" ? deps.payreqCard : null;
+  const holdPayreq = typeof deps.holdPayreq === "function" ? deps.holdPayreq : null;
   // 오너 DM — 보냈으면 true. 없으면(시험 · 봇 꺼짐) 채널 알림만 간다
   const ownerDM = typeof deps.ownerDM === "function" ? deps.ownerDM : null;
   const getUser = typeof deps.getUser === "function" ? deps.getUser : null;
@@ -639,7 +713,7 @@ function createGrobleWebhook(deps = {}) {
   const inFlight = new Map();     // key -> Promise<성공 여부> — 같은 알림이 동시에 와도 한 번만 처리한다
   const channelDone = new Map();  // key -> 이미 보낸 채널 알림 결과 — 다시 온 알림이 채널 글을 되풀이하지 않는다
   const dmLog = new Map();        // 종류 -> [보낸 시각…]
-  let dbHydrated = false;
+  let dbHydrated = false, hydrating = null;
   let persistChain = Promise.resolve();
 
   const fail = (res, status, code, extra) =>
@@ -656,14 +730,18 @@ function createGrobleWebhook(deps = {}) {
     }
   }
 
-  async function hydrateSeenFromDb(nowMs) {
-    if (dbHydrated || !stateGet || !isDbReady()) return;
-    dbHydrated = true;
+  // 읽는 동안 온 알림도 다 읽을 때까지 같이 기다린다 — 먼저 온 환불을 놓치고 카드를 만들지 않게
+  function hydrateSeenFromDb(nowMs) {
+    if (dbHydrated || !stateGet || !isDbReady()) return Promise.resolve();
+    hydrating = hydrating || readSeen(nowMs).finally(() => { hydrating = null; });
+    return hydrating;
+  }
+  async function readSeen(nowMs) {
     try {
       const val = await stateGet(STATE_KEY);
+      dbHydrated = true;
       const map = val && isPlainObject(val.seen) ? val.seen : null;
-      if (!map) return;
-      for (const [k, v] of Object.entries(map)) {
+      for (const [k, v] of Object.entries(map || {})) {
         const ts = typeof v === "number" ? v : Date.parse(str(v));
         if (Number.isFinite(ts) && nowMs - ts <= SEEN_TTL_MS && !seenMemory.has(k)) {
           seenMemory.set(k, ts);
@@ -671,7 +749,6 @@ function createGrobleWebhook(deps = {}) {
       }
       pruneSeenMemory(nowMs);
     } catch (e) {
-      dbHydrated = false;
       log.warn?.("[groble-webhook] seen_state_read_failed", e?.status || e?.message || "error");
     }
   }
@@ -763,57 +840,88 @@ function createGrobleWebhook(deps = {}) {
     return (Array.isArray(rows) && rows[0]) || null;
   }
 
-  async function sendCard(row, note) {
+  async function sendCard(row, note, lines = []) {
     if (!payreqCard || !row) return false;
-    try { return (await withTimeout(payreqCard(row, { from: "groble", ...(note ? { note } : {}) }))) === true; }
+    try { return (await withTimeout(payreqCard(row, { from: "groble", ...(note ? { note } : {}), ...(lines.length ? { lines } : {}) }))) === true; }
     catch (e) {
       log.warn?.("[groble-webhook] payreq_card_failed", e?.status || e?.message || "error");
       return false;
     }
   }
 
+  // 대기 중인 신청의 승인을 멈춘다 → 지금 상태 { status, held }. 그 사이 승인됐으면 approved 로 돌려준다
+  async function holdNow(row, depositRef, note) {
+    if (row.status !== "pending") return { status: row.status, held: false };
+    if (row.hold_note) return { status: "pending", held: true };
+    if (!holdPayreq) return { status: "pending", held: false };
+    const hit = await holdPayreq(row.id, note);
+    if (Array.isArray(hit) && hit.length) return { status: "pending", held: true };
+    const now = await findPayreq(null, row.deposit_ref || depositRef);
+    if (!now) return { status: "rejected", held: false };
+    return { status: now.status, held: now.status === "pending" && !!now.hold_note };
+  }
+
+  // 같은 주문번호 신청이 이미 있다 — 새로 만들지 않고 내용을 견준다.
+  async function joinPayreq(existing, payload, record, lines) {
+    log.log?.(`[groble-webhook] payreq_exists id=${existing.id}`);
+    const diff = diffOf(existing, payload, record);
+    if (diff.length) {
+      const now = await holdNow(existing, payload.deposit_ref, `그로블 내용과 달라(${diff.map((d) => `${d.what} ${d.was} → ${d.now}`).join(" · ")})`.slice(0, 280));
+      if (now.status === "rejected") throw new Error("payreq_changed");        // 방금 반려됐다 — 다시 오면 새로 만든다
+      return { created: false, id: existing.id ?? null, cardSent: false, needCard: false, diff, notice: payreqDiffText({ id: existing.id, diff, orderId: record.orderId, ...now }) };
+    }
+    // 우리가 만든 대기 행인데 여기까지 왔다면 지난번에 카드를 못 보낸 것이라 카드만 다시 보낸다.
+    const mine = existing.status === "pending" && String(existing.requested_by || "") === "groble:webhook";
+    return { created: false, id: existing.id ?? null, cardSent: mine ? await sendCard(existing, "다시 보냄", lines) : false, needCard: mine };
+  }
+
   async function createLessonPayreq(record, lesson, dedupeKey, nowMs) {
     if (!createPayreq || !isDbReady()) throw new Error("db_unavailable");
     const depositRef = depositRefOf(record.orderId, dedupeKey);
+    const lines = record.cancelAsked ? ["취소 요청이 결제 알림보다 먼저 왔어. 그로블 판매 내역을 확인해줘"] : [];
 
-    // 1) 이미 있는 신청 — 새로 만들지 않는다. 우리가 만든 대기 행인데 여기까지 왔다면 지난번에 카드를 못 보낸 것이라 카드만 다시 보낸다.
-    const existing = await findPayreq(record.orderId, depositRef);
-    if (existing) {
-      const mine = existing.status === "pending" && String(existing.requested_by || "") === "groble:webhook";
-      log.log?.(`[groble-webhook] payreq_exists id=${existing.id} order=${record.orderId || "-"}`);
-      return { created: false, id: existing.id ?? null, cardSent: mine ? await sendCard(existing, "다시 보냄") : false, needCard: mine };
-    }
-
-    // 2) 담당은 산 사람의 예전 담당과 관계없이 이무리(원장)다 — 이 세 상품은 이무리 개인레슨이다. 지난 기록 · 예전 담당은 건드리지 않는다.
+    // 1) 담당은 산 사람의 예전 담당과 관계없이 이무리(원장)다 — 이 세 상품은 이무리 개인레슨이다. 지난 기록 · 예전 담당은 건드리지 않는다.
     const lead = (await sbSelect("staff", "select=id,name&role=eq.owner&active=eq.true&order=id.asc&limit=1"))[0] || null;
     if (!lead) throw new Error("owner_staff_missing");
 
-    // 3) pending payment_requests 1행 INSERT (유니크 인덱스 충돌 409/23505 는 먼저 들어간 같은 주문이다)
     const payload = buildPayreqRow(record, { depositRef, trainerId: lead.id, trainerName: lead.name, lesson, nowMs });
+
+    // 2) 이미 있는 신청이면 견주기만 한다
+    const existing = await findPayreq(record.orderId, depositRef);
+    if (existing) return joinPayreq(existing, payload, record, lines);
+
+    // 3) pending payment_requests 1행 INSERT (유니크 인덱스 충돌 409/23505 면 먼저 들어간 같은 주문을 다시 찾는다. 없으면 다른 까닭이라 503)
     let inserted;
     try {
       inserted = await createPayreq(payload);
     } catch (e) {
       if (e && (e.status === 409 || /23505/.test(str(e.body || e.message)))) {
-        log.log?.(`[groble-webhook] payreq_dup_conflict order=${record.orderId || "-"}`);
-        return { created: false, id: null, cardSent: false, needCard: false };
+        const first = await findPayreq(record.orderId, depositRef);
+        if (first) return joinPayreq(first, payload, record, lines);
       }
       throw e;
     }
     const row = Array.isArray(inserted) ? inserted[0] : inserted;
     if (!row) throw new Error("payreq_not_saved");
     // 4) 오너 DM 원클릭 승인 카드
-    const cardSent = await sendCard(row);
-    log.log?.(`[groble-webhook] payreq_created id=${row.id ?? "-"} order=${record.orderId || "-"} amount=${record.amount} card=${cardSent}`);
+    const cardSent = await sendCard(row, null, lines);
+    log.log?.(`[groble-webhook] payreq_created id=${row.id ?? "-"} card=${cardSent}`);
     return { created: true, id: row.id ?? null, cardSent, needCard: true };
   }
 
   // 취소 · 환불 알림에 붙일 「이 주문으로 만든 신청」 — 못 읽으면 "unknown"(모른다고 적는다)
+  //   환불이 끝났고 아직 승인 전이면 승인을 멈춰 둔다(보낸 곳을 확인한 알림만). 못 멈췄으면 그대로 두고 DM 이 반려하라고 적는다
   async function linkedPayreqOf(record) {
     if (!record.orderId) return null;
     try {
       const row = await findPayreq(record.orderId, depositRefOf(record.orderId));
-      return row ? { id: row.id, status: row.status } : null;
+      if (!row) return null;
+      let now = { status: row.status, held: !!row.hold_note };
+      if (record.verified && record.event === "payment_cancelled" && row.status === "pending") {
+        try { now = await holdNow(row, row.deposit_ref, record.partialRefund ? "그로블에서 일부 환불된 결제야" : "그로블에서 환불된 결제야"); }
+        catch (e) { log.warn?.("[groble-webhook] payreq_hold_failed", e?.status || e?.message || "error"); }
+      }
+      return { id: row.id, ...now };
     } catch (e) {
       log.warn?.("[groble-webhook] payreq_lookup_failed", e?.status || e?.message || "error");
       return "unknown";
@@ -844,8 +952,11 @@ function createGrobleWebhook(deps = {}) {
     }
   }
 
-  // 읽지 못한 알림 — 칸 이름만 남기고 바로 오너에게 알린다. DM 도 기록도 못 했으면 false(→ 503).
-  async function noteUnread(rawBody, { verified, nowMs }) {
+  const channelUrl = (env) => str(env.GROBLE_ALERT_WEBHOOK_URL || env.DISCORD_APPLY_WEBHOOK).trim();
+  const postChannel = (env, content) => postJsonSafe(channelUrl(env), { content, allowed_mentions: { parse: [] } }, "discord");
+
+  // 읽지 못한 알림 — 칸 이름만 남기고 바로 오너에게 알린다. DM 이 안 되면 채널에 올린다. 어디에도 안 닿았으면 false(→ 503) — 기록만으로는 아무도 모른다
+  async function noteUnread(rawBody, { verified, nowMs, env }) {
     let saved = false;
     if (stateGet && stateSet && isDbReady()) {
       try {
@@ -855,13 +966,12 @@ function createGrobleWebhook(deps = {}) {
         saved = true;
       } catch (e) { log.warn?.("[groble-webhook] unread_save_failed", e?.status || e?.message || "error"); }
     }
-    const dm = await sendDM(
-      "**그로블 알림이 왔는데 내용을 읽지 못했어**\n· 그로블 판매 내역에서 새 결제나 취소가 있는지 확인해줘\n· 이무리 개인레슨 결제면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘"
-      + (verified ? "" : "\n· 보낸 곳도 확인하지 못했어"),
-      verified ? {} : { kind: "unread", budget: 1 },
-    );
-    log.warn?.(`[groble-webhook] unread verified=${verified} saved=${saved} dm=${dm}`);
-    return { saved, dm };
+    const text = "**그로블 알림이 왔는데 내용을 읽지 못했어**\n· 그로블 판매 내역에서 새 결제나 취소가 있는지 확인해줘\n· 이무리 개인레슨 결제면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘"
+      + (verified ? "" : "\n· 보낸 곳도 확인하지 못했어");
+    const dm = await sendDM(text, verified ? {} : { kind: "unread", budget: 1 });
+    const channel = dm === "sent" || dm === "limited" ? "skipped" : await postChannel(env, text);
+    log.warn?.(`[groble-webhook] unread verified=${verified} saved=${saved} dm=${dm} channel=${channel}`);
+    return dm === "sent" || channel === "sent";
   }
 
   async function postJsonSafe(url, payload, label) {
@@ -910,17 +1020,17 @@ function createGrobleWebhook(deps = {}) {
 
   // 보낸 곳 확인 → { ok, verified }. 비밀값이 있으면 서명만 본다.
   function authenticate(req, env, nowMs) {
-    const secret = str(env.GROBLE_WEBHOOK_SECRET).trim();
-    if (secret) {
+    const { value: secret, ready, short } = secretOf(env);
+    if (ready) {
       const ok = verifySignature({ secret, headers: req.headers || {}, rawBody: req.rawBody, nowMs });
       return { ok, verified: ok };
     }
     const token = str(env.GROBLE_WEBHOOK_TOKEN).trim();
     if (token) {
-      return { ok: timingSafeTokenMatch(extractToken(req), token), verified: false };
+      return { ok: timingSafeTokenMatch(extractToken(req), token), verified: false, short };
     }
     log.warn?.("[groble-webhook] GROBLE_WEBHOOK_SECRET · GROBLE_WEBHOOK_TOKEN 미설정 — 확인되지 않은 알림으로 받는다(P 승인 카드 없음)");
-    return { ok: true, verified: false };
+    return { ok: true, verified: false, short };
   }
 
   // 알림 1건 처리. 저장이나 알림을 못 끝냈으면 { done:false } — 호출부가 503 을 돌려주고 「처리함」으로 적지 않는다.
@@ -952,6 +1062,7 @@ function createGrobleWebhook(deps = {}) {
     // 알림은 순서대로 온다는 보장이 없다 — 취소가 먼저 온 주문에 P 승인 카드를 만들지 않는다
     record.cancelledFirst = !!(lesson?.games && norm.orderId
       && [...seenMemory.keys()].some((k) => k.startsWith(`ord:${norm.orderId}:payment_cancelled`)));
+    record.cancelAsked = !!(lesson?.games && [...seenMemory.keys()].some((k) => k.startsWith(`ord:${norm.orderId}:payment_cancel_requested`)));
     if (lesson?.reason) record.lessonReason = lesson.reason;
 
     let done = true;
@@ -962,6 +1073,11 @@ function createGrobleWebhook(deps = {}) {
       record.payreqId = payreq.id;
       record.payreqCardSent = payreq.cardSent;
       if (payreq.needCard && payreqCard && !payreq.cardSent) done = false;          // 신청은 남았다 — 다시 오면 카드만 보낸다
+      if (payreq.diff) {
+        record.payreqDiff = payreq.diff;
+        dm = await sendDM(payreq.notice);
+        if (dm !== "sent") done = false;                                            // 다르다는 것은 DM 으로 닿아야 끝이다
+      }
     } else if (!norm.isTest) {
       if (!paid) record.linkedPayreq = await linkedPayreqOf(record);
       dm = await sendDM(ownerNoticeText(record), verified ? {} : { kind: "unverified", budget: 10 });
@@ -970,15 +1086,14 @@ function createGrobleWebhook(deps = {}) {
     const prev = dedupeKey ? channelDone.get(dedupeKey) : null;
     let discord = prev?.discord, orca = prev?.orca;
     const summaryText = formatDiscordAlert(record);
-    if (discord !== "sent") discord = await postJsonSafe(str(env.GROBLE_ALERT_WEBHOOK_URL || env.DISCORD_APPLY_WEBHOOK).trim(), { content: summaryText, allowed_mentions: { parse: [] } }, "discord");
+    if (discord !== "sent") discord = await postChannel(env, summaryText);
     if (orca !== "sent") orca = await postJsonSafe(str(env.GROBLE_ORCA_WEBHOOK_URL).trim(), buildOrcaPayload(record, summaryText), "orca");
-    record.notifications = { discord, orca, owner: record.payreqCardSent ? "sent" : dm };
-
-    // 카드가 없는 알림 — 오너 DM 이나 채널 글 중 하나는 닿아야 한다. 보내려다 전부 실패했으면 다시 받는다
-    if (!norm.isTest && !record.payreqCardSent && done) {
-      const tried = [dm, discord].filter((x) => x === "sent" || x === "failed");
-      if (tried.length && !tried.includes("sent")) done = false;
+    // 카드가 없는 알림 — 오너 DM 이나 채널 글 중 하나는 실제로 닿아야 끝이다. 아낀 것(limited) · 보낼 곳이 없는 것도 닿지 않은 것이다
+    if (!norm.isTest && !record.payreqCardSent && done && discord !== "sent" && dm !== "sent") {
+      if (dm === "skipped" && verified) dm = await sendDM(summaryText);              // 앱 · 손입력 신청과 내용이 같은 주문 — 채널에 못 올렸으면 DM 으로
+      if (dm !== "sent") done = false;
     }
+    record.notifications = { discord, orca, owner: record.payreqCardSent ? "sent" : dm };
     if (dedupeKey) {
       if (done) channelDone.delete(dedupeKey);
       else channelDone.set(dedupeKey, { discord, orca });
@@ -993,6 +1108,7 @@ function createGrobleWebhook(deps = {}) {
       const env = envOf() || {};
       const nowMs = nowOf();
       const auth = authenticate(req, env, nowMs);
+      if (auth.short) await sendDM("**그로블 비밀 값이 너무 짧아**\n· 16자보다 짧은 값은 없는 것으로 다뤄. 지금은 카드로 사도 P 승인 카드가 나가지 않아\n· 그로블 웹훅 화면의 비밀 값을 서버에 다시 넣어줘", { kind: "short_secret", budget: 1 });
       if (!auth.ok) {
         log.warn?.("[groble-webhook] unauthorized");
         await sendDM("**그로블 결제 알림 주소로 온 요청이 확인에 걸려서 받지 않았어**\n· 그로블에 적은 비밀값과 서버 값이 다르면 진짜 결제 알림도 이렇게 막혀\n· 그로블 판매 내역과 웹훅 화면의 전송 기록을 확인해줘", { kind: "unauthorized", budget: 1 });
@@ -1000,7 +1116,7 @@ function createGrobleWebhook(deps = {}) {
       }
       const { verified } = auth;
 
-      let rawBody = req.body;
+      let rawBody = parseRaw(req.rawBody, req.body);
       if (typeof rawBody === "string") {
         try { rawBody = JSON.parse(rawBody); }
         catch (_) { return fail(res, 400, "invalid_body"); }
@@ -1010,8 +1126,7 @@ function createGrobleWebhook(deps = {}) {
 
       const norm = normalizePayload(rawBody, nowMs);
       if (!isReadable(norm)) {
-        const { saved, dm } = await noteUnread(rawBody, { verified, nowMs });
-        if (!saved && dm === "failed") return fail(res, 503, "not_saved");
+        if (!(await noteUnread(rawBody, { verified, nowMs, env }))) return fail(res, 503, "not_saved");
         return res.json({ ok: true, unread: true, event: norm.eventCategory, receivedAt: norm.receivedAt });
       }
 
@@ -1019,7 +1134,7 @@ function createGrobleWebhook(deps = {}) {
       const baseKey = buildIdempotencyKey(norm);
       const dedupeKey = baseKey && !verified ? `u:${baseKey}` : baseKey;
       const duplicate = () => {
-        log.log?.(`[groble-webhook] duplicate event=${norm.eventCategory} order=${norm.orderId || "-"}`);
+        log.log?.(`[groble-webhook] duplicate event=${norm.eventCategory}`);
         return res.json({
           ok: true,
           duplicate: true,
@@ -1039,10 +1154,10 @@ function createGrobleWebhook(deps = {}) {
 
       const { done, record } = await processNotice(norm, { verified, dedupeKey, nowMs, env });
       pushRecent(record);
-      // 로그에는 개인정보(전화번호·이메일·구매자명 원문) 제외
+      // 로그에는 개인정보(전화번호·이메일·구매자명 원문) · 금액 · 주문번호 제외 — 신청 번호로 찾는다
       log.log?.(
-        `[groble-webhook] ${done ? "accepted" : "not_finished"} event=${record.event} test=${record.isTest} verified=${verified} order=${record.orderId || "-"}`
-        + ` amount=${record.amount ?? "-"} matched=${record.studentMatch.matched} payreq=${record.payreqCreated}`
+        `[groble-webhook] ${done ? "accepted" : "not_finished"} event=${record.event} test=${record.isTest} verified=${verified}`
+        + ` matched=${record.studentMatch.matched} payreq=${record.payreqId ?? "-"} created=${record.payreqCreated} diff=${record.payreqDiff?.length || 0}`
         + ` discord=${record.notifications.discord} orca=${record.notifications.orca} owner=${record.notifications.owner}`,
       );
       if (!done) { settle?.(false); return fail(res, 503, "not_saved"); }
@@ -1090,7 +1205,8 @@ function createGrobleWebhook(deps = {}) {
       count: items.length,
       max: RECENT_MAX,
       tokenConfigured: !!str(env.GROBLE_WEBHOOK_TOKEN).trim(),
-      secretConfigured: !!str(env.GROBLE_WEBHOOK_SECRET).trim(),
+      secretConfigured: secretOf(env).set,
+      secretLongEnough: secretOf(env).ready,
       items,
     });
   }
@@ -1099,6 +1215,8 @@ function createGrobleWebhook(deps = {}) {
     const mkLimit = typeof limit === "function" ? limit : () => (_q, _s, next) => next();
     const postLimiter = mkLimit("grobleWebhook", 60, 60_000, (res) => fail(res, 429, "rate_limited"));
     const readLimiter = mkLimit("grobleWebhookRead", 60, 60_000, (res) => fail(res, 429, "rate_limited"));
+    const s = secretOf(envOf() || {});
+    log.log?.(`[groble-webhook] 비밀 값 켜짐 ${s.set ? "예" : "아니요"} · 길이 충분 ${s.ready ? "예" : "아니요"}`);      // 값도 길이 숫자도 적지 않는다
     app.post(ENDPOINT, postLimiter, handleWebhook);
     app.get(RECENT_ENDPOINT, readLimiter, requireOwner, handleRecent);
   }
@@ -1125,6 +1243,9 @@ module.exports = {
   STATE_KEY,
   UNREAD_KEY,
   GROBLE_LESSONS,
+  SECRET_MIN,
+  cardNotes,
+  orderIdOf,
   RECENT_MAX,
   EVENT_LABELS,
   PAYREQ_ELIGIBLE_EVENTS,

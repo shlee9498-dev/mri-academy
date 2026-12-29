@@ -6693,12 +6693,15 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 - 낱개 값이나 수량이 가격표와 다르면 만들지 않고 원장에게 DM. 쿠폰으로 깎인 금액은 받는다(회차는 산 만큼 · 금액은 낸 돈).
 - 그 밖의 상품(레벨 테스트 · 강의 · 자유반)은 「무엇이 팔렸다」 DM 만 간다. 종전에는 이것들도 승인 카드가 나갔다.
 - 취소 요청 · 환불 · 정기결제 실패와 해지는 DM. 이 주문으로 만든 신청의 번호와 상태를 같이 적는다. 회차와 결제 기록은 자동으로 바꾸지 않는다.
-- 보낸 곳 확인 = 공식 서명(`GROBLE_WEBHOOK_SECRET` · 앞뒤 5분). 틀리면 401 과 DM. **비밀값이 없으면 P 승인 카드를 만들지 않는다**(DM 만).
-- 저장과 알림이 끝난 다음에만 200. 못 했으면 503 → 그로블이 다시 보낸다. 같은 주문은 한 번(`payment_requests.deposit_ref` 부분 유니크 · 앱 신청과 같은 모양).
+- 보낸 곳 확인 = 공식 서명(`GROBLE_WEBHOOK_SECRET` · 앞뒤 5분). 틀리면 401 과 DM. **비밀값이 없거나 16자보다 짧으면 승인 카드를 만들지 않는다**(DM 만). 켜졌는지 · 길이가 되는지는 시작 기록과 `/recent` 의 `secretConfigured` · `secretLongEnough` 로만 보인다.
+- 저장이 끝나고 원장에게 실제로 닿은 다음에만 200(승인 카드 · DM · 채널 글 중 하나). 기록만 남았거나 아무 데도 못 갔으면 503 → 그로블이 다시 보낸다. 같은 주문은 한 번(`payment_requests.deposit_ref` 부분 유니크 · 앱 신청과 같은 모양).
+- 같은 주문번호 신청이 이미 있으면 회차 · 금액 · 결제한 날 · 담당을 견준다. 다르면 `hold_note` 로 승인을 멈추고 무엇이 다른지 DM(못 보내면 503). 이미 승인됐으면 DM 만. 환불이 온 대기 신청도 멈춘다.
+- 주문번호는 영문 · 숫자 · `-` · `_` 100자까지 **그대로** 저장한다(가리지 않는다). 따옴표 없는 긴 숫자는 원본 본문에서 글자로 읽고, 못 읽으면 카드 없이 DM.
+- 낸 돈이 정가보다 크면 카드 없이 DM, 적으면 카드에 정가를 같이 적는다. 카드에는 별명으로 찾은 사람 · 비슷한 신청 번호도 적는다.
 - 읽지 못한 알림은 값 없이 칸 이름만 `ops_state` `groble_webhook:unread` 에 최근 5건 남기고 DM.
 ### 9.92.2 원장이 카드 결제를 손으로 올리기 (`owner-card-payment.cjs` · `staff-panel.html` 도구 탭 「카드 결제 넣기」)
 - `POST /api/owner/card-payments` `{ studentId, games: 10|20|30, quantity?, amount?, orderNo, paidOn }` → `{ ok, requestId, cardSent, repeated? }`. 같은 승인 카드가 간다.
-- 400 `invalid_body` · `invalid_amount` · `invalid_date` · `future_date` · `too_old` / 404 `student_not_found` / 409 `order_used`. 손으로 올린 대기 신청을 다시 보내면 카드만 다시 간다.
+- 400 `invalid_body` · `invalid_amount` · `invalid_date` · `future_date` · `too_old` / 404 `student_not_found` / 409 `order_used`(이미 승인) · `order_diff`(대기 신청과 내용이 다름 — 앞의 카드를 다시 보낸다) · `order_diff_unsent`(다른데 그 카드도 못 보냄). 내용이 같은 대기 신청이면 누가 만들었든 카드만 다시 간다(`repeated`).
 - 시험: `scripts/groble-webhook.test.cjs` · `scripts/owner-card-payment.test.cjs`.
 
 - 시험: `scripts/bank-alerts.test.cjs`(앞뒤 1분 · 바로 그 시각) · `scripts/growth-price.test.cjs`(시각이 한 번만 적힘).

@@ -519,7 +519,7 @@ test("GET /api/webhooks/groble/recent: 인증 가드(401/403/200) + 최근 20건
   let activeUser = null;
   let ownerUser = null;
   const h = createHarness({
-    env: { GROBLE_WEBHOOK_TOKEN: WEBHOOK_TOKEN },
+    env: { GROBLE_WEBHOOK_TOKEN: WEBHOOK_TOKEN, GROBLE_ALERT_WEBHOOK_URL: "https://discord.example/alert" },
     getUser: () => activeUser,
     reqOwner: () => ownerUser,
   });
@@ -619,6 +619,9 @@ test("server.js: groble-webhook.cjs 마운트 확인 · payments/students 쓰기
   assert.ok(rawAt > 0 && rawAt < srv.indexOf('app.use(express.json({ limit: "256kb" }))'), "서명은 원본 바이트로 확인한다 — 전역 json 보다 먼저");
   // insertGroblePayreq 는 payment_requests 단일 테이블만 쓰도록 고정
   assert.match(srv, /const insertGroblePayreq = \(row\) => sbInsert\("payment_requests", row\);/);
+  // 승인을 멈추는 것은 대기 중이고 아직 안 멈춘 한 줄의 hold_note 뿐이다
+  assert.ok(srv.includes('const holdGroblePayreq = (id, note) => sbPatch("payment_requests", `id=eq.${Number(id)}&status=eq.pending&hold_note=is.null`, { hold_note: note });'));
+  assert.ok(srv.slice(idx, idx + 800).includes("holdPayreq: holdGroblePayreq"));
 });
 
 // ═══════════════ 10. Item #680 pending payment_requests 생성 + 오너 승인 카드 + 멱등성 + PII 마스킹 ═══════════════
@@ -640,6 +643,7 @@ function createPayreqHarness({
   createPayreqImpl = null,
   payreqCardImpl = null,
   stateGetImpl = null,
+  holdImpl = null,
   dm = true,
   channel = true,
 } = {}) {
@@ -700,22 +704,31 @@ function createPayreqHarness({
     return true;
   };
 
+  const holds = [], posts = [], sw = { dm, channel };
+  const holdPayreq = async (id, note) => {
+    if (holdImpl) await holdImpl(id, paymentRequests);
+    const r = paymentRequests.find((x) => x.id === id && x.status === "pending" && !x.hold_note);
+    if (!r) return [];
+    r.hold_note = note; holds.push([id, note]);
+    return [r];
+  };
   const fakeApp = createFakeApp();
   const instance = mountGrobleWebhook(fakeApp.app, {
     sbSelect,
+    holdPayreq,
     isDbReady: () => true,
     stateGet: async (k) => (stateGetImpl ? stateGetImpl(k) : opsState[k] || null),
-    ownerDM: async (m) => { dms.push(m); return dm; },
+    ownerDM: async (m) => { dms.push(m); return sw.dm; },
     stateSet: async (k, v) => { opsState[k] = v; },
     createPayreq,
     payreqCard,
-    fetch: async () => ({ ok: channel, status: channel ? 200 : 500 }),
+    fetch: async (_u, o) => { posts.push(JSON.parse(o.body).content); return { ok: sw.channel, status: sw.channel ? 200 : 500 }; },
     env: () => ({ OWNER_API_KEY: OWNER_KEY, GROBLE_ALERT_WEBHOOK_URL: "https://discord.example/alert", ...env }),
     now: () => at,
     log,
   });
 
-  return { ...fakeApp, instance, logs, createdPayreqs, paymentRequests, cardCalls, touchedWriteTables, dms, opsState,
+  return { ...fakeApp, instance, logs, holds, posts, sw, sbSelect, createdPayreqs, paymentRequests, cardCalls, touchedWriteTables, dms, opsState,
     send: (body, opt) => fakeApp.invoke("POST", ENDPOINT, signed(body, { at, ...opt })), setNow: (ms) => { at = ms; } };
 }
 
@@ -725,6 +738,9 @@ const official = ({ type = "payment.completed", id = "evt_1", order = "20261230A
   data: { object: { merchantUid: order, buyer: { displayName: name, email: "buyer@example.com", phoneNumber: "010-1234-5678" }, content: { id: contentId, title },
     options: [{ name: title, quantity, unitDiscountedPrice: unit }], pricing: { finalAmount: final }, payment: { purchasedAt: at }, ...(refund ? { refund } : {}), ...(cancel ? { cancelRequest: cancel } : {}) } },
 });
+
+// official() 과 내용이 같은 신청 줄
+const SAME = { status: "pending", pay_channel: "groble", kind: "판수", games: 30, quantity: 1, amount: 150000, paid_on: "2026-12-23", trainer_id: 1, trainer_name: "이무리", student_id: 101, deposit_ref: "20261230ABC1" };
 
 test("세 상품의 값이 가격표 · 판매 주소와 같다", async () => {
   const { PRICES } = await import("../config/payments.js");
@@ -837,13 +853,198 @@ test("같은 알림이 두 번 · 동시에 와도 한 번 · 서버가 바뀌�
   assert.deepEqual([h.paymentRequests.length, h2.cardCalls.length, h2.cardCalls[0].opts.note], [1, 1, "다시 보냄"]);
   // 수강생이 앱에 주문번호를 먼저 적었다 · 예전 웹훅이 적던 모양(groble:주문번호)
   for (const [ref, by] of [["20261230ABC1", "app:101"], ["groble:20261230ABC1", "app:101"]]) {
-    const h3 = createPayreqHarness({ paymentRequests: [{ id: 5, status: "pending", pay_channel: "groble", deposit_ref: ref, requested_by: by }] });
+    const h3 = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, deposit_ref: ref, requested_by: by }] });
     assert.equal((await h3.send(official())).statusCode, 200);
-    assert.deepEqual([h3.createdPayreqs.length, h3.cardCalls.length], [0, 0], ref);
+    assert.deepEqual([h3.createdPayreqs.length, h3.cardCalls.length, h3.dms.length, h3.holds.length], [0, 0, 0, 0], ref);
   }
   // 같은 순간에 앱이 먼저 저장했다(부분 유니크 23505)
-  const h4 = createPayreqHarness({ createPayreqImpl: async () => { throw Object.assign(new Error("dup"), { status: 409, body: '{"code":"23505"}' }); } });
-  assert.equal((await h4.send(official())).statusCode, 200);
+  const rows = [], dup = () => Object.assign(new Error("dup"), { status: 409, body: '{"code":"23505"}' });
+  const h4 = createPayreqHarness({ paymentRequests: rows, createPayreqImpl: async () => { rows.push({ ...SAME, id: 6, requested_by: "app:101" }); throw dup(); } });
+  const raced = await h4.send(official());
+  assert.deepEqual([raced.statusCode, raced.body.payreqCreated, raced.body.payreqId], [200, false, 6]);
+  // 409 인데 그 주문이 없다(명부 줄이 사라짐 같은 다른 까닭) — 중복으로 버리지 않는다
+  const h5 = createPayreqHarness({ createPayreqImpl: async () => { throw dup(); } });
+  assert.equal((await h5.send(official())).statusCode, 503);
+});
+
+test("비밀값이 16자보다 짧으면 없는 것과 같다 — 카드 0장 · 원장에게 알림 · 값과 길이는 어디에도 안 나온다(1-1)", async () => {
+  for (const secret of ["a", "1234", "short-secret-15"]) {
+    const env = { GROBLE_WEBHOOK_SECRET: secret }, h = createPayreqHarness({ env });
+    const r = await h.send(official(), { secret });
+    assert.deepEqual([r.statusCode, r.body.verified, h.createdPayreqs.length, h.cardCalls.length], [200, false, 0, 0], secret);
+    assert.equal(h.dms.filter((m) => /비밀 값이 너무 짧아/.test(m)).length, 1);
+    await h.send(official({ order: "S-2", id: "evt_s2" }), { secret });
+    assert.equal(h.dms.filter((m) => /비밀 값이 너무 짧아/.test(m)).length, 1, "10분에 한 번");
+    const seen = await h.invoke("GET", RECENT_ENDPOINT, { headers: { "x-admin-key": OWNER_KEY } });
+    assert.deepEqual([seen.body.secretConfigured, seen.body.secretLongEnough], [true, false]);
+    assert.ok(h.logs.log.includes("[groble-webhook] 비밀 값 켜짐 예 · 길이 충분 아니요"));
+    if (secret.length > 4) assert.ok(!JSON.stringify([h.logs, h.dms, seen.body]).includes(secret));
+    // 토큰이 있으면 토큰이 틀린 요청은 여전히 막는다
+    const t = createPayreqHarness({ env: { ...env, GROBLE_WEBHOOK_TOKEN: WEBHOOK_TOKEN } });
+    assert.equal((await t.send(official(), { secret })).statusCode, 401);
+  }
+  const ok = "sixteen-letters!", h = createPayreqHarness({ env: { GROBLE_WEBHOOK_SECRET: ok } });
+  assert.equal(ok.length, mod.SECRET_MIN);
+  assert.equal((await h.send(official(), { secret: ok })).body.payreqCreated, true);
+  assert.ok(h.logs.log.includes("[groble-webhook] 비밀 값 켜짐 예 · 길이 충분 예"));
+  assert.ok(createPayreqHarness({ env: {} }).logs.log.includes("[groble-webhook] 비밀 값 켜짐 아니요 · 길이 충분 아니요"));
+});
+
+test("같은 주문번호 신청과 그로블 내용이 다르면 승인을 멈추고 무엇이 다른지 알린다 · DM 을 못 보냈으면 503(1-2)", async () => {
+  const cases = [
+    [{ games: 10, amount: 55000 }, /회차: 신청 10회 \/ 그로블 30회[\s\S]*금액: 신청 55,000원 \/ 그로블 150,000원/],
+    [{ paid_on: "2026-12-20" }, /결제한 날: 신청 2026-12-20 \/ 그로블 2026-12-23/],
+    [{ trainer_id: 5, trainer_name: "가짜트레이너" }, /담당: 신청 가짜트레이너 \/ 그로블 이무리/],
+    [{ trainer_id: null, trainer_name: null }, /담당: 신청 없음 \/ 그로블 이무리/],
+    [{ games: 30, amount: 150000, paid_on: "2026-12-20", requested_by: "groble:owner" }, /결제한 날/],
+  ];
+  for (const [x, want] of cases) {
+    const h = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", ...x }], dm: false });
+    assert.equal((await h.send(official())).statusCode, 503, "DM 이 안 갔다");
+    assert.equal(h.paymentRequests[0].hold_note.startsWith("그로블 내용과 달라("), true);
+    h.sw.dm = true;
+    assert.equal((await h.send(official())).statusCode, 200);
+    assert.deepEqual([h.holds.length, h.createdPayreqs.length, h.cardCalls.length, h.dms.length], [1, 0, 0, 2]);
+    assert.match(h.dms[1], want);
+    assert.match(h.dms[1], /신청 #5과 그로블 내용이 달라[\s\S]*승인을 멈춰 뒀어[\s\S]*반려하고/);
+    assert.match(h.posts.at(-1), /#5 과 내용이 달라/);
+  }
+  // 이미 승인된 뒤 — 멈추지 못하니 알리기만 한다
+  const late = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", games: 10, status: "approved" }] });
+  assert.equal((await late.send(official())).statusCode, 200);
+  assert.deepEqual([late.holds.length, late.dms.length], [0, 1]);
+  assert.match(late.dms[0], /이미 승인된 신청이라 멈추지 못했어/);
+  // 멈추려는 순간에 승인됐다 — 승인된 것으로 알린다 · 그 순간 반려됐다 — 503, 다시 오면 새 신청을 만든다
+  const mid = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", games: 10 }], holdImpl: async (_id, rows) => { rows[0].status = "approved"; } });
+  assert.equal((await mid.send(official())).statusCode, 200);
+  assert.match(mid.dms[0], /이미 승인된 신청이라/);
+  const no = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", games: 10 }], holdImpl: async (_id, rows) => { rows[0].status = "rejected"; } });
+  assert.equal((await no.send(official())).statusCode, 503);
+  assert.equal((await no.send(official())).body.payreqCreated, true);
+  // 멈추기가 실패하면 200 을 주지 않는다
+  const bad = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", games: 10 }], holdImpl: async () => { throw new Error("db"); } });
+  assert.equal((await bad.send(official())).statusCode, 503);
+});
+
+test("원장에게 실제로 닿았을 때만 200 — 읽지 못한 알림 · 환불 · DM 을 아낀 알림(1-3 · 2-1 · 2-9)", async () => {
+  const noAmount = official(); delete noAmount.data.object.pricing;
+  const u = createPayreqHarness({ dm: false, channel: false });
+  assert.equal((await u.send(noAmount)).statusCode, 503, "기록만 남았다");
+  assert.equal(u.opsState[mod.UNREAD_KEY].items.length, 1);
+  u.sw.channel = true;
+  assert.equal((await u.send(noAmount)).statusCode, 200, "채널 글이 닿았다");
+  // 승인된 주문의 환불 — DM 이 실패하면 채널 글에 신청 번호와 승인됨이 있다. 둘 다 실패면 503 이고 다시 오면 DM 이 간다
+  const refund = official({ type: "payment.refunded", id: "evt_r", refund: { amount: 150000, refundedAt: "2026-12-24T10:00:00+09:00" } });
+  const r = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, status: "approved", requested_by: "groble:webhook" }], dm: false, channel: false });
+  assert.equal((await r.send(refund)).statusCode, 503);
+  r.sw.channel = true;
+  assert.equal((await r.send(refund)).statusCode, 200);
+  assert.match(r.posts.at(-1), /결제 신청 #5 — 이미 승인됐어/);
+  const r2 = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, status: "approved", requested_by: "groble:webhook" }], dm: false, channel: false });
+  await r2.send(refund); r2.sw.dm = true;
+  assert.equal((await r2.send(refund)).statusCode, 200);
+  assert.match(r2.dms.at(-1), /#5 로 이미 승인됐어/);
+  // 비밀값도 채널도 없을 때 10분 안에 11번째부터 — DM 을 아낀 것은 닿은 것이 아니다
+  const many = createPayreqHarness({ env: { GROBLE_ALERT_WEBHOOK_URL: "" } });
+  const codes = [];
+  for (let i = 0; i < 12; i++) codes.push((await many.invoke("POST", ENDPOINT, { body: official({ order: `M-${i}`, id: `evt_m${i}` }) })).statusCode);
+  assert.deepEqual(codes, [...Array(10).fill(200), 503, 503]);
+  // 앱 신청과 내용이 같은데 채널 글이 실패하면 DM 으로
+  const same = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101" }], channel: false });
+  assert.equal((await same.send(official())).statusCode, 200);
+  assert.equal(same.dms.length, 1);
+});
+
+test("주문번호는 가리지 않는다 — 숫자 19자리 · 계좌 모양 · 다른 주문은 다른 신청(2-5)", async () => {
+  const h = createPayreqHarness();
+  const orders = ["1234567890123456789", "1234567890123456788", "123456-1234-12345", "654321-9999-54321", "01012345678", "20270102-ABCD-0001"];
+  for (const [i, order] of orders.entries()) assert.equal((await h.send(official({ order, id: `evt_o${i}`, name: `가짜${i}` }))).body.payreqCreated, true, order);
+  assert.deepEqual(h.createdPayreqs.map((r) => r.deposit_ref), orders);
+  assert.ok(h.createdPayreqs.every((r, i) => r.memo.includes(`그로블 ${orders[i]}`)));
+  assert.ok(h.posts[0].includes("1234567890123456789"));
+  // 영문 · 숫자 · - · _ 밖의 글자는 번호로 보지 않는다 → 카드 없이 원장에게
+  const odd = createPayreqHarness();
+  for (const order of ["주문 1", "a,b", "a)&status=eq.x", "x".repeat(101)]) assert.equal((await odd.send(official({ order, id: "evt_z" }))).body.unread, true, order);
+  assert.deepEqual([odd.createdPayreqs.length, odd.dms.length], [0, 4]);
+});
+
+test("따옴표 없는 긴 숫자 주문번호 — 원본 본문에서 글자로 읽는다 · 원본이 없으면 카드를 만들지 않고 알린다", async () => {
+  const raw = (order, id) => {                       // 진짜 전송처럼 원본 바이트에 서명하고 body 는 JSON.parse 로 만든다
+    const text = JSON.stringify(official({ order: "__N__", id, name: `가짜 "1234567890123456789"` })).replace('"__N__"', order);
+    const rawBody = Buffer.from(text), ts = String(NOW / 1000);
+    return { body: JSON.parse(text), rawBody, headers: { "x-groble-timestamp": ts, "x-groble-signature": crypto.createHmac("sha256", SECRET).update(`${ts}.`).update(rawBody).digest("hex") } };
+  };
+  const a = raw("1234567890123456789", "evt_a"), b = raw("1234567890123456788", "evt_b");
+  assert.equal(a.body.data.object.merchantUid, b.body.data.object.merchantUid, "그냥 읽으면 두 주문이 같은 번호가 된다");
+  const h = createPayreqHarness();
+  for (const x of [a, b, raw("12345678", "evt_c")]) assert.equal((await h.invoke("POST", ENDPOINT, x)).statusCode, 200);
+  assert.deepEqual(h.createdPayreqs.map((r) => r.deposit_ref), ["1234567890123456789", "1234567890123456788", "12345678"]);
+  // 원본에서도 온전한 정수로 읽지 못하는 모양
+  const lost = createPayreqHarness();
+  for (const n of ["1.234567890123456789e18", "1234567890123456789.5"]) assert.equal((await lost.invoke("POST", ENDPOINT, raw(n, "evt_d"))).body.unread, true, n);
+  assert.deepEqual([lost.createdPayreqs.length, lost.dms.length], [0, 2]);
+  assert.equal(mod.orderIdOf(1234567890123456789), null);
+});
+
+test("카드가 나간 결제에는 「수동 반영」을 적지 않는다 · 로그에 금액과 주문번호가 없다", async () => {
+  const h = createPayreqHarness();
+  await h.send(official());
+  assert.ok(!/수동 반영|자동 DB 반영 없음/.test(h.posts[0]));
+  assert.match(h.posts[0], /결제 신청 #700 으로 올렸어/);
+  await h.send(official({ order: "G-1", id: "evt_g", title: "주말 자유반", unit: 199000 }));
+  assert.match(h.posts[1], /수동 반영/);
+  await h.send(official());
+  const logs = JSON.stringify(h.logs);
+  for (const x of ["150000", "150,000", "20261230ABC1", "G-1", "199000"]) assert.ok(!logs.includes(x), x);
+});
+
+test("환불이 온 대기 신청은 승인을 멈춘다 · 취소 요청만 온 것은 멈추지 않고 카드에 적는다 · 확인 안 된 알림은 못 멈춘다", async () => {
+  const refund = { type: "payment.refunded", id: "evt_r", refund: { amount: 150000, refundedAt: "2026-12-24T10:00:00+09:00" } };
+  const h = createPayreqHarness();
+  await h.send(official());
+  await h.send(official(refund));
+  assert.deepEqual(h.holds, [[700, "그로블에서 환불된 결제야"]]);
+  assert.match(h.dms[0], /승인을 멈춰 뒀어/);
+  const fake = createPayreqHarness({ env: {}, paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101" }] });
+  await fake.invoke("POST", ENDPOINT, { body: official(refund) });
+  assert.equal(fake.holds.length, 0);
+  const early = createPayreqHarness();
+  await early.send(official({ type: "payment.cancel_requested", id: "evt_q", cancel: { requestedAt: "2026-12-24T10:00:00+09:00" } }));
+  await early.send(official());
+  assert.equal(early.holds.length, 0);
+  assert.match(early.cardCalls[0].opts.lines[0], /취소 요청이 결제 알림보다 먼저 왔어/);
+});
+
+test("처리 기록을 읽는 동안 온 알림도 다 읽을 때까지 기다린다 — 먼저 온 환불을 놓치지 않는다", async () => {
+  let open; const gate = new Promise((r) => { open = r; });
+  const saved = { seen: { "ord:20261230ABC1:payment_cancelled:x": NOW - 1000 } };
+  const h = createPayreqHarness({ stateGetImpl: async () => { await gate; return saved; } });
+  const all = Promise.all([h.send(official({ order: "Z-1", id: "evt_z1" })), h.send(official())]);
+  setTimeout(open, 20);
+  assert.deepEqual((await all).map((r) => r.statusCode), [200, 200]);
+  assert.deepEqual(h.createdPayreqs.map((r) => r.deposit_ref), ["Z-1"]);
+});
+
+test("낸 돈이 정가보다 크면 사람이 본다 · 비슷한 이름은 레슨 같다고 적는다", async () => {
+  const h = createPayreqHarness();
+  await h.send(official({ final: 200000 }));
+  assert.match(h.dms[0], /가격이나 수량이 가격표와 달라서/);
+  await h.send(official({ order: "V-1", id: "evt_v", title: "이무리 개인레슨 10회 특가", unit: 50000 }));
+  assert.match(h.dms[1], /이무리 개인레슨 같은데 모르는 상품 이름이라/);
+  assert.equal(h.createdPayreqs.length, 0);
+});
+
+test("승인 카드에 덧붙는 확인할 것 — 별명으로 찾은 사람 · 정가보다 적게 낸 돈 · 비슷한 신청(2-4 · 2-6)", async () => {
+  const row = { ...SAME, id: 5, requested_by: "groble:webhook", deposit_ref: "ABCD-1234" };
+  const q = []; const sel = (rows) => async (_t, s) => { q.push(s); return rows; };
+  assert.deepEqual(await mod.cardNotes(sel([row]), row), ["그로블 별명으로 찾은 사람이라 다를 수 있어"], "자기 자신은 빼고 본다");
+  assert.match(q[0], /pay_channel=eq\.groble&status=in\.\(pending,approved\)&amount=eq\.150000&paid_on=gte\.2026-12-22&paid_on=lte\.2026-12-24/);
+  const app = { ...SAME, id: 4, requested_by: "app:101", deposit_ref: "abcd-1234" };
+  assert.match((await mod.cardNotes(sel([app]), row))[1], /비슷한 신청 #4이 있어/);
+  assert.match((await mod.cardNotes(sel([row]), app))[0], /비슷한 신청 #5이 있어/);
+  assert.deepEqual(await mod.cardNotes(sel([{ ...app, student_id: 102 }]), app), [], "다른 사람");
+  assert.match((await mod.cardNotes(sel([]), { ...row, amount: 100 }))[1], /정가는 150,000원인데 더 적게 냈어/);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8"), /groble-webhook\.cjs"\)\.cardNotes\(sbSelect, req\)\.catch/);
 });
 
 test("저장을 못 하면 503 · 다시 오면 그때 들어간다 · 카드만 못 보냈으면 카드만 다시 보낸다", async () => {
@@ -897,7 +1098,7 @@ test("읽지 못한 알림 — 값 없이 칸 이름만 남기고 원장에게 �
   assert.deepEqual(kept.items[0].keys, ["kind", "box", "box.secretName", "box.phone"]);
   assert.ok(!/홍길동|1234|새 모양/.test(JSON.stringify(kept) + h.dms.join() + JSON.stringify(h.logs)));
   assert.match(h.dms[0], /내용을 읽지 못했어/);
-  const dead = createPayreqHarness({ dm: false, stateGetImpl: async () => { throw new Error("db"); } });
+  const dead = createPayreqHarness({ dm: false, channel: false, stateGetImpl: async () => { throw new Error("db"); } });
   assert.equal((await dead.send(odd)).statusCode, 503);
 });
 

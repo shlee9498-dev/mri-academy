@@ -173,6 +173,14 @@ test("POST 카드 — 링크 없으면 400 · 주문번호 저장 · 같은 주�
   assert.match(st.dms[0].text, /카드 결제 신청이 들어왔어/);
   st.used = [{ id: 950 }];
   assert.deepEqual((await call("POST", "/payment-requests", { productKey: "lesson30", method: "card", orderNo: "G0001" })).json, { error: { code: "order_used" } });
+  // 웹훅이 별명으로 다른 분을 골라 둔 주문 — 앱 답은 그대로, 누가 적었는지는 원장에게 한 번(2-4)
+  const wasOwner = process.env.MRI_OWNER_ID; process.env.MRI_OWNER_ID = "9009"; st.dms.length = 0;
+  st.used = [{ id: 951, status: "pending", student_id: 999999 }];
+  for (let i = 0; i < 2; i++) assert.deepEqual((await call("POST", "/payment-requests", { productKey: "lesson30", method: "card", orderNo: "G0001" })).json, { error: { code: "order_used" } });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(st.dms.length, 1);
+  assert.match(st.dms[0].text, /#951 의 주문번호를 명부 #\d+ 이 앱에 적었어[\s\S]*명부 #999999/);
+  if (wasOwner === undefined) delete process.env.MRI_OWNER_ID; else process.env.MRI_OWNER_ID = wasOwner;
   st.used = []; st.insertThrow = "23505";
   assert.deepEqual((await call("POST", "/payment-requests", { productKey: "lesson30", method: "card", orderNo: "G0002" })).json, { error: { code: "order_used" } });
   delete process.env.GROBLE_LINK_LESSON30;

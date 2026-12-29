@@ -18,7 +18,7 @@ function world() {
     if (table === "consults") return [];
     throw new Error(table);
   };
-  w.createPayreq = async (row) => { if (w.throwOnce) { const e = w.throwOnce; w.throwOnce = null; throw e; } const r = { id: 700 + w.rows.length, ...row }; w.rows.push(r); return r; };
+  w.createPayreq = async (row) => { if (w.throwOnce) { const e = w.throwOnce; w.throwOnce = null; w.beforeThrow?.(); throw e; } const r = { id: 700 + w.rows.length, ...row }; w.rows.push(r); return r; };
   w.payreqCard = async (r, o) => { w.cards.push([r.id, o]); return w.card; };
   return w;
 }
@@ -54,22 +54,55 @@ test("같은 주문번호는 한 번 — 이미 승인됨 · 앱에서 먼저 �
     assert.equal(w.rows.length, 1);
     w.rows[0].status = "approved";
     assert.deepEqual(await post(BODY), { status: 409, json: { error: "order_used" } });
-    w.rows.push({ id: 5, status: "pending", deposit_ref: "APP-1000", requested_by: "app:101", student_id: 101 });
-    assert.equal((await post({ ...BODY, orderNo: "APP-1000" })).status, 409);
+    // 앱 · 웹훅이 만든 대기 신청 — 카드가 못 나갔을 수 있으니 카드를 다시 보낸다(2-2). 웹훅이 사람을 못 찾은 것도 같다
+    const row = { status: "pending", kind: "판수", games: 20, amount: 105000, paid_on: "2027-01-08" };
+    w.rows.push({ id: 5, ...row, deposit_ref: "APP-1000", requested_by: "app:101", student_id: 101 }, { id: 6, ...row, deposit_ref: "HOOK-1", requested_by: "groble:webhook", student_id: null });
+    assert.deepEqual((await post({ ...BODY, orderNo: "APP-1000" })).json, { ok: true, requestId: 5, cardSent: true, repeated: true });
+    assert.deepEqual((await post({ ...BODY, orderNo: "HOOK-1" })).json, { ok: true, requestId: 6, cardSent: true, repeated: true });
+    // 같은 순간에 다른 길로 들어왔다 — 다시 찾아서 그 카드를 보낸다. 409 인데 그 주문이 없으면 중복이 아니다 → 503
     w.throwOnce = Object.assign(new Error("dup"), { status: 409 });
-    assert.equal((await post({ ...BODY, orderNo: "RACE-1" })).status, 409);
-    assert.equal(w.rows.length, 2);
+    assert.equal((await post({ ...BODY, orderNo: "RACE-1" })).status, 503);
+    const race = { id: 7, ...row, deposit_ref: "RACE-2", requested_by: "groble:webhook", student_id: 101 };
+    w.throwOnce = Object.assign(new Error("dup"), { status: 409 });
+    w.beforeThrow = () => w.rows.push(race);
+    assert.deepEqual((await post({ ...BODY, orderNo: "RACE-2" })).json, { ok: true, requestId: 7, cardSent: true, repeated: true });
+    assert.equal(w.rows.length, 4);
   });
+});
+
+test("고쳐서 다시 누르면 옛 내용으로 성공했다고 하지 않는다 — 앞의 카드를 다시 보내고 409", async () => {
+  const w = world();
+  await serve(w, async (post) => {
+    await post({ ...BODY, games: 10, amount: 55000 });
+    for (const x of [{ games: 30, amount: 150000 }, { games: 10, amount: 50000 }, { games: 10, amount: 55000, paidOn: "2027-01-07" }])
+      assert.deepEqual(await post({ ...BODY, ...x }), { status: 409, json: { error: "order_diff" } });
+    w.card = false;
+    assert.deepEqual(await post(BODY), { status: 409, json: { error: "order_diff_unsent" } });
+    assert.deepEqual([w.rows.length, w.rows[0].games, w.cards.length], [1, 10, 5]);
+  });
+  const html = fs.readFileSync(path.join(__dirname, "..", "staff-panel.html"), "utf8");
+  for (const code of ["order_used", "order_diff", "order_diff_unsent"]) assert.match(html, new RegExp(`${code}:"`));
+});
+
+test("숫자 19자리 주문번호를 글자 그대로 저장한다", async () => {
+  const w = world(), orderNo = "1234567890123456789";
+  await serve(w, async (post) => {
+    assert.equal((await post({ ...BODY, orderNo })).status, 200);
+    assert.equal((await post({ ...BODY, orderNo: Number(orderNo) })).status, 400, "숫자로는 받지 않는다");
+  });
+  assert.equal(w.rows[0].deposit_ref, orderNo);
+  const html = fs.readFileSync(path.join(__dirname, "..", "staff-panel.html"), "utf8");
+  assert.ok(html.includes('orderNo:v("cp_ord")') && /<input id="cp_ord"(?![^>]*type="number")/.test(html));
 });
 
 test("손으로 올린 뒤에 진짜 알림이 와도 신청이 늘지 않는다", async () => {
   const w = world();
   await serve(w, async (post) => { await post(BODY); });
-  const crypto = require("node:crypto"), now = Date.parse("2027-01-12T10:00:00+09:00"), secret = "fake-secret";
+  const crypto = require("node:crypto"), now = Date.parse("2027-01-12T10:00:00+09:00"), secret = "fake-signing-secret-0123";
   const body = { id: "evt_1", type: "payment.completed", occurredAt: "2027-01-08T20:00:00+09:00", data: { object: { merchantUid: BODY.orderNo, buyer: { displayName: "홍길동" }, content: { id: "1", title: "이무리 개인레슨 20P" },
     options: [{ name: "20P", quantity: 1, unitDiscountedPrice: 105000 }], pricing: { finalAmount: 105000 }, payment: { purchasedAt: "2027-01-08T20:00:00+09:00" } } } };
   const raw = Buffer.from(JSON.stringify(body)), ts = String(now / 1000);
-  const hook = createGrobleWebhook({ ...w, isDbReady: () => true, now: () => now, env: () => ({ GROBLE_WEBHOOK_SECRET: secret }), log: {}, fetch: async () => ({ ok: true }) });
+  const hook = createGrobleWebhook({ ...w, isDbReady: () => true, now: () => now, env: () => ({ GROBLE_WEBHOOK_SECRET: secret }), log: {}, ownerDM: async () => true, fetch: async () => ({ ok: true }) });
   const res = { code: 200, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
   await hook.handleWebhook({ body, rawBody: raw, headers: { "x-groble-timestamp": ts, "x-groble-signature": crypto.createHmac("sha256", secret).update(`${ts}.`).update(raw).digest("hex") } }, res);
   assert.deepEqual([res.code, res.body.payreqCreated, w.rows.length, w.cards.length], [200, false, 1, 1]);

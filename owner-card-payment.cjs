@@ -37,13 +37,21 @@ function mountOwnerCardPayment(app, { sbSelect, createPayreq, payreqCard, limit,
       if (!stu) throw stop(404, "student_not_found");
       const [lead] = await sbSelect("staff", "select=id,name&role=eq.owner&active=eq.true&order=id.asc&limit=1");
       if (!lead) throw stop(503, "unavailable");
-      const used = await sbSelect("payment_requests",
-        `select=*&pay_channel=eq.groble&deposit_ref=in.(${encodeURIComponent(p.orderNo)},${encodeURIComponent(`groble:${p.orderNo}`)})&status=in.(pending,approved)&limit=1`);
+      const find = async () => (await sbSelect("payment_requests",
+        `select=*&pay_channel=eq.groble&deposit_ref=in.(${encodeURIComponent(p.orderNo)},${encodeURIComponent(`groble:${p.orderNo}`)})&status=in.(pending,approved)&limit=1`))[0] || null;
       const card = (r, note) => Promise.resolve(payreqCard?.(r, { from: "groble", ...(note ? { note } : {}) })).then((v) => v === true).catch(() => false);
-      // 손으로 올린 대기 신청을 다시 누르면 새로 만들지 않고 카드만 다시 보낸다(카드가 못 갔던 것)
-      if (used[0]?.status === "pending" && used[0].requested_by === "groble:owner" && Number(used[0].student_id) === Number(stu.id))
-        return res.json({ ok: true, requestId: Number(used[0].id), cardSent: await card(used[0], "다시 보냄"), repeated: true });
-      if (used.length) throw stop(409, "order_used");
+      // 대기 중인 신청이 이미 있으면(손 · 웹훅 · 앱) 새로 만들지 않고 그 카드를 다시 보낸다 — 카드가 못 나간 신청도 여기서 살린다.
+      //   적은 내용이 다르면 카드는 보내되 409 로 알린다. 원장이 그 카드를 반려하고 다시 올린다.
+      const again = async (r) => {
+        if (r.status !== "pending") throw stop(409, "order_used");
+        const same = r.kind === "판수" && Number(r.games) === p.games && Number(r.amount) === p.amount && String(r.paid_on || "").slice(0, 10) === p.paidOn
+          && (r.student_id == null || Number(r.student_id) === Number(stu.id));
+        const cardSent = await card(r, "다시 보냄");
+        if (!same) throw stop(409, cardSent ? "order_diff" : "order_diff_unsent");
+        return res.json({ ok: true, requestId: Number(r.id), cardSent, repeated: true });
+      };
+      const used = await find();
+      if (used) return await again(used);
       let row;
       try {
         row = await createPayreq({
@@ -52,7 +60,10 @@ function mountOwnerCardPayment(app, { sbSelect, createPayreq, payreqCard, limit,
           memo: `원장이 손으로 올림 · 이무리 개인레슨 ${p.unit}회${p.quantity > 1 ? ` × ${p.quantity}` : ""}`, requested_by: "groble:owner",
         });
       } catch (e) {
-        if (e?.status === 409 || /23505/.test(String(e?.body || e?.message))) throw stop(409, "order_used");
+        if (e?.status === 409 || /23505/.test(String(e?.body || e?.message))) {
+          const first = await find();                      // 같은 순간에 다른 길로 들어왔다. 없으면 다른 까닭이라 503
+          if (first) return await again(first);
+        }
         throw e;
       }
       if (Array.isArray(row)) row = row[0];

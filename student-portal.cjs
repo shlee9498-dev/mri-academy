@@ -84,6 +84,19 @@ module.exports = function mountStudentPortal(app, deps) {
     } catch { return null; }
   }
 
+  // 이미 다른 분 앞으로 올라온 그로블 주문번호를 앱에서 적었다 — 원장에게 한 번만(같은 신청 · 같은 분). 실패해도 응답은 그대로다.
+  const orderTold = new Set();
+  function tellOrderOwner(row, studentId) {
+    const key = `${row.id}:${studentId}`;
+    if (orderTold.has(key) || typeof deps.discordDM !== "function" || !process.env.MRI_OWNER_ID) return;
+    if (orderTold.size > 500) orderTold.clear();
+    orderTold.add(key);
+    Promise.resolve().then(() => deps.discordDM(process.env.MRI_OWNER_ID,
+      `**결제 신청 #${row.id} 의 주문번호를 명부 #${studentId} 이 앱에 적었어**\n· 신청에는 ${row.student_id ? `명부 #${row.student_id}` : "아직 고른 사람이 없어"}\n· ${row.status === "approved" ? "이미 승인된 신청이야. 산 사람이 맞는지 확인해줘" : "산 사람이 누구인지 확인하고 승인해줘. 대상 변경으로 고를 수 있어"}`))
+      .then((ok) => { if (ok === false) orderTold.delete(key); })
+      .catch((e) => { orderTold.delete(key); console.error("portal_order_tell", e?.message); });
+  }
+
   // ── 세션 토큰 ────────────────────────────────────────────────
   // provider를 페이로드에 남긴다. 장기적으로 학습앱과 계정 모델을 합칠 때
   // discord 외 provider가 들어오는데, 그때 기존 세션 형식을 깨지 않기 위한 자리다.
@@ -520,8 +533,12 @@ module.exports = function mountStudentPortal(app, deps) {
         // 같은 그로블 주문번호 두 번 금지(대기 · 승인). 반려된 번호는 다시 쓸 수 있다. DB 부분 유니크(§49)가 경합도 막는다.
         if (parsed.method === "card") {
           const used = await sbSelect("payment_requests",
-            `select=id&pay_channel=eq.groble&deposit_ref=in.(${encodeURIComponent(parsed.orderNo)},${encodeURIComponent(`groble:${parsed.orderNo}`)})&status=in.(pending,approved)&limit=1`);
-          if (used.length) return { ok: false, status: 409, code: "order_used" };
+            `select=id,status,student_id,student_name&pay_channel=eq.groble&deposit_ref=in.(${encodeURIComponent(parsed.orderNo)},${encodeURIComponent(`groble:${parsed.orderNo}`)})&status=in.(pending,approved)&limit=1`);
+          if (used.length) {
+            // 웹훅이 별명으로 다른 분을 골랐을 수 있다 — 진짜 산 사람일 수 있으니 누가 적었는지 원장에게 알린다(응답은 그대로)
+            if (Number(used[0].student_id) !== Number(req.portal.sub)) tellOrderOwner(used[0], req.portal.sub);
+            return { ok: false, status: 409, code: "order_used" };
+          }
         }
 
         const stu = (await sbSelect("students",

@@ -3138,6 +3138,8 @@ if (process.env.DISCORD_TOKEN) {
           ? `**그로블 결제 승인 요청 #${req.id}** (${req.requested_by === "groble:owner" ? "관리 화면" : "웹훅"}${opts.note ? ` · ${opts.note}` : ""})`
           : `**${card ? "카드 결제 신청" : "입금 신청"} #${req.id}** (앱${opts.note ? ` · ${opts.note}` : ""})`;
       const what = req.kind === "상담" ? "레벨 테스트" : payreqIntake.productText(req, units);
+      // 카드 결제에서 확인할 것(별명으로 찾은 사람 · 비슷한 신청 · 정가와 다름) — 못 읽어도 카드는 보낸다
+      const notes = [...(opts.lines || []), ...(card ? await require("./groble-webhook.cjs").cardNotes(sbSelect, req).catch((e) => { console.error("payreq_card_notes", e?.status || e?.message); return []; }) : [])];
       await owner.send({
         // 돈 문구라 이모지를 뺀다(ui-copy §2 — 💰 는 돈을 가볍게 만든다). /결제신청 카드의 💰 는
         // 전수 교체 금지라 그대로 둔다 — 두 카드 머리가 다른 게 오히려 입구 구분이 된다.
@@ -3150,6 +3152,7 @@ if (process.env.DISCORD_TOKEN) {
               ? `\n· 그로블 주문번호: ${req.deposit_ref || "-"}\n· 채널: ${channelLine("groble", req.amount)}`
               : `\n· 채널: 계좌이체${req.memo ? `\n· 메모: ${req.memo}` : ""}`)
           + (cr ? `\n· ${cr}` : "")
+          + notes.map((n) => `\n· ${n}`).join("")
           + (card ? "\n· 그로블 판매 내역에서 주문번호와 금액을 확인하고 승인해줘" : "\n· 통장에 들어왔는지 먼저 확인하고 승인해줘"),
         components: rows,
       });
@@ -3928,7 +3931,7 @@ if (process.env.DISCORD_TOKEN) {
       const why = String(q.requested_by).startsWith("go:")
         ? "/go 레벨 테스트 신청이 만든 예비 명부야(§9.49)."
         : String(q.requested_by).startsWith("groble:")
-          ? (q.requested_by === "groble:owner" ? "관리 화면에서 고른 수강생이야." : "그로블 웹훅이 이름으로 매칭한 기존 수강생이야.")
+          ? (q.requested_by === "groble:owner" ? "관리 화면에서 고른 수강생이야." : "그로블 별명으로 찾은 수강생이라 다른 사람일 수 있어. 산 사람이 맞는지 확인해줘.")
           : "트레이너가 명부에서 고른 수강생이야.";
       return payreqShowTargets(itx, reqId, q, s ? [s] : await payreqCandidates(q.student_name), [dayNote, s ? why : null].filter(Boolean).join("\n") || null);
     }
@@ -9342,6 +9345,8 @@ if (googleCalendar && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_R
 // 그로블 웹훅 전용 pending payment_requests 생성기(Item #680) — payment_requests 단일 테이블만 쓰며
 // payments / students / lesson_enrollments / courses 쓰기는 구조적으로 차단(무사고 원칙 유지).
 const insertGroblePayreq = (row) => sbInsert("payment_requests", row);
+// 그로블 내용과 다르거나 환불된 신청의 승인을 멈춘다 — 대기 중이고 아직 안 멈춘 한 줄의 hold_note 만 적는다(정정 대기 §48 과 같은 칸 · 반려는 그대로 된다)
+const holdGroblePayreq = (id, note) => sbPatch("payment_requests", `id=eq.${Number(id)}&status=eq.pending&hold_note=is.null`, { hold_note: note });
 
 // ── 그로블(Groble) 실시간 결제 웹훅 수신(groble-webhook.cjs · Item #144 · #680) ──
 //   POST /api/webhooks/groble (공식 서명 GROBLE_WEBHOOK_SECRET · 없으면 알림만 하고 P 승인 카드는 없음 · 그동안 토큰 GROBLE_WEBHOOK_TOKEN 이 있으면 틀린 요청은 받지 않는다)
@@ -9354,6 +9359,7 @@ require("./groble-webhook.cjs").mountGrobleWebhook(app, {
   stateSet: opsStateSetStrict,
   createPayreq: insertGroblePayreq,
   payreqCard: (r, o) => (payreqPortalCard ? payreqPortalCard(r, o) : Promise.resolve(false)),
+  holdPayreq: holdGroblePayreq,
   ownerDM: (m) => discordDM(process.env.MRI_OWNER_ID, m),
   fetch: (...a) => fetch(...a),
   limit,

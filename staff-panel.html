@@ -874,7 +874,7 @@ function giveGrant(btn){
 
 // ── 카드 결제 넣기(원장) — 그로블 알림을 확인하지 못했을 때 손으로 올린다. 회차는 디스코드 승인 카드를 눌러야 들어간다
 const CP_WON={10:55000,20:105000,30:150000}, CP_ERR={ invalid_body:"빈칸과 주문번호를 확인해 주세요", invalid_amount:"낸 돈이 상품 가격보다 클 수 없어요", invalid_date:"결제한 날을 확인해 주세요", future_date:"아직 오지 않은 날이에요", too_old:"너무 오래전 날짜예요",
-  student_not_found:"그 명부 번호를 찾지 못했어요", order_used:"이미 올라온 주문번호예요. 디스코드 승인 카드를 확인해 주세요", owner_only:"원장만 쓸 수 있어요", login_required:"다시 로그인해 주세요" };
+  student_not_found:"그 명부 번호를 찾지 못했어요", order_used:"이미 승인된 주문번호예요", order_diff:"먼저 올라온 신청과 내용이 달라요. 디스코드로 다시 보낸 앞의 카드를 반려하고 다시 올려 주세요", order_diff_unsent:"먼저 올라온 신청과 내용이 다른데 그 카드를 보내지 못했어요. 잠시 뒤 한 번 더 눌러 주세요", owner_only:"원장만 쓸 수 있어요", login_required:"다시 로그인해 주세요" };
 function cpWon(){ document.getElementById("cp_won").value=CP_WON[document.getElementById("cp_g").value]*(Number(document.getElementById("cp_q").value)||1); }
 function renderCardPay(){
   const w=document.getElementById("cardwrap"); if(!w||w.innerHTML) return;       // 적던 것을 지우지 않는다
