@@ -1220,8 +1220,9 @@ function createBankMatch(deps) {
     const pend = (d.pick ? [d.pick] : d.others).filter((c) => c.kind === "payment_request");
     if (!["matched", "multiple"].includes(d.status) || !pend.length) return d;
     try {
-      const { left } = await look({ sid: Number(pend[0].student_id) || 0, names: [...pend.map((c) => c.name), ...nameVariants(row.counterparty)] }, row, { points: pend.some((c) => isPoints(c.product)) });
-      if (left.length) return { status: "none", pick: null, others: [], amountOnly: [], spent: { conflicts: left, pend, sig: sigOf(left) } };
+      const { left, rows } = await look({ sid: Number(pend[0].student_id) || 0, names: [...pend.map((c) => c.name), ...nameVariants(row.counterparty)] }, row, { points: pend.some((c) => isPoints(c.product)) });
+      const card = new Set(rows.filter((r) => !byTransfer(r)).map((r) => Number(r.id))), mine = pend.filter((c) => !card.has(Number(c.id)));      // 카드(그로블) 신청은 통장 돈으로 승인하는 버튼을 달지 않는다
+      if (left.length && mine.length) return { status: "none", pick: null, others: [], amountOnly: [], spent: { conflicts: left, pend: mine, sig: sigOf(left) } };
     } catch (e) { log.warn("[bank-match] look", e && e.status ? e.status : "error"); }      // 못 읽으면 짝만 알린다 — 승인할 때 다시 본다
     return d;
   }
