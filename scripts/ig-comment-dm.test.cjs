@@ -20,7 +20,6 @@ const {
   FOLLOW_CHECK_BUTTON_TITLE,
   STAGE1_PRIVATE_REPLY_TEXT,
   FOLLOW_NUDGE_TEXT,
-  REFERRAL_BENEFIT_LINE,
   KEYWORD_FLOWS,
   FLOW_BY_SLUG,
   TRIAGE_FLOWS,
@@ -40,6 +39,7 @@ const VERIFY_TOKEN = "fake-ig-verify-token-9876543210";
 const ACCESS_TOKEN = "fake-ig-access-token-do-not-leak";
 const OWNER_KEY = "fake-owner-admin-key-0123456789";
 const IG_ACCOUNT_ID = "17841400000000001";
+const REFERRAL_RE = /친구|지인|추천인|무료 혜택/;
 
 function createFakeApp() {
   const routes = new Map();
@@ -372,9 +372,9 @@ test("키워드 매칭: 6종(scan, leveltest, clan, settings, map, partner) 대�
   assert.equal(h.fetchCalls.length, 0);
 });
 
-// ═══════════════ 4. 사용자 문구 규칙 준수 (가운뎃점 0건 · 단독 leveltest "무료" 0건 · 추천인 문구) ═══════════════
+// ═══════════════ 4. 사용자 문구 규칙 준수 (가운뎃점 0건 · 단독 leveltest "무료" 0건 · 친구 추천 혜택 0건) ═══════════════
 
-test("사용자 문구 준수: 전 구간 가운뎃점(·) 0건, 단독 leveltest 문구 '무료' 0건, 4종 츤데레+VIP 답글, 트리아지 추천인 문구", () => {
+test("사용자 문구 준수: 전 구간 가운뎃점(·) 0건, 단독 leveltest 문구 '무료' 0건, 4종 츤데레+VIP 답글, 친구 추천 혜택 0건", () => {
   assert.equal(PUBLIC_REPLY_VARIANTS.length, 4);
   assert.equal(TRIAGE_FLOWS.length, 3);
   assert.equal(TRIAGE_QUICK_REPLIES.length, 3);
@@ -385,7 +385,6 @@ test("사용자 문구 준수: 전 구간 가운뎃점(·) 0건, 단독 leveltes
     FOLLOW_CHECK_BUTTON_TITLE,
     STAGE1_PRIVATE_REPLY_TEXT,
     FOLLOW_NUDGE_TEXT,
-    REFERRAL_BENEFIT_LINE,
     ...KEYWORD_FLOWS.flatMap((f) => [f.ctaTitle, f.dmText, ...f.buttons.map((b) => b.title)]),
     ...TRIAGE_FLOWS.flatMap((t) => [t.title, t.dmText, ...t.buttons.map((b) => b.title)]),
   ];
@@ -408,9 +407,11 @@ test("사용자 문구 준수: 전 구간 가운뎃점(·) 0건, 단독 leveltes
   assert.equal(pickedSet.size, 4);
   assert.equal(pickPublicReply(FLOW_BY_SLUG.partner, () => 0.5), VIP_PUBLIC_REPLY);
 
-  // 모든 트리아지 처방전 DM 하단에 추천인 혜택 문구 포함
+  // 어느 문구에도 친구 추천 혜택이 없고, 처방전 DM 은 군더더기 줄바꿈 없이 끝난다
+  for (const s of allUserFacingStrings) assert.doesNotMatch(s, REFERRAL_RE, `친구 추천 혜택 금지 위반: ${s}`);
   for (const t of TRIAGE_FLOWS) {
-    assert.ok(t.dmText.endsWith(REFERRAL_BENEFIT_LINE), `${t.payload} 추천인 혜택 문구 누락`);
+    assert.equal(t.dmText, t.dmText.trimEnd(), `${t.payload} 끝 줄바꿈`);
+    assert.match(t.dmText, /레벨테스트\(20,000원\)[^\n]*!$/);
     assert.ok(t.title.length <= 20, `Quick reply title 20자 초과: ${t.title}`);
     for (const b of t.buttons) {
       assert.ok(b.title.length <= 20, `Button title 20자 초과: ${b.title}`);
@@ -582,7 +583,7 @@ test("Stage 2 팔로우 확인(postback·quick_reply): true -> CTA 카드 + 3분
   assert.equal(nudgeMsg.quick_replies[0].payload, `${POSTBACK_PREFIX}scan`);
 });
 
-test("Stage 3 3분기 트리아지 처방전 (TRIAGE_AIM · TRIAGE_MACRO · TRIAGE_SQUAD): postback·quick_reply 모두 처리 + 추천인 문구", async () => {
+test("Stage 3 3분기 트리아지 처방전 (TRIAGE_AIM · TRIAGE_MACRO · TRIAGE_SQUAD): postback·quick_reply 모두 처리 + 친구 추천 혜택 0건", async () => {
   assert.equal(parseTriagePayload("TRIAGE_AIM")?.payload, "TRIAGE_AIM");
   assert.equal(parseTriagePayload("TRIAGE_MACRO")?.payload, "TRIAGE_MACRO");
   assert.equal(parseTriagePayload("TRIAGE_SQUAD")?.payload, "TRIAGE_SQUAD");
@@ -606,7 +607,7 @@ test("Stage 3 3분기 트리아지 처방전 (TRIAGE_AIM · TRIAGE_MACRO · TRIA
   assert.equal(rAim.body.results[0].triage, "TRIAGE_AIM");
   assert.equal(rAim.body.results[0].action, "triage_sent");
   const aimTpl = h.fetchCalls[0].body.message.attachment.payload;
-  assert.ok(aimTpl.text.includes(REFERRAL_BENEFIT_LINE));
+  assert.doesNotMatch(aimTpl.text, REFERRAL_RE);
   assert.ok(aimTpl.buttons.some((b) => b.url === "https://youtu.be/cx12jXleqGw"));
   assert.ok(aimTpl.buttons.some((b) => b.url.startsWith("https://mriacademy.gg/scan")));
   assert.ok(aimTpl.buttons.some((b) => b.url.startsWith("https://mriacademy.gg/apply.html")));
@@ -616,7 +617,7 @@ test("Stage 3 3분기 트리아지 처방전 (TRIAGE_AIM · TRIAGE_MACRO · TRIA
   assert.equal(rMacro.statusCode, 200);
   assert.equal(rMacro.body.results[0].action, "triage_sent");
   const macroTpl = h.fetchCalls[1].body.message.attachment.payload;
-  assert.ok(macroTpl.text.includes(REFERRAL_BENEFIT_LINE));
+  assert.doesNotMatch(macroTpl.text, REFERRAL_RE);
   assert.ok(macroTpl.buttons.some((b) => b.url === "https://youtu.be/lPeFwhOlN6M"));
 
   // 3) TRIAGE_SQUAD (quick_reply)
@@ -624,7 +625,7 @@ test("Stage 3 3분기 트리아지 처방전 (TRIAGE_AIM · TRIAGE_MACRO · TRIA
   assert.equal(rSquad.statusCode, 200);
   assert.equal(rSquad.body.results[0].action, "triage_sent");
   const squadTpl = h.fetchCalls[2].body.message.attachment.payload;
-  assert.ok(squadTpl.text.includes(REFERRAL_BENEFIT_LINE));
+  assert.doesNotMatch(squadTpl.text, REFERRAL_RE);
   assert.ok(squadTpl.buttons.some((b) => b.url === "https://discord.gg/YfZD8d22wJ"));
   assert.ok(squadTpl.buttons.some((b) => b.url.startsWith("https://mriacademy.gg/apply.html")));
 

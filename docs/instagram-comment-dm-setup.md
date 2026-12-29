@@ -81,7 +81,6 @@ Railway 서비스(`robust-embrace`) -> **Variables**에 아래 환경변수를 �
    - `TRIAGE_AIM` ("초반 교전, 에임이 답답해"): 에임/초탄 팩폭 + `/scan` + `https://youtu.be/cx12jXleqGw` + 1:1 레벨테스트(20,000원)
    - `TRIAGE_MACRO` ("중후반 자리, 자기장이 꼬여"): 회전각/자리 팩폭 + `/scan` + `https://youtu.be/lPeFwhOlN6M` + 1:1 레벨테스트(20,000원)
    - `TRIAGE_SQUAD` ("같이 뛸 클랜, 스쿼드 필요해"): GmI 클랜 (110명+, G드컵, 5v5) + `https://discord.gg/YfZD8d22wJ` + 1:1 레벨테스트(20,000원)
-   - 모든 처방전 DM 하단에 친구 동반 정규 등록 시 레벨테스트(20,000원) 무료 혜택 안내 문구를 자동 첨부합니다.
 
 ---
 
