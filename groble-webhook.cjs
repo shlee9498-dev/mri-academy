@@ -32,9 +32,9 @@ const SIGN_WINDOW_SEC = 300;           // 서명 시각 ±5분(공식 문서)
 const DM_WINDOW_MS = 10 * 60_000;      // 확인 안 된 요청이 오너 DM 을 도배하지 못하게 10분 단위로 센다
 // P 가 들어가는 카드 상품 — 이무리 개인레슨 세 개뿐이다(판매 주소의 상품 번호 · 가격은 config/payments.js PRICES 와 같다: 시험이 견준다).
 const GROBLE_LESSONS = Object.freeze([
-  Object.freeze({ id: "gD3mTv", games: 10, won: 55000 }),
-  Object.freeze({ id: "9tTaRh", games: 20, won: 105000 }),
-  Object.freeze({ id: "fKprge", games: 30, won: 150000 }),
+  Object.freeze({ id: "gD3mTv", games: 10, hours: 2, won: 55000 }),
+  Object.freeze({ id: "9tTaRh", games: 20, hours: 4, won: 105000 }),
+  Object.freeze({ id: "fKprge", games: 30, hours: 6, won: 150000 }),
 ]);
 const LESSON_QUANTITY_MAX = 5;         // payment_requests.quantity 제약(1~5)과 같다
 const RECENT_MAX = 20;
@@ -415,13 +415,14 @@ function inferPayreqProduct(productName, optionName) {
 }
 
 // 이 결제가 이무리 개인레슨 세 상품인가 → { games, quantity } · 아니면 { reason }
-//   상품 번호가 같거나, 이름이 「이무리 개인레슨 NP」여야 한다. 알림의 content.id 가 판매 주소의 번호와 같은 값인지는 공개 문서에 없어 둘 다 본다.
+//   상품 번호가 같거나, 이름이 「이무리 개인레슨 10회 (2시간)」 꼴이어야 한다. 전 이름 「이무리 개인레슨 10P」도 받는다. 회차와 시간이 안 맞는 이름은 사람에게 넘긴다. 알림의 content.id 가 판매 주소의 번호와 같은 값인지는 공개 문서에 없어 둘 다 본다.
 //   낱개 값이 가격표와 다르면(가격이 바뀜 · 다른 선택지) 짐작하지 않고 사람에게 넘긴다. 쿠폰은 낱개 값이 그대로라 지나간다.
 function lessonOf(norm) {
   const title = str(norm.productName).trim();
   const byId = norm.contentId ? GROBLE_LESSONS.find((l) => l.id === norm.contentId) : null;
-  const m = /^이무리\s*개인\s*레슨\s*(\d{1,3})\s*P$/i.exec(title);
+  const m = /^이무리\s*개인\s*레슨\s*(\d{1,3})\s*(?:P|회(?:\s*\((\d{1,2})\s*시간\))?)$/i.exec(title);
   const byName = m ? GROBLE_LESSONS.find((l) => l.games === Number(m[1])) : null;
+  if (byName && m[2] && Number(m[2]) !== byName.hours) return { reason: "mismatch" };
   if (!byId && !byName) return { reason: "not_lesson" };
   if (byId && byName && byId !== byName) return { reason: "mismatch" };
   const item = byId || byName;

@@ -881,7 +881,7 @@ function renderCardPay(){
     <div class="muted" style="font-size:11px;margin-bottom:9px">그로블 알림을 확인하지 못했을 때만 써요. 그로블 판매 내역을 보고 적으면 디스코드로 승인 카드가 가요.</div>
     <div class="srow" style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center">
       <input id="cp_sid" type="number" min="1" inputmode="numeric" placeholder="명부 번호" aria-label="명부 번호" style="width:100px">
-      <select id="cp_g" aria-label="상품" style="width:auto" onchange="cpWon()">${[10,20,30].map(n=>`<option value="${n}">이무리 개인레슨 ${n}P</option>`).join("")}</select>
+      <select id="cp_g" aria-label="상품" style="width:auto" onchange="cpWon()">${[10,20,30].map(n=>`<option value="${n}">이무리 개인레슨 ${n}회 (${n/5}시간)</option>`).join("")}</select>
       <select id="cp_q" aria-label="개수" style="width:auto" onchange="cpWon()">${[1,2,3,4,5].map(n=>`<option value="${n}">${n}개</option>`).join("")}</select>
       <input id="cp_won" type="number" min="1" inputmode="numeric" value="55000" aria-label="낸 돈(원)" style="width:100px">
       <input id="cp_ord" placeholder="그로블 주문번호" aria-label="그로블 주문번호" maxlength="100" autocomplete="off" style="flex:1;min-width:150px">

@@ -49,7 +49,7 @@ function mountOwnerCardPayment(app, { sbSelect, createPayreq, payreqCard, limit,
         row = await createPayreq({
           status: "pending", pay_channel: "groble", student_id: stu.id, student_name: stu.name, trainer_id: lead.id, trainer_name: lead.name,
           kind: "판수", games: p.games, quantity: p.quantity, amount: p.amount, paid_on: p.paidOn, deposit_ref: p.orderNo,
-          memo: `원장이 손으로 올림 · 이무리 개인레슨 ${p.unit}P${p.quantity > 1 ? ` × ${p.quantity}` : ""}`, requested_by: "groble:owner",
+          memo: `원장이 손으로 올림 · 이무리 개인레슨 ${p.unit}회${p.quantity > 1 ? ` × ${p.quantity}` : ""}`, requested_by: "groble:owner",
         });
       } catch (e) {
         if (e?.status === 409 || /23505/.test(String(e?.body || e?.message))) throw stop(409, "order_used");

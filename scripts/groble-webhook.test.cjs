@@ -720,7 +720,7 @@ function createPayreqHarness({
 }
 
 // 공식 문서 모양의 알림(전부 가짜 값)
-const official = ({ type = "payment.completed", id = "evt_1", order = "20261230ABC1", title = "이무리 개인레슨 30P", contentId = "9001", unit = 150000, quantity = 1, final = unit * quantity, name = "홍길동", refund, cancel, at = "2026-12-23T01:10:00+09:00" } = {}) => ({
+const official = ({ type = "payment.completed", id = "evt_1", order = "20261230ABC1", title = "이무리 개인레슨 30회 (6시간)", contentId = "9001", unit = 150000, quantity = 1, final = unit * quantity, name = "홍길동", refund, cancel, at = "2026-12-23T01:10:00+09:00" } = {}) => ({
   id, type, occurredAt: "2026-12-23T01:10:05+09:00",
   data: { object: { merchantUid: order, buyer: { displayName: name, email: "buyer@example.com", phoneNumber: "010-1234-5678" }, content: { id: contentId, title },
     options: [{ name: title, quantity, unitDiscountedPrice: unit }], pricing: { finalAmount: final }, payment: { purchasedAt: at }, ...(refund ? { refund } : {}), ...(cancel ? { cancelRequest: cancel } : {}) } },
@@ -797,19 +797,29 @@ test("1월 8일 밤에 결제하고 알림이 9일에 와도 8일 결제다 · �
 
 test("동명이인은 비워 두고 승인할 때 고른다 · 수량 2개 · 쿠폰으로 깎인 값", async () => {
   const h = createPayreqHarness();
-  await h.send(official({ name: "김동명", title: "이무리 개인레슨 10P", unit: 55000, quantity: 2 }));
-  await h.send(official({ order: "C-1000", id: "evt_c1", title: "이무리 개인레슨 20P", unit: 105000, final: 95000 }));
+  await h.send(official({ name: "김동명", title: "이무리 개인레슨 10회 (2시간)", unit: 55000, quantity: 2 }));
+  await h.send(official({ order: "C-1000", id: "evt_c1", title: "이무리 개인레슨 20회 (4시간)", unit: 105000, final: 95000 }));
   const [two, coupon] = h.createdPayreqs;
   assert.deepEqual([two.student_id, two.games, two.quantity, two.amount], [null, 20, 2, 110000]);
   assert.deepEqual([coupon.games, coupon.amount], [20, 95000], "회차는 산 만큼 · 금액은 실제로 낸 돈");
 });
 
+test("상품 이름 — 새 이름과 전 이름(10P)을 같은 상품으로 받는다 · 상품 번호가 달라도 이름으로 안다", async () => {
+  for (const l of mod.GROBLE_LESSONS) for (const title of [`이무리 개인레슨 ${l.games}회 (${l.hours}시간)`, `이무리 개인레슨 ${l.games}회`, `이무리 개인레슨 ${l.games}P`]) {
+    const h = createPayreqHarness();
+    await h.send(official({ title, unit: l.won }));
+    assert.deepEqual(h.createdPayreqs.map((r) => [r.games, r.amount, r.quantity]), [[l.games, l.won, 1]], title);
+    assert.equal(l.hours, l.games / 5);
+  }
+});
+
 test("P 상품이 아니거나 값이 가격표와 다르면 카드 없이 무엇이 팔렸는지만 알린다", async () => {
   const h = createPayreqHarness();
-  for (const [i, x] of [{ title: "1:1 정밀 레벨 테스트", unit: 20000 }, { title: "주말 자유반", unit: 199000 }, { title: "정규 레슨 30P" }, { unit: 140000 }, { quantity: 6 }, { title: "이무리 개인레슨 15P" }].entries())
+  for (const [i, x] of [{ title: "1:1 정밀 레벨 테스트", unit: 20000 }, { title: "주말 자유반", unit: 199000 }, { title: "정규 레슨 30P" }, { unit: 140000 }, { quantity: 6 }, { title: "이무리 개인레슨 15회 (3시간)" }, { title: "이무리 개인레슨 30회 (4시간)" }].entries())
     assert.equal((await h.send(official({ order: `N-100${i}`, id: `evt_n${i}`, ...x }))).statusCode, 200);
   assert.equal(h.createdPayreqs.length + h.cardCalls.length, 0);
-  assert.equal(h.dms.length, 6);
+  assert.equal(h.dms.length, 7);
+  assert.match(h.dms[6], /가격이나 수량이 가격표와 달라서/, "회차와 시간이 안 맞는 이름");
   assert.match(h.dms[0], /그로블에서 팔렸어: 1:1 정밀 레벨 테스트[\s\S]*P가 들어가는 상품이 아니라서/);
   assert.match(h.dms[3], /가격이나 수량이 가격표와 달라서/);
   assert.match(h.dms[4], /가격이나 수량이 가격표와 달라서/);
