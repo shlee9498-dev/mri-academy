@@ -149,6 +149,12 @@ function couldBe(r, a) {
   const t = Date.parse(a.received_at || a.occurred_at || "");
   return !(t < Date.parse(r.created_at || "") - (same ? WIDE_MS : WINDOW_MS)) && !(t > Date.parse(r.decided_at || r.created_at || "") + WIDE_MS);
 }
+// 답하지 않은 입금 a 를 두고 14일 안에 금액이 다른 신청 r 을 따로 넣어 승인했나 — 그 돈일 수 있으니 a 를 넣기 앞에 묻는다.
+//   couldBe 를 늘리지 않고 따로 둔다 — 돈을 나눠 가질 때(settleUp)까지 14일로 보면, 남겨 둔 옛 입금이 새 신청을 갚은 것이 되어 정작 그 신청의 늦은 알림을 묻지 않는다
+function madeAfter(r, a) {
+  const late = Date.parse(r.created_at || "") - Date.parse(a.received_at || a.occurred_at || "");
+  return isPoints(r.kind) && late > 0 && late <= WIDE_MS;
+}
 // 먼저 쓴 신청이 돈을 하나씩 가져간다(금액 같은 것부터 · 안 이어진 줄부터 · 신청 rid 에 이어진 줄은 맨 뒤) → { free 남은 돈, taken 가져간 것, left 돈을 못 찾은 신청 }
 //   lesson = 레슨 가격들. 직강 · 차액처럼 레슨 가격이 아닌 돈은 다른 금액의 신청을 갚은 것으로 치지 않는다 — 치면 정작 그 신청의 돈이 늦게 왔을 때 묻지 않는다
 function settleUp(bare, money, rid = 0, lesson = null) {
@@ -522,7 +528,7 @@ function createBankMatch(deps) {
     const at = Date.parse(alert.received_at || "") || now();
     const L = await ledger({ ...person, since: Math.min(at, now()) - WIDE_MS - WINDOW_MS, exceptAlert: alert.id });
     const left = settleUp(L.bare.filter((r) => Number(r.id) !== Number(except)), L.money, 0, await lessonPrices()).left
-      .filter((r) => couldBe(r, alert) && (points || Number(r.amount) === Number(alert.amount)));
+      .filter((r) => (couldBe(r, alert) || madeAfter(r, alert)) && (points || Number(r.amount) === Number(alert.amount)));
     return { ...L, left };
   }
 
@@ -559,10 +565,12 @@ function createBankMatch(deps) {
     try {
       const made = Date.parse(q.created_at || "") || now(), rid = Number(q.id), at = now();
       const L = await ledger({ sid: Number(studentId) || 0, names: [depositorName(q), declaredDepositor(q)], since: Math.min(made, at - WIDE_MS) - WINDOW_MS });
-      const { free, taken } = settleUp(L.bare.filter((r) => Number(r.id) !== rid), L.money, rid, await lessonPrices());
+      const { free, taken, left } = settleUp(L.bare.filter((r) => Number(r.id) !== rid), L.money, rid, await lessonPrices());
       const mine = (a) => Number(a.match_ref) === rid || (Number(a.amount) === Number(q.amount) && Date.parse(a.received_at || "") >= made - WINDOW_MS);
       const got = free.find((a) => Number(a.match_ref) === rid) || free.find(mine);
-      if (got) return { warn: false, link: Number(got.match_ref) === rid ? null : Number(got.id) };
+      const later = got && left.find((r) => madeAfter(r, got));                 // 이 돈을 두고 나중에 따로 승인한 신청 — 이 돈으로 이미 들어갔을 수 있다
+      if (got && !later) return { warn: false, link: Number(got.match_ref) === rid ? null : Number(got.id) };
+      if (later) taken.push({ r: later, a: got });
       // 이 신청의 돈이 안 보인다 — 최근 들어간 포인트가 있으면 묻는다
       //   14일 안에 승인한 것(입금으로 넣은 것 · 입금이 안 보이는 계좌이체 승인 — 알림이 늦게 올 수 있어 금액이 달라도) · 이 신청의 돈을 먼저 썼을 수 있는 것
       const took = taken.filter((x) => mine(x.a)), tookIds = new Set(took.map((x) => Number(x.r.id))), seenMoney = new Set(taken.map((x) => Number(x.r.id)));
