@@ -4,6 +4,7 @@
 //   ② 1분마다: 입금 확인(paid_status='paid')된 「입금 대기」 → 「신청 완료」 + 원장 DM 한 장(한 번) · 48시간 지난 「입금 대기」 → 「기한 지남」(지우지 않음)
 // ⚠️ 결제 · 판수 · 정산은 읽지도 바꾸지도 않는다. paid 확정은 지금처럼 회계 대조(사람) — 이 모듈은 그 결과만 본다.
 // ⚠️ 로그에는 #번호만. 원장 DM 에 연락처 값 · 실명은 쓰지 않는다.
+const { overlapsBlocked, dayOfYmd, BLOCKED_TEXT } = require("./lesson-intake.cjs");
 const KST = 9 * 3600_000;
 const DUE_MS = 48 * 3600_000;
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -28,6 +29,7 @@ function validDiscord(s) {
 // 화면이 아직 모르는 새 오류 코드의 사람 문구(§9.66.2) — 화면은 자기 문구표를 먼저 쓰고, 없으면 이 message 를 쓴다
 const ERROR_TEXT = {
   discord_required: "디스코드 아이디를 적어 주세요. 수업과 첫 연락이 디스코드에서 열려요",
+  blocked_time: BLOCKED_TEXT,
   invalid_discord: "디스코드 아이디를 다시 확인해 주세요. 디스코드 설정의 「사용자명」을 그대로 적으면 돼요",
 };
 
@@ -77,6 +79,7 @@ function parseV2(b, now) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today || date > last) return { error: "invalid_avail" };
     if (from == null || to == null || to - from < 60) return { error: "invalid_avail" };   // 60분 이상(레벨 테스트 60~90분)
     if (date === today && from <= nowMin) return { error: "invalid_avail" };
+    if (overlapsBlocked(dayOfYmd(date), from, to)) return { error: "blocked_time" };       // 원장 직강 시간(§9.91) — 걸치기만 해도 안 된다
     wins.push({ date, from: w.from, to: w.to });
   }
   const uniq = [...new Map(wins.map((w) => [`${w.date} ${w.from}`, w])).values()].sort((a, c) => `${a.date} ${a.from}`.localeCompare(`${c.date} ${c.from}`));
