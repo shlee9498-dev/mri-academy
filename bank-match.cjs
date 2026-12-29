@@ -4,6 +4,7 @@ const { loadTrace, settleTrainer } = require("./lesson-intake.cjs");
 const { isClosedId, isClosedUtm, isLessonKind, clearedTrainer, UNASSIGNED_NAME } = require("./closed-trainers.cjs");
 const { dayUnknown, dayOf, fixPaidOn, ruleText } = require("./payreq-paid-on.cjs");
 const { payDay } = require("./voucher-rules.cjs");
+const { NEW_RULES_FROM } = require("./lesson-rules.js");
 // ═══════════════ 입금 알림 → 열린 신청 짝 찾기 · 오너 DM (계약 §9.45 · docs/bank-alerts.md §9 · 지휘 10/28) ═══════════════
 // 통장 알림(bank_alerts 한 줄)이 「입금 · 금액 읽음」이면 열린 신청 셋 중에서 짝 후보를 찾아 오너에게 DM 한 통을 보낸다.
 // ⚠️ payments 행 · 결제 신청 승인은 서버가 혼자 만들지 않는다(통장 1줄 = payments 1행은 지금처럼 회계 대조 · 오너가 지킨다).
@@ -268,7 +269,14 @@ function appliedLine(r) {
   const what = prodLabel(r.product);
   const ledger = r.paymentId ? `payments #${r.paymentId}${r.enrollmentId ? ` · 등록 #${r.enrollmentId}` : ""}`
     : (r.product.kind === "판수" || r.product.kind === "세트" ? "본표 연결은 일일 미반영 알림이 확인해요" : `${r.product.kind} 결제라 본표는 수동 편입이에요`);
-  return `결제 신청 #${r.requestId} 승인 · ${who} · ${what}${r.created ? " · 예비 수강생 새로 등록" : ""}\n${ledger}`;
+  return `결제 신청 #${r.requestId} 승인 · ${who} · ${what}${r.created ? " · 예비 수강생 새로 등록" : ""}\n${ledger}${paidDayLine(r.paidDay)}`;
+}
+// 들어간 결제한 날 — 승인 뒤에 다시 읽은 값이다(§9.91.8). 규칙은 회차가 들어가는 결제에만 붙는다. undefined = 볼 날이 없음 · null = 못 읽음
+//   은행 시각을 못 읽고 알림이 온 날로 정했는데 그날이 기준일이면, 전날 밤에 들어온 돈일 수 있어 한 번 보라고 적는다
+function paidDayLine(d) {
+  if (d === undefined) return "";
+  if (!d || !d.day) return "\n결제한 날을 다시 읽지 못했어요. 관리 화면의 이용 기간에서 확인해 주세요";
+  return `\n결제한 날 ${d.day}${d.lesson ? ` · ${ruleText(d.day)}` : ""}${d.lesson && d.from === "alert_seen" && d.day === NEW_RULES_FROM ? "\n통장에 들어온 시각을 못 읽어서 알림이 온 날로 적었어요. 다르면 관리 화면의 이용 기간에서 고쳐 주세요" : ""}`;
 }
 
 // 오너 DM 한 통(운영진용) — 계좌 번호 없음 · 입금자 이름은 오너 DM 에만
@@ -511,8 +519,10 @@ function createBankMatch(deps) {
       try {
         const d = await dayOf({ sbSelect }, q);
         const split = d && d.from !== "owner" ? payDay(d.day, alert).split : null;
+        // 고른 뒤 승인이 막혀 다른 날을 다시 고르면 마지막에 고른 날로 적는다 — 은행이 적은 시각이 있으면 고르는 버튼이 없었으니 그대로 둔다
+        const again = d && d.from === "owner" && pickedDay && pickedDay !== d.day && !alert.occurred_at;
         if (split && !split.includes(pickedDay)) return { ok: false, code: "pick_day", split, requestId: Number(q.id), why: "통장에 들어온 시각을 못 읽어서 결제한 날을 정하지 못했어요" };
-        if (split) {
+        if (split || again) {
           const set = await fixPaidOn({ sbSelect, sbInsert, sbPatch, today: kstDate(now()) }, q.id, pickedDay, { id: decidedBy, name: "owner" });
           if (!set.ok) return { ok: false, code: "day_failed", why: `결제한 날을 적지 못했어요(${set.text})` };
         }
@@ -601,14 +611,16 @@ function createBankMatch(deps) {
       // 예비 수강생은 강의·상담 승인도 정식(§9.41.4 와 같다)
       try { await sbPatch("students", `id=eq.${student.id}&status=eq.prospect`, { status: "active" }); } catch (_) {}
     }
-    let paymentId = null, enrollmentId = null;
+    let paymentId = null, enrollmentId = null, paidDay = null;
     try {
-      const row = (await sbSelect("payment_requests", `select=payment_id,lesson_enrollment_id&id=eq.${Number(requestId)}&limit=1`))[0] || {};
+      const row = (await sbSelect("payment_requests", `select=id,kind,paid_on,memo,payment_id,lesson_enrollment_id&id=eq.${Number(requestId)}&limit=1`))[0] || {};
       paymentId = row.payment_id || null; enrollmentId = row.lesson_enrollment_id || null;
+      const d = await dayOf({ sbSelect }, row);
+      paidDay = d ? { ...d, lesson: true } : row.paid_on && !dayUnknown(row) ? { day: String(row.paid_on).slice(0, 10), from: "request", lesson: false } : undefined;
     } catch (_) {}
     log.log(`[bank-match] alert=${alert.id} apply payreq#${requestId} student#${student.id} pay=${paymentId || "-"} by=${decidedBy === "auto" ? "auto" : "owner"}`);
     if (deps.afterApprove) { try { await deps.afterApprove({ requestId: Number(requestId), studentId: student.id, trainerId: trainerId || null, requestedBy: `bank:${alert.id}`, kind: product.kind, games: product.games ?? null, created }); } catch (_) {} }
-    return { ok: true, requestId: Number(requestId), paymentId, enrollmentId, student: { id: student.id, name: student.name }, product, created };
+    return { ok: true, requestId: Number(requestId), paymentId, enrollmentId, student: { id: student.id, name: student.name }, product, created, paidDay };
   }
 
   // 버튼 눌림(디스코드 어댑터는 server.js) — { customId, userId, ownerId } → { content, components: [] } | { ephemeral }

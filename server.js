@@ -8499,7 +8499,7 @@ app.get("/api/feedback", async (req, res) => {
 
 // ─── 토스페이먼츠 결제 승인 ───────────────────────────────
 // 결제위젯 successUrl(payment-success.html)에서 paymentKey/orderId/amount를 받아 승인 확정 — 본체는 toss-confirm.cjs
-//   정본 금액 검사(위변조 400) · 테스트 키(test_) 결제 isTest 분리 · 라이브 결제 시 신청(consults) 입금 완료(48시간 자동 취소 방지).
+//   정본 금액 검사(위변조 400) · 테스트 키(test_) 결제 isTest 분리 · 라이브 결제 시 신청(consults) 입금 완료(이틀 지난 미입금 알림에서 빠지고 신청 완료가 된다 · §9.64.9).
 // env: TOSS_SECRET_KEY  (토스 개발자센터 > API 키 > 결제위젯 연동 키 > "시크릿 키")
 //      ※ 시크릿 키는 절대 프론트/깃허브에 노출 금지. Railway 환경변수에만 저장.
 //      DISCORD_APPLY_WEBHOOK (선택) — 결제 완료 시 운영진 채널 알림 재사용.

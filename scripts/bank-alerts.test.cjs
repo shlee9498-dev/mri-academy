@@ -600,9 +600,10 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
     }
     return (r) => conds.every(({ k, op, v }) => test1(r, k, op, v)) && ors.every((alts) => alts.some(({ k, op, v }) => test1(r, k, op, v)));
   };
-  const sbSelect = async (t, q) => { if (!db[t]) { const e = new Error("supabase_select_404"); e.status = 404; throw e; } return db[t].filter(where(q)).map((r) => ({ ...r })); };
+  const sbSelect = async (t, q) => { if (!db[t]) { const e = new Error("supabase_select_404"); e.status = 404; throw e; } const rows = db[t].filter(where(q)).map((r) => ({ ...r })); return /(^|&)order=id\.desc/.test(q) ? rows.sort((a, b) => b.id - a.id) : rows; };
   const sbInsert = async (t, row) => { const r = { id: nextId(t), created_at: new Date(T12).toISOString(), ...row }; db[t].push(r); return { ...r }; };
   const sbPatch = async (t, f, patch) => {
+    if (db.failApprove && t === "payment_requests" && patch.status === "approved") throw Object.assign(new Error("supabase_patch_500"), { status: 500, body: "{}" });
     const hit = (db[t] || []).filter(where(f));
     for (const r of hit) {
       const was = r.status;
@@ -657,7 +658,7 @@ test("§9.45.7 끝까지(자동 꺼짐) — 명부 한 명 + 레슨 금액 → �
   assert.equal((await h.click(`bankok:${alertId}:99:lesson33`, "someone")).ephemeral, "원장만 누를 수 있어요");
   // 오너 클릭 → 반영
   const c = await h.click(`bankok:${alertId}:99:lesson33`);
-  assert.match(c.content, /^✅ 반영했어요\n결제 신청 #\d+ 승인 · 홍길동 #99 · 33P\(옛 가격\)\npayments #\d+ · 등록 #\d+$/);
+  assert.match(c.content, /^✅ 반영했어요\n결제 신청 #\d+ 승인 · 홍길동 #99 · 33P\(옛 가격\)\npayments #\d+ · 등록 #\d+\n결제한 날 2026-12-02 · 전 규칙 · 이용 기간 없음$/);
   assert.deepEqual(c.components, []);
   const q = h.db.payment_requests[0];
   assert.deepEqual([q.status, q.student_id, q.kind, q.games, q.amount, q.paid_on, q.pay_channel, q.trainer_id, q.trainer_name, q.requested_by, q.decided_by],
@@ -745,7 +746,7 @@ test("§9.45.7 4순위 — 입금자명이 없으면 최근 7일 금액 같은 �
 test("§9.45.7 자동 치환(오너 확정 · server 기본 켬) — 명부 한 명 + 레슨 P 금액(옛 가격 포함)은 버튼 없이 바로 트레이너 P 반영 · 원장 직접 담당(autoExclude · 폭시)은 버튼만 · 같은 금액 신청이 살아 있으면 두 번 안 넣음", async () => {
   let h = e2e7({ autoKnown: true, tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5, remain: 2 }] } });
   await h.send(DEP33);
-  assert.match(h.dms[0].text, /^💰 입금 확인 · 140,000원 · 홍길동 · 12\/2 09:14\n이름이 명부에 하나뿐이고 레슨 금액이라 트레이너 P로 자동 반영했어요\n결제 신청 #\d+ 승인 · 홍길동 #99 · 33P\(옛 가격\)\npayments #\d+ · 등록 #\d+$/);
+  assert.match(h.dms[0].text, /^💰 입금 확인 · 140,000원 · 홍길동 · 12\/2 09:14\n이름이 명부에 하나뿐이고 레슨 금액이라 트레이너 P로 자동 반영했어요\n결제 신청 #\d+ 승인 · 홍길동 #99 · 33P\(옛 가격\)\npayments #\d+ · 등록 #\d+\n결제한 날 2026-12-02 · 전 규칙 · 이용 기간 없음$/);
   assert.deepEqual([h.dms[0].components, h.db.payment_requests[0].status, h.db.payment_requests[0].decided_by, h.db.payments.length, h.db.bank_alerts[0].match_kind], [[], "approved", "auto", 1, "payment_request"]);
   // 현행 P 상품(30P)도 같다
   h = e2e7({ autoKnown: true, tables: { students: [{ id: 7, name: "김철수", status: "active", trainer_id: 5 }] } });
@@ -885,7 +886,8 @@ test("§9.91.8 입금 시각을 못 읽었고 신청한 날과 알림이 온 날
     assert.deepEqual(c.components[0].components.map((b) => b.custom_id), ["bankreq:1:41:20270108", "bankreq:1:41:20270109", "bankno:1"]);
     assert.deepEqual([h.db.payments.length, h.db.payment_requests[0].status, h.db.admin_audit.length], [0, "pending", 0]);
     h.clock(Date.parse("2027-01-09T10:00:00+09:00"));
-    assert.match((await h.click(`bankreq:1:41:${key}`)).content, /✅ 반영했어요/);
+    const done = (await h.click(`bankreq:1:41:${key}`)).content;
+    assert.match(done, /✅ 반영했어요/); assert.ok(done.endsWith(`\n결제한 날 ${day} · ${key === "20270108" ? "전 규칙 · 이용 기간 없음" : "새 규칙 · 2027-07-09까지"}`), done);
     assert.deepEqual([h.db.payment_requests[0].paid_on, h.db.payments.length, h.db.admin_audit[0].action, h.db.admin_audit[0].detail.date], [day, 1, "payreq.paid_on", day]);
   }
   // 두 날이 아닌 날은 받지 않는다 · 은행 시각을 읽었거나 규칙이 같으면 묻지 않는다
@@ -894,6 +896,33 @@ test("§9.91.8 입금 시각을 못 읽었고 신청한 날과 알림이 온 날
   assert.equal(odd.db.payments.length, 0);
   for (const [a, p] of [[{ occurred_at: NIGHT }, "2027-01-08"], [{ posted_at: "2027-01-08T23:59:00+09:00" }, "2027-01-08"], [{ posted_at: NIGHT }, "2027-01-09"]])
     assert.match((await setup(a, p).click("bankreq:1:41")).content, /✅ 반영했어요/);
+});
+
+test("§9.91.8 날을 고른 뒤 승인이 막혔으면 — 다시 고른 날로 들어가고, 결과 글에 들어간 날이 보인다", async () => {
+  const NIGHT = "2027-01-09T00:01:00+09:00", K = { "2027-01-08": "20270108", "2027-01-09": "20270109" };
+  const rule = { "2027-01-08": "전 규칙 · 이용 기간 없음", "2027-01-09": "새 규칙 · 2027-07-09까지" };
+  const setup = (alert = {}) => { const h = e2e7({ tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5 }],
+    payment_requests: [{ id: 41, status: "pending", student_id: 99, student_name: "홍길동", kind: "판수", games: 30, amount: 150000, paid_on: "2027-01-08", pay_channel: "transfer", hold_note: null, created_at: agoD(3) }],
+    bank_alerts: [{ id: 1, direction: "in", amount: 150000, counterparty: null, match_kind: null, occurred_at: null, posted_at: NIGHT, ...alert }] } });
+    h.clock(Date.parse("2027-01-09T10:00:00+09:00")); return h; };
+  for (const [first, second] of [["2027-01-08", "2027-01-09"], ["2027-01-09", "2027-01-08"], ["2027-01-08", null], ["2027-01-09", null]]) {
+    const h = setup();
+    h.db.failApprove = true;                                       // DB 오류로 승인만 실패한다
+    const blocked = await h.click(`bankreq:1:41:${K[first]}`);
+    assert.equal(blocked.result.ok, false);
+    assert.deepEqual([h.db.payments.length, h.db.payment_requests[0].paid_on], [0, first]);
+    h.db.failApprove = false;
+    const c = await h.click(`bankreq:1:41${second ? `:${K[second]}` : ""}`), want = second || first;
+    assert.ok(c.content.endsWith(`\n결제한 날 ${want} · ${rule[want]}`), c.content);
+    assert.deepEqual([h.db.payment_requests[0].paid_on, h.db.payments.length, h.db.admin_audit.at(-1).detail.date], [want, 1, want]);
+  }
+  // 신청 없이 들어온 입금 — 기준일에 온 알림이고 은행 시각을 못 읽었으면 한 번 보라고 적는다 · 읽었으면 적지 않는다
+  for (const [a, more] of [[{}, true], [{ occurred_at: NIGHT }, false], [{ posted_at: "2027-01-10T00:01:00+09:00" }, false]]) {
+    const h = setup({ counterparty: "홍길동", ...a }); h.db.payment_requests.length = 0; h.clock(Date.parse("2027-01-10T10:00:00+09:00"));
+    const c = (await h.click("bankok:1:99:p30")).content;
+    assert.match(c, /\n결제한 날 2027-01-(09 · 새 규칙 · 2027-07-09|10 · 새 규칙 · 2027-07-10)까지/);
+    assert.equal(/알림이 온 날로 적었어요/.test(c), more, c);
+  }
 });
 
 test("§9.45.7 48시간 짝이 있으면 종전 그대로 — 후보 · 버튼 없음 · 추론 재료 표가 없어도 DM 은 간다", async () => {
