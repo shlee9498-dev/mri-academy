@@ -3,44 +3,8 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const express = require("express");
-Object.assign(process.env, { SUPABASE_URL: "http://fake.test", SUPABASE_SERVICE_ROLE_KEY: "fake-key", SESSION_SECRET: "test-session-secret", RAILWAY_PORTAL_SHARED_SECRET: "test-portal-secret" });
-const { world, T, S } = require("./group-world.cjs");
-const createLessonRecorder = require("../lesson-record.cjs");
-
-const DAY = new Date(Date.now() + 9 * 3600_000 - 86400_000).toISOString().slice(0, 10);          // 어제(KST) — 끝난 수업
-const at = (h) => new Date(Date.parse(`${DAY}T${String(h).padStart(2, "0")}:00:00+09:00`)).toISOString();
-const open = [];
-async function up(o) {
-  const w = world({ now: new Date().toISOString(), ...o });
-  w.db.staff = [[2, "트레이너A", "trainer"], [T, "원장", "owner"], [5, "트레이너B", "trainer"]].map(([id, name, role]) => ({ id, name, role, active: true, discord_id: `d${id}`, contact_phone: "000", contact_consent_at: null }));
-  w.db.students = [S, 11].map((id) => ({ id, name: `학생${id}`, status: "active", trainer_id: o.trainer || T, carry_games: 0, pubg_name: null, discord_nick: null, discord_id: `s${id}`, merged_into: null, level: null, note: null, created_at: "2026-01-01T00:00:00Z" }));
-  for (const s of w.db.trainer_slots) Object.assign(s, { capacity: 4, status: "open", course_level: null, trainer_id: o.trainer || T });
-  for (const b of w.db.slot_bookings) Object.assign(b, { booked_at: at(1), course_id: null });
-  for (const e of w.db.lesson_enrollments) e.trainer_id = o.trainer || T;
-  w.db.period_locks = [];
-  w.db.lesson_voice_spans = o.spans || [];
-  // 음성 초안은 조건이 다른 PATCH 를 쓴다 — eq · in 만 넓게 흉내 낸다
-  const sbPatch = async (t, q, p) => { const f = q.split("&").map((x) => { const i = x.indexOf("="); return [x.slice(0, i), x.slice(i + 1)]; }); const hit = w.db[t].filter((r) => f.every(([k, v]) => (v.startsWith("eq.") ? String(r[k]) === v.slice(3) : v.startsWith("in.(") ? v.slice(4, -1).split(",").includes(String(r[k])) : v === "is.null" ? r[k] == null : false)));
-    for (const r of hit) Object.assign(r, p); return hit; };
-  const sbSelect = async (t, q) => (t === "lesson_voice_spans" ? w.db.lesson_voice_spans : w.deps.sbSelect(t, q.replace("&status=neq.cancelled", "")));
-  const deps = { ...w.deps, sbSelect, sbPatch, sbUpsert: async (_t, r) => r, sbDelete: async () => { throw new Error("삭제 금지"); }, limit: () => (_q, _s, n) => n(), getUser: () => null, discordDM: async () => true };
-  const app = express(); app.use(express.json());
-  const portal = require("../student-portal.cjs")(app, deps), trainer = require("../trainer-portal.cjs")(app, { ...deps, portal });
-  require("../booking-api.cjs")(app, { ...deps, portal, trainer, recorder: w.recorder });
-  require("../trainer-lessons.cjs")(app, { ...deps, portal, trainer, recorder: createLessonRecorder({ ...deps }) });
-  require("../trainer-automation.cjs").mountTrainerAutomation(app, { ...deps, portal, trainer });
-  const server = app.listen(0); open.push(server);
-  await new Promise((r) => server.once("listening", r)); await new Promise((r) => setTimeout(r, 30));
-  const call = async (staffId, path, method = "GET", body) => {
-    const r = await fetch(`http://127.0.0.1:${server.address().port}/api/trainer-portal${path}`, { method, body: body ? JSON.stringify(body) : undefined, headers: { "content-type": "application/json",
-      "x-portal-secret": "test-portal-secret", "x-portal-session": portal.issueSession({ provider: "discord", pid: `p${staffId}`, sub: staffId, scope: "trainer" }, 3600) } });
-    return { status: r.status, json: await r.json().catch(() => null) };
-  };
-  return { ...w, call, B: (id) => portal.opaqueId("booking", id), ST: (id) => portal.opaqueId("student", id), SE: (id) => portal.opaqueId("session", id) };
-}
-test.after(() => { for (const s of open) s.close(); });
-const PAIR = { slots: [{ id: 1, slot_start: at(14), duration_min: 120 }, { id: 2, slot_start: at(16), duration_min: 120 }], bookings: [{ id: 21, slot_id: 1 }, { id: 22, slot_id: 2 }] };
+const { up, closeAll, at, DAY, PAIR, T, S } = require("./group-routes-world.cjs");
+test.after(closeAll);
 const OLD = [{ size: 2, paid: "2026-12-01" }];                    // 전에 산 P 2 — 새 P 는 결제일을 원장이 바로잡은 줄로 흉내 낸다
 const withNew = (w, size) => { w.db.lesson_enrollments.push({ id: 190, student_id: S, trainer_id: w.db.trainer_slots[0]?.trainer_id || T, games_total: size, bonus_games: 0, status: "active", started_on: DAY, created_at: "2027-01-09T03:00:00Z" });
   w.db.admin_audit.push({ id: 1, action: "voucher.paid_on", target: "lesson_enrollments:190", detail: { date: "2027-01-09" } }); };
@@ -126,7 +90,16 @@ test("1 음성 초안 — 그룹은 목록에 없고 「맞음」 · 「고치�
   assert.equal((await p.call(T, `/trainer/voice-drafts/${p.B(21)}/accept`, "POST")).status, 200);
   assert.equal(p.spent(), 5);
 });
-test("2 고치기 라우트 — 3판 + 9판에서 9 → 8 은 합 10 · 3 → 5 도 합 10 · 9 → 1 은 합 4 · 나머지가 0 이면 한 줄로 합친다", async () => {
+test("사 음성 초안의 「맞음」 — 같은 날 그룹이 먼저 끝났어도 개인 회차가 따로 빠진다 · 두 번 눌러도 한 번", async () => {
+  const day = { slots: [{ ...PAIR.slots[0] }, { id: 2, slot_start: at(18), duration_min: 60, lesson_type: "personal" }], bookings: [PAIR.bookings[0], { id: 22, slot_id: 2, games_held: 5 }], enroll: [{ size: 30, paid: "2026-12-01" }], spans: talk(18, 19) };
+  const w = await up(day);
+  assert.equal((await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { games: 3 })).status, 200);
+  const r = await w.call(T, `/trainer/voice-drafts/${w.B(22)}/accept`, "POST");
+  assert.deepEqual([r.status, w.spent(), w.st(22)], [200, 8, "done"], JSON.stringify(r.json));
+  assert.equal((await w.call(T, `/trainer/voice-drafts/${w.B(22)}/accept`, "POST")).status, 409);
+  assert.equal(w.spent(), 8);
+});
+test("2 고치기 라우트 — 3판 + 9판에서 9 → 8 은 합 10 · 3 → 5 도 합 10 · 9 → 1 은 합 4 · 다른 칸이 더 썼으면 다시 나눈다", async () => {
   const live = (w) => { const gone = new Set(w.db.lesson_sessions.filter((r) => String(r.created_by).startsWith("void:")).map((r) => Number(r.created_by.split(":")[1]))); return w.db.lesson_sessions.filter((r) => r.games > 0 && !gone.has(r.id)); };
   for (const [which, to, sum, n] of [[1, 8, 10, 2], [0, 5, 10, 2], [1, 1, 4, 2]]) {
     const w = await up({ ...PAIR, enroll: [{ size: 30, paid: "2026-12-01" }] });
@@ -135,13 +108,13 @@ test("2 고치기 라우트 — 3판 + 9판에서 9 → 8 은 합 10 · 3 → 5 
     assert.equal(r.status, 200, JSON.stringify(r.json));
     assert.deepEqual([w.spent(), live(w).length], [sum, n]);
   }
-  // 첫 칸 9판(최대 5) + 둘째 칸 1판(5) → 둘째를 먼저 줄이면 9+1=10판이라 5 그대로 · 첫 칸을 1판으로 고치면 합 2판인데 둘째가 5 를 썼다 → 한 줄로 합친다
+  // 첫 칸 9판(최대 5) + 둘째 칸 1판(5) → 둘째를 먼저 줄이면 9+1=10판이라 5 그대로 · 첫 칸을 1판으로 고치면 합 2판인데 둘째가 5 를 썼다 → 1 + 1 로 다시 나눈다
   const w = await up({ ...PAIR, enroll: [{ size: 30, paid: "2026-12-01" }] });
   await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { games: 9 }); await w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 1 });
   assert.equal(w.spent(), 10);
   const r = await w.call(T, `/lessons/${w.SE(live(w)[0].id)}/correct`, "POST", { games: 1, reason: "가짜 까닭" });
   assert.equal(r.status, 200, JSON.stringify(r.json));
-  assert.deepEqual([w.spent(), live(w).length, r.json.recorded.points], [5, 1, 5]);
+  assert.deepEqual([w.spent(), live(w).length, r.json.recorded.points, r.json.recorded.pairChanged], [2, 2, 1, true]);
 });
 test("9 그룹이 먼저 끝난 날의 개인 레슨 완료 — 개인 회차도 따로 빠진다", async () => {
   const w = await up({ slots: [{ ...PAIR.slots[0] }, { id: 2, slot_start: at(18), duration_min: 60, lesson_type: "personal" }], bookings: [PAIR.bookings[0], { id: 22, slot_id: 2, games_held: 5 }], enroll: [{ size: 30, paid: "2026-12-01" }] });

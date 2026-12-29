@@ -21,7 +21,7 @@
 "use strict";
 
 const { voucherRules } = require("./voucher-rules.cjs");
-const { groupLessons, REQUEST_KEY } = require("./group-lessons.cjs");          // 그룹 레슨 판수 → P(§9.91.5) — 예약 「완료」와 같은 한 벌
+const { groupLessons, REQUEST_KEY, SWAPPED } = require("./group-lessons.cjs");          // 그룹 레슨 판수 → P(§9.91.5) — 예약 「완료」와 같은 한 벌
 const { gamesForMinutes, PERSONAL_DURATIONS, GROUP_RECORD_MINUTES } = require("./lesson-lengths.cjs");   // 개인 레슨 길이 → 판수 정본(§47 · 계산식 그대로)
 const { isLessonRow, voidState, kstStartIso } = require("./ops-status.cjs");   // 수업 기록 판정 한 벌 — 조정 · 취소(§9.29) 행 빼기
 const { columnMissing } = require("./lesson-record.cjs");
@@ -273,6 +273,9 @@ module.exports = function mountTrainerLessons(app, deps) {
 
   // 수업 기록 줄 → { kind, durationMin }(계약 §9.33.2) — 흔적 읽기는 여기 · 판정은 resolveKinds(순수).
   //   rows 는 id · student_id · trainer_id · played_at · games · created_by 를 담는다. 읽기 실패는 모름으로 둔다(목록이 본체다).
+  // 고쳐서 새 줄로 바뀐 옛 줄(되살리지 못한다 · §9.29.6) — 목록 표시용이라 못 읽으면 비워 둔다
+  const swappedIn = (rows, voided, marks) => { const ids = rows.map((r) => Number(r.id)).filter((id) => voided.has(id));
+    return ids.length ? groups.replacedOf(ids, marks).catch((e) => { console.error("lessons_replaced", e?.status || e?.message); return new Set(); }) : new Set(); };
   async function lessonKinds(rows) {
     const known = new Map(rows.map((r) => [Number(r.id), r]));
     const corr = new Map(), app = new Map(), byKey = new Map();
@@ -472,6 +475,7 @@ module.exports = function mountTrainerLessons(app, deps) {
     const staffNames = {};
     if (owner) (await sbSelect("staff", "select=id,name")).forEach((s) => { staffNames[s.id] = s.name; });
     const picked = rows.filter((r) => !String(r.created_by || "").startsWith("void:")).slice(0, 20);
+    const swapped = await swappedIn(picked, voided, rows);
     const kinds = await lessonKinds(picked.map((r) => ({ ...r, student_id: sid })));   // §9.33.2 종류 · 개인 길이
     const lessons = [];
     for (const r of picked) {
@@ -481,7 +485,7 @@ module.exports = function mountTrainerLessons(app, deps) {
         sessionId: opaqueId("session", r.id), playedAt: r.played_at, games: Number(r.games), source: sourceOf(r),
         ...(owner ? { trainer: { trainerKey: r.trainer_id == null ? null : opaqueId("trainer", r.trainer_id),
                                  trainerName: staffNames[r.trainer_id] || "미배정" } } : {}),
-        voided: off, voidedAt: off ? voidedAt.get(Number(r.id)) || null : null,
+        voided: off, voidedAt: off ? voidedAt.get(Number(r.id)) || null : null, ...(swapped.has(Number(r.id)) ? { replaced: true } : {}),
         editable: isLessonRow(r) && !lockedPeriod, lockedPeriod: lockedPeriod || null,
         ...kinds.get(Number(r.id)),
       });
@@ -535,6 +539,7 @@ module.exports = function mountTrainerLessons(app, deps) {
     const more = live.length > lim;
     const staffNames = {};
     if (owner && page.length) (await sbSelect("staff", "select=id,name")).forEach((s) => { staffNames[s.id] = s.name; });
+    const swapped = await swappedIn(page, voided, day);
     const kinds = await lessonKinds(page);
     const lessons = [];
     for (const r of page) {
@@ -547,7 +552,7 @@ module.exports = function mountTrainerLessons(app, deps) {
         playedAt: r.played_at, games: Number(r.games), ...kinds.get(Number(r.id)), source: sourceOf(r),
         ...(owner ? { trainer: { trainerKey: r.trainer_id == null ? null : opaqueId("trainer", r.trainer_id),
                                  trainerName: staffNames[r.trainer_id] || "미배정" } } : {}),
-        voided: off, voidedAt: off ? voidedAt.get(Number(r.id)) || null : null,
+        voided: off, voidedAt: off ? voidedAt.get(Number(r.id)) || null : null, ...(swapped.has(Number(r.id)) ? { replaced: true } : {}),
         editable: !lockedPeriod, lockedPeriod: lockedPeriod || null,
       });
     }
@@ -586,8 +591,8 @@ module.exports = function mountTrainerLessons(app, deps) {
     const lock = await lockedFor(row.played_at);
     if (lock) return { lock };
     const marks = await sbSelect("lesson_sessions",
-      `select=id,created_by,created_at&created_by=in.(void:${id},void:${id}:rev)`);
-    return { row, voided: voidState(marks).voided.has(Number(id)) };
+      `select=id,created_by,created_at,memo&created_by=in.(void:${id},void:${id}:rev)`);
+    return { row, marks, voided: voidState(marks).voided.has(Number(id)) };
   }
   // 반대 행 한 줄 — 옛 행과 같은 수강생 · 트레이너 · 날짜 · 등록. 등록 칸이 없는 배포면 칸을 빼고 한 번 더(writeLessonRows 와 같다)
   //   다른 오류면 답만 끊긴 것일 수 있다 — 다시 넣지 않고 새로 생긴 반대 행이 있는지 읽어 본다. 없으면 그대로 던진다
@@ -623,6 +628,32 @@ module.exports = function mountTrainerLessons(app, deps) {
       return t.err || t.lock ? sendEditErr(res, t) : fn(t);
     });
   });
+  // 붙은 두 칸으로 적힌 그룹 레슨이면 다른 칸의 줄도 바뀔 수 있다 — 그 줄의 달도 안 잠겼어야 한다. 바뀌는 셈은 group-lessons.cjs 한 곳(change)이 정한다
+  //   반환 { ch } | { sent:true }(이미 답했다)
+  async function planEdit(res, op, t, meta, want) {
+    const ch = await groups.change(op, t.row, meta, want);
+    if (!ch.ok) { fail(res, 400, ch.code); return { sent: true }; }
+    for (const l of ch.locks) {
+      const lock = l.period || await lockedFor(l.day);
+      if (lock) { failWith(res, 409, "period_locked", { period: lock }); return { sent: true }; }
+    }
+    return { ch };
+  }
+  // 정해진 대로 쓰고, 같이 바뀐 다른 칸의 이력도 남긴다. 저장됐는지 모르면 원장에게 알린다. 반환 결과 | null(이미 503 으로 답했다)
+  async function applyEdit(req, res, t, ch, self) {
+    const w = await groups.commit(ch, { staff: req.staff, studentId: t.row.student_id, trainerId: t.row.trainer_id, self });
+    if (w.error) {
+      if (w.uncertain) await groups.tell({ trainerId: Number(t.row.trainer_id), studentId: Number(t.row.student_id), day: t.row.played_at, lost: true });
+      fail(res, 503, "portal_unavailable");
+      return null;
+    }
+    for (const o of w.others) await auditEdit(req.staff, "session.correct", o.from, { reason: "붙은 칸과 다시 나눔", new_session_id: o.to.id, with_session_id: Number(t.row.id),
+      games_before: Number(o.from.games), games_after: o.plan.games, played_at_after: o.from.played_at, duration_min: null,
+      matches_before: o.meta.matches ?? null, matches_after: o.plan.matches, minutes_after: o.plan.minutes });
+    return w;
+  }
+  const groupMeta = async (id) => { const m = (await vouchers.sessionsMeta([id])).get(Number(id)); return m?.rule ? m : null; };   // 못 읽으면 던진다(503) — 어림해서 고치지 않는다
+  const REPLACED = { message: "고쳐서 새로 적은 기록이 있어요. 새 기록을 고쳐 주세요" };
   const sendEditErr = (res, t) => (t.lock ? failWith(res, 409, "period_locked", { period: t.lock }) : fail(res, t.err[0], t.err[1]));
 
   // POST /lessons/:id/cancel — 취소(§9.29.5) · 사유 필수
@@ -635,13 +666,19 @@ module.exports = function mountTrainerLessons(app, deps) {
       if (reason === null) return fail(res, 400, "reason_required");
       await editing(req, res, id, async (t) => {
         if (t.voided) return fail(res, 409, "already_voided");
-        const mark = await insertMark(t.row, `void:${id}`, -Number(t.row.games));
+        const meta = await groupMeta(id);
+        let mark, others = [];
+        if (meta) {
+          const p = await planEdit(res, "cancel", t, meta);
+          const w = p.sent ? null : await applyEdit(req, res, t, p.ch);
+          if (!w) return;
+          mark = w.marks[0]; others = w.others;
+        } else { mark = await insertMark(t.row, `void:${id}`, -Number(t.row.games)); onGamesChanged([t.row.student_id]); }
         await auditEdit(req.staff, "session.cancel", t.row, { reason, mark_id: mark?.id ?? null,
           games_before: Number(t.row.games), games_after: 0 });
-        onGamesChanged([t.row.student_id]);
         const rem = await remainingFor(t.row.student_id, t.row.trainer_id);
         sendTrainer(res, { sessionId: opaqueId("session", id), voided: true, voidedAt: mark?.created_at || new Date().toISOString(),
-                           games: Number(t.row.games), remainingAfter: rem });
+                           games: Number(t.row.games), ...(others.length ? { pairChanged: true } : {}), remainingAfter: rem });
       });
     }));
 
@@ -654,76 +691,71 @@ module.exports = function mountTrainerLessons(app, deps) {
       if (reason === undefined) return fail(res, 400, "invalid_body");
       await editing(req, res, id, async (t) => {
         if (!t.voided) return fail(res, 409, "not_voided");
-        const mark = await insertMark(t.row, `void:${id}:rev`, Number(t.row.games));
+        if ((await groups.replacedOf([id], t.marks)).has(id)) return failWith(res, 409, "replaced", REPLACED);
+        const meta = await groupMeta(id);
+        let mark, others = [], now = t.row;                                                    // now = 되살린 뒤의 줄(붙은 칸과 다시 나뉘면 새 줄)
+        if (meta) {
+          const p = await planEdit(res, "restore", t, meta);
+          const w = p.sent ? null : await applyEdit(req, res, t, p.ch);
+          if (!w) return;
+          mark = w.marks[0]; others = w.others; now = w.self;
+          if (Number(now.id) !== id) await auditEdit(req.staff, "session.correct", t.row, { reason: "되살리며 붙은 칸과 다시 나눔", new_session_id: now.id,
+            games_before: Number(t.row.games), games_after: Number(now.games), played_at_after: now.played_at, duration_min: null,
+            matches_before: meta.matches ?? null, matches_after: now.plan.matches, minutes_after: now.plan.minutes });
+        } else { mark = await insertMark(t.row, `void:${id}:rev`, Number(t.row.games)); onGamesChanged([t.row.student_id]); }
         await auditEdit(req.staff, "session.restore", t.row, { reason, mark_id: mark?.id ?? null,
-          games_before: 0, games_after: Number(t.row.games) });
-        onGamesChanged([t.row.student_id]);
+          games_before: 0, games_after: Number(now.games) });
         const rem = await remainingFor(t.row.student_id, t.row.trainer_id);
-        sendTrainer(res, { sessionId: opaqueId("session", id), voided: false, games: Number(t.row.games),
+        sendTrainer(res, { sessionId: opaqueId("session", now.id), voided: false, games: Number(now.games), ...(others.length ? { pairChanged: true } : {}),
                            remainingAfter: rem, remainingWasShort: rem != null && rem < 0 });
       });
     }));
 
-  // POST /lessons/:id/correct — 고치기(§9.29.4) = 옛 기록 취소 표시 + 새 기록(같은 함수 writeLessonRows)
+  // POST /lessons/:id/correct — 고치기(§9.29.4) = 옛 기록 취소 표시 + 새 기록을 요청 하나로(writeSwap) — 같이 들어가거나 같이 안 들어간다
   app.post(`${TRAINER}/lessons/:id/correct`, rateLimit("trainerLessonEdit", 20, 60_000),
     bodyOnly(["playedAt", "durationMin", "games", "reason"]), requireTrainer, wrap(async (req, res) => {
       const id = readOpaqueId("session", req.params.id);
       if (id == null) return fail(res, 400, "invalid_body");
       await editing(req, res, id, async (t) => {
         // 규칙이 남아 있는 그룹 레슨 기록이면 그때 규칙으로 다시 센다(§9.91.5) — 못 읽으면 고치지 않는다(503)
-        const meta = (await vouchers.sessionsMeta([id])).get(id) || null, group = !!meta?.rule;
+        const meta = await groupMeta(id), group = !!meta;
         const v = parseCorrectBody(req.body, t.row, kstDate(Date.now()), group);
         if (!v.ok) return fail(res, 400, "invalid_body");
         if (t.voided) return fail(res, 409, "already_voided");
         const { playedAt, durationMin, reason } = v.value;
-        const re = group ? await groups.recount(t.row, meta, { games: v.value.games, durationMin }) : null;
-        if (re && !re.ok) return fail(res, 400, re.code);
-        if (re && playedAt === t.row.played_at && re.plan.games === Number(t.row.games) && re.plan.matches === (meta.matches ?? null) && re.plan.minutes === (meta.minutes ?? null))
-          return fail(res, 400, "invalid_body");                                             // 바뀌는 게 없다
-        const games = re ? re.plan.games : v.value.games;
+        const plan = group ? await planEdit(res, "correct", t, meta, { games: v.value.games, durationMin, playedAt }) : null;
+        if (plan?.sent) return;
         if (playedAt !== t.row.played_at) {
           const lock = await lockedFor(playedAt);
           if (lock) return failWith(res, 409, "period_locked", { period: lock });
         }
-        // 두 칸을 합쳐 다시 세니 이 칸 몫이 0P 다 — 이 줄은 취소하고 다른 칸 줄에 두 칸 몫을 적는다
-        if (re?.mergeInto) {
-          const m = re.mergeInto, tie = { staff: req.staff, ...m.keep, played_at: m.day, corrected_from: id };
-          await vouchers.saveMatches(m.plan, { target: `lesson_sessions:${id}`, ...tie });
-          const mark = await insertMark(t.row, `void:${id}`, -Number(t.row.games));
-          await vouchers.linkSession(m.plan, m.id, tie);
-          await auditEdit(req.staff, "session.correct", t.row, { reason, mark_id: mark?.id ?? null, new_session_id: m.id, games_before: Number(t.row.games), games_after: 0,
-            played_at_after: m.day, duration_min: null, matches_before: meta.matches ?? null, matches_after: re.plan.matches, minutes_after: re.plan.minutes });
-          onGamesChanged([t.row.student_id]);
-          const rem = await remainingFor(t.row.student_id, t.row.trainer_id);
-          return sendTrainer(res, {
-            voided: { sessionId: opaqueId("session", id), playedAt: t.row.played_at, games: Number(t.row.games) },
-            recorded: { sessionId: opaqueId("session", m.id), playedAt: m.day, games: m.plan.games, durationMin: m.plan.minutes, gamesPlayed: m.plan.matches, points: m.plan.games,
-                        pointsEarlier: m.plan.fromOld, pointsNew: m.plan.fromNew, remainingAfter: rem, remainingWasShort: rem != null && rem < 0 },
-          });
+        let row, mark, others = [], re = null;
+        if (group) {
+          const w = await applyEdit(req, res, t, plan.ch, {});
+          if (!w) return;
+          row = w.self; re = w.self.plan; others = w.others; mark = w.marks[0];
+        } else {
+          const sid = Number(t.row.student_id), tid = t.row.trainer_id;
+          const w = await recorder.writeSwap({ studentId: sid, trainerId: tid, rows: [
+            { created_by: `void:${id}`, played_at: t.row.played_at, games: -Number(t.row.games), memo: SWAPPED, lesson_enrollment_id: t.row.lesson_enrollment_id },
+            { created_by: "portal", played_at: playedAt, games: v.value.games, lesson_enrollment_id: await recorder.resolveEnrollmentId(sid, tid) }] });
+          if (w.error) {
+            if (w.uncertain) await groups.tell({ trainerId: Number(tid), studentId: sid, day: playedAt, lost: true });
+            return fail(res, 503, "portal_unavailable");
+          }
+          [mark, row] = w.rows;
+          // 새 기록의 날에 잡혀 있던 예약을 닫는다 — 개인 레슨 것이면 같은 날 그룹 예약은 그대로 둔다(§9.91.5)
+          const kind = durationMin != null ? "personal" : (await lessonKinds([t.row])).get(id)?.kind;
+          await recorder.closeBookingsFor(tid, [sid], playedAt, kind === "personal");
         }
-        const link = re ? { staff: req.staff, ...re.keep, played_at: playedAt, corrected_from: id } : null;
-        if (re) await vouchers.saveMatches(re.plan, { target: `lesson_sessions:${id}`, ...link });
-        const mark = await insertMark(t.row, `void:${id}`, -Number(t.row.games));
-        const out = await recorder.writeLessonRows({
-          trainerId: t.row.trainer_id, entries: [{ sid: t.row.student_id, games }], playedAt, memo: null, createdBy: "portal",
-          closeBookings: !re,                                                                 // 그룹 — 같은 날 다른 칸의 예약을 P 없이 닫지 않는다
-        });
-        const row = out.inserted?.[0];
-        if (out.error || !row) {
-          // 새 기록이 안 들어갔다 — 취소 표시를 되돌려 고치기 전으로 둔다(판수가 한쪽만 움직이지 않게)
-          try { await insertMark(t.row, `void:${id}:rev`, Number(t.row.games)); }
-          catch (e) { console.error("lesson_correct_rollback", id, e?.status || e?.message); }
-          return fail(res, 503, "portal_unavailable");
-        }
-        if (re) await vouchers.linkSession(re.plan, row.id, link);
         await auditEdit(req.staff, "session.correct", t.row, { reason, mark_id: mark?.id ?? null, new_session_id: row.id,
-          games_before: Number(t.row.games), games_after: games, played_at_after: playedAt, duration_min: re ? null : durationMin,
-          ...(re ? { matches_before: meta.matches ?? null, matches_after: re.plan.matches, minutes_after: re.plan.minutes } : {}) });
+          games_before: Number(t.row.games), games_after: Number(row.games), played_at_after: playedAt, duration_min: re ? null : durationMin,
+          ...(re ? { matches_before: meta.matches ?? null, matches_after: re.matches, minutes_after: re.minutes } : {}) });
         const rem = await remainingFor(t.row.student_id, t.row.trainer_id);
         sendTrainer(res, {
           voided: { sessionId: opaqueId("session", id), playedAt: t.row.played_at, games: Number(t.row.games) },
-          recorded: { sessionId: opaqueId("session", row.id), playedAt: row.played_at, games: Number(row.games), durationMin: re ? re.plan.minutes : durationMin,
-                      ...(re ? { gamesPlayed: re.plan.matches, points: Number(row.games), pointsEarlier: re.plan.fromOld, pointsNew: re.plan.fromNew } : {}),
+          recorded: { sessionId: opaqueId("session", row.id), playedAt: row.played_at, games: Number(row.games), durationMin: re ? re.minutes : durationMin,
+                      ...(re ? { gamesPlayed: re.matches, points: Number(row.games), pointsEarlier: re.fromOld, pointsNew: re.fromNew, ...(others.length ? { pairChanged: true } : {}) } : {}),
                       remainingAfter: rem, remainingWasShort: rem != null && rem < 0 },
         });
       });

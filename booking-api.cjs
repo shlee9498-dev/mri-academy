@@ -960,38 +960,16 @@ module.exports = function mountBookingApi(app, deps) {
     });
   }));
 
-  // 「완료」가 already:'session' 으로 닫혔는데 그날 이 트레이너 · 수강생의 기록이 **취소한 기록뿐**이면 여기서 판수를 대신 기록한다(§9.29).
-  //   그날 기록이 **그룹 레슨 것뿐**일 때도 같다 — 같은 날 개인 레슨은 다른 수업이라 따로 빠진다(§9.91.5).
-  //   그 밖(진짜 기록이 있다)은 null — 종전대로 already_recorded. 판수 = 보낸 games, 없으면 예약이 잡았던 선차감분(개인 5 · 8 · 10).
-  //   그룹 레슨은 group-lessons.cjs 가 따로 한다(같은 날 다른 칸 · 4시간 두 칸).
+  // 「완료」가 already:'session' 으로 닫혔는데 그날 기록이 취소한 것이나 그룹 레슨 것뿐이면 판수를 대신 기록한다(lesson-record.cjs recordOverVoided · §9.29 · §9.91.5).
+  //   null = 진짜 기록이 있다(종전대로 already_recorded). 저장됐는지 모르면 예약을 열지 않고 원장에게 알린다.
   async function recordOverVoided(bookingId, playedAt, games, trainerId) {
-    if (!playedAt) return null;
-    const bk = (await sbSelect("slot_bookings", `select=student_id,games_held&id=eq.${bookingId}&limit=1`))[0];
-    if (!bk) return null;
-    const rows = await sbSelect("lesson_sessions",
-      `select=id,games,created_by&student_id=eq.${bk.student_id}&trainer_id=eq.${trainerId}&played_at=eq.${playedAt}`);
-    const { voided } = voidState(rows);
-    const live = rows.filter((r) => Number(r.games) > 0 && !String(r.created_by || "").startsWith("adjreq:")
-      && !voidRef(r) && !voided.has(Number(r.id)));
-    if (live.length) {
-      const meta = await vouchers.sessionsMeta(live.map((r) => r.id));
-      if (!live.every((r) => meta.get(Number(r.id))?.rule)) return null;      // 그룹 레슨으로 적힌 줄이라고 확인된 것만
-    } else if (!rows.some((r) => voided.has(Number(r.id)))) return null;
-    const g = Number.isInteger(games) ? games : Number(bk.games_held || 0);
-    if (!(g > 0)) return null;
-    const w = await recorder.writeLessonRows({
-      trainerId, entries: [{ sid: bk.student_id, games: g }], playedAt, memo: null, createdBy: "portal", closeBookings: false,
-    });
-    if (w.error || !w.inserted?.length) {
-      // 안 들어간 것이 확실하면 예약을 다시 열어 다시 누를 수 있게 한다 · 모르면 열지 않는다(두 번 빠지지 않게)
-      if (!w.uncertain && sbPatch) await sbPatch("slot_bookings", `id=eq.${bookingId}&status=eq.done`, { status: "booked" });
-      return null;
-    }
-    console.log("[booking] 완료 — 취소한 기록이나 그룹 레슨 기록만 있던 날이라 판수를 대신 기록", bookingId);
+    const w = await recorder.recordOverVoided({ bookingId, playedAt, games, trainerId, sessionsMeta: vouchers.sessionsMeta });
+    if (w?.uncertain) await groups.tell({ bookingId, trainerId: Number(trainerId), studentId: w.studentId, day: playedAt, lost: true });
+    if (!w || w.error) return null;
     let rem = null;
-    try { const v = await sbRpc("portal_remaining_for_trainer", { p_student_id: bk.student_id, p_trainer_id: trainerId }); rem = v == null ? null : Number(v); }
+    try { const v = await sbRpc("portal_remaining_for_trainer", { p_student_id: w.studentId, p_trainer_id: trainerId }); rem = v == null ? null : Number(v); }
     catch { rem = null; }
-    return { resolved: true, status: "done", outcome: "recorded", games: g, playedAt,
+    return { resolved: true, status: "done", outcome: "recorded", games: w.games, playedAt,
              remainingAfter: rem, remainingWasShort: rem != null && rem < 0 };
   }
 

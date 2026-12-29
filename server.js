@@ -320,7 +320,8 @@ async function sbDelete(table, filter) {
 const payreqPaidOn = require("./payreq-paid-on.cjs");   // 승인 단계의 「결제한 날」(§9.91.8)
 const { parseLessonDate } = require("./lesson-record.cjs");   // /수업등록 「날짜」 칸 해석
 const lessonRecorder = require("./lesson-record.cjs")({
-  sbSelect, sbInsertMany, sbRpc, onGamesChanged: (ids) => gamesShort.check(ids),
+  sbSelect, sbInsertMany, sbPatch, sbRpc, onGamesChanged: (ids) => gamesShort.check(ids),
+  onFound: (x) => groupUnclearDM({ ...x, found: true }),
 });
 
 // ═══════════════════ 피드백 월 (트레이너 피드백 → 사이트) ═══════════════════
@@ -1511,6 +1512,10 @@ if (process.env.DISCORD_TOKEN) {
         return lockedReply("personal",
           "개인 수업 기록은 이제 앱에서 해줘. 예약 카드에서 「완료 · 기록하기」를 누르면 판수까지 들어가. 그룹 수업은 당분간 여기서 그대로 하면 돼.");
     }
+
+    // 원장도 같다 — 시트 · DB 어디에도 쓰기 전에 멈춘다
+    const groupClosed = slashCommands.lessonGroupClosed({ guboon, type: lessonType, day: lessonDate.date });
+    if (groupClosed) return itx.reply({ content: groupClosed, ephemeral: true });
 
     // 학생 파싱: 쉼표(반각/전각)·공백 구분, 트림, 중복·빈값 제거
     const names = [...new Set((itx.options.getString("학생") || "")
@@ -9293,6 +9298,8 @@ require("./booking-api.cjs")(app, {
 //   DDL §105/§110/§111 미실행 배포에서는 503 schema_missing 으로 폴백해 부팅 · 기존 포털에 영향이 없다.
 require("./trainer-automation.cjs").mountTrainerAutomation(app, {
   sbSelect, sbInsert, sbPatch, sbRpc, limit, portal: studentPortal, trainer: trainerPortal,
+  recorder: lessonRecorder,                                         // 음성 초안의 「맞음」도 같은 날 그룹이 먼저 끝났으면 개인 회차를 따로 적는다
+  onGroupUnclear: groupUnclearDM,
   onGamesChanged: (studentIds) => gamesShort.check(studentIds),
 });
 
@@ -9615,12 +9622,14 @@ require("./lib/jarvis-live.cjs").mountJarvisLive(app, { limit });
 // 이 두 화면이 운영에 나간 날 /수업등록 레슨 · /판수정정 잠금을 켠다(계약 §9.7 · LESSON_LOCK_*).
 // 9/30 오너 확정(계약 §9.18): ±10판 이하는 트레이너가 바로 반영 · 넘으면 종전 승인 카드 · + 조정은 오너에게 알림만.
 // 그룹 레슨 기록을 원장이 봐야 할 때(§9.91.5) — 멈춤 · 거의 동시에 두 번 · 닫다가 답이 끊김. 같은 예약 · 같은 까닭은 한 번만 부른다. 이름은 안 싣는다
-function groupUnclearDM({ bookingId, studentId, day, twice, lost }) {
+function groupUnclearDM({ bookingId, studentId, day, twice, lost, found }) {
   const what = `${bookingId ? `예약 #${bookingId}` : `수강생 #${studentId}`} · ${day}`;
-  return discordDM(process.env.MRI_OWNER_ID, twice
+  return discordDM(process.env.MRI_OWNER_ID, found
+    ? `⚠️ 수업 기록을 저장하다 답이 끊겼는데 찾아보니 들어가 있어 — ${what}\n같은 때 다른 기록이 끼어들었으면 하나가 빠졌을 수 있어. 앱에서 그날 기록 수를 한 번 봐줘`
+    : twice
     ? `⚠️ 그룹 레슨이 거의 동시에 두 번 기록됐어 — ${what}\nP 가 두 번 빠졌을 수 있어. 앱에서 그날 기록을 보고 하나를 취소해줘`
     : lost
-      ? `⚠️ 그룹 레슨을 적다가 답이 끊겼어 — ${what}\n판수는 저장됐는데 P 가 다 빠졌는지 확인이 안 돼. 앱에서 그날 기록을 보고 모자라면 고쳐줘`
+      ? `⚠️ 수업 기록을 저장하다 답이 끊겼어 — ${what}\nP 가 다 빠졌는지 확인이 안 돼. 예약은 다시 열지 않았어. 앱에서 그날 기록을 보고 모자라면 고쳐줘`
       : `⚠️ 그룹 레슨 완료가 멈췄어 — ${what}\n같은 날 기록이 이 수업 것인지 확실하지 않아서 P 는 안 뺐어. 앱에서 그날 기록을 확인해줘`);
 }
 require("./trainer-lessons.cjs")(app, {

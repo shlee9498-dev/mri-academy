@@ -19,6 +19,7 @@
 "use strict";
 
 const { HOURS_TO_GAMES: LESSON_HOURS_TO_GAMES, hoursLabel: LESSON_HOURS_LABEL } = require("./lesson-lengths.cjs");
+const { NEW_RULES_FROM } = require("./lesson-rules.js");
 const killrace = require("./killrace.cjs");
 const killracePoster = require("./killrace-poster.cjs");
 const roleEvent = require("./role-event.cjs");
@@ -74,6 +75,10 @@ const LESSON_CMD = {
     { name: "날짜", description: "수업한 날(예: 9/12) — 지난 수업을 늦게 넣을 때만 · 비우면 오늘", type: 3, required: false },
   ],
 };
+// 1월 9일 수업부터 그룹은 봇으로 적지 않는다 — 봇은 판수만 받고 길이를 몰라서, 새 회차를 쓰는 분은 덜 빠진다(계약 §9.91.5).
+//   막는 기준은 적는 날이 아니라 수업한 날이다. 그 앞 날의 밀린 그룹 수업은 종전처럼 적힌다. 반환 = 안내 문구 | null
+const LESSON_GROUP_CLOSED = "1월 9일 수업부터 그룹은 앱에서 완료해 주세요. 여기서는 수업 길이를 몰라서 회차가 덜 빠져요. 이번 것은 기록하지 않았어요.";
+const lessonGroupClosed = ({ guboon, type, day }) => (guboon === "레슨" && !!type && type !== "개인" && String(day) >= NEW_RULES_FROM ? LESSON_GROUP_CLOSED : null);
 // Phase 1.4 — /승급 (오너 DM 전용): graduations 등록 → 지급율 래칫 자동 반영.
 //   DM 슬래시커맨드는 integration_types/contexts 필요. (구 dm_permission은 snake_case라
 //   discord.js가 무시 → DM에 안 뜸.) contexts=[1](BOT_DM만)이라 서버 채널엔 노출 X.
@@ -375,7 +380,7 @@ module.exports = {
   mainGuildCommands, gmiGuildCommands, linkGuildCommands, globalCommands, catalog,
   RETIRED, RETIRED_NAMES,
   // 개별 정의(점검 · 시험용)
-  OPS_CMDS, RETIRED_OPS_CMDS, LESSON_CMD, CORRECTION_CMD, STUDENT_CMD, PAYREQ_CMD, REGISTRY_CMD,
+  OPS_CMDS, RETIRED_OPS_CMDS, LESSON_CMD, lessonGroupClosed, CORRECTION_CMD, STUDENT_CMD, PAYREQ_CMD, REGISTRY_CMD,
   LINK_CMD, UNLINK_CMD, LINK_STATUS_CMD, NICK_CMD, LINK_CAND_CMD, LINK_CMDS,
   LINKREQ_CMD, LINKREQ_DM_CMD, SUNG_CMD, REGISTRY_STATUS_CMD,
 };

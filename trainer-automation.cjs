@@ -26,6 +26,7 @@
 "use strict";
 
 const { gamesForMinutes, groupGamesForMinutes } = require("./lesson-lengths.cjs");
+const { voucherRules } = require("./voucher-rules.cjs");
 
 const MIN_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -459,6 +460,8 @@ function mountTrainerAutomation(app, deps) {
   const { requireTrainer, sendTrainer } = trainer;
   const onGamesChanged = typeof deps.onGamesChanged === "function" ? deps.onGamesChanged : null;
   const now = typeof deps.now === "function" ? deps.now : () => Date.now();
+  const recorder = deps.recorder || null, onGroupUnclear = typeof deps.onGroupUnclear === "function" ? deps.onGroupUnclear : null;
+  const { sessionsMeta } = voucherRules({ sbSelect, sbInsert });
   const log = deps.log || console;
 
   const BASE = "/api/trainer-portal/trainer";
@@ -661,14 +664,22 @@ function mountTrainerAutomation(app, deps) {
       return { ok: true, games: 0, sessionId: "" };
     }
 
-    const out = await sbRpc("record_lesson_from_booking", {
+    let out = await sbRpc("record_lesson_from_booking", {
       p_trainer_id: slot.trainer_id,
       p_booking_id: Number(booking.id),
       p_games: games,
       p_played_at: playedOn,
     });
     if (out?.error) return { error: out.error };
-    if (out?.already) return { error: "already_recorded" };
+    if (out?.already) {
+      // 그날 기록이 그룹 레슨 것이나 취소한 것뿐이면 개인 회차를 따로 적는다 — 예약 「완료」와 같은 함수(§9.91.5)
+      const w = out.already === "session" && recorder
+        ? await recorder.recordOverVoided({ bookingId: Number(booking.id), playedAt: playedOn, games, trainerId: slot.trainer_id, sessionsMeta }) : null;
+      if (w?.uncertain && onGroupUnclear) await Promise.resolve(onGroupUnclear({ bookingId: Number(booking.id), studentId: w.studentId, day: playedOn, lost: true })).catch(() => {});
+      if (w?.error) return { error: "not_saved" };
+      if (!w) return { error: "already_recorded" };
+      out = { games: w.games, sessionId: w.sessionId };
+    }
 
     await sbPatch("slot_bookings", `id=eq.${Number(booking.id)}`, metaPatch).catch(() => {});
     await audit(staff, action, `slot_bookings:${booking.id}`, {
@@ -688,6 +699,7 @@ function mountTrainerAutomation(app, deps) {
   };
 
   function mapRecordRpcError(res, code) {
+    if (code === "not_saved") return fail(res, 503, "portal_unavailable");
     if (code === "already_recorded" || code === "already_done") return fail(res, 409, "already_recorded");
     if (code === "locked_month") return fail(res, 409, "locked_month");
     if (code === "not_found" || code === "booking_not_found") return fail(res, 404, "not_found");

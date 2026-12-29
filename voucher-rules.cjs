@@ -11,7 +11,7 @@
 //   쓰는 순서: 전에 산 P(기간 없음) → 끝나는 날이 이른 것. 전에 산 P 가 1P 라도 남아 있으면 그 수업은 통째로 전에 산 규칙 —
 //   길이별 최대가 새 규칙의 P 와 같아서 이쪽이 언제나 덜 빠지거나 같다.
 const R = require("./lesson-rules.js");
-const { groupGamesForMinutes } = require("./lesson-lengths.cjs");
+const { groupGamesForMinutes, gamesForMinutes } = require("./lesson-lengths.cjs");
 const { isClosedId, CLOSED } = require("./closed-trainers.cjs");
 
 const PER_MATCH = "per_match", BY_LENGTH = "by_length";
@@ -33,7 +33,8 @@ function deduct({ rule, minutes, matches }) {
 }
 
 // 한 트레이너 쪽 묶음에서 쓴 것을 날짜 순으로 뺀다.
-//   packs: [{ id, size, paidOn, endsOn, old }] · uses: [{ on, games, by? }](음수 = 돌려준 P) → { packs:[…left], debt }
+//   packs: [{ id, size, paidOn, endsOn, old, from?, fromAt? }] · uses: [{ on, games, by?, saved? }](음수 = 돌려준 P) → { packs:[…left], debt }
+//   from · fromAt = 원장이 넣어 준 날과 시각. 그 뒤의 수업에만 쓴다 — 이미 끝난 수업이 쓴 묶음은 그대로다(같은 날이면 적은 시각 saved 로 가른다).
 //   by = 기간을 보는 날. 잡아 둔 예약은 **예약한 날**이 기간 안이면 그 묶음을 쓴다 · 없으면 수업한 날(on).
 //   기간이 끝난 묶음은 그 뒤의 수업이 쓰지 못한다 — 다음 묶음이 빠지고 남은 것은 그대로 남는다(지우지 않는다).
 //   쓸 묶음이 하나도 없는데 끝난 묶음이 남아 있으면 모자란 것으로 치기 전에 그것을 쓴다(기간 안에 잡아 둔 수업이었다).
@@ -41,7 +42,7 @@ function drain(packs, uses) {
   const list = packs.map((p) => ({ ...p, left: num(p.size) }))
     .sort((a, b) => (a.old === b.old ? 0 : a.old ? -1 : 1) || String(a.endsOn || "9999").localeCompare(String(b.endsOn || "9999")) || num(a.id) - num(b.id));
   let back = 0;
-  const spend = uses.filter((u) => num(u.games) > 0).map((u) => ({ on: String(u.on || ""), by: String(u.by || u.on || ""), games: num(u.games) }))
+  const spend = uses.filter((u) => num(u.games) > 0).map((u) => ({ on: String(u.on || ""), by: String(u.by || u.on || ""), saved: u.saved || null, games: num(u.games) }))
     .sort((a, b) => a.on.localeCompare(b.on));
   // 돌려준 P 는 그날까지 쓴 것 가운데 가장 최근 것부터 되돌린다 — 그 뒤에 쓴 수업(다른 묶음일 수 있다)은 건드리지 않는다
   for (const u of uses.filter((x) => num(x.games) < 0).sort((a, b) => String(a.given || a.on || "").localeCompare(String(b.given || b.on || "")))) {
@@ -55,9 +56,10 @@ function drain(packs, uses) {
   let debt = 0;
   for (const u of spend) {
     let need = u.games;
-    for (const late of [false, true]) for (const p of list) {
+    for (const pass of ["", "late", "any"]) for (const p of list) {   // any = 쓸 것이 없어 모자란 채로 끝난 수업은 나중에 넣어 준 것으로 메운다
       if (!need) break;
-      if (!late && p.endsOn && p.endsOn < u.by) continue;
+      if (pass !== "any" && !givenBefore(p, u)) continue;
+      if (!pass && p.endsOn && p.endsOn < u.by) continue;
       const n = Math.min(need, p.left); p.left -= n; need -= n;
     }
     debt += need;
@@ -69,6 +71,8 @@ function drain(packs, uses) {
   }
   return { packs: list, debt };
 }
+
+const givenBefore = (p, u) => !p.from || u.on > p.from || (u.on === p.from && !(u.saved && p.fromAt && u.saved < p.fromAt));
 
 // 그 수업에 쓰일 규칙. own = 그 트레이너 쪽 · closed = 새로 안 받는 트레이너 쪽들(담당이 바뀌어도 산 때를 따른다)
 function ruleOf(own, closed, today) {
@@ -159,7 +163,7 @@ function voucherRules({ sbSelect, sbInsert, now = Date.now }) {
     if (carry) packs.push({ id: -1, trainerId: home, size: carry, paidOn: null, paidFrom: "carry", old: true, endsOn: null });
     const key = (t) => (t == null ? null : Number(t));
     // 취소 표시(void:<id>) · 조정 되돌림(adjreq:<n>:rev)은 그 짝과 서로 지운다 — 날짜 순으로 뺄 때 돌려준 P 로 세지 않게
-    const net = new Map(ses.map((s) => [Number(s.id), { on: s.played_at, given: s.created_at ? kstDate(s.created_at) : s.played_at, games: num(s.games), t: s.trainer_id }]));
+    const net = new Map(ses.map((s) => [Number(s.id), { id: Number(s.id), on: s.played_at, given: s.created_at ? kstDate(s.created_at) : s.played_at, saved: s.created_at ? new Date(s.created_at).toISOString() : null, games: num(s.games), t: s.trainer_id }]));
     const adj = new Map();                                        // 조정 요청 번호 → 그 줄 id
     for (const s of ses) { const a = ADJ_RE.exec(String(s.created_by || "")); if (a) adj.set(Number(a[1]), Number(s.id)); }
     for (const s of ses) {
@@ -175,11 +179,11 @@ function voucherRules({ sbSelect, sbInsert, now = Date.now }) {
       const src = !back ? { paidOn: g.date, old: !R.isNewRule(g.date), endsOn: R.endsOn(g.date) }
         : packs.find((p) => p.id === Number(g.enrollment_id)) || { paidOn: g.paid_on ?? null, old: !R.isNewRule(g.paid_on), endsOn: R.endsOn(g.paid_on) };
       net.delete(adj.get(reqId));
-      packs.push({ id: src.id ?? 1e9 + reqId, trainerId: key(u.t), size: -u.games, paidOn: src.paidOn, paidFrom: back ? "return" : "free", old: src.old, endsOn: src.endsOn, grant: reqId });
+      packs.push({ id: src.id ?? 1e9 + reqId, trainerId: key(u.t), size: -u.games, paidOn: src.paidOn, paidFrom: back ? "return" : "free", old: src.old, endsOn: src.endsOn, grant: reqId, from: u.given, fromAt: u.saved });
     }
     const uses = [...net.values(), ...held.filter((h) => num(h.games_held)).map((h) => ({
       on: h.trainer_slots?.slot_start ? kstDate(h.trainer_slots.slot_start) : today(), ...(h.booked_at ? { by: kstDate(h.booked_at) } : {}),
-      games: num(h.games_held), t: h.trainer_slots?.trainer_id, held: true }))].map((u) => ({ ...u, t: key(u.t) }));
+      ...(h.trainer_slots?.slot_start ? { start: new Date(h.trainer_slots.slot_start).toISOString() } : {}), games: num(h.games_held), t: h.trainer_slots?.trainer_id, held: true }))].map((u) => ({ ...u, t: key(u.t) }));
     return { packs, uses };
   }
   // 조정 요청 번호 → { type, date, enrollment_id, paid_on } — 고친 것이 있으면 마지막 것
@@ -194,9 +198,32 @@ function voucherRules({ sbSelect, sbInsert, now = Date.now }) {
   const saveGrant = (reqId, { type, enrollmentId = null, paidOn = null, date = null, staff, ...extra }) => sbInsert("admin_audit", { ...actor(staff), action: "voucher.grant",
     target: `games_adjust_requests:${Number(reqId)}`, detail: { type, date: date || today(), ...(type === "return" ? { enrollment_id: Number(enrollmentId), paid_on: paidOn } : {}), ...extra } });
 
-  // 트레이너별로 나눠 뺀다. until = 이 날보다 뒤에 잡아 둔 예약은 아직 안 쓴 것으로 본다(그 수업의 규칙을 정할 때만)
-  function sidesOf({ packs, uses }, until = null) {
-    const use = until ? uses.filter((u) => !(u.held && u.on > until)) : uses;
+  // 그날 끝난 수업마다 시작한 시각을 찾는다(수업 줄에는 날짜만 있다) — 그룹은 표시의 예약 번호로, 개인은 길이의 회차가 같은 예약으로. 못 찾으면 비워 둔다
+  async function startsOn(studentId, uses, day) {
+    const rows = uses.filter((u) => !u.held && u.id && u.on === day && u.games > 0);
+    if (!rows.length) return;
+    const from = new Date(Date.parse(`${day}T00:00:00+09:00`)), to = new Date(from.getTime() + 86400_000);
+    const [done, meta] = await Promise.all([
+      sbSelect("slot_bookings", `select=id,duration_min,trainer_slots!inner(trainer_id,slot_start,duration_min,lesson_type)&student_id=eq.${Number(studentId)}&status=eq.done&span_head_id=is.null`
+        + `&trainer_slots.slot_start=gte.${encodeURIComponent(from.toISOString())}&trainer_slots.slot_start=lt.${encodeURIComponent(to.toISOString())}`),
+      sessionsMeta(rows.map((u) => u.id))]);
+    const at = new Map(done.map((b) => [Number(b.id), b])), startOf = (b) => new Date(b.trainer_slots.slot_start).toISOString();
+    for (const u of rows) { const hit = (meta.get(u.id)?.booking_ids || []).map((x) => at.get(Number(x))).filter(Boolean).map(startOf).sort()[0]; if (hit) u.start = hit; }
+    const own = done.filter((b) => b.trainer_slots.lesson_type === "personal").sort((a, b) => startOf(a).localeCompare(startOf(b)));
+    const plain = rows.filter((u) => !u.start && !meta.get(u.id)?.rule);
+    const take = (b, same) => { const i = plain.findIndex((u) => u.t === Number(b.trainer_slots.trainer_id) && (!same || u.games === gamesForMinutes(Number(b.duration_min || b.trainer_slots.duration_min)))); if (i < 0) return false; plain.splice(i, 1)[0].start = startOf(b); return true; };
+    const rest = own.filter((b) => !take(b, true));
+    if (rest.length === 1 && plain.length === 1) take(rest[0], false);
+  }
+  const readFor = async (studentId, when) => { const parts = await read(studentId); if (when?.at) await startsOn(studentId, parts.uses, when.day); return parts; };
+
+  // 트레이너별로 나눠 뺀다. when = { day, at } 이면 그 수업이 **시작한 때**에 남아 있던 것만 본다(규칙을 정할 때만) —
+  //   그 뒤의 수업과 예약은 아직 안 쓴 것 · 그 뒤에 넣어 준 회차는 아직 없는 것이다. at 을 모르면 날짜로만 가른다.
+  //   counted = 뒤에 있어도 쓴 것으로 셀 줄(지금 고치는 수업 자신의 줄)
+  function sidesOf({ packs: all, uses }, when = null, counted = []) {
+    const after = (u) => (u.on !== when.day ? u.on > when.day : !!(when.at && u.start && (u.held ? u.start >= when.at : u.start > when.at)));
+    const use = when ? uses.filter((u) => counted.includes(u.id) || u.games < 0 || !after(u)) : uses;
+    const packs = when ? all.filter((p) => !(p.from > when.day)) : all;
     const sides = new Map();
     for (const t of new Set([...packs.map((p) => p.trainerId), ...use.map((u) => u.t)]))
       sides.set(t, drain(packs.filter((p) => p.trainerId === t), use.filter((u) => u.t === t)));
@@ -210,18 +237,21 @@ function voucherRules({ sbSelect, sbInsert, now = Date.now }) {
 
   // 앱에 보일 규칙 — 오늘 완료하면 쓰일 규칙. 뒤에 잡아 둔 예약은 빼고 본다(완료할 때와 같은 셈)
   async function rulesFor(studentId, trainerIds) {
-    const sides = sidesOf(await read(studentId), today());
+    const at = new Date(now()).toISOString(), when = { day: today(), at };
+    const sides = sidesOf(await readFor(studentId, when), when);
     return new Map(trainerIds.map((id) => [id, ruleIn(sides, id)]));
   }
   const oldLeftIn = (sides, trainerId) => (sides.get(Number(trainerId)) || EMPTY()).packs.filter((p) => p.old).reduce((n, p) => n + p.left, 0);
   // 그날 기준으로 아직 남은 「전에 산 P」 — 고치기가 나눠 보이는 숫자를 다시 셀 때
-  const oldLeft = async ({ studentId, trainerId, day = null }) => oldLeftIn(sidesOf(await read(studentId), day || today()), trainerId);
+  const oldLeft = async ({ studentId, trainerId, day = null, at = null, counted = [] }) => { const when = whenOf(day, at); return oldLeftIn(sidesOf(await readFor(studentId, when), when, counted), trainerId); };
+  // 시작한 시각이 그 수업 날의 것일 때만 쓴다(날짜를 고쳐 적었으면 날짜로만 가른다)
+  const whenOf = (day, at) => ({ day: day || today(), at: at && kstDate(at) === (day || today()) ? new Date(at).toISOString() : null });
 
   // 그룹 레슨 한 건 — 아무것도 쓰지 않는다(미리보기와 실제가 같은 함수). 읽기 실패는 던진다(P 를 어림해서 빼지 않는다).
-  //   day = 그 수업 날 — 규칙은 그 뒤에 잡아 둔 예약을 빼고 정한다. remaining 은 앱에 보이는 값 그대로다
+  //   day · at = 그 수업 날과 시작한 시각 — 규칙은 그 뒤의 수업과 예약을 빼고 정한다. remaining 은 앱에 보이는 값 그대로다
   //   rule · already = 붙은 두 칸의 둘째 — 첫 칸 때 정한 규칙으로 합쳐 세고, 이미 빠진 P 를 뺀 나머지만
-  async function plan({ studentId, trainerId, minutes = null, matches = null, day = null, rule: fixed = null, already = 0 }) {
-    const parts = await read(studentId), then = sidesOf(parts, day || today());
+  async function plan({ studentId, trainerId, minutes = null, matches = null, day = null, at = null, rule: fixed = null, already = 0 }) {
+    const when = whenOf(day, at), parts = await readFor(studentId, when), then = sidesOf(parts, when);
     const own = sidesOf(parts).get(Number(trainerId)) || EMPTY();
     const rule = fixed || ruleIn(then, trainerId);
     const d = deduct({ rule, minutes, matches });
@@ -266,7 +296,7 @@ function voucherRules({ sbSelect, sbInsert, now = Date.now }) {
   }
 
   return { load, plan, rulesFor, oldLeft, grantsOf, saveGrant, saveMatches, linkSession, sessionsMeta, endedFor, periodsOf: (sides) => periodsOf([...sides.values()], today()),
-    endedLeft: (side) => side.packs.reduce((n, p) => n + (p.endsOn && p.endsOn < today() ? p.left : 0), 0), packsOf, today };
+    endedLeft: (side) => side.packs.reduce((n, p) => n + (p.endsOn && p.endsOn < today() ? p.left : 0), 0), packsOf, today, nowIso: () => new Date(now()).toISOString() };
 }
 
 module.exports = { voucherRules, deduct, drain, ruleOf, periodsOf, usable, PER_MATCH, BY_LENGTH };

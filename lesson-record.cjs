@@ -50,6 +50,9 @@ function parseLessonDate(input, today) {
 module.exports = function createLessonRecorder(deps) {
   const { sbSelect, sbInsertMany, sbRpc, sbPatch } = deps;
   const onGamesChanged = typeof deps.onGamesChanged === "function" ? deps.onGamesChanged : null;
+  // 답이 끊겼는데 읽어 보니 들어가 있던 기록 — 같은 회차의 다른 기록을 내 것으로 안 것일 수 있어 원장에게 알린다
+  const onFound = typeof deps.onFound === "function" ? deps.onFound : null;
+  const found1 = (studentId, day) => { if (onFound) Promise.resolve().then(() => onFound({ studentId: Number(studentId), day })).catch((e) => console.error("lesson_found_notice", e?.message)); };
 
   // 세션 → 등록 귀속(§19). **산술적으로 유일할 때만** 붙이고 모호하면 null로 남긴다.
   //   조건: 그 학생의 status in (active,paused) 등록이 정확히 1건 **AND** carry_games = 0.
@@ -186,6 +189,7 @@ module.exports = function createLessonRecorder(deps) {
         if (!mine.every(Boolean)) return { error: true, inserted: [], unattachedSids, closed: 0 };
         console.error("dualwrite_insert_found", "답은 끊겼지만 저장돼 있다", rows.length);
         inserted = mine;
+        for (const r of rows) found1(r.student_id, playedAt);
       } else
       try {
         inserted = await sbInsertMany("lesson_sessions", rows.map(({ lesson_enrollment_id, ...r }) => r));
@@ -203,7 +207,69 @@ module.exports = function createLessonRecorder(deps) {
     return { inserted: Array.isArray(inserted) ? inserted : [], unattachedSids, degraded, closed };
   }
 
-  return { resolveEnrollmentId, closeBookingsFor, appRecordedOn, recordedOn, writeLessonRows };
+  // 한 수업의 줄을 바꾼다 — 취소 표시(음수)와 새 줄을 **요청 하나**로 넣는다. 같이 들어가거나 같이 안 들어가므로 중간에 끊겨도 반쪽이 남지 않는다.
+  //   rows = [{ created_by, played_at, games, memo?, lesson_enrollment_id? }] — 한 수강생 · 한 트레이너의 것
+  //   반환 { rows:[넣은 줄(보낸 차례)] } | { error, uncertain? }(uncertain = 들어갔는지 모른다)
+  async function writeSwap({ studentId, trainerId, rows }) {
+    const full = rows.map((r) => ({ student_id: Number(studentId), trainer_id: Number(trainerId), played_at: r.played_at, games: r.games,
+      memo: r.memo ?? null, created_by: r.created_by, lesson_enrollment_id: r.lesson_enrollment_id ?? null }));
+    const days = [...new Set(full.map((r) => r.played_at))].join(",");
+    const read = () => sbSelect("lesson_sessions", `select=id,played_at,games,created_by,created_at&student_id=eq.${Number(studentId)}&trainer_id=eq.${Number(trainerId)}&played_at=in.(${days})`);
+    // 보낸 줄마다 하나씩 짝을 찾는다 — 하나라도 없으면 null
+    const pair = (got) => { const pool = got.slice().sort((a, b) => Number(a.id) - Number(b.id)), out = [];
+      for (const r of full) { const i = pool.findIndex((g) => g.created_by === r.created_by && Number(g.games) === Number(r.games) && String(g.played_at) === String(r.played_at)); if (i < 0) return null; out.push(pool.splice(i, 1)[0]); }
+      return out; };
+    const had = await read().then((l) => new Set(l.map((r) => Number(r.id))), () => null);
+    let got;
+    try { got = await sbInsertMany("lesson_sessions", full); }
+    catch (e) {
+      console.error("lesson_swap_insert", e?.status || e?.message);
+      if (columnMissing(e)) {
+        try { got = await sbInsertMany("lesson_sessions", full.map(({ lesson_enrollment_id, ...r }) => r)); }
+        catch (e2) { console.error("lesson_swap_retry", e2?.status || e2?.message); return { error: true }; }
+      } else {
+        const found = had && await read().then((l) => pair(l.filter((r) => !had.has(Number(r.id)))) || [], () => null);
+        if (!found) return { error: true, uncertain: true };
+        if (!found.length) return { error: true };
+        console.error("lesson_swap_found", "답은 끊겼지만 저장돼 있다", found.length);
+        got = found;
+      }
+    }
+    if (onGamesChanged) { try { onGamesChanged([Number(studentId)]); } catch (e) { console.error("short_hook", e?.message); } }
+    const out = pair(Array.isArray(got) ? got : []);
+    return out ? { rows: out } : { error: true, uncertain: true };
+  }
+
+  // 예약 「완료」가 already:'session' 으로 닫혔는데(판수는 안 빠졌다) 그날 이 트레이너 · 수강생의 기록이 **취소한 기록뿐**이거나(§9.29)
+  //   **그룹 레슨 것뿐**이면(§9.91.5 — 같은 날 개인 레슨은 다른 수업이다) 여기서 판수를 대신 기록한다. 예약 완료 · 음성 초안의 「맞음」이 같이 쓴다.
+  //   sessionsMeta = 수업 줄의 그룹 표시(voucher-rules) · games 가 없으면 예약이 잡았던 선차감분.
+  //   반환 { games, sessionId, studentId } | null(진짜 기록이 있다 — 종전대로 already_recorded) | { error, uncertain, studentId }
+  async function recordOverVoided({ bookingId, playedAt, games, trainerId, sessionsMeta }) {
+    if (!playedAt) return null;
+    const bk = (await sbSelect("slot_bookings", `select=student_id,games_held&id=eq.${bookingId}&limit=1`))[0];
+    if (!bk) return null;
+    const rows = await sbSelect("lesson_sessions",
+      `select=id,games,created_by&student_id=eq.${bk.student_id}&trainer_id=eq.${trainerId}&played_at=eq.${playedAt}`);
+    const { voided } = voidState(rows);
+    const live = rows.filter((r) => Number(r.games) > 0 && !String(r.created_by || "").startsWith("adjreq:")
+      && !voidRef(r) && !voided.has(Number(r.id)));
+    if (live.length) {
+      const meta = await sessionsMeta(live.map((r) => r.id));
+      if (!live.every((r) => meta.get(Number(r.id))?.rule)) return null;      // 그룹 레슨으로 적힌 줄이라고 확인된 것만
+    } else if (!rows.some((r) => voided.has(Number(r.id)))) return null;
+    const g = Number.isInteger(games) ? games : Number(bk.games_held || 0);
+    if (!(g > 0)) return null;
+    const w = await writeLessonRows({ trainerId, entries: [{ sid: bk.student_id, games: g }], playedAt, memo: null, createdBy: "portal", closeBookings: false });
+    if (w.error || !w.inserted?.length) {
+      // 안 들어간 것이 확실하면 예약을 다시 열어 다시 누를 수 있게 한다 · 모르면 열지 않는다(두 번 빠지지 않게)
+      if (!w.uncertain && sbPatch) await sbPatch("slot_bookings", `id=eq.${bookingId}&status=eq.done`, { status: "booked" });
+      return { error: true, uncertain: !!w.uncertain, studentId: Number(bk.student_id) };
+    }
+    console.log("[booking] 완료 — 취소한 기록이나 그룹 레슨 기록만 있던 날이라 판수를 대신 기록", bookingId);
+    return { games: g, sessionId: w.inserted[0].id, studentId: Number(bk.student_id) };
+  }
+
+  return { recordOverVoided, resolveEnrollmentId, closeBookingsFor, appRecordedOn, recordedOn, writeLessonRows, writeSwap };
 };
 
 module.exports.parseLessonDate = parseLessonDate;

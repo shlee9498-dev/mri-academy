@@ -764,7 +764,7 @@ async function loadGConsents(){
 let LP=null;
 const LP_FROM={ owner:"원장이 고침", bank_alert:"입금 알림", payment:"결제 기록", request:"신청서", free:"무료로 드린 날" };
 const LP_ERR={ invalid_date:"날짜를 다시 확인해 주세요", future_date:"아직 오지 않은 날이에요", too_old:"너무 오래전 날짜예요", no_period:"이용 기간이 없는 수강권이에요",
-  before_period:"끝나는 날은 뒤로 미룰 수만 있어요", too_far:"24개월 넘게 미룰 수 없어요", owner_only:"원장만 고칠 수 있어요" };
+  before_period:"결제한 날부터 6개월보다 앞으로는 당길 수 없어요", too_far:"24개월 넘게 미룰 수 없어요", owner_only:"원장만 고칠 수 있어요" };
 function renderPeriods(){
   const w=document.getElementById("periodwrap"); if(!w) return;
   let body;

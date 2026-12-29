@@ -2946,6 +2946,7 @@ banned 「쓸 수 없는 말이 들어 있어요」 · 409 taken 「이미 누�
 ### 9.29.6 되살리기 — `POST /api/trainer-portal/lessons/:sessionId/restore` (20회/분)
 
 - body `{ "reason": "…" }` 선택(2~200자).
+- 고쳐서 새 줄로 바뀐 옛 줄은 409 `replaced`(§9.91.5 ⑥-1). 그룹 줄은 되살린 뒤 `sessionId` 가 새 값일 수 있다.
 - 취소된 기록만(아니면 409 `not_voided`). 누가 · 언제까지는 취소와 같다.
 - 판수는 다시 빠진다(반대 행이 하나 더 들어간다). 같은 날 다른 기록이 있어도 묻지 않는다(원래 있던 수업이다).
 - 취소 · 되살리기는 몇 번이든 번갈아 할 수 있다(그때마다 이력 한 줄).
@@ -6569,9 +6570,11 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 - 1월 8일까지 산 P 가 1P 라도 남아 있으면 그 수업은 통째로 앞 줄의 규칙이다. P 는 먼저 산 것부터 쓴다.
 - 4시간은 붙은 두 칸이어도 **수업 하나**다. 규칙은 첫 칸을 완료할 때 정하고, 판수와 최대는 두 칸을 합쳐 센다. 예: 전에 산 2P + 새 10P, 4시간에 3판 → 3P.
 - 트레이너가 적은 판수는 P 와 상관없이 그대로 남긴다(`admin_audit` `group.matches`). 못 남기면 P 도 안 뺀다.
-- 규칙은 **그 수업 날까지**를 보고 정한다. 그 뒤 날짜에 잡아 둔 예약의 P 는 규칙을 정할 때만 빼고 본다(앱에 보이는 남은 P 는 그대로).
+- 규칙은 **그 수업이 시작한 시각까지**를 보고 정한다. 같은 날 더 늦게 시작하는 예약이나 수업은 끼어들지 않는다. 그 뒤에 잡아 둔 예약의 P 는 규칙을 정할 때만 빼고 본다(앱에 보이는 남은 P 는 그대로).
 - 새 예약을 막는 기준은 **예약하는 순간**이다. 7월 9일까지인 P 로 7월 9일 23:59 에 7월 15일 수업을 잡을 수 있고, 7월 10일 0시부터는 못 잡는다. 기간 안에 잡아 둔 수업은 끝난 뒤에 해도 그 P 에서 빠진다.
 - 이미 빠진 P 와 끝난 수업은 다시 세지 않는다. 기간이 끝난 P 는 지우지 않고 새 예약만 막는다(409 `period_ended`).
+- 무료로 드린 회차와 돌려드린 회차는 **넣은 날부터의 수업**에만 쓰인다. 같은 날이라도 넣기 전에 이미 적은 수업에는 안 쓰인다. 이미 끝난 수업의 셈은 바뀌지 않는다.
+- 디스코드 `/수업등록` 은 1월 9일 수업부터 그룹을 받지 않고 「앱에서 완료해 주세요」로 답한다. 판수만 받아 길이를 모르기 때문이다. 개인레슨과 1월 8일까지의 수업은 종전 그대로다.
 - 개인레슨은 바뀌는 것이 없다.
 
 **이름** — `games` 는 종전 뜻(빠진 P) 그대로다. 완료 요청의 `games` 만 「적은 판수」다(종전과 같다).
@@ -6609,12 +6612,21 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 - 409 `preview_changed`(그 사이 달라졌다 · 다시 보기) · `pair_not_found`(옆 칸이 없다) · `same_day_unclear`(같은 날 기록이 이 수업 것인지 모른다 · P 를 안 빼고 예약도 그대로 · 원장에게 알림) · `already_recorded` / 400 `games_required`. 앞의 셋과 400 은 아무것도 쓰지 않은 상태다.
 - 옛 앱이 칸마다 `{ games, playedAt }` 만 보내도 그대로 받는다. 붙은 둘째 칸은 첫 칸 때의 규칙으로 합쳐 세고 나머지만 뺀다. 둘째 칸 판수를 비우면 첫 칸에 적은 것이 전부다.
 - 같은 날 끝난 것이 **개인 레슨**이면 다른 수업이라 그룹은 따로 빠진다. 그룹이 먼저 끝난 날의 개인 레슨 완료도 같다.
+- 저장됐는지 모를 때(답이 끊겼고 다시 읽어도 모를 때)는 예약을 다시 열지 않는다. 503 으로 답하고 원장에게 알린다.
+- 음성 초안의 「맞음」도 같다 — 같은 날 그룹이 먼저 끝났으면 개인 회차를 따로 뺀다. 저장이 안 되면 503 `not_saved`.
 - 원장 알림은 같은 예약 · 같은 까닭이면 한 번만 간다(`admin_audit` `group.notice`). 닫다가 답이 끊겨 P 가 빠졌는지 모르는 예약은 다시 누를 때 찾아서 알린다.
 - 두 칸이 함께 되는 것은 **완료뿐**이다. 노쇼 · 예약 취소 · 시간 취소 · 다시 열기 · 수강생 넣기는 칸마다라 앱이 두 번 부른다.
 
 **⑤ 예약 없이 적기** `POST /lessons/preview` `{ kind: "group", studentIds, playedAt, durationMin?, games? }` → ③ 과 같은 `rows`(사람마다 `rule` · `maxPoints` · `recordedToday` 도). `POST /lessons` 의 그룹에 `durationMin`(30~240분) · `previewKey` · `requestKey` 를 더 받는다. 응답 `recorded[]` 에 위 이름들이 붙는다. 여러 명 중 한 명이라도 판수가 필요하면 400 `games_required`. `durationMin` 이 없으면(옛 앱) 1월 8일까지는 적은 판수 그대로 뺀다. 1월 9일부터는 그날 아직 안 닫은 그룹 예약의 길이를 쓰고, 그것도 없으면 400 `duration_required` + `message` 「수업 길이를 골라 주세요」. 개인으로 적은 기록은 같은 날 그룹 예약을 닫지 않는다.
 
 **⑥ 목록 · 고치기** `GET /students/:id/lessons` · `GET /lessons` 의 그룹 줄에 `gamesPlayed` · `points` · `pointsEarlier` · `pointsNew` · `durationMin`. 이 규칙 전에 적은 줄에는 없다. `POST /lessons/:id/correct` 의 그룹 줄은 `games`(판수) · `durationMin` 을 받아 그때 규칙으로 다시 센다. 붙은 두 칸이면 두 칸을 합쳐 다시 세고 다른 칸에서 이미 빠진 P 를 뺀다. 나머지가 0 이면 이 줄은 취소되고 `recorded.sessionId` 로 다른 칸의 줄이 온다. 이미 끝난 수업이 저절로 바뀌는 일은 없다.
+
+**⑥-1 붙은 두 칸의 고치기 · 취소 · 되살리기는 셈이 하나다**(`group-lessons.cjs` `change` → `commit`)
+- 무엇을 누르든 끝나면 「살아 있는 칸의 판수와 길이를 합쳐 다시 센 값」 = 「실제로 빠진 합」이다. 그래서 누르지 않은 옆 칸의 P 도 바뀔 수 있다. 바뀌면 응답에 `pairChanged: true` 가 오니 앱은 목록을 다시 읽는다.
+- 옆 칸이 바뀌거나 P 가 달라지는 되살리기는 옛 줄을 살리지 않고 새 줄을 쓴다. 그때 `restore` 응답의 `sessionId` 는 **새 값**이다.
+- 고쳐서 새 줄로 바뀐 옛 줄, 두 칸을 합치면서 사라진 줄은 되살리지 못한다 → 409 `replaced` 「고쳐서 새로 적은 기록이 있어요. 새 기록을 고쳐 주세요」. 개인레슨의 옛 줄도 같다. 목록의 그 줄에는 `replaced: true` 가 붙으니 앱은 「되살리기」를 숨긴다.
+- 두 칸의 길이를 합쳐 4시간이 넘게는 못 고친다(400 `invalid_body`).
+- 옆 칸이 바뀐 것도 이력에 남는다(`admin_audit` `session.correct` · `with_session_id`).
 
 **⑦ 4시간 열기** `POST /slots` 를 120분으로 두 번. 정기 시간표도 두 줄(`durationMin` 은 60 · 120 · 180 을 받는다). 새 그룹 칸은 `lessonType: "participate"`, 정기 시간표는 `group_join`. `spectate` 로 적힌 옛 칸도 같은 규칙이다. 둘째가 실패하면 첫 칸은 열린 채 남으니 앱이 알려야 한다.
 
@@ -6632,7 +6644,7 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
   - `lengthless` = 옛 앱이 길이 없이 적은 그룹 수업. `POST /lessons/:id/correct` 의 `durationMin` 으로 고치면 빠진다.
 - `POST` `{ enrollmentId, field: "paidOn" | "endsOn", date }` → `{ ok, changed, paidOn, endsOn, extended, … }`. `admin_audit` 한 줄만 쓴다.
   - 규칙은 등록한 날이 아니라 결제한 날이 정한다. 고친 결제일은 언제 등록됐든 그대로 쓴다.
-  - 끝나는 날은 미루기만 된다. 400 `before_period` · `too_far`(24개월) · `invalid_date` · `future_date` · `too_old` / 409 `no_period`.
+  - 끝나는 날은 결제한 날부터 6개월보다 앞으로는 못 당긴다. 그 뒤로는 24개월까지 미룰 수 있고, 미룬 날을 다시 당기는 것도 6개월까지는 된다. 400 `before_period` · `too_far`(24개월) · `invalid_date` · `future_date` · `too_old` / 409 `no_period`.
 
 - 승인하기 전에도 고친다 — 디스코드 승인 단계에 「결제한 날」과 어느 규칙인지가 보이고, 「결제한 날 고치기」로 바꾼다. `admin_audit` `payreq.paid_on` 에 누가 언제 바꿨는지 남긴다(`payreq-paid-on.cjs`).
 - 카드 신청 `POST /payment-requests` 는 `paidOn`(선택 · 그로블에서 결제한 날 · 60일 전부터 오늘까지)을 받는다. 안 오면 신청한 날로 적고 원장 카드에 확인하라고 표시한다. 계좌이체는 통장 알림의 날을 쓰므로 받지 않는다(400).
@@ -6649,6 +6661,7 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 - 무료 회차의 끝나는 날도 수강생 앱 `lesson.periods` 에 같은 모양으로 들어간다.
 
 ### 9.91.7 시험
+- `scripts/group-mix.test.cjs`(완료 · 고치기 · 취소 · 되살리기를 마음대로 섞어 매번 합을 본다. `MIX_RUNS` · `MIX_SEED`) · `scripts/server-wiring.test.cjs`(회차를 다루는 모듈에 운영이 넘기지 않는 것이 있으면 멈춘다).
 - `scripts/group-fixes.test.cjs`(회차가 틀리게 빠지던 길 · 9.91.9) · `scripts/payreq-paid-on.test.cjs`(결제한 날).
 - `scripts/owner-periods.test.cjs`(9.91.8).
 - `scripts/group-lessons.test.cjs`(규칙 · 두 칸 · 두 번 누름 · 같은 날 기록) · `scripts/group-lessons-routes.test.cjs`(위 ①~⑥ 과 9.91.6).

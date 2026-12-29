@@ -12,6 +12,7 @@ const R = require("./lesson-rules.js");
 const { deduct } = require("./voucher-rules.cjs");
 const { voidRef, voidState } = require("./ops-status.cjs");
 
+const SWAPPED = "고친 기록으로 바뀜";                      // 새 줄로 바뀐 옛 줄의 취소 표시에 적는 글 — 이 줄은 되살리지 못한다
 const GROUP_TYPES = new Set(["participate", "spectate"]);
 const NO_P_TYPES = new Set(["course", "consult"]);        // P 를 안 쓰는 칸 — 같은 날 기록과 헷갈릴 일이 없다
 const OPEN = new Set(["booked", "pending_review"]);
@@ -70,6 +71,24 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
     return { live: live.map((r) => ({ ...r, meta: meta.get(Number(r.id)) || null })), voidedOn: (d) => rows.some((r) => r.played_at === d && voided.has(Number(r.id))) };
   }
 
+  // 이 수강생 · 트레이너의 그룹 레슨 표시 전부 — 줄 id → 마지막 표시(최근 것부터)
+  async function marksOf(studentId, trainerId) {
+    const last = new Map();
+    for (const a of await sbSelect("admin_audit", `select=id,target,detail&action=eq.group.session&detail->>student_id=eq.${Number(studentId)}&order=id.desc&limit=1000`)
+      .then((l) => l.sort((x, y) => Number(y.id) - Number(x.id)))) {
+      const k = Number(String(a.target).split(":")[1]); if (!last.has(k)) last.set(k, a.detail || {});
+    }
+    return new Map([...last].filter(([, m]) => m.rule && Number(m.trainer_id) === Number(trainerId)));
+  }
+  // 그 줄들 가운데 살아 있는 것
+  async function aliveOf(ids) {
+    if (!ids.length) return [];
+    const [rows, marks] = await Promise.all([sbSelect("lesson_sessions", `select=id,student_id,trainer_id,played_at,games,created_by,memo,settled_period,lesson_enrollment_id&id=in.(${ids.join(",")})`),
+      sbSelect("lesson_sessions", `select=id,games,created_by&created_by=in.(${ids.flatMap((id) => [`"void:${id}"`, `"void:${id}:rev"`]).join(",")})`)]);
+    const { voided } = voidState(marks);
+    return rows.filter((r) => Number(r.games) > 0 && !voided.has(Number(r.id)));
+  }
+
   // 그날 줄 가운데 개인 레슨의 것 — 「수업 기록하기」에 개인으로 적었거나, 그날 끝난 개인 예약 「완료」의 줄
   async function personalRows(rows, near, day) {
     const plain = rows.filter((r) => !r.meta?.rule);
@@ -103,14 +122,24 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
 
     // 붙은 앞(뒤) 칸이 먼저 기록돼 있다 — 그때 정한 규칙으로 두 칸을 합쳐 세고 나머지만 뺀다
     const touching = near.filter((n) => n.status === "done" && pairable(h, n)).map((n) => n.id);
-    const taken = new Set(live.flatMap((r) => pairedWith(r.meta)));   // 이미 짝을 찾은 앞 칸
-    const prior = live.find((r) => r.meta && !r.meta.paired && r.meta.rule && !bookingsOf(r.meta).some((b) => taken.has(b)) && bookingsOf(r.meta).some((b) => touching.includes(b))
-      && Number(r.meta.minutes || 0) + Number(own || 0) <= PAIR_MAX_MIN);
+    //   칸 하나는 짝을 하나만 갖는다 — 취소된 줄의 짝도 짝이다(되살리면 다시 한 수업이 된다). 날짜를 고쳐 멀어진 줄도 찾는다
+    let prior = null, cancelled = [];
+    if (touching.length && own) {
+      const marks = await marksOf(studentId, trainerId), taken = new Set([...marks.values()].flatMap((m) => (pairedWith(m).length ? [...pairedWith(m), ...bookingsOf(m)] : [])));
+      const newest = new Set();                                              // 칸마다 마지막 줄만 — 고쳐서 바뀐 옛 줄은 보지 않는다
+      const free = [...marks].filter(([, m]) => { const k = bookingsOf(m).join(); return !newest.has(k) && newest.add(k); }).filter(([, m]) => !m.paired && !bookingsOf(m).some((b) => taken.has(b)) && bookingsOf(m).some((b) => touching.includes(b))
+        && Number(m.minutes || 0) + own <= PAIR_MAX_MIN);
+      const [row] = (await aliveOf(free.map(([k]) => k))).sort((x, y) => Number(x.id) - Number(y.id));
+      if (row) prior = { ...row, meta: marks.get(Number(row.id)) };
+      else if (free.length) cancelled = bookingsOf(free[0][1]);           // 붙은 칸의 기록이 취소돼 있다 — 나중에 되살리면 합쳐 세도록 짝만 적어 둔다
+    }
     if (prior) {
       const total = Number(prior.meta.matches || 0) + Number(matches || 0);
-      const plan = await vouchers.plan({ studentId, trainerId, minutes: Number(prior.meta.minutes) + own, matches: total || null, day: prior.played_at,
+      const alone = deduct({ rule: prior.meta.rule, minutes: own, matches });      // 이 칸만 남아도 셀 수 있어야 한다
+      const both = await vouchers.plan({ studentId, trainerId, minutes: Number(prior.meta.minutes) + own, matches: total || null, day: prior.played_at, at: prior.meta.at,
         rule: prior.meta.rule, already: Number(prior.games) });
-      return { ...base, kind: "second", plan, prior, day: prior.played_at, minutes: own, partner: null };
+      //   둘째 칸 판수를 비웠으면(옛 앱) 첫 칸에 적은 것이 두 칸 전부다 — 줄을 나누지 않고 첫 줄을 두 칸 몫으로 고쳐 적는다
+      return { ...base, kind: "second", merge: !alone.ok, plan: both, prior, day: Math.abs(Date.parse(prior.played_at) - Date.parse(day)) > 86400_000 ? day : prior.played_at, minutes: own, partner: null };
     }
 
     const today = live.filter((r) => r.played_at === day);
@@ -126,8 +155,9 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
     if (pair && !partner) throw stop(409, "pair_not_found");
     const partners = pair ? [partner] : [];
     const minutes = own == null ? null : own + partners.reduce((n, p) => n + Number(p.s.duration_min || 0), 0);
-    const plan = await vouchers.plan({ studentId, trainerId, minutes, matches, day });
-    return { ...base, kind, plan, partners, lead: partners.length ? Number(lead.id) : id, minutes, voided: voidedOn(day) };
+    const at = kstDate(lead.s.slot_start) === day ? lead.s.slot_start : null;
+    const plan = await vouchers.plan({ studentId, trainerId, minutes, matches, day, at });
+    return { ...base, kind, plan, partners, at, cancelled: partners.length ? [] : cancelled, lead: partners.length ? Number(lead.id) : id, minutes, voided: voidedOn(day) };
   }
 
   const keyOf = (d) => crypto.createHash("sha256").update(JSON.stringify([d.kind, Number(d.h.b.id), d.partners.map((p) => p.id), d.day,
@@ -169,8 +199,8 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
       const [again] = await answered(requestKey);
       if (again && bookingsOf(again.detail).includes(id)) {
         const d = again.detail;
-        const zero = d.request_points === 0;            // 붙은 둘째 칸이라 더 빠진 것이 없던 요청
-        return { resolved: true, status: "done", outcome: "recorded", repeated: true, ...numbers(zero ? 0 : d.games, zero ? 0 : d.from_old, zero ? 0 : d.from_new, d), playedAt: d.played_at || null,
+        const zero = d.request_points === 0, part = zero ? null : d.request_points;            // 붙은 둘째 칸이라 이 요청에서 빠진 것이 줄의 회차와 다르다
+        return { resolved: true, status: "done", outcome: "recorded", repeated: true, ...numbers(zero ? 0 : part ?? d.games, zero ? 0 : d.from_old, zero ? 0 : d.from_new, d), playedAt: d.played_at || null,
                  ...(await after(studentId, trainerId)) };
       }
       const now = await head(id);                       // 잠금 안에서 다시 읽는다 — 앞 요청이 방금 닫았을 수 있다
@@ -200,16 +230,23 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
       }
 
       const p = d.plan, all = [id, ...d.partners.map((x) => x.id)];
-      const extra = { booking_ids: all, student_id: studentId, trainer_id: trainerId, played_at: d.day, typed: matches,
+      const extra = { booking_ids: all, student_id: studentId, trainer_id: trainerId, played_at: d.day, typed: matches, at: d.kind === "second" ? d.prior.meta.at ?? null : d.at,
+        ...(d.cancelled?.length ? { pair_with: d.cancelled } : {}),
         ...(requestKey ? { request_key: requestKey } : {}), ...(d.partners.length || d.kind === "second" ? { paired: true } : {}) };
       await vouchers.saveMatches(p, { target: `slot_bookings:${id}`, staff, ...extra });    // 못 남기면 여기서 던진다 — P 는 안 빠졌다
       let sessionId = null;
-      if (d.kind === "second" && p.games === 0) {
-        // 첫 칸에서 이미 다 빠졌다 — 예약만 닫고, 첫 줄의 표시를 두 칸 몫으로 고쳐 적는다
+      if (d.kind === "second" && (d.merge || p.games === 0)) {
+        // 첫 칸에서 이미 다 빠졌으면(30분 칸) 예약만 닫고, 같은 합을 두 칸에 나눠 다시 적는다(0P 줄은 없다). merge 면 첫 줄 하나가 두 칸을 맡는다
+        const whole = { ...d.prior.meta, minutes: Number(d.prior.meta.minutes) + d.minutes, booking_ids: [...bookingsOf(d.prior.meta), id], paired: true };
+        const part = { meta: { rule: p.rule, minutes: d.minutes, matches, booking_ids: [id], pair_with: bookingsOf(d.prior.meta), student_id: studentId, trainer_id: trainerId }, day: d.day, self: true };
+        const ch = await settle({ studentId, trainerId, rule: p.rule, parts: d.merge ? [partOf(d.prior, { meta: whole, self: true, edited: true })] : [partOf(d.prior), part] });
+        if (!ch.ok) throw stop(400, ch.code);
         const out = await close(null);
         if (out?.error) throw stop(null, out.error);
-        await vouchers.linkSession({ ...p, games: Number(d.prior.games), fromOld: d.prior.meta.from_old, fromNew: d.prior.meta.from_new }, d.prior.id,
-          { staff, ...extra, request_points: 0, booking_ids: [...bookingsOf(d.prior.meta), id] });
+        const w = await commit(ch, { staff, studentId, trainerId, self: d.merge ? { typed: matches, request_points: p.games, ...(requestKey ? { request_key: requestKey } : {}) } : { ...extra, request_points: 0 } });
+        if (w.error) await reopen(id, w.uncertain, { trainerId, studentId, day: d.day });
+        sessionId = w.self.id;
+        d.seen.push(Number(sessionId), ...w.others.map((o) => Number(o.to.id)));
       } else {
         const out = await close(p.games);
         if (out?.error) throw stop(null, out.error);
@@ -248,9 +285,15 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
   async function writeRow({ studentId, trainerId, bookingId, games, day }) {
     const w = await recorder.writeLessonRows({ trainerId, entries: [{ sid: studentId, games }], playedAt: day, memo: null, createdBy: "portal", closeBookings: false });
     if (!w.error && w.inserted?.length) return w.inserted[0].id;
-    // 예약은 닫혔는데 P 가 안 들어갔다 — 다시 열어 둔다
-    console.error("group_row_write", bookingId, "기록 실패 — 예약을 다시 연다");
-    await sbPatch("slot_bookings", `id=eq.${Number(bookingId)}&status=eq.done`, { status: "booked" }).catch((e) => console.error("group_reopen", bookingId, e?.status || e?.message));
+    return reopen(bookingId, w.uncertain, { trainerId, studentId, day });
+  }
+  // 예약은 닫혔는데 P 가 안 들어갔다 — 안 들어간 것이 확실할 때만 다시 열어 둔다. 모르면 열지 않고 원장에게 알린다(다시 눌러 두 번 빠지지 않게)
+  async function reopen(bookingId, uncertain, { trainerId, studentId, day }) {
+    if (uncertain) await tell({ bookingId, trainerId, studentId, day, lost: true });
+    else {
+      console.error("group_row_write", bookingId, "기록 실패 — 예약을 다시 연다");
+      await sbPatch("slot_bookings", `id=eq.${Number(bookingId)}&status=eq.done`, { status: "booked" }).catch((e) => console.error("group_reopen", bookingId, e?.status || e?.message));
+    }
     throw stop(503, "portal_unavailable");
   }
 
@@ -264,20 +307,20 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
 
   // ── 예약 없이 적기(POST /lessons 의 그룹) ── entries 는 부르는 쪽이 범위 · 잠긴 달을 본 뒤
   //   길이가 없이 오면(옛 앱) 1월 9일부터는 그날 아직 안 닫은 그룹 예약의 길이를 쓴다 · 그래도 모르면 받지 않는다(최대를 못 정해 적은 숫자가 그대로 빠졌다)
-  async function minutesFrom(studentId, trainerId, day) {
+  async function lengthFrom(studentId, trainerId, day) {
     const rows = (await sbSelect("slot_bookings", `select=id,status,trainer_slots!inner(id,trainer_id,slot_start,duration_min,lesson_type)&student_id=eq.${Number(studentId)}`
       + `&span_head_id=is.null&status=in.(booked,pending_review)&trainer_slots.trainer_id=eq.${Number(trainerId)}`
       + `&trainer_slots.slot_start=gte.${encodeURIComponent(`${day}T00:00:00+09:00`)}&trainer_slots.slot_start=lt.${encodeURIComponent(`${addDays(day, 1)}T00:00:00+09:00`)}`))
       .map((r) => r.trainer_slots).filter((s) => s && GROUP_TYPES.has(s.lesson_type)).sort((a, b) => startOf(a) - startOf(b));
     if (!rows.length || rows.some((s, i) => i && endOf(rows[i - 1]) !== startOf(s))) return null;     // 떨어진 두 칸이면 어느 것인지 모른다
     const sum = rows.reduce((n, s) => n + Number(s.duration_min || 0), 0);
-    return sum > 0 && sum <= PAIR_MAX_MIN ? sum : null;
+    return sum > 0 && sum <= PAIR_MAX_MIN ? { minutes: sum, at: rows[0].slot_start } : null;
   }
   async function plansFor({ trainerId, studentIds, day, minutes, matches }) {
-    const out = [], ask = minutes == null && R.isNewRule(vouchers.today());
+    const out = [], ask = minutes == null && R.isNewRule(vouchers.today()), now = day === vouchers.today() ? vouchers.nowIso() : null;   // 오늘 것이면 지금까지 시작한 수업만 먼저 쓴 것이다
     for (const sid of studentIds) {
-      const min = ask ? await minutesFrom(sid, trainerId, day) : minutes;
-      const plan = await vouchers.plan({ studentId: sid, trainerId, minutes: min, matches, day });
+      const slot = ask ? await lengthFrom(sid, trainerId, day) : null, min = ask ? slot?.minutes ?? null : minutes;
+      const plan = await vouchers.plan({ studentId: sid, trainerId, minutes: min, matches, day, at: slot?.at || now });
       out.push({ sid, plan: ask && min == null ? { ...plan, ok: false, code: "duration_required" } : plan });
     }
     return out;
@@ -327,52 +370,111 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
     });
   }
 
+  // ════ 한 수업의 셈 — 완료(둘째 칸) · 고치기 · 취소 · 되살리기가 모두 여기를 지난다 ════
+  //   칸마다 줄 하나 · 줄마다 그 칸의 판수와 길이(group.session). 무엇을 누르든 끝나면
+  //     살아 있는 칸들의 빠진 P 합 = 살아 있는 칸들의 판수와 길이를 합쳐 다시 센 값
+  //   이 되게 줄을 바꾼다. 줄은 고쳐 쓰지 않고 취소 표시 + 새 줄로 바꾸며, 한 번에 넣는다(writeSwap).
+  const partOf = (row, extra = {}) => ({ row, meta: row.meta, day: row.played_at, games: Number(row.games), ...extra });
+
   // 붙은 두 칸으로 나눠 적힌 수업의 다른 쪽 줄 — 살아 있는 것만. 날짜를 고쳐 멀어졌어도 찾는다
   async function mateOf(row, meta) {
-    const mine = bookingsOf(meta), want = pairedWith(meta), last = new Map();
+    const mine = bookingsOf(meta), want = pairedWith(meta);
     if (!mine.length) return null;
-    for (const a of await sbSelect("admin_audit", `select=id,target,detail&action=eq.group.session&detail->>student_id=eq.${Number(row.student_id)}&order=id.asc`))
-      last.set(Number(String(a.target).split(":")[1]), a.detail || {});
-    last.delete(Number(row.id));
-    const ids = [...last].filter(([, m]) => m.rule && Number(m.trainer_id) === Number(row.trainer_id)
-      && (bookingsOf(m).some((b) => want.includes(b)) || pairedWith(m).some((b) => mine.includes(b)))).map(([id]) => id);
-    if (!ids.length) return null;
-    const [rows, marks] = await Promise.all([sbSelect("lesson_sessions", `select=id,played_at,games,created_by&id=in.(${ids.join(",")})`),
-      sbSelect("lesson_sessions", `select=id,games,created_by&created_by=in.(${ids.flatMap((id) => [`"void:${id}"`, `"void:${id}:rev"`]).join(",")})`)]);
-    const { voided } = voidState([...rows, ...marks]);
-    const mate = rows.filter((r) => Number(r.games) > 0 && !voided.has(Number(r.id))).pop();
-    return mate ? { id: Number(mate.id), day: mate.played_at, games: Number(mate.games), meta: last.get(Number(mate.id)) } : null;
+    const marks = await marksOf(row.student_id, row.trainer_id);
+    marks.delete(Number(row.id));
+    const [mate] = await aliveOf([...marks].filter(([, m]) => !bookingsOf(m).some((b) => mine.includes(b))
+      && (bookingsOf(m).some((b) => want.includes(b)) || pairedWith(m).some((b) => mine.includes(b)))).map(([k]) => k));
+    return mate ? { ...mate, meta: marks.get(Number(mate.id)) } : null;
   }
 
-  // ── 고치기 ── 저장해 둔 규칙 · 길이로 다시 센다. 표시가 없는 줄이면 null(부르는 쪽이 종전대로)
-  //   붙은 두 칸이면 두 칸의 판수와 길이를 합쳐 다시 센 뒤 다른 칸에서 이미 빠진 P 를 뺀 나머지만 적는다. 다른 칸의 줄은 건드리지 않는다.
-  //   나머지가 0 이면 mergeInto — 이 줄은 취소하고 다른 칸 줄에 두 칸 몫을 적는다(0P 줄은 DB 가 받지 않는다).
+  // 칸마다 빠질 P 를 정하고 어떤 줄을 바꿀지 만든다. 쓰지 않는다.
+  //   parts = [{ row?, meta, day, games?(지금 빠져 있는 P · 없으면 새로 넣을 칸), self?(지금 누른 칸), old?(되살릴 옛 줄) }] — 끝난 뒤 살아 있을 칸 전부(한 칸 또는 두 칸)
+  //   drop = 이번에 취소할 줄. 지금 누른 칸만 바꿔서 합이 맞으면 다른 칸은 건드리지 않는다. 안 맞으면 앞 칸부터 다시 나눈다.
+  async function settle({ studentId, trainerId, parts, rule, drop = null }) {
+    const sum = (k) => parts.reduce((n, p) => n + Number(p.meta[k] || 0), 0);
+    const minutes = parts.some((p) => p.meta.minutes == null) ? null : sum("minutes"), matches = sum("matches") || null;
+    const d = parts.length ? deduct({ rule, minutes, matches }) : { ok: true, games: 0, cap: null };
+    if (!d.ok) return d;
+    const want = parts.map((p) => p.games ?? null), P = d.games;
+    if (parts.length && want.reduce((n, g) => n + (g ?? NaN), 0) !== P) {
+      const i = Math.max(0, parts.findIndex((p) => p.self)), rest = want.reduce((n, g, k) => n + (k === i ? 0 : Number(g || 0)), 0);
+      if (P - rest >= 1) want[i] = P - rest;
+      else {                                              // 다른 칸이 이미 더 빠져 있다 — 앞 칸부터 다시 나눈다
+        const first = parts.findIndex((p) => !pairedWith(p.meta).length), a = first < 0 ? 0 : first, alone = deduct({ rule, minutes: parts[a].meta.minutes, matches: parts[a].meta.matches });
+        if (P < parts.length) return { ok: false, code: "games_required" };
+        want[a] = Math.max(1, Math.min(alone.ok ? alone.games : P, P - 1)); want[1 - a] = P - want[a];
+      }
+    }
+    // 전에 산 P 에서 빠진 몫 — 바꾸는 줄들이 이미 쓴 것과 아직 남은 것까지
+    const moved = parts.map((p, i) => ({ ...p, want: want[i], change: !p.row || p.edited || want[i] !== p.games || p.meta.rule !== rule }));
+    const day = parts[0]?.day;
+    let pool = moved.some((p) => p.change || p.old) ? moved.filter((p) => p.row && !p.old && p.change).reduce((n, p) => n + Number(p.meta.from_old || 0), Number(drop?.meta?.from_old || 0))
+      + await vouchers.oldLeft({ studentId, trainerId, day, at: parts.map((p) => p.meta.at).filter(Boolean).sort()[0] || null, counted: [drop, ...parts.map((p) => p.row)].filter(Boolean).map((r) => Number(r.id)) }) : 0;
+    const rows = [], next = [];
+    const mark = (r, sign, memo = null) => ({ created_by: `void:${r.id}${sign > 0 ? ":rev" : ""}`, played_at: r.played_at, games: sign * Number(r.games), memo, lesson_enrollment_id: r.lesson_enrollment_id ?? null });
+    if (drop) rows.push(mark(drop, -1));
+    for (const p of moved) {
+      if (p.old) rows.push(mark(p.row, 1));                // 되살리기 — 값이 달라졌으면 아래에서 새 줄로 바꾼다
+      if (!p.change) continue;
+      if (p.row) rows.push(mark(p.row, -1, SWAPPED));
+      const fromOld = p.dateOnly ? Math.min(p.want, Number(p.meta.from_old || 0)) : Math.min(p.want, pool); pool -= fromOld;
+      next.push({ part: p, at: rows.length, plan: { rule, minutes: p.meta.minutes ?? null, matches: p.meta.matches ?? null, cap: d.cap ?? null, games: p.want, unknownLength: d.unknownLength, fromOld, fromNew: p.want - fromOld } });
+      rows.push({ created_by: "portal", played_at: p.day, games: p.want, memo: p.row?.memo ?? null, lesson_enrollment_id: p.row?.lesson_enrollment_id ?? null });
+    }
+    return { ok: true, total: P, rows, next, parts: moved, locks: moved.filter((p) => p.change && p.row && !p.self).map((p) => ({ day: p.row.played_at, period: p.row.settled_period || null })) };
+  }
+
+  // settle 이 정한 것을 쓴다 — 판수를 먼저 남기고(못 남기면 던진다) · 줄을 한 번에 넣고 · 새 줄에 표시를 붙인다.
+  //   반환 { self: 누른 칸의 줄, others: [{ from, to, plan }] } | { error, uncertain }
+  async function commit(ch, { staff, studentId, trainerId, self = {} }) {
+    const keep = (p) => { const { rule: _r, matches: _m, games: _g, minutes: _l, cap: _c, from_old: _o, from_new: _n, rules_from: _f, unknown_length: _u, request_key: _k, request_points: _q, ...rest } = p.meta;
+      return { ...rest, played_at: p.day, ...(p.row ? { corrected_from: Number(p.row.id) } : {}), ...(p.self ? self : {}) }; };
+    for (const n of ch.next) if (n.part.row) await vouchers.saveMatches(n.plan, { target: `lesson_sessions:${Number(n.part.row.id)}`, staff, ...keep(n.part) });
+    for (const n of ch.next) if (ch.rows[n.at].lesson_enrollment_id == null) ch.rows[n.at].lesson_enrollment_id = await recorder.resolveEnrollmentId(studentId, trainerId);
+    const w = ch.rows.length ? await recorder.writeSwap({ studentId, trainerId, rows: ch.rows }) : { rows: [] };
+    if (w.error) return w;
+    let me = ch.parts.find((p) => p.self)?.row || null; const others = [];
+    for (const n of ch.next) {
+      const row = { ...w.rows[n.at], played_at: n.part.day, games: n.plan.games };
+      const linked = await vouchers.linkSession(n.plan, row.id, { staff, ...keep(n.part) });
+      if (!linked) await tell({ studentId, trainerId, day: n.part.day, lost: true });       // 표시가 없으면 다음에 고칠 때 못 센다
+      if (n.part.self) me = { ...row, plan: n.plan }; else others.push({ from: n.part.row, to: row, plan: n.plan, meta: n.part.meta });
+    }
+    return { self: me, others, marks: w.rows };
+  }
+
+  // 기록 화면의 세 단추 — op: correct(고치기) · cancel(취소) · restore(되살리기). 그룹 레슨 표시가 있는 줄에만 부른다.
   //   옛 앱은 판수 칸에 빠진 P 를 채워 둔다 — 그 값이 그대로 오면 판수는 안 고친 것으로 본다.
-  async function recount(row, meta, { games, durationMin }) {
-    if (!meta?.rule) return null;
+  //   반환 settle 과 같다 · 바뀌는 것이 없으면 { ok:false, code:"invalid_body" }
+  async function change(op, row, meta, { games = null, durationMin = null, playedAt = null } = {}) {
+    const mate = await mateOf(row, meta), studentId = Number(row.student_id), trainerId = Number(row.trainer_id);
+    const other = mate ? [partOf(mate)] : [];
+    if (op === "cancel") return settle({ studentId, trainerId, parts: other, rule: mate?.meta.rule, drop: { ...row, meta } });
+    const now = { ...row, meta };
+    if (op === "restore") return settle({ studentId, trainerId, parts: [partOf(now, { self: true, old: true }), ...other], rule: mate?.meta.rule || meta.rule });
     const matches = games == null || (games === Number(row.games) && games !== meta.matches && durationMin == null) ? meta.matches ?? null : games;
-    const minutes = durationMin ?? meta.minutes ?? null;
+    const minutes = durationMin ?? meta.minutes ?? null, day = playedAt || row.played_at;
     const alone = deduct({ rule: meta.rule, minutes, matches });
     if (!alone.ok) return alone;
-    const changed = !(minutes === (meta.minutes ?? null) && matches === (meta.matches ?? null));
-    const keep = { booking_ids: bookingsOf(meta), student_id: meta.student_id, trainer_id: meta.trainer_id, ...(meta.paired ? { paired: true } : {}), ...(meta.direct ? { direct: true } : {}),
-      ...(pairedWith(meta).length ? { pair_with: pairedWith(meta) } : {}) };
-    const planOf = (d, P, fromOld) => ({ rule: meta.rule, minutes, matches, cap: d.cap, games: P, unknownLength: d.unknownLength, fromOld, fromNew: P - fromOld });
-    if (!changed) { const P = Number(row.games), fromOld = Math.min(P, Number(meta.from_old || 0)); return { ok: true, plan: planOf(alone, P, fromOld), keep }; }   // 날짜만 고쳤다
-    const mate = await mateOf(row, meta);
-    const both = mate ? { minutes: minutes == null || mate.meta.minutes == null ? null : minutes + Number(mate.meta.minutes), matches: Number(matches || 0) + Number(mate.meta.matches || 0) || null } : null;
-    const d = mate ? deduct({ rule: meta.rule, ...both }) : alone;
-    if (!d.ok) return d;
-    const P = mate ? d.games - mate.games : d.games;
-    if (P <= 0) return { ok: true, plan: planOf(d, 0, 0), keep, mergeInto: { id: mate.id, day: mate.day,
-      plan: { ...planOf(d, mate.games, Math.min(mate.games, Number(mate.meta.from_old || 0))), ...both },
-      keep: { ...keep, booking_ids: [...new Set([...bookingsOf(mate.meta), ...keep.booking_ids])], paired: true, pair_with: undefined } } };
-    // 전에 산 P 에서 빠진 몫 — 이 줄이 이미 쓴 것과 아직 남은 것까지
-    const fromOld = Math.min(P, Number(meta.from_old || 0) + await vouchers.oldLeft({ studentId: row.student_id, trainerId: row.trainer_id, day: row.played_at }));
-    return { ok: true, plan: planOf(d, P, fromOld), keep };
+    if (mate && Number(minutes || 0) + Number(mate.meta.minutes || 0) > PAIR_MAX_MIN) return { ok: false, code: "invalid_body" };   // 두 칸을 합쳐 4시간까지
+    const same = minutes === (meta.minutes ?? null) && matches === (meta.matches ?? null);
+    if (same && day === row.played_at) return { ok: false, code: "invalid_body" };
+    return settle({ studentId, trainerId, rule: meta.rule, parts: [partOf(now, { meta: { ...meta, minutes, matches }, day, self: true, edited: true, dateOnly: same,
+      ...(same || other.length ? {} : { games: alone.games }) }), ...other] });
   }
 
-  return { head, decide, liveRows, complete, preview, previewDirect, direct, recount, lock, lockKey, numbers };
+  // 새 줄로 바뀐 옛 줄들 — 되살리면 같은 수업이 두 번 빠진다. marks = 그 줄들의 취소 표시(memo 포함)
+  async function replacedOf(ids, marks) {
+    const last = new Map(), out = new Set();
+    for (const m of [...marks].sort((a, b) => Number(a.id) - Number(b.id))) { const v = voidRef(m); if (v && !v.restore) last.set(v.id, m.memo); }
+    const rest = [];
+    for (const id of ids.map(Number)) if (last.get(id) === SWAPPED) out.add(id); else rest.push(id);
+    if (rest.length) for (const a of await sbSelect("admin_audit", `select=target&action=eq.session.correct&target=in.(${rest.map((id) => `"lesson_sessions:${id}"`).join(",")})`))
+      out.add(Number(String(a.target).split(":")[1]));                                                                   // 표시를 적기 전에 고친 것
+    return out;
+  }
+
+  return { head, decide, liveRows, complete, preview, previewDirect, direct, change, commit, replacedOf, tell, lock, lockKey, numbers };
 }
 
-module.exports = { groupLessons, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN };
+module.exports = { groupLessons, SWAPPED, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN };

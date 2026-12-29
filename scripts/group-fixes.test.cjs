@@ -10,7 +10,8 @@ const slot = (id, hm, min, o = {}) => ({ id, slot_start: kst(o.day || D, hm), du
 const PAIR = { slots: [slot(1, "18:00", 120), slot(2, "20:00", 120)], bookings: [{ id: 21, slot_id: 1 }, { id: 22, slot_id: 2 }] };
 const lessons = (w) => w.db.lesson_sessions.filter((r) => r.games > 0);
 const metaOf = async (w, id) => (await w.vouchers.sessionsMeta([id])).get(id);
-const re = async (w, row, v) => w.g.recount(row, await metaOf(w, row.id), v);
+const re = async (w, row, v) => { const ch = await w.g.change("correct", row, await metaOf(w, row.id), v); if (ch.ok) await w.g.commit(ch, { staff: w.staff, studentId: S, trainerId: T }); return ch; };
+const alive = (w) => { const gone = new Set(w.db.lesson_sessions.map((r) => /^void:(\d+)$/.exec(r.created_by)?.[1]).filter(Boolean).map(Number)); return lessons(w).filter((r) => !gone.has(r.id)); };
 const nth = (fn, n) => { let k = 0; return (hit) => { if (hit && ++k === n) throw new Error(fn); }; };
 const silent = async (fn) => { const e = console.error, l = console.log; console.error = console.log = () => {}; try { return await fn(); } finally { console.error = e; console.log = l; } };
 
@@ -19,9 +20,10 @@ test("2 붙은 두 칸 고치기 — 합쳐 다시 세고 다른 칸이 쓴 몫�
   for (const [a, b, which, to, sum] of [[3, 9, 1, 8, 10], [3, 9, 0, 5, 10], [3, 9, 1, 2, 5], [2, 3, 0, 4, 7], [2, 3, 1, 1, 3]]) {
     const w = world({ ...PAIR, enroll: [{ size: 30, paid: OLD }] });
     await w.done(21, { matches: a }); await w.done(22, { matches: b });
-    const row = lessons(w)[which], mate = lessons(w)[1 - which], out = await re(w, row, { games: to });
-    assert.equal(out.plan.games + mate.games, sum, `${a}+${b} 의 ${which} 번 → ${to}`);
-    if (which === 1) assert.deepEqual(out.keep.pair_with, [21]);
+    await re(w, lessons(w)[which], { games: to });
+    assert.equal(w.spent(), sum, `${a}+${b} 의 ${which} 번 → ${to}`);
+    const metas = [...(await w.vouchers.sessionsMeta(alive(w).map((r) => r.id))).values()];
+    assert.deepEqual(metas.map((m) => m.pair_with || null).filter(Boolean), [[21]]);
   }
 });
 test("2 새 규칙의 두 칸 — 길이대로 5+5 · 3시간+1시간 8+2", async () => {
@@ -29,17 +31,17 @@ test("2 새 규칙의 두 칸 — 길이대로 5+5 · 3시간+1시간 8+2", asyn
     const w = world({ slots: [slot(1, "18:00", m1), slot(2, m1 === 180 ? "21:00" : "20:00", m2)], bookings: PAIR.bookings, enroll: [{ size: 30, paid: NEW }] });
     await w.done(21, { matches: 3 }); await w.done(22, { matches: 3 });
     assert.deepEqual(lessons(w).map((r) => r.games), parts);
-    assert.equal((await re(w, lessons(w)[1], { games: 7 })).plan.games, parts[1]);
+    await re(w, lessons(w)[1], { games: 7 });
+    assert.deepEqual(alive(w).map((r) => r.games), parts);
   }
 });
-test("2 나머지가 0 이면 다른 칸 줄에 합친다", async () => {
+test("2 다른 칸이 이미 더 썼으면 두 칸을 다시 나눈다 — 합이 새로 센 값과 같다", async () => {
   const w = world({ ...PAIR, enroll: [{ size: 30, paid: OLD }] });
   await w.done(21, { matches: 9 }); await w.done(22, { matches: 9 });               // 5 + 5
-  const [a, b] = lessons(w); assert.deepEqual([a.games, b.games], [5, 5]);
-  const meta = await metaOf(w, a.id);
-  await w.vouchers.linkSession({ ...meta, matches: 1, fromOld: 5, fromNew: 0 }, a.id, { booking_ids: [21], student_id: S, trainer_id: T, played_at: D });
-  const out = await re(w, b, { games: 1 });
-  assert.deepEqual([out.plan.games, out.mergeInto.id, out.mergeInto.plan.games, out.mergeInto.plan.matches], [0, a.id, 5, 2]);
+  assert.deepEqual(lessons(w).map((r) => r.games), [5, 5]);
+  await re(w, alive(w)[0], { games: 1 }); assert.equal(w.spent(), 10);              // 1 + 9 판
+  await re(w, alive(w).find((r) => r.games === 5), { games: 1 });
+  assert.deepEqual([w.spent(), alive(w).map((r) => r.games)], [2, [1, 1]]);         // 1 + 1 판
 });
 
 test("3 저장은 됐는데 답이 끊겨도 두 번 넣지 않는다 — 바로 적기 5 그대로 · 둘째 칸 합 10", async () => {
@@ -50,7 +52,7 @@ test("3 저장은 됐는데 답이 끊겨도 두 번 넣지 않는다 — 바로
     assert.equal(w.spent(), 5);
     const x = world({ ...PAIR, enroll: [{ size: 30, paid: NEW }], wrap: lose(1) });
     await x.done(21, { matches: 3 }); await x.done(22, { matches: 3 });
-    assert.deepEqual([x.spent(), x.told.length], [10, 0]);
+    assert.deepEqual([x.spent(), x.told.map((t) => !!t.found)], [10, [true]]);               // 찾아서 이었다는 것을 원장에게 한 번 알린다
   });
 });
 test("3 정말 안 들어갔으면 넣지 않은 것으로 답한다 · 칸이 없다는 오류일 때만 칸을 빼고 다시 넣는다", async () => {
@@ -140,6 +142,46 @@ test("10 1월 9일부터 길이 없이 온 그룹 — 그날 예약의 길이를
   const none = world({ enroll }); assert.equal(await go(none), "duration_required"); assert.equal(none.spent(), 0);
   assert.equal(await go(world({ enroll, slots: [slot(1, "10:00", 120), slot(2, "20:00", 120)], bookings: PAIR.bookings })), "duration_required");
   assert.equal(await go(world({ enroll: [{ size: 30, paid: OLD }], now: kst("2027-01-08", "23:00") }), "2027-01-08"), 9);
+});
+
+// ── 다시 확인한 보고서(2026-12-30)의 다 · 라 · 마 ──
+const BOTH = [{ size: 5, paid: OLD }, { size: 30, paid: NEW }];
+test("다 같은 날 더 늦게 시작하는 개인 레슨은 낮 그룹의 규칙에 끼어들지 않는다 — 잡아 둔 것 · 먼저 완료한 것 둘 다", async () => {
+  const slots = (hm) => [slot(1, "14:00", 120), slot(2, hm, 60, { type: "personal" })];
+  const held = (hm) => world({ slots: slots(hm), bookings: [{ id: 21, slot_id: 1 }, { id: 22, slot_id: 2, games_held: 5 }], enroll: BOTH });
+  const done = (hm) => world({ slots: slots(hm), bookings: [{ id: 21, slot_id: 1 }, { id: 22, slot_id: 2, status: "done" }], sessions: [{ played_at: D, games: 5 }], enroll: BOTH });
+  for (const make of [held, done]) {
+    assert.equal((await make("20:00").done(21, { matches: 2 })).points, 2);                  // 저녁 레슨은 아직 안 쓴 것 — 옛 회차가 남아 있다
+    assert.equal((await make("10:00").done(21, { matches: 2 })).points, 5);                  // 오전 레슨이 옛 회차를 다 썼다
+  }
+});
+test("라 돌려드린 회차와 무료 회차는 이미 끝난 수업에 쓰이지 않는다 — 다음 그룹이 옛 규칙대로 빠진다", async () => {
+  for (const [type, paid] of [["return", OLD], ["free", "2027-01-08"]]) {
+    const w = world({ slots: [slot(1, "14:00", 120)], bookings: [{ id: 21, slot_id: 1 }], enroll: [{ size: 10, paid: OLD }, { size: 10, paid: NEW }],
+      sessions: [{ played_at: "2026-12-20", games: 10 }, { played_at: "2027-01-15", games: 5 }] });
+    const at = kst("2027-01-19", "12:00");
+    w.db.games_adjust_requests.push({ id: 60, student_id: S, trainer_id: T, kind: "compensation", remaining_delta: 5, status: "approved", decided_at: at, created_at: at });
+    w.db.lesson_sessions.push({ id: 700, student_id: S, trainer_id: T, played_at: "2027-01-19", games: -5, created_by: "adjreq:60", created_at: at });
+    await w.vouchers.saveGrant(60, { type, staff, date: paid, ...(type === "return" ? { enrollmentId: 100, paidOn: OLD } : {}) });
+    assert.deepEqual((await packs(w)).map((p) => p[0]), [5, 5], type);                       // 1월 15일 수업은 새 회차에서 빠진 그대로
+    assert.equal((await w.done(21, { matches: 2 })).points, 2, type);
+  }
+});
+test("마 둘째 칸이 저장됐는지 모르면 예약을 다시 열지 않고 원장에게 알린다 — 다시 눌러도 더 빠지지 않는다", async () => {
+  await silent(async () => {
+    let blind = false;
+    const w = world({ ...PAIR, enroll: [{ size: 30, paid: NEW }], wrap: (d) => {
+      const put = d.sbInsertMany, get = d.sbSelect;
+      d.sbInsertMany = async (t, r) => { const v = await put(t, r); if (t === "lesson_sessions") { blind = true; throw new Error("answer lost"); } return v; };
+      d.sbSelect = async (t, q) => { if (blind && t === "lesson_sessions") throw new Error("read lost"); return get(t, q); };
+    } });
+    await w.done(21, { matches: 3 });
+    await w.done(22, { matches: 3 }).catch(() => {});
+    assert.deepEqual([w.st(22), w.told.length, w.told[0]?.lost, w.spent()], ["done", 1, true, 10]);
+    blind = false;
+    await w.done(22, { matches: 3 });
+    assert.deepEqual([w.spent(), w.told.length], [10, 1]);
+  });
 });
 
 // ── 무료 회차와 돌려드린 회차(약관 제6조의2) ──

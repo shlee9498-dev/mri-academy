@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const V = require("../voucher-rules.cjs");
 const { groupLessons } = require("../group-lessons.cjs");
 const createLessonRecorder = require("../lesson-record.cjs");
+const { wired } = require("./server-wiring.cjs");
 
 const T = 4, S = 10;                                              // 트레이너 · 수강생(가짜)
 const kst = (ymd, hm) => new Date(`${ymd}T${hm}:00+09:00`).toISOString();
@@ -48,7 +49,7 @@ function world({ enroll = [], sessions = [], slots = [], bookings = [], now = ks
   const fail = { audit: null };
   const sbInsert = async (table, row) => { await tick(); if (table === "admin_audit" && fail.audit === row.action) throw new Error("audit down"); const r = { id: ++seq, ...(table === "games_adjust_requests" ? { status: "pending", created_at: now } : {}), ...row }; (db[table] = db[table] || []).push(r); return r; };
   const sbInsertMany = async (table, rows) => { await tick(); return rows.map((row) => { const r = { id: ++seq, ...row }; db[table].push(r); return { ...r }; }); };
-  const sbPatch = async (table, q, patch) => { const m = /^id=eq\.(\d+)&status=eq\.(\w+)$/.exec(q); for (const r of db[table]) if (r.id === Number(m[1]) && r.status === m[2]) Object.assign(r, patch); };
+  const sbPatch = async (table, q, patch) => { const f = q.split("&").map((x) => { const i = x.indexOf("="); return [x.slice(0, i), x.slice(i + 1)]; }); const hit = db[table].filter((r) => f.every(([k, v]) => ok(r[k], v))); for (const r of hit) Object.assign(r, patch); return hit; };
   const left = () => db.lesson_enrollments.filter((e) => e.student_id === S).reduce((n, e) => n + e.games_total, 0) - db.lesson_sessions.filter((s) => s.student_id === S).reduce((n, s) => n + s.games, 0);
   const sbRpc = async (fn, a) => {
     await tick();
@@ -79,8 +80,8 @@ function world({ enroll = [], sessions = [], slots = [], bookings = [], now = ks
   };
   const deps = { sbSelect, sbInsert, sbInsertMany, sbPatch, sbRpc }; wrap?.(deps, db);   // 답이 끊기는 경우 따위를 시험이 끼워 넣는다
   const vouchers = V.voucherRules({ ...deps, now: () => Date.parse(now) });
-  const recorder = createLessonRecorder(deps);
   const told = [];
+  const recorder = createLessonRecorder(wired("lesson-record.cjs", { ...deps, onGamesChanged: () => {}, onFound: (x) => told.push({ ...x, found: true }) }));   // 운영이 넘기는 것만
   const g = groupLessons({ ...deps, recorder, vouchers, notifyOwner: (x) => told.push(x) });
   const staff = { id: T, name: "가짜 트레이너" };
   const done = async (id, o = {}) => { try { return await g.complete({ staff, h: await g.head(id), ...o }); } catch (e) { if (!e.stop) throw e; return { stopped: e.code }; } };

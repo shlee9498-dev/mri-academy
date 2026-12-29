@@ -160,6 +160,18 @@ test("길드별 목록 모양 — 종전 등록 규칙 유지(순서 · 분리 �
   assert.equal(uniq.size + C_RETIRED.length, 42);
 });
 
+test("/수업등록 — 1월 9일 수업부터 그룹은 앱으로 보낸다 · 개인레슨 · 그 앞 날의 그룹 · 강의 · 진단상담은 그대로 · 쓰기 전에 멈춘다", () => {
+  const go = (guboon, type, day) => S.lessonGroupClosed({ guboon, type, day });
+  for (const type of ["관전형", "참여형"]) {
+    assert.match(go("레슨", type, "2027-01-09"), /앱에서 완료해 주세요/);
+    assert.equal(go("레슨", type, "2027-01-08"), null);
+  }
+  for (const [g, t] of [["레슨", null], ["레슨", "개인"], ["강의", null], ["진단상담", null]]) assert.equal(go(g, t, "2027-01-20"), null);
+  const src = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  const from = src.indexOf('itx.commandName !== "수업등록"'), stop = src.indexOf("lessonGroupClosed({", from);
+  assert.ok(from > 0 && stop > from && stop < src.indexOf("runLessonRegister(itx, ctx)", from) && stop < src.indexOf("await itx.deferReply", from));
+});
+
 test("모듈은 부작용이 없다 — env 를 읽지 않고 같은 env 면 같은 목록", () => {
   const a = names(S.mainGuildCommands({ GUILD_ID: "1", LESSON_GUILD_ID: "2" }));
   const b = names(S.mainGuildCommands({ GUILD_ID: "1", LESSON_GUILD_ID: "2" }));

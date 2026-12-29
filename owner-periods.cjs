@@ -3,7 +3,7 @@
 //   기준일(lesson-rules.js NEW_RULES_FROM)부터 등록된 수강권 + 그 직전 한 달에 등록됐거나 결제일을 고친 것(실제 결제한 날이 다를 수 있다).
 //   규칙은 등록한 날이 아니라 **결제한 날**이 정한다 — 등록이 언제든 원장이 고친 결제일을 따른다.
 //   고치는 것은 두 가지뿐이고 둘 다 admin_audit 한 줄이다(표의 칸을 바꾸지 않는다 — voucher-rules.cjs 가 마지막 줄을 읽는다).
-//     voucher.paid_on  결제한 날을 바로잡는다   voucher.ends_on  끝나는 날을 미룬다(당기지 못한다)
+//     voucher.paid_on  결제한 날을 바로잡는다   voucher.ends_on  끝나는 날을 옮긴다(결제한 날부터 6개월보다 짧게는 안 된다 · 미룬 날은 다시 당길 수 있다)
 //   /api/admin/* 밖에 둔다 — 패널 읽기전용 게이트와 무관하게 원장만 쓰는 길.
 const R = require("./lesson-rules.js");
 const { voucherRules } = require("./voucher-rules.cjs");
