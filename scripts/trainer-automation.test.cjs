@@ -716,6 +716,16 @@ test("§9.84 group-schedules GET/POST/DELETE(keptSlots · overlap · bad_range) 
     assert.deepEqual(sortedKeys(created.json), ["id", "nextSlots"]);
     assert.ok(created.json.nextSlots.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)));
 
+    // 3시간도 연다(§9.91.5 ⑦) · 4시간 한 줄은 받지 않는다(두 줄로 연다) · 자정을 넘기면 안 된다
+    const wd3 = [0, 1, 2, 3, 4, 5, 6].find((d) => d !== otherWd && d !== srv.futWd && d !== 1);
+    const open = (startMin, durationMin) => srv.reqTrainer(8, "POST", "/trainer/group-schedules", {
+      weekday: wd3, startMin, durationMin, kind: "group_join", capacity: 4, validFrom: "2026-12-09" });
+    assert.deepEqual([(await open(1080, 240)).status, (await open(1320, 180)).status], [422, 422]);
+    const h3 = await open(1080, 180);
+    assert.equal(h3.status, 200, JSON.stringify(h3.json));
+    assert.equal((await open(1230, 120)).json.error.code, "overlap", "3시간 끝까지 겹침으로 본다");
+    assert.equal((await open(1260, 120)).status, 200, "맞닿은 다음 칸은 된다");
+
     // DELETE 기존 정기(50): 슬롯 21은 예약 2002 존재(유지 → keptSlots=1), 슬롯 22는 빈 칸(취소)
     const sched50Id = srv.studentPortal.opaqueId("schedule", 50);
     const stopped = await srv.reqTrainer(8, "DELETE", `/trainer/group-schedules/${encodeURIComponent(sched50Id)}`);

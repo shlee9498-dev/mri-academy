@@ -6054,7 +6054,7 @@ PUBG 리플 한 판 폴더는 보통 수십 MB 라 디스코드 첨부 한도(�
 ## 9.84 그룹 정기 시간표 — 정원 4명 · 등록 · 신청 (2026-11-27 · 반장-4 ③ 답 · 오너 OK 11/27 「다 허락할게 시작해」 · 차감은 §9.70 · §9.80.7 그대로) · 서버(경비 · DDL §111 더하기만) → 트레이너 · 수강생 앱(반장)
 
 - 정기 시간표 = 매주 같은 요일 · 시각에 열리는 그룹 수업. 한 줄이 매주 칸(`trainer_slots`, origin `recurring`)을 **2주 앞까지** 자동으로 만든다(1시간 점검). 칸은 지금 그룹 칸과 같아서 차감 · 정산 코드가 그대로 읽는다.
-- 새 표 `group_schedules`(id · staff_id · weekday 0~6 · start_min · duration_min(60 · 120) · kind `group_join|group_watch` · capacity int default 4 · valid_from · valid_to · memo · created_by · created_at · cancelled_at) · `trainer_slots.schedule_id bigint`(어느 정기 줄에서 왔나).
+- 새 표 `group_schedules`(id · staff_id · weekday 0~6 · start_min · duration_min(60 · 120 · 180) · kind `group_join|group_watch` · capacity int default 4 · valid_from · valid_to · memo · created_by · created_at · cancelled_at) · `trainer_slots.schedule_id bigint`(어느 정기 줄에서 왔나).
 - 트레이너 · 원장: `GET /trainer/group-schedules` · `POST /trainer/group-schedules` body `{ weekday, startMin, durationMin, kind, capacity?: 1~4, validFrom, validTo?, memo? }` → `{ id, nextSlots: [날짜…] }` · `DELETE /trainer/group-schedules/:id`(앞으로 만들 칸만 멈춤 · 이미 예약 있는 칸은 그대로).
 - 수강생: 지금 예약 목록에 정기 칸이 「매주 화 20시 · 3/4명」처럼 보이고 신청 · 취소는 **지금 예약 API 그대로**(`POST /bookings` · `DELETE /bookings/:id`). 남은 P 5 미만이면 막힘(§9.78).
 - 오류: `409 slot_full`(정원 참 · 지금 코드) · `409 insufficient_games` · `409 overlap`(같은 트레이너 다른 칸과 겹침 · 못 하는 시간 §9.83 포함) · `422 bad_range`.
@@ -6605,7 +6605,7 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 
 **⑥ 목록 · 고치기** `GET /students/:id/lessons` · `GET /lessons` 의 그룹 줄에 `gamesPlayed` · `points` · `pointsEarlier` · `pointsNew` · `durationMin`. 이 규칙 전에 적은 줄에는 없다. `POST /lessons/:id/correct` 의 그룹 줄은 `games`(판수) · `durationMin` 을 받아 그때 규칙으로 다시 센다.
 
-**⑦ 4시간 열기** `POST /slots` 를 120분으로 두 번. 정기 시간표도 두 줄. 새 그룹 칸은 `lessonType: "participate"`, 정기 시간표는 `group_join`. `spectate` 로 적힌 옛 칸도 같은 규칙이다. 둘째가 실패하면 첫 칸은 열린 채 남으니 앱이 알려야 한다.
+**⑦ 4시간 열기** `POST /slots` 를 120분으로 두 번. 정기 시간표도 두 줄(`durationMin` 은 60 · 120 · 180 을 받는다). 새 그룹 칸은 `lessonType: "participate"`, 정기 시간표는 `group_join`. `spectate` 로 적힌 옛 칸도 같은 규칙이다. 둘째가 실패하면 첫 칸은 열린 채 남으니 앱이 알려야 한다.
 
 ### 9.91.6 원장이 다른 트레이너의 끝난 수업을 닫는다
 - `complete/preview` 와 `complete` 를 원장이 부르면 다른 트레이너 칸도 된다. P · 기록 · 정산은 그 수업의 트레이너 것으로 간다. 끝나지 않은 수업은 409 `not_ended`.

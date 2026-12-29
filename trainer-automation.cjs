@@ -1070,7 +1070,8 @@ function mountTrainerAutomation(app, deps) {
       if (typeof b.weekday !== "number" || !Number.isInteger(b.weekday) || b.weekday < 0 || b.weekday > 6) {
         return fail(res, 422, "bad_range");
       }
-      if (b.durationMin !== 60 && b.durationMin !== 120) return fail(res, 422, "bad_range");
+      // 앱이 새로 여는 것은 2 · 3시간(4시간은 두 줄 · §9.91.5 ⑦). 60 은 종전 앱을 위해 그대로 받는다
+      if (![60, 120, 180].includes(b.durationMin)) return fail(res, 422, "bad_range");
       if (typeof b.startMin !== "number" || !Number.isInteger(b.startMin) || b.startMin < 0 || b.startMin >= 1440
         || b.startMin % 30 !== 0 || b.startMin + b.durationMin > 1440) {
         return fail(res, 422, "bad_range");
