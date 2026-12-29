@@ -264,17 +264,17 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:66p
 .f-plain{display:none}
 [data-first="off"] .f-plain{display:block}
 [data-first="off"] .f-three,[data-first="off"] .f-ask{display:none}
-/* 수업 셋 — 휴대폰은 한 화면에 셋이 다 보이게 그림을 왼쪽에 둔다. 그림 칸은 16:9(1280x720 파일을 그대로 갈아 끼움) */
+/* 수업 셋 — 휴대폰은 그림 옆에 이름과 가격만 가운데로 두고 설명은 그림 아래에 넓게 쓴다(그림 아래가 비지 않게). 그림 칸은 16:9(1280x720 파일을 그대로 갈아 끼움) */
 .doors{display:grid;gap:10px;margin:0;padding:0;list-style:none}
 .doors li{display:grid}
-.door{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:4px 14px;align-items:start;background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:10px;color:var(--sub);transition:border-color .15s ease}
+.door{display:grid;grid-template-columns:minmax(0,46%) minmax(0,1fr);gap:2px 14px;align-items:start;background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:10px;color:var(--sub);transition:border-color .15s ease}
 .door:hover{border-color:var(--pri)}
-.door .pic{grid-row:1/span 4;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#ECE9DD}
+.door .pic{grid-row:1/span 2;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#ECE9DD}
 .door .pic video,.door .pic img{width:100%;height:100%;object-fit:cover;display:block}
-.door h3,.door .nm{font-size:18px;font-weight:800;color:var(--ink);letter-spacing:-.025em;line-height:1.25;margin-top:2px}
+.door h3,.door .nm{font-size:18px;font-weight:800;color:var(--ink);letter-spacing:-.025em;line-height:1.25;align-self:end}
 .door .won{font-weight:800;font-size:14.5px;color:var(--pri-dk);font-variant-numeric:tabular-nums}
-.door p{margin:2px 0 0;font-size:13.5px;line-height:1.5;grid-column:2}
-.door small{display:block;font-size:12.5px;color:var(--mute);margin-top:2px;grid-column:2}
+.door p{margin:8px 4px 0;font-size:14px;line-height:1.5;grid-column:1/-1}
+.door small{display:block;font-size:12.5px;color:var(--mute);margin:2px 4px 2px;grid-column:1/-1}
 .differ{margin:14px 0 0;font-size:14.5px;color:var(--ink);font-weight:600}
 .novice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin-top:14px;padding:12px 16px;border-radius:16px;background:var(--lav);color:var(--ink);font-weight:700;font-size:15px}
 .novice span{font-weight:800;color:var(--pri-dk);font-variant-numeric:tabular-nums}
@@ -529,7 +529,7 @@ html.vr-lock{overflow:hidden}
  .door{grid-template-columns:1fr;align-content:start;gap:4px;padding:12px 12px 20px;border-radius:var(--r)}
  .door .pic{grid-row:auto;border-radius:14px;margin-bottom:10px}
  .door h3,.door .nm{font-size:23px;padding-inline:8px}.door .won{font-size:17px;padding-inline:8px}
- .door p{grid-column:1;font-size:15.5px;line-height:1.6;padding-inline:8px;margin-top:6px}.door small{grid-column:1;font-size:13.5px;padding-inline:8px}
+ .door p{grid-column:1;font-size:15.5px;line-height:1.6;padding-inline:8px;margin:6px 0 0}.door small{grid-column:1;font-size:13.5px;padding-inline:8px;margin:2px 0 0}
  .go{padding-block:18px 40px}
  .go-in{grid-template-columns:1.3fr 1fr;gap:18px 40px;padding:30px 32px;align-items:center}.go h2{font-size:30px}
  .go-steps{grid-column:1/-1;grid-template-columns:repeat(3,1fr);gap:24px;padding-top:18px}
@@ -607,7 +607,7 @@ html.vr-lock{overflow:hidden}
 <button type="button" class="ask-opt" data-ask="dunno" aria-pressed="false">잘 모르겠어</button>
 </div>
 <div class="ask-out" id="askOut" aria-live="polite">
-<span class="ask-pic"><img id="askPic" src="img/three/leveltest.webp" alt="" width="960" height="540" loading="lazy"></span>
+<span class="ask-pic"><img id="askPic" src="assets/pubg-app/tactical/view_07.webp" alt="" width="960" height="540" loading="lazy"></span>
 <div>
 <div class="nm"><b id="askName">레벨테스트</b><span id="askWon">20,000원</span></div>
 <p id="askWhy">언제 출발했고 어느 길로 갔는지 다시보기에 다 남아 있어요. 그 판을 같이 보면 어디서 늦었는지 나와요</p>
@@ -728,7 +728,7 @@ html.vr-lock{overflow:hidden}
 <!-- 5 가격 — 오너 OK 11/27 · #715 · 계약 §9.82 그대로(11/27 결제분부터 · 총무 11/27 「12/1 예약 취소 → 오늘 반영」 · 토스 심사 대상) · 원장 직강 = 오너 OK 11/27(8회 29만 · 16회 55만 · 세트는 화면에서 내림) + 2026-12-13 오너 OK 「낮춰서 많이」(주말 자유반 199k · 직강생 149k · 체험 39k · 통합반 429k · q_1797181). 숫자 · 조건을 다듬지 않는다 -->
 <section id="plans" style="padding-top:8px" aria-label="가격"><div class="wrap">
 <p class="rule-news"><a href="terms.html#notice"><b>1월 9일 결제분부터 레슨 이용 규칙이 바뀌어요</b><span>무엇이 바뀌는지 보기</span></a></p>
-<div class="ptabs" role="tablist" aria-label="가격 종류"><button type="button" role="tab" id="tabLesson" aria-controls="lesson" aria-selected="true" data-tab="lesson">트레이너 레슨</button><button type="button" role="tab" id="tabDirect" aria-controls="direct" aria-selected="false" data-tab="direct" tabindex="-1">이무리 직강</button></div>
+<div class="ptabs" role="tablist" aria-label="가격 종류"><button type="button" role="tab" id="tabLesson" aria-controls="lesson" aria-selected="true" data-tab="lesson">레슨 수강권</button><button type="button" role="tab" id="tabDirect" aria-controls="direct" aria-selected="false" data-tab="direct" tabindex="-1">이무리 직강</button></div>
 <div class="tpanel" id="lesson" role="tabpanel" aria-labelledby="tabLesson">
 <div class="bgn" id="beginner">
 <div class="bgn-top"><div><span class="eyebrow">이무리 원장 관리 · 월 구독</span><h3>배린이반</h3><p>경쟁전을 거의 안 해 봤거나 막 시작한 골드 ~ 플래티넘이라면 여기부터예요</p></div><div class="bgn-won"><b>월 99,000원</b><span>선착순 10명</span></div></div>
@@ -759,7 +759,7 @@ html.vr-lock{overflow:hidden}
 <p class="again"><b>추가 구매</b>도 같은 가격이에요. 이미 듣고 있는 분은 수강생 앱에서 레슨 수강권을 바로 추가 구매해요</p>
 <div class="side">
 <div class="box"><h3>수강권 쓰는 규칙</h3><div class="row">개인레슨 1시간<b>5회</b></div><div class="row">개인레슨 1시간 30분<b>8회</b></div><div class="row">개인레슨 2시간<b>10회</b></div><div class="row">그룹 레슨 2시간<b>5회</b></div><div class="row">그룹 레슨 3시간<b>7회</b></div><div class="row">그룹 레슨 4시간<b>9회</b></div><p>그룹 레슨 횟수는 1월 9일 결제분부터예요. 1월 8일까지 결제한 회차는 1판에 1회씩 쓰고 위 횟수를 넘지 않아요</p><p>그룹 레슨은 수강생 3명과 이무리 원장이 같이 뛰어요</p></div>
-<div class="box"><h3>1:1 정밀 레벨 테스트 (단품)</h3><div class="row">레벨 테스트 · 60~90분<b>20,000원</b></div><p>단품 유료 진단(수강료 차감·진행 후 환불 없음) · 예약 3시간 전까지 취소하면 전액 환불</p></div>
+<div class="box"><h3>레벨테스트</h3><div class="row">다시보기 진단 60~90분<b>20,000원</b></div><p>단품 유료 진단(수강료 차감·진행 후 환불 없음) · 예약 3시간 전까지 취소하면 전액 환불</p></div>
 </div>
 <div class="pnotes">
 <p><b>이용 기간</b>은 1월 9일 결제분부터 결제일부터 6개월이에요. 1월 8일까지 결제한 회차에는 기간이 없어요</p>
@@ -925,10 +925,11 @@ html.vr-lock{overflow:hidden}
     personal: { name: "개인레슨", won: "10회 55,000원부터", go: "원장에게 신청", href: "apply.html?track=10p&utm_source=site&utm_medium=ask", note: "개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요" },
     squad: { name: "스쿼드 강의", won: "직강 8회 290,000원", go: "직강 보기", href: "#direct", note: "직강은 크리스탈, 평균 220딜, 50판부터예요. 아직이면 레벨테스트로 먼저 봐요" }
   };
+  // [수업, 까닭, 그림] — 그림이 없으면 그 수업의 그림을 쓴다
   var ASK = {
     fight: ["personal", "붙을지 말지 고르는 순간이랑 첫 탄 습관은 혼자 못 봐요. 이무리 원장과 둘이 하면서 그 자리에서 고쳐요"],
-    zone: ["leveltest", "언제 출발했고 어느 길로 갔는지 다시보기에 다 남아 있어요. 그 판을 같이 보면 어디서 늦었는지 나와요"],
-    car: ["personal", "어느 길로 붙이고 어디서 내릴지가 문제예요. 다시보기를 멈춰 가며 차 댈 자리부터 짚어요"],
+    zone: ["leveltest", "언제 출발했고 어느 길로 갔는지 다시보기에 다 남아 있어요. 그 판을 같이 보면 어디서 늦었는지 나와요", "assets/pubg-app/tactical/view_07.webp"],
+    car: ["personal", "어느 길로 붙이고 어디서 내릴지가 문제예요. 다시보기를 멈춰 가며 차 댈 자리부터 짚어요", "assets/pubg-app/tactical/view_01.webp"],
     last: ["squad", "마지막엔 네 명이 어디에 서느냐가 갈라요. 원장과 같은 팀으로 뛰면서 그 자리를 바로 들어요"],
     dunno: ["leveltest", "모르는 게 보통이에요. 내 판 다시보기를 60~90분 같이 보면서 어디서 막혔는지 찾아요"]
   };
@@ -939,7 +940,7 @@ html.vr-lock{overflow:hidden}
       opts.forEach(function(o){ o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
       if (a[0] === "personal" && main.getAttribute("data-personal") === "closed") k = KIND.leveltest;
       $("askName").textContent = k.name; $("askWon").textContent = k.won; $("askWhy").textContent = a[1];
-      $("askPic").src = "img/three/" + a[0] + ".webp";
+      $("askPic").src = a[2] || "img/three/" + a[0] + ".webp";
       $("askIf").hidden = !k.note; $("askIf").textContent = k.note || "";
       $("askGo").textContent = k.go; $("askGo").setAttribute("href", k.href);
       if (window.mriTrack) mriTrack("ask_pick", { pick: b.getAttribute("data-ask"), to: a[0] });
@@ -948,7 +949,7 @@ html.vr-lock{overflow:hidden}
   // 스쿼드를 권할 때 버튼은 가격 칸의 스쿼드 탭을 연다
   $("askGo").addEventListener("click", function(){ if (this.getAttribute("href") === "#direct") document.getElementById("tabDirect").click(); });
 })();
-// 가격 탭 — 트레이너 레슨 / 이무리 직강. 하나를 열면 다른 쪽 패널은 통째로 숨긴다. data-tab-open 링크는 해당 탭을 열고 가격 칸으로 간다. 
+// 가격 탭 — 레슨 수강권 / 이무리 직강. 하나를 열면 다른 쪽 패널은 통째로 숨긴다. data-tab-open 링크는 해당 탭을 열고 가격 칸으로 간다. 
 (function(){
   var tabs = document.querySelectorAll(".ptabs [data-tab]");
   function show(name){

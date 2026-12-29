@@ -320,7 +320,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <div class="fld">
         <span class="lbl">신청 방식<span class="req">*</span></span>
         <div class="radios" role="radiogroup" aria-label="신청 방식">
-          <label><input type="radio" name="applyType" value="레벨 테스트" checked>1:1 정밀 레벨 테스트 (20,000원 · 단품)</label>
+          <label><input type="radio" name="applyType" value="레벨 테스트" checked>레벨테스트 (20,000원 · 단품)</label>
           <label><input type="radio" name="applyType" value="레슨 10회 수강권">레슨 10회 수강권 (55,000원)</label>
           <label><input type="radio" name="applyType" value="레슨 20회 수강권">레슨 20회 수강권 (105,000원)</label>
           <label><input type="radio" name="applyType" value="레슨 30회 수강권">레슨 30회 수강권 (150,000원)</label>
@@ -339,7 +339,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
           <p data-rule-old>1월 8일까지 결제하면 처음이어도 바로 시작해요. 첫 수업에서 진단과 코칭을 같이 해요</p>
           <p><a href="terms.html#notice">1월 9일부터 바뀌는 규칙 보기</a></p>
         </div>
-        <div class="hint">트레이너 레슨 수강권은 양도·현금화가 불가한 온라인 1:1·그룹 교육 수강권이며, 정해진 상품 버튼으로만 구매할 수 있어요(임의 금액 입력 불가). <b>이용 기간</b>은 1월 9일 결제분부터 결제일부터 6개월이에요</div>
+        <div class="hint">레슨 수강권은 양도·현금화가 불가한 온라인 1:1·그룹 교육 수강권이며, 정해진 상품 버튼으로만 구매할 수 있어요(임의 금액 입력 불가). <b>이용 기간</b>은 1월 9일 결제분부터 결제일부터 6개월이에요</div>
         <div class="hint"><b>30회 수강권부터 멤버십 첫 결제 할인</b> · 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30회 135,000원 · 100회 432,000원 (10회 · 20회 할인 없음) · <a href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a></div>
         <div class="hint"><b>주말 자유반 · 통합반</b> · 토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요 · 직강생가(149,000원)는 이무리 직강 수강생 전용가 · 확인 후 적용 · 체험(39,000원)은 정규 등록 시 39,000원 차감돼요</div>
       </div>
@@ -440,7 +440,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <!-- 4. 입금 안내 — 금액 · 환불 문구는 사이트 정본(index.html lt-note) 그대로. 토스 심사 대상 · 입금 확인 방법 = §9.64.3 의 1번(입금자명 = 신청한 이름) -->
     <div class="sec pay-box">
       <h2>결제 안내</h2>
-      <p class="pay-main" id="payMainLine">1:1 정밀 레벨 테스트 <b>20,000원</b></p>
+      <p class="pay-main" id="payMainLine">레벨테스트 <b>20,000원</b></p>
       <p class="per-use" data-use hidden>개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</p>
       <p class="member-note" id="formMemberNote" hidden></p>
       <!-- 결제 수단 · 이용 규칙 · 유효기간(VOUCHER_VALIDITY_MONTHS 상수 · null = 표시 보류) · 환불(제7조) -->
@@ -887,8 +887,10 @@ function consultFee(applyType){
   if (applyType === "주말 자유반 직강생가" || applyType === "weekendDirect") return { amount: 149000, key: "weekendDirect", name: "주말 자유반 직강생가 (월)", grobleKey: "weekendDirect", note: "이무리 직강 수강생 전용가 · 확인 후 적용 · 토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요" };
   if (applyType === "주말 자유반 체험" || applyType === "weekendTrial")      return { amount: 39000,  key: "weekendTrial", name: "주말 자유반 체험 (1일)", grobleKey: "weekendTrial", note: "정규 등록 시 39,000원 차감 · 토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요" };
   if (applyType === "통합반" || applyType === "combo")                       return { amount: 429000, key: "combo", name: "통합반 (지정 8회 + 주말 자유반 4주)", grobleKey: "combo", note: "원장 지정 8회 + 주말 자유반 4주 통합 과정 · 토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요" };
-  return { amount: 20000, key: "levelTest", name: "1:1 정밀 레벨 테스트 (단품)" };
+  return { amount: 20000, key: "levelTest", name: "1:1 정밀 레벨 테스트 (단품)", label: "레벨테스트" };
 }
+// 화면에 적는 이름 — name 은 결제창과 영수증에 나가는 이름이라 바꾸지 않는다
+function shownName(f){ return f.label || f.name; }
 // 레슨 수강권을 고르면 가격 바로 옆에 쓰는 횟수를 같이 보인다(신청서 · 결제창 · 입금 안내)
 function setUse(applyType){
   const on = /^레슨 (?:\d+회 수강권|바로 시작)/.test(applyType);
@@ -899,7 +901,7 @@ document.querySelectorAll('input[name="applyType"]').forEach((el) => {
     setUse(el.value);
     const f = consultFee(el.value);
     const line = document.getElementById("payMainLine");
-    if (line) line.innerHTML = `${f.name} <b>${f.amount.toLocaleString()}원</b>`;
+    if (line) line.innerHTML = `${shownName(f)} <b>${f.amount.toLocaleString()}원</b>`;
     setMemberNote("formMemberNote", f);
   });
 });
@@ -968,7 +970,7 @@ async function startPayment(applyType, customerName, phone, consultNo){
   // 추후 수강료 결제(PAYMENT_LIVE) 붙을 때 applyDiscount()로 수강료에 적용.
   const fee = consultFee(applyType);
   currentFee = { name: fee.name, key: fee.key, amount: fee.amount, applyType, grobleKey: fee.grobleKey || "", consultNo: /^\d+$/.test(String(consultNo ?? "")) ? String(consultNo) : "" };
-  document.getElementById("payName").textContent = fee.name;
+  document.getElementById("payName").textContent = shownName(fee);
   document.getElementById("payAmount").textContent = fee.amount.toLocaleString() + "원";
   setUse(applyType);
   setMemberNote("payMemberNote", fee);
@@ -1001,7 +1003,7 @@ payBtn.addEventListener("click", async () => {
   if (window.mriFunnel) mriFunnel.beginCheckout("card", currentFee.applyType, currentFee.amount);
   // 창을 열어 둔 채 1월 9일 0시가 지났으면 이름을 다시 읽어 화면과 결제창을 같게
   currentFee.name = consultFee(currentFee.applyType).name;
-  document.getElementById("payName").textContent = currentFee.name;
+  document.getElementById("payName").textContent = shownName(consultFee(currentFee.applyType));
   if (window.LESSON_RULES) LESSON_RULES.hideOld(document);
   // 주문번호에 신청 번호와 상품 키를 넣는다(토스 orderId 규칙: 영문 · 숫자 · - · _ 6~64자) — 서버가 신청과 상품을 이것으로 맞춘다
   const orderId = "MRI-" + (currentFee.consultNo ? "A" + currentFee.consultNo + "-" : "") + "P" + currentFee.key + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
@@ -1079,7 +1081,7 @@ function showContact(c){
 let depositType = "";   // 계좌이체 안내에 깔린 신청 종류(begin_checkout transfer 용)
 function startDeposit(applyType, depositor, consultNo, dueIso, depositorName, reveal = true){
   const fee = consultFee(applyType);
-  document.getElementById("depName").textContent = fee.name;
+  document.getElementById("depName").textContent = shownName(fee);
   document.getElementById("depFinal").textContent = fee.amount.toLocaleString() + "원";
   document.getElementById("depAmountText").textContent = fee.amount.toLocaleString() + "원";
   document.getElementById("copyAmount").dataset.copy = String(fee.amount);

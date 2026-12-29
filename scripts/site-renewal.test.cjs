@@ -43,7 +43,10 @@ test("「너 어디서 자꾸 죽어?」 — 다섯 가지 모두 수업 하나 
     assert.ok($("askWhy").textContent.length > 20 && $("askGo").a.href);
     assert.ok(fs.existsSync(path.join(__dirname, "..", $("askPic").src)), $("askPic").src);
     assert.equal(o.a["aria-pressed"], "true");
+    // 자기장 · 차는 그 장면의 그림이 나온다(첫 카드와 같은 그림이 되풀이되지 않게)
+    if (["zone", "car"].includes(o.a["data-ask"])) assert.match($("askPic").src, /^assets\/pubg-app\/tactical\/view_0[17]\.webp$/);
   }
+  assert.match(INDEX, /id="askPic" src="assets\/pubg-app\/tactical\/view_07\.webp"/);
   // 첫 화면 카드의 가격도 같다
   for (const [n, w] of Object.entries(expect)) assert.ok(INDEX.includes(`<span class="nm">${n}</span><span class="won">${w}</span>`), n);
 });

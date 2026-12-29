@@ -405,7 +405,7 @@ test("시드 30건 무중단 교체 + 비공개 베타 제약 + 기존 페이지
   assert.match(applyHtml, /유비서 AI 초진 차트 자동 첨부됨/);
   assert.match(applyHtml, /\/api\/yubi\/diag\//);
   assert.match(applyHtml, /yubiDiagToken/);
-  assert.match(applyHtml, /1:1 정밀 레벨 테스트 \(20,000원 · 단품\)/);
+  assert.match(applyHtml, />레벨테스트 \(20,000원 · 단품\)</);
   assert.ok(!/병명|임상/.test(applyHtml), "apply.html에 '병명'·'임상' 표현 금지");
 
   // 5) server.js & yubi-leveltest.cjs 구문 검사 + 주말 자유반 199,000원 정합 검증 (2026-12-13)
