@@ -9594,7 +9594,7 @@ if (process.env.DISCORD_TOKEN) {
   const t4 = setInterval(() => {
     if (!botClient) return;
     clearInterval(t4);
-    botClient.on("interactionCreate", (itx) => require("./bank-match.cjs").handleBankButton(itx, { match: bankMatch, ownerId: process.env.MRI_OWNER_ID }));
+    botClient.on("interactionCreate", (itx) => bankMatchMod.handleBankButton(itx, { match: bankMatch, ownerId: process.env.MRI_OWNER_ID }));
   }, 3000);
   t4.unref?.();
   // 원장이 못 본 입금 다시 알리기(§9.45.8 ⑤) — 켜질 때와 5분마다. DM 만 보내고 포인트는 넣지 않는다. 봇이 뜨기 전이면 쉰다.

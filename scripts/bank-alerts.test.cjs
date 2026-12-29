@@ -1645,7 +1645,7 @@ function realCard(h, sbPatch = h.sbPatch) {
   const deps = { client: { on: (_e, f) => handlers.push(f), users: { fetch: async () => ({ send: async (x) => { told.push(x); } }) } }, bankMatch: h.match, isPayreqOwner: () => true,
     process: { env: { MRI_OWNER_ID: "owner1", OWNER_DISCORD_IDS: "owner1" } }, console: { log() {}, warn() {}, error() {} }, discordDM: async (...x) => { told.push(x); },
     emitPaymentConfirmed: async (x) => { told.push(x); }, isEligibleKind: () => false, sbPatch,
-    closedTrainers: { clearedTrainer: () => ({}) }, trainerPick: { tick: async () => {} },      // 담당 비우기(§9.90 · #855)와 합쳐도 돌게
+    closedTrainers: { clearedTrainer: () => ({}) }, trainerPick: { tick: async () => {} }, payreqPaidOn: { needDay: () => null },      // 담당 비우기(§9.90 · #855) · 결제한 날 확인(§9.91.8 · #857)과 합쳐도 돌게
     sbSelect: async (t, q) => { const id = /(?:^|&)id=eq\.(\d+)/.exec(q); return (h.db[t] || []).filter((r) => !id || r.id === Number(id[1])).map((r) => ({ ...r })); } };
   const scope = new Proxy(deps, { has: (t, k) => typeof k === "string" && !(k in globalThis && !(k in t)), get: (t, k) => (k === Symbol.unscopables ? undefined : t[k]) });
   new Function("scope", `with (scope) { ${src.slice(a, z).replace(/const isPayreqOwner =[^\n]*\n/, "\n")} }`)(scope);
