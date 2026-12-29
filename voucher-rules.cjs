@@ -74,13 +74,14 @@ function ruleOf(own, closed, today) {
 
 const usable = (side, on) => side.packs.reduce((n, p) => n + (p.endsOn && p.endsOn < on ? 0 : p.left), 0) - side.debt;
 
-// 앱에 보일 기간별 목록(GET /summary lesson.periods) — 끝나는 날이 같은 것은 한 줄
+// 앱에 보일 기간별 목록(GET /summary lesson.periods) — 끝나는 날이 같은 것은 한 줄.
+//   모자란 P(빚)는 아직 쓸 수 있는 것에서만 뺀다 — 끝난 P 는 그대로 보이고, 끝나지 않은 줄의 합 = 앱의 남은 P(음수면 0줄)
 function periodsOf(sides, today) {
   const by = new Map();
   for (const s of sides) {
     let debt = s.debt;
     for (const p of s.packs) {
-      const n = Math.min(debt, p.left); debt -= n;
+      const n = p.endsOn && p.endsOn < today ? 0 : Math.min(debt, p.left); debt -= n;
       if (p.left - n > 0) by.set(p.endsOn || "", (by.get(p.endsOn || "") || 0) + p.left - n);
     }
   }

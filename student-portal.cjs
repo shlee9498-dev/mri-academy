@@ -23,6 +23,8 @@ const payreqIntake = require("./payreq-intake.cjs");
 // 직강 회차 요약 — 트레이너 앱 /students(계약 §9.12)와 같은 함수(2026-09-30 · 두 벌 금지).
 const courseProgress = require("./course-progress.cjs");
 const { isClosedId, isLessonKind } = require("./closed-trainers.cjs");
+const { NEW_RULES_FROM } = require("./lesson-rules.js");
+const { voucherRules } = require("./voucher-rules.cjs");    // 산 P 묶음 · 이용 기간(§9.91.5)
 const lessonIntake = require("./lesson-intake.cjs");       // 새 신청의 담당(§9.91)
 // 「내 성장」(개편 2단계 명세 §3 · §8) — 최근 30일 RP 변화. 같은 시즌 · 같은 계정끼리만 뺀다.
 const growthCalc = require("./growth.cjs");
@@ -36,6 +38,7 @@ const OPTIONAL_TABLES = ["lesson_session_titles", "lesson_journals", "journal_fe
 
 module.exports = function mountStudentPortal(app, deps) {
   const { sbSelect, sbInsert, sbPatch, sbRpc, limit } = deps;
+  const vouchers = voucherRules({ sbSelect, sbInsert, ...(deps.now ? { now: deps.now } : {}) });
   const PREFIX = "/api/student-portal";
 
   const ready = () =>
@@ -740,6 +743,16 @@ module.exports = function mountStudentPortal(app, deps) {
     };
   }
 
+  // 이용 기간(계약 §9.91.4) — 끝난 P 는 지우지 않지만 앱의 남은 P 에서는 뺀다(새 예약에 못 쓴다 · 예약 409 period_ended 와 같은 판정).
+  //   못 읽으면 null — 종전 숫자 그대로 나가고 periods 키가 빠진다(잔여를 어림하지 않는다).
+  async function voucherView(studentId) {
+    try {
+      const sides = await vouchers.load(studentId);
+      const ended = new Map([...sides].map(([tid, side]) => [tid, vouchers.endedLeft(side)]).filter(([, n]) => n > 0));
+      return { periods: vouchers.periodsOf(sides), ended, total: [...ended.values()].reduce((a, n) => a + n, 0) };
+    } catch (e) { console.error("summary_periods", e?.status || e?.message); return null; }
+  }
+
   // 트레이너별 잔여(§41 · 계약 §9.2). 두 트레이너를 함께 쓰는 수강생(실측 9명)은 합계만
   // 보여주면 「32판 남았는데 왜 예약이 안 돼요」가 된다 — 예약 판정이 그 칸 트레이너의
   // 잔여를 보기 때문이다.
@@ -871,7 +884,7 @@ module.exports = function mountStudentPortal(app, deps) {
     // 집계와 무관한 것들은 집계와 **동시에** 시작한다. 이름·연락처만 집계 결과(트레이너 id)가
     // 필요해 뒤에 오고, 그 둘은 staff 캐시라 보통 왕복 0이다.
     // ⚠️ 판수 계산식(lessonAggregate 내부)은 한 글자도 바꾸지 않았다 — 순서와 횟수만 바뀐다.
-    const [agg, pendingJournalCount, ended, nextBooking, courses, growth] = await Promise.all([
+    const [agg, pendingJournalCount, ended, nextBooking, courses, growth, view] = await Promise.all([
       lessonAggregate(sid),
       pendingJournalsFor(sid),
       endedBookingToday(sid),
@@ -879,7 +892,10 @@ module.exports = function mountStudentPortal(app, deps) {
       coursesFor(sid),
       // 실패해도 요약은 내린다 — 「내 성장」 칸만 빠진다(null = 앱은 두 칸)
       growthCalc.loadGrowth(sbSelect, sid).catch((e) => { console.error("summary_growth", e?.message); return null; }),
+      voucherView(sid),
     ]);
+    const endedOf = (tid) => (view && view.ended.get(tid)) || 0;
+    const remaining = agg.remaining - (view ? view.total : 0);
     // 잔여가 남아 있는 트레이너도 이름이 필요하다 — 담당도 아니고 최근 수업도 없는데
     // 판수만 남은 경우(등록만 하고 아직 수업 전)가 실제로 있다. 빠지면 그 줄이 「?」가 된다.
     const tids = [agg.assignedTrainerId, ...agg.activeTrainerIds, ...agg.byTrainer.map((r) => r.trainerId),
@@ -900,7 +916,7 @@ module.exports = function mountStudentPortal(app, deps) {
       if (names[tid]) trainers.push(entry(tid, "active"));
     }
 
-    const status = agg.remaining > 0 ? "ok" : agg.remaining === 0 ? "exhausted" : "over";
+    const status = remaining > 0 ? "ok" : remaining === 0 ? "exhausted" : "over";
 
     // 복기 모듈이 꺼져 있으면 키 자체가 없다(/sessions 확장과 같은 규칙 · 앱은 없음 = false).
     // endedBookingToday 결과를 받아야 하므로 위 파동 뒤에 온다(유일한 순차 단계).
@@ -914,8 +930,11 @@ module.exports = function mountStudentPortal(app, deps) {
       lesson: {
         registeredGames: agg.registered,
         playedGames: agg.played,
-        remainingGames: agg.remaining,
+        remainingGames: remaining,
         status,
+        // 이용 기간(§9.91.4) — 쓰는 순서대로. 기준일은 lesson-rules.js 한 곳(앱은 이 값을 쓴다)
+        ...(view ? { periods: view.periods } : {}),
+        newRulesFrom: NEW_RULES_FROM,
         // 계약 §7.3(2026-09-30) — 「누적 수업」은 lessonGames(판수 조정 행 제외). 합은 playedGames 그대로다.
         lessonGames: agg.lessonGames,
         adjustedGames: agg.adjustedGames,
@@ -923,11 +942,12 @@ module.exports = function mountStudentPortal(app, deps) {
         currentPacks: agg.packs.map((p) => ({
           trainerId: opaqueId("trainer", p.trainerId),
           trainerName: names[p.trainerId] || "미배정",
-          size: p.size, remaining: p.remaining, total: p.total,
+          size: p.size, remaining: Math.min(p.remaining, p.total - endedOf(p.trainerId)), total: p.total - endedOf(p.trainerId),
         })),
         // 트레이너별 누적 등록 · 누적 수업 · 잔여 · 홈 막대 { games, used }(§7.3 · 어플 요청) — 잔여 0 인 트레이너도 온다.
         byTrainer: agg.trainerStats.map(({ trainerId, ...rest }) => ({
           trainerId: opaqueId("trainer", trainerId), trainerName: names[trainerId] || "미배정", ...rest,
+          ...(endedOf(trainerId) ? { remainingGames: rest.remainingGames - endedOf(trainerId), endedGames: endedOf(trainerId) } : {}),
         })),
       },
       trainers,
@@ -939,8 +959,8 @@ module.exports = function mountStudentPortal(app, deps) {
       remainingByTrainer: agg.byTrainer.map((r) => ({
         trainerId: opaqueId("trainer", r.trainerId),
         trainerName: names[r.trainerId] || "미배정",
-        remaining: r.remaining,
-      })),
+        remaining: r.remaining - endedOf(r.trainerId),
+      })).filter((r) => r.remaining !== 0),
       // 포인트는 받았는데 담당을 원장이 고르는 중(§9.90) — 있을 때만 온다. 앱은 「포인트 부족」 대신 안내 한 줄을 띄운다.
       ...(agg.trainerPending ? { trainerPending: true } : {}),
       asOf: agg.asOf,
@@ -1129,10 +1149,12 @@ module.exports = function mountStudentPortal(app, deps) {
       }
       return { journaled, feedbacked };
     };
-    const [names, titles, jf] = await Promise.all([
+    const [names, titles, jf, played] = await Promise.all([
       trainerNames(rows.map((r) => r.trainer_id)),
       titlesOf(),
       journalsOf(),
+      // 트레이너가 적은 판수(§9.91.5) — games 는 빠진 P 다. 못 읽으면 그 칸만 빠진다
+      vouchers.sessionsMeta(ids).catch((e) => { console.error("sessions_games_played", e?.status || e?.message); return new Map(); }),
     ]);
     const { journaled, feedbacked } = jf;
 
@@ -1148,6 +1170,7 @@ module.exports = function mountStudentPortal(app, deps) {
         id: opaqueId("session", r.id),
         playedAt: r.played_at,
         games: r.games,
+        ...(played.get(Number(r.id))?.matches > 0 ? { gamesPlayed: played.get(Number(r.id)).matches } : {}),   // 모르면 키가 없다
         bulk: bulkIds.has(Number(r.id)),       // §9.36 이전 기록 정리 줄 — 회색 칩 「이전 기록 정리」 · 복기 쓰기 숨김(판수는 그대로)
         title: titles[r.id] ?? null,          // null → 화면 "미정"
         trainerDisplayName: names[r.trainer_id] || "미배정",

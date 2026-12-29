@@ -6551,6 +6551,12 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 ### 9.91.4 수강생 앱에 보이는 값
 - `GET /availability` 그룹 칸: `groupRule` `per_match`(1판 1P · `groupGames` 는 최대) · `by_length`(`groupGames` 가 빠지는 P) · `null`(못 읽음). 맨 위 `groupLengths` = `[{ min, games }]`.
 
+- `GET /summary` `lesson`
+  - `newRulesFrom` `"2027-01-09"`. 앱은 기준일을 이 값으로 쓴다.
+  - `periods` = `[{ remaining, endsOn, ended }]`, 쓰는 순서대로(기간 없는 P 가 먼저, 그다음 끝나는 날이 이른 것). `endsOn` 은 쓸 수 있는 마지막 날(KST) · 없으면 null. 미룬 날이 있으면 그날. 못 읽으면 키가 없다.
+  - `remainingGames` · `status` · 맨 위 `remainingByTrainer` 는 끝난 P 를 뺀 값이다. 끝난 P 가 있는 트레이너의 `byTrainer` 줄에는 `endedGames` 가 온다(등록 − 수업 − 조정 − 예약 − 끝남 = 남음).
+- `GET /sessions` `gamesPlayed` = 트레이너가 적은 판수. `games` 는 종전대로 빠진 P. 모르는 줄에는 키가 없다.
+
 ### 9.91.5 P 규칙과 트레이너 앱
 **규칙** — 결제일(KST 날짜)로 가른다. 기준일은 `lesson-rules.js` `NEW_RULES_FROM` 한 곳.
 
