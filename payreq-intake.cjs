@@ -202,6 +202,18 @@ function productText(row, products = []) {
   return u.quantity > 1 && u.unitGames ? `${u.unitGames}판 × ${u.quantity} = ${row.games}판` : `${row.games}판`;
 }
 
+// 옛 가격으로 넣은 레슨 신청이면 원장 카드에 보일 한 줄(§9.92 · 12월 31일까지 입금한 돈만 옛 가격 — 그 뒤 것은 원장이 하나씩 정한다). 아니면 null
+//   수량이 있으면 하나 값으로, 없으면 판수와 금액이 옛 가격의 배수인지로 본다. 30판 135,000 은 지금 회원가라 수량 없이는 옛 가격이라 하지 않는다. loadProducts() 뒤에 부른다.
+const OLD_PRICE_LINE = "옛 가격이에요. 결제한 날이 12월 31일까지인지 봐 주세요";
+function oldPriceLine(row) {
+  if (row?.kind !== "판수") return null;
+  const amount = Number(row.amount || 0), games = Number(row.games || 0), n = Number(row.quantity);
+  const old = Number.isInteger(n) && n >= 1
+    ? pastLessons.some((p) => p.amount * n === amount)
+    : !(games === 30 && amount === 135000) && pastLessons.some((p) => (games ? games % p.games === 0 && p.amount * (games / p.games) === amount : p.amount === amount));
+  return old ? OLD_PRICE_LINE : null;
+}
+
 // 현금영수증이 필요한 신청인가 — 계좌이체이고(카드 · 숨고 제외) 번호를 받았거나 합계 10만원 이상(자진발급).
 function receiptApplies(row) {
   if (methodOf(row) !== "transfer") return false;
@@ -249,6 +261,6 @@ function overdueReceipts(rows, today) {
 module.exports = {
   QUANTITY_MAX, quantityMaxOf, CR_RECOMMEND_FROM_WON, RECENT_DUP_MS, CR_OVERDUE_DAYS, CR_ALERT_FROM, GROBLE_LINK_ENV, GROBLE_LINK_ENV_INTAKE, GROBLE_LINK_ENV_WEEKEND,
   PURPOSES, PAYREQ_KEYS,
-  PORTAL_PRODUCTS, loadProducts, cardLinksFromEnv, createWeekendLinksHandler, normalizeCashReceipt, parsePayreqBody, recentDuplicate, methodOf, unitOf, productText,
+  PORTAL_PRODUCTS, loadProducts, cardLinksFromEnv, createWeekendLinksHandler, normalizeCashReceipt, parsePayreqBody, recentDuplicate, methodOf, unitOf, productText, oldPriceLine,
   receiptApplies, formatReceiptNumber, last4, receiptOwnerLine, receiptForStudent, overdueReceipts, addDays,
 };

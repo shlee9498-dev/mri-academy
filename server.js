@@ -3139,7 +3139,8 @@ if (process.env.DISCORD_TOKEN) {
           : `**${card ? "카드 결제 신청" : "입금 신청"} #${req.id}** (앱${opts.note ? ` · ${opts.note}` : ""})`;
       const what = req.kind === "상담" ? "레벨 테스트" : payreqIntake.productText(req, units);
       // 카드 결제에서 확인할 것(별명으로 찾은 사람 · 비슷한 신청 · 정가와 다름) — 못 읽어도 카드는 보낸다
-      const notes = [...(opts.lines || []), ...(card ? await require("./groble-webhook.cjs").cardNotes(sbSelect, req).catch((e) => { console.error("payreq_card_notes", e?.status || e?.message); return []; }) : [])];
+      const oldPrice = payreqIntake.oldPriceLine(req);
+      const notes = [...(oldPrice ? [`**${oldPrice}**`] : []), ...(opts.lines || []), ...(card ? await require("./groble-webhook.cjs").cardNotes(sbSelect, req).catch((e) => { console.error("payreq_card_notes", e?.status || e?.message); return []; }) : [])];
       await owner.send({
         // 돈 문구라 이모지를 뺀다(ui-copy §2 — 💰 는 돈을 가볍게 만든다). /결제신청 카드의 💰 는
         // 전수 교체 금지라 그대로 둔다 — 두 카드 머리가 다른 게 오히려 입구 구분이 된다.
@@ -3770,8 +3771,10 @@ if (process.env.DISCORD_TOKEN) {
   //   승인 단계는 늘 DB 행을 다시 읽어 이 한 줄로 보여 준다(§18d 트리거가 쓰는 값이 바로 이것이다).
   const payreqApplyLine = (q, base) => {
     const cur = `${won(q.amount)}원`;
+    const oldPrice = payreqIntake.oldPriceLine(q);
     const stale = base && !base.includes(cur);                 // 카드 본문 금액과 다르면 정정된 것이다
-    return `\n· ${stale ? "정정된 값으로 승인돼" : "승인하면"}: ${q.kind}${q.games ? ` ${q.games}판` : ""} · ${cur} · 담당 ${q.trainer_name || "미배정"}` + payreqPaidOn.ruleLine(q);
+    return `\n· ${stale ? "정정된 값으로 승인돼" : "승인하면"}: ${q.kind}${q.games ? ` ${q.games}판` : ""} · ${cur} · 담당 ${q.trainer_name || "미배정"}` + payreqPaidOn.ruleLine(q)
+      + (oldPrice && !String(base || "").includes(oldPrice) ? `\n· **${oldPrice}**` : "");      // 개편 전에 나간 카드에는 이 줄이 없다
   };
   const isPayreqOwner = (itx) => !!process.env.MRI_OWNER_ID && itx.user.id === process.env.MRI_OWNER_ID;
 
@@ -3837,6 +3840,7 @@ if (process.env.DISCORD_TOKEN) {
   async function payreqShowTargets(itx, reqId, q, cands, note) {
     const base = payreqBaseText(itx.message);
     const tail = note ? `\n${note}` : "";
+    await payreqIntake.loadProducts();                          // 옛 가격 줄이 가격표를 본다(한 번 읽으면 기억한다)
     const apply = payreqApplyLine(q, base);
     if (!cands.length) {
       return itx.update({

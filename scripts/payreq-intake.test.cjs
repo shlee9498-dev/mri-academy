@@ -146,6 +146,22 @@ test("수량 풀이 — quantity 칸 · 옛 행(정수배) · 모르는 행", ()
   assert.equal(P.productText({ kind: "상담", games: null, amount: 20000 }, PRODUCTS), "상담");
 });
 
+test("§9.92 옛 가격으로 넣은 신청이면 승인 글에 한 줄 — 새 가격 · 회원가 · 레슨이 아닌 것에는 없다", async () => {
+  await P.loadProducts();
+  const LINE = "옛 가격이에요. 결제한 날이 12월 31일까지인지 봐 주세요";
+  const is = (games, amount, quantity, kind = "판수") => P.oldPriceLine({ kind, games, amount, ...(quantity ? { quantity } : {}) });
+  for (const [g, a, n] of [[10, 45000, 1], [21, 90000, 1], [33, 140000, 1], [99, 420000, 1], [99, 420000, 3], [30, 135000, 3], [20, 90000, 2], [10, 45000], [66, 280000], [99, 420000]])
+    assert.equal(is(g, a, n), LINE, `${g} · ${a} · ${n || "수량 없음"}`);
+  for (const [g, a, n] of [[10, 55000, 1], [20, 105000, 1], [30, 150000, 1], [100, 480000, 1], [80, 420000, 4], [80, 420000], [30, 135000, 1], [30, 135000], [30, 165000, 3], [100, 432000]])
+    assert.equal(is(g, a, n), null, `${g} · ${a} · ${n || "수량 없음"}`);
+  assert.equal(is(0, 90000, 1, "강의"), null);
+  // 처음 온 승인 카드와 승인 단계 둘 다 · 카드에 이미 있으면 승인 단계에서 되풀이하지 않는다
+  const srv = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "server.js"), "utf8");
+  assert.match(srv, /const notes = \[\.\.\.\(oldPrice \? /);
+  assert.match(srv, /oldPrice && !String\(base \|\| ""\)\.includes\(oldPrice\)/);
+  assert.ok(srv.indexOf("await payreqIntake.loadProducts();") > 0 && srv.indexOf("await payreqIntake.loadProducts();") < srv.indexOf("const apply = payreqApplyLine(q, base);"), "가격표를 읽은 뒤에 본다");
+});
+
 test("현금영수증 대상 · 오너 줄 · 수강생 응답(뒤 4자리만)", () => {
   const withNo = { pay_channel: "transfer", amount: 45000, cash_receipt_purpose: "deduction", cash_receipt_number: "01000001111" };
   assert.equal(P.receiptApplies(withNo), true);
