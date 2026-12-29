@@ -21,6 +21,14 @@ const { ensureStudentActiveOnPayment, isEligibleKind } = require("./student-reac
 // 버튼(오너만) = 결제 신청 한 줄 만들고 바로 승인(§18d 트리거가 본표에 넣는다) → bank_alerts 줄에 짝 기록. 두 번 눌러도 한 번만.
 // 자동 치환(오너 확정 12/2 「29만원 외 레슨 금액은 다 트레이너 P로 · 폭시만 예외」): 3순위가 명부 한 명 + 레슨 P 상품 하나면 버튼 없이 바로 반영(server 기본 켬 ·
 //   env AUTO_MATCH_KNOWN_STUDENT=0 으로 끈다 · BANK_AUTO_EXCLUDE_STUDENTS=명부번호,… 는 원장이 직접 맡는 수강생). 직강(회) · 세트 · 새 이름 · 동명이인은 자동 아님.
+//
+// ═══ 두 번 들어가는 것 막기(§9.45.8 · 2026-12-30) — 입금 기록(bank_alerts) 한 줄 = 신청 하나 ═══
+// 이어진 표시는 지금 있는 match_kind · match_ref 칸으로 한다(새 칸 없음). 다른 입금에 이미 이어진 신청은 짝 후보에서 뺀다.
+//   ① 자동 반영 앞(conflictsFor) — 같은 분의 대기 포인트 신청이 있으면 금액이 달라도 저절로 넣지 않고 원장이 「따로 반영」을 눌러야 들어간다.
+//   ② 신청 승인 앞(approvalGuard) — 짝 입금이 없는 신청인데 최근 14일에 통장에서 바로 들어간 포인트가 있으면 한 번 더 확인한다.
+//   ③ 반영은 입금 줄을 먼저 잡은 쪽만(approve) — 두 번 눌러도 · 동시에 눌러도 한 번.
+//   ④ 글자가 똑같은 입금 알림이 1분 넘어 또 오면(onRepeat) — 아무것도 넣지 않고 「새 입금」 · 「같은 입금」을 묻는다.
+//      묻는 동안과 「같은 입금」 뒤에는 match_status 를 비워 둔다 = 돈이 들어온 줄로 세지 않는다(②의 짝 찾기에서도 빠진다).
 const WINDOW_MS = 48 * 3600_000;
 const WIDE_MS = 14 * 86400_000;      // 2순위 — 48시간을 넘겨 입금한 신청까지(14일)
 const RECENT_MS = 7 * 86400_000;     // 4순위 — 이름 없는 입금 · 최근 7일 금액 같은 결제 신청
@@ -36,6 +44,12 @@ function trainerNameFromUtm(utmContent) {
   const slug = String(utmContent || "").trim().toLowerCase();
   return TRAINER_UTM_NAME[slug] || null;
 }
+
+// 포인트가 붙는 신청 종류 — 이중 반영 확인은 이 둘끼리만 본다(직강 · 상담은 포인트가 아니다)
+const POINT_KINDS = Object.freeze(["판수", "세트"]);
+const isPoints = (kind) => POINT_KINDS.includes(kind);
+// 통장으로 들어오는 신청인가 — 카드(그로블)는 통장 알림과 짝이 아니다. 종전 앱 신청은 빈칸(= 계좌이체)
+const byTransfer = (r) => !r.pay_channel || r.pay_channel === "transfer";
 
 // 자동 입금 완료 대상인가 — 짝 하나 · 상담 신청 · 번호 + 이름 일치(점수 3) · 금액 20,000원
 function autoConfirmable(alert, d) {
@@ -227,7 +241,46 @@ function inferLines(inf) {
 
 // 버튼(디스코드 API 모양 그대로 · 빌더 없이) — 오너 DM 에만 · 번호 · 상품 키만 싣는다(이름 · 금액 없음) · 라벨에 상품을 적어 「누른 것 = 고른 상품」이 되게
 //   bankok:<알림>:<명부>:<상품키> = 그 수강생 결제 · banknew:<알림>:<상품키> = 새 수강생 · bankreq:<알림>:<신청> = 대기 결제 신청 승인 · bankno:<알림> = 직접 처리
+//   bankrep:<알림> = 새 입금(그때부터 보통 입금처럼 짝을 찾는다) · banksame:<알림> = 같은 입금(넣지 않음)
+//   bankgo:<알림>:<명부 · 새 이름은 0>:<상품키>:<본 신청들> = 「신청이 따로 있는 걸 알고도 반영」 — 본 신청이 그 사이 바뀌면 다시 묻는다
+function conflictButtons(alertId, c) {
+  const what = String(c.product.label).replace(/\(.*?\)/g, "").trim();
+  return [{ type: 1, components: [
+    { type: 2, style: 3, label: `이 입금 ${what} 반영`.slice(0, 80), custom_id: `bankgo:${alertId}:${c.studentId || 0}:${c.product.key}:${c.sig}` },
+    { type: 2, style: 2, label: "다른 상품 · 직접 처리", custom_id: `bankno:${alertId}` },
+  ] }];
+}
+const reqLine = (r) => `결제 신청 #${r.id} · ${won(r.amount)}${r.games ? ` · ${r.games}P` : ""} · ${r.status === "pending" ? "대기 중" : "승인됨"}`;
+function conflictLines(amount, c) {
+  const pend = c.conflicts.filter((r) => r.status === "pending");
+  const L = [pend.length ? "이 수강생에게 대기 중인 신청이 있어서 저절로 넣지 않았어요" : "이 수강생에게 최근 승인한 신청이 있어서 저절로 넣지 않았어요",
+    `받은 금액: ${won(amount)} · ${prodLabel(c.product)}`];
+  for (const r of c.conflicts.slice(0, MAX_HINTS)) L.push(`있는 신청: ${reqLine(r)}`);
+  if (pend.length) {
+    const ids = pend.slice(0, 3).map((r) => `#${r.id}`).join(", ");
+    L.push(`→ 신청한 돈을 다른 금액으로 보낸 거면: 아래 반영을 누르고 신청 ${ids} 은 카드에서 반려`);
+    L.push(`→ 신청과 따로 산 거면: 아래 반영을 누르고 신청 ${ids} 은 그대로 두기`);
+    L.push(`→ 신청대로 넣을 거면: 신청 카드에서 승인하고 아래는 누르지 않기`);
+  } else L.push("→ 따로 들어온 입금이 맞으면 아래 반영을 눌러 주세요 · 이미 넣은 돈이면 누르지 않기");
+  return L;
+}
+
+// 글자가 똑같은 입금 알림이 또 왔을 때(§9.45.8 ④)
+function repeatText(alert, last) {
+  const when = alert.occurred_at || alert.posted_at || alert.received_at;
+  const before = last && Date.parse(last.received_at || "") ? kstHm(last.received_at) : "못 읽었어요";
+  const did = last && last.match_kind && last.match_ref ? ` · ${KIND_LABEL[last.match_kind] || last.match_kind} #${last.match_ref}` : "";
+  return `💰 새 입금인지 확인 필요 · ${won(alert.amount)}${alert.counterparty ? ` · ${alert.counterparty}` : ""}${when ? ` · ${kstHm(when)}` : ""}\n`
+    + `글자가 똑같은 알림이 또 와서 아직 아무것도 넣지 않았어요\n앞에 같은 이름과 금액으로 들어온 때: ${before}${did}\n`
+    + "→ 통장에 두 번 찍혀 있으면 「새 입금」 · 한 번이면 「같은 입금」";
+}
+const repeatButtons = (alertId) => [{ type: 1, components: [
+  { type: 2, style: 3, label: "새 입금", custom_id: `bankrep:${alertId}` },
+  { type: 2, style: 2, label: "같은 입금", custom_id: `banksame:${alertId}` },
+] }];
+
 function buttonsFor(alert, inf) {
+  if (inf && inf.conflict) return conflictButtons(alert.id, inf.conflict);
   if (!inf || !inf.picks.length) return [];
   const btns = [];
   const short = (p) => String(p.label).replace(/\(.*?\)/g, "").trim();   // 라벨 80자 한도 — 괄호 설명은 뺀다
@@ -274,6 +327,7 @@ function dmText(alert, d, auto = null, inf = null, applied = null) {
   if (auto === "known" && applied && applied.ok) {
     return `💰 입금 확인 · ${head}\n이름이 명부에 하나뿐이고 레슨 금액이라 트레이너 P로 자동 반영했어요\n${appliedLine(applied)}`;
   }
+  if (inf && inf.conflict) return `💰 입금 확인 필요 · ${head}\n${conflictLines(alert.amount, inf.conflict).join("\n")}`;
   const hint = d.amountOnly.length ? `\n참고 · 금액만 같은 신청: ${d.amountOnly.slice(0, 3).map(ref).join(", ")}` : "";
   const lines = inferLines(inf);
   const extra = lines.length ? `\n${lines.join("\n")}` : "";
@@ -297,6 +351,75 @@ function createBankMatch(deps) {
   const safe = (p, what) => p.catch((e) => { log.warn(`[bank-match] read ${what}`, e && e.status ? e.status : "error"); return []; });
   const enc = (s) => encodeURIComponent(String(s));
 
+  // 이미 다른 입금에 이어진 신청 번호들 — 입금 한 건은 신청 하나에만 잇는다
+  async function linkedTo(ids, exceptAlertId = 0) {
+    const want = [...new Set(ids.map(Number).filter((n) => n > 0))];
+    if (!want.length) return new Set();
+    const rows = await sbSelect("bank_alerts", `select=id,match_ref&match_kind=eq.payment_request&match_ref=in.(${want.join(",")})&limit=200`);
+    return new Set(rows.filter((r) => Number(r.id) !== Number(exceptAlertId)).map((r) => Number(r.match_ref)));
+  }
+  async function freeRequests(rows, alert) {
+    const used = await linkedTo(rows.map((r) => r.id), alert && alert.id).catch((e) => { log.warn("[bank-match] read linked", e && e.status ? e.status : "error"); return new Set(); });
+    return rows.filter((r) => !used.has(Number(r.id)));
+  }
+
+  // 이 입금을 새로 넣기 전에 볼 신청들(§9.45.8 ①) — 읽기에 실패하면 던진다(모르는 채로 넣지 않는다)
+  //   · 대기 중 포인트 신청(금액 무관 · 다른 입금에 이어진 것은 뺌) · 이름만 있고 명부 번호가 빈 신청도 본다
+  //   · 같은 금액 신청(대기 · 14일 안 승인) — 종전 규칙 그대로
+  //   · 짝 입금 없이 48시간 안에 승인한 포인트 신청 — 신청 카드로 먼저 넣은 뒤 알림이 온 경우
+  //   · confirmedNew(원장이 「새 입금」을 누른 줄)이면 앞 입금에 이미 이어진 승인 신청은 다시 묻지 않는다
+  async function conflictsFor(student, alert, product, confirmedNew = false) {
+    const sel = "select=id,status,kind,amount,games,created_at,pay_channel,student_id,student_name";
+    const [mine, loose] = await Promise.all([
+      Number(student.id) > 0 ? sbSelect("payment_requests", `${sel}&student_id=eq.${Number(student.id)}&status=in.(pending,approved)&order=id.desc&limit=50`) : [],
+      student.name ? sbSelect("payment_requests", `${sel}&student_id=is.null&student_name=eq.${enc(student.name)}&status=eq.pending&order=id.desc&limit=20`) : [],
+    ]);
+    const rows = [...mine, ...loose];
+    const used = await linkedTo(rows.map((r) => r.id), alert.id);
+    const age = (r) => now() - Date.parse(r.created_at || "");
+    const points = product && isPoints(product.kind);
+    const hit = rows.filter((r) => {
+      const same = Number(r.amount) === Number(alert.amount);
+      const open = points && isPoints(r.kind) && byTransfer(r) && !used.has(Number(r.id));
+      if (r.status === "pending") return same || open;
+      if (confirmedNew && used.has(Number(r.id))) return false;
+      return (same && age(r) <= WIDE_MS) || (open && age(r) <= WINDOW_MS);
+    }).sort((a, b) => a.id - b.id);
+    return { conflicts: hit, sig: hit.map((r) => `${r.id}${r.status === "pending" ? "p" : "a"}`).join("").slice(0, 48) };
+  }
+
+  // 신청을 승인하기 앞(§9.45.8 ②) — { warn:false, link } | { warn:true, latest, lines }
+  //   link = 이 신청의 입금으로 보이는 아직 안 이어진 알림(이름 · 금액 같음) → 승인 뒤 잇는다. 신청 둘 · 입금 둘이면 하나씩 이어진다.
+  async function approvalGuard(q, studentId) {
+    if (!q || !isPoints(q.kind) || !byTransfer(q)) return { warn: false, link: null };
+    try {
+      if ((await linkedTo([q.id])).has(Number(q.id))) return { warn: false, link: null };
+      const from = new Date((Date.parse(q.created_at || "") || now()) - WINDOW_MS).toISOString();
+      const loose = (await sbSelect("bank_alerts", `select=id,amount,counterparty,match_status,received_at&direction=eq.in&match_kind=is.null&amount=eq.${Number(q.amount)}&received_at=gte.${from}&order=id.asc&limit=50`))
+        .filter((a) => a.match_status).sort((a, b) => a.id - b.id);
+      const mine = loose.find((a) => a.counterparty && nameScore(a.counterparty, depositorName(q)) === 2);
+      if (mine) return { warn: false, link: Number(mine.id) };
+      const since = new Date(now() - WIDE_MS).toISOString();
+      const autos = (await sbSelect("payment_requests", `select=id,kind,amount,games,created_at,requested_by&student_id=eq.${Number(studentId)}&status=eq.approved&created_at=gte.${since}&order=id.asc&limit=50`))
+        .filter((r) => String(r.requested_by || "").startsWith("bank:") && isPoints(r.kind) && Number(r.id) !== Number(q.id));
+      if (!autos.length) return { warn: false, link: null };
+      const lines = ["**승인 전에 확인해 주세요** — 이 수강생에게 최근 입금으로 이미 들어간 포인트가 있어요"];
+      for (const r of autos.slice(-MAX_HINTS)) lines.push(`· 들어간 포인트: 결제 신청 #${r.id} · ${won(r.amount)}${r.games ? ` · ${r.games}P` : ""} · ${kstHm(r.created_at)}`);
+      lines.push(`· 지금 신청: #${q.id} · ${won(q.amount)}${q.games ? ` · ${q.games}P` : ""} · 짝이 되는 입금 알림 없음`);
+      if (loose.length) lines.push(`· 이름이 다른 같은 금액 입금: ${loose.slice(0, 3).map((a) => `알림 #${a.id}`).join(", ")}`);
+      lines.push("같은 돈이면 반려 · 따로 들어온 돈이면 「따로 들어온 돈이 맞아요」를 눌러 주세요");
+      return { warn: true, latest: Math.max(...autos.map((r) => Number(r.id))), lines };
+    } catch (e) {
+      log.warn("[bank-match] guard", e && e.status ? e.status : "error");
+      return { warn: true, latest: 0, lines: ["**승인 전에 확인해 주세요** — 최근 입금 기록을 못 읽어서 이미 들어간 포인트가 있는지 모르겠어요", "통장과 결제 기록을 보고 눌러 주세요"] };
+    }
+  }
+  async function linkAlert(alertId, requestId) {
+    if (!(Number(alertId) > 0)) return false;
+    try { return !!(await sbPatch("bank_alerts", `id=eq.${Number(alertId)}&match_kind=is.null`, { match_status: "matched", match_kind: "payment_request", match_ref: Number(requestId) }) || []).length; }
+    catch (e) { log.warn("[bank-match] link", e && e.status ? e.status : "error"); return false; }
+  }
+
   async function candidates(alert, { windowMs = WINDOW_MS } = {}) {
     const at = Date.parse(alert.occurred_at || alert.posted_at || "") || now();
     const since = new Date(at - windowMs).toISOString();
@@ -316,7 +439,7 @@ function createBankMatch(deps) {
       : [];
     for (const r of site) if (!co.some((x) => x.id === r.id)) co.push(r);
     return [
-      ...pr.map((r) => ({ kind: "payment_request", id: r.id, name: depositorName(r), amount: r.amount, created_at: r.created_at, product: r.kind || null, student_id: r.student_id || null })),
+      ...(await freeRequests(pr, alert)).map((r) => ({ kind: "payment_request", id: r.id, name: depositorName(r), amount: r.amount, created_at: r.created_at, product: r.kind || null, student_id: r.student_id || null })),
       ...ia.map((r) => ({ kind: "intake", id: r.id, name: r.display_name ? `${r.real_name || ""}(${r.display_name})` : r.real_name, amount: amt, created_at: r.created_at, product: "레벨 테스트" })),
       ...co.map((r) => ({ kind: "consult", id: r.id, name: r.student_name, amount: Number(r.fee) || amt, created_at: r.created_at, product: Number(r.fee) ? (r.kind || "상담") : "사이트 레벨 테스트 신청",
         ...(r.depositor_name ? { code: consultCode(r.id) } : {}) })),
@@ -370,7 +493,7 @@ function createBankMatch(deps) {
   async function recentRequests(alert, at) {
     const since = new Date(at - RECENT_MS).toISOString();
     const rows = await safe(sbSelect("payment_requests", `select=id,student_name,kind,amount,created_at,memo,student_id&status=eq.pending&amount=eq.${Number(alert.amount)}&created_at=gte.${since}&order=created_at.desc&limit=10`), "payment_requests(recent)");
-    return rows.map((r) => ({ kind: "payment_request", id: r.id, name: depositorName(r), amount: r.amount, created_at: r.created_at, product: r.kind || null, student_id: r.student_id || null }));
+    return (await freeRequests(rows, alert)).map((r) => ({ kind: "payment_request", id: r.id, name: depositorName(r), amount: r.amount, created_at: r.created_at, product: r.kind || null, student_id: r.student_id || null }));
   }
 
   // 짝 없는 입금의 추론 재료 모으기 → infer()
@@ -442,7 +565,7 @@ function createBankMatch(deps) {
   // 추정대로 반영 — 결제 신청 한 줄 만들고 바로 승인(§18d 트리거가 본표에 넣는다) · bank_alerts 줄에 짝 기록.
   //   { alertId, studentId?, newName?, requestId?, productKey?, decidedBy } → { ok, requestId, paymentId, enrollmentId, student, product, created } | { ok:false, code, why }
   //   두 번 눌러도 한 번만: 알림 줄의 match_kind 가 비어 있을 때만 진행하고, 승인 뒤 조건부로 채운다.
-  async function applyInferred({ alertId, studentId = 0, newName = null, requestId = 0, productKey = null, decidedBy = "owner" }) {
+  async function applyInferred({ alertId, studentId = 0, newName = null, requestId = 0, productKey = null, decidedBy = "owner", seen = null, confirmedNew = false }) {
     const alert = (await safe(sbSelect("bank_alerts", `select=id,amount,counterparty,direction,occurred_at,posted_at,received_at,match_status,match_kind,match_ref&id=eq.${Number(alertId)}&limit=1`), "bank_alerts"))[0];
     if (!alert) return { ok: false, code: "no_alert", why: "알림 줄을 못 찾았어요" };
     if (alert.match_kind) return { ok: false, code: "already", why: `이미 ${KIND_LABEL[alert.match_kind] || alert.match_kind} #${alert.match_ref} 로 처리됐어요` };
@@ -457,6 +580,8 @@ function createBankMatch(deps) {
       if (!q) return { ok: false, code: "no_request", why: "결제 신청을 못 찾았어요" };
       if (q.status !== "pending") return { ok: false, code: "not_pending", why: `결제 신청 #${q.id} 은 이미 ${q.status} 이에요` };
       if (Number(q.amount) !== Number(alert.amount)) return { ok: false, code: "amount_mismatch", why: "신청 금액과 입금 금액이 달라요" };
+      try { if ((await linkedTo([q.id], alert.id)).size) return { ok: false, code: "linked", why: `결제 신청 #${q.id} 에는 다른 입금이 이미 이어져 있어요` }; }
+      catch (_) { return { ok: false, code: "read_failed", why: "입금 기록을 못 읽었어요" }; }
       let sid = Number(q.student_id) || 0;
       if (!sid) {
         const studs = await studentsByName(q.student_name);
@@ -474,24 +599,31 @@ function createBankMatch(deps) {
     if (!product) return { ok: false, code: "no_product", why: "정가표에 없는 상품이에요" };
     if (Number(product.amount) !== Number(alert.amount)) return { ok: false, code: "amount_mismatch", why: "상품 금액과 입금 금액이 달라요" };
     let student = null, created = false;
+    const confirmFirst = async (who) => {
+      let c;
+      try { c = await conflictsFor(who, alert, product, confirmedNew); }
+      catch (e) { log.warn("[bank-match] conflicts", e && e.status ? e.status : "error"); return { ok: false, code: "read_failed", why: "지난 결제 신청을 못 읽어서 넣지 않았어요" }; }
+      if (!c.conflicts.length || c.sig === seen) return null;
+      return { ok: false, code: "conflict", why: "이 수강생에게 확인할 결제 신청이 있어요", studentId: who.id, product, ...c };
+    };
     if (Number(studentId) > 0) {
       student = (await safe(sbSelect("students", `select=id,name,status,trainer_id&id=eq.${Number(studentId)}&merged_into=is.null&limit=1`), "students(one)"))[0] || null;
       if (!student) return { ok: false, code: "no_student", why: "명부 행이 없어요" };
+      const stop = await confirmFirst(student);
+      if (stop) return stop;
     } else {
       const name = String(newName || "").trim().slice(0, NAME_MAX);
       if (name.length < 2) return { ok: false, code: "no_name", why: "새 수강생 이름이 없어요" };
       const same = await studentsByName(name);
       if (same.length) return { ok: false, code: "name_exists", why: `같은 이름이 명부에 있어요: ${same.map((s) => `#${s.id}`).join(", ")}` };
+      const stop = await confirmFirst({ id: 0, name });      // 명부 행을 만들기 전에 본다
+      if (stop) return stop;
       try {
         student = await sbInsert("students", { name, status: "prospect", note: `통장 알림 #${alert.id} 추론 · 새 수강생` });
         created = true;
         log.log(`[bank-match] alert=${alert.id} prospect #${student && student.id}`);
       } catch (e) { log.warn("[bank-match] prospect", e && e.status ? e.status : "error"); return { ok: false, code: "insert_failed", why: "예비 수강생 등록이 안 됐어요" }; }
     }
-    // 같은 수강생 · 같은 금액 신청이 살아 있으면(대기 · 14일 안 승인) 두 번 넣지 않는다(§9.40 과 같은 규칙)
-    const dupRows = await safe(sbSelect("payment_requests", `select=id,status,amount,created_at&student_id=eq.${student.id}&status=in.(pending,approved)&amount=eq.${Number(alert.amount)}&order=id.desc&limit=5`), "payment_requests(dup)");
-    const dup = dupRows.find((r) => r.status === "pending" || now() - Date.parse(r.created_at) <= WIDE_MS);
-    if (dup) return { ok: false, code: "duplicate", why: `같은 금액 결제 신청 #${dup.id}(${dup.status === "pending" ? "대기" : "14일 안 승인"})이 이미 있어요`, requestId: dup.id };
     const tr = await trainerFor(student, { product, alert });
     let req;
     try {
@@ -504,23 +636,30 @@ function createBankMatch(deps) {
       });
     } catch (e) { log.warn("[bank-match] request", e && e.status ? e.status : "error"); return { ok: false, code: "insert_failed", why: "결제 신청 줄을 못 만들었어요" }; }
     if (created && tr.id) { try { await sbPatch("students", `id=eq.${student.id}&status=eq.prospect`, { trainer_id: tr.id }); } catch (_) {} }
-    return approve(alert, req.id, student, product, { decidedBy, nowIso, created, trainerId: tr.id || null });
+    return approve(alert, req.id, student, product, { decidedBy, nowIso, created, trainerId: tr.id || null, fresh: true });
   }
 
-  // 승인(status → approved · §18d) → bank_alerts 짝 기록 → 본표 번호 다시 읽기
-  async function approve(alert, requestId, student, product, { decidedBy, nowIso, created, trainerId = null }) {
+  // bank_alerts 줄을 먼저 잡고(짝 기록) → 승인(status → approved · §18d) → 본표 번호 다시 읽기
+  //   잡기를 앞에 두는 까닭: 버튼 두 번이 겹쳐도 입금 한 줄은 한 신청만 승인한다. 승인이 안 되면 잡은 줄을 놓는다.
+  async function approve(alert, requestId, student, product, { decidedBy, nowIso, created, trainerId = null, fresh = false }) {
+    const dropFresh = async () => { if (fresh) { try { await sbPatch("payment_requests", `id=eq.${Number(requestId)}&status=eq.pending`, { status: "void", decided_by: `bank:${alert.id}`, decided_at: nowIso }); } catch (_) {} } };
+    const release = async () => { try { await sbPatch("bank_alerts", `id=eq.${Number(alert.id)}&match_kind=eq.payment_request&match_ref=eq.${Number(requestId)}`, { match_status: alert.match_status || "none", match_kind: null, match_ref: null }); } catch (_) { log.warn(`[bank-match] alert=${alert.id} release failed`); } };
+    let claimed = null;
+    try { claimed = await sbPatch("bank_alerts", `id=eq.${Number(alert.id)}&match_kind=is.null`, { match_status: "matched", match_kind: "payment_request", match_ref: Number(requestId) }); }
+    catch (e) { log.warn("[bank-match] claim-apply", e && e.status ? e.status : "error"); }
+    if (!claimed || !claimed.length) {
+      await dropFresh();
+      return claimed ? { ok: false, code: "already", why: "이 입금은 이미 처리됐어요" } : { ok: false, code: "claim_failed", why: "입금 기록에 표시를 못 남겨서 넣지 않았어요" };
+    }
     let patched;
     try { patched = await sbPatch("payment_requests", `id=eq.${Number(requestId)}&status=eq.pending`, { status: "approved", decided_by: String(decidedBy), decided_at: nowIso, student_id: student.id }); }
     catch (e) {
       let why = ""; try { why = String(JSON.parse(e && e.body || "{}").message || ""); } catch (_) {}
       log.warn("[bank-match] approve", e && e.status ? e.status : "error");
+      await release();
       return { ok: false, code: "db_rejected", why: `DB 가 승인을 거부했어요${why ? ` — ${why.slice(0, 200)}` : ""} · 결제 신청 #${requestId} 은 대기 그대로`, requestId };
     }
-    if (!Array.isArray(patched) || !patched.length) return { ok: false, code: "not_pending", why: `결제 신청 #${requestId} 은 이미 처리됐어요`, requestId };
-    let claimed = [];
-    try { claimed = await sbPatch("bank_alerts", `id=eq.${Number(alert.id)}&match_kind=is.null`, { match_status: "matched", match_kind: "payment_request", match_ref: Number(requestId) }); }
-    catch (e) { log.warn("[bank-match] claim-apply", e && e.status ? e.status : "error"); }
-    if (!claimed || !claimed.length) log.warn(`[bank-match] alert=${alert.id} already claimed after approve #${requestId}`);
+    if (!Array.isArray(patched) || !patched.length) { await release(); return { ok: false, code: "not_pending", why: `결제 신청 #${requestId} 은 이미 처리됐어요`, requestId }; }
     // 유료 레슨·세트 승인 시 done · paused · prospect 자동 active 전환 + trainer_id 빈칸 채움(Item #680)
     if (isEligibleKind(product.kind)) {
       await ensureStudentActiveOnPayment(
@@ -550,23 +689,29 @@ function createBankMatch(deps) {
   // 버튼 눌림(디스코드 어댑터는 server.js) — { customId, userId, ownerId } → { content, components: [] } | { ephemeral }
   async function onButton({ customId, userId, ownerId }) {
     const id = String(customId || "");
-    const m = /^bank(ok|new|req|no):(\d+)(?::(\d+))?(?::([a-z0-9]+))?$/i.exec(id);
+    const m = /^bank(ok|new|req|no|go|rep|same):(\d+)(?::(\d+))?(?::([a-z0-9]+))?(?::([0-9ap]+))?$/i.exec(id);
     if (!m) return null;
     if (!ownerId || String(userId) !== String(ownerId)) return { ephemeral: "원장만 누를 수 있어요" };
     const kind = m[1], alertId = Number(m[2]), num = m[3] != null ? Number(m[3]) : 0, key = String(m[4] || "");
     if (kind === "no") return { content: "직접 처리로 두었어요 · 상품 · 회차는 통장 보고 지금처럼 정하고 결제 기록은 회계 대조로", components: [] };
+    if (kind === "rep" || kind === "same") return onRepeatAnswer(alertId, kind === "rep");
     let r;
-    if (kind === "req") r = await applyInferred({ alertId, requestId: num, decidedBy: String(userId) });
+    if (kind === "go" && num > 0) r = await applyInferred({ alertId, studentId: num, productKey: key, decidedBy: String(userId), seen: m[5] || "" });
+    else if (kind === "req") r = await applyInferred({ alertId, requestId: num, decidedBy: String(userId) });
     else if (kind === "ok") r = await applyInferred({ alertId, studentId: num, productKey: key, decidedBy: String(userId) });
     else {
       const alert = (await safe(sbSelect("bank_alerts", `select=counterparty&id=eq.${alertId}&limit=1`), "bank_alerts(name)"))[0];
       const names = nameVariants(alert && alert.counterparty);
-      r = await applyInferred({ alertId, newName: names[1] || names[0] || null, productKey: key, decidedBy: String(userId) });
+      r = await applyInferred({ alertId, newName: names[1] || names[0] || null, productKey: key, decidedBy: String(userId), seen: kind === "go" ? m[5] || "" : null });
+    }
+    if (r && r.code === "conflict") {
+      const a = (await safe(sbSelect("bank_alerts", `select=amount&id=eq.${alertId}&limit=1`), "bank_alerts(amount)"))[0] || {};
+      return { content: `${kind === "go" ? "그 사이 신청이 바뀌었어요 · 다시 확인해 주세요" : "아직 넣지 않았어요 · 한 번 더 확인해 주세요"}\n${conflictLines(a.amount, r).join("\n")}`, components: conflictButtons(alertId, r), result: r };
     }
     if (r && r.ok) return { content: `✅ 반영했어요\n${appliedLine(r)}`, components: [], result: r };
     const why = (r && r.why) || "반영하지 못했어요";
     // 이미 처리됐거나 신청이 남아 있으면 버튼을 거두고, 일시 오류면 버튼을 그대로 둔다(다시 누를 수 있게)
-    const final = r && ["already", "not_pending", "duplicate", "amount_mismatch", "no_product", "unlinked", "name_exists"].includes(r.code);
+    const final = r && ["already", "not_pending", "linked", "amount_mismatch", "no_product", "unlinked", "name_exists"].includes(r.code);
     return final ? { content: `반영 안 함 · ${why}`, components: [], result: r } : { ephemeral: `${why} · 잠시 뒤 다시 눌러 주세요`, result: r };
   }
 
@@ -574,6 +719,45 @@ function createBankMatch(deps) {
   async function onSaved(row) {
     if (!row || !row.id) return { skipped: "no_row" };
     if (row.direction !== "in" || !(Number(row.amount) > 0)) return { skipped: "not_incoming" };   // 출금 · 못 읽은 줄은 저장만
+    if (row.repeat) return onRepeat(row);
+    const s = await settle(row, "notified_at=is.null");
+    if (!s.claimed) return s.result;
+    let sent = false;
+    try { sent = !!(await notifyOwner(s.text, { components: s.components })); } catch (_) { sent = false; }
+    if (!sent) await markFailed(row.id);
+    log.log(`${s.line} dm=${sent ? "sent" : "failed"}`);  // 금액 · 이름 없음
+    return { ...s.result, sent };
+  }
+  async function markFailed(id) {
+    try { await sbPatch("bank_alerts", `id=eq.${Number(id)}`, { notify_failed_at: new Date(now()).toISOString() }); } catch (_) {}
+  }
+
+  // 글자가 똑같은 알림이 1분 넘어 또 왔다 — 짝도 포인트도 건드리지 않고 원장에게 묻는다
+  async function onRepeat(row) {
+    let claimed = [];
+    try { claimed = await sbPatch("bank_alerts", `id=eq.${Number(row.id)}&notified_at=is.null`, { notified_at: new Date(now()).toISOString() }); }
+    catch (e) { log.warn("[bank-match] claim", e && e.status ? e.status : "error"); }   // 표시를 못 남겨도 묻기는 한다(넣는 것이 없다)
+    if (claimed && !claimed.length && row.notified_at) return { sent: false, already: true, repeat: true };
+    let sent = false;
+    try { sent = !!(await notifyOwner(repeatText(row, row.repeat), { components: repeatButtons(row.id) })); } catch (_) { sent = false; }
+    if (!sent) await markFailed(row.id);
+    log.log(`[bank-match] id=${row.id} repeat dm=${sent ? "sent" : "failed"}`);
+    return { sent, repeat: true };
+  }
+  async function onRepeatAnswer(alertId, isNew) {
+    if (!isNew) { log.log(`[bank-match] id=${alertId} repeat=same`); return { content: "같은 입금으로 두었어요 · 넣은 포인트 없음", components: [] }; }
+    let row;
+    try { row = (await sbSelect("bank_alerts", `select=id,account_key,amount,counterparty,direction,occurred_at,posted_at,received_at,match_status,match_kind,match_ref&id=eq.${alertId}&limit=1`))[0]; }
+    catch (_) { return { ephemeral: "입금 기록을 못 읽었어요 · 잠시 뒤 다시 눌러 주세요" }; }
+    if (!row) return { content: "입금 기록을 못 찾았어요", components: [] };
+    const s = await settle(row, "match_status=is.null&match_kind=is.null", true);
+    if (!s.claimed) return s.result.already ? { content: "이미 처리한 입금이에요", components: [] } : { ephemeral: "입금 기록에 표시를 못 남겼어요 · 잠시 뒤 다시 눌러 주세요" };
+    log.log(`${s.line} repeat=new`);
+    return { content: s.text, components: s.components, result: s.result };
+  }
+
+  // 입금 줄 하나 판정 — 줄을 조건부로 잡은 쪽만 자동 처리한다. claimWhere = 아직 아무도 안 잡았다는 조건
+  async function settle(row, claimWhere, confirmedNew = false) {
     let d;
     try { d = decide(row, await candidates(row), { now: now() }); }
     catch (e) { log.error("[bank-match] decide", e && e.message); d = { status: "none", pick: null, others: [], amountOnly: [] }; }
@@ -584,9 +768,9 @@ function createBankMatch(deps) {
     };
     // 먼저 「알림 보냄 표시」를 조건부로 잡고(notified_at is null) 잡은 경우에만 보낸다 — 같은 줄로 DM 두 번 없음
     let claimed = [];
-    try { claimed = await sbPatch("bank_alerts", `id=eq.${Number(row.id)}&notified_at=is.null`, { ...patch, notified_at: new Date(now()).toISOString() }); }
-    catch (e) { log.warn("[bank-match] claim", e && e.status ? e.status : "error"); return { ...patch, sent: false }; }
-    if (!claimed || !claimed.length) return { ...patch, sent: false, already: true };
+    try { claimed = await sbPatch("bank_alerts", `id=eq.${Number(row.id)}&${claimWhere}`, { ...patch, notified_at: new Date(now()).toISOString() }); }
+    catch (e) { log.warn("[bank-match] claim", e && e.status ? e.status : "error"); return { claimed: false, result: { ...patch, sent: false } }; }
+    if (!claimed || !claimed.length) return { claimed: false, result: { ...patch, sent: false, already: true } };
     // 자동 입금 완료(§9.45.6) — 줄을 잡은 쪽만(같은 알림으로 두 번 바꾸지 않는다) · 입금 전 · 취소 아닌 상담만 조건부로 바꾼다
     let auto = null;
     if (autoConfirmable(row, d)) {
@@ -606,22 +790,18 @@ function createBankMatch(deps) {
         && inf.picks[0].product.kind === "판수" && inf.products.length === 1 && !inf.ambiguous.length ? inf.picks[0] : null;
       if (one && autoKnown() && autoExcluded(one.student.id)) inf.hints.push(`${one.student.name} #${one.student.id} 은 원장이 직접 맡는 수강생이라 자동 반영 안 해요`);
       else if (one && autoKnown()) {
-        try { applied = await applyInferred({ alertId: row.id, studentId: one.student.id, productKey: one.product.key, decidedBy: "auto" }); }
+        try { applied = await applyInferred({ alertId: row.id, studentId: one.student.id, productKey: one.product.key, decidedBy: "auto", confirmedNew }); }
         catch (e) { applied = { ok: false, code: "error", why: "반영 중 오류" }; }
         if (applied && applied.ok) auto = "known";
+        else if (applied && applied.code === "conflict") inf.conflict = applied;
         else inf.hints.push(`자동 반영을 못 했어요 · ${(applied && applied.why) || "오류"}`);
       }
     }
     const components = applied && applied.ok ? [] : buttonsFor(row, inf);
-    let sent = false;
-    try { sent = !!(await notifyOwner(dmText(row, d, auto, inf, applied), { components })); } catch (_) { sent = false; }
-    if (!sent) {
-      try { await sbPatch("bank_alerts", `id=eq.${Number(row.id)}`, { notify_failed_at: new Date(now()).toISOString() }); } catch (_) {}
-    }
-    log.log(`[bank-match] id=${row.id} match=${d.status}${d.pick ? ` ${d.pick.kind}#${d.pick.id}` : ""}${inf ? ` infer=t${inf.tier}/${inf.picks.length}${inf.ambiguous.length ? "/amb" : ""}` : ""}${auto ? ` auto=${auto}` : ""} dm=${sent ? "sent" : "failed"}`);  // 금액 · 이름 없음
-    return { ...patch, sent, auto, infer: inf ? { tier: inf.tier, picks: inf.picks.length, ambiguous: inf.ambiguous.length } : null, applied };
+    const line = `[bank-match] id=${row.id} match=${d.status}${d.pick ? ` ${d.pick.kind}#${d.pick.id}` : ""}${inf ? ` infer=t${inf.tier}/${inf.picks.length}${inf.ambiguous.length ? "/amb" : ""}` : ""}${auto ? ` auto=${auto}` : ""}`;
+    return { claimed: true, line, text: dmText(row, d, auto, inf, applied), components, result: { ...patch, auto, infer: inf ? { tier: inf.tier, picks: inf.picks.length, ambiguous: inf.ambiguous.length } : null, applied } };
   }
-  return { candidates, onSaved, buildInference, applyInferred, onButton, studentsByName };
+  return { candidates, onSaved, buildInference, applyInferred, onButton, studentsByName, approvalGuard, linkAlert };
 }
 
 module.exports = { codeScore, consultCode, depositorName, WINDOW_MS, WIDE_MS, RECENT_MS, LOW_REMAIN, KIND_LABEL, AUTO_AMOUNT, autoConfirmable, nameParts, nameScore, nameVariants,

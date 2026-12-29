@@ -3838,7 +3838,7 @@ if (process.env.DISCORD_TOKEN) {
 
   client.on("interactionCreate", async (itx) => {
     if (!(itx.isButton() || itx.isStringSelectMenu() || itx.isModalSubmit())) return;
-    const m = String(itx.customId || "").match(/^payreq_(ok|no|go|pick|pickm|sel):(\d+)(?::(\d+))?$/);
+    const m = String(itx.customId || "").match(/^payreq_(ok|no|go|sure|pick|pickm|sel):(\d+)(?::(\d+))?(?::(\d+))?$/);
     if (!m) return;
     const action = m[1], reqId = Number(m[2]), arg = m[3] != null ? Number(m[3]) : null;
     if (!isPayreqOwner(itx)) return itx.reply({ content: "오너 전용 버튼이야.", ephemeral: true });
@@ -3890,7 +3890,8 @@ if (process.env.DISCORD_TOKEN) {
       return payreqShowTargets(itx, reqId, q, cands, `입력: "${text}"`);
     }
 
-    const approve = action === "go";
+    const approve = action === "go" || action === "sure";
+    let bankLink = null;                    // 이 신청의 입금으로 보이는 알림 줄 — 승인 뒤 잇는다(§9.45.8)
     const patch = { status: approve ? "approved" : "rejected", decided_by: itx.user.id, decided_at: new Date().toISOString() };
     let target = null;
     if (approve) {
@@ -3898,6 +3899,19 @@ if (process.env.DISCORD_TOKEN) {
       target = await payreqStudentById(arg);
       if (!target) return itx.reply({ content: `명부 #${arg} 행이 없어. 「대상 변경」으로 다시 골라줘.`, ephemeral: true });
       patch.student_id = target.id;
+      // 이중 반영 확인(§9.45.8 ②) — 최근 입금으로 이미 들어간 포인트가 있는데 이 신청의 짝 입금이 없으면 한 번 더 묻는다.
+      //   sure 버튼은 그때 본 마지막 번호를 싣는다 — 그 사이 또 들어갔으면 다시 묻는다.
+      const guard = await bankMatch.approvalGuard(q, target.id);
+      if (guard.warn && !(action === "sure" && Number(m[4]) === guard.latest)) {
+        return itx.update({
+          content: (payreqBaseText(itx.message) + PAYREQ_MARK + payreqApplyLine(q, null) + `\n명부 #${target.id} ${target.name}\n\n` + guard.lines.join("\n")).slice(0, 1990),
+          components: [new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId(`payreq_sure:${reqId}:${target.id}:${guard.latest}`).setLabel("따로 들어온 돈이 맞아요 · 승인").setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId(`payreq_no:${reqId}`).setLabel("❌ 반려").setStyle(ButtonStyle.Danger),
+          )],
+        });
+      }
+      bankLink = guard.link || null;
     }
     let patched = null;
     try { patched = await sbPatch("payment_requests", `id=eq.${reqId}`, patch); }
@@ -3913,6 +3927,7 @@ if (process.env.DISCORD_TOKEN) {
       });
     }
     if (approve) {
+      if (bankLink) await bankMatch.linkAlert(bankLink, reqId);
       console.log(`[payreq] approve #${reqId} → students.id=${target.id} (승인자 확정)`);
       emitPaymentConfirmed({ requestId: reqId, kind: q.kind, games: q.games, studentId: target.id, trainerId: q.trainer_id || null }).catch(() => {});   // Item 687 · 기본 OFF
       // 유료 레슨·세트 승인 시 done/paused/prospect 자동 active 전환 + trainer_id 빈칸 채움(Item #680)
@@ -7605,6 +7620,8 @@ const bankMatch = require("./bank-match.cjs").createBankMatch({
 // 통장 알림 채널 한 줄(주문함 11/27 「입금알림 연동」 · bank-channel.cjs) — 봇 쪽에서 붙인다(아래 lesson-rooms 옆). 없으면 조용히 넘어간다.
 let bankChannel = null;
 bankAlerts.createBankAlerts({ insert: (row) => sbInsert("bank_alerts", row), afterSave: (row) => bankMatch.onSaved(row),
+  // 글자가 똑같은 입금 알림이 또 왔을 때 앞 줄(§9.45.8) — 1분이 지났으면 저장하고 원장에게 새 입금인지 묻는다
+  lastSame: async (row) => (await sbSelect("bank_alerts", `select=id,received_at,match_kind,match_ref&account_key=eq.${encodeURIComponent(row.account_key)}&direction=eq.in&amount=eq.${Number(row.amount)}&${row.counterparty ? `counterparty=eq.${encodeURIComponent(row.counterparty)}` : "counterparty=is.null"}&order=received_at.desc&limit=1`))[0] || null,
   onSaved: (row) => (bankChannel ? bankChannel.onSaved(row) : null),
   onTest: (row) => (bankChannel ? bankChannel.onSaved({ ...row, received_at: new Date().toISOString() }, { test: true }) : null),
   onBadKey: (kind) => { if (bankChannel) bankChannel.onBadKey(kind); } })
@@ -9571,7 +9588,7 @@ if (process.env.DISCORD_TOKEN) {
     clearInterval(t4);
     botClient.on("interactionCreate", async (itx) => {
       try {
-        if (!itx.isButton?.() || !/^bank(ok|new|req|no):/.test(String(itx.customId || ""))) return;
+        if (!itx.isButton?.() || !/^bank(ok|new|req|no|go|rep|same):/.test(String(itx.customId || ""))) return;
         const r = await bankMatch.onButton({ customId: itx.customId, userId: itx.user?.id, ownerId: process.env.MRI_OWNER_ID });
         if (!r) return;
         if (r.ephemeral) return itx.reply({ content: r.ephemeral, ephemeral: true });
