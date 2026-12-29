@@ -3891,7 +3891,6 @@ if (process.env.DISCORD_TOKEN) {
     }
 
     const approve = action === "go" || action === "sure";
-    let bankLink = null;                    // 이 신청의 입금으로 보이는 알림 줄 — 승인 뒤 잇는다(§9.45.8)
     const patch = { status: approve ? "approved" : "rejected", decided_by: itx.user.id, decided_at: new Date().toISOString() };
     let target = null;
     if (approve) {
@@ -3899,10 +3898,16 @@ if (process.env.DISCORD_TOKEN) {
       target = await payreqStudentById(arg);
       if (!target) return itx.reply({ content: `명부 #${arg} 행이 없어. 「대상 변경」으로 다시 골라줘.`, ephemeral: true });
       patch.student_id = target.id;
-      // 이중 반영 확인(§9.45.8 ②) — 최근 입금으로 이미 들어간 포인트가 있는데 이 신청의 짝 입금이 없으면 한 번 더 묻는다.
+    }
+    // 대기 중일 때만 바꾼다 — 그 사이 다른 버튼(통장 DM · 다른 서버)이 승인했으면 반려가 덮지 않는다(§9.45.8)
+    const write = () => sbPatch("payment_requests", `id=eq.${reqId}&status=eq.pending`, patch);
+    let patched = null;
+    try {
+      // 이중 반영 확인(§9.45.8 ②) — 이 신청의 돈이 안 보이는데 최근 들어간 포인트가 있으면 한 번 더 묻는다. 확인 · 승인 · 입금 줄 잇기는 한 묶음(approveCard).
       //   sure 버튼은 그때 본 마지막 번호를 싣는다 — 그 사이 또 들어갔으면 다시 묻는다.
-      const guard = await bankMatch.approvalGuard(q, target.id);
-      if (guard.warn && !(action === "sure" && Number(m[4]) === guard.latest)) {
+      const done = approve ? await bankMatch.approveCard(q, target.id, { sure: action === "sure" ? Number(m[4]) : null, patch: write }) : { patched: await write() };
+      const guard = done.guard;
+      if (guard) {
         return itx.update({
           content: (payreqBaseText(itx.message) + PAYREQ_MARK + payreqApplyLine(q, null) + `\n명부 #${target.id} ${target.name}\n\n` + guard.lines.join("\n")).slice(0, 1990),
           components: [new ActionRowBuilder().addComponents(
@@ -3911,11 +3916,8 @@ if (process.env.DISCORD_TOKEN) {
           )],
         });
       }
-      bankLink = guard.link || null;
-    }
-    let patched = null;
-    try { patched = await sbPatch("payment_requests", `id=eq.${reqId}`, patch); }
-    catch (e) {
+      patched = done.patched;
+    } catch (e) {
       // §18d 트리거 예외(잠금·판수 없음·명부 미연결 등)가 여기로 온다 — 상태는 롤백돼 pending 그대로다.
       // 사유를 오너에게 그대로 보인다(조용히 넘어가는 것이 9/17 사고의 본질 — 요건 3).
       console.error("payreq_patch", e?.message);
@@ -3926,8 +3928,11 @@ if (process.env.DISCORD_TOKEN) {
         ephemeral: true,
       });
     }
+    if (Array.isArray(patched) && !patched.length) {        // 읽은 뒤 누르는 사이에 처리됐다 — 실제 상태대로 답하고 안내 · 알림은 보내지 않는다
+      if (await payreqLoadPending(itx, reqId)) await itx.reply({ content: `#${reqId} 상태를 못 바꿨어. 버튼을 다시 눌러줘(신청은 pending 그대로).`, ephemeral: true });
+      return;
+    }
     if (approve) {
-      if (bankLink) await bankMatch.linkAlert(bankLink, reqId);
       console.log(`[payreq] approve #${reqId} → students.id=${target.id} (승인자 확정)`);
       emitPaymentConfirmed({ requestId: reqId, kind: q.kind, games: q.games, studentId: target.id, trainerId: q.trainer_id || null }).catch(() => {});   // Item 687 · 기본 OFF
       // 유료 레슨·세트 승인 시 done/paused/prospect 자동 active 전환 + trainer_id 빈칸 채움(Item #680)
@@ -7626,6 +7631,7 @@ bankAlerts.createBankAlerts({ insert: (row) => sbInsert("bank_alerts", row), aft
   lastSame: async (row) => (await sbSelect("bank_alerts", `select=id,received_at,match_kind,match_ref&account_key=eq.${encodeURIComponent(row.account_key)}&direction=eq.in&amount=eq.${Number(row.amount)}&${row.counterparty ? `counterparty=eq.${encodeURIComponent(row.counterparty)}` : "counterparty=is.null"}&order=received_at.desc&limit=1`))[0] || null,
   onSaved: (row) => (bankChannel ? bankChannel.onSaved(row) : null),
   onTest: (row) => (bankChannel ? bankChannel.onSaved({ ...row, received_at: new Date().toISOString() }, { test: true }) : null),
+  onDropped: (row) => { if (bankChannel) bankChannel.onDropped(row); },   // 1분 안의 똑같은 입금 알림 — 저장하지 않은 것을 채널에 남긴다
   onBadKey: (kind) => { if (bankChannel) bankChannel.onBadKey(kind); } })
   .mount(app, { express, limiter: limit("bankAlerts", 30, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
 // 숨고 메시지 알림 받기(§94 · 계약 §9.54) — POST /hooks/inbound-alert · 통장 알림과 같은 비밀 값(BANK_ALERT_SECRET) · 숨고 외 알림은 저장 · 로그 없음

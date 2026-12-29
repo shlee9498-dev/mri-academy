@@ -242,6 +242,7 @@ function createBankAlerts(deps = {}) {
   let dropped = 0;                            // 서버가 켜진 뒤 같은 글이라 버린 횟수(시각은 로그 줄의 시각)
   const onSaved = deps.onSaved || null;       // (저장된 줄) → 통장 알림 채널 한 줄 — 모든 통장 · 기다리지 않는다(bank-channel.cjs)
   const onTest = deps.onTest || null;         // (저장 안 한 시험 줄) → 채널에 [시험] 한 줄 — test=1 에 글이 있을 때만
+  const onDropped = deps.onDropped || null;   // (줄, 앞 줄과의 초) → 1분 안의 똑같은 입금 알림이라 저장하지 않은 것 — 채널에 한 줄 남긴다(진짜 두 번 보낸 돈일 수도 있다)
   const onBadKey = deps.onBadKey || null;     // 키가 틀린 요청 → 채널 「⚠ 키 불일치」 묶음 줄(본문 · 키는 넘기지 않는다)
   const fail = (res, status, code) => res.status(status).json({ error: { code } });
   const isDup = (e) => e && (e.status === 409 || /23505/.test(str(e.body || e.message)));
@@ -270,7 +271,7 @@ function createBankAlerts(deps = {}) {
       let saved, repeat = null;
       try { saved = await insert(row); }
       catch (e) {
-        let gap = "-";
+        let gap = "-", near = null;
         // 글에 시각이나 잔액이 있으면 글이 같은 것 = 같은 거래다(종전처럼 버린다) — 둘 다 없는 글(토스 푸시)만 새 입금일 수 있다
         if (isDup(e) && lastSame && row.direction === "in" && row.amount > 0 && row.occurred_at == null && row.balance == null) {
           const last = await lastSame(row).catch(() => null);          // 앞 줄을 못 읽으면 버리지 않고 저장한다
@@ -279,10 +280,10 @@ function createBankAlerts(deps = {}) {
           if (!(ms <= REPEAT_MS)) {
             try { saved = await insert({ ...row, dedupe_key: repeatKey(row.dedupe_key, now()) }); repeat = last || {}; }
             catch (e2) { if (!isDup(e2)) throw e2; }
-          }
+          } else near = Math.round(ms / 1000);
         }
         if (repeat) log.log(`[bank-alert] repeat account=${account} gap=${gap}`);
-        else if (isDup(e)) { dropped += 1; log.log(`[bank-alert] duplicate account=${account} dir=${row.direction || "-"} gap=${gap} dropped=${dropped}`); return res.json({ ok: true, saved: false, duplicate: true }); }
+        else if (isDup(e)) { dropped += 1; log.log(`[bank-alert] duplicate account=${account} dir=${row.direction || "-"} gap=${gap} dropped=${dropped}`); if (near != null && onDropped) { try { onDropped(row, near); } catch (_) {} } return res.json({ ok: true, saved: false, duplicate: true }); }
         else if (isMissing(e)) { log.warn("[bank-alert] table_missing — §88 실행 전"); return fail(res, 503, "table_missing"); }
         else throw e;
       }
