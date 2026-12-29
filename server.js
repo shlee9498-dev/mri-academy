@@ -9586,21 +9586,6 @@ if (process.env.DISCORD_TOKEN) {
     ownerIds: [...new Set([process.env.MRI_OWNER_ID, ...OWNER_IDS_T].filter(Boolean))] });
   const t3 = setInterval(() => { if (botClient) { clearInterval(t3); bankChannel.attach(botClient, require("discord.js")); } }, 3000);
   t3.unref?.();
-  // 담당 고르기 버튼(§9.90 · trpick:<신청>:<트레이너>) — 판정은 모듈이, 여기는 디스코드 응답만
-  const t5 = setInterval(() => {
-    if (!botClient) return;
-    clearInterval(t5);
-    botClient.on("interactionCreate", async (itx) => {
-      if (!itx.isButton?.() || !String(itx.customId || "").startsWith("trpick:")) return;
-      try {
-        const r = await trainerPick.onButton({ customId: itx.customId, userId: itx.user?.id, ownerId: process.env.MRI_OWNER_ID });
-        if (!r) return;
-        if (r.ephemeral) return await itx.reply({ content: r.ephemeral, ephemeral: true });
-        await itx.update({ content: `${String(itx.message?.content || "")}\n${r.content}`.slice(0, 1900), components: r.components || [] });
-      } catch (e) { console.error("trainer_pick_button", e?.status || e?.message); try { await itx.reply({ content: "처리 중 오류가 났어요 · 잠시 뒤 다시 눌러 주세요", ephemeral: true }); } catch (_) {} }
-    });
-  }, 3000);
-  t5.unref?.();
   // 짝 없는 입금 DM 의 추정 버튼(§9.45.7 · bank-match.cjs onButton) — 오너만 · 판정 · 반영은 모듈이, 여기는 디스코드 응답만.
   //   bankok(명부 재결제) · banknew(새 수강생) · bankreq(대기 결제 신청 승인) · bankno(직접 처리). 결과는 같은 DM 을 고쳐 쓰고 버튼을 거둔다.
   const t4 = setInterval(() => {
@@ -9627,6 +9612,23 @@ require("./notices.cjs")(app, {
   sbSelect, sbInsert, sbInsertMany, sbPatch, limit, portal: studentPortal, trainer: trainerPortal,
   sendDM: discordDMDetail, appUrl: STUDENT_APP_URL, trainerAppUrl: TRAINER_APP_URL,
 });
+{
+  // 담당 고르기 버튼(§9.90 · trpick:<신청>:<트레이너>) — 판정은 모듈이, 여기는 디스코드 응답만
+  const t5 = setInterval(() => {
+    if (!botClient) return;
+    clearInterval(t5);
+    botClient.on("interactionCreate", async (itx) => {
+      if (!itx.isButton?.() || !String(itx.customId || "").startsWith("trpick:")) return;
+      try {
+        const r = await trainerPick.onButton({ customId: itx.customId, userId: itx.user?.id, ownerId: process.env.MRI_OWNER_ID });
+        if (!r) return;
+        if (r.ephemeral) return await itx.reply({ content: r.ephemeral, ephemeral: true });
+        await itx.update({ content: `${String(itx.message?.content || "")}\n${r.content}`.slice(0, 1900), components: r.components || [] });
+      } catch (e) { console.error("trainer_pick_button", e?.status || e?.message); try { await itx.reply({ content: "처리 중 오류가 났어요 · 잠시 뒤 다시 눌러 주세요", ephemeral: true }); } catch (_) {} }
+    });
+  }, 3000);
+  t5.unref?.();
+}
 // 수강생 희망 시간 모으기(계약 §9.60 · DDL §99) — 수강생 저장 · 원장/트레이너 표 · 원장 DM 하루 한 번(21시 KST)
 {
   const timePrefs = require("./time-prefs.cjs").mountTimePrefs(app, {
