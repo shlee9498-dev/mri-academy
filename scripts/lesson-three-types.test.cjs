@@ -50,7 +50,7 @@ test("설정집 · 수강 후기 · 강의 일정의 신청 버튼도 레벨테�
 });
 
 test("결제창에 보내는 이름은 그대로고 화면에는 「레벨테스트」로 보인다", () => {
-  const apply = read("apply.html"), seen = (h) => h.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[\s\S]*?<\/\1>/g, "");
+  const apply = read("apply.html"), seen = (h) => h.split(/<!--[\s\S]*?-->|<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>/).join("");
   assert.match(apply, /name: "1:1 정밀 레벨 테스트 \(단품\)", label: "레벨테스트"/);
   assert.match(apply, /orderName: currentFee\.name,/);
   assert.match(apply, /currentFee = \{ name: fee\.name,/);
