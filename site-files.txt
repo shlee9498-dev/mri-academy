@@ -12,6 +12,7 @@ ga.js
 apply.html
 privacy.html
 terms.html
+lesson-rules.js
 consent.html
 payment-success.html
 payment-fail.html
