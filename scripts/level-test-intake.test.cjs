@@ -77,9 +77,9 @@ function fake({ consults = [], cards = [], dmOk = () => true, onSelect = () => {
   const deps = { now: () => st.at, log: { log() {}, error() {} }, ownerDiscordId: "o",
     sbSelect: async (t, q) => { st.reads.push([t, q]); onSelect(db, st, t, q); return find(t, q).sort((x, y) => x.id - y.id).slice(0, Number(/limit=(\d+)/.exec(q)[1])).map((r) => ({ ...r })); },
     sbInsert: async (t, r) => { if (db[t].some((x) => x.consult_id === r.consult_id)) { const e = new Error("dup"); e.status = 409; throw e; } db[t].push({ ...r }); return r; },
-    sbPatch: async (t, q, body) => { const got = find(t, q); st.patches.push([t, body]); for (const r of got) Object.assign(r, body); return got.map((r) => ({ ...r })); },
+    sbPatch: async (t, q, body) => { if (st.failPatch && st.failPatch(body)) throw new Error("patch"); const got = find(t, q); st.patches.push([t, body]); for (const r of got) Object.assign(r, body); return got.map((r) => ({ ...r })); },
     dm: async (id, text) => { const ok = dmOk(); if (ok) st.dms.push(text); return ok; } };
-  return { db, st, make: () => L.createLevelTestIntake(deps) };
+  return { db, st, make: (ok) => L.createLevelTestIntake(ok ? { ...deps, dm: async (id, text) => { const r = await ok(); if (r) st.dms.push(text); return r; } } : deps) };
 }
 const due = (ms) => new Date(NOW + ms).toISOString();
 
@@ -126,6 +126,33 @@ test("§9.64.9 DM 이 안 가면 보냈다고 적지 않고 다음에 다시 보
   // 보내다 오류가 나도 같다
   const g = fake({ consults: [{ id: 6, deposit_due_at: due(-HOUR) }], dmOk: () => { throw new Error("x"); } });
   await g.make().tick(); assert.equal(g.db.consult_cards[0].deposit_reminded_at, null);
+});
+
+test("§9.64.9 보내는 중에 서버가 꺼지면 — 5분 뒤 다시 보낸다 · 보냄을 적은 뒤에는 다시 안 간다", async () => {
+  const DEAD = () => new Promise(() => {}), MIN = 60_000;
+  // ① 표시를 적은 뒤 DM 이 나가기 전에 꺼짐 = 끝나지 않는 DM
+  const h = fake({ consults: [{ id: 5, deposit_due_at: due(-HOUR) }], dmOk: DEAD });
+  h.make(DEAD).tick(); await new Promise((r) => setImmediate(r));
+  assert.match(h.db.consult_cards[0].deposit_reminded_at, /^1976-/, "보내는 중");
+  h.st.at += 4 * MIN; assert.deepEqual(await h.make(() => true).tick(), { confirmed: 0, asked: 0 }, "아직 보내는 중일 수 있다");
+  h.st.at += 2 * MIN;
+  const both = await Promise.all([h.make(() => true).tick(), h.make(() => true).tick()]);
+  assert.equal(both[0].asked + both[1].asked, 1, "서버가 둘이어도 한쪽만 다시 잡는다");
+  assert.equal(h.db.consult_cards[0].deposit_reminded_at, new Date(h.st.at).toISOString(), "보냄 = 보낸 시각");
+  h.st.at += 90 * 24 * HOUR; assert.deepEqual(await h.make(() => true).tick(), { confirmed: 0, asked: 0 });
+  assert.equal(h.st.dms.length, 1);
+  // ② DM 이 실패했고 되돌리기도 실패 → 5분 뒤 다시
+  const g = fake({ consults: [{ id: 6, deposit_due_at: due(-HOUR) }] });
+  g.st.failPatch = (b) => b.deposit_reminded_at === null;
+  await g.make(() => false).tick(); assert.match(g.db.consult_cards[0].deposit_reminded_at, /^1976-/);
+  g.st.at += 6 * MIN; assert.equal((await g.make(() => true).tick()).asked, 1);
+  // ③ DM 은 갔는데 「보냄」을 못 적음 → 같은 서버는 다시 보내지 않고 적기만 다시 한다
+  const k = fake({ consults: [{ id: 7, deposit_due_at: due(-HOUR) }] }), t = k.make(() => true);
+  k.st.failPatch = (b) => /^20/.test(String(b.deposit_reminded_at));
+  await t.tick(); k.st.at += 10 * MIN; await t.tick();
+  assert.match(k.db.consult_cards[0].deposit_reminded_at, /^1976-/);
+  k.st.failPatch = null; k.st.at += 10 * MIN; await t.tick();
+  assert.match(k.db.consult_cards[0].deposit_reminded_at, /^2026-/); assert.equal(k.st.dms.length, 1);
 });
 
 test("§9.64.9 그사이 입금이 확인됐으면 묻지 않는다 · 늦은 입금도 신청 완료가 된다", async () => {
