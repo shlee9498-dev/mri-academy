@@ -123,9 +123,9 @@ function voucherRules({ sbSelect, sbInsert, now = Date.now }) {
         : r && alert.has(Number(r.id)) ? [alert.get(Number(r.id)), "bank_alert"]
         : pay.has(id) ? [pay.get(id), "payment"]
         : r?.paid_on ? [String(r.paid_on).slice(0, 10), "request"] : [null, "unknown"];
-      const old = !R.isNewRule(paidOn);
+      const old = !R.isNewRule(paidOn), base = R.endsOn(paidOn), moved = ends.get(id);
       return { id, trainerId: e.trainer_id == null ? null : Number(e.trainer_id), size: num(e.games_total), paidOn, paidFrom: from,
-               old, endsOn: old ? null : ends.get(id) || R.endsOn(paidOn), extended: !old && !!ends.get(id) };
+               old, endsOn: old ? null : moved > base ? moved : base, extended: !old && moved > base };   // 결제일을 뒤로 고쳐 6개월이 미룬 날을 넘으면 6개월
     });
   }
 

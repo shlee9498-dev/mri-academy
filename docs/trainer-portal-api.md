@@ -6619,7 +6619,17 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 - 남은 P 가 음수가 되면 409 `negative_confirm` `{ points, remaining, remainingAfter }`. 그래도 닫으려면 `negativeOk: true`. 누가 눌렀는지는 `admin_audit` `booking.complete_for`.
 - 레벨 테스트 칸도 닫힌다. 직강 칸은 출석으로만 닫는다.
 
+### 9.91.8 원장이 보는 이용 기간
+서버 `owner-periods.cjs` · 화면 `staff-panel.html` 도구 탭. 오너 토큰만(401 · 403). `/api/admin/*` 밖이라 읽기전용 게이트와 무관하다.
+- `GET /api/owner/lesson-periods` → `{ today, newRulesFrom, validMonths, packs, lengthless }`
+  - `packs` = 1월 9일부터 등록된 수강권. `paidOn` 이 null 이면 결제일을 모르는 것이고, 1월 8일까지 산 것으로 친다.
+  - `check` = 레벨 테스트 기록이 없는 분의 첫 수강권에 붙는 한 줄. 처음 사는 분이라고 단정하지 않는다. 돈과 회차는 막지 않는다.
+  - `lengthless` = 옛 앱이 길이 없이 적은 그룹 수업. `POST /lessons/:id/correct` 의 `durationMin` 으로 고치면 빠진다.
+- `POST` `{ enrollmentId, field: "paidOn" | "endsOn", date }` → `{ ok, changed, paidOn, endsOn, extended, … }`. `admin_audit` 한 줄만 쓴다.
+  - 끝나는 날은 미루기만 된다. 400 `before_period` · `too_far`(24개월) · `invalid_date` · `future_date` · `too_old` / 409 `no_period`.
+
 ### 9.91.7 시험
+- `scripts/owner-periods.test.cjs`(9.91.8).
 - `scripts/group-lessons.test.cjs`(규칙 · 두 칸 · 두 번 누름 · 같은 날 기록) · `scripts/group-lessons-routes.test.cjs`(위 ①~⑥ 과 9.91.6).
 - 줄 세우기는 서버 한 대 안에서만 된다. 배포로 두 대가 잠깐 겹친 사이 두 칸을 같은 순간에 누르면 두 번 빠지거나 덜 빠질 수 있다. 그때는 원장에게 알린다(자동으로 되돌리지 않는다). 같은 예약을 두 번 누른 것은 DB 함수가 막는다.
 

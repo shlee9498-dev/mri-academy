@@ -309,7 +309,7 @@ const lessonsFixture = () => ({
     stu(18, "남의수강생", 5), stu(150, "합친옛번호", 2, { merged_into: 10, status: "done" }),
   ],
   lesson_enrollments: [10, 11, 12, 13, 19].map((sid, i) =>
-    ({ id: 60 + i, student_id: sid, trainer_id: 2, games_total: 50, bonus_games: 0, started_on: "2026-01-01", status: "active" })),
+    ({ id: 60 + i, student_id: sid, trainer_id: 2, games_total: 50, bonus_games: 0, started_on: "2026-01-01", created_at: "2026-01-01T03:00:00Z", status: "active" })),
   lesson_sessions: [
     ls(300, 15, 2, TODAY, 5),                                                     // 예약 완료(개인 60분)
     ls(301, 16, 2, TODAY, 3),                                                     // 예약 완료(참여형)

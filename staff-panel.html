@@ -219,7 +219,7 @@ async function reload(){
         + '<div id="pane-gdpay" class="tabpane"><div id="gdpaywrap"></div></div>'
         + '<div id="pane-pay" class="tabpane"></div>'
         + '<div id="pane-salary" class="tabpane"></div>'
-        + '<div id="pane-tools" class="tabpane"><div id="toolswrap"></div><div id="gcwrap"></div><div id="statswrap"></div><div id="bpiwrap"></div><div id="opswrap"></div></div>'
+        + '<div id="pane-tools" class="tabpane"><div id="toolswrap"></div><div id="periodwrap"></div><div id="gcwrap"></div><div id="statswrap"></div><div id="bpiwrap"></div><div id="opswrap"></div></div>'
       : '<div id="pane-links" class="tabpane"><div id="opswrap"></div></div>');
   if(isOwner){ renderOwnerStudents(); renderOwnerPay(); renderOwnerSalary(); renderOwnerTools(); }
   else renderTrainer();
@@ -251,7 +251,7 @@ function setTab(k){
     if(k==="gdcup") loadGdcup();
     if(k==="killrace") loadKillracePreset();
     if(k==="gdpay") loadGdPay();
-    if(k==="tools"){ loadGConsents(); loadStats(); loadDist(); }
+    if(k==="tools"){ loadPeriods(); loadGConsents(); loadStats(); loadDist(); }
   }
 }
 
@@ -757,6 +757,51 @@ async function loadGConsents(){
   // 뭉개지 않는다 — 「없다」와 「못 불러왔다」는 다른 사실이다.
   catch(e){ GCL = e.message==="unavailable" ? "off" : "err"; }
   renderGConsents();
+}
+
+// ── 수강권 이용 기간 (owner 전용 · /api/owner/lesson-periods · 계약 §9.91.8) ──────────
+// 읽기전용 게이트 밖의 길이라 act()를 거치지 않는다. 남은 회차는 여기서 바꾸지 못한다 — 날짜 두 가지만.
+let LP=null;
+const LP_FROM={ owner:"원장이 고침", bank_alert:"입금 알림", payment:"결제 기록", request:"신청서" };
+const LP_ERR={ invalid_date:"날짜를 다시 확인해 주세요", future_date:"아직 오지 않은 날이에요", too_old:"너무 오래전 날짜예요", no_period:"이용 기간이 없는 수강권이에요",
+  before_period:"끝나는 날은 뒤로 미룰 수만 있어요", too_far:"24개월 넘게 미룰 수 없어요", owner_only:"원장만 고칠 수 있어요" };
+function renderPeriods(){
+  const w=document.getElementById("periodwrap"); if(!w) return;
+  let body;
+  if(LP===null) body='<div class="muted">불러오는 중</div>';
+  else if(LP==="err") body='<div class="muted">목록을 못 불러왔어요. 잠시 뒤 탭을 다시 열어 주세요.</div>';
+  else {
+    const row=(p)=>{
+      const from = p.paidOn ? `결제 ${esc(p.paidOn)} <span class="muted">${LP_FROM[p.paidFrom]||""}</span>` : '<span class="badge warn">결제일 모름</span>';
+      const until = !p.newRule ? '<span class="muted">이용 기간 없음</span>'
+        : `${esc(p.endsOn)}까지${p.extended?' <span class="muted">미룸</span>':""}${p.ended?' <span class="badge warn">끝남</span>':""}`;
+      const edit=(field,label,val)=>`<label class="muted" style="font-size:11px">${label} <input type="date" id="lp_${field}_${p.enrollmentId}" value="${esc(val||"")}" style="width:auto"></label>
+        <button type="button" class="btn sm" onclick="savePeriod(${p.enrollmentId},'${field}',this)">저장</button>`;
+      return `<div class="srow"><b>${esc(p.studentName||"이름 없음")}</b> <span class="muted">#${p.studentId}</span> · ${p.games}회 · ${from} · ${until}
+        ${p.check?`<div style="margin-top:4px"><span class="badge warn">확인</span> ${esc(p.check)}</div>`:""}
+        <div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:6px">${edit("paidOn","결제한 날",p.paidOn)}${p.newRule?edit("endsOn","끝나는 날",p.endsOn):""}</div></div>`;
+    };
+    const need=LP.packs.filter(p=>!p.paidOn||p.check), rest=LP.packs.filter(p=>!need.includes(p));
+    const group=(t,list)=>list.length?`<div style="font-weight:700;margin:12px 0 6px">${t} ${list.length}건</div>${list.join("")}`:"";
+    body = group("확인할 것",need.map(row))
+      + group("길이를 안 적은 그룹 레슨",LP.lengthless.map(l=>`<div class="srow"><b>${esc(l.studentName||"이름 없음")}</b> <span class="muted">#${l.studentId}</span> · ${esc(l.playedAt)} · ${esc(l.trainerName||"담당 없음")} · ${l.points}회 씀<div class="muted" style="font-size:11px">트레이너 앱의 수업 고치기에서 길이를 적으면 회차를 다시 세요</div></div>`))
+      + group("나머지",rest.map(row));
+    if(!body) body='<div class="muted">1월 9일부터 등록된 수강권이 아직 없어요.</div>';
+  }
+  w.innerHTML=`<section class="ops"><h2 class="ops-h">수강권 이용 기간</h2>
+    <div class="muted" style="font-size:11px;margin-bottom:9px">1월 9일부터 결제한 수강권은 결제일부터 6개월 동안 써요. 결제일을 모르면 기간 없이 두고 여기에 보여요.</div>
+    <div>${body}</div></section>`;
+}
+async function loadPeriods(){
+  try{ LP=await api("/api/owner/lesson-periods"); }catch(e){ LP="err"; }
+  renderPeriods();
+}
+async function savePeriod(id,field,btn){
+  const date=document.getElementById(`lp_${field}_${id}`).value;
+  if(!date){ toast("날짜를 골라 주세요",true); return; }
+  btn.disabled=true;
+  try{ const r=await api("/api/owner/lesson-periods","POST",{enrollmentId:id,field,date}); toast(r.changed?"저장했어요":"이미 그 날짜예요"); await loadPeriods(); }
+  catch(e){ toast(LP_ERR[e.message]||"저장하지 못했어요. 잠시 뒤 다시 눌러 주세요",true); btn.disabled=false; }
 }
 
 // ── 📊 전적 스냅샷 (Phase T1, owner 전용) — server 라우트는 읽기전용 게이트 밖이라 직접 호출 ──
