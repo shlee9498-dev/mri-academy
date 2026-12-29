@@ -13,7 +13,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\r\n/g,
 const html = read("live-coach.html");
 const between = (from, to) => { const a = html.indexOf(from), b = html.indexOf(to, a); assert.ok(a > 0 && b > a, `${from} … ${to}`); return html.slice(a, b); };
 const VOICE_SRC = between("/*lc-voice:start*/", "/*lc-voice:end*/");
-const { createVoice, YUBI_VOICE, MAX_SPEED } = require("../live-coach-voice.cjs");
+const { createVoice, cueVersion, YUBI_VOICE, MAX_SPEED } = require("../live-coach-voice.cjs");
 const lines = require("./yubi-coach-lines.cjs");
 
 // 가짜 소리 — kind: ok(정상) · missing(404) · blocked(자동재생 차단) · hang(아무 신호 없음) · cut(나오다 끊김)
@@ -77,6 +77,17 @@ test("고정 문장 — 첫인사까지 전부 녹음 이름이 있고, 같은 �
   if (fs.existsSync(lines.CUE_DIR)) for (const f of fs.readdirSync(lines.CUE_DIR).filter((x) => x.endsWith(".mp3"))) assert.ok(lines.WHEN[f.slice(0, -4)], f);
 });
 
+test("녹음과 글은 짝이다 — 글만 바꾸거나 녹음만 갈면 멈춘다 · 화면의 판 번호가 지금 녹음과 같다", () => {
+  const have = lines.voices(), pairs = JSON.parse(fs.readFileSync(lines.PAIRS, "utf8")), text = Object.fromEntries(lines.collect().map((r) => [r.cue, r.text]));
+  assert.deepEqual(Object.keys(pairs).sort(), Object.keys(have).sort(), "녹음을 넣거나 뺐으면 --voice 를 돌린다");
+  for (const [cue, p] of Object.entries(pairs)) {
+    assert.equal(p.v, have[cue], cue + " — 녹음이 바뀌었다. 듣고 맞으면 --voice");
+    assert.equal(p.text, text[cue], cue + " — 글이 바뀌었다. 새로 녹음하고 --voice");
+  }
+  const { HELLO, READY, CUES } = lines.htmlLines();
+  for (const l of [HELLO, READY, ...Object.values(CUES)]) assert.equal(l.v, have[l.cue] || "", l.cue);
+});
+
 test("녹음이 하나도 없을 때 — 자막만 남고, 읽을 시간이 지난 뒤에 한 번만 끝난다", async (t) => {
   const r = rig(t);
   r.play("/none.mp3", LINE); await r.go(200);
@@ -134,7 +145,10 @@ test("서버 — 녹음 파일을 넣기만 하면 첫인사도 나가고, 없�
     for (const r of lines.collect()) assert.equal(none.resolveCue(`/audio/yubi-coach/${r.cue}.mp3`).cueUrl, null, r.cue);
     fs.writeFileSync(path.join(cueDir, "lobby_hello_01.mp3"), Buffer.alloc(400, 1));
     const some = createVoice({ cueDir, elevenLabsApiKey: "", cueRefreshMs: 0 });
-    assert.equal(some.resolveCue("/audio/yubi-coach/lobby_hello_01.mp3").cueUrl, "/api/live-coach/cue/lobby_hello_01");
+    assert.equal(some.resolveCue("/audio/yubi-coach/lobby_hello_01.mp3").cueUrl, `/api/live-coach/cue/lobby_hello_01?v=${cueVersion(Buffer.alloc(400, 1))}`);
+    // 녹음을 갈면 주소도 바뀐다 — 브라우저에 남은 옛 소리가 나가지 않는다
+    fs.writeFileSync(path.join(cueDir, "lobby_hello_01.mp3"), Buffer.alloc(400, 2));
+    assert.notEqual(createVoice({ cueDir, elevenLabsApiKey: "", cueRefreshMs: 0 }).resolveCue("lobby_hello_01.mp3").cueUrl, some.resolveCue("lobby_hello_01.mp3").cueUrl);
     assert.equal(some.resolveCue("/audio/yubi-coach/coach_ready_01.mp3").cueUrl, null);
   } finally { fs.rmSync(cueDir, { recursive: true, force: true }); }
 });

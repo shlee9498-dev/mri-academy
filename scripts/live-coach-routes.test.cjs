@@ -11,7 +11,7 @@ const path = require("node:path");
 const express = require("express");
 
 const mountLiveCoach = require("../live-coach.cjs");
-const { createVoice } = require("../live-coach-voice.cjs");
+const { createVoice, cueVersion } = require("../live-coach-voice.cjs");
 
 const DRILL = "01_first_shot_recoil";
 const SHEET = "data:image/jpeg;base64," + Buffer.alloc(300, 7).toString("base64");
@@ -162,7 +162,8 @@ test("한 바퀴 — 시작(시간 안 흐름) → begin → 하트비트 차감
     // 좋아진 세트 2개(쿨다운 4.5초를 넘겨서)
     t.advance(5_000); await t.call("POST", `/session/${s.sessionToken}/heartbeat`, { user: U1, body: { epoch: 1 } });
     const r2 = (await t.analyze(U1, s, MID)).json;
-    assert.equal(r2.faultCode, "OK_PASS_FIRST_SHOT"); assert.equal(r2.good, true); assert.equal(r2.speakMode, "subtitle"); assert.equal(r2.cueUrl, null);
+    assert.equal(r2.faultCode, "OK_PASS_FIRST_SHOT"); assert.equal(r2.good, true); assert.equal(r2.speakMode, "cue"); assert.match(r2.cueUrl, /^\/api\/live-coach\/cue\/recoil_pass_01\?v=[a-f0-9]{10}$/);   // 칭찬은 넣어 둔 녹음으로
+    assert.equal((await t.call("GET", r2.cueUrl.replace("/api/live-coach", ""))).status, 200);
     t.advance(5_000); await t.call("POST", `/session/${s.sessionToken}/heartbeat`, { user: U1, body: { epoch: 1 } });
     const r3 = (await t.analyze(U1, s, GOOD)).json;
     assert.equal(r3.faultCode, "GOOD_SURVIVOR_FIRST_SHOT"); assert.equal(r3.setNo, 3); assert.match(r3.coachTip, /세 세트째/);
@@ -259,11 +260,13 @@ test("사전 녹음 멘트 — 파일이 서버에 있으면 그 파일을 튼�
     const cv = { ...BAD, jumpRatio1to2: 1.8, pullReactionMs: 100 };   // 손은 제때 · 폭이 모자람
     const say = async () => { t.advance(5_000); await t.call("POST", `/session/${s.sessionToken}/heartbeat`, { user: U1, body: { epoch: 1 } }); return (await t.analyze(U1, s, cv)).json; };
     const r1 = await say();
-    assert.equal(r1.faultCode, "FAULT_1_2_JUMP_MID"); assert.equal(r1.speakMode, "cue"); assert.equal(r1.cueUrl, "/api/live-coach/cue/recoil_jump_mid_01");
-    const a = await t.call("GET", "/cue/recoil_jump_mid_01"); assert.equal(a.status, 200); assert.equal(a.raw.length, 400);
+    assert.equal(r1.faultCode, "FAULT_1_2_JUMP_MID"); assert.equal(r1.speakMode, "cue"); const v = cueVersion(Buffer.alloc(400, 9)); assert.equal(r1.cueUrl, `/api/live-coach/cue/recoil_jump_mid_01?v=${v}`);
+    const a = await t.call("GET", r1.cueUrl.replace("/api/live-coach", "")); assert.equal(a.status, 200); assert.equal(a.raw.length, 400);
+    // 판 번호가 없거나 옛 것이면 소리를 주지 않는다 — 화면 글과 다른 소리가 나가지 않게
+    for (const q of ["", "?v=", "?v=0000000000"]) assert.equal((await t.call("GET", "/cue/recoil_jump_mid_01" + q)).status, 404, q);
     const r2 = await say(); assert.equal(r2.coachTip, r1.coachTip);
     const r3 = await say(); assert.notEqual(r3.coachTip, r1.coachTip); assert.match(r3.coachTip, /수직 감도/); assert.equal(r3.speakMode, "subtitle");
-    const r4 = await say(); assert.match(r4.coachTip, /자세부터/); assert.equal(r4.cueUrl, "/api/live-coach/cue/recoil_tip_02");   // 팁도 녹음이 있으면 그 파일로
+    const r4 = await say(); assert.match(r4.coachTip, /자세부터/); assert.equal(r4.cueUrl, `/api/live-coach/cue/recoil_tip_02?v=${v}`);   // 팁도 녹음이 있으면 그 파일로
     assert.equal(calls.length, 0);
   } finally { await t.close(); fs.rmSync(cueDir, { recursive: true, force: true }); }
 });
