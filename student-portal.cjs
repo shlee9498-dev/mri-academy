@@ -20,6 +20,7 @@
 const crypto = require("crypto");
 // 입금 신청 묶음(수량 · 현금영수증 · 카드 · 계약 §9.5 · 2026-09-30) — 판정은 순수 함수 모듈 한 벌(server.js 오너 카드와 공유).
 const payreqIntake = require("./payreq-intake.cjs");
+const payreqPaidOn = require("./payreq-paid-on.cjs");    // 결제한 날을 모르는 카드 신청(§9.91.8)
 // 직강 회차 요약 — 트레이너 앱 /students(계약 §9.12)와 같은 함수(2026-09-30 · 두 벌 금지).
 const courseProgress = require("./course-progress.cjs");
 const { isClosedId, isLessonKind } = require("./closed-trainers.cjs");
@@ -566,6 +567,11 @@ module.exports = function mountStudentPortal(app, deps) {
             sbSelect("staff", "select=id&role=eq.owner&active=eq.true&order=id.asc&limit=1"),
           ]);
           targetTrainer = lessonIntake.settleTrainer({ target: targetTrainer, trace, leadId: lead[0]?.id ?? null });
+          // 카드 상품은 모두 이무리 개인레슨이다 — 듣던 담당이나 고른 담당과 관계없이 원장 앞으로(그로블 웹훅 · 손입력과 같게)
+          if (parsed.method === "card") {
+            if (!lead[0]) return { ok: false, status: 503, code: "portal_unavailable" };
+            targetTrainer = lead[0].id;
+          }
         } else if (isClosedId(targetTrainer)) targetTrainer = null;
         let trainerName = "미배정", trainerDiscord = null;
         if (targetTrainer) {
@@ -581,12 +587,12 @@ module.exports = function mountStudentPortal(app, deps) {
             student_id: req.portal.sub, student_name: stu.name,
             trainer_id: targetTrainer ?? null, trainer_name: trainerName,
             kind: p.kind, amount: parsed.won, games: parsed.games, quantity: parsed.quantity,
-            paid_on: parsed.paidOn || kstToday(),
+            paid_on: parsed.paidOn || kstToday(),            // 카드인데 안 적었으면 「모름」 — 칸을 비울 수 없어 memo 표시로 가른다
             // 채널을 적는다 — 승인 때 §18d 가 이 값으로 수수료(그로블 4.84%)를 기록한다. 종전 앱 신청은 null(= 계좌이체).
             pay_channel: isCard ? "groble" : "transfer",
             deposit_ref: isCard ? parsed.orderNo : null,
             // 입금자명은 memo 로 간다 — 전용 칸을 만들지 않는다(§18 표를 그대로 쓴다). 카드는 주문번호가 deposit_ref 에 있다.
-            memo: isCard ? `앱 카드 결제 신청${parsed.paidOn ? "" : " · 결제일 안 적음"}` : `앱 입금 신청 · 입금자 ${parsed.depositor}`,
+            memo: isCard ? `앱 카드 결제 신청${parsed.paidOn ? "" : ` · ${payreqPaidOn.DAY_UNKNOWN}`}` : `앱 입금 신청 · 입금자 ${parsed.depositor}`,
             // 현금영수증 번호 원문은 이 칸 한 곳에만 둔다(계약 §9.5 — 오너 카드만 원문 · 나머지 뒤 4자리).
             cash_receipt_purpose: parsed.cashReceipt?.purpose ?? null,
             cash_receipt_number: parsed.cashReceipt?.number ?? null,
@@ -656,6 +662,10 @@ module.exports = function mountStudentPortal(app, deps) {
         + `&student_id=eq.${req.portal.sub}&order=id.desc&limit=20`),
       products(),
     ]);
+    // 결제한 날을 모르는 카드 신청(§9.91.8) — 메모는 읽지 않고 표시가 있는 번호만 묻는다. 못 읽으면 적힌 날을 그대로 보인다
+    const noDay = new Set(rows.some((r) => r.pay_channel === "groble") ? (await sbSelect("payment_requests",
+      `select=id&student_id=eq.${req.portal.sub}&pay_channel=eq.groble&memo=like.${encodeURIComponent(`*${payreqPaidOn.DAY_UNKNOWN}*`)}&order=id.desc&limit=50`)
+      .catch((e) => { console.error("portal_payreq_day", e?.status || e?.message); return []; })).map((r) => Number(r.id)) : []);
     send(res, {
       requests: rows.map((r) => {
         const u = payreqIntake.unitOf(r, list);
@@ -669,7 +679,7 @@ module.exports = function mountStudentPortal(app, deps) {
           unitGames: u.unitGames ?? null,   // 1개(단가) 판수 — quantity 와 짝(계약 §9.27) · 앱이 games ÷ quantity 를 하지 않게
           method: payreqIntake.methodOf(r), // transfer · card · other(옛 봇 신청의 숨고 · 기타)
           cashReceipt: payreqIntake.receiptForStudent(r),
-          paidOn: r.paid_on,
+          paidOn: noDay.has(Number(r.id)) ? "" : r.paid_on,     // 결제한 날을 모르는 카드 신청 — 신청한 날을 결제한 날로 보이지 않는다
           requestedAt: r.created_at,
         };
       }),

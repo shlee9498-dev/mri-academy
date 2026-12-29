@@ -5,6 +5,7 @@
 //   주문번호가 같으면 한 번만 들어간다(uq_payreq_groble_order) — 나중에 진짜 알림이 와도 두 번 들어가지 않는다.
 const R = require("./lesson-rules.js");
 const { checkPaidOn } = require("./owner-periods.cjs");
+const { dayUnknown } = require("./payreq-paid-on.cjs");
 const { GROBLE_LESSONS } = require("./groble-webhook.cjs");
 
 const ORDER_NO = /^[A-Za-z0-9_-]{4,100}$/;
@@ -44,7 +45,7 @@ function mountOwnerCardPayment(app, { sbSelect, createPayreq, payreqCard, limit,
       //   적은 내용이 다르면 카드는 보내되 409 로 알린다. 원장이 그 카드를 반려하고 다시 올린다.
       const again = async (r) => {
         if (r.status !== "pending") throw stop(409, "order_used");
-        const same = r.kind === "판수" && Number(r.games) === p.games && Number(r.amount) === p.amount && String(r.paid_on || "").slice(0, 10) === p.paidOn
+        const same = r.kind === "판수" && Number(r.games) === p.games && Number(r.amount) === p.amount && (dayUnknown(r) || String(r.paid_on || "").slice(0, 10) === p.paidOn)      // 날을 모르는 신청은 승인할 때 적는다
           && (r.student_id == null || Number(r.student_id) === Number(stu.id));
         const cardSent = await card(r, "다시 보냄");
         if (!same) throw stop(409, cardSent ? "order_diff" : "order_diff_unsent");

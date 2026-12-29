@@ -3147,7 +3147,7 @@ if (process.env.DISCORD_TOKEN) {
           + `\n· 학생: **${req.student_name}**${fromTrainer && opts.nick && opts.nick !== req.student_name ? ` (디코 ${opts.nick})` : ""}`
           + (fromTrainer ? `\n· 명부: #${req.student_id}` : "")
           + `\n· 상품: ${what} · **${won(req.amount)}원**`
-          + `\n· ${card ? "결제일" : "입금일"}: ${req.paid_on}${card && /결제일 안 적음/.test(String(req.memo || "")) ? "(신청한 날 · 실제 결제한 날은 승인 단계에서 고칠 수 있어)" : ""}`
+          + `\n· ${card ? "결제일" : "입금일"}: ${card && payreqPaidOn.dayUnknown(req) ? "**모름**(그로블 알림이 오면 채워져. 먼저 승인하려면 「결제한 날 고치기」에 적어줘)" : req.paid_on}`
           + (card
               ? `\n· 그로블 주문번호: ${req.deposit_ref || "-"}\n· 채널: ${channelLine("groble", req.amount)}`
               : `\n· 채널: 계좌이체${req.memo ? `\n· 메모: ${req.memo}` : ""}`)
@@ -3909,7 +3909,12 @@ if (process.env.DISCORD_TOKEN) {
       catch (e) { console.error("payreq_paid_on", e?.status || e?.message); out = { ok: false, text: "저장이 안 됐어. 다시 눌러줘" }; }
       if (!out.ok) return itx.reply({ content: `#${reqId} ${out.text}`, ephemeral: true });
       dayNote = out.changed ? `결제한 날을 ${out.before || "빈칸"} → ${out.date} 로 고쳤어.` : `결제한 날 ${out.date} 그대로 확인했어.`;
-      q = { ...q, paid_on: out.date, memo: String(q.memo || "").replace(" · 결제일 안 적음", "") };
+      q = { ...q, paid_on: out.date, memo: payreqPaidOn.knownMemo(q.memo) };
+    }
+    // 결제한 날을 모르는 카드 신청은 승인 직전에 멈춘다(§9.91.8) — 규칙과 이용 기간이 이 날로 정해진다. 날을 적으면 다시 이 단계로 온다
+    if (action === "go" && payreqPaidOn.needDay(q)) {
+      const s = await payreqStudentById(arg);
+      return payreqShowTargets(itx, reqId, q, s ? [s] : await payreqCandidates(q.student_name), payreqPaidOn.needDay(q));
     }
 
     // 정정 대기(§48) — 승인 쪽 버튼(✅ · 대상 선택 · 이 대상으로 승인)은 전부 여기서 멈춘다. 반려(no)만 지나간다.
@@ -9345,6 +9350,8 @@ if (googleCalendar && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_R
 // 그로블 웹훅 전용 pending payment_requests 생성기(Item #680) — payment_requests 단일 테이블만 쓰며
 // payments / students / lesson_enrollments / courses 쓰기는 구조적으로 차단(무사고 원칙 유지).
 const insertGroblePayreq = (row) => sbInsert("payment_requests", row);
+// 결제한 날을 모르던 카드 신청에 그로블 결제 날을 채운다 — 대기 중인 한 줄의 paid_on · memo 만
+const fillGroblePaidOn = (id, paid_on, memo) => sbPatch("payment_requests", `id=eq.${Number(id)}&status=eq.pending`, { paid_on, memo });
 // 그로블 내용과 다르거나 환불된 신청의 승인을 멈춘다 — 대기 중이고 아직 안 멈춘 한 줄의 hold_note 만 적는다(정정 대기 §48 과 같은 칸 · 반려는 그대로 된다)
 const holdGroblePayreq = (id, note) => sbPatch("payment_requests", `id=eq.${Number(id)}&status=eq.pending&hold_note=is.null`, { hold_note: note });
 
@@ -9360,6 +9367,7 @@ require("./groble-webhook.cjs").mountGrobleWebhook(app, {
   createPayreq: insertGroblePayreq,
   payreqCard: (r, o) => (payreqPortalCard ? payreqPortalCard(r, o) : Promise.resolve(false)),
   holdPayreq: holdGroblePayreq,
+  fillPaidOn: fillGroblePaidOn,
   ownerDM: (m) => discordDM(process.env.MRI_OWNER_ID, m),
   fetch: (...a) => fetch(...a),
   limit,

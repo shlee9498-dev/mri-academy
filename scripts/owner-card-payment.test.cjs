@@ -59,6 +59,8 @@ test("같은 주문번호는 한 번 — 이미 승인됨 · 앱에서 먼저 �
     w.rows.push({ id: 5, ...row, deposit_ref: "APP-1000", requested_by: "app:101", student_id: 101 }, { id: 6, ...row, deposit_ref: "HOOK-1", requested_by: "groble:webhook", student_id: null });
     assert.deepEqual((await post({ ...BODY, orderNo: "APP-1000" })).json, { ok: true, requestId: 5, cardSent: true, repeated: true });
     assert.deepEqual((await post({ ...BODY, orderNo: "HOOK-1" })).json, { ok: true, requestId: 6, cardSent: true, repeated: true });
+    w.rows.push({ id: 8, ...row, paid_on: "2027-01-12", memo: "앱 카드 결제 신청 · 결제일 안 적음", deposit_ref: "APP-DAY", requested_by: "app:101", student_id: 101 });
+    assert.equal((await post({ ...BODY, orderNo: "APP-DAY" })).json.repeated, true, "날을 모르는 신청은 날이 다르다고 막지 않는다");
     // 같은 순간에 다른 길로 들어왔다 — 다시 찾아서 그 카드를 보낸다. 409 인데 그 주문이 없으면 중복이 아니다 → 503
     w.throwOnce = Object.assign(new Error("dup"), { status: 409 });
     assert.equal((await post({ ...BODY, orderNo: "RACE-1" })).status, 503);
@@ -66,7 +68,7 @@ test("같은 주문번호는 한 번 — 이미 승인됨 · 앱에서 먼저 �
     w.throwOnce = Object.assign(new Error("dup"), { status: 409 });
     w.beforeThrow = () => w.rows.push(race);
     assert.deepEqual((await post({ ...BODY, orderNo: "RACE-2" })).json, { ok: true, requestId: 7, cardSent: true, repeated: true });
-    assert.equal(w.rows.length, 4);
+    assert.equal(w.rows.length, 5);
   });
 });
 

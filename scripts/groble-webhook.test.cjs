@@ -621,7 +621,8 @@ test("server.js: groble-webhook.cjs 마운트 확인 · payments/students 쓰기
   assert.match(srv, /const insertGroblePayreq = \(row\) => sbInsert\("payment_requests", row\);/);
   // 승인을 멈추는 것은 대기 중이고 아직 안 멈춘 한 줄의 hold_note 뿐이다
   assert.ok(srv.includes('const holdGroblePayreq = (id, note) => sbPatch("payment_requests", `id=eq.${Number(id)}&status=eq.pending&hold_note=is.null`, { hold_note: note });'));
-  assert.ok(srv.slice(idx, idx + 800).includes("holdPayreq: holdGroblePayreq"));
+  assert.ok(srv.includes('const fillGroblePaidOn = (id, paid_on, memo) => sbPatch("payment_requests", `id=eq.${Number(id)}&status=eq.pending`, { paid_on, memo });'));
+  assert.ok(srv.slice(idx, idx + 800).includes("holdPayreq: holdGroblePayreq") && srv.slice(idx, idx + 800).includes("fillPaidOn: fillGroblePaidOn"));
 });
 
 // ═══════════════ 10. Item #680 pending payment_requests 생성 + 오너 승인 카드 + 멱등성 + PII 마스킹 ═══════════════
@@ -644,6 +645,7 @@ function createPayreqHarness({
   payreqCardImpl = null,
   stateGetImpl = null,
   holdImpl = null,
+  fillImpl = null,
   dm = true,
   channel = true,
 } = {}) {
@@ -716,6 +718,11 @@ function createPayreqHarness({
   const instance = mountGrobleWebhook(fakeApp.app, {
     sbSelect,
     holdPayreq,
+    fillPaidOn: async (id, paid_on, memo) => {
+      if (fillImpl) await fillImpl(id, paymentRequests);
+      const r = paymentRequests.find((x) => x.id === id && x.status === "pending");
+      return r ? [Object.assign(r, { paid_on, memo })] : [];
+    },
     isDbReady: () => true,
     stateGet: async (k) => (stateGetImpl ? stateGetImpl(k) : opsState[k] || null),
     ownerDM: async (m) => { dms.push(m); return sw.dm; },
@@ -808,7 +815,7 @@ test("1월 8일 밤에 결제하고 알림이 9일에 와도 8일 결제다 · �
   delete none.data.object.payment; delete none.occurredAt;
   await h.send(none);
   assert.match(h.createdPayreqs[2].memo, /결제일 안 적음/);
-  assert.match(require("../payreq-paid-on.cjs").ruleLine(h.createdPayreqs[2]), /실제로 결제한 날인지 확인해줘/);
+  assert.match(require("../payreq-paid-on.cjs").ruleLine(h.createdPayreqs[2]), /모름/);
 });
 
 test("동명이인은 비워 두고 승인할 때 고른다 · 수량 2개 · 쿠폰으로 깎인 값", async () => {
@@ -924,6 +931,23 @@ test("같은 주문번호 신청과 그로블 내용이 다르면 승인을 멈�
   // 멈추기가 실패하면 200 을 주지 않는다
   const bad = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", games: 10 }], holdImpl: async () => { throw new Error("db"); } });
   assert.equal((await bad.send(official())).statusCode, 503);
+});
+
+test("결제한 날을 모르던 앱 신청 — 알림이 오면 그 날로 채우고 멈추지 않는다 · 다른 것이 다르면 채우고 멈춘다", async () => {
+  const unknown = { ...SAME, id: 5, requested_by: "app:101", paid_on: "2026-12-30", memo: "앱 카드 결제 신청 · 결제일 안 적음" };
+  const h = createPayreqHarness({ paymentRequests: [{ ...unknown }] });
+  assert.equal((await h.send(official())).statusCode, 200);
+  assert.deepEqual([h.paymentRequests[0].paid_on, h.paymentRequests[0].memo, h.holds.length, h.dms.length], ["2026-12-23", "앱 카드 결제 신청", 0, 0]);
+  const other = createPayreqHarness({ paymentRequests: [{ ...unknown, games: 10, amount: 55000 }] });
+  await other.send(official());
+  assert.deepEqual([other.paymentRequests[0].paid_on, other.holds.length], ["2026-12-23", 1]);
+  assert.ok(!/결제한 날/.test(other.dms[0]));
+  // 채우려는 순간에 승인됐다 — 승인된 날이 다르면 알린다 · 반려됐으면 503
+  const mid = createPayreqHarness({ paymentRequests: [{ ...unknown }], fillImpl: async (_id, rows) => { Object.assign(rows[0], { status: "approved", paid_on: "2026-12-29", memo: "" }); } });
+  assert.equal((await mid.send(official())).statusCode, 200);
+  assert.match(mid.dms[0], /결제한 날: 신청 2026-12-29 \/ 그로블 2026-12-23[\s\S]*이미 승인된/);
+  const no = createPayreqHarness({ paymentRequests: [{ ...unknown }], fillImpl: async (_id, rows) => { rows[0].status = "rejected"; } });
+  assert.equal((await no.send(official())).statusCode, 503);
 });
 
 test("원장에게 실제로 닿았을 때만 200 — 읽지 못한 알림 · 환불 · DM 을 아낀 알림(1-3 · 2-1 · 2-9)", async () => {

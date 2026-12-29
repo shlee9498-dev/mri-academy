@@ -22,6 +22,8 @@ const deps = {
     }
     if (t === "staff" && q.startsWith("select=id,role,active")) return [{ id: 2, role: "trainer", active: true }];
     if (t === "staff" && q.startsWith("select=id,name,active")) return [{ id: 2, name: "트레이너B", active: true }];
+    if (t === "staff" && q.includes("role=eq.owner")) return st.noLead ? [] : [{ id: 1 }];
+    if (t === "staff" && q.includes("id=eq.1")) return [{ name: "이무리", discord_id: "lead-d" }];
     if (t === "staff") return [{ name: "트레이너B", discord_id: "tr-d" }];
     if (t === "payment_requests" && q.includes("created_at=gte.")) {
       st.lastRecentQ = q;
@@ -171,6 +173,17 @@ test("POST 카드 — 링크 없으면 400 · 주문번호 저장 · 같은 주�
   const row = st.inserts[0].row;
   assert.deepEqual([row.pay_channel, row.deposit_ref, row.memo], ["groble", "G0001", "앱 카드 결제 신청 · 결제일 안 적음"]);
   assert.match(st.dms[0].text, /카드 결제 신청이 들어왔어/);
+  // 카드 상품은 모두 이무리 것 — 듣던 담당(2)이나 고른 담당과 관계없이 원장 앞으로
+  assert.deepEqual([row.trainer_id, row.trainer_name, st.dms[0].id], [1, "이무리", "lead-d"]);
+  st.noLead = true;
+  assert.equal((await call("POST", "/payment-requests", { productKey: "lesson30", method: "card", orderNo: "G0009" })).status, 503);
+  st.noLead = false;
+  assert.equal(st.inserts.length, 1);
+  // 결제한 날을 모르는 신청은 내 신청 내역에 신청한 날로 보이지 않는다
+  st.list = [{ id: 1, status: "pending", kind: "판수", amount: 150000, games: 30, quantity: 1, pay_channel: "groble", paid_on: row.paid_on, }, { id: 2, status: "pending", kind: "판수", amount: 150000, games: 30, quantity: 1, pay_channel: "groble", paid_on: "2026-12-30" }];
+  st.used = [{ id: 1 }];
+  assert.deepEqual((await call("GET", "/payment-requests")).json.requests.map((r) => r.paidOn), ["", "2026-12-30"]);
+  assert.match(decodeURIComponent(st.lastUsedQ), /^select=id&student_id=eq\.7&pay_channel=eq\.groble&memo=like\.\*결제일 안 적음\*/, "메모는 읽지 않고 표시가 있는 번호만 묻는다");
   st.used = [{ id: 950 }];
   assert.deepEqual((await call("POST", "/payment-requests", { productKey: "lesson30", method: "card", orderNo: "G0001" })).json, { error: { code: "order_used" } });
   // 웹훅이 별명으로 다른 분을 골라 둔 주문 — 앱 답은 그대로, 누가 적었는지는 원장에게 한 번(2-4)

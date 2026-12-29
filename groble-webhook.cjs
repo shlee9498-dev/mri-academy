@@ -1,4 +1,5 @@
 "use strict";
+const { DAY_UNKNOWN, dayUnknown, knownMemo } = require("./payreq-paid-on.cjs");
 const paidGuard = require("./consult-paid-guard.cjs");   // 그로블 상담 결제 → 상담 신청 짝 후보(Item 687)
 // ═══════════════ 그로블(Groble) 실시간 결제 웹훅 수신 (Item #144) ═══════════════
 //   POST /api/webhooks/groble        — 그로블 공식 웹훅(일반결제 완료/취소요청/취소완료, 정기결제 완료/실패/취소/해지 + 테스트 발송)
@@ -576,7 +577,7 @@ function buildPayreqRow(record, { depositRef, trainerId = null, trainerName = "�
   const { kind, games } = lesson ? { kind: "판수", games: lesson.games } : inferPayreqProduct(record.productName, record.optionName);
   const studentName = cleanText(lookupNameOf(record.buyerName) || record.buyerName, 80) || "그로블 구매자";
   // 결제 시각이 없으면 받은 날을 적고 표시한다 — 승인 단계가 「실제로 결제한 날인지 확인」을 보인다(payreq-paid-on.cjs)
-  const memoParts = [record.paidAt ? null : "결제일 안 적음", record.productName, record.optionName].filter(Boolean);
+  const memoParts = [record.paidAt ? null : DAY_UNKNOWN, record.productName, record.optionName].filter(Boolean);
   return {
     status: "pending",
     pay_channel: "groble",
@@ -676,6 +677,7 @@ function buildOrcaPayload(record, summaryText) {
 //   stateSet(key, value)   — 선택, ops_state 쓰기(중복방지 DB 영속)
 //   createPayreq(row)      — payment_requests 단일 테이블 INSERT · payreqCard(row, opts) — 오너 승인 카드(보냈으면 true)
 //   holdPayreq(id, note)   — 대기 중 · 아직 안 멈춘 신청 한 줄의 hold_note 만 적는다. 바뀐 줄 목록을 돌려준다
+//   fillPaidOn(id, date, memo) — 결제한 날을 모르던 대기 신청 한 줄에 날을 채운다. 바뀐 줄 목록을 돌려준다
 //   ownerDM(text)          — 오너 DM(보냈으면 true) · req.rawBody — 서명 확인용 원본 바이트(server.js express.json verify)
 //   fetch                  — HTTP POST 발송 (기본 globalThis.fetch)
 //   env()                  — 환경변수 공급자 (기본 () => process.env)
@@ -700,6 +702,7 @@ function createGrobleWebhook(deps = {}) {
   const createPayreq = typeof deps.createPayreq === "function" ? deps.createPayreq : null;
   const payreqCard = typeof deps.payreqCard === "function" ? deps.payreqCard : null;
   const holdPayreq = typeof deps.holdPayreq === "function" ? deps.holdPayreq : null;
+  const fillPaidOn = typeof deps.fillPaidOn === "function" ? deps.fillPaidOn : null;
   // 오너 DM — 보냈으면 true. 없으면(시험 · 봇 꺼짐) 채널 알림만 간다
   const ownerDM = typeof deps.ownerDM === "function" ? deps.ownerDM : null;
   const getUser = typeof deps.getUser === "function" ? deps.getUser : null;
@@ -864,6 +867,12 @@ function createGrobleWebhook(deps = {}) {
   // 같은 주문번호 신청이 이미 있다 — 새로 만들지 않고 내용을 견준다.
   async function joinPayreq(existing, payload, record, lines) {
     log.log?.(`[groble-webhook] payreq_exists id=${existing.id}`);
+    // 결제한 날을 모르던 신청이면 그로블의 결제 날로 채운다 — 회원이 적은 날이 아니라서 멈출 일이 아니다
+    if (record.paidAt && existing.status === "pending" && dayUnknown(existing) && fillPaidOn) {
+      const hit = await fillPaidOn(existing.id, payload.paid_on, knownMemo(existing.memo));
+      existing = Array.isArray(hit) && hit.length ? { ...existing, paid_on: payload.paid_on, memo: knownMemo(existing.memo) } : await findPayreq(record.orderId, payload.deposit_ref);
+      if (!existing) throw new Error("payreq_changed");                         // 그 사이 반려됐다 — 다시 오면 새로 만든다
+    }
     const diff = diffOf(existing, payload, record);
     if (diff.length) {
       const now = await holdNow(existing, payload.deposit_ref, `그로블 내용과 달라(${diff.map((d) => `${d.what} ${d.was} → ${d.now}`).join(" · ")})`.slice(0, 280));
