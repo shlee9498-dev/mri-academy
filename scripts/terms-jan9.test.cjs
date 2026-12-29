@@ -97,3 +97,9 @@ test("날짜 셈 — 1월 8일 · 9일 · 말일", () => {
   assert.equal(R.kstToday(Date.parse("2027-01-08T14:59:59Z")), "2027-01-08");
   assert.equal(R.kstToday(Date.parse("2027-01-08T15:00:00Z")), "2027-01-09");
 });
+
+test("제6조의2 — 무료로 드린 회차와 돌려드린 회차의 결제일 한 줄 · 지금 약관에는 없다", () => {
+  const line = "무료로 드린 회차는 드린 날을 결제일로 봅니다. 수업 문제로 돌려드린 회차는 원래 결제일을 따릅니다.";
+  assert.equal(text(NEXT).split(line).length - 1, 1);
+  assert.equal(text(NOW).includes(line), false);
+});
