@@ -75,7 +75,7 @@ test("막힌 시간 — 서버 표와 화면 글이 같다", () => {
 
 test("새 화면에 쓰지 않기로 한 글이 없다", () => {
   for (const [n, h] of [["index", INDEX], ["apply", APPLY]]) {
-    const text = h.replace(/<!--[\s\S]*?-->/g, "").replace(/^\s*\/\/.*$/gm, "")
+    const text = h.replace(/<!--[\s\S]*?-->/g, " ").replace(/^\s*\/\/.*$/gm, "")
       .replace("그룹 · 관전형 레슨 1판 = 1회", "");                  // 토스 심사 원문(1월 8일까지 결제분 줄) 한 곳만 남는다
     for (const w of ["관전형", "실제 레슨 장면", "예: SHORTS10"]) assert.ok(!text.includes(w), `${n} ${w}`);
     assert.ok(!/친구[^<\n]{0,20}등록[^<\n]{0,20}무료/.test(text), `${n} 친구 혜택은 적지 않는다`);

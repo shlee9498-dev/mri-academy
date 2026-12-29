@@ -11,7 +11,7 @@ const count = (s, w) => s.split(w).length - 1;
 
 // 레슨 수강권 회차와 금액이 한 줄에 같이 있는가(지금 가격 · 예전 가격 모두)
 const PRICE = /(?:10|20|30|100)\s*회[^\n]{0,80}?(?:55,000|105,000|150,000|480,000|45,000|90,000|140,000|420,000)\s*원/;
-const noCode = (h) => h.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[\s\S]*?<\/\1>/g, "");
+const noCode = (h) => h.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(script|style)\b[\s\S]*?<\/\1>/g, " ");
 // 처음부터 보이는 글만 — 접힌 칸(details) · hidden 이 붙은 줄은 뺀다
 const shown = (h) => noCode(h).replace(/<details(?![^>]*\sopen)[\s\S]*?<\/details>/g, "").replace(/<(p|b|span|small|div)\b[^>]*\shidden(?=[\s>])[^>]*>[^<]*(?:<b>[^<]*<\/b>[^<]*)?<\/\1>/g, "");
 const PAGES = read("site-files.txt").split("\n").map((l) => l.trim()).filter((l) => l.endsWith(".html"));

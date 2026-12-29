@@ -11,7 +11,7 @@ const base = process.argv[2] || "origin/main";
 if (!/^[\w./-]+$/.test(base) || base.startsWith("-")) { console.error("커밋 이름이 이상해요"); process.exit(2); }
 const now = (f) => { try { return fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\r/g, ""); } catch (_) { return ""; } };
 const old = (f) => { try { return execFileSync("git", ["show", `${base}:${f}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64e6, stdio: ["ignore", "pipe", "ignore"] }).replace(/\r/g, ""); } catch (_) { return ""; } };
-const text = (h) => h.replace(/<!--[\s\S]*?-->/g, "").replace(/<(script|style)\b[\s\S]*?<\/\1>/g, "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const text = (h) => h.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(script|style)\b[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 const between = (h, a, b) => { const i = h.indexOf(a); if (i < 0) return ""; const j = h.indexOf(b, i + a.length); return h.slice(i, j < 0 ? undefined : j); };
 const grab = (h, re) => (h.match(re) || [])[0] || "";
 
@@ -41,7 +41,7 @@ const ROWS = [
   ["첫 화면 큰 제목", (g) => text((g("index.html").match(/<h1\b[\s\S]*?<\/h1>/) || [""])[0]), false],
   ["약관 쪽에 실린 약관 수", (g) => String((g("terms.html").match(/제7조 \(환불 규정\)<\/h2>/g) || []).length), false],
 ];
-const cell = (v) => (Array.isArray(v) ? v.join("<br>") : v).replace(/\|/g, "\\|");
+const cell = (v) => (Array.isArray(v) ? v.join("<br>") : v).replace(/[\\|]/g, "\\$&");
 const cut = (s) => (s.length > 160 ? s.slice(0, 160) + "…" : s) || "없음";
 let bad = 0;
 console.log(`| 심사 화면에서 보는 것 | 지금(${base}) | 새 화면 | 결과 |\n|---|---|---|---|`);

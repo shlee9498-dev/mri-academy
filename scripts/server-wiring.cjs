@@ -42,7 +42,7 @@ function scan() {
     const end = m.index + m[0].length, v = /const\s+([\w$]+)\s*=\s*$/.exec(s.slice(0, m.index)), d = /const\s*\{([^}]*)\}\s*=\s*$/.exec(s.slice(0, m.index));
     if (v && s[end] === ";") names.set(v[1], m[1]); else if (d) for (const n of parts(d[1])) names.set(n.split(":").pop().trim(), m[1]); else callAt(m[1], end);
   }
-  for (const [n, file] of names) for (const m of s.matchAll(new RegExp(`(?<![\\w$.])${n.replace(/\$/g, "\\$")}(?=\\(|\\.(?:create|mount)[\\w$]*\\()`, "g"))) callAt(file, m.index + n.length);
+  for (const [n, file] of names) for (const m of s.matchAll(new RegExp(`(?<![\\w$.])${n.replace(/[\\$]/g, "\\$&")}(?=\\(|\\.(?:create|mount)[\\w$]*\\()`, "g"))) callAt(file, m.index + n.length);
   return out;
 }
 // 모듈이 deps 에서 꺼내 쓰는 이름 — const { a, b } = deps · deps.a · function mount(app, { a, b })
