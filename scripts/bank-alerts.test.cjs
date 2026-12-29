@@ -1939,8 +1939,61 @@ test("§9.45.8 셋째 카드(그로블) 신청은 「따로 들어온 돈」 버
   }
 });
 
+// ═══ §9.45.8 넷째 — 답하지 않은 입금 글이 남은 채, 이틀을 넘겨 다른 금액 신청을 카드로 먼저 승인한 뒤 옛 글의 버튼을 누름 ═══
+const oldNote = async (paid, hours, asked, g, o = {}) => {                  // 입금(묻는 글) → hours 뒤 신청 #41 → 카드로 승인 → 한 시간 뒤
+  const h = guard7([], { autoKnown: false });
+  await h.send(dep(paid));
+  const old = idsOf(h).find((x) => x.startsWith("bankok"));
+  h.tick(hours * HR); h.db.payment_requests.push(reqRow(41, asked, g, { created_at: atH(hours), ...o }));
+  assert.equal((await h.card(41)).approved, true);
+  h.tick(HR);
+  return { h, old, p: h.points() };
+};
+test("§9.45.8 넷째 옛 입금 글을 두고 이틀 넘게 뒤 다른 금액 신청을 카드로 승인했으면, 옛 글의 반영 버튼은 묻는다 · 정말 따로 낸 돈이면 물은 뒤 한 번 들어간다", async () => {
+  for (const [paid, asked, g] of [[45000, 55000, 10], [90000, 105000, 20], [55000, 45000, 10]]) for (const ch of ["transfer", null]) for (const hours of [47, 49, 4 * 24, 13 * 24]) {
+    const { h, old, p } = await oldNote(paid, hours, asked, g, { pay_channel: ch }), what = `${paid} 입금 · ${hours}시간 뒤 ${asked} 신청(${ch})`;
+    const r = await h.click(old);
+    assert.deepEqual([h.points(), linksOf(h)], [p, [null]], what);
+    assert.match(r.content, /#41/, what);
+    const go = r.components.flatMap((c) => c.components).map((b) => b.custom_id).find((x) => x.startsWith("bankgo"));
+    assert.match((await h.click(go)).content, /^✅ 반영했어요/, what);
+    const after = h.points();
+    assert.ok(after > p, what);
+    await h.click(go); await h.click(old);
+    assert.equal(h.points(), after, `${what} · 또 눌러도 한 번`);
+  }
+});
+test("§9.45.8 넷째 뒤에 승인한 신청의 돈이 따로 와 있거나, 카드 결제이거나, 입금하고 14일을 넘겨 신청했으면 옛 글의 버튼은 전처럼 바로 들어간다", async () => {
+  const own = await oldNote(45000, 72, 55000, 10); await own.h.send(dep(55000));
+  const card = await oldNote(45000, 72, 55000, 10, { pay_channel: "groble" });
+  const far = await oldNote(45000, 15 * 24, 55000, 10);
+  for (const [what, { h, old }] of Object.entries({ own, card, far })) {
+    const p = h.points();
+    assert.match((await h.click(old)).content, /^✅ 반영했어요/, what);
+    assert.equal(h.points(), p + 10, what);
+  }
+});
+test("§9.45.8 넷째 옛 글이 대기 신청과 짝지어져 있을 때도 같다 — 글의 버튼도, 그 신청의 카드도 묻는다", async () => {
+  const start = async (before) => {                                         // before = 입금 몇 시간 앞에 신청했나 — 이틀을 넘겼으면 글에 그 신청의 승인 버튼이 달린다
+    const h = guard7([reqRow(40, 45000, 10, { created_at: atH(-before) })], { autoKnown: false });
+    await h.send(dep(45000)); const old = idsOf(h).find((x) => x.startsWith("bankreq"));
+    h.tick(3 * DY); h.db.payment_requests.push(reqRow(41, 55000, 10, { created_at: atH(72) }));
+    assert.equal((await h.card(41)).approved, true); h.tick(HR);
+    return { h, old };
+  };
+  const a = await start(60); assert.ok(a.old); await a.h.click(a.old);
+  assert.equal(a.h.points(), 10, "글의 버튼");
+  for (const before of [1, 60]) {
+    const b = await start(before), g = await b.h.card(40);
+    assert.deepEqual([!!g.warn, b.h.points()], [true, 10], `신청 카드 · ${before}`);
+    assert.equal((await b.h.card(40, g.latest)).approved, true);
+    assert.deepEqual([b.h.points(), linksOf(b.h)], [20, [40]], "확인하고 누르면 그 입금에 이어진다");
+  }
+});
+
 // ── 무작위 순서 — 한 번 낸 돈(55,000원) · 신청 0~3건 · 끊김 · 꺼짐 · 겹쳐 누름. 원장은 정직하다(통장에 한 번 찍힌 것을 안다).
 //   셋 가운데 하나(번호가 3의 배수)는 알림이 며칠씩 늦는다 — 시작한 때부터 많아야 13일쯤이라 늘 14일 안이다.
+//   또 하나(나머지가 1)는 입금이 온 뒤 이틀을 넘겨 다른 금액 신청이 들어온다 — 옛 입금 글이 답 없이 남아 있을 때.
 //   BANK_FUZZ_RUNS=5000 BANK_FUZZ_FROM=1 node --test scripts/bank-alerts.test.cjs 로 더 돌린다
 async function randomOrder(seed) {
   let x = Math.imul(seed, 2654435761) >>> 0 || 1;
@@ -1976,6 +2029,7 @@ async function randomOrder(seed) {
   const pending = () => h.db.payment_requests.filter((q) => q.status === "pending" && /^app:/.test(q.requested_by));
   const card = async () => { const q = pending().length && pick(pending()); if (q) { tr.push(`카드#${q.id}`); await run(h.card(q.id)); } };
   await run(h.match.renotify()); heal();
+  let idle = seed % 3 === 1 ? pick([2, 3, 5]) * DY + HR : 0, after = 0;          // idle = 입금 뒤 새 신청까지 비는 시간
   let sent = false, room = seed % 3 === 0 ? 10 * DY : 0;                      // room = 알림이 더 늦을 수 있는 시간
   const hurry = room ? 0.1 : 0.5;
   for (let i = 0, n = 8 + Math.floor(rnd() * 14); i < n; i++) {
@@ -1988,6 +2042,10 @@ async function randomOrder(seed) {
     else if (r < 0.68) { gen += 1; tr.push("다시켜짐"); }
     else { tr.push("다시알리기"); await run(h.match.renotify()); }
     heal(); tick(pick([MN, 5 * MN, 20 * MN, 3 * HR]));
+    if (sent && idle && rnd() < 0.4) {
+      tick(idle); tr.push(`${idle / HR}시간 비고 신청#49`); idle = 0; after = 1;
+      h.db.payment_requests.push((payer === OTHER ? byOther : reqRow)(49, 45000, 10, { created_at: new Date(JAN + ms).toISOString() }));
+    }
     if (!sent && room > 0) { const d = Math.min(room, pick([HR, DY, 2 * DY, 3 * DY])); room -= d; tick(d); tr.push(`${d / HR}시간 지남`); }
   }
   // 끊김이 풀린 뒤 — 원장이 DM 과 신청 카드만으로 끝낼 수 있어야 한다
@@ -2006,19 +2064,21 @@ async function randomOrder(seed) {
   for (const d of all()) for (const c of btns(d)) if (/^bank(ok|new|req)/.test(c.custom_id) && okay(d, c)) await h.click(c.custom_id).catch(() => null);
   const first = h.db.bank_alerts[0], early = h.db.payment_requests.filter((q) => q.status === "approved" && /^app:/.test(q.requested_by) && Number(q.amount) !== 55000);
   const lateBy = Math.max(0, ...early.map((q) => Date.parse(first.received_at) - Date.parse(q.decided_at)));      // 다른 금액 신청을 승인하고 알림이 온 때까지
-  return { h, tr, dmCount, mid, end, lateBy, points: h.points() };
+  return { h, tr, dmCount, mid, end, lateBy, after, points: h.points() };
 }
 test("§9.45.8 무작위 순서 — 신청이 여럿이고 입금자 이름이 달라도, 한 번 낸 돈은 한 번만 들어가고 원장이 끝낼 수 있다", async () => {
   const from = Number(process.env.BANK_FUZZ_FROM || 1), runs = Number(process.env.BANK_FUZZ_RUNS || 400);
-  const bad = {}; let slow = 0;
+  const bad = {}; let slow = 0, later = 0;
   for (let seed = from; seed < from + runs; seed++) {
     const r = await randomOrder(seed);
     if (r.lateBy > 2 * DY) slow += 1;
+    later += r.after;
     const why = r.points > 10 ? "두 번 들어감" : r.end < 10 ? "끝낼 수 없음" : !r.dmCount ? "DM 없음" : r.dmCount > 12 ? "DM 이 너무 많음" : null;
     if (why) (bad[why] = bad[why] || []).push(`seed ${seed} · ${r.points}P · DM ${r.dmCount} · ${r.tr.join(" > ")} · 신청 ${r.h.db.payment_requests.map((q) => `${q.id}:${q.amount}:${q.status}:${q.requested_by}`).join(" ")} · 줄 ${r.h.db.bank_alerts.map((a) => `${a.id}:${a.match_status}:${a.match_ref}`).join(" ")}`);
   }
   assert.deepEqual(Object.entries(bad).map(([k, v]) => `${k} ${v.length}건\n${v.slice(0, 2).join("\n")}`), []);
   if (runs >= 400) assert.ok(slow >= 5, `이틀 넘게 늦은 순서가 ${slow}가지뿐`);
+  if (runs >= 400) assert.ok(later >= 50, `입금 뒤 이틀 넘게 비고 신청한 순서가 ${later}가지뿐`);
 });
 
 // ═══════════════ 두 막기를 함께 — §9.45.8(먼저 승인한 신청의 돈) × §9.92.1(통장으로 승인하면 안 되는 신청) ═══════════════
