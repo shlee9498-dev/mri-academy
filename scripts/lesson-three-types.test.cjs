@@ -49,8 +49,11 @@ test("설정집 · 수강 후기 · 강의 일정의 신청 버튼도 레벨테�
   }
 });
 
+// from 부터 to 까지를 모두 잘라 낸다 — 주석 · 스크립트 · 스타일을 빼고 화면에 보이는 글만 견준다
+const cut = (h, from, to) => { let out = "", i = 0; for (;;) { const s = h.indexOf(from, i), e = s < 0 ? -1 : h.indexOf(to, s); if (e < 0) return out + h.slice(i); out += h.slice(i, s); i = e + to.length; } };
+
 test("결제창에 보내는 이름은 그대로고 화면에는 「레벨테스트」로 보인다", () => {
-  const apply = read("apply.html"), seen = (h) => h.split(/<!--[\s\S]*?-->|<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>/).join("");
+  const apply = read("apply.html"), seen = (h) => cut(cut(cut(h, "<!--", "-->"), "<script", "</script>"), "<style", "</style>");
   assert.match(apply, /name: "1:1 정밀 레벨 테스트 \(단품\)", label: "레벨테스트"/);
   assert.match(apply, /orderName: currentFee\.name,/);
   assert.match(apply, /currentFee = \{ name: fee\.name,/);
