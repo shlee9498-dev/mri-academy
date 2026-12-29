@@ -18,9 +18,9 @@
 //   레벨 테스트는 payment_requests.kind 「상담」으로 간다(§18d 가 상담을 games 0 결제 행으로 넣는다 · 9/17 정본).
 const RECEIVED_PRODUCTS = Object.freeze([
   Object.freeze({ key: "lesson10", kind: "판수", games: 10 }),
-  Object.freeze({ key: "lesson21", kind: "판수", games: 21 }),
-  Object.freeze({ key: "lesson33", kind: "판수", games: 33 }),
-  Object.freeze({ key: "lesson99", kind: "판수", games: 99 }),
+  Object.freeze({ key: "lesson20", kind: "판수", games: 20 }),
+  Object.freeze({ key: "lesson30", kind: "판수", games: 30 }),
+  Object.freeze({ key: "lesson100", kind: "판수", games: 100 }),
   Object.freeze({ key: "levelTest", kind: "상담", games: 0 }),
 ]);
 const BODY_KEYS = Object.freeze(["studentId", "newStudent", "productKey", "paidOn", "confirmDuplicate"]);

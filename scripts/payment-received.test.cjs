@@ -20,7 +20,7 @@ const NOW = Date.parse("2026-10-19T03:00:00Z");          // KST 10/19 12:00
 test("loadReceivedProducts — 정가는 config/payments.js 에서만 · 레벨 테스트 = 상담 0판", async () => {
   const list = await R.loadReceivedProducts();
   assert.deepEqual(list.map((p) => [p.key, p.kind, p.games, p.amount]),
-    [["lesson10", "판수", 10, 45000], ["lesson21", "판수", 21, 90000], ["lesson33", "판수", 33, 140000], ["lesson99", "판수", 99, 420000], ["levelTest", "상담", 0, 20000]]);
+    [["lesson10", "판수", 10, 55000], ["lesson20", "판수", 20, 105000], ["lesson30", "판수", 30, 150000], ["lesson100", "판수", 100, 480000], ["levelTest", "상담", 0, 20000]]);
 });
 
 test("parseReceivedBody — 상품 키만 · 입금일 기본 오늘(KST) · 미래 · 31일 넘은 날 · 형식", () => {

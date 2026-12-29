@@ -568,7 +568,7 @@ test("§9.45.7 DM 문안 — 후보 줄 + 버튼 안내 · 짝(matched) 문안�
 });
 
 // 가짜 DB(PostgREST 필터 흉내: eq · in · gte · is.null · neq) + 가짜 §18d 트리거(판수 승인 → payments · 등록 행) — 추론 끝까지
-function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "owner1" } = {}) {
+function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "owner1", products = PRODUCTS, newPriceSince } = {}) {
   const db = { bank_alerts: [], payment_requests: [], intake_applications: [], consults: [], students: [], student_aliases: [], lesson_sessions: [], staff: [{ id: 4, name: "무리", role: "owner", active: true }, { id: 5, name: "현태", role: "trainer", active: true }], payments: [], lesson_enrollments: [], ...tables };
   const dms = [];
   const ids = {};
@@ -626,7 +626,7 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
     return out;
   };
   const silent = { log() {}, warn() {}, error() {} };
-  const match = m.createBankMatch({ sbSelect, sbPatch, sbInsert, now: () => T12, log: silent, levelTestFee: async () => 20000, products: async () => PRODUCTS,
+  const match = m.createBankMatch({ sbSelect, sbPatch, sbInsert, now: () => T12, log: silent, levelTestFee: async () => 20000, products: async () => products, newPriceSince,
     lowRemaining: async () => (db.students || []).filter((s) => s.status === "active" && Number.isFinite(s.remain)).map((s) => ({ id: s.id, name: s.name, remain: s.remain })),
     autoKnown: () => autoKnown, autoExclude: () => autoExclude,
     notifyOwner: async (text, extra) => { dms.push({ text, components: (extra && extra.components) || [] }); return true; } });
@@ -776,6 +776,43 @@ test("§9.45.7 자동 치환(오너 확정 · server 기본 켬) — 명부 한 
   h = e2e7({ autoKnown: false, tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5 }] } });
   await h.send(DEP33);
   assert.deepEqual([h.db.payment_requests.length, h.dms[0].components.length], [0, 1]);
+});
+
+test("§9.92 옛 가격 입금 — 새 가격을 연 시각 1분 전 입금은 저절로 · 그 시각과 1분 뒤는 원장에게 묻는다 · 신청해 둔 분은 뒤에 들어와도 그대로", async () => {
+  const { DEPOSIT_PRODUCTS } = await import("../config/payments.js");
+  const paid = Date.parse("2026-12-02T09:14:00+09:00");                    // DEP33 이 들어온 시각
+  const run = async (since, { text = DEP33, tables = {} } = {}) => {
+    const h = e2e7({ autoKnown: true, products: DEPOSIT_PRODUCTS, newPriceSince: since, tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5 }], ...tables } });
+    await h.send(text);
+    return h;
+  };
+  // 새 가격을 열기 1분 전에 들어온 돈 — 옛 가격 33회로 저절로
+  let h = await run(async () => paid + 60_000);
+  assert.deepEqual([h.db.payment_requests.length, h.db.payment_requests[0].games, h.db.payment_requests[0].amount], [1, 33, 140000]);
+  // 연 바로 그 시각 · 연 지 1분 뒤 — 넣지 않고 DM · 버튼은 남는다
+  for (const since of [paid, paid - 60_000]) {
+    h = await run(async () => since);
+    assert.equal(h.db.payment_requests.length + h.db.payments.length, 0);
+    assert.equal(h.dms.length, 1);
+    assert.match(h.dms[0].text, /참고 · 새 가격으로 바뀐 뒤에 들어온 옛 가격이라 저절로 넣지 않았어요/);
+    assert.equal(h.dms[0].components[0].components[0].label, "33P 로 반영");
+  }
+  // 원장이 확인하고 누르면 들어간다
+  await h.click(`bankok:${h.db.bank_alerts[0].id}:99:lesson33`);
+  assert.deepEqual([h.db.payments.length, h.db.payments[0].games], [1, 33]);
+  // 시각을 못 읽거나 비었으면 묻는 쪽
+  for (const f of [async () => null, async () => { throw new Error("db"); }]) {
+    h = await run(f);
+    assert.equal(h.db.payment_requests.length, 0);
+    assert.match(h.dms[0].text, /새 가격을 언제 열었는지 못 읽어서/);
+  }
+  // 새 가격 금액은 연 뒤에도 저절로
+  h = await run(async () => paid - 60_000, { text: "150,000원 입금\n홍길동 → 내 토스뱅크 개인사업자 통장" });
+  assert.equal(h.db.payments[0].games, 30);
+  // 옛 가격으로 신청해 둔 분(5일 전) — 연 뒤에 들어와도 그 신청과 짝
+  h = await run(async () => paid - 60_000, { tables: { payment_requests: [{ id: 41, status: "pending", student_id: 99, student_name: "홍길동", kind: "판수", games: 33, amount: 140000, created_at: agoD(5) }] } });
+  assert.doesNotMatch(h.dms[0].text, /옛 가격이라/);
+  assert.equal(h.dms[0].components[0].components[0].custom_id, `bankreq:${h.db.bank_alerts[0].id}:41`);
 });
 
 test("§9.45.7 48시간 짝이 있으면 종전 그대로 — 후보 · 버튼 없음 · 추론 재료 표가 없어도 DM 은 간다", async () => {

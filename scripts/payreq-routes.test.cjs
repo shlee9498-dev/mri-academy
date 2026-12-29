@@ -9,7 +9,7 @@ process.env.SUPABASE_URL = "http://fake.test";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "fake-key";
 process.env.SESSION_SECRET = "test-session-secret";
 process.env.RAILWAY_PORTAL_SHARED_SECRET = "test-portal-secret";
-delete process.env.GROBLE_LINK_LESSON10; delete process.env.GROBLE_LINK_LESSON21; delete process.env.GROBLE_LINK_LESSON33;
+delete process.env.GROBLE_LINK_LESSON10; delete process.env.GROBLE_LINK_LESSON21; delete process.env.GROBLE_LINK_LESSON30;
 
 // 가짜 DB — 질의 문자열을 보고 답한다
 const st = { recent: [], used: [], list: [], inserts: [], insertThrow: null, remaining: [], cards: [], dms: [], selectDelayMs: 0, cardHandler: null };
@@ -75,83 +75,84 @@ test("GET /pay-info — 단가 · 수량 한도 · 현금영수증 권함 금액
   assert.equal(r.json.quantityMax, 5);
   assert.deepEqual(r.json.cashReceipt, { recommendFromWon: 100000 });
   assert.equal("card" in r.json, false);                                  // 링크 0개 → card 키 없음
-  assert.deepEqual(r.json.products.find((p) => p.key === "lesson33"), { key: "lesson33", label: "레슨 33회 수강권", won: 140000, games: 33, quantityMax: 5 });
-  // 99판 — 한 번에 1개까지(오너 결정 2026-10-02) · 단가 420,000 · 99판
-  assert.deepEqual(r.json.products.find((p) => p.key === "lesson99"), { key: "lesson99", label: "99판 패키지", won: 420000, games: 99, quantityMax: 1 });
-  process.env.GROBLE_LINK_LESSON33 = "https://example.test/p/33";
+  assert.deepEqual(r.json.products.find((p) => p.key === "lesson30"), { key: "lesson30", label: "레슨 30회 수강권", won: 150000, games: 30, quantityMax: 5 });
+  // 100회 — 한 번에 1개까지 · 계좌이체로만 · 옛 상품(21 · 33 · 99)은 목록에 없다(§9.92)
+  assert.deepEqual(r.json.products.find((p) => p.key === "lesson100"), { key: "lesson100", label: "레슨 100회 수강권", won: 480000, games: 100, quantityMax: 1 });
+  assert.deepEqual(r.json.products.map((p) => [p.key, p.won]), [["lesson10", 55000], ["lesson20", 105000], ["lesson30", 150000], ["lesson100", 480000]]);
+  process.env.GROBLE_LINK_LESSON30 = "https://example.test/p/30";
   r = await call("GET", "/pay-info");
-  assert.deepEqual(r.json.card, { links: { lesson33: "https://example.test/p/33" } });
-  // 99판 카드(그로블) — env GROBLE_LINK_LESSON99 를 넣으면 그 상품만 카드가 열린다
-  process.env.GROBLE_LINK_LESSON99 = "https://example.test/p/99";
+  assert.deepEqual(r.json.card, { links: { lesson30: "https://example.test/p/30" } });
+  // 100회는 env 를 넣어도 카드가 열리지 않는다(계좌이체로만)
+  process.env.GROBLE_LINK_LESSON100 = "https://example.test/p/100";
   r = await call("GET", "/pay-info");
-  assert.deepEqual(r.json.card, { links: { lesson33: "https://example.test/p/33", lesson99: "https://example.test/p/99" } });
-  delete process.env.GROBLE_LINK_LESSON33;
-  delete process.env.GROBLE_LINK_LESSON99;
+  assert.deepEqual(r.json.card, { links: { lesson30: "https://example.test/p/30" } });
+  delete process.env.GROBLE_LINK_LESSON30;
+  delete process.env.GROBLE_LINK_LESSON100;
 });
 
-test("POST — 수량 3 = 420,000원 · 99판(서버 계산) · 계좌이체 · 트레이너 DM 에 수량", async () => {
+test("POST — 수량 3 = 450,000원 · 90회(서버 계산) · 계좌이체 · 트레이너 DM 에 수량", async () => {
   reset();
-  const r = await call("POST", "/payment-requests", { productKey: "lesson33", quantity: 3, depositorName: "가나다" });
+  const r = await call("POST", "/payment-requests", { productKey: "lesson30", quantity: 3, depositorName: "가나다" });
   assert.equal(r.status, 200);
-  assert.deepEqual([r.json.won, r.json.games, r.json.quantity, r.json.method, r.json.status], [420000, 99, 3, "transfer", "pending"]);
-  assert.equal(r.json.unitGames, 33);                                                  // 1개 판수(계약 §9.27)
+  assert.deepEqual([r.json.won, r.json.games, r.json.quantity, r.json.method, r.json.status], [450000, 90, 3, "transfer", "pending"]);
+  assert.equal(r.json.unitGames, 30);                                                  // 1개 판수(계약 §9.27)
   const row = st.inserts[0].row;
-  assert.deepEqual([row.amount, row.games, row.quantity, row.pay_channel, row.deposit_ref, row.cash_receipt_number], [420000, 99, 3, "transfer", null, null]);
+  assert.deepEqual([row.amount, row.games, row.quantity, row.pay_channel, row.deposit_ref, row.cash_receipt_number], [450000, 90, 3, "transfer", null, null]);
   assert.match(row.memo, /입금자 가나다/);
   assert.equal(st.cards.length, 1);
-  assert.match(st.dms[0].text, /레슨 33회 수강권 × 3\(99회\) 420,000원/);   // 수강권 통일 — 상품명·수량 표기(회)
+  assert.match(st.dms[0].text, /레슨 30회 수강권 × 3\(90회\) 450,000원/);   // 수강권 통일 — 상품명·수량 표기(회)
 });
 
 test("POST — 금액 · 판수를 보내면 400 · 수량 6 은 400 · 대기 중 신청이 있어도 막지 않는다", async () => {
   reset();
-  assert.equal((await call("POST", "/payment-requests", { productKey: "lesson33", depositorName: "가나다", amount: 1 })).json.error.code, "invalid_body");
-  assert.equal((await call("POST", "/payment-requests", { productKey: "lesson33", depositorName: "가나다", quantity: 6 })).json.error.code, "invalid_body");
+  assert.equal((await call("POST", "/payment-requests", { productKey: "lesson30", depositorName: "가나다", amount: 1 })).json.error.code, "invalid_body");
+  assert.equal((await call("POST", "/payment-requests", { productKey: "lesson30", depositorName: "가나다", quantity: 6 })).json.error.code, "invalid_body");
   st.recent = [];                                                          // 10분 밖의 대기 신청은 recent 에 안 잡힌다
   assert.equal((await call("POST", "/payment-requests", { productKey: "lesson10", depositorName: "가나다" })).status, 200);
 });
 
 test("POST — 현금영수증 번호는 DB 에만 · 응답 · 트레이너 DM 에 원문이 없다 · 형식 틀리면 cash_receipt_format", async () => {
   reset();
-  const r = await call("POST", "/payment-requests", { productKey: "lesson21", depositorName: "가나다", cashReceipt: { purpose: "deduction", number: "010-0000-1111" } });
+  const r = await call("POST", "/payment-requests", { productKey: "lesson20", depositorName: "가나다", cashReceipt: { purpose: "deduction", number: "010-0000-1111" } });
   assert.equal(r.status, 200);
   assert.deepEqual([st.inserts[0].row.cash_receipt_purpose, st.inserts[0].row.cash_receipt_number], ["deduction", "01000001111"]);
   assert.equal(JSON.stringify(r.json).includes("01000001111"), false);
   assert.equal(st.dms.some((d) => /0000|1111/.test(d.text)), false);
-  const bad = await call("POST", "/payment-requests", { productKey: "lesson21", depositorName: "가나다", cashReceipt: { purpose: "proof", number: "010-0000-1111" } });
+  const bad = await call("POST", "/payment-requests", { productKey: "lesson20", depositorName: "가나다", cashReceipt: { purpose: "proof", number: "010-0000-1111" } });
   assert.deepEqual([bad.status, bad.json.error.code], [400, "cash_receipt_format"]);
 });
 
 test("POST — 방금 같은 신청(10분) → 409 recent_duplicate · confirmDuplicate 로 다시 보내면 받는다", async () => {
   reset();
-  st.recent = [{ id: 31, status: "pending", kind: "판수", games: 99, amount: 420000, created_at: new Date(Date.now() - 60000).toISOString() }];
-  const r = await call("POST", "/payment-requests", { productKey: "lesson33", quantity: 3, depositorName: "가나다" });
+  st.recent = [{ id: 31, status: "pending", kind: "판수", games: 90, amount: 450000, created_at: new Date(Date.now() - 60000).toISOString() }];
+  const r = await call("POST", "/payment-requests", { productKey: "lesson30", quantity: 3, depositorName: "가나다" });
   assert.equal(r.status, 409);
   assert.equal(r.json.error.code, "recent_duplicate");
   assert.equal(typeof r.json.error.requestId, "string");
   assert.equal(r.json.error.requestedAt, st.recent[0].created_at);
   assert.match(st.lastRecentQ, /status=in\.\(pending,approved\)/);
   assert.equal(st.inserts.length, 0);
-  const again = await call("POST", "/payment-requests", { productKey: "lesson33", quantity: 3, depositorName: "가나다", confirmDuplicate: true });
+  const again = await call("POST", "/payment-requests", { productKey: "lesson30", quantity: 3, depositorName: "가나다", confirmDuplicate: true });
   assert.equal(again.status, 200);
-  const other = await call("POST", "/payment-requests", { productKey: "lesson33", quantity: 2, depositorName: "가나다" });   // 금액이 다르면 같은 신청 아님
+  const other = await call("POST", "/payment-requests", { productKey: "lesson30", quantity: 2, depositorName: "가나다" });   // 금액이 다르면 같은 신청 아님
   assert.equal(other.status, 200);
 });
 
 test("POST 카드 — 링크 없으면 400 · 주문번호 저장 · 같은 주문번호 409 order_used(사전 조회 · 경합 23505 둘 다)", async () => {
   reset();
-  assert.equal((await call("POST", "/payment-requests", { productKey: "lesson33", method: "card", orderNo: "G0001" })).json.error.code, "invalid_body");
-  process.env.GROBLE_LINK_LESSON33 = "https://example.test/p/33";
-  const ok = await call("POST", "/payment-requests", { productKey: "lesson33", method: "card", orderNo: "G0001" });
+  assert.equal((await call("POST", "/payment-requests", { productKey: "lesson30", method: "card", orderNo: "G0001" })).json.error.code, "invalid_body");
+  process.env.GROBLE_LINK_LESSON30 = "https://example.test/p/30";
+  const ok = await call("POST", "/payment-requests", { productKey: "lesson30", method: "card", orderNo: "G0001" });
   assert.equal(ok.status, 200);
   assert.equal(ok.json.method, "card");
   const row = st.inserts[0].row;
   assert.deepEqual([row.pay_channel, row.deposit_ref, row.memo], ["groble", "G0001", "앱 카드 결제 신청"]);
   assert.match(st.dms[0].text, /카드 결제 신청이 들어왔어/);
   st.used = [{ id: 950 }];
-  assert.deepEqual((await call("POST", "/payment-requests", { productKey: "lesson33", method: "card", orderNo: "G0001" })).json, { error: { code: "order_used" } });
+  assert.deepEqual((await call("POST", "/payment-requests", { productKey: "lesson30", method: "card", orderNo: "G0001" })).json, { error: { code: "order_used" } });
   st.used = []; st.insertThrow = "23505";
-  assert.deepEqual((await call("POST", "/payment-requests", { productKey: "lesson33", method: "card", orderNo: "G0002" })).json, { error: { code: "order_used" } });
-  delete process.env.GROBLE_LINK_LESSON33;
+  assert.deepEqual((await call("POST", "/payment-requests", { productKey: "lesson30", method: "card", orderNo: "G0002" })).json, { error: { code: "order_used" } });
+  delete process.env.GROBLE_LINK_LESSON30;
 });
 
 test("GET /payment-requests — 수량 · 방법 · 현금영수증 뒤 4자리 · 옛 행은 상품과 맞으면 그대로 · 아니면 정수배로 푼다 · 가드 통과", async () => {
@@ -213,8 +214,8 @@ test("POST — 동시 2건 요청 시 인플라이트 락으로 sbInsert 1회만
   reset();
   st.selectDelayMs = 60;
   const [a, b] = await Promise.all([
-    call("POST", "/payment-requests", { productKey: "lesson33", quantity: 1, depositorName: "가나다" }),
-    call("POST", "/payment-requests", { productKey: "lesson33", quantity: 1, depositorName: "가나다" }),
+    call("POST", "/payment-requests", { productKey: "lesson30", quantity: 1, depositorName: "가나다" }),
+    call("POST", "/payment-requests", { productKey: "lesson30", quantity: 1, depositorName: "가나다" }),
   ]);
   assert.equal(a.status, 200);
   assert.equal(b.status, 200);
@@ -227,8 +228,8 @@ test("POST — 동시 2건 요청 시 인플라이트 락으로 sbInsert 1회만
 test("POST — 동일 Idempotency-Key 재요청 시 sbInsert 1회만 · 타 학생 격리 · 형식 위반 키 무시", async () => {
   reset();
   const headers = { "Idempotency-Key": "payreq-idem-test-0001" };
-  const r1 = await call("POST", "/payment-requests", { productKey: "lesson21", depositorName: "가나다" }, { headers });
-  const r2 = await call("POST", "/payment-requests", { productKey: "lesson21", depositorName: "가나다" }, { headers });
+  const r1 = await call("POST", "/payment-requests", { productKey: "lesson20", depositorName: "가나다" }, { headers });
+  const r2 = await call("POST", "/payment-requests", { productKey: "lesson20", depositorName: "가나다" }, { headers });
   assert.equal(r1.status, 200);
   assert.equal(r2.status, 200);
   assert.equal(st.inserts.length, 1);
@@ -236,7 +237,7 @@ test("POST — 동일 Idempotency-Key 재요청 시 sbInsert 1회만 · 타 학�
   assert.deepEqual(Object.keys(r2.json).sort(), ["games", "method", "ownerNotified", "quantity", "requestId", "status", "unitGames", "won"]);
 
   // 다른 수강생이 같은 Idempotency-Key 를 보내도 캐시가 섞이지 않는다
-  const rOther = await call("POST", "/payment-requests", { productKey: "lesson21", depositorName: "다른학생" }, { headers, session: sid8 });
+  const rOther = await call("POST", "/payment-requests", { productKey: "lesson20", depositorName: "다른학생" }, { headers, session: sid8 });
   assert.equal(rOther.status, 200);
   assert.equal(st.inserts.length, 2);
   assert.notEqual(rOther.json.requestId, r1.json.requestId);

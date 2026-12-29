@@ -57,7 +57,7 @@ test("카드 — 링크 켜진 상품만 · 주문번호 필수(4~40 · 영문 �
   assert.equal(parse({ productKey: "lesson33", method: "card", orderNo: "G0001", quantity: 2 }).won, 280000);
 });
 
-test("99판 — 한 번에 1개까지(오너 결정 2026-10-02) · 카드도 받는다 · 다른 상품 한도는 5 그대로", () => {
+test("큰 묶음 — 한 번에 1개까지(quantityMax) · 카드 링크가 있으면 카드도 · 다른 상품 한도는 5 그대로", () => {
   const one = parse({ productKey: "lesson99", depositorName: "가나다" });
   assert.deepEqual([one.ok, one.quantity, one.won, one.games], [true, 1, 420000, 99]);
   assert.equal(parse({ productKey: "lesson99", quantity: 2, depositorName: "가나다" }).code, "invalid_body");
@@ -66,15 +66,21 @@ test("99판 — 한 번에 1개까지(오너 결정 2026-10-02) · 카드도 받
   assert.equal(parse({ productKey: "lesson33", quantity: 5, depositorName: "가나다" }).won, 700000);   // 33판은 5개까지 그대로
   assert.equal(P.quantityMaxOf({ key: "lesson99", quantityMax: 1 }), 1);
   assert.equal(P.quantityMaxOf({ key: "lesson33" }), P.QUANTITY_MAX);
-  // 실제 상품 표(PORTAL_PRODUCTS) — 99판만 1
-  assert.deepEqual(P.PORTAL_PRODUCTS.map((p) => [p.key, P.quantityMaxOf(p)]), [["lesson10", 5], ["lesson21", 5], ["lesson33", 5], ["lesson99", 1]]);
+  // 실제 상품 표(PORTAL_PRODUCTS · 새 가격 §9.92) — 100회만 1
+  assert.deepEqual(P.PORTAL_PRODUCTS.map((p) => [p.key, P.quantityMaxOf(p)]), [["lesson10", 5], ["lesson20", 5], ["lesson30", 5], ["lesson100", 1]]);
 });
 
 test("카드 링크 env — https:// 만 켠다 · 빈 값 · 형식 틀림은 이름만 알린다", () => {
-  const r = P.cardLinksFromEnv({ GROBLE_LINK_LESSON10: "https://example.test/a", GROBLE_LINK_LESSON21: "http://x", GROBLE_LINK_LESSON33: " " });
+  const r = P.cardLinksFromEnv({ GROBLE_LINK_LESSON10: "https://example.test/a", GROBLE_LINK_LESSON20: "http://x", GROBLE_LINK_LESSON30: " " });
   assert.deepEqual(r.links, { lesson10: "https://example.test/a" });
-  assert.deepEqual(r.bad, ["GROBLE_LINK_LESSON21"]);
-  assert.deepEqual(r.missing, ["GROBLE_LINK_LESSON33", "GROBLE_LINK_LESSON99"]);   // 99판 링크(2026-10-02 정식 상품)는 없으면 카드만 숨는다
+  assert.deepEqual(r.bad, ["GROBLE_LINK_LESSON20"]);
+  assert.deepEqual(r.missing, ["GROBLE_LINK_LESSON30"]);
+  assert.equal("lesson100" in P.GROBLE_LINK_ENV, false, "100회는 계좌이체로만");
+  // 판매를 멈춘 옛 가격 상품 주소가 환경 값에 남아 있어도 켜지 않는다 — 옛 가격으로 결제되는 길을 막는다
+  for (const id of ["EJYsVv", "QqZBnF", "F6HzYD", "9a5iRh", "Pyf4qp", "6HdzWn"]) {
+    const s = P.cardLinksFromEnv({ GROBLE_LINK_LESSON10: `https://groble.im/products/${id}` });
+    assert.deepEqual([s.links, s.bad], [{}, ["GROBLE_LINK_LESSON10"]], id);
+  }
   assert.deepEqual(P.cardLinksFromEnv({}).links, {});
 });
 

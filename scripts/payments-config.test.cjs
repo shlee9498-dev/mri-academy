@@ -22,17 +22,21 @@ test("네 곳의 키 목록이 같다 · 레벨 테스트는 levelTest 하나(20
   assert.equal(m.PRICES.levelTest, 20000);
   assert.equal(m.PRODUCT_LABELS.levelTest, "레벨 테스트");
   assert.equal(m.PRODUCT_LABELS.lesson10, "레슨 10회 수강권");
-  assert.equal(m.PRODUCT_LABELS.lesson21, "레슨 21회 수강권");
-  assert.equal(m.PRODUCT_LABELS.lesson33, "레슨 33회 수강권");
+  assert.equal(m.PRODUCT_LABELS.lesson20, "레슨 20회 수강권");
+  assert.equal(m.PRODUCT_LABELS.lesson30, "레슨 30회 수강권");
+  assert.equal(m.PRODUCT_LABELS.lesson100, "레슨 100회 수강권");
   assert.equal(m.VOUCHER_VALIDITY_MONTHS, null);
   for (const old of ["consultLesson", "consultCourse"]) assert.equal(m.PRODUCT_KEYS.includes(old), false, old);
 });
 
-test("99판 = 33판 × 3 · 세트 이름 초급 · 중급 · 심화(2026-10-02 사이트 개편 · 오너 「정식상품처리해도돼」)", async () => {
+test("새 가격 10 · 20 · 30 · 100회(§9.92) · 옛 상품은 안 팔고 읽기만 · 세트 이름 초급 · 중급 · 심화(2026-10-02 사이트 개편 · 오너 「정식상품처리해도돼」)", async () => {
   const m = await loadConfig();
-  assert.equal(m.PRICES.lesson99, m.PRICES.lesson33 * 3);           // 33판 값이 바뀌면 99판도 함께 바꾼다
-  assert.equal(m.PRICES.lesson99, 420000);
-  assert.equal(m.PRODUCT_LABELS.lesson99, "99판 패키지");
+  assert.deepEqual([m.PRICES.lesson10, m.PRICES.lesson20, m.PRICES.lesson30, m.PRICES.lesson100], [55000, 105000, 150000, 480000]);
+  for (const gone of ["lesson21", "lesson33", "lesson99"]) assert.equal(m.PRODUCT_KEYS.includes(gone), false, gone);
+  // 옛 가격은 두 곳에만 — 지난 신청 이름표(PAST_LESSONS)와 통장 입금 짝 찾기(oldPrice 표시)
+  assert.deepEqual(m.PAST_LESSONS.map((p) => [p.amount, p.games]), [[45000, 10], [90000, 21], [140000, 33], [420000, 99]]);
+  assert.deepEqual(m.DEPOSIT_PRODUCTS.filter((p) => p.oldPrice).map((p) => [p.amount, p.games]), [[45000, 10], [90000, 21], [140000, 33], [420000, 99]]);
+  assert.deepEqual(m.DEPOSIT_PRODUCTS.filter((p) => p.kind === "판수" && !p.oldPrice).map((p) => [p.amount, p.games]), [[55000, 10], [105000, 20], [150000, 30], [135000, 30], [480000, 100], [432000, 100]]);
   // 2026-10-19 원장 직강 290,000 하나 · 세트 폐지(docs/direct-price-unify.md §3)
   assert.equal(m.PRICES.direct8, 290000);
   assert.equal(m.PRODUCT_LABELS.direct8, "원장 직강 8회");

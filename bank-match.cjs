@@ -285,6 +285,7 @@ function dmText(alert, d, auto = null, inf = null, applied = null) {
 
 // ═══════════════ DB 읽기 · 기록 · DM ═══════════════
 // deps: sbSelect, sbPatch, sbInsert, notifyOwner(text, { components }) → true/false, levelTestFee, products() → DEPOSIT_PRODUCTS,
+//       newPriceSince() → 새 가격을 연 시각 ms | null(ops_state price:new_since · §9.92),
 //       lowRemaining() → [{ id, name, remain }], autoKnown() → bool(env AUTO_MATCH_KNOWN_STUDENT ≠ "0"), autoExclude() → [명부 번호](원장 직접 담당),
 //       afterApprove(info), now, log
 function createBankMatch(deps) {
@@ -375,6 +376,18 @@ function createBankMatch(deps) {
     return rows.map((r) => ({ kind: "payment_request", id: r.id, name: depositorName(r), amount: r.amount, created_at: r.created_at, product: r.kind || null, student_id: r.student_id || null }));
   }
 
+  // 옛 가격 입금(§9.92) — 새 가격을 연 시각 전에 들어온 돈은 종전대로(명부 한 명이면 저절로), 그 시각부터는 저절로 넣지 않고 원장에게 묻는다(버튼은 그대로).
+  //   옛 가격으로 신청해 둔 분은 여기까지 안 온다(신청과 짝이 먼저 맞는다). 시각을 못 읽거나 아직 안 적혔으면 묻는 쪽으로.
+  async function askOldPrice(inf, at) {
+    if (!deps.newPriceSince || !inf || !inf.products.some((p) => p.oldPrice) || inf.picks.some((p) => p.kind === "request")) return inf;
+    let since = null;
+    try { since = await deps.newPriceSince(); } catch (e) { log.warn("[bank-match] price_since", e && e.status ? e.status : "error"); }
+    if (Number.isFinite(since) && at < since) return inf;
+    inf.ambiguous.push({ kind: "old_price" });
+    inf.hints.push(Number.isFinite(since) ? "새 가격으로 바뀐 뒤에 들어온 옛 가격이라 저절로 넣지 않았어요" : "새 가격을 언제 열었는지 못 읽어서 옛 가격은 저절로 넣지 않았어요");
+    return inf;
+  }
+
   // 짝 없는 입금의 추론 재료 모으기 → infer()
   async function buildInference(alert, d) {
     const at = alertAt(alert, now());
@@ -395,7 +408,7 @@ function createBankMatch(deps) {
         ctx.low = low.map((r) => ({ id: Number(r.id), name: r.name, remain: Number(r.remain), trainer_id: tr.get(Number(r.id)) || null, trainerName: tn.get(Number(tr.get(Number(r.id)))) || null }));
       }
     }
-    return infer(alert, d, ctx);
+    return askOldPrice(infer(alert, d, ctx), at);
   }
 
   // 판수가 들어갈 트레이너 — ① 수강생 담당(살아 있는 staff) ② 판수 상품이고 담당 미지정이면 최근 14일 상담(trainer_id · utm_content) ·

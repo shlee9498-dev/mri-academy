@@ -4,7 +4,7 @@
 // 순수 함수만 둔다(DB · 디스코드 없음) — student-portal.cjs(수강생 앱 입구) · server.js(오너 카드 · 알림)가 같이 쓴다.
 //
 //   수량       quantity 1~5 · 금액 · 판수는 서버가 단가 × 수량으로 계산한다(앱은 보내지 않는다).
-//              상품마다 한도가 다를 수 있다 — 99판은 1개까지(오너 결정 2026-10-02) · 나머지는 5(QUANTITY_MAX).
+//              상품마다 한도가 다를 수 있다 — 100회는 1개까지 · 나머지는 5(QUANTITY_MAX).
 //   같은 신청   같은 상품 · 같은 금액이 10분 안에 또 오면 409 recent_duplicate — 앱이 확인받고 confirmDuplicate 로 다시 보낸다.
 //              대기 중 신청이 있다는 이유만으로는 막지 않는다(종전 409 request_pending 폐지).
 //   현금영수증  { purpose: "deduction"(소득공제) | "proof"(지출증빙), number } — 계좌이체만.
@@ -12,7 +12,7 @@
 //              ⚠️ 번호 원문은 DB(payment_requests.cash_receipt_number)와 **오너 카드에만** 간다.
 //                 수강생 앱 응답 · 트레이너 쪽 · 로그에는 뒤 4자리(last4)만. 키 이름에 phone 을 쓰지 않는다(앱 가드).
 //   카드       method "card" · 그로블 주문번호(orderNo) 필수 · 같은 주문번호 두 번 금지(대기 · 승인).
-//              링크는 env(GROBLE_LINK_LESSON10/21/33/99) — 없으면 그 상품은 카드를 받지 않는다(앱은 카드 선택지를 숨긴다).
+//              링크는 env(GROBLE_LINK_LESSON10/20/30) — 없으면 그 상품은 카드를 받지 않는다(앱은 카드 선택지를 숨긴다).
 //              레벨 테스트 링크(GROBLE_LINK_LEVELTEST)는 신청 창구(start.html · intake-api.cjs)만 읽는다(결제 트랙 10/2).
 //              가격은 계좌이체와 같다(카드 할증 없음) · 할부는 기록하지 않는다(판수는 승인 때 전부).
 // ============================================================
@@ -26,10 +26,11 @@ const CR_ALERT_FROM = "2026-09-30";             // 이 날(KST)부터 들어온 
 // env 이름 규칙 = GROBLE_LINK_ + 상품 키(config/payments.js) 대문자.
 const GROBLE_LINK_ENV = Object.freeze({
   lesson10: "GROBLE_LINK_LESSON10",
-  lesson21: "GROBLE_LINK_LESSON21",
-  lesson33: "GROBLE_LINK_LESSON33",
-  lesson99: "GROBLE_LINK_LESSON99",   // 2026-10-02 정식 상품 · 그로블 상품이 없으면 env 를 비워 두면 된다(카드만 숨는다)
+  lesson20: "GROBLE_LINK_LESSON20",
+  lesson30: "GROBLE_LINK_LESSON30",      // 100회는 계좌이체만이라 칸이 없다
 });
+// 판매를 멈춘 옛 가격 그로블 상품 — env 에 남아 있어도 켜지 않는다(새 가격 신청이 옛 가격 결제창으로 가지 않게)
+const STOPPED_GROBLE = /\/products\/(EJYsVv|QqZBnF|F6HzYD|9a5iRh|Pyf4qp|6HdzWn)(?![A-Za-z0-9])/;
 // 신청 창구(아직 수강생이 아닌 사람)가 파는 상품 — 수강생 앱 목록에는 넣지 않는다(결제 트랙 결정 2026-10-02).
 const GROBLE_LINK_ENV_INTAKE = Object.freeze({
   levelTest: "GROBLE_LINK_LEVELTEST",
@@ -53,22 +54,22 @@ const ORDER_NO = /^[A-Za-z0-9_-]{4,40}$/;
 //   레벨 테스트(levelTest)는 뺐다(오너 2026-09-30 — 수강생 앱은 기존 수강생 전용 · 카드 결제는 신청 창구 쪽 · 결제 트랙 10/2).
 const PORTAL_PRODUCTS = Object.freeze([
   Object.freeze({ key: "lesson10", kind: "판수", games: 10 }),
-  Object.freeze({ key: "lesson21", kind: "판수", games: 21 }),
-  Object.freeze({ key: "lesson33", kind: "판수", games: 33 }),
-  // 99판(33판 × 3 · 2026-10-02 정식 상품 · 오너 「정식상품처리해도돼」) — 종전에도 33판 수량 3 으로 살 수 있었다.
-  //   목록에 따로 두는 건 사이트 · 챗봇과 같은 이름으로 보이게 하려는 것이다. 판수 · 금액 식은 같다(99판 · 420,000).
-  //   한 번에 1개까지(quantityMax 1 · 오너 결정 2026-10-02) — 더 필요하면 신청을 한 번 더 한다.
-  Object.freeze({ key: "lesson99", kind: "판수", games: 99, quantityMax: 1 }),
+  Object.freeze({ key: "lesson20", kind: "판수", games: 20 }),
+  Object.freeze({ key: "lesson30", kind: "판수", games: 30 }),
+  // 100회는 한 번에 1개까지(종전 99회와 같다 · 오너 결정 2026-10-02) · 계좌이체만
+  Object.freeze({ key: "lesson100", kind: "판수", games: 100, quantityMax: 1 }),
 ]);
 // 상품별 수량 한도 — 상품에 quantityMax 가 없으면 공통 한도(QUANTITY_MAX).
 const quantityMaxOf = (p) => (Number.isInteger(p?.quantityMax) && p.quantityMax >= 1 ? p.quantityMax : QUANTITY_MAX);
 // ⚠️ 가격은 여기에 적지 않는다. `config/payments.js` 가 정본이고 **결제 트랙 소관**이라 읽기만 한다.
 //    ESM 이라 동적 import 로 한 번만 읽어 캐시한다(이 파일 · server.js 는 CJS). 못 읽으면 빈 목록(추측하지 않는다).
 let productsCache = null;
+let pastLessons = [];                            // 이제 안 파는 수강권 — 지난 신청의 이름표에만(config PAST_LESSONS)
 async function loadProducts() {
   if (productsCache) return productsCache;
   try {
     const m = await import("./config/payments.js");
+    pastLessons = (m.PAST_LESSONS || []).map((p) => ({ ...p, kind: "판수" }));
     productsCache = PORTAL_PRODUCTS
       .filter((p) => Number.isInteger(m.PRICES?.[p.key]))
       .map((p) => ({ ...p, label: m.PRODUCT_LABELS?.[p.key] || p.key, amount: m.PRICES[p.key] }));
@@ -83,7 +84,7 @@ function cardLinksFromEnv(env = {}, map = GROBLE_LINK_ENV) {
   for (const [key, name] of Object.entries(map)) {
     const v = String(env[name] || "").trim();
     if (!v) missing.push(name);
-    else if (!/^https:\/\/\S+$/.test(v)) bad.push(name);
+    else if (!/^https:\/\/\S+$/.test(v) || STOPPED_GROBLE.test(v)) bad.push(name);
     else links[key] = v;
   }
   return { links, missing, bad };
@@ -169,7 +170,7 @@ function methodOf(row) {
 // 수량 · 단가 이름표 — quantity 칸이 없던 행(옛 신청 · 오너 정정 #31)은 판수와 금액이 단가의 정수배인지로 푼다.
 function unitOf(row, products = []) {
   const games = Number(row?.games || 0), amount = Number(row?.amount || 0);
-  const same = products.filter((p) => p.kind === row?.kind);
+  const same = [...products, ...pastLessons].filter((p) => p.kind === row?.kind);   // 새 상품을 먼저 본다
   const q0 = Number(row?.quantity);
   if (Number.isInteger(q0) && q0 >= 1) {
     const p = same.find((x) => x.games * q0 === games);
