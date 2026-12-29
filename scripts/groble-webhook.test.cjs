@@ -615,7 +615,8 @@ test("server.js: groble-webhook.cjs 마운트 확인 · payments/students 쓰기
   assert.ok(!block.includes("sbPatch"), "sbPatch 주입 금지(무사고 원칙)");
   assert.ok(!block.includes("sbDelete"), "sbDelete 주입 금지(무사고 원칙)");
   assert.ok(!block.includes("sbRpc"), "sbRpc 주입 금지(무사고 원칙)");
-  assert.match(srv, /originalUrl \|\| ""\)\.startsWith\("\/api\/webhooks\/groble"\)\) req\.rawBody = Buffer\.from\(buf\)/, "서명은 원본 바이트로 확인한다");
+  const rawAt = srv.search(/app\.use\("\/api\/webhooks\/groble", express\.json\(\{ limit: "256kb", verify: .*req\.rawBody = Buffer\.from\(buf\)/);
+  assert.ok(rawAt > 0 && rawAt < srv.indexOf('app.use(express.json({ limit: "256kb" }))'), "서명은 원본 바이트로 확인한다 — 전역 json 보다 먼저");
   // insertGroblePayreq 는 payment_requests 단일 테이블만 쓰도록 고정
   assert.match(srv, /const insertGroblePayreq = \(row\) => sbInsert\("payment_requests", row\);/);
 });

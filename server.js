@@ -116,7 +116,8 @@ app.use("/api/webhooks/instagram", (req, res, next) => {
 });
 app.use("/api/killrace/gifts/admin", express.json({ limit: "5mb" })); // 기프티콘 이미지(최대 3MB → base64 ~4MB) 오너 업로드 전용
 // 그로블 웹훅 서명은 원본 바이트로 확인한다(groble-webhook.cjs) — 그 주소만 원본을 남긴다
-app.use(express.json({ limit: "256kb", verify: (req, _res, buf) => { if (String(req.originalUrl || "").startsWith("/api/webhooks/groble")) req.rawBody = Buffer.from(buf); } }));
+app.use("/api/webhooks/groble", express.json({ limit: "256kb", verify: (req, _res, buf) => { req.rawBody = Buffer.from(buf); } }));
+app.use(express.json({ limit: "256kb" }));
 
 // ─── CORS ─────────────────────────────────────────────────
 const ALLOWED = [
