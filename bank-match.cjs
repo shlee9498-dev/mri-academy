@@ -142,20 +142,21 @@ const isBankMade = (r) => String((r && r.requested_by) || "").startsWith("bank:"
 
 // ═══ 입금과 신청 맞춰 보기(§9.45.8) — 「이 입금의 포인트가 이미 들어갔나」 · 「이 신청의 돈이 이미 쓰였나」를 여기서만 정한다 ═══
 //   돈(money) = 아직 포인트로 안 바뀐 입금 줄 · 먼저 쓴 신청(bare) = 짝 입금 없이 승인된 신청(통장을 보고 카드로 먼저 승인한 경우)
-// 먼저 쓴 신청 r 이 입금 a 의 돈일 수 있나 — 신청한 때부터 승인한 때까지에 앞뒤로 금액이 같으면 14일 · 다르면 48시간(포인트 신청만)
+// 먼저 쓴 신청 r 이 입금 a 의 돈일 수 있나 — 승인한 뒤로는 14일(알림이 늦게 올 수 있다) · 신청하기 앞으로는 금액이 같으면 14일, 다르면 48시간. 금액이 다르면 포인트 신청만
 function couldBe(r, a) {
   const same = Number(r.amount) === Number(a.amount);
   if (!same && !isPoints(r.kind)) return false;
-  const w = same ? WIDE_MS : WINDOW_MS, t = Date.parse(a.received_at || a.occurred_at || "");
-  return !(t < Date.parse(r.created_at || "") - w) && !(t > Date.parse(r.decided_at || r.created_at || "") + w);
+  const t = Date.parse(a.received_at || a.occurred_at || "");
+  return !(t < Date.parse(r.created_at || "") - (same ? WIDE_MS : WINDOW_MS)) && !(t > Date.parse(r.decided_at || r.created_at || "") + WIDE_MS);
 }
 // 먼저 쓴 신청이 돈을 하나씩 가져간다(금액 같은 것부터 · 안 이어진 줄부터 · 신청 rid 에 이어진 줄은 맨 뒤) → { free 남은 돈, taken 가져간 것, left 돈을 못 찾은 신청 }
-function settleUp(bare, money, rid = 0) {
+//   fits = 금액이 다른 돈을 가져가도 되나(look 은 레슨 금액만)
+function settleUp(bare, money, rid = 0, fits = () => true) {
   const rank = (a) => (!a.match_kind ? 0 : Number(a.match_ref) === Number(rid) ? 2 : 1);
   const free = [...money].sort((x, y) => rank(x) - rank(y) || x.id - y.id), taken = [];
   let left = [...bare].sort((x, y) => x.id - y.id);
   for (const exact of [true, false]) left = left.filter((r) => {
-    const i = free.findIndex((a) => (Number(a.amount) === Number(r.amount)) === exact && couldBe(r, a));
+    const i = free.findIndex((a) => (Number(a.amount) === Number(r.amount)) === exact && couldBe(r, a) && (exact || fits(a)));
     if (i >= 0) taken.push({ r, a: free.splice(i, 1)[0] });
     return i < 0;
   });
@@ -230,6 +231,7 @@ function infer(alert, d, ctx = {}) {
     }
     // 3순위 — 명부 이름 · 별칭 정확 일치 한 명 + 정가표 금액 하나
     out.tier = 3;
+    out.sameAmount = d14.amountOnly;                       // 이름은 다르고 금액이 같은 열린 신청 — 저절로 넣은 DM 에 번호만 적는다
     const studs = ctx.students || [];
     if (studs.length > 1) {
       out.ambiguous = studs.map((s) => ({ kind: "student", student: s }));
@@ -389,6 +391,12 @@ function appliedLine(r) {
   return `결제 신청 #${r.requestId} 승인 · ${who} · ${what}${r.created ? " · 예비 수강생 새로 등록" : ""}\n${ledger}`;
 }
 
+// 저절로 넣었는데 이름이 다른 같은 금액의 대기 신청이 있다 — 그 신청의 돈이었을 수 있다(두 번째 승인은 이름이 달라 묻지 않는다)
+function sameAmountLine(inf) {
+  const open = ((inf && inf.sameAmount) || []).filter((c) => c.kind === "payment_request");
+  return open.length ? `\n참고 · 같은 금액의 대기 신청이 있어요: ${open.slice(0, 3).map(ref).join(", ")} · 그 신청의 돈인지 봐 주세요` : "";
+}
+
 // 오너 DM 한 통(운영진용) — 계좌 번호 없음 · 입금자 이름은 오너 DM 에만
 // auto: "paid"(자동 입금 완료함) · "skipped"(대상이었으나 이미 입금 완료 · 취소된 신청) · "failed"(바꾸기 실패) · "known"(3순위 자동 반영 · applied) · null
 // inf: infer() 결과(짝 없을 때만) · applied: applyInferred() 결과(auto === "known")
@@ -410,7 +418,7 @@ function dmText(alert, d, auto = null, inf = null, applied = null) {
     return `💰 입금 확인 · ${head}\n짝 후보가 ${d.others.length}개라 못 골랐어요: ${d.others.map(ref).join(", ")}\n→ 통장 보고 맞는 신청을 골라 진행해 주세요`;
   }
   if (auto === "known" && applied && applied.ok) {
-    return `💰 입금 확인 · ${head}\n이름이 명부에 하나뿐이고 레슨 금액이라 트레이너 P로 자동 반영했어요\n${appliedLine(applied)}`;
+    return `💰 입금 확인 · ${head}\n이름이 명부에 하나뿐이고 레슨 금액이라 트레이너 P로 자동 반영했어요\n${appliedLine(applied)}${sameAmountLine(inf)}`;
   }
   if (d.spent) return `💰 입금 확인 필요 · ${head}\n${spentLines(d.spent).join("\n")}`;
   if (inf && inf.conflict) return `💰 입금 확인 필요 · ${head}\n${conflictLines(alert.amount, inf.conflict).join("\n")}`;
@@ -512,7 +520,9 @@ function createBankMatch(deps) {
   async function look(person, alert, { except = 0, points = true } = {}) {
     const at = Date.parse(alert.received_at || "") || now();
     const L = await ledger({ ...person, since: Math.min(at, now()) - WIDE_MS - WINDOW_MS, exceptAlert: alert.id });
-    const left = settleUp(L.bare.filter((r) => Number(r.id) !== Number(except)), L.money).left
+    // 직강 · 차액처럼 레슨 금액이 아닌 돈은 다른 금액의 신청을 갚은 것으로 치지 않는다 — 치면 정작 그 신청의 돈이 늦게 왔을 때 묻지 않는다
+    const lesson = new Set((await products()).filter((p) => isPoints(p.kind)).map((p) => Number(p.amount)));
+    const left = settleUp(L.bare.filter((r) => Number(r.id) !== Number(except)), L.money, 0, (a) => lesson.has(Number(a.amount))).left
       .filter((r) => couldBe(r, alert) && (points || Number(r.amount) === Number(alert.amount)));
     return { ...L, left };
   }
@@ -555,12 +565,12 @@ function createBankMatch(deps) {
       const got = free.find((a) => Number(a.match_ref) === rid) || free.find(mine);
       if (got) return { warn: false, link: Number(got.match_ref) === rid ? null : Number(got.id) };
       // 이 신청의 돈이 안 보인다 — 최근 들어간 포인트가 있으면 묻는다
-      //   입금으로 넣은 것(먼저 승인하고 입금이 늦게 보인 것도)은 14일 · 입금이 안 보이는 승인은 금액이 같으면 14일, 다르면 48시간 · 이 신청의 돈을 먼저 썼을 수 있는 것
+      //   14일 안에 승인한 것(입금으로 넣은 것 · 입금이 안 보이는 계좌이체 승인 — 알림이 늦게 올 수 있어 금액이 달라도) · 이 신청의 돈을 먼저 썼을 수 있는 것
       const took = taken.filter((x) => mine(x.a)), tookIds = new Set(took.map((x) => Number(x.r.id))), seenMoney = new Set(taken.map((x) => Number(x.r.id)));
       const done = L.rows.filter((r) => {
         if (r.status !== "approved" || !isPoints(r.kind) || Number(r.id) === rid) return false;
         const age = at - Date.parse(r.decided_at || r.created_at || ""), paid = isBankMade(r) || L.linked.has(Number(r.id)) || seenMoney.has(Number(r.id));
-        return tookIds.has(Number(r.id)) || (age <= WIDE_MS && (paid || (byTransfer(r) && (Number(r.amount) === Number(q.amount) || age <= WINDOW_MS))));
+        return tookIds.has(Number(r.id)) || (age <= WIDE_MS && (paid || byTransfer(r)));
       });
       if (!done.length) return { warn: false, link: null };
       const lines = ["**승인 전에 확인해 주세요** — 최근에 이미 들어간 포인트가 있어요"];
