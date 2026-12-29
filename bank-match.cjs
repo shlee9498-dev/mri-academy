@@ -631,11 +631,20 @@ function createBankMatch(deps) {
   async function approveCard(q, studentId, { sure = null, patch, sameDay = null }) {
     return oneByOne(async () => {
       const guard = await approvalGuard(q, studentId);
+      // 같은 버튼을 거의 같은 때 두 번 — 앞의 누름이 이미 승인했으면 여기서 끝난다(다른 입금까지 이 신청에 이으면 그 돈이 못 들어간다).
+      //   입금 기록을 읽은 뒤에 본다: 지금도 대기 중이면 위에서 읽은 기록도 승인 전 것이다. 못 읽었으면 넣지 않고 다시 누르게 한다
+      if ((await requestStatus(q.id)) !== "pending") return { patched: [] };
       if (guard.warn && !(sure != null && Number(sure) === guard.latest)) return { guard };
-      if (guard.link && sameDay) { await linkAlert(guard.link, q.id); if (!(await sameDay())) return { redo: true }; }
-      const patched = await patch();
-      if (Array.isArray(patched) && patched.length && guard.link && !sameDay) await linkAlert(guard.link, q.id);
-      return { patched };
+      const linked = !!(guard.link && sameDay) && await linkAlert(guard.link, q.id);
+      const same = !sameDay || await sameDay();                 // 이을 것이 없어도 본다 — 앞의 누름이 방금 이어서 날이 바뀌었을 수 있다
+      const patched = same ? await patch() : [];
+      if (Array.isArray(patched) && patched.length) { if (guard.link && !sameDay) await linkAlert(guard.link, q.id); return { patched }; }
+      // 못 넣었는데 그 사이 다른 서버가 다른 입금으로 승인했으면, 방금 이은 입금은 따로 들어온 돈이다 — 풀고 다시 알린다
+      if ((await requestStatus(q.id)) === "approved") {
+        if (linked && (await linkedTo([q.id], guard.link).catch(() => new Set())).has(Number(q.id))) await unlink(guard.link, q.id, "none", { notify_failed_at: isoNow() });
+        return { patched: [] };
+      }
+      return same ? { patched } : { redo: true };
     });
   }
   // 입금 줄을 승인한 신청에 잇는다 — 비어 있거나 아직 승인 안 된 다른 신청에 이어져 있을 때만

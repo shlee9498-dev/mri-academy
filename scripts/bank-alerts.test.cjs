@@ -2192,6 +2192,64 @@ test("§9.45.8 넷째 새 수강생 버튼이 서버 둘에 갔고, 신청을 �
   }
 });
 
+// 신청 카드의 같은 버튼을 거의 같은 때 두 번 — 서버 하나(둘째는 줄을 선다) · 서버 둘. 두 누름 모두 누를 때의 화면을 들고 간다
+const cardTwice = async (alerts, req, { two, gap, start }) => {
+  const [a, c, t] = twoServers({ admin_audit: [], payment_requests: [dayReq(41, req)] }, { autoKnown: false, start: KST(start) });
+  const one = realCard(a), other = realCard(two ? c : a);
+  await one.press("payreq_ok:41"); assert.ok(one.screen.buttons.includes("payreq_go:41:99"), one.screen.content);
+  t.bank_alerts.push(...alerts); other.screen.content = one.screen.content;
+  await Promise.all([one.press("payreq_go:41:99"), (async () => { for (let i = 0; i < gap; i++) await wait5(); await other.press("payreq_go:41:99"); })()]);
+  return { a, c, t, one, other };
+};
+const TWICE = [false, true].flatMap((two) => [0, 1, 2, 4, 8, 12].map((gap) => ({ two, gap })));
+const atDay = (d, hm) => new Date(KST(`${d}T${hm}:00`)).toISOString();
+test("§9.45.8 × §9.91.8 신청 카드의 승인을 거의 같은 때 두 번 — 입금의 날이 화면과 다르면 둘째 누름도 넣지 않는다 · 은행 시각이 없으면 날부터 고른다", async () => {
+  await Promise.all(TWICE.flatMap((o) => [atDay(D9, "09:00"), null].map(async (occurred) => {
+    const why = JSON.stringify({ ...o, occurred });
+    const { a, t, one, other } = await cardTwice([splitAlert({ counterparty: "홍길동", occurred_at: occurred })], {}, { ...o, start: `${D9}T10:00:00` });
+    assert.deepEqual([a.points(), t.payment_requests[0].status, t.bank_alerts[0].match_ref], [0, "pending", 41], why);
+    // 멈춘 뒤 다시 누르면 이어 간다
+    for (const s of new Set([one, other])) assert.match(s.screen.content, occurred ? /\*\*2027-01-09\*\* → 새 규칙/ : /통장에 들어온 시각을 못 읽었어/, why);
+    if (!occurred) { assert.ok(!one.screen.buttons.some((b) => /^payreq_go/.test(b)), why); await one.press("payreq_set:41:20270109"); }
+    await one.press("payreq_go:41:99");
+    assert.deepEqual([a.points(), t.payment_requests[0].status, t.payments.length], [10, "approved", 1], why);
+  })));
+});
+test("§9.45.8 신청 카드의 승인을 거의 같은 때 두 번 — 같은 분이 같은 금액을 두 번 보냈으면 둘째 입금은 그 신청에 묶이지 않고 따로 들어간다", async () => {
+  await Promise.all(TWICE.map(async (o) => {
+    const why = JSON.stringify(o), two = [1, 2].map((id) => splitAlert({ id, counterparty: "홍길동", occurred_at: atDay(D9, `0${7 + id}:00`), received_at: atDay(D9, `0${7 + id}:00`) }));
+    const { a, t, one, other } = await cardTwice(two, { paid_on: D9, created_at: atDay(D9, "07:00") }, { ...o, start: `${D9}T10:00:00` });
+    assert.deepEqual([a.points(), t.payment_requests[0].status, t.bank_alerts.map((r) => r.match_ref)], [10, "approved", [41, null]], why);
+    if (!o.two) assert.equal(t.bank_alerts[1].notify_failed_at || null, null, `${why} 묶었다 풀지 않았으니 다시 알릴 것도 없다`);
+    for (const s of new Set([one, other])) assert.ok(!s.screen.buttons.some((b) => /^payreq_(go|sure)/.test(b)), why);
+    const r = await a.click("bankok:2:99:p10"), go = (r.components || []).flatMap((x) => x.components).map((b) => b.custom_id).find((x) => /^bankgo/.test(x));
+    if (go) await a.click(go);
+    assert.equal(a.points(), 20, `${why} ${r.content || r.ephemeral}`);
+  }));
+});
+test("§9.45.8 신청 카드가 상태를 본 뒤 입금을 잇기 전에 다른 서버가 다른 입금으로 승인 — 이은 입금을 풀어 둔다 · 넣다가 끊긴 뒤 다시 누르면 이어 간다", async () => {
+  // 카드는 1번 입금을 이으려 하고, 그 사이 다른 서버의 통장 글 버튼이 2번 입금으로 같은 신청을 승인한다
+  for (const day of [D8, D9]) {                                             // D8 = 화면의 날과도 다르다
+    const hook = {}, [a, c, t] = twoServers({ admin_audit: [], payment_requests: [dayReq(41, day === D9 ? { paid_on: D9, created_at: atDay(D9, "07:00") } : {})] }, { hook, autoKnown: false, start: KST(`${D9}T10:00:00`) }), card = realCard(a);
+    await card.press("payreq_ok:41");
+    for (const id of [1, 2]) t.bank_alerts.push(splitAlert({ id, counterparty: "홍길동", occurred_at: atDay(D9, `0${7 + id}:00`), received_at: atDay(D9, `0${7 + id}:00`) }));
+    let done = null;
+    hook.patch = async (tb, p) => { if (tb === "bank_alerts" && p.match_ref === 41 && !done) { hook.patch = null; done = c.click("bankreq:2:41"); const r = await done; if (/^[^✅]/.test(r.content || "")) for (const b of (r.components || []).flatMap((x) => x.components)) if (/^bankreq:2:41:/.test(b.custom_id)) { await c.click(b.custom_id); break; } } };
+    await card.press("payreq_go:41:99");
+    assert.ok(done, day);
+    assert.deepEqual([a.points(), t.payment_requests[0].status, t.bank_alerts.map((r) => r.match_ref)], [10, "approved", [null, 41]], day);
+    assert.match(card.screen.content, /이미 처리됐어\(승인\)/, day);
+    await a.match.renotify(); await a.click("bankok:1:99:p10").then(async (r) => { const go = (r.components || []).flatMap((x) => x.components).map((b) => b.custom_id).find((x) => /^bankgo/.test(x)); if (go) await a.click(go); });
+    assert.equal(a.points(), 20, "풀어 둔 입금은 따로 들어간다");
+  }
+  // 입금 줄을 이은 뒤 승인이 끊겼다 — 이은 채로 남고, 다시 누르면 그 입금으로 한 번 들어간다
+  const h = guard7([dayReq(41, { paid_on: D9 })], { autoKnown: false, start: KST(`${D9}T10:00:00`) }), card = realCard(h);
+  h.db.bank_alerts.push(splitAlert({ counterparty: "홍길동", occurred_at: atDay(D9, "09:00") }));
+  await card.press("payreq_ok:41"); h.db.failApprove = 500; await card.press("payreq_go:41:99"); h.db.failApprove = 0;
+  assert.deepEqual([h.points(), h.db.bank_alerts[0].match_ref], [0, 41]);
+  await card.press("payreq_go:41:99"); assert.deepEqual([h.points(), h.db.payment_requests[0].status], [10, "approved"]);
+});
+
 // ── 무작위 순서 — 한 번 낸 돈(55,000원) · 신청 0~3건 · 끊김 · 꺼짐 · 겹쳐 누름. 원장은 정직하다(통장에 한 번 찍힌 것을 안다).
 //   셋 가운데 하나(번호가 3의 배수)는 알림이 며칠씩 늦는다 — 시작한 때부터 많아야 13일쯤이라 늘 14일 안이다.
 //   또 하나(나머지가 1)는 입금이 온 뒤 이틀을 넘겨 다른 금액 신청이 들어온다 — 옛 입금 글이 답 없이 남아 있을 때.
