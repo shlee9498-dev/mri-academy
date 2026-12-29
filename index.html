@@ -352,7 +352,7 @@ main:not([data-lesson-card="on"]) .card-buy,main[data-lesson-card="on"] .card-of
 .pl-groble{grid-column:1/-1;display:flex;flex-direction:column;align-items:stretch;gap:6px;margin-top:8px}
 .pl-groble .btn.ghost.sm{width:100%}
 .pl-groble-note{font-size:12px;color:var(--mute);font-weight:500;line-height:1.45}
-@media(max-width:520px){.pl.weekend{grid-template-columns:auto 1fr;gap:8px 14px}.pl.weekend .p{order:1}.pl.weekend .won{order:2;white-space:nowrap}.pl.weekend .h{grid-column:1/-1;order:3}.pl.weekend .mem{order:4}.pl.weekend .pl-acts{order:5}.pl.weekend .pl-groble{order:6}}
+@media(max-width:520px){.pl:not(.weekend){grid-template-columns:auto 1fr;gap:8px 14px}.pl:not(.weekend) .badge{order:0}.pl:not(.weekend) .p{order:1}.pl:not(.weekend) .won{order:2;white-space:nowrap}.pl:not(.weekend) .h{grid-column:1/-1;order:3}.pl:not(.weekend) .mem{order:4}.pl:not(.weekend) .per{order:5}.pl:not(.weekend) .pl-acts,.pl:not(.weekend) .pl-groble{order:6}.pl.weekend{grid-template-columns:auto 1fr;gap:8px 14px}.pl.weekend .p{order:1}.pl.weekend .won{order:2;white-space:nowrap}.pl.weekend .h{grid-column:1/-1;order:3}.pl.weekend .mem{order:4}.pl.weekend .pl-acts{order:5}.pl.weekend .pl-groble{order:6}}
 .mem-bar{margin:0 0 14px;background:var(--lav);border:1px solid var(--lav-2);border-radius:18px;padding:15px 18px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
 .mem-bar-txt{min-width:0;flex:1 1 260px}
 .mem-bar-txt b{display:block;color:var(--pri-dk);font-size:15.5px;font-weight:800;margin-bottom:2px}
