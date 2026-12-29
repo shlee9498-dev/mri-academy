@@ -119,7 +119,7 @@ function stampVoices() {
 
 function render() {
   const have = voices(), rows = collect(), groups = [...new Set(rows.map((r) => r.group))], liveN = rows.filter((r) => r.live).length;
-  const cell = (s) => String(s).replace(/\|/g, "\\|");
+  const cell = (s) => String(s).replace(/[\\|]/g, "\\$&");
   const out = [
     "# 유비서 화면 코칭 고정 문장 표", "",
     "> 이 표는 `node scripts/yubi-coach-lines.cjs` 가 원문에서 뽑는다. 표를 직접 고치지 말고 문장 정본을 고친 뒤 다시 뽑는다.", "",
