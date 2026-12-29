@@ -11,14 +11,16 @@ const LINES = [
   "서바이버 트레이너와 같이 게임하면서 나한테 맞춰 배워요",
   "팀으로 같이 뛰면서 배워요. 이무리 원장이 직접 오더하는 직강도 있어요",
 ];
-const GROUP = "트레이너 그룹 레슨도 있어요, 레슨 수강권으로 들어요";
+const GROUP = "트레이너 그룹 레슨은 레슨 수강권으로 들어요";
+const START = "레벨테스트부터 받아도 되고, 개인레슨으로 바로 시작해도 돼요";
 const between = (s, a, b) => { const i = s.indexOf(a); assert.ok(i >= 0, a); const j = s.indexOf(b, i); assert.ok(j > i, b); return s.slice(i, j); };
 
 test("메인 첫 화면과 신청 화면에 세 가지 수업 소개가 그대로 있다", () => {
   const hero = between(read("index.html"), '<ul class="kinds"', "</ul>");
   const apply = between(read("apply.html"), '<ul class="kinds"', "</ul>");
-  for (const l of LINES) { assert.ok(hero.includes(l), l); assert.ok(apply.includes(l), l); }
-  assert.match(read("apply.html").replace(/&nbsp;/g, " "), /<h1>레벨테스트 · 개인레슨 · 스쿼드 강의 신청<\/h1>/);
+  for (const l of LINES) assert.ok(hero.includes(l), l);
+  for (const l of [LINES[0], LINES[1], "팀으로 같이 뛰면서 배워요. 주말 자유반과 통합반은 여기서 신청하고", GROUP]) assert.ok(apply.includes(l), l);
+  assert.match(read("apply.html"), /<h1>레벨테스트, 개인레슨, 스쿼드 강의 신청<\/h1>/);
 });
 
 test("시작하는 순서의 스쿼드 강의는 수업 네 가지를 묶고 가격 대신 문의로 보낸다", () => {
@@ -34,6 +36,16 @@ test("검색 설명과 앱 안내는 1:1 을 앞세우지 않는다", () => {
   for (const m of index.matchAll(/<meta (?:name|property)="(?:og:)?description" content="([^"]*)"/g)) assert.doesNotMatch(m[1], /1:1/);
   assert.doesNotMatch(read("pubg-app.html"), /1:1 (실전 )?코칭(으로| 신청)/);
   assert.doesNotMatch(read("lib/ig-comment-dm.cjs"), /1:1/);
+});
+
+test("메인 첫 화면 · FAQ 는 레벨테스트를 필수로 말하지 않고 붙여 쓴다(clan-ops 검토 2026-12-29)", () => {
+  const index = read("index.html");
+  assert.ok(index.includes(START + " · 궁금한 건 디스코드로 바로 물어봐요"));
+  assert.match(index, /<h1>배그 실력,<br><em>레벨테스트<\/em>부터<br>같이 봐요<\/h1>/);
+  const text = index.replace(/<\/?b>/g, "");
+  assert.ok(text.includes("세 가지 중에 고르시면 돼요. ① 실력 진단부터 받고 싶으면 레벨테스트(20,000원 · 단품)로 다시보기 2개 이상과 초탄 · 습관을 60~90분 진단받아요. ② 바로 배우고 싶으면 레벨테스트 없이 개인레슨을 신청하면 돼요. 첫날 수업에서 진단과 코칭을 함께 시작해요. ③ 팀으로 같이 뛰면서 배우고 싶으면 스쿼드 강의를 디스코드로 문의해 주세요. 크리스탈 · 220딜 · 50판 전이라면 개인레슨부터 권해요."));
+  assert.ok(text.includes("직강 신청 기준은 최근 2시즌"));
+  assert.doesNotMatch(index, /레벨 테스트 신청/);
 });
 
 test("결제 상품명은 그대로다", () => {
