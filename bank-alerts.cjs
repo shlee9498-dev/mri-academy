@@ -271,7 +271,8 @@ function createBankAlerts(deps = {}) {
       try { saved = await insert(row); }
       catch (e) {
         let gap = "-";
-        if (isDup(e) && lastSame && row.direction === "in" && row.amount > 0) {
+        // 글에 시각이나 잔액이 있으면 글이 같은 것 = 같은 거래다(종전처럼 버린다) — 둘 다 없는 글(토스 푸시)만 새 입금일 수 있다
+        if (isDup(e) && lastSame && row.direction === "in" && row.amount > 0 && row.occurred_at == null && row.balance == null) {
           const last = await lastSame(row).catch(() => null);          // 앞 줄을 못 읽으면 버리지 않고 저장한다
           const ms = now() - Date.parse((last && last.received_at) || "");
           if (Number.isFinite(ms)) gap = `${Math.round(ms / 1000)}s`;
