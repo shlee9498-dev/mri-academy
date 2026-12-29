@@ -1,0 +1,52 @@
+"use strict";
+// 손님에게 보이는 수업 소개를 세 가지(레벨테스트 · 개인레슨 · 스쿼드 강의)로 나눈다(오너 2026-12-29).
+// 결제 상품명 「1:1 정밀 레벨 테스트 (단품)」과 가격표 · 약관은 토스 심사 대상이라 그대로여야 한다.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8").replace(/\r\n/g, "\n");
+const LINES = [
+  "내 판 다시보기로 어디서 막히는지 같이 찾아요",
+  "서바이버 트레이너와 같이 게임하면서 나한테 맞춰 배워요",
+  "이무리 원장이 같은 팀으로 들어가 직접 오더하면서 가르쳐요",
+];
+const GROUP = "트레이너 그룹 레슨도 있어요, 레슨 수강권으로 들어요";
+const between = (s, a, b) => { const i = s.indexOf(a); assert.ok(i >= 0, a); const j = s.indexOf(b, i); assert.ok(j > i, b); return s.slice(i, j); };
+
+test("메인 첫 화면과 신청 화면에 세 가지 수업 소개가 그대로 있다", () => {
+  const hero = between(read("index.html"), '<ul class="kinds"', "</ul>");
+  const apply = between(read("apply.html"), '<ul class="kinds"', "</ul>");
+  for (const l of LINES) { assert.ok(hero.includes(l), l); assert.ok(apply.includes(l), l); }
+  assert.match(read("apply.html"), /<h1>레벨테스트 · 개인레슨 · 스쿼드 강의 신청<\/h1>/);
+});
+
+test("시작하는 순서의 스쿼드 강의는 수업 네 가지를 묶고 가격 대신 문의로 보낸다", () => {
+  const flow = between(read("index.html"), 'id="flowH"', "</section>");
+  const squad = between(flow, "<h3>스쿼드 강의</h3>", "</div></div>");
+  for (const w of ["이무리 원장 직강", "주말 자유반", "통합반", GROUP, "문의"]) assert.ok(squad.includes(w), w);
+  assert.doesNotMatch(squad, /\d원|₩/);
+  assert.doesNotMatch(flow, /1:1/);
+});
+
+test("검색 설명과 앱 안내는 1:1 을 앞세우지 않는다", () => {
+  const index = read("index.html");
+  for (const m of index.matchAll(/<meta (?:name|property)="(?:og:)?description" content="([^"]*)"/g)) assert.doesNotMatch(m[1], /1:1/);
+  assert.doesNotMatch(read("pubg-app.html"), /1:1 (실전 )?코칭(으로| 신청)/);
+  assert.doesNotMatch(read("lib/ig-comment-dm.cjs"), /1:1/);
+});
+
+test("결제 상품명은 그대로다", () => {
+  assert.match(read("apply.html"), /name: "1:1 정밀 레벨 테스트 \(단품\)"/);
+  assert.match(read("index.html"), /<h3>1:1 정밀 레벨 테스트 \(단품\)<\/h3>/);
+});
+
+test("상담 챗봇은 1:1 문의를 개인레슨으로 알아듣는다", () => {
+  const s = read("server.js");
+  for (const l of LINES) assert.ok(s.includes(l), l);
+  assert.match(s, /손님이 「1:1」이나 「1:1 레슨」이라고 물으면 개인레슨으로 알아듣고/);
+});
+
+test("수업등록 명령은 이름만 바뀌고 저장값은 그대로다", () => {
+  assert.match(read("slash-commands.cjs"), /\{ name: "개인레슨 \(기본\)", value: "개인" \}/);
+});
