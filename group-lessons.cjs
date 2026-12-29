@@ -38,6 +38,20 @@ const APP_ROW = new Set(["portal", "auto:bell"]);        // 앱 「완료」가 
 const LENGTH_TEXT = "수업 길이를 골라 주세요";
 const stop = (status, code, extra) => Object.assign(new Error(code), { stop: true, status, code, extra: extra || {} });
 
+// 그날 기록 때문에 개인 「완료」가 회차를 0회로 닫는 날인가 — §42 함수는 그날 줄이 있으면 무슨 수업인지 안 보고 예약만 닫는다.
+//   반환 "group"(살아 있는 줄이 그룹 레슨 것뿐) | "voided"(취소한 줄뿐) | null(그 밖). 사람이 누르는 「완료」는 recordOverVoided 가 대신 적고,
+//   아무도 안 보는 자동 닫기(auto-complete · jarvis-lessons)는 닫지 않고 멈춘다.
+async function zeroDay(sbSelect, { studentId, trainerId, day }) {
+  const rows = await sbSelect("lesson_sessions", `select=id,games,created_by&student_id=eq.${Number(studentId)}&trainer_id=eq.${Number(trainerId)}&played_at=eq.${day}`);
+  const { voided } = voidState(rows);
+  const live = rows.filter((r) => Number(r.games) > 0 && !String(r.created_by || "").startsWith("adjreq:") && !voidRef(r) && !voided.has(Number(r.id)));
+  if (!live.length) return rows.some((r) => voided.has(Number(r.id))) ? "voided" : null;
+  const marked = new Set();
+  for (const a of await sbSelect("admin_audit", `select=id,target,detail&action=eq.group.session&target=in.(${live.map((r) => `"lesson_sessions:${r.id}"`).join(",")})`))
+    if (a.detail?.rule) marked.add(Number(String(a.target).split(":")[1]));
+  return live.every((r) => marked.has(Number(r.id))) ? "group" : null;
+}
+
 function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, notifyOwner = null }) {
   // 예약 머리 줄 + 칸. 없거나 꼬리 줄이면 null
   async function head(bookingId) {
@@ -90,15 +104,34 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
   }
 
   // 그날 줄 가운데 개인 레슨의 것 — 「수업 기록하기」에 개인으로 적었거나, 그날 끝난 개인 예약 「완료」의 줄
+  //   고쳐서 새로 적은 줄은 옛 줄의 표시를 이어받는다(길이만 · 날짜만 고친 것 모두) — 처음 줄까지 거슬러 올라간다
   async function personalRows(rows, near, day) {
     const plain = rows.filter((r) => !r.meta?.rule);
     if (!plain.length) return new Set();
-    const said = new Map();
-    for (const a of await sbSelect("admin_audit", `select=id,detail&action=eq.session.app_record&detail->>played_at=eq.${day}&order=id.asc`))
-      for (const id of Array.isArray(a.detail?.session_ids) ? a.detail.session_ids : []) said.set(Number(id), a.detail.kind);
+    const said = new Map(), first = new Map(plain.map((r) => [Number(r.id), { row: Number(r.id), day }]));   // first = 처음 줄 → 지금 줄
+    let front = [...first.keys()];
+    for (let i = 0; i < 8 && front.length; i++) {
+      const up = [];
+      for (const a of await sbSelect("admin_audit", `select=id,target,detail&action=eq.session.correct&detail->>new_session_id=in.(${front.join(",")})&order=id.asc`)) {
+        const d = a.detail || {}, at = first.get(Number(d.new_session_id)), old = Number(String(a.target).split(":")[1]);
+        if (!at || !old || first.has(old)) continue;
+        const kind = d.kind || (d.duration_min != null ? "personal" : null);          // 길이로 고친 것은 개인 레슨뿐이다
+        if (kind && !said.has(at.row)) said.set(at.row, kind);
+        first.delete(Number(d.new_session_id)); first.set(old, { row: at.row, day: d.played_at || at.day }); up.push(old);
+      }
+      front = up;
+    }
+    const direct = new Set();
+    for (const a of await sbSelect("admin_audit", `select=id,detail&action=eq.session.app_record&detail->>played_at=in.(${[...new Set([day, ...[...first.values()].map((x) => x.day)])].join(",")})&order=id.asc`))
+      for (const id of Array.isArray(a.detail?.session_ids) ? a.detail.session_ids : []) {
+        const at = first.get(Number(id));
+        if (at) { direct.add(at.row); if (!said.has(at.row) || at.row === Number(id)) said.set(at.row, a.detail.kind); }
+      }
+    // 예약 「완료」로 생긴 줄을 고친 것은 그 예약을 이미 쓴 것이다 — 아래에서 다른 줄을 그 예약의 것으로 세지 않는다
+    const used = [...first.values()].filter((x) => x.day === day && said.has(x.row) && !direct.has(x.row)).length;
     const out = new Set(plain.filter((r) => said.get(Number(r.id)) === "personal").map((r) => Number(r.id)));
     const rest = plain.filter((r) => !said.has(Number(r.id)) && APP_ROW.has(r.created_by));
-    const closed = near.filter((n) => n.status === "done" && n.s.lesson_type === "personal" && kstDate(n.s.slot_start) === day).length;
+    const closed = near.filter((n) => n.status === "done" && n.s.lesson_type === "personal" && kstDate(n.s.slot_start) === day).length - used;
     if (rest.length && rest.length <= closed) for (const r of rest) out.add(Number(r.id));
     return out;
   }
@@ -170,7 +203,7 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
   // 원장에게 알린다 — 같은 예약(예약 없이 적은 것은 수강생과 날) · 같은 까닭이면 한 번만. 못 보냈으면 다음에 다시 보낸다
   async function tell(info) {
     if (!notifyOwner) return;
-    const kind = info.twice ? "twice" : info.lost ? "lost" : "unclear";
+    const kind = info.twice ? "twice" : info.unmarked ? "unmarked" : info.lost ? "lost" : "unclear";
     const target = info.bookingId ? `slot_bookings:${info.bookingId}` : `students:${info.studentId}`;
     try {
       const seen = await sbSelect("admin_audit", `select=id&action=eq.group.notice&target=eq.${encodeURIComponent(target)}&detail->>kind=eq.${kind}&detail->>day=eq.${info.day}&limit=1`)
@@ -211,7 +244,12 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
           await tell({ bookingId: id, trainerId, studentId, day, lost: true });
         throw stop(409, live.length ? "already_recorded" : "registration_missing");
       }
-      const d = await decide(now, { matches, pair, playedAt });
+      const d = await decide(now, { matches, pair, playedAt }).catch(async (e) => {
+        // 짝 칸이 안 열려 있는데 그 칸까지 한 번에 닫던 자취가 있다 — 앞 요청이 짝만 닫고 답이 끊긴 것이다
+        if (e.code === "pair_not_found" && await lost(studentId, id).catch((x) => { console.error("group_lost_check", id, x?.status || x?.message); return false; }))
+          await tell({ bookingId: id, trainerId, studentId, day: playedAt || kstDate(now.s.slot_start), lost: true });
+        throw e;
+      });
       if (d.kind === "unclear") {
         await tell({ bookingId: id, trainerId, studentId, day: d.day });
         throw stop(409, "same_day_unclear");
@@ -258,7 +296,8 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
           throw stop(409, "already_recorded");
         }
         const mine = d.kind === "second" ? { ...p, matches, minutes: d.minutes } : p;
-        await vouchers.linkSession(mine, sessionId, { staff, ...extra, ...(d.kind === "second" ? { pair_with: bookingsOf(d.prior.meta) } : {}) });
+        const linked = await vouchers.linkSession(mine, sessionId, { staff, ...extra, ...(d.kind === "second" ? { pair_with: bookingsOf(d.prior.meta) } : {}) });
+        if (!linked) await tell({ bookingId: id, trainerId, studentId, day: d.day, unmarked: true });       // 표시가 없으면 다음에 고칠 때 판수를 회차로 센다
       }
       // 줄 세우기는 서버 한 대 안에서만 된다 — 배포로 두 대가 겹친 사이 다른 쪽에서 같은 날 기록이 들어왔으면 원장이 보게 한다(P 는 여기서 되돌리지 않는다)
       try {
@@ -360,7 +399,7 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
       for (const x of plans) {
         const r = bySid.get(Number(x.sid));
         if (!r) continue;
-        await vouchers.linkSession(x.plan, r.id, { staff, ...extra(x.sid) });
+        if (!(await vouchers.linkSession(x.plan, r.id, { staff, ...extra(x.sid) }))) await tell({ trainerId: Number(trainerId), studentId: x.sid, day, unmarked: true });
         rows.push({ sid: x.sid, sessionId: r.id, day: r.played_at, plan: x.plan });
         try {                                           // 완료와 같다 — 적는 사이 다른 서버가 같은 날 줄을 넣었으면 원장이 본다
           if ((await idsOn(x.sid)).some((id) => id !== Number(r.id) && !before.get(x.sid).includes(id))) await tell({ trainerId: Number(trainerId), studentId: x.sid, day, twice: true });
@@ -437,7 +476,7 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
     for (const n of ch.next) {
       const row = { ...w.rows[n.at], played_at: n.part.day, games: n.plan.games };
       const linked = await vouchers.linkSession(n.plan, row.id, { staff, ...keep(n.part) });
-      if (!linked) await tell({ studentId, trainerId, day: n.part.day, lost: true });       // 표시가 없으면 다음에 고칠 때 못 센다
+      if (!linked) await tell({ studentId, trainerId, day: n.part.day, unmarked: true });       // 표시가 없으면 다음에 고칠 때 못 센다
       if (n.part.self) me = { ...row, plan: n.plan }; else others.push({ from: n.part.row, to: row, plan: n.plan, meta: n.part.meta });
     }
     return { self: me, others, marks: w.rows };
@@ -477,4 +516,4 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
   return { head, decide, liveRows, complete, preview, previewDirect, direct, change, commit, replacedOf, tell, lock, lockKey, numbers };
 }
 
-module.exports = { groupLessons, SWAPPED, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN };
+module.exports = { groupLessons, zeroDay, SWAPPED, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN };

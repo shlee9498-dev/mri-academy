@@ -729,7 +729,7 @@ module.exports = function mountTrainerLessons(app, deps) {
           const lock = await lockedFor(playedAt);
           if (lock) return failWith(res, 409, "period_locked", { period: lock });
         }
-        let row, mark, others = [], re = null;
+        let row, mark, others = [], re = null, kind = null;
         if (group) {
           const w = await applyEdit(req, res, t, plan.ch, {});
           if (!w) return;
@@ -738,18 +738,18 @@ module.exports = function mountTrainerLessons(app, deps) {
           const sid = Number(t.row.student_id), tid = t.row.trainer_id;
           const w = await recorder.writeSwap({ studentId: sid, trainerId: tid, rows: [
             { created_by: `void:${id}`, played_at: t.row.played_at, games: -Number(t.row.games), memo: SWAPPED, lesson_enrollment_id: t.row.lesson_enrollment_id },
-            { created_by: "portal", played_at: playedAt, games: v.value.games, lesson_enrollment_id: await recorder.resolveEnrollmentId(sid, tid) }] });
+            { created_by: "portal", played_at: playedAt, games: v.value.games, lesson_enrollment_id: t.row.lesson_enrollment_id ?? await recorder.resolveEnrollmentId(sid, tid) }] });   // 아직 취소 전이라 다시 찾으면 다 쓴 묶음으로 보인다 — 옛 줄의 묶음을 그대로
           if (w.error) {
             if (w.uncertain) await groups.tell({ trainerId: Number(tid), studentId: sid, day: playedAt, lost: true });
             return fail(res, 503, "portal_unavailable");
           }
           [mark, row] = w.rows;
           // 새 기록의 날에 잡혀 있던 예약을 닫는다 — 개인 레슨 것이면 같은 날 그룹 예약은 그대로 둔다(§9.91.5)
-          const kind = durationMin != null ? "personal" : (await lessonKinds([t.row])).get(id)?.kind;
+          kind = durationMin != null ? "personal" : (await lessonKinds([t.row])).get(id)?.kind ?? null;
           await recorder.closeBookingsFor(tid, [sid], playedAt, kind === "personal");
         }
         await auditEdit(req.staff, "session.correct", t.row, { reason, mark_id: mark?.id ?? null, new_session_id: row.id,
-          games_before: Number(t.row.games), games_after: Number(row.games), played_at_after: playedAt, duration_min: re ? null : durationMin,
+          games_before: Number(t.row.games), games_after: Number(row.games), played_at_after: playedAt, duration_min: re ? null : durationMin, ...(kind ? { kind } : {}),       // 고친 줄도 무슨 수업인지 이어 적는다(§9.91.5 같은 날 판정)
           ...(re ? { matches_before: meta.matches ?? null, matches_after: re.matches, minutes_after: re.minutes } : {}) });
         const rem = await remainingFor(t.row.student_id, t.row.trainer_id);
         sendTrainer(res, {

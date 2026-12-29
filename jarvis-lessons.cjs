@@ -24,6 +24,7 @@
 const crypto = require("node:crypto");
 const unclosedLessons = require("./unclosed-lessons.cjs");
 const { isTestStudent } = require("./test-accounts.cjs");
+const { zeroDay } = require("./group-lessons.cjs");
 
 const P = "/api/jarvis/lessons";
 const KST_MS = 9 * 3600_000;
@@ -132,6 +133,17 @@ function mountJarvisLessons(app, deps) {
   const ownerKey = typeof deps.ownerKey === "function" ? deps.ownerKey : () => process.env.OWNER_API_KEY || "";
   const onGamesChanged = typeof deps.onGamesChanged === "function" ? deps.onGamesChanged : null;
   const onConsultDone = typeof deps.onConsultDone === "function" ? deps.onConsultDone : null;
+  const onHeld = typeof deps.onHeld === "function" ? deps.onHeld : null;
+  // 자동으로 닫지 않은 개인 레슨을 원장에게 알린다 — 자비스가 여러 번 불러도 예약마다 한 번. 못 보냈으면 다음에 다시
+  async function tellHeld(info) {
+    if (!onHeld) return;
+    const target = `slot_bookings:${info.bookingId}`;
+    try {
+      const seen = await sbSelect("admin_audit", `select=id&action=eq.jarvis.held&target=eq.${encodeURIComponent(target)}&limit=1`);
+      if (seen.length || (await onHeld(info)) === false) return;
+      await sbInsert("admin_audit", { actor_id: "system", actor_name: "자동", action: "jarvis.held", target, detail: { day: info.day } });
+    } catch (e) { console.error("jarvis_held_notice", info.bookingId, e?.status || e?.message); }
+  }
   const enc = encodeURIComponent;
 
   const fail = (res, status, code, extra) => res.status(status).json({ error: { code, ...(extra || {}) } });
@@ -411,6 +423,14 @@ function mountJarvisLessons(app, deps) {
         }
       } else {
         for (const p of toClose) {
+          // 같은 날 기록이 그룹 레슨 것이나 취소한 것뿐이면 함수가 예약만 닫아 회차가 0회 빠진다(§9.91.5) — 닫지 않고 원장에게 알린다
+          const day = kstDate(Date.parse(slot.slot_start));
+          const zero = slot.lesson_type === "personal" ? await zeroDay(sbSelect, { studentId: p.studentId, trainerId: slot.trainer_id, day }) : null;
+          if (zero) {
+            results.push({ ...p, action: "suggested_review", reason: `same_day_${zero}` });
+            await tellHeld({ bookingId: p.bookingId, studentId: p.studentId, day });
+            continue;
+          }
           const out = await sbRpc("record_lesson_from_booking", {
             p_trainer_id: slot.trainer_id, p_booking_id: p.bookingId,
             p_games: slot.lesson_type === "consult" ? null : ev.games, p_played_at: null, p_source: "app",

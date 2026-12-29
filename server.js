@@ -9320,6 +9320,7 @@ require("./jarvis-lessons.cjs").mountJarvisLessons(app, {
   sbSelect, sbInsert, sbPatch, sbRpc, limit, getUser, reqOwner,
   onGamesChanged: (studentIds) => gamesShort.check(studentIds),
   onConsultDone: onLevelTestDone,
+  onHeld: (x) => groupUnclearDM({ ...x, held: true }),              // §9.91.5 — 그대로 닫으면 개인 회차가 0회 빠지는 날
 });
 
 // ── 구글 캘린더 ↔ 원장 직강 10분 실시간 자동 동기화(calendar-course-sync.cjs · Item #139) ──
@@ -9622,10 +9623,14 @@ require("./lib/jarvis-live.cjs").mountJarvisLive(app, { limit });
 // 이 두 화면이 운영에 나간 날 /수업등록 레슨 · /판수정정 잠금을 켠다(계약 §9.7 · LESSON_LOCK_*).
 // 9/30 오너 확정(계약 §9.18): ±10판 이하는 트레이너가 바로 반영 · 넘으면 종전 승인 카드 · + 조정은 오너에게 알림만.
 // 그룹 레슨 기록을 원장이 봐야 할 때(§9.91.5) — 멈춤 · 거의 동시에 두 번 · 닫다가 답이 끊김. 같은 예약 · 같은 까닭은 한 번만 부른다. 이름은 안 싣는다
-function groupUnclearDM({ bookingId, studentId, day, twice, lost, found }) {
+function groupUnclearDM({ bookingId, studentId, day, twice, lost, found, unmarked, held }) {
   const what = `${bookingId ? `예약 #${bookingId}` : `수강생 #${studentId}`} · ${day}`;
   return discordDM(process.env.MRI_OWNER_ID, found
     ? `⚠️ 수업 기록을 저장하다 답이 끊겼는데 찾아보니 들어가 있어 — ${what}\n같은 때 다른 기록이 끼어들었으면 하나가 빠졌을 수 있어. 앱에서 그날 기록 수를 한 번 봐줘`
+    : held
+    ? `⚠️ 개인 레슨을 자동으로 닫지 않았어 — ${what}\n같은 날 그룹 레슨이나 취소한 기록이 있어서 그대로 닫으면 개인 회차가 안 빠져. 앱에서 그 예약의 완료를 눌러줘`
+    : unmarked
+    ? `⚠️ 그룹 레슨 회차는 빠졌는데 판수 표시를 못 남겼어 — ${what}\n이 기록을 앱에서 고치면 회차가 틀리게 빠질 수 있어. 고칠 일이 있으면 먼저 확인해줘`
     : twice
     ? `⚠️ 그룹 레슨이 거의 동시에 두 번 기록됐어 — ${what}\nP 가 두 번 빠졌을 수 있어. 앱에서 그날 기록을 보고 하나를 취소해줘`
     : lost

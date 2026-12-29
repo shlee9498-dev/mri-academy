@@ -319,6 +319,30 @@ test("고치기 — 옛 기록 취소 표시 + 새 기록 · 판수 합 = 새 �
   assert.equal(db.lesson_sessions.some((s) => String(s.created_by).startsWith("void:")), false);    // 거절된 요청은 아무것도 안 썼다
 });
 
+test("고치기 — 새 기록은 옛 기록의 결제 묶음에 그대로 붙는다(다 쓴 묶음 · 새 묶음이 있을 때 · 남았을 때)", async () => {
+  const live = () => { const gone = new Set(db.lesson_sessions.filter((s) => String(s.created_by).startsWith("void:")).map((s) => Number(s.created_by.split(":")[1]))); return rowsOf(12, 2).filter((s) => s.games > 0 && !gone.has(s.id)); };
+  const used = (e) => db.lesson_sessions.filter((s) => s.lesson_enrollment_id === e).reduce((n, s) => n + s.games, 0);
+  const world = (packs, rows) => { db = fixture(); db.lesson_enrollments = packs; db.lesson_sessions = rows; };
+  const fix = async (id, body) => { const r = await call(2, `/lessons/${S(id)}/correct`, "POST", { reason: "가짜 까닭", ...body }); assert.equal(r.status, 200, JSON.stringify(r.json)); };
+  const ten = () => [ls(200, 12, 2, YESTERDAY, 5, { lesson_enrollment_id: 3 }), ls(201, 12, 2, TODAY, 5, { lesson_enrollment_id: 3 })];
+  // 10회를 다 쓴 뒤 고친다 — 다시 찾으면 다 쓴 묶음이라 아무 데도 안 붙는다
+  world([enr(3, 12, 2, 10)], ten());
+  await fix(201, { durationMin: 90 });
+  assert.deepEqual([live().map((s) => [s.games, s.lesson_enrollment_id]), used(3)], [[[5, 3], [8, 3]], 13]);
+  // 옛 묶음을 다 쓰고 새 묶음이 있다 — 새 묶음의 회차를 쓰면 안 된다
+  world([enr(3, 12, 2, 10), enr(4, 12, 2, 20)], ten());
+  await fix(201, { playedAt: YESTERDAY });
+  assert.deepEqual([live().map((s) => [s.games, s.lesson_enrollment_id]), used(3), used(4)], [[[5, 3], [5, 3]], 10, 0]);
+  // 새 묶음의 기록을 고치는데 옛 묶음이 남아 있다 — 새 묶음에 그대로
+  world([enr(3, 12, 2, 10), enr(4, 12, 2, 20)], [ls(200, 12, 2, YESTERDAY, 5, { lesson_enrollment_id: 3 }), ls(201, 12, 2, TODAY, 5, { lesson_enrollment_id: 4 })]);
+  await fix(201, { durationMin: 90 });
+  assert.deepEqual([used(3), used(4)], [5, 8]);
+  // 어디에도 안 붙은 옛 줄은 지금처럼 다시 찾는다
+  world([enr(3, 12, 2, 10)], [ls(201, 12, 2, TODAY, 5)]);
+  await fix(201, { durationMin: 90 });
+  assert.deepEqual(live().map((s) => [s.games, s.lesson_enrollment_id]), [[8, 3]]);
+});
+
 // ════════ 판수 내역 · 수업 목록 · 원장 알림 ════════
 test("취소 뒤 화면 — 수강생 판수 내역은 0판 · voided 줄 · 잔액 맞음 · 수업 목록에서 빠짐 · 원장 홈 recordChanges", async () => {
   db = fixture();

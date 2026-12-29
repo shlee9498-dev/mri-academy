@@ -21,7 +21,7 @@
 const { PERSONAL_LENGTHS, PERSONAL_DURATIONS, GROUP_LENGTHS, LEVEL_TEST_LENGTHS, groupGamesForMinutes, GROUP_PRICES } = require("./lesson-lengths.cjs");
 const { computeAutoConfirmAt } = require("./trainer-automation.cjs");
 const { voucherRules } = require("./voucher-rules.cjs");
-const { groupLessons, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN } = require("./group-lessons.cjs");
+const { groupLessons, zeroDay, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN } = require("./group-lessons.cjs");
 const { isClosedId } = require("./closed-trainers.cjs");
 const { isCurrentOnlyId, blockedLeadSlot, BLOCKED_TEXT } = require("./lesson-intake.cjs");   // 듣던 분만 받는 트레이너 · 원장 직강 시간(§9.91)
 const DURATION_MIN = PERSONAL_DURATIONS;
@@ -1207,11 +1207,25 @@ module.exports = function mountBookingApi(app, deps) {
       // 아는 쪽이 거기라서, 여기서 또 재면 두 곳이 갈라진다.
       // §37 미실행 배포에서는 PostgREST 가 404 를 주고 sbRpc 가 throw 한다 — wrap 이 500 으로
       // 감싼다. 조용히 「완료됨」으로 답하지 않는다.
-      const out = await sbRpc("record_lesson_from_booking", {
-        p_trainer_id: asTrainer, p_booking_id: bookingId,
-        p_games: games ?? null, p_played_at: playedAt ?? null,
-      });
+      // 같은 날 그룹이 먼저 끝났으면 함수는 예약만 닫고 회차는 아래에서 따로 넣는다 — 그 사이 답이 끊기면 회차가 0회로 남는다. 원장에게 알린다(한 번)
+      const tellLost = async (day) => {
+        try {
+          const h = await groups.head(bookingId);
+          if (!h || h.s.lesson_type !== "personal" || h.b.status !== "done") return;
+          const on = day || playedAt || new Date(Date.parse(h.s.slot_start) + 9 * 3600_000).toISOString().slice(0, 10);
+          if (await zeroDay(sbSelect, { studentId: h.b.student_id, trainerId: h.s.trainer_id, day: on }) === "group")
+            await groups.tell({ bookingId, trainerId: Number(h.s.trainer_id), studentId: Number(h.b.student_id), day: on, lost: true });
+        } catch (e) { console.error("personal_lost_check", bookingId, e?.status || e?.message); }
+      };
+      let out;
+      try {
+        out = await sbRpc("record_lesson_from_booking", {
+          p_trainer_id: asTrainer, p_booking_id: bookingId,
+          p_games: games ?? null, p_played_at: playedAt ?? null,
+        });
+      } catch (e) { await tellLost(null); throw e; }
       if (out?.error) return rpcFail(res, out.error);
+      if (out?.already && out.already !== "session") await tellLost(out.playedAt);
       if (out?.already) {
         // §9.29 — 그날 기록이 「취소한 기록」뿐인데 §50 함수가 그걸 기록으로 보고 판수 없이 닫은 경우(함수는 취소를 모른다 ·
         //   함수 교체는 오너 OK 대기). 여기서 같은 기록 함수로 넣어 판수가 0회 빠지지 않게 한다 — 그 밖은 종전 그대로.

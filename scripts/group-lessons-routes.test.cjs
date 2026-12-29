@@ -122,6 +122,44 @@ test("9 그룹이 먼저 끝난 날의 개인 레슨 완료 — 개인 회차도
   const r = await w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 5 });
   assert.deepEqual([r.status, r.json.outcome, w.spent(), w.st(22)], [200, "recorded", 8, "done"]);
 });
+test("4 그룹이 먼저 끝난 날 개인 완료의 답이 끊기면 — 원장에게 한 번 알린다 · 진짜 끝난 예약을 다시 누르면 안 알린다", async () => {
+  const day = { slots: [{ ...PAIR.slots[0] }, { id: 2, slot_start: at(18), duration_min: 60, lesson_type: "personal" }], bookings: [PAIR.bookings[0], { id: 22, slot_id: 2, games_held: 5 }], enroll: [{ size: 30, paid: "2026-12-01" }] };
+  const err = console.error; console.error = () => {};
+  try {
+    let n = 0;
+    const w = await up({ ...day, wrap: (d) => { const f = d.sbRpc; d.sbRpc = async (fn, a) => { const v = await f(fn, a); if (fn === "record_lesson_from_booking" && a.p_booking_id === 22 && !n++) throw new Error("answer lost"); return v; }; } });
+    await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { games: 3 });
+    assert.ok((await w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 5 })).status >= 500);
+    for (let i = 0; i < 2; i++) assert.equal((await w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 5 })).status, 409);
+    assert.deepEqual([w.st(22), w.spent(), w.told.length, w.told[0].lost, w.told[0].bookingId], ["done", 3, 1, true, 22]);
+  } finally { console.error = err; }
+  const ok = await up(day);
+  await ok.call(T, `/bookings/${ok.B(21)}/complete`, "POST", { games: 3 });
+  for (const s of [200, 409]) assert.equal((await ok.call(T, `/bookings/${ok.B(22)}/complete`, "POST", { games: 5 })).status, s);
+  assert.deepEqual([ok.spent(), ok.told.length], [8, 0]);
+});
+test("고친 개인 레슨은 옛 줄의 표시를 이어받는다 — 길이만 · 날짜만 · 두 번 · 예약으로 끝난 것도 같은 날 그룹이 따로 빠진다", async () => {
+  const before = new Date(Date.parse(`${DAY}T12:00:00+09:00`) - 86400_000).toISOString().slice(0, 10);
+  const last = (w) => w.db.lesson_sessions.filter((r) => r.games > 0 && !String(r.created_by).startsWith("void:")).at(-1).id;
+  const fix = async (w, body) => { const r = await w.call(T, `/lessons/${w.SE(last(w))}/correct`, "POST", { reason: "가짜 까닭", ...body }); assert.equal(r.status, 200, JSON.stringify(r.json)); };
+  const group = async (w, sum, why) => {
+    const r = await w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 3 });
+    assert.deepEqual([r.status, w.spent(), w.st(22)], [200, sum, "done"], why + JSON.stringify(r.json));
+  };
+  const day = { slots: [{ ...PAIR.slots[1] }], bookings: [PAIR.bookings[1]], enroll: [{ size: 30, paid: "2026-12-01" }] };
+  const write = (w, playedAt) => w.call(T, "/lessons", "POST", { studentIds: [w.ST(S)], kind: "personal", durationMin: 60, playedAt });
+  // 옛 서버가 남긴 고침 이력에는 kind 가 없다 — 이력만으로도 이어받아야 한다
+  for (const old of [false, true]) {
+    const strip = (w) => { if (old) for (const a of w.db.admin_audit) if (a.action === "session.correct") delete a.detail.kind; };
+    let w = await up(day); await write(w, DAY); await fix(w, { durationMin: 90 }); strip(w); await group(w, 8 + 3, "길이만 ");
+    w = await up(day); await write(w, before); await fix(w, { playedAt: DAY }); strip(w); await group(w, 5 + 3, "날짜만 ");
+    w = await up(day); await write(w, before); await fix(w, { durationMin: 90 }); await fix(w, { playedAt: DAY }); strip(w); await group(w, 8 + 3, "두 번 ");
+  }
+  // 개인 예약을 「완료」한 줄을 고친 날
+  const w = await up({ slots: [{ id: 1, slot_start: at(14), duration_min: 60, lesson_type: "personal" }, PAIR.slots[1]], bookings: PAIR.bookings, enroll: [{ size: 30, paid: "2026-12-01" }] });
+  assert.equal((await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { games: 5 })).status, 200);
+  await fix(w, { durationMin: 90 }); await group(w, 8 + 3, "예약 ");
+});
 test("9 예약 없이 개인으로 적으면 같은 날 그룹 예약은 열어 둔다", async () => {
   const w = await up({ slots: [{ ...PAIR.slots[1] }], bookings: [PAIR.bookings[1]], enroll: [{ size: 30, paid: "2026-12-01" }] });
   const r = await w.call(T, "/lessons", "POST", { studentIds: [w.ST(S)], kind: "personal", games: 5, playedAt: DAY });

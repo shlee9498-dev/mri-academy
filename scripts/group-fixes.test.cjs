@@ -119,6 +119,31 @@ test("7 둘째 칸을 닫다가 답이 끊기면 — 다시 누를 때 찾아서
   });
 });
 
+test("4 표시를 끝내 못 남기면 원장에게 한 번 알린다 — 완료 · 바로 적기", async () => {
+  await silent(async () => {
+    const w = world({ ...PAIR, enroll: [{ size: 30, paid: NEW }] }); w.fail.audit = "group.session";
+    await w.done(21, { matches: 3 });
+    assert.deepEqual([w.spent(), w.told.length, w.told[0].unmarked, w.told[0].bookingId], [5, 1, true, 21]);
+    const x = world({ enroll: [{ size: 30, paid: NEW }] }); x.fail.audit = "group.session";
+    await x.g.direct({ staff: x.staff, trainerId: T, studentIds: [S], day: D, minutes: 120, matches: 3 });
+    assert.deepEqual([x.spent(), x.told.length, x.told[0].unmarked, x.told[0].studentId], [5, 1, true, S]);
+  });
+});
+test("4 취소한 기록이 있는 날 두 칸을 한 번에 닫다가 답이 끊기면 — 뒤 칸을 다시 누를 때 원장에게 한 번 알린다", async () => {
+  await silent(async () => {
+    const cut = nth("answer lost", 1);
+    const w = world({ ...PAIR, enroll: [{ size: 30, paid: NEW }], sessions: [{ played_at: D, games: 5 }, { played_at: D, games: -5, created_by: "void:500" }],
+      wrap: (d) => { const f = d.sbRpc; d.sbRpc = async (fn, a) => { const v = await f(fn, a); cut(fn === "record_lesson_from_booking"); return v; }; } });
+    await assert.rejects(w.done(22, { matches: 3, pair: true }));
+    assert.deepEqual([w.st(21), w.st(22), w.told.length], ["done", "booked", 0]);
+    for (let i = 0; i < 2; i++) assert.equal((await w.done(22, { matches: 3, pair: true })).stopped, "pair_not_found");
+    assert.deepEqual([w.told.length, w.told[0].lost, w.told[0].bookingId], [1, true, 22]);
+    // 처음부터 짝이 없는 칸이면 알리지 않는다
+    const x = world({ slots: [PAIR.slots[1]], bookings: [PAIR.bookings[1]], enroll: [{ size: 30, paid: NEW }] });
+    assert.deepEqual([(await x.done(22, { matches: 3, pair: true })).stopped, x.told.length], ["pair_not_found", 0]);
+  });
+});
+
 test("9 같은 날 개인 레슨이 끝나 있어도 그룹 레슨을 완료할 수 있다 — 예약 완료 · 앱에서 바로 적기 둘 다", async () => {
   const day = { slots: [slot(1, "14:00", 60, { type: "personal" }), slot(2, "18:00", 120)], enroll: [{ size: 30, paid: NEW }] };
   const w = world({ ...day, bookings: [{ id: 21, slot_id: 1, status: "done" }, { id: 22, slot_id: 2 }], sessions: [{ played_at: D, games: 5 }] });
