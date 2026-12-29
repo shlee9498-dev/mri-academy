@@ -150,13 +150,13 @@ function couldBe(r, a) {
   return !(t < Date.parse(r.created_at || "") - (same ? WIDE_MS : WINDOW_MS)) && !(t > Date.parse(r.decided_at || r.created_at || "") + WIDE_MS);
 }
 // 먼저 쓴 신청이 돈을 하나씩 가져간다(금액 같은 것부터 · 안 이어진 줄부터 · 신청 rid 에 이어진 줄은 맨 뒤) → { free 남은 돈, taken 가져간 것, left 돈을 못 찾은 신청 }
-//   fits = 금액이 다른 돈을 가져가도 되나(look 은 레슨 금액만)
-function settleUp(bare, money, rid = 0, fits = () => true) {
+//   lesson = 레슨 가격들. 직강 · 차액처럼 레슨 가격이 아닌 돈은 다른 금액의 신청을 갚은 것으로 치지 않는다 — 치면 정작 그 신청의 돈이 늦게 왔을 때 묻지 않는다
+function settleUp(bare, money, rid = 0, lesson = null) {
   const rank = (a) => (!a.match_kind ? 0 : Number(a.match_ref) === Number(rid) ? 2 : 1);
   const free = [...money].sort((x, y) => rank(x) - rank(y) || x.id - y.id), taken = [];
   let left = [...bare].sort((x, y) => x.id - y.id);
   for (const exact of [true, false]) left = left.filter((r) => {
-    const i = free.findIndex((a) => (Number(a.amount) === Number(r.amount)) === exact && couldBe(r, a) && (exact || fits(a)));
+    const i = free.findIndex((a) => (Number(a.amount) === Number(r.amount)) === exact && couldBe(r, a) && (exact || !lesson || lesson.has(Number(a.amount))));
     if (i >= 0) taken.push({ r, a: free.splice(i, 1)[0] });
     return i < 0;
   });
@@ -440,6 +440,7 @@ function createBankMatch(deps) {
   const log = deps.log || console;
   const fee = async () => { try { return Number(await (typeof deps.levelTestFee === "function" ? deps.levelTestFee() : deps.levelTestFee)) || 0; } catch (_) { return 0; } };
   const products = async () => { try { const p = await (typeof deps.products === "function" ? deps.products() : deps.products); return Array.isArray(p) ? p : []; } catch (_) { return []; } };
+  const lessonPrices = async () => new Set((await products()).filter((p) => isPoints(p.kind)).map((p) => Number(p.amount)));
   const lowRemaining = async () => { try { const r = deps.lowRemaining ? await deps.lowRemaining() : []; return Array.isArray(r) ? r : []; } catch (_) { return []; } };
   const autoKnown = () => { try { return !!(typeof deps.autoKnown === "function" ? deps.autoKnown() : deps.autoKnown); } catch (_) { return false; } };
   const autoExcluded = (id) => { try { const l = typeof deps.autoExclude === "function" ? deps.autoExclude() : deps.autoExclude; return Array.isArray(l) && l.map(Number).includes(Number(id)); } catch (_) { return false; } };
@@ -520,9 +521,7 @@ function createBankMatch(deps) {
   async function look(person, alert, { except = 0, points = true } = {}) {
     const at = Date.parse(alert.received_at || "") || now();
     const L = await ledger({ ...person, since: Math.min(at, now()) - WIDE_MS - WINDOW_MS, exceptAlert: alert.id });
-    // 직강 · 차액처럼 레슨 금액이 아닌 돈은 다른 금액의 신청을 갚은 것으로 치지 않는다 — 치면 정작 그 신청의 돈이 늦게 왔을 때 묻지 않는다
-    const lesson = new Set((await products()).filter((p) => isPoints(p.kind)).map((p) => Number(p.amount)));
-    const left = settleUp(L.bare.filter((r) => Number(r.id) !== Number(except)), L.money, 0, (a) => lesson.has(Number(a.amount))).left
+    const left = settleUp(L.bare.filter((r) => Number(r.id) !== Number(except)), L.money, 0, await lessonPrices()).left
       .filter((r) => couldBe(r, alert) && (points || Number(r.amount) === Number(alert.amount)));
     return { ...L, left };
   }
@@ -560,7 +559,7 @@ function createBankMatch(deps) {
     try {
       const made = Date.parse(q.created_at || "") || now(), rid = Number(q.id), at = now();
       const L = await ledger({ sid: Number(studentId) || 0, names: [depositorName(q), declaredDepositor(q)], since: Math.min(made, at - WIDE_MS) - WINDOW_MS });
-      const { free, taken } = settleUp(L.bare.filter((r) => Number(r.id) !== rid), L.money, rid);
+      const { free, taken } = settleUp(L.bare.filter((r) => Number(r.id) !== rid), L.money, rid, await lessonPrices());
       const mine = (a) => Number(a.match_ref) === rid || (Number(a.amount) === Number(q.amount) && Date.parse(a.received_at || "") >= made - WINDOW_MS);
       const got = free.find((a) => Number(a.match_ref) === rid) || free.find(mine);
       if (got) return { warn: false, link: Number(got.match_ref) === rid ? null : Number(got.id) };

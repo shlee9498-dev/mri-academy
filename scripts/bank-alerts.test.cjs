@@ -1794,6 +1794,18 @@ test("§9.45.8 셋째 레슨 금액이 아닌 다른 돈은 먼저 승인한 신
     }
   }
 });
+test("§9.45.8 셋째 신청 카드의 승인도 같다 — 사이에 직강 · 차액 입금이 있어도, 먼저 승인한 신청의 늦은 돈으로 새 신청을 그냥 승인하지 않는다", async () => {
+  for (const other of [290000, 10000]) {
+    const h = guard7([reqRow(41, 45000, 10)]);
+    await h.card(41); h.tick(DY); await h.send(dep(other)); h.tick(2 * DY);
+    h.db.payment_requests.push(reqRow(42, 55000, 10, { created_at: atH(71) }));
+    await h.send(dep(55000));
+    const g = await h.card(42);
+    assert.deepEqual([!!g.warn, h.points()], [true, 10], String(other));
+    assert.equal((await h.card(42, g.latest)).approved, true);
+    assert.deepEqual([h.points(), h.db.bank_alerts[1].match_ref], [20, 42], "확인하고 누르면 그 입금에 이어진다");
+  }
+});
 test("§9.45.8 셋째 닷새 앞에 넣지 않고 남겨 둔 레슨 금액도 새로 승인한 신청의 돈으로 보지 않는다", async () => {
   const h = guard7([]);
   h.db.bank_alerts.push(alert7({ amount: 105000 })); h.tick(5 * DY);
