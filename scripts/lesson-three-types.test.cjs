@@ -48,6 +48,14 @@ test("메인 첫 화면 · FAQ 는 레벨테스트를 필수로 말하지 않고
   assert.doesNotMatch(index, /레벨 테스트 신청/);
 });
 
+test("설정집 · 수강 후기 · 강의 일정의 신청 버튼도 레벨테스트로 붙여 쓴다", () => {
+  for (const f of ["settings.html", "success.html", "lesson-schedule.html"]) {
+    const buttons = [...read(f).matchAll(/<a class="(?:cta|btn)" href="apply\.html[^"]*">([^<]*)</g)].map((m) => m[1]);
+    assert.ok(buttons.some((b) => b.startsWith("레벨테스트")), f);
+    assert.ok(buttons.every((b) => !b.includes("레벨 테스트")), f);
+  }
+});
+
 test("결제 상품명은 그대로다", () => {
   assert.match(read("apply.html"), /name: "1:1 정밀 레벨 테스트 \(단품\)"/);
   assert.match(read("index.html"), /<h3>1:1 정밀 레벨 테스트 \(단품\)<\/h3>/);
