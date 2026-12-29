@@ -1038,7 +1038,7 @@ GET /api/student-portal/reviews → { "reviews": [ { …요약 §8.3…, "thumbU
 - **대기 중 신청이 있어도 새 신청을 받는다**(오너 2026-09-30 — 종전 409 `request_pending` 폐지).
 - 409 `recent_duplicate` `{ requestId, requestedAt }` — **같은 상품 · 같은 금액(= 같은 수량)**이 10분 안에 또 왔다(대기 · 승인).
   「방금 같은 신청이 있어요」로 확인받고 `confirmDuplicate: true` 로 다시 보낸다. 수량이 다르면 같은 신청이 아니다.
-- 409 `order_used` — 같은 그로블 주문번호가 이미 신청돼 있다(대기 · 승인). 반려된 번호는 다시 쓸 수 있다(§49 부분 유니크).
+- 409 `order_used` — 같은 그로블 주문번호가 이미 신청돼 있다(대기 · 승인 · 그로블 웹훅이 먼저 만든 신청도 같다). 반려된 번호는 다시 쓸 수 있다(§49 부분 유니크).
 - `ownerNotified: false` 면 **신청은 저장됐고 카드만 못 갔다**(봇이 꺼졌거나 DM 실패). 앱은 「접수됐어요 · 확인이 늦으면 트레이너에게 알려 주세요」.
 
 **GET /api/student-portal/payment-requests** → 내 신청 목록(최근 20건 · 최신순)
@@ -6670,5 +6670,19 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 | 기준 시각부터 | 없음 | 넣지 않고 원장에게 DM. 확인 버튼은 그대로 있어서 누르면 옛 가격 회차로 들어간다 |
 | 기준 시각을 못 읽음 | 없음 | 넣지 않고 원장에게 DM |
 
-- 트레이너 앱 「입금 받음」은 새 가격만 고를 수 있다. 옛 가격으로 받은 돈은 원장이 위 버튼이나 `/결제신청` 으로 넣는다.
+- 트레이너 앱 「입금 받음」은 새 가격만 고를 수 있다. 옛 가격으로 받은 돈은 원장이 위 버튼으로 넣는다.
+
+### 9.92.1 그로블 카드 결제 알림 (`groble-webhook.cjs`)
+- **P 승인 카드는 이무리 개인레슨 10P · 20P · 30P 세 상품만** 만든다. 누가 사도 담당은 이무리다. 회차는 원장이 승인을 눌러야 들어간다. 결제한 날 = 그로블 결제 시각(KST).
+- 낱개 값이나 수량이 가격표와 다르면 만들지 않고 원장에게 DM. 쿠폰으로 깎인 금액은 받는다(회차는 산 만큼 · 금액은 낸 돈).
+- 그 밖의 상품(레벨 테스트 · 강의 · 자유반)은 「무엇이 팔렸다」 DM 만 간다. 종전에는 이것들도 승인 카드가 나갔다.
+- 취소 요청 · 환불 · 정기결제 실패와 해지는 DM. 이 주문으로 만든 신청의 번호와 상태를 같이 적는다. 회차와 결제 기록은 자동으로 바꾸지 않는다.
+- 보낸 곳 확인 = 공식 서명(`GROBLE_WEBHOOK_SECRET` · 앞뒤 5분). 틀리면 401 과 DM. **비밀값이 없으면 P 승인 카드를 만들지 않는다**(DM 만).
+- 저장과 알림이 끝난 다음에만 200. 못 했으면 503 → 그로블이 다시 보낸다. 같은 주문은 한 번(`payment_requests.deposit_ref` 부분 유니크 · 앱 신청과 같은 모양).
+- 읽지 못한 알림은 값 없이 칸 이름만 `ops_state` `groble_webhook:unread` 에 최근 5건 남기고 DM.
+### 9.92.2 원장이 카드 결제를 손으로 올리기 (`owner-card-payment.cjs` · `staff-panel.html` 도구 탭 「카드 결제 넣기」)
+- `POST /api/owner/card-payments` `{ studentId, games: 10|20|30, quantity?, amount?, orderNo, paidOn }` → `{ ok, requestId, cardSent, repeated? }`. 같은 승인 카드가 간다.
+- 400 `invalid_body` · `invalid_amount` · `invalid_date` · `future_date` · `too_old` / 404 `student_not_found` / 409 `order_used`. 손으로 올린 대기 신청을 다시 보내면 카드만 다시 간다.
+- 시험: `scripts/groble-webhook.test.cjs` · `scripts/owner-card-payment.test.cjs`.
+
 - 시험: `scripts/bank-alerts.test.cjs`(앞뒤 1분 · 바로 그 시각) · `scripts/growth-price.test.cjs`(시각이 한 번만 적힘).

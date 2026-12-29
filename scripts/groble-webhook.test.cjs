@@ -7,6 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const crypto = require("node:crypto");
 
 const mod = require("../groble-webhook.cjs");
 const {
@@ -27,6 +28,12 @@ const {
 const NOW = Date.parse("2026-12-09T18:30:00+09:00");
 const OWNER_KEY = "fake-owner-admin-key-0123456789";
 const WEBHOOK_TOKEN = "fake-groble-webhook-token-987654";
+const SECRET = "fake-groble-signing-secret";
+// 그로블 공식 서명 — HEX(HMAC-SHA256(비밀값, "{timestamp}.{원본 본문}"))
+const signed = (body, { secret = SECRET, at = NOW, header = "x-groble-signature" } = {}) => {
+  const rawBody = Buffer.from(JSON.stringify(body)), ts = String(Math.floor(at / 1000));
+  return { body, rawBody, headers: { "x-groble-timestamp": ts, [header]: crypto.createHmac("sha256", secret).update(`${ts}.`).update(rawBody).digest("hex") } };
+};
 
 // ── 경량 가짜 Express 라우터 + 호출기 ──
 function createFakeApp() {
@@ -39,12 +46,12 @@ function createFakeApp() {
     post: register("POST"),
   };
 
-  async function invoke(method, routePath, { headers = {}, query = {}, body = undefined } = {}) {
+  async function invoke(method, routePath, { headers = {}, query = {}, body = undefined, rawBody = undefined } = {}) {
     const handlers = routes.get(`${method} ${routePath}`);
     assert.ok(handlers, `route not registered: ${method} ${routePath}`);
     const lowerHeaders = {};
     for (const [k, v] of Object.entries(headers)) lowerHeaders[k.toLowerCase()] = v;
-    const req = { method, path: routePath, headers: lowerHeaders, query, body };
+    const req = { method, path: routePath, headers: lowerHeaders, query, body, rawBody };
     const res = {
       statusCode: 200,
       body: null,
@@ -250,7 +257,7 @@ test("POST /api/webhooks/groble: 정상 결제 완료 — 기존 수강생 매�
   assert.equal(res.body.orderId, "GRB-20261209-1001");
   assert.equal(res.body.amount, 150000);
   assert.equal(res.body.studentMatched, true);
-  assert.deepEqual(res.body.notifications, { discord: "sent", orca: "sent" });
+  assert.deepEqual(res.body.notifications, { discord: "sent", orca: "sent", owner: "skipped" });
 
   // 읽기전용 students 조회만 발생 (payments 등 다른 테이블 접근 0건)
   assert.equal(h.selectCalls.length, 1);
@@ -563,7 +570,7 @@ test("GET /api/webhooks/groble/recent: 인증 가드(401/403/200) + 최근 20건
   assert.equal(rBadLimit.statusCode, 400);
 });
 
-test("외부 알림 실패 및 잘못된 본문 처리 — 알림 장애에도 웹훅 200 ACK 유지", async () => {
+test("알림이 하나도 닿지 않으면 503 — 그로블이 다시 보낸다 · 잘못된 본문은 400", async () => {
   const h = createHarness({
     env: {
       GROBLE_WEBHOOK_TOKEN: WEBHOOK_TOKEN,
@@ -580,10 +587,9 @@ test("외부 알림 실패 및 잘못된 본문 처리 — 알림 장애에도 �
     headers: { "x-groble-token": WEBHOOK_TOKEN },
     body: { event: "SUBSCRIPTION_FAILED", orderId: "SUB-FAIL-1", buyerName: "홍길동", productName: "월 구독", amount: 99000 },
   });
-  assert.equal(res.statusCode, 200);
-  assert.equal(res.body.ok, true);
-  assert.equal(res.body.event, "subscription_failed");
-  assert.deepEqual(res.body.notifications, { discord: "failed", orca: "failed" });
+  assert.equal(res.statusCode, 503);
+  assert.equal(res.body.error.code, "not_saved");
+  assert.equal(h.opsState[STATE_KEY], undefined, "못 끝낸 알림은 처리한 것으로 적지 않는다");
 
   // 잘못된 바디 / 빈 객체 → 400
   const bad1 = await h.invoke("POST", ENDPOINT, { headers: { "x-groble-token": WEBHOOK_TOKEN }, body: null });
@@ -601,7 +607,7 @@ test("server.js: groble-webhook.cjs 마운트 확인 · payments/students 쓰기
   const srv = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   const idx = srv.indexOf('require("./groble-webhook.cjs").mountGrobleWebhook');
   assert.ok(idx > 0, "server.js 에 groble-webhook.cjs 마운트 누락");
-  const block = srv.slice(idx, idx + 450);
+  const block = srv.slice(idx, idx + 650);
   assert.ok(block.includes("sbSelect"), "sbSelect 주입 필요");
   assert.ok(block.includes("createPayreq"), "createPayreq 주입 필요");
   assert.ok(block.includes("payreqCard"), "payreqCard 주입 필요");
@@ -609,6 +615,7 @@ test("server.js: groble-webhook.cjs 마운트 확인 · payments/students 쓰기
   assert.ok(!block.includes("sbPatch"), "sbPatch 주입 금지(무사고 원칙)");
   assert.ok(!block.includes("sbDelete"), "sbDelete 주입 금지(무사고 원칙)");
   assert.ok(!block.includes("sbRpc"), "sbRpc 주입 금지(무사고 원칙)");
+  assert.match(srv, /originalUrl \|\| ""\)\.startsWith\("\/api\/webhooks\/groble"\)\) req\.rawBody = Buffer\.from\(buf\)/, "서명은 원본 바이트로 확인한다");
   // insertGroblePayreq 는 payment_requests 단일 테이블만 쓰도록 고정
   assert.match(srv, /const insertGroblePayreq = \(row\) => sbInsert\("payment_requests", row\);/);
 });
@@ -616,22 +623,27 @@ test("server.js: groble-webhook.cjs 마운트 확인 · payments/students 쓰기
 // ═══════════════ 10. Item #680 pending payment_requests 생성 + 오너 승인 카드 + 멱등성 + PII 마스킹 ═══════════════
 
 function createPayreqHarness({
-  env = { GROBLE_WEBHOOK_TOKEN: WEBHOOK_TOKEN },
+  env = { GROBLE_WEBHOOK_SECRET: SECRET },
   students = [
     { id: 101, name: "홍길동", status: "done", trainer_id: 5, merged_into: null },
     { id: 102, name: "김동명", status: "active", trainer_id: 2, merged_into: null },
     { id: 103, name: "김동명", status: "paused", trainer_id: 5, merged_into: null },
   ],
   staff = [
-    { id: 5, name: "현태", role: "trainer", active: true },
-    { id: 2, name: "준구", role: "trainer", active: true },
+    { id: 5, name: "가짜트레이너", role: "trainer", active: true },
+    { id: 1, name: "이무리", role: "owner", active: true },
   ],
   paymentRequests = [],
   consults = [],
   opsState = {},
   createPayreqImpl = null,
   payreqCardImpl = null,
+  stateGetImpl = null,
+  dm = true,
+  channel = true,
 } = {}) {
+  let at = NOW;
+  const dms = [];
   let nextPayreqId = 700;
   const logs = { log: [], warn: [], error: [] };
   const log = {
@@ -654,7 +666,7 @@ function createPayreqHarness({
     if (table === "staff") {
       const byId = /id=eq\.(\d+)/.exec(query);
       if (byId) return staff.filter((t) => t.id === Number(byId[1]));
-      return staff;
+      return staff.filter((t) => !/role=eq\.owner/.test(query) || t.role === "owner");
     }
     if (table === "consults") return consults;
     if (table === "payment_requests") {
@@ -691,183 +703,216 @@ function createPayreqHarness({
   const instance = mountGrobleWebhook(fakeApp.app, {
     sbSelect,
     isDbReady: () => true,
-    stateGet: async (k) => opsState[k] || null,
+    stateGet: async (k) => (stateGetImpl ? stateGetImpl(k) : opsState[k] || null),
+    ownerDM: async (m) => { dms.push(m); return dm; },
     stateSet: async (k, v) => { opsState[k] = v; },
     createPayreq,
     payreqCard,
-    fetch: async () => ({ ok: true, status: 200 }),
-    env: () => ({ OWNER_API_KEY: OWNER_KEY, ...env }),
-    now: () => NOW,
+    fetch: async () => ({ ok: channel, status: channel ? 200 : 500 }),
+    env: () => ({ OWNER_API_KEY: OWNER_KEY, GROBLE_ALERT_WEBHOOK_URL: "https://discord.example/alert", ...env }),
+    now: () => at,
     log,
   });
 
-  return { ...fakeApp, instance, logs, createdPayreqs, paymentRequests, cardCalls, touchedWriteTables };
+  return { ...fakeApp, instance, logs, createdPayreqs, paymentRequests, cardCalls, touchedWriteTables, dms, opsState,
+    send: (body, opt) => fakeApp.invoke("POST", ENDPOINT, signed(body, { at, ...opt })), setNow: (ms) => { at = ms; } };
 }
 
-test("Item #680: payment_completed → pending payment_requests 1건 + payreqCard 호출 · 본표 쓰기 0건 · test/cancelled 미생성", async () => {
+// 공식 문서 모양의 알림(전부 가짜 값)
+const official = ({ type = "payment.completed", id = "evt_1", order = "20261230ABC1", title = "이무리 개인레슨 30P", contentId = "9001", unit = 150000, quantity = 1, final = unit * quantity, name = "홍길동", refund, cancel, at = "2026-12-23T01:10:00+09:00" } = {}) => ({
+  id, type, occurredAt: "2026-12-23T01:10:05+09:00",
+  data: { object: { merchantUid: order, buyer: { displayName: name, email: "buyer@example.com", phoneNumber: "010-1234-5678" }, content: { id: contentId, title },
+    options: [{ name: title, quantity, unitDiscountedPrice: unit }], pricing: { finalAmount: final }, payment: { purchasedAt: at }, ...(refund ? { refund } : {}), ...(cancel ? { cancelRequest: cancel } : {}) } },
+});
+
+test("세 상품의 값이 가격표 · 판매 주소와 같다", async () => {
+  const { PRICES } = await import("../config/payments.js");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  for (const l of mod.GROBLE_LESSONS) {
+    assert.equal(PRICES[`lesson${l.games}`], l.won);
+    assert.ok(html.includes(`groble.im/products/${l.id}`), `${l.games}회 판매 주소`);
+  }
+  assert.equal(mod.GROBLE_LESSONS.length, 3);
+});
+
+test("서명 — 맞으면 받고 · 틀림 · 5분 지남 · 본문 바뀜은 401 · 비밀값을 바꾼 뒤 이전 값 서명도 받는다", async () => {
   const h = createPayreqHarness();
-
-  // 1) test 이벤트 → payment_requests 미생성
-  const rTest = await h.invoke("POST", ENDPOINT, {
-    headers: { "x-groble-token": WEBHOOK_TOKEN },
-    body: { event: "TEST", orderId: "GRB-TEST-1", buyerName: "홍길동", productName: "정규 레슨 30P", amount: 150000 },
-  });
-  assert.equal(rTest.statusCode, 200);
-  assert.equal(rTest.body.payreqCreated, false);
-  assert.equal(h.createdPayreqs.length, 0);
-  assert.equal(h.cardCalls.length, 0);
-
-  // 2) payment_cancelled 이벤트 → payment_requests 미생성
-  const rCancel = await h.invoke("POST", ENDPOINT, {
-    headers: { "x-groble-token": WEBHOOK_TOKEN },
-    body: { event: "PAYMENT_CANCELLED", orderId: "GRB-CANCEL-1", buyerName: "홍길동", productName: "정규 레슨 30P", amount: 150000 },
-  });
-  assert.equal(rCancel.statusCode, 200);
-  assert.equal(rCancel.body.payreqCreated, false);
-  assert.equal(h.createdPayreqs.length, 0);
-  assert.equal(h.cardCalls.length, 0);
-
-  // 3) payment_completed (유일 학생 매칭) → pending payment_requests 1건 + payreqCard({ from: "groble" })
-  const rDone = await h.invoke("POST", ENDPOINT, {
-    headers: { "x-groble-token": WEBHOOK_TOKEN },
-    body: {
-      event: "PAYMENT_COMPLETED",
-      orderId: "GRB-20261223-001",
-      buyerName: "홍길동",
-      productName: "정규 레슨 30P",
-      optionName: "현태 트레이너",
-      amount: 150000,
-      paidAt: "2026-12-23T01:10:00+09:00",
-    },
-  });
-  assert.equal(rDone.statusCode, 200);
-  assert.equal(rDone.body.ok, true);
-  assert.equal(rDone.body.payreqCreated, true);
-  assert.equal(rDone.body.payreqId, 700);
-  assert.equal(h.createdPayreqs.length, 1);
-  assert.deepEqual(h.touchedWriteTables, ["payment_requests"], "오직 payment_requests 만 기록해야 함");
-
-  const pr = h.createdPayreqs[0];
-  assert.equal(pr.status, "pending");
-  assert.equal(pr.pay_channel, "groble");
-  assert.equal(pr.amount, 150000);
-  assert.equal(pr.student_id, 101);
-  assert.equal(pr.student_name, "홍길동");
-  assert.equal(pr.trainer_id, 5);
-  assert.equal(pr.trainer_name, "현태");
-  assert.equal(pr.kind, "판수");
-  assert.equal(pr.games, 30);
-  assert.equal(pr.deposit_ref, "groble:GRB-20261223-001");
-  assert.match(pr.memo, /groble:GRB-20261223-001/);
-  assert.match(pr.memo, /정규 레슨 30P/);
-  assert.equal(pr.requested_by, "groble:webhook");
-
-  assert.equal(h.cardCalls.length, 1);
-  assert.equal(h.cardCalls[0].row.id, 700);
-  assert.deepEqual(h.cardCalls[0].opts, { from: "groble" });
-
-  // 4) 동명이인(김동명 2명) → student_id 는 null 로 안전 저장
-  const rAmb = await h.invoke("POST", ENDPOINT, {
-    headers: { "x-groble-token": WEBHOOK_TOKEN },
-    body: { event: "SUBSCRIPTION_PAID", orderId: "GRB-SUB-002", buyerName: "김동명", productName: "주말 자유반 (월)", amount: 199000 },
-  });
-  assert.equal(rAmb.statusCode, 200);
-  assert.equal(rAmb.body.payreqCreated, true);
+  assert.equal((await h.send(official())).statusCode, 200);
+  for (const [why, opt] of [["다른 비밀값", { secret: "wrong" }], ["5분 넘게 지남", { at: NOW - 301_000 }], ["앞선 시각", { at: NOW + 301_000 }]])
+    assert.equal((await h.send(official({ order: "X-1" }), opt)).statusCode, 401, why);
+  const changed = signed(official({ order: "X-2" }));
+  changed.rawBody = Buffer.from(JSON.stringify(official({ order: "X-3" })));
+  assert.equal((await h.invoke("POST", ENDPOINT, changed)).statusCode, 401, "본문이 다르다");
+  assert.equal((await h.invoke("POST", ENDPOINT, { body: official({ order: "X-4" }) })).statusCode, 401, "서명 없음");
+  assert.equal(h.dms.filter((m) => /확인에 걸려서/.test(m)).length, 1, "막힌 것은 10분에 한 번만 알린다");
+  assert.equal((await h.send(official({ order: "X-5", id: "evt_5" }), { header: "x-groble-signature-previous" })).statusCode, 200);
   assert.equal(h.createdPayreqs.length, 2);
-  assert.equal(h.createdPayreqs[1].student_id, null);
-  assert.equal(h.createdPayreqs[1].kind, "강의");
-  assert.equal(h.createdPayreqs[1].deposit_ref, "groble:GRB-SUB-002");
 });
 
-test("Item #680: 중복 orderId 는 payment_requests 0건 추가(메모리 + DB deposit_ref 중복 차단) · DB 장애에도 HTTP 200 유지", async () => {
-  const sharedPayreqs = [];
-  const h1 = createPayreqHarness({ paymentRequests: sharedPayreqs });
-
-  const first = await h1.invoke("POST", ENDPOINT, {
-    headers: { "x-groble-token": WEBHOOK_TOKEN },
-    body: { event: "PAYMENT_COMPLETED", orderId: "GRB-DUP-999", buyerName: "홍길동", productName: "10P", amount: 55000 },
-  });
-  assert.equal(first.statusCode, 200);
-  assert.equal(first.body.payreqCreated, true);
-  assert.equal(sharedPayreqs.length, 1);
-
-  // 같은 인스턴스 재전송 → 메모리 dedupe 차단
-  const dup1 = await h1.invoke("POST", ENDPOINT, {
-    headers: { "x-groble-token": WEBHOOK_TOKEN },
-    body: { event: "PAYMENT_COMPLETED", orderId: "GRB-DUP-999", buyerName: "홍길동", productName: "10P", amount: 55000 },
-  });
-  assert.equal(dup1.statusCode, 200);
-  assert.equal(dup1.body.duplicate, true);
-  assert.equal(sharedPayreqs.length, 1);
-
-  // 새 인스턴스(ops_state 비어 있어도 DB payment_requests.deposit_ref 로 중복 차단)
-  const h2 = createPayreqHarness({ paymentRequests: sharedPayreqs, opsState: {} });
-  const dup2 = await h2.invoke("POST", ENDPOINT, {
-    headers: { "x-groble-token": WEBHOOK_TOKEN },
-    body: { event: "PAYMENT_COMPLETED", orderId: "GRB-DUP-999", buyerName: "홍길동", productName: "10P", amount: 55000 },
-  });
-  assert.equal(dup2.statusCode, 200);
-  assert.equal(dup2.body.payreqCreated, false);
-  assert.equal(sharedPayreqs.length, 1);
-  assert.equal(h2.cardCalls.length, 0);
-
-  // createPayreq DB 에러 시에도 웹훅은 200 OK + payreqCreated=false
-  const hErr = createPayreqHarness({
-    createPayreqImpl: async () => { const e = new Error("db_down"); e.status = 500; throw e; },
-  });
-  const rErr = await hErr.invoke("POST", ENDPOINT, {
-    headers: { "x-groble-token": WEBHOOK_TOKEN },
-    body: { event: "PAYMENT_COMPLETED", orderId: "GRB-ERR-500", buyerName: "홍길동", productName: "10P", amount: 55000 },
-  });
-  assert.equal(rErr.statusCode, 200);
-  assert.equal(rErr.body.ok, true);
-  assert.equal(rErr.body.payreqCreated, false);
+test("비밀값이 없으면 — 토큰이 맞아도 P 승인 카드를 만들지 않고 원장에게 알린다", async () => {
+  for (const env of [{}, { GROBLE_WEBHOOK_TOKEN: WEBHOOK_TOKEN }]) {
+    const h = createPayreqHarness({ env });
+    const r = await h.invoke("POST", ENDPOINT, { headers: { "x-groble-token": WEBHOOK_TOKEN }, body: official() });
+    assert.equal(r.statusCode, 200);
+    assert.equal(r.body.verified, false);
+    assert.equal(h.createdPayreqs.length + h.cardCalls.length, 0);
+    assert.match(h.dms[0], /보낸 곳을 확인하지 못한 알림이라 P 승인 카드는 만들지 않았어/);
+  }
+  // 확인 안 된 알림이 먼저 왔어도 진짜 알림이 중복으로 버려지지 않는다
+  const env = {}, h = createPayreqHarness({ env });
+  await h.invoke("POST", ENDPOINT, { body: official() });
+  env.GROBLE_WEBHOOK_SECRET = SECRET;
+  const h2 = createPayreqHarness({ opsState: h.opsState });
+  assert.equal((await h2.send(official())).body.payreqCreated, true);
 });
 
-test("Item #680: payment_requests memo · student_name · 로그 전 구간 PII 마스킹", async () => {
+test("이무리 개인레슨 결제 — 신청 1건 · 담당은 이무리 · 결제한 날은 그로블 결제 시각 · 본표 쓰기 0건", async () => {
   const h = createPayreqHarness();
-  const secrets = ["010-1234-5678", "buyer@example.com", "110-123-456789", "홍길동"];
-  const res = await h.invoke("POST", ENDPOINT, {
-    headers: { "x-groble-token": WEBHOOK_TOKEN },
-    body: {
-      event: "PAYMENT_COMPLETED",
-      orderId: "GRB-PII-777",
-      buyerName: "홍길동 010-1234-5678",
-      buyerPhone: "010-1234-5678",
-      buyerEmail: "buyer@example.com",
-      productName: "레슨 20P (buyer@example.com)",
-      optionName: "계좌 110-123-456789",
-      amount: 105000,
-    },
-  });
-  assert.equal(res.statusCode, 200);
-  assert.equal(res.body.payreqCreated, true);
-
+  const r = await h.send(official());
+  assert.equal(r.statusCode, 200);
+  assert.equal(r.body.payreqCreated, true);
+  assert.deepEqual(h.touchedWriteTables, ["payment_requests"], "오직 payment_requests 만 기록해야 함");
   const pr = h.createdPayreqs[0];
-  const serializedPayreq = JSON.stringify(pr);
-  for (const pii of ["010-1234-5678", "buyer@example.com", "110-123-456789"]) {
-    assert.ok(!serializedPayreq.includes(pii), `payment_requests 에 PII 노출: ${pii}`);
+  assert.deepEqual([pr.status, pr.pay_channel, pr.kind, pr.games, pr.quantity, pr.amount], ["pending", "groble", "판수", 30, 1, 150000]);
+  assert.deepEqual([pr.student_id, pr.student_name, pr.trainer_id, pr.trainer_name], [101, "홍길동", 1, "이무리"], "예전 담당(5)이 아니라 이무리");
+  assert.deepEqual([pr.deposit_ref, pr.paid_on, pr.requested_by], ["20261230ABC1", "2026-12-23", "groble:webhook"]);
+  assert.ok(!/결제일 안 적음/.test(pr.memo));
+  assert.deepEqual(h.cardCalls.map((c) => c.opts), [{ from: "groble" }]);
+  assert.equal(h.dms.length, 0, "승인 카드가 나갔으면 DM 을 또 보내지 않는다");
+});
+
+test("1월 8일 밤에 결제하고 알림이 9일에 와도 8일 결제다 · 결제 시각이 없으면 확인하라고 남긴다", async () => {
+  const h = createPayreqHarness();
+  h.setNow(Date.parse("2027-01-09T00:10:00+09:00"));
+  await h.send(official({ at: "2027-01-08T23:59:30+09:00" }));
+  await h.send(official({ order: "B-2000", id: "evt_b", at: "2027-01-09T00:00:01+09:00" }));
+  assert.deepEqual(h.createdPayreqs.map((p) => p.paid_on), ["2027-01-08", "2027-01-09"]);
+  const none = official({ order: "B-3000", id: "evt_c" });
+  delete none.data.object.payment; delete none.occurredAt;
+  await h.send(none);
+  assert.match(h.createdPayreqs[2].memo, /결제일 안 적음/);
+  assert.match(require("../payreq-paid-on.cjs").ruleLine(h.createdPayreqs[2]), /실제로 결제한 날인지 확인해줘/);
+});
+
+test("동명이인은 비워 두고 승인할 때 고른다 · 수량 2개 · 쿠폰으로 깎인 값", async () => {
+  const h = createPayreqHarness();
+  await h.send(official({ name: "김동명", title: "이무리 개인레슨 10P", unit: 55000, quantity: 2 }));
+  await h.send(official({ order: "C-1000", id: "evt_c1", title: "이무리 개인레슨 20P", unit: 105000, final: 95000 }));
+  const [two, coupon] = h.createdPayreqs;
+  assert.deepEqual([two.student_id, two.games, two.quantity, two.amount], [null, 20, 2, 110000]);
+  assert.deepEqual([coupon.games, coupon.amount], [20, 95000], "회차는 산 만큼 · 금액은 실제로 낸 돈");
+});
+
+test("P 상품이 아니거나 값이 가격표와 다르면 카드 없이 무엇이 팔렸는지만 알린다", async () => {
+  const h = createPayreqHarness();
+  for (const [i, x] of [{ title: "1:1 정밀 레벨 테스트", unit: 20000 }, { title: "주말 자유반", unit: 199000 }, { title: "정규 레슨 30P" }, { unit: 140000 }, { quantity: 6 }, { title: "이무리 개인레슨 15P" }].entries())
+    assert.equal((await h.send(official({ order: `N-100${i}`, id: `evt_n${i}`, ...x }))).statusCode, 200);
+  assert.equal(h.createdPayreqs.length + h.cardCalls.length, 0);
+  assert.equal(h.dms.length, 6);
+  assert.match(h.dms[0], /그로블에서 팔렸어: 1:1 정밀 레벨 테스트[\s\S]*P가 들어가는 상품이 아니라서/);
+  assert.match(h.dms[3], /가격이나 수량이 가격표와 달라서/);
+  assert.match(h.dms[4], /가격이나 수량이 가격표와 달라서/);
+});
+
+test("같은 알림이 두 번 · 동시에 와도 한 번 · 서버가 바뀌어도 한 번 · 앱에서 먼저 적은 주문도 한 번", async () => {
+  const h = createPayreqHarness();
+  const both = await Promise.all([h.send(official()), h.send(official())]);
+  assert.deepEqual(both.map((r) => r.statusCode), [200, 200]);
+  assert.equal((await h.send(official({ id: "evt_other" }))).body.duplicate, true);
+  assert.deepEqual([h.createdPayreqs.length, h.cardCalls.length], [1, 1]);
+  // 처리 기록이 사라진 새 서버 — 신청은 늘지 않고 대기 중인 카드만 한 번 더 보낸다
+  const h2 = createPayreqHarness({ paymentRequests: h.paymentRequests });
+  assert.equal((await h2.send(official())).body.payreqCreated, false);
+  assert.deepEqual([h.paymentRequests.length, h2.cardCalls.length, h2.cardCalls[0].opts.note], [1, 1, "다시 보냄"]);
+  // 수강생이 앱에 주문번호를 먼저 적었다 · 예전 웹훅이 적던 모양(groble:주문번호)
+  for (const [ref, by] of [["20261230ABC1", "app:101"], ["groble:20261230ABC1", "app:101"]]) {
+    const h3 = createPayreqHarness({ paymentRequests: [{ id: 5, status: "pending", pay_channel: "groble", deposit_ref: ref, requested_by: by }] });
+    assert.equal((await h3.send(official())).statusCode, 200);
+    assert.deepEqual([h3.createdPayreqs.length, h3.cardCalls.length], [0, 0], ref);
   }
-  // 로그에는 구매자명 원문도 절대 남지 않아야 함
-  const allLogs = JSON.stringify(h.logs);
-  for (const s of secrets) {
-    assert.ok(!allLogs.includes(s), `로그에 민감정보 노출: ${s}`);
+  // 같은 순간에 앱이 먼저 저장했다(부분 유니크 23505)
+  const h4 = createPayreqHarness({ createPayreqImpl: async () => { throw Object.assign(new Error("dup"), { status: 409, body: '{"code":"23505"}' }); } });
+  assert.equal((await h4.send(official())).statusCode, 200);
+});
+
+test("저장을 못 하면 503 · 다시 오면 그때 들어간다 · 카드만 못 보냈으면 카드만 다시 보낸다", async () => {
+  let down = true;
+  const saved = [];
+  const h = createPayreqHarness({ paymentRequests: saved, createPayreqImpl: async (row) => {
+    if (down) throw Object.assign(new Error("db_down"), { status: 500 });
+    const r = { id: 900, ...row }; saved.push(r); return r;
+  } });
+  const bad = await h.send(official());
+  assert.deepEqual([bad.statusCode, bad.body.error.code], [503, "not_saved"]);
+  down = false;
+  assert.equal((await h.send(official())).body.payreqCreated, true);
+  assert.equal(saved.length, 1);
+
+  let sent = false;
+  const c = createPayreqHarness({ payreqCardImpl: async () => sent });
+  assert.equal((await c.send(official())).statusCode, 503);
+  sent = true;
+  assert.equal((await c.send(official())).statusCode, 200);
+  assert.deepEqual([c.createdPayreqs.length, c.cardCalls.length], [1, 2]);
+});
+
+test("취소 · 환불은 조용히 넘기지 않는다 — 이미 승인된 신청 번호 · 일부 환불 두 번 · 취소가 먼저 온 주문", async () => {
+  const h = createPayreqHarness();
+  await h.send(official());
+  h.paymentRequests[0].status = "approved";
+  await h.send(official({ type: "payment.cancel_requested", id: "evt_2", cancel: { requestedAt: "2026-12-24T10:00:00+09:00" } }));
+  await h.send(official({ type: "payment.refunded", id: "evt_3", refund: { amount: 50000, partialRefund: true, refundedAt: "2026-12-25T10:00:00+09:00" } }));
+  await h.send(official({ type: "payment.refunded", id: "evt_4", refund: { amount: 100000, partialRefund: true, refundedAt: "2026-12-26T10:00:00+09:00" } }));
+  assert.equal(h.dms.length, 3);
+  assert.match(h.dms[0], /취소 요청이 왔어[\s\S]*#700 로 이미 승인됐어/);
+  assert.match(h.dms[1], /환불이 끝났어\(일부 금액\)[\s\S]*50,000원/);
+  assert.match(h.dms[2], /100,000원/);
+  assert.equal(h.createdPayreqs.length, 1);
+  for (const refund of [{ amount: 150000, refundedAt: "2026-12-26T10:00:00+09:00" }, { amount: 150000 }]) {
+    const first = createPayreqHarness();
+    await first.send(official({ type: "payment.refunded", id: "evt_9", refund }));
+    await first.send(official());
+    assert.equal(first.createdPayreqs.length, 0);
+    assert.match(first.dms[1], /취소 알림이 먼저 왔어/);
   }
 });
 
-test("Item 687: 그로블 「상담」 결제 → 열린 상담 신청 후보 번호(읽기만) · 레슨 결제는 조회 안 함 · 상담 표 쓰기 0", async () => {
+test("읽지 못한 알림 — 값 없이 칸 이름만 남기고 원장에게 알린다 · 남기지도 알리지도 못하면 503", async () => {
+  const h = createPayreqHarness();
+  const odd = { kind: "새 모양", box: { secretName: "홍길동", phone: "010-1234-5678" } };
+  const r = await h.send(odd);
+  assert.deepEqual([r.statusCode, r.body.unread], [200, true]);
+  const kept = h.opsState[mod.UNREAD_KEY];
+  assert.deepEqual(kept.items[0].keys, ["kind", "box", "box.secretName", "box.phone"]);
+  assert.ok(!/홍길동|1234|새 모양/.test(JSON.stringify(kept) + h.dms.join() + JSON.stringify(h.logs)));
+  assert.match(h.dms[0], /내용을 읽지 못했어/);
+  const dead = createPayreqHarness({ dm: false, stateGetImpl: async () => { throw new Error("db"); } });
+  assert.equal((await dead.send(odd)).statusCode, 503);
+});
+
+test("처리 기록을 못 읽은 동안에는 지난 기록을 덮어쓰지 않는다", async () => {
+  const opsState = { [STATE_KEY]: { seen: { "ord:OLD:payment_completed": NOW - 1000 } } };
+  const h = createPayreqHarness({ opsState, stateGetImpl: async () => { throw new Error("db"); } });
+  assert.equal((await h.send(official())).statusCode, 200);
+  assert.deepEqual(Object.keys(opsState[STATE_KEY].seen), ["ord:OLD:payment_completed"]);
+});
+
+test("이름에 연락처가 섞여 있어도 신청 · 카드 · DM · 로그에 남지 않는다", async () => {
+  const h = createPayreqHarness();
+  await h.send(official({ name: "홍길동 010-1234-5678" }));
+  await h.send(official({ order: "P-1000", id: "evt_p", name: "홍길동 010-1234-5678", title: "레슨 문의 buyer@example.com" }));
+  const out = JSON.stringify([h.createdPayreqs, h.cardCalls, h.dms]);
+  for (const x of ["010-1234-5678", "buyer@example.com"]) assert.ok(!out.includes(x), x);
+  assert.equal(h.createdPayreqs[0].student_name, "홍길동");
+  assert.ok(!/홍길동|010-1234|buyer@/.test(JSON.stringify(h.logs)));
+});
+
+test("Item 687: 그로블 「상담」 결제 → 열린 상담 신청 후보 번호(읽기만) · 레슨 결제는 조회 안 함 · 아무 표도 쓰지 않는다", async () => {
   const at = new Date(NOW - 2 * 86400_000).toISOString();
   const h = createPayreqHarness({ consults: [{ id: 77, status: "pending", paid_status: "unpaid", student_name: "홍길동", created_at: at }] });
-  const r = await h.invoke("POST", ENDPOINT, {
-    headers: { "x-groble-token": WEBHOOK_TOKEN },
-    body: { event: "PAYMENT_COMPLETED", orderId: "GRB-CONSULT-1", buyerName: "홍길동", productName: "1:1 레벨 테스트 상담", amount: 45000 },
-  });
-  assert.equal(r.statusCode, 200);
+  const r = await h.send(official({ title: "1:1 레벨 테스트 상담", unit: 45000 }));
   assert.deepEqual(r.body.consultCandidates, [77], JSON.stringify(h.logs));
-  assert.deepEqual(h.touchedWriteTables, ["payment_requests"], "상담 표는 바꾸지 않는다");
-  const r2 = await h.invoke("POST", ENDPOINT, {
-    headers: { "x-groble-token": WEBHOOK_TOKEN },
-    body: { event: "PAYMENT_COMPLETED", orderId: "GRB-LESSON-9", buyerName: "홍길동", productName: "정규 레슨 30P", amount: 150000 },
-  });
-  assert.deepEqual(r2.body.consultCandidates, []);
+  assert.deepEqual(h.touchedWriteTables, []);
+  assert.match(h.dms[0], /상담 신청 후보: #77/);
+  assert.deepEqual((await h.send(official({ order: "L-9000", id: "evt_l" }))).body.consultCandidates, []);
 });

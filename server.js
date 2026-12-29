@@ -115,7 +115,8 @@ app.use("/api/webhooks/instagram", (req, res, next) => {
   return igWebhookRaw(req, res, next);
 });
 app.use("/api/killrace/gifts/admin", express.json({ limit: "5mb" })); // 기프티콘 이미지(최대 3MB → base64 ~4MB) 오너 업로드 전용
-app.use(express.json({ limit: "256kb" }));
+// 그로블 웹훅 서명은 원본 바이트로 확인한다(groble-webhook.cjs) — 그 주소만 원본을 남긴다
+app.use(express.json({ limit: "256kb", verify: (req, _res, buf) => { if (String(req.originalUrl || "").startsWith("/api/webhooks/groble")) req.rawBody = Buffer.from(buf); } }));
 
 // ─── CORS ─────────────────────────────────────────────────
 const ALLOWED = [
@@ -3128,7 +3129,7 @@ if (process.env.DISCORD_TOKEN) {
       const head = fromTrainer
         ? `**입금 받음 #${req.id}** (트레이너 ${opts.requesterName || req.trainer_name || "-"}${opts.note ? ` · ${opts.note}` : ""})`
         : fromGroble
-          ? `**그로블 결제 승인 요청 #${req.id}** (웹훅${opts.note ? ` · ${opts.note}` : ""})`
+          ? `**그로블 결제 승인 요청 #${req.id}** (${req.requested_by === "groble:owner" ? "관리 화면" : "웹훅"}${opts.note ? ` · ${opts.note}` : ""})`
           : `**${card ? "카드 결제 신청" : "입금 신청"} #${req.id}** (앱${opts.note ? ` · ${opts.note}` : ""})`;
       const what = req.kind === "상담" ? "레벨 테스트" : payreqIntake.productText(req, units);
       await owner.send({
@@ -3921,7 +3922,7 @@ if (process.env.DISCORD_TOKEN) {
       const why = String(q.requested_by).startsWith("go:")
         ? "/go 레벨 테스트 신청이 만든 예비 명부야(§9.49)."
         : String(q.requested_by).startsWith("groble:")
-          ? "그로블 웹훅이 이름으로 매칭한 기존 수강생이야."
+          ? (q.requested_by === "groble:owner" ? "관리 화면에서 고른 수강생이야." : "그로블 웹훅이 이름으로 매칭한 기존 수강생이야.")
           : "트레이너가 명부에서 고른 수강생이야.";
       return payreqShowTargets(itx, reqId, q, s ? [s] : await payreqCandidates(q.student_name), [dayNote, s ? why : null].filter(Boolean).join("\n") || null);
     }
@@ -8972,6 +8973,9 @@ require("./owner-staff-dm.cjs").mountOwnerStaffDm(app, {
 // ── 원장이 보는 이용 기간(계약 §9.91.8) — 결제일 바로잡기 · 끝나는 날 미루기 · 길이 없이 적힌 그룹 수업 ──
 require("./owner-periods.cjs").mountOwnerPeriods(app, { reqOwner, sbSelect, sbInsert, limit });
 // ── 원장이 회차 넣기(계약 §9.91.9) — 「무료로 드림」 · 「수업 문제로 돌려드림」 을 고르고 넣는다. 디스코드 승인 카드도 같은 함수를 쓴다 ──
+// 카드 결제를 원장이 손으로 올리기(§9.92) — 그로블 알림을 확인 못 했을 때. 웹훅과 같은 신청 한 줄 · 같은 승인 카드
+require("./owner-card-payment.cjs").mountOwnerCardPayment(app, { reqOwner, sbSelect, limit, createPayreq: (row) => sbInsert("payment_requests", row),
+  payreqCard: (r, o) => (payreqPortalCard ? payreqPortalCard(r, o) : Promise.resolve(false)) });
 const lessonGrants = require("./owner-grants.cjs").mountOwnerGrants(app, { reqOwner, sbSelect, sbInsert, sbPatch, sbRpc, limit,
   onGamesChanged: (ids) => gamesShort.check(ids) });
 
@@ -9331,16 +9335,17 @@ if (googleCalendar && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_R
 const insertGroblePayreq = (row) => sbInsert("payment_requests", row);
 
 // ── 그로블(Groble) 실시간 결제 웹훅 수신(groble-webhook.cjs · Item #144 · #680) ──
-//   POST /api/webhooks/groble (선택 토큰 GROBLE_WEBHOOK_TOKEN · 미설정 시 경고 로그 후 수신 허용)
+//   POST /api/webhooks/groble (공식 서명 GROBLE_WEBHOOK_SECRET · 없으면 알림만 하고 P 승인 카드는 없음 · 그동안 토큰 GROBLE_WEBHOOK_TOKEN 이 있으면 틀린 요청은 받지 않는다)
 //   GET  /api/webhooks/groble/recent (최근 20건 메모리 링버퍼 · 오너 JWT 또는 x-admin-key=OWNER_API_KEY)
 //   무사고 원칙: students/payment_requests 읽기전용 조회 + pending payment_requests 1건 생성(오너 승인 카드)만 허용 · payments/students/lesson_enrollments/courses 쓰기 절대 금지 · 연락처 마스킹.
 require("./groble-webhook.cjs").mountGrobleWebhook(app, {
   sbSelect,
   isDbReady: () => !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY),
-  stateGet: (k) => opsStateGet(k),
-  stateSet: (k, v) => opsStateSet(k, v),
+  stateGet: opsStateGetStrict,   // 읽기 실패를 「기록 없음」으로 보면 지난 중복 기록을 지운다
+  stateSet: opsStateSetStrict,
   createPayreq: insertGroblePayreq,
   payreqCard: (r, o) => (payreqPortalCard ? payreqPortalCard(r, o) : Promise.resolve(false)),
+  ownerDM: (m) => discordDM(process.env.MRI_OWNER_ID, m),
   fetch: (...a) => fetch(...a),
   limit,
   getUser,

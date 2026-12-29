@@ -219,7 +219,7 @@ async function reload(){
         + '<div id="pane-gdpay" class="tabpane"><div id="gdpaywrap"></div></div>'
         + '<div id="pane-pay" class="tabpane"></div>'
         + '<div id="pane-salary" class="tabpane"></div>'
-        + '<div id="pane-tools" class="tabpane"><div id="toolswrap"></div><div id="grantwrap"></div><div id="periodwrap"></div><div id="gcwrap"></div><div id="statswrap"></div><div id="bpiwrap"></div><div id="opswrap"></div></div>'
+        + '<div id="pane-tools" class="tabpane"><div id="toolswrap"></div><div id="grantwrap"></div><div id="cardwrap"></div><div id="periodwrap"></div><div id="gcwrap"></div><div id="statswrap"></div><div id="bpiwrap"></div><div id="opswrap"></div></div>'
       : '<div id="pane-links" class="tabpane"><div id="opswrap"></div></div>');
   if(isOwner){ renderOwnerStudents(); renderOwnerPay(); renderOwnerSalary(); renderOwnerTools(); }
   else renderTrainer();
@@ -251,7 +251,7 @@ function setTab(k){
     if(k==="gdcup") loadGdcup();
     if(k==="killrace") loadKillracePreset();
     if(k==="gdpay") loadGdPay();
-    if(k==="tools"){ loadPeriods(); loadGrants(); loadGConsents(); loadStats(); loadDist(); }
+    if(k==="tools"){ loadPeriods(); loadGrants(); renderCardPay(); loadGConsents(); loadStats(); loadDist(); }
   }
 }
 
@@ -869,6 +869,35 @@ function giveGrant(btn){
   const body={studentId:n("lg_sid"),trainerId:n("lg_tr"),games:n("lg_n"),reason:why,...lgChoice("new")};
   if(!body.studentId||!body.trainerId||!body.games||why.length<2){ toast(LG_ERR.invalid_body,true); return; }
   return lgSend(body,btn,"회차를 넣었어요");
+}
+
+// ── 카드 결제 넣기(원장) — 그로블 알림을 확인하지 못했을 때 손으로 올린다. 회차는 디스코드 승인 카드를 눌러야 들어간다
+const CP_WON={10:55000,20:105000,30:150000}, CP_ERR={ invalid_body:"빈칸과 주문번호를 확인해 주세요", invalid_amount:"낸 돈이 상품 가격보다 클 수 없어요", invalid_date:"결제한 날을 확인해 주세요", future_date:"아직 오지 않은 날이에요", too_old:"너무 오래전 날짜예요",
+  student_not_found:"그 명부 번호를 찾지 못했어요", order_used:"이미 올라온 주문번호예요. 디스코드 승인 카드를 확인해 주세요", owner_only:"원장만 쓸 수 있어요", login_required:"다시 로그인해 주세요" };
+function cpWon(){ document.getElementById("cp_won").value=CP_WON[document.getElementById("cp_g").value]*(Number(document.getElementById("cp_q").value)||1); }
+function renderCardPay(){
+  const w=document.getElementById("cardwrap"); if(!w||w.innerHTML) return;       // 적던 것을 지우지 않는다
+  w.innerHTML=`<section class="ops"><h2 class="ops-h">카드 결제 넣기</h2>
+    <div class="muted" style="font-size:11px;margin-bottom:9px">그로블 알림을 확인하지 못했을 때만 써요. 그로블 판매 내역을 보고 적으면 디스코드로 승인 카드가 가요.</div>
+    <div class="srow" style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center">
+      <input id="cp_sid" type="number" min="1" inputmode="numeric" placeholder="명부 번호" aria-label="명부 번호" style="width:100px">
+      <select id="cp_g" aria-label="상품" style="width:auto" onchange="cpWon()">${[10,20,30].map(n=>`<option value="${n}">이무리 개인레슨 ${n}P</option>`).join("")}</select>
+      <select id="cp_q" aria-label="개수" style="width:auto" onchange="cpWon()">${[1,2,3,4,5].map(n=>`<option value="${n}">${n}개</option>`).join("")}</select>
+      <input id="cp_won" type="number" min="1" inputmode="numeric" value="55000" aria-label="낸 돈(원)" style="width:100px">
+      <input id="cp_ord" placeholder="그로블 주문번호" aria-label="그로블 주문번호" maxlength="100" autocomplete="off" style="flex:1;min-width:150px">
+      <input id="cp_day" type="date" aria-label="결제한 날" style="width:auto">
+      <button type="button" class="btn sm" onclick="sendCardPay(this)">승인 카드 보내기</button></div></section>`;
+}
+async function sendCardPay(btn){
+  const v=(id)=>document.getElementById(id).value.trim();
+  if(!v("cp_sid")||!v("cp_ord")||!v("cp_day")){ toast(CP_ERR.invalid_body,true); return; }
+  btn.disabled=true;
+  try{
+    const r=await api("/api/owner/card-payments","POST",{studentId:Number(v("cp_sid")),games:Number(v("cp_g")),quantity:Number(v("cp_q")),amount:Number(v("cp_won")),orderNo:v("cp_ord"),paidOn:v("cp_day")});
+    toast(r.cardSent?"디스코드로 승인 카드를 보냈어요":"신청은 저장했는데 승인 카드를 못 보냈어요. 잠시 뒤 한 번 더 눌러 주세요",!r.cardSent);
+    if(r.cardSent) for(const id of ["cp_sid","cp_ord","cp_day"]) document.getElementById(id).value="";
+  }catch(e){ toast(CP_ERR[e.message]||"저장이 됐는지 확인하지 못했어요. 같은 주문번호로 한 번 더 눌러도 두 번 들어가지 않아요",true); }
+  btn.disabled=false;
 }
 
 // ── 📊 전적 스냅샷 (Phase T1, owner 전용) — server 라우트는 읽기전용 게이트 밖이라 직접 호출 ──

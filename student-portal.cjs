@@ -516,7 +516,7 @@ module.exports = function mountStudentPortal(app, deps) {
         // 같은 그로블 주문번호 두 번 금지(대기 · 승인). 반려된 번호는 다시 쓸 수 있다. DB 부분 유니크(§49)가 경합도 막는다.
         if (parsed.method === "card") {
           const used = await sbSelect("payment_requests",
-            `select=id&pay_channel=eq.groble&deposit_ref=eq.${encodeURIComponent(parsed.orderNo)}&status=in.(pending,approved)&limit=1`);
+            `select=id&pay_channel=eq.groble&deposit_ref=in.(${encodeURIComponent(parsed.orderNo)},${encodeURIComponent(`groble:${parsed.orderNo}`)})&status=in.(pending,approved)&limit=1`);
           if (used.length) return { ok: false, status: 409, code: "order_used" };
         }
 
