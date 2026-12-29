@@ -20,6 +20,7 @@
 // (게이트와 표시가 갈리면 "화면엔 5판인데 예약은 거부"가 난다). 2026-09-30 오너: 150 · 180분(13 · 15판) 추가.
 const { PERSONAL_LENGTHS, PERSONAL_DURATIONS, GROUP_LENGTHS, LEVEL_TEST_LENGTHS, GROUP_HOURLY_FROM, groupGamesForMinutes, isHourlyGroupSlot, usesNewGroupRule } = require("./lesson-lengths.cjs");
 const { computeAutoConfirmAt } = require("./trainer-automation.cjs");
+const { isClosedId } = require("./closed-trainers.cjs");
 const DURATION_MIN = PERSONAL_DURATIONS;
 const SLOT_MIN = 30;                 // 슬롯 단위. §23 trainer_slots 의 전개 간격과 같다.
 // 슬롯 한 덩어리의 길이(§40 · 계약 §9.3). 그룹·레벨 테스트는 **1행이 이 길이를 통째로** 차지한다 —
@@ -266,6 +267,13 @@ module.exports = function mountBookingApi(app, deps) {
 
   // ══════════════ 수강생 ══════════════
 
+  // 담당이 빈 등록(승인은 끝났고 원장이 아직 안 고름 · §9.90)이 있는가 — 조회가 안 되면 종전 답(insufficient_games) 그대로
+  const TRAINER_PENDING_TEXT = "담당 선생님을 정하는 중이에요. 이무리 님께 문의해 주세요";
+  async function hasUnassigned(sid) {
+    try { return (await sbSelect("lesson_enrollments", `select=id&student_id=eq.${Number(sid)}&trainer_id=is.null&status=eq.active&limit=1`)).length > 0; }
+    catch (e) { console.error("booking_unassigned", e?.status || e?.message); return false; }
+  }
+
   // GET /availability?days=14 — **활성 트레이너 전원**의 open 슬롯
   //   (오너 지시 2026-09-10 ②: 담당 밖 트레이너도 예약 허용 — 차단이 아니라 안내. 병행수강 8명과
   //   담당 정정 이력이 있어 students.trainer_id 단일값으로 막으면 실제 운영을 못 담는다.
@@ -328,7 +336,7 @@ module.exports = function mountBookingApi(app, deps) {
     // 직강 칸은 그 반 강의가 있는 수강생에게만 — 강의가 없는 사람에게 보이면 누를 때마다 no_course 다.
     const courseOf = (s) => (s.lesson_type === "course" ? pickCourse(myCourses, s.course_level) : null);
     const visible = live.filter((s) =>
-      mine.has(s.id) || (s.status === "open" && Date.parse(s.slot_start) >= bookCutoff
+      mine.has(s.id) || (s.status === "open" && Date.parse(s.slot_start) >= bookCutoff && !isClosedId(s.trainer_id)
         && (s.lesson_type !== "course" || courseOf(s))));
 
     // §9.84.1 가예약 확정 상태(confirmState · autoConfirmAt) · 그룹 정기 칸(scheduleId · recurring) 선택 보강
@@ -428,7 +436,8 @@ module.exports = function mountBookingApi(app, deps) {
       if (d !== undefined && !DURATION_MIN.includes(d)) return fail(res, 400, "invalid_body");
 
       // 직강 반 수업 칸(§59)은 판수가 아니라 남은 회차로 잡는다 — book_slot 으로 보내면 판수 게이트에 막힌다.
-      const [slot] = await sbSelect("trainer_slots", `select=id,lesson_type&id=eq.${slotId}`);
+      const [slot] = await sbSelect("trainer_slots", `select=id,lesson_type,trainer_id&id=eq.${slotId}`);
+      if (isClosedId(slot?.trainer_id)) return fail(res, 404, "slot_not_found");      // 예전 화면에 남은 칸(§9.90)
       if (slot?.lesson_type === "course") {
         if (d !== undefined) return fail(res, 400, "invalid_body");          // 길이는 칸이 안다
         const out = await sbRpc("book_course_slot", { p_student_id: req.portal.sub, p_slot_id: slotId, p_by_staff: null });
@@ -442,6 +451,9 @@ module.exports = function mountBookingApi(app, deps) {
       const out = await sbRpc("book_slot", {
         p_student_id: req.portal.sub, p_slot_id: slotId, p_duration_min: d ?? null,
       });
+      // 포인트는 받았는데 담당이 아직 비어 있으면 「포인트 부족」이 아니다(§9.90)
+      if (out?.error === "insufficient_games" && await hasUnassigned(req.portal.sub))
+        return res.status(409).json({ error: { code: "trainer_pending", message: TRAINER_PENDING_TEXT } });
       if (out?.error) return rpcFail(res, out.error);
 
       notifyBooking(slotId, req.portal.sub, "booked", out.gamesHeld, out.bookingId).catch(() => {});
@@ -490,6 +502,7 @@ module.exports = function mountBookingApi(app, deps) {
     wrap(async (req, res) => {
       const { startAt, endAt, lessonType } = req.body || {};
       const isCourse = lessonType === "course";
+      if (isClosedId(req.staff.id)) return fail(res, 403, "closed_for_new");        // 새로 받지 않는 트레이너는 새 칸을 열지 않는다(§9.90)
       const durationMin = req.body?.durationMin ?? (isCourse && endAt === undefined ? COURSE_SPAN_DEFAULT : undefined);
       const capacity = req.body?.capacity ?? (isCourse ? COURSE_CAP_DEFAULT : 1);
       const repeat = req.body?.repeat;

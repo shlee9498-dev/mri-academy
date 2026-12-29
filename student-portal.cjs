@@ -22,6 +22,7 @@ const crypto = require("crypto");
 const payreqIntake = require("./payreq-intake.cjs");
 // 직강 회차 요약 — 트레이너 앱 /students(계약 §9.12)와 같은 함수(2026-09-30 · 두 벌 금지).
 const courseProgress = require("./course-progress.cjs");
+const { isClosedId } = require("./closed-trainers.cjs");
 // 「내 성장」(개편 2단계 명세 §3 · §8) — 최근 30일 RP 변화. 같은 시즌 · 같은 계정끼리만 뺀다.
 const growthCalc = require("./growth.cjs");
 // 판수 조정 행 판별 · 지금 쓰는 묶음 · 판수 내역 — 트레이너 앱 §9.14~9.15 와 같은 함수(계약 §7.3 · §7.4 · 두 벌 금지).
@@ -402,7 +403,7 @@ module.exports = function mountStudentPortal(app, deps) {
     const tid = stu[0]?.trainer_id;
     if (tid) {
       const t = (await sbSelect("staff", `select=id,name,active&id=eq.${tid}&limit=1`))[0];
-      if (t && t.active !== false) assignedTrainer = { trainerId: opaqueId("trainer", t.id), trainerName: t.name || "담당 트레이너" };
+      if (t && t.active !== false && !isClosedId(t.id)) assignedTrainer = { trainerId: opaqueId("trainer", t.id), trainerName: t.name || "담당 트레이너" };
     }
     const links = cardLinks();
     const cardFor = Object.fromEntries(list.filter((p) => links[p.key]).map((p) => [p.key, links[p.key]]));
@@ -531,6 +532,9 @@ module.exports = function mountStudentPortal(app, deps) {
             .sort((a, b) => a.remaining - b.remaining || a.trainerId - b.trainerId)[0];
           targetTrainer = short?.trainerId ?? stu.trainer_id ?? null;
         }
+        // 마지막에 정해진 사람이 새로 받지 않는 트레이너면 비운다(§9.90) — 고른 값 · 부족한 쪽 · 담당 어느 길로 왔든 여기서 한 번에.
+        //   신청은 그대로 받는다. 승인되면 포인트가 들어가고 원장이 버튼으로 담당을 고른다.
+        if (isClosedId(targetTrainer)) targetTrainer = null;
         let trainerName = "미배정", trainerDiscord = null;
         if (targetTrainer) {
           const t = await sbSelect("staff", `select=name,discord_id&id=eq.${targetTrainer}`);
@@ -665,7 +669,9 @@ module.exports = function mountStudentPortal(app, deps) {
     const asOf = sessions.reduce((mx, r) => (r.created_at > mx ? r.created_at : mx), "");
     // 쪼갠 합이 총합과 달라지면 위 두 식 중 하나가 혼자 움직인 것이다 — 조용히 넘기지 않는다.
     // 화면은 총합을 그대로 쓰므로 표시가 깨지지는 않고, 로그만 남는다.
-    const split = byTrainer.reduce((a, r) => a + r.remaining, 0);
+    //   담당이 빈 등록(§9.90 · 원장이 고르는 중)은 어느 트레이너 몫도 아니라 합에서 뺀다 — 어긋남이 아니다.
+    const unassigned = enrolls.filter((e) => e.trainer_id == null).reduce((a, e) => a + Number(e.games_total || 0), 0);
+    const split = byTrainer.reduce((a, r) => a + r.remaining, 0) + unassigned;
     if (byTrainer.length && split !== remaining)
       console.error("remaining_split_mismatch", studentId, remaining, split);
     // 누적 수업 · 조정 순합(계약 §7.3) — playedGames 를 둘로 쪼갤 뿐 합은 그대로다(lessonGames + adjustedGames = played).
@@ -717,7 +723,7 @@ module.exports = function mountStudentPortal(app, deps) {
                currentPack: gv.packBar({ carry: t.carry, packs: t.packs, used: t.lesson + t.adj, held: t.held }) };
     }).sort((a, b) => b.remainingGames - a.remainingGames || a.trainerId - b.trainerId);
     return {
-      registered, played, remaining, byTrainer, trainerStats,
+      registered, played, remaining, byTrainer, trainerStats, trainerPending: unassigned > 0,
       lessonGames: played - adjusted, adjustedGames: adjusted, packs,
       assignedTrainerId,
       pubgName: stu[0]?.pubg_name || null,
@@ -927,6 +933,8 @@ module.exports = function mountStudentPortal(app, deps) {
         trainerName: names[r.trainerId] || "미배정",
         remaining: r.remaining,
       })),
+      // 포인트는 받았는데 담당을 원장이 고르는 중(§9.90) — 있을 때만 온다. 앱은 「포인트 부족」 대신 안내 한 줄을 띄운다.
+      ...(agg.trainerPending ? { trainerPending: true } : {}),
       asOf: agg.asOf,
       nextBooking,
       pendingJournalCount,

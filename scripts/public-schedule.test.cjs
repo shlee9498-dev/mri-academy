@@ -8,7 +8,7 @@ const ps = require("../public-schedule.cjs");
 const KST = (s) => Date.parse(`${s}+09:00`);
 const NOW = KST("2026-10-30T18:00:00");            // 금요일 · 이번 주 = 10/26(월) ~ 11/1(일)
 const iso = (s) => new Date(KST(s)).toISOString();
-const STAFF = [{ id: 2, name: "가", active: true }, { id: 5, name: "나", active: true }, { id: 9, name: "퇴사", active: false }];
+const STAFF = [{ id: 2, name: "가", active: true }, { id: 6, name: "나", active: true }, { id: 9, name: "퇴사", active: false }];
 
 test("KST 주 경계 — 금 18:00 KST 의 이번 주 월요일 = 10/26 00:00 KST · 일요일 23:59 KST 도 같은 주", () => {
   assert.equal(ps.kstWeekStartMs(NOW, 0), KST("2026-10-26T00:00:00"));
@@ -23,8 +23,8 @@ test("칸 — open · 지금 이후 · 3주 안 · 활동 트레이너만, 남�
   const slots = [
     { id: 1, trainer_id: 2, slot_start: iso("2026-10-30T17:00:00"), lesson_type: "personal", capacity: 1, status: "open", duration_min: 30 },   // 지난 칸
     { id: 2, trainer_id: 2, slot_start: iso("2026-10-30T20:00:00"), lesson_type: "participate", capacity: 4, status: "open", duration_min: 90 },
-    { id: 3, trainer_id: 5, slot_start: iso("2026-10-31T21:00:00"), lesson_type: "spectate", capacity: 2, status: "open", duration_min: 60 },
-    { id: 4, trainer_id: 5, slot_start: iso("2026-11-03T21:00:00"), lesson_type: "course", course_level: "중급반", capacity: 6, status: "open", duration_min: 120 },
+    { id: 3, trainer_id: 6, slot_start: iso("2026-10-31T21:00:00"), lesson_type: "spectate", capacity: 2, status: "open", duration_min: 60 },
+    { id: 4, trainer_id: 6, slot_start: iso("2026-11-03T21:00:00"), lesson_type: "course", course_level: "중급반", capacity: 6, status: "open", duration_min: 120 },
     { id: 5, trainer_id: 9, slot_start: iso("2026-11-03T21:00:00"), lesson_type: "personal", capacity: 1, status: "open", duration_min: 30 },    // 퇴사
     { id: 6, trainer_id: 2, slot_start: iso("2026-11-04T21:00:00"), lesson_type: "personal", capacity: 1, status: "closed", duration_min: 30 },  // 닫힘
     { id: 7, trainer_id: 2, slot_start: iso("2026-11-16T00:00:00"), lesson_type: "personal", capacity: 1, status: "open", duration_min: 30 },    // 4주째
@@ -68,7 +68,7 @@ function harness(rows) {
 const ROWS = () => ({
   trainer_slots: [
     { id: 2, trainer_id: 2, slot_start: iso("2026-10-30T20:00:00"), lesson_type: "participate", capacity: 4, status: "open", duration_min: 90 },
-    { id: 4, trainer_id: 5, slot_start: iso("2026-11-03T21:00:00"), lesson_type: "course", course_level: "초급반", capacity: 6, status: "open", duration_min: 120 },
+    { id: 4, trainer_id: 6, slot_start: iso("2026-11-03T21:00:00"), lesson_type: "course", course_level: "초급반", capacity: 6, status: "open", duration_min: 120 },
   ],
   slot_bookings: [{ slot_id: 2, status: "booked", student_id: 71 }],
   staff: STAFF,

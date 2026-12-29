@@ -16,6 +16,7 @@
 "use strict";
 
 const { TIERS, SLOTS, OPEN, levelTestWon: defaultLevelTestWon } = require("./intake-api.cjs");
+const { isClosedId } = require("./closed-trainers.cjs");
 
 const STATUS_KO = Object.freeze({
   new: "새 신청", claimed: "맡음", booked: "레벨 테스트 잡힘", paid: "입금 확인",
@@ -117,10 +118,11 @@ function recipientsFor(app, staff, ownerDiscordId) {
   const out = [];
   const owner = ownerOf(staff, ownerDiscordId);
   if (owner) out.push({ staffId: owner.id, discordId: owner.discord_id, view: "owner" });
-  const pref = app.preferred_trainer_id != null ? live.find((s) => s.id === app.preferred_trainer_id) : null;
+  // 새로 받지 않는 트레이너(§9.90)를 골랐으면 「누구든」과 같다 — 원장 카드에 「담당을 정해줘」가 붙는다.
+  const pref = app.preferred_trainer_id != null ? live.find((s) => s.id === app.preferred_trainer_id && !isClosedId(s.id)) : null;
   // 신규 배정 중지(ops_state 'assign:paused' · 오너 11/4)인 트레이너는 「누구든」 신청 카드를 받지 않는다.
   //   단 신청자가 그 트레이너를 직접 골랐으면 그 사람에게 간다(오너 11/5 「준구를찾는사람있으면 그건 준구가할거야」).
-  const open = live.filter((s) => s.role === "trainer" && !s.paused);
+  const open = live.filter((s) => s.role === "trainer" && !s.paused && !isClosedId(s.id));
   const trainers = pref ? [pref] : open;
   for (const t of trainers) {
     if (!out.some((o) => o.staffId === t.id)) out.push({ staffId: t.id, discordId: t.discord_id, view: "trainer" });
@@ -167,7 +169,8 @@ function renderCard(app, ctx) {
   lines.push(`· 고민: ${app.concern ? md(app.concern) : "안 적음"}`);
   const slots = (app.slots || []).map((s) => SLOTS[s] || s);
   lines.push(`· 시간대: ${slots.length ? slots.join(", ") : "안 고름"}${app.slots_note ? ` (${md(app.slots_note)})` : ""}`);
-  lines.push(`· 원하는 트레이너: ${nameOf(app.preferred_trainer_id) || "누구든"}`);
+  lines.push(`· 원하는 트레이너: ${nameOf(app.preferred_trainer_id) || "누구든"}`
+    + (isClosedId(app.preferred_trainer_id) ? " · ⚠️ 새 신청은 안 받는 트레이너라 담당을 정해줘" : ""));
   if (app.event_code) lines.push(`· 이벤트 ${app.event_code}${ctx.eventTitle ? ` (${md(ctx.eventTitle)})` : ""}`);
   if (ctx.view === "owner" && app.guild_join === "failed") lines.push("· ⚠️ 디스코드 서버 자동 입장 실패 — DM 이 안 닿을 수 있어");
   if (app.dm_failed_at) lines.push(`· ⚠️ 신청자에게 DM 이 안 닿음(${fmtWhen(app.dm_failed_at)}) — 디스코드에서 직접 찾아서 연락해줘`);
@@ -337,6 +340,7 @@ function mountIntakeFlow(deps) {
   async function claim({ appId, actorDiscordId, actorStaffId }) {
     const actor = await actorOf({ actorDiscordId, actorStaffId });
     if (!actor) return { ok: false, code: "not_staff" };
+    if (isClosedId(actor.id)) return { ok: false, code: "paused" };   // 새로 받지 않는 트레이너(§9.90) — 자기를 고른 신청도 안 맡는다
     // 신규 배정 중지 트레이너는 자기를 직접 고른 신청만 맡는다(오너 11/5)
     if ((await pausedIds()).has(Number(actor.id))) {
       const cur = await loadApp(appId);
@@ -488,13 +492,13 @@ function mountIntakeFlow(deps) {
 
   // [배정] 선택지 — 활성 트레이너 · 원장(디스코드 있는 사람)
   async function trainerOptions() {
-    return liveStaff(await staffForNew()).filter((s) => !s.paused).map((s) => ({ label: `${s.name}${s.role === "owner" ? " (원장)" : ""}`, value: s.id }));
+    return liveStaff(await staffForNew()).filter((s) => !s.paused && !isClosedId(s.id)).map((s) => ({ label: `${s.name}${s.role === "owner" ? " (원장)" : ""}`, value: s.id }));
   }
 
   // [배정] — 오너가 트레이너를 정한다(새 신청 · 맡음 상태만 · 레벨 테스트 칸이 잡힌 뒤에는 칸부터 옮겨야 해서 막는다)
   async function assign({ appId, trainerId }) {
     const staff = await staffForNew();
-    const t = liveStaff(staff).find((s) => s.id === Number(trainerId) && !s.paused);
+    const t = liveStaff(staff).find((s) => s.id === Number(trainerId) && !s.paused && !isClosedId(s.id));
     if (!t) return { ok: false, code: "bad_trainer" };
     const cur = await loadApp(appId);
     if (!cur) return { ok: false, code: "not_found" };

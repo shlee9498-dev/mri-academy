@@ -87,6 +87,7 @@ const payreqIntake = require("./payreq-intake.cjs");
 const inflowMod = require("./inflow.cjs");
 const morningDigest = require("./morning-digest.cjs");   // 아침 보고 2종 — 어제와 달라진 것만(11-11)
 const levelTestIntakeMod = require("./level-test-intake.cjs");
+const closedTrainers = require("./closed-trainers.cjs");   // 새로 받지 않는 트레이너(§9.90)
 const bankMatchMod = require("./bank-match.cjs");   // 입금자명 번호(§9.64.3)
 const bpiTextMod = require("./bpi-text.cjs");   // 웹 신청 BPI 줄 경쟁전 · 일반 나눔(계약 §9.64.7)   // 레벨 테스트 신청 v2(계약 §9.64)
 // 「입금 받음」(계약 §9.40) — 트레이너가 올리는 입금 신청 · 결과 DM 문구 · 화면 이름(디코 닉)
@@ -687,7 +688,7 @@ const LESSON_HOURS_TEXT = Object.keys(LESSON_HOURS_TO_GAMES)
 const SYSTEM_TEMPLATE = `당신은 "MRI ACADEMY(GmI 배그강의)" 상담 도우미입니다. 존댓말로, 따뜻하되 군더더기 없이 답하세요.
 
 [핵심 사실 — 라이브 사이트 PLANS·FAQ 원문이 정본]
-- 레슨: 수강권(회차) 기준. 서바이버 트레이너진 진행. 개인/그룹 선택. 처음이면 레벨 테스트부터 시작합니다.
+- 레슨: 수강권(회차) 기준. 트레이너가 진행. 개인/그룹 선택. 처음이면 레벨 테스트부터 시작합니다.
 - **구매 단위 = 정해진 레슨 수강권(10회·21회·33회·99판). 쓰는 규칙(그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회)은
   구매한 수강권을 어떻게 쓰는지 안내용일 뿐, 별도 판매 단위가 아닙니다.**
 {{PRICE_FACTS}}
@@ -3892,6 +3893,9 @@ if (process.env.DISCORD_TOKEN) {
 
     const approve = action === "go";
     const patch = { status: approve ? "approved" : "rejected", decided_by: itx.user.id, decided_at: new Date().toISOString() };
+    // 신청에 적힌 트레이너가 새로 받지 않는 사람이면 비우고 승인한다 — 포인트는 바로 들어가고 담당은 원장이 버튼으로 고른다(§9.90)
+    const cleared = approve ? closedTrainers.clearedTrainer(q) : {};
+    Object.assign(patch, cleared); Object.assign(q, cleared);
     let target = null;
     if (approve) {
       // 승인은 승인자가 고른 명부 행으로만 — §18d 트리거가 student_id 없이는 본표를 만들 수 없고, 잘못 붙으면 판수·금액이 남에게 간다.
@@ -3943,6 +3947,7 @@ if (process.env.DISCORD_TOKEN) {
         catch (e) { console.error("payreq_relink", e?.message); }
       }
       const linked = row && Object.prototype.hasOwnProperty.call(row, "payment_id") ? row.payment_id : undefined;
+      if (q.trainer_id == null) trainerPick.tick().catch((e) => console.error("trainer_pick", e?.status || e?.message));   // 담당 고르기 DM(§9.90)
       const autoKind = ["판수", "상담", "세트"].includes(q.kind);
       const ledgerNote = linked
         ? `\n🧾 본표 반영: payments #${linked}${row.lesson_enrollment_id ? ` · 등록 #${row.lesson_enrollment_id}` : ""}`
@@ -5841,6 +5846,7 @@ app.post("/api/apply", async (req, res) => {
         ...(v2p ? [{ name: "📅 가능 일정(입금 대기)", value: levelTestIntakeMod.windowsText(v2p.fields.avail_windows).slice(0, 900), inline: false }] : []),
         { name: "집중 교정", value: clip(b.focus, 100), inline: false },
         { name: "추천 트레이너", value: clip(b.trainer, 30) || "—", inline: true },
+        ...closedTrainers.applyNotice(b),   // 새 신청을 안 받는 트레이너를 고르고 온 신청(§9.90)
         { name: "성별", value: clip(b.gender, 10) || "—", inline: true },   // 생년월일 칸 제거(오너 §28 판정 2026-09-25 — 받지 않는다)
         ...(b.friendRequested !== undefined ? [{ name: "🤝 e_muri 친구 추가", value: (b.friendRequested === true || b.friendRequested === "true") ? "보냈어요(신청자 체크)" : "아직(신청자 체크 안 함)", inline: true }] : []),   // §9.67 선택 칸
         { name: "💬 디스코드 아이디", value: clip(String(b.discord || "").trim(), 40) || "⚠️ 디스코드 아이디 없음 · 전화로 연락", inline: true },   // §9.66 — 연락처 위
@@ -7589,8 +7595,21 @@ async function gmiGuildMember(discordId) {
 //   짝 없는 입금 추론(§9.45.7 · 12/2): 14일 신청 → 명부 이름 한 명 + 정가표(DEPOSIT_PRODUCTS) → 이름 없으면 잔여 ≤5P 후보. DM 에 「후보」 + 버튼(오너만 · 아래 봇 블록).
 //   자동 치환(오너 확정 12/2 「29만원 외 레슨 금액은 다 트레이너 P로 · 폭시만 예외」): 명부 한 명 + 레슨 P 상품 하나면 버튼 없이 바로 반영 — 기본 켬.
 //   끄기 = env AUTO_MATCH_KNOWN_STUDENT=0 · 원장이 직접 맡는 수강생 = env BANK_AUTO_EXCLUDE_STUDENTS=명부번호,…(둘 다 선택 · 넣는 건 오너). 직강(회) · 세트는 버튼.
+// 담당이 빈 입금 → 원장 DM 버튼으로 고르기(§9.90 · trainer-pick.cjs) — 승인 직후 한 번 + 10분 점검(실패한 DM 다시 · 안 고른 것 하루 한 번)
+const trainerPick = require("./trainer-pick.cjs").createTrainerPick({
+  sbSelect, sbPatch, stateGet: opsStateGetStrict, stateSet: opsStateSetStrict,
+  onAssigned: ({ studentId }) => gamesShort.check([studentId]),
+  notifyOwner: async (text, { components }) => {
+    const oid = process.env.MRI_OWNER_ID; if (!botClient || !oid) return false;
+    const u = await botClient.users.fetch(String(oid)); await u.send({ content: text, components }); return true;
+  },
+});
 const bankMatch = require("./bank-match.cjs").createBankMatch({
-  afterApprove: (info) => emitPaymentConfirmed(info),   // 통장 짝 반영 승인 → 유비서 결제 확인 안내(Item 687 · 기본 OFF)
+  // 통장 짝 반영 승인 → 담당이 비었으면 고르기 DM(§9.90) · 유비서 결제 확인 안내(Item 687 · 기본 OFF)
+  afterApprove: (info) => {
+    if (info && info.trainerId == null) trainerPick.tick().catch((e) => console.error("trainer_pick", e?.status || e?.message));
+    return emitPaymentConfirmed(info);
+  },
   sbSelect, sbPatch, sbInsert, levelTestFee: () => require("./intake-api.cjs").levelTestWon(),
   products: async () => (await import("./config/payments.js")).DEPOSIT_PRODUCTS,
   lowRemaining: async () => (await remainFromDB()).lessons,            // 잔여 P(아래 remainFromDB · 수료 · 중지 제외)
@@ -9564,6 +9583,21 @@ if (process.env.DISCORD_TOKEN) {
     ownerIds: [...new Set([process.env.MRI_OWNER_ID, ...OWNER_IDS_T].filter(Boolean))] });
   const t3 = setInterval(() => { if (botClient) { clearInterval(t3); bankChannel.attach(botClient, require("discord.js")); } }, 3000);
   t3.unref?.();
+  // 담당 고르기 버튼(§9.90 · trpick:<신청>:<트레이너>) — 판정은 모듈이, 여기는 디스코드 응답만
+  const t5 = setInterval(() => {
+    if (!botClient) return;
+    clearInterval(t5);
+    botClient.on("interactionCreate", async (itx) => {
+      if (!itx.isButton?.() || !String(itx.customId || "").startsWith("trpick:")) return;
+      try {
+        const r = await trainerPick.onButton({ customId: itx.customId, userId: itx.user?.id, ownerId: process.env.MRI_OWNER_ID });
+        if (!r) return;
+        if (r.ephemeral) return await itx.reply({ content: r.ephemeral, ephemeral: true });
+        await itx.update({ content: `${String(itx.message?.content || "")}\n${r.content}`.slice(0, 1900), components: r.components || [] });
+      } catch (e) { console.error("trainer_pick_button", e?.status || e?.message); try { await itx.reply({ content: "처리 중 오류가 났어요 · 잠시 뒤 다시 눌러 주세요", ephemeral: true }); } catch (_) {} }
+    });
+  }, 3000);
+  t5.unref?.();
   // 짝 없는 입금 DM 의 추정 버튼(§9.45.7 · bank-match.cjs onButton) — 오너만 · 판정 · 반영은 모듈이, 여기는 디스코드 응답만.
   //   bankok(명부 재결제) · banknew(새 수강생) · bankreq(대기 결제 신청 승인) · bankno(직접 처리). 결과는 같은 DM 을 고쳐 쓰고 버튼을 거둔다.
   const t4 = setInterval(() => {
@@ -10669,6 +10703,8 @@ async function cronTick() {
   if (intakeFlow && botClient) await intakeFlow.remind().catch((e) => console.error("intake_remind", e?.status || "", e?.message));
   // 상담 보드 「고민 중」 3일(계약 §9.23.12) — 매 틱 · 한 카드에 한 번(thinking_reminded_at). 위와 같은 이유로 봇이 있을 때만.
   if (botClient) await consultBoard.remindThinking().catch((e) => console.error("consult_thinking", e?.status || "", e?.message));
+  // 담당이 빈 입금(§9.90) — 매 틱. 없으면 읽기 한 번으로 끝난다. 봇이 있을 때만(없으면 보내지도 못한다).
+  if (botClient) await trainerPick.tick().catch((e) => console.error("trainer_pick", e?.status || e?.message));
   // 오너 승인 카드 다시 띄우기(ops_state 'payreq:resend') — 매 틱. 목록이 비어 있으면 읽기 한 번으로 끝난다.
   await runPayreqResend().catch((e) => console.error("payreq_resend", e?.message));
   // 통장 입금알림(bank_alerts) 48시간 무수신 Dead-Man's Switch(Item #680) — 매 틱. 같은 끊김엔 24h 에 한 번.

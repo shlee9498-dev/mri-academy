@@ -58,6 +58,7 @@ const PAGE_ROWS = 1000;
 const LOW_GAMES = 3;                       // 브리핑 「재결제 안내 대상」 — 잔여 ≤ 3판
 const { isTestStudent } = require("./test-accounts.cjs");
 const gv = require("./games-view.cjs");
+const { isClosedId } = require("./closed-trainers.cjs");
 
 // ═══════════════ 시각 · 날짜 (전부 KST) ═══════════════
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -421,6 +422,7 @@ module.exports = function mountSlotSync(app, deps) {
 
   // ── 열기 한 번(§47) — slot_taken 이면 그 자리가 전부 열린 개인 칸인지 보고 「이미 열림」으로 답한다(멱등) ──
   async function openRun(trainerId, startMs, spanMin, lessonType = "personal", capacity = 1) {
+    if (isClosedId(trainerId)) return { error: "closed_for_new" };     // §9.90
     const out = await sbRpc("open_trainer_slots", { p_trainer_id: trainerId, p_start: iso(startMs), p_span_min: spanMin,
                                                      p_lesson_type: lessonType, p_capacity: capacity });
     if (out?.error !== "slot_taken") return out;

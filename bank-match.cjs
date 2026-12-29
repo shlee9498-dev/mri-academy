@@ -1,5 +1,6 @@
 "use strict";
 const { ensureStudentActiveOnPayment, isEligibleKind } = require("./student-reactivate.cjs");
+const { isClosedId, isClosedUtm, isLessonKind, clearedTrainer, UNASSIGNED_NAME } = require("./closed-trainers.cjs");
 // ═══════════════ 입금 알림 → 열린 신청 짝 찾기 · 오너 DM (계약 §9.45 · docs/bank-alerts.md §9 · 지휘 10/28) ═══════════════
 // 통장 알림(bank_alerts 한 줄)이 「입금 · 금액 읽음」이면 열린 신청 셋 중에서 짝 후보를 찾아 오너에게 DM 한 통을 보낸다.
 // ⚠️ payments 행 · 결제 신청 승인은 서버가 혼자 만들지 않는다(통장 1줄 = payments 1행은 지금처럼 회계 대조 · 오너가 지킨다).
@@ -398,6 +399,7 @@ function createBankMatch(deps) {
 
   // 판수가 들어갈 트레이너 — ① 수강생 담당(살아 있는 staff) ② 판수 상품이고 담당 미지정이면 최근 14일 상담(trainer_id · utm_content) ·
   //   레벨 테스트 신청(preferred_trainer_id)의 활성 트레이너 ③ 없으면 원장(직강은 늘 ③ · Item #261 재발 방지)
+  //   ①②에서 나온 사람이 새로 받지 않는 트레이너면(closed-trainers · §9.90) 다음 순서로 넘기지 않고 **비운다** — 원장이 버튼으로 고른다(레슨 결제만).
   async function activeStaffById(id) {
     if (!Number(id)) return null;
     const t = (await safe(sbSelect("staff", `select=id,name,active&id=eq.${Number(id)}&limit=1`), "staff(trainer)"))[0];
@@ -412,6 +414,7 @@ function createBankMatch(deps) {
       for (const r of rows) {
         const direct = await activeStaffById(r.trainer_id);
         if (direct) return direct;
+        if (isClosedUtm(r.utm_content)) return NO_TRAINER;
         const uname = trainerNameFromUtm(r.utm_content);
         if (uname) {
           const hit = (await safe(sbSelect("staff", `select=id,name,active&role=eq.trainer&active=eq.true&name=eq.${enc(uname)}&limit=1`), "staff(utm)"))[0];
@@ -428,12 +431,15 @@ function createBankMatch(deps) {
     }
     return null;
   }
+  const NO_TRAINER = Object.freeze({ id: null, name: UNASSIGNED_NAME });
   async function trainerFor(student, { product = null, alert = null } = {}) {
+    const lesson = isLessonKind(product && product.kind);
     const assigned = await activeStaffById(student && student.trainer_id);
-    if (assigned) return assigned;
-    if (product && product.kind === "판수") {
+    if (assigned && !isClosedId(assigned.id)) return assigned;
+    if (assigned && lesson) return NO_TRAINER;
+    if (!assigned && product && product.kind === "판수") {
       const hinted = await trainerFromApplication(student, alert);
-      if (hinted) return hinted;
+      if (hinted) return isClosedId(hinted.id) ? NO_TRAINER : hinted;
     }
     const o = (await safe(sbSelect("staff", `select=id,name&role=eq.owner&active=eq.true&order=id.asc&limit=1`), "staff(owner)"))[0];
     return o ? { id: Number(o.id), name: o.name } : { id: null, name: "원장" };
@@ -465,6 +471,13 @@ function createBankMatch(deps) {
       }
       const student = (await safe(sbSelect("students", `select=id,name,status,trainer_id&id=eq.${sid}&limit=1`), "students(one)"))[0];
       if (!student) return { ok: false, code: "no_student", why: "명부 행이 없어요" };
+      // 신청에 새로 받지 않는 트레이너가 적혀 있으면 승인 전에 비운다(§9.90) — 대기 중일 때만. 못 비우면 승인도 안 한다.
+      const cleared = clearedTrainer(q);
+      if ("trainer_id" in cleared) {
+        const rows = await sbPatch("payment_requests", `id=eq.${Number(q.id)}&status=eq.pending`, cleared).catch(() => null);
+        if (!rows || !rows.length) return { ok: false, code: "clear_failed", why: "담당 칸을 비우지 못했어요" };
+        Object.assign(q, cleared);
+      }
       const product = prods.find((p) => Number(p.amount) === Number(q.amount)) || { key: null, label: q.kind, kind: q.kind, games: q.games || 0 };
       return approve(alert, q.id, student, product, { decidedBy, nowIso, created: false, trainerId: q.trainer_id || null });
     }

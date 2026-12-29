@@ -660,7 +660,7 @@ test("§9.45.7 끝까지(자동 꺼짐) — 명부 한 명 + 레슨 금액 → �
   assert.deepEqual(c.components, []);
   const q = h.db.payment_requests[0];
   assert.deepEqual([q.status, q.student_id, q.kind, q.games, q.amount, q.paid_on, q.pay_channel, q.trainer_id, q.trainer_name, q.requested_by, q.decided_by],
-    ["approved", 99, "판수", 33, 140000, "2026-12-02", "transfer", 5, "현태", `bank:${alertId}`, "owner1"]);
+    ["approved", 99, "판수", 33, 140000, "2026-12-02", "transfer", null, "미배정", `bank:${alertId}`, "owner1"]);
   assert.match(q.memo, /통장 알림 #\d+ 추론 · 입금자 홍길동 · 옛 가격/);
   assert.deepEqual([h.db.payments.length, h.db.payments[0].games, h.db.lesson_enrollments[0].games_total], [1, 33, 33]);
   const a = h.db.bank_alerts[0];
@@ -797,7 +797,7 @@ test("Item #261 새 수강생 판수 입금(banknew) — 최근 상담 utm_conte
   assert.equal(m.trainerNameFromUtm("unknown"), null);
   assert.equal(m.trainerNameFromUtm(null), null);
 
-  // ① 사이트 트레이너 페이지(utm_content: hyuntae) 상담 뒤 55,000원(10P) 입금 → banknew 가 무리(4)가 아닌 현태(5)로 귀속
+  // ① 사이트 트레이너 페이지(utm_content: hyuntae) 상담 뒤 55,000원(10P) 입금 → banknew 가 무리(4)로 넘기지 않고 담당을 비운다(§9.90)
   let h = e2e7({
     tables: {
       staff: [
@@ -812,8 +812,8 @@ test("Item #261 새 수강생 판수 입금(banknew) — 최근 상담 utm_conte
   const alertId = h.db.bank_alerts[0].id;
   const c = await h.click(`banknew:${alertId}:p10`);
   assert.match(c.content, /✅ 반영했어요/);
-  assert.deepEqual([h.db.students[0].trainer_id, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name, h.db.lesson_enrollments[0].trainer_id],
-    [5, 5, "현태", 5]);
+  assert.deepEqual([h.db.students[0].trainer_id ?? null, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name, h.db.lesson_enrollments[0].trainer_id],
+    [null, null, "미배정", null], "새로 받지 않는 트레이너 링크 — 담당을 비운다(§9.90)");
 
   // ② 상담에 trainer_id 가 직접 지정돼 있으면 utm 보다 우선
   h = e2e7({
@@ -838,7 +838,7 @@ test("Item #261 새 수강생 판수 입금(banknew) — 최근 상담 utm_conte
   });
   await h.send("55,000원 입금\n박민수 → 내 토스뱅크 개인사업자 통장");
   await h.click(`banknew:${h.db.bank_alerts[0].id}:p10`);
-  assert.deepEqual([h.db.students[0].trainer_id, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name], [5, 5, "현태"]);
+  assert.deepEqual([h.db.students[0].trainer_id ?? null, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name], [null, null, "미배정"]);
 
   // ④ 직강 상품(direct8 · kind='강의')은 consults.utm_content='hyuntae' 여도 여전히 원장(무리 #4)
   h = e2e7({

@@ -6505,3 +6505,34 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
    - `GA4_PROPERTY_ID` = GA4 속성 번호(숫자 · 측정 ID `G-GP1RBE148D` 아님)
    - `GA4_SA_JSON` = 서비스 계정 JSON 키 전문(한 줄)
 5. 위가 끝나면 경비가 `inflow-report.cjs` 에 GA4 줄을 붙이는 PR(외부 패키지 없이 JWT 서명 → OAuth 토큰 → `runReport` fetch). env 가 없으면 지금처럼 「GA4 연결 뒤에」 한 줄만 나간다.
+
+## 9.90 새로 받지 않는 트레이너 · 담당이 빈 입금은 원장이 버튼으로 고른다 (2026-12-29) · 서버(`closed-trainers.cjs` · `trainer-pick.cjs`) · DDL 없음 · env 없음
+
+### 9.90.1 목록과 판정
+- 목록은 `closed-trainers.cjs` `CLOSED` 한 곳(번호 · 링크 꼬리표 `utm_content` · 이름). 되돌리려면 그 줄을 뺀다.
+- **마지막에 정해진 트레이너**로 판정한다. 명부 담당만 보면 ① 신청 때 고른 값(링크 · 상담 담당 · 레벨 테스트 희망) ② 앱이 고른 「포인트가 모자란 쪽」으로 들어오는 길을 놓친다.
+- 지난 수업 · 남은 포인트 · 후기 · 정산 · 명부 담당은 이 목록을 보지 않고 바꾸지도 않는다.
+
+### 9.90.2 막는 곳
+| 길 | 동작 |
+|---|---|
+| 통장 입금 반영(`bank-match.cjs`) | 레슨 결제면 담당을 비우고 승인. 원장으로 넘기지 않는다. 직강은 원장 |
+| 결제 신청 승인(오너 카드) | 신청에 닫힌 사람이 적혀 있으면 비우고 승인 |
+| 앱 `POST /payment-requests` | 받되 `trainer_id` 를 비운다. `GET /pay-info` `assignedTrainer` 에 안 나온다 |
+| 앱 `GET /availability` · `POST /bookings` | 닫힌 사람의 빈 칸은 안 보이고 예약하면 404 `slot_not_found`. 이미 잡은 예약은 그대로 보인다 |
+| 칸 열기(트레이너 앱 · 원장 API) | `closed_for_new`(트레이너 앱 403 · 원장 API 400) |
+| 공개 시간표 · 신청 창구 선택지 · 희망 시간 선택지 · 레벨 테스트 배정 | 목록에서 뺀다 |
+| 신청 카드 · 사이트 신청 알림 | 신청은 그대로 받고 「담당 정하기」 표시 |
+
+### 9.90.3 담당 고르기 버튼
+- 대상: `payment_requests` 승인 · `trainer_id` 빈칸 · 레슨 결제 · 등록 줄이 있고 그 줄의 담당도 빈칸. 포인트는 승인 때 이미 들어간다.
+- 원장 DM 「🙋 담당을 골라 주세요」 + 버튼 `trpick:<신청>:<트레이너>`. 원장(`MRI_OWNER_ID`)만 누른다.
+- 쓰기는 `trainer_id=is.null` 조건부라 두 번 눌러도 한 번이고, 담당이 있는 기록은 안 바뀐다. 순서 = 등록 → 신청 → 명부(빈칸일 때만).
+- 승인 직후 한 번, 그 뒤 10분 점검. DM 이 실패하면 다음 점검에 다시, 보냈는데 안 고르면 하루에 한 번 다시. 보낸 시각은 ops_state `trainer_pick:sent`(새 칸 없음).
+
+### 9.90.4 앱이 새로 받는 값
+- `POST /bookings` 409 `trainer_pending` + `message` 「담당 선생님을 정하는 중이에요. 이무리 님께 문의해 주세요」 — 종전 `insufficient_games` 중 담당이 빈 등록이 있는 사람만. 모르는 코드로 받아도 예약은 똑같이 안 된다.
+- `GET /summary` `trainerPending: true` — 담당이 빈 등록이 있을 때만 온다.
+
+### 9.90.5 시험
+- `scripts/closed-trainer.test.cjs` — 통장 · 앱 각각 세 갈래(담당 · 모자란 쪽 · 신청 때 고른 값), 버튼 한 번만 · 동시 누름 · DM 실패 재발송 · 재시작, 예약 문구, 칸.

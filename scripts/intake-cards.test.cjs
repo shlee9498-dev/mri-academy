@@ -158,7 +158,7 @@ function fresh() {
       { id: 2, name: "트레이너A", role: "trainer", active: true, discord_id: T_A },
       { id: 3, name: "사무A", role: "staff", active: true, discord_id: null },
       { id: 4, name: "원장A", role: "owner", active: true, discord_id: OWNER },
-      { id: 5, name: "트레이너B", role: "trainer", active: true, discord_id: T_B },
+      { id: 9, name: "트레이너B", role: "trainer", active: true, discord_id: T_B },
       { id: 6, name: "쉬는트레이너", role: "trainer", active: false, discord_id: "900000000000000006" },
     ],
     students: [
@@ -204,8 +204,8 @@ const BANK = { name: "가짜은행", account: "000-00-000000", holder: "가짜�
 const flow = () => mountIntakeFlow({ sbSelect, sbInsert, sbPatch, sbUpsert, sbRpc, send, edit, ownerDiscordId: OWNER,
   bank: () => BANK, appUrl: "https://app.example.test", levelTestWon: async () => 20000, now: () => clock, log: () => {}, logError: () => {} });
 const appRow = (id) => db.intake_applications.find((a) => a.id === id);
-const ctxBase = { staffName: (id) => ({ 2: "트레이너A", 4: "원장A", 5: "트레이너B" }[id] || null),
-  staffRole: (id) => ({ 2: "trainer", 4: "owner", 5: "trainer" }[id] || null), eventTitle: "가짜 이벤트", sameNameCount: 1, price: 20000 };
+const ctxBase = { staffName: (id) => ({ 2: "트레이너A", 4: "원장A", 9: "트레이너B" }[id] || null),
+  staffRole: (id) => ({ 2: "trainer", 4: "owner", 9: "trainer" }[id] || null), eventTitle: "가짜 이벤트", sameNameCount: 1, price: 20000 };
 
 // ════════ 순수 — 날짜 · DM 원문 · 수신자 · 카드 ════════
 test("fmtWhen — 「월. 일. (요일) 시:분」 KST", () => {
@@ -241,19 +241,19 @@ test("DM 3종 — 어플 전달 원문 그대로(가격만 정본 값)", () => {
 test("수신자 — 오너 늘 · 원하는 트레이너 한 명 · 「누구든」이면 활성 트레이너 전원 · 원장을 고르면 오너 카드 하나", () => {
   fresh();
   const ids = (a) => recipientsFor(a, db.staff, OWNER).map((r) => `${r.staffId}:${r.view}`);
-  assert.deepEqual(ids({ preferred_trainer_id: null }), ["4:owner", "2:trainer", "5:trainer"]);   // 쉬는 · 디스코드 없는 · staff 역할 제외
-  assert.deepEqual(ids({ preferred_trainer_id: 5 }), ["4:owner", "5:trainer"]);
+  assert.deepEqual(ids({ preferred_trainer_id: null }), ["4:owner", "2:trainer", "9:trainer"]);   // 쉬는 · 디스코드 없는 · staff 역할 제외
+  assert.deepEqual(ids({ preferred_trainer_id: 9 }), ["4:owner", "9:trainer"]);
   assert.deepEqual(ids({ preferred_trainer_id: 4 }), ["4:owner"]);
-  assert.deepEqual(ids({ preferred_trainer_id: 6 }), ["4:owner", "2:trainer", "5:trainer"]);    // 고른 사람이 쉬면 전원
+  assert.deepEqual(ids({ preferred_trainer_id: 6 }), ["4:owner", "2:trainer", "9:trainer"]);    // 고른 사람이 쉬면 전원
 });
 
 test("수신자 — 신규 배정 중지(paused) 트레이너는 「누구든」 카드를 안 받는다 · 그 사람을 직접 고르면 그 사람에게", () => {
   fresh();
   const staff = db.staff.map((x) => (x.id === 2 ? { ...x, paused: true } : x));
   const ids = (a) => recipientsFor(a, staff, OWNER).map((r) => `${r.staffId}:${r.view}`);
-  assert.deepEqual(ids({ preferred_trainer_id: null }), ["4:owner", "5:trainer"]);
+  assert.deepEqual(ids({ preferred_trainer_id: null }), ["4:owner", "9:trainer"]);
   assert.deepEqual(ids({ preferred_trainer_id: 2 }), ["4:owner", "2:trainer"]);
-  assert.deepEqual(ids({ preferred_trainer_id: 5 }), ["4:owner", "5:trainer"]);
+  assert.deepEqual(ids({ preferred_trainer_id: 9 }), ["4:owner", "9:trainer"]);
 });
 
 test("카드 — 오너는 실명 · 나이 · 미성년 · 동명 · 멘션 · 버튼 4종 / 트레이너는 실명 · 나이 · 멘션 없이 [맡기]", () => {
@@ -283,9 +283,9 @@ test("카드 — 오너는 실명 · 나이 · 미성년 · 동명 · 멘션 · 
 
 test("카드 — 남이 맡으면 트레이너 카드는 한 줄로 접히고, 원장이 맡으면 「원장이 맡았어」", () => {
   fresh();
-  const a = addApp({ status: "claimed", assigned_trainer_id: 5 });
+  const a = addApp({ status: "claimed", assigned_trainer_id: 9 });
   assert.equal(renderCard(a, { ...ctxBase, view: "trainer", me: 2 }).content, `**레벨 테스트 신청 #${a.id}** — 트레이너B 트레이너가 맡았어`);
-  const mine = renderCard(a, { ...ctxBase, view: "trainer", me: 5 });
+  const mine = renderCard(a, { ...ctxBase, view: "trainer", me: 9 });
   assert.match(mine.content, /내가 맡은 신청이야/);
   assert.ok(mine.content.includes(`<@${APPLICANT}>`), "맡은 사람에게는 멘션이 보인다");
   assert.deepEqual(buttonsOf(mine), []);
@@ -313,7 +313,7 @@ test("제출 — 접수 DM ① · 오너 + 트레이너 카드 · 카드 위치 
   assert.equal(sentTo(OWNER).length, 1);
   assert.equal(sentTo(T_A).length, 1);
   assert.equal(sentTo(T_B).length, 1);
-  assert.deepEqual(db.intake_cards.map((c) => c.recipient_staff_id).sort(), [2, 4, 5]);
+  assert.deepEqual(db.intake_cards.map((c) => c.recipient_staff_id).sort(), [2, 4, 9]);
   assert.equal(appRow(a.id).dm_failed_at, null);
 });
 
@@ -338,11 +338,11 @@ test("맡기 — 먼저 누른 한 명 · 늦게 누른 사람은 taken · 다�
   const first = await f.claim({ appId: a.id, actorDiscordId: T_B });
   assert.equal(first.ok, true);
   assert.equal(appRow(a.id).status, "claimed");
-  assert.equal(appRow(a.id).assigned_trainer_id, 5);
+  assert.equal(appRow(a.id).assigned_trainer_id, 9);
   const late = await f.claim({ appId: a.id, actorDiscordId: T_A });
   assert.deepEqual({ ok: late.ok, code: late.code, by: late.by }, { ok: false, code: "taken", by: "트레이너B" });
   assert.equal(lastEditOf(cardOf(2)).content, `**레벨 테스트 신청 #${a.id}** — 트레이너B 트레이너가 맡았어`);
-  assert.match(lastEditOf(cardOf(5)).content, /내가 맡은 신청이야/);
+  assert.match(lastEditOf(cardOf(9)).content, /내가 맡은 신청이야/);
   assert.deepEqual(buttonsOf(lastEditOf(cardOf(4))), [`intake_asg:${a.id}`, `intake_gv:${a.id}`, `intake_close:${a.id}`]);
   assert.equal((await f.claim({ appId: a.id, actorDiscordId: "900000000000000077" })).code, "not_staff");
 });
@@ -353,17 +353,17 @@ test("배정 — 카드가 없던 트레이너에게 새 카드 · 옮기면 전
   const a = addApp({ preferred_trainer_id: 2 });
   await f.onSubmitted({ ...a });
   assert.equal(sentTo(T_B).length, 0);
-  const r1 = await f.assign({ appId: a.id, trainerId: 5 });
+  const r1 = await f.assign({ appId: a.id, trainerId: 9 });
   assert.equal(r1.ok, true);
   assert.equal(sentTo(T_B).length, 1, "카드가 없던 사람에게는 새 카드(알림)");
-  assert.ok(db.intake_cards.some((c) => c.recipient_staff_id === 5));
+  assert.ok(db.intake_cards.some((c) => c.recipient_staff_id === 9));
   const r2 = await f.assign({ appId: a.id, trainerId: 2 });
   assert.equal(r2.ok, true);
   assert.equal(sentTo(T_B).at(-1).payload.content, `신청 #${a.id} 은 트레이너A에게 넘어갔어`);
   assert.equal(sentTo(T_A).at(-1).payload.content, `신청 #${a.id} 이 너에게 배정됐어 — 위 카드 확인해줘`);
   assert.equal((await f.assign({ appId: a.id, trainerId: 6 })).code, "bad_trainer");
   appRow(a.id).status = "booked";
-  assert.equal((await f.assign({ appId: a.id, trainerId: 5 })).code, "locked");
+  assert.equal((await f.assign({ appId: a.id, trainerId: 9 })).code, "locked");
 });
 
 test("입금 확인 — 결제 요청 1건(상담 · 정가 · intake:<id>) → 승인 → payments · paid · DM ③ · 트레이너 한 줄", async () => {
@@ -456,7 +456,7 @@ test("닫기 — 이유 6종만 · 앞으로 남은 칸은 취소하고 취소 D
   assert.equal(appRow(a.id).closed_note, "본인 요청");
   assert.equal(sentTo(APPLICANT).at(-1).payload.content, dmCancelled({ name: "가짜신청", startsAt: later.slot_start, paid: true }));
   assert.match(sentTo(APPLICANT).at(-1).payload.content, /운영진이 따로 연락드릴게요/);
-  const other = db.intake_cards.find((c) => c.recipient_staff_id === 5).message_id;
+  const other = db.intake_cards.find((c) => c.recipient_staff_id === 9).message_id;
   assert.equal(lastEditOf(other).content, `**레벨 테스트 신청 #${a.id}** — 닫힌 신청이야`);
   assert.equal((await f.close({ appId: a.id, reason: "other" })).code, "not_open");
 
@@ -471,7 +471,7 @@ test("트레이너 앱 닫기 — 맡은 트레이너 · 원장만", async () =>
   fresh();
   const f = flow();
   const a = addApp({ status: "claimed", assigned_trainer_id: 2 });
-  assert.equal((await f.close({ appId: a.id, reason: "spam", actorStaffId: 5 })).code, "not_assignee");
+  assert.equal((await f.close({ appId: a.id, reason: "spam", actorStaffId: 9 })).code, "not_assignee");
   assert.equal((await f.close({ appId: a.id, reason: "spam", actorStaffId: 2 })).ok, true);
   const b = addApp({ discord_id: "900000000000000095", status: "claimed", assigned_trainer_id: 2 });
   assert.equal((await f.close({ appId: b.id, reason: "duplicate", actorStaffId: 4 })).ok, true, "원장은 남의 신청도 닫는다");
@@ -504,7 +504,7 @@ test("DM 중계 — 열린 신청이 있는 사람만 · 오너 + 맡은 트레�
   fresh();
   const f = flow();
   assert.deepEqual(await f.relayIn({ authorId: APPLICANT, text: "안녕하세요" }), { relayed: false });
-  const a = addApp({ status: "claimed", assigned_trainer_id: 5 });
+  const a = addApp({ status: "claimed", assigned_trainer_id: 9 });
   const out = await f.relayIn({ authorId: APPLICANT, text: "목요일 괜찮아요\n저녁이면요", attachments: ["https://cdn.example/x.png"] });
   assert.deepEqual(out, { relayed: true, appId: a.id, n: 2 });
   const toOwner = sentTo(OWNER).at(-1).payload;
@@ -520,7 +520,7 @@ test("DM 중계 — 열린 신청이 있는 사람만 · 오너 + 맡은 트레�
 test("답장 — 오너 · 맡은 트레이너만 · 봇이 이름을 붙여 보낸다 · 안 닿으면 시각", async () => {
   fresh();
   const f = flow();
-  const a = addApp({ status: "claimed", assigned_trainer_id: 5 });
+  const a = addApp({ status: "claimed", assigned_trainer_id: 9 });
   assert.equal((await f.reply({ appId: a.id, actorDiscordId: T_A, text: "hi" })).code, "not_assignee");
   assert.equal((await f.reply({ appId: a.id, actorDiscordId: T_B, text: "  " })).code, "empty");
   assert.equal((await f.reply({ appId: a.id, actorDiscordId: T_B, text: "목요일 8시 어때요?" })).ok, true);
@@ -562,7 +562,7 @@ test("레벨 테스트 칸 넣기 — 새 신청이면 내가 맡고 · book_slo
   assert.match(sentTo(OWNER).at(-1).payload.content, new RegExp(`신청 #${a.id} 레벨 테스트 잡힘 — .* · 트레이너A · 입금이 들어오면`));
   const ownerCard = db.intake_cards.find((c) => c.recipient_staff_id === 4).message_id;
   assert.ok(buttonsOf(lastEditOf(ownerCard)).includes(`intake_dep:${a.id}`), "오너 카드에 [입금 확인]");
-  assert.equal(lastEditOf(db.intake_cards.find((c) => c.recipient_staff_id === 5).message_id).content,
+  assert.equal(lastEditOf(db.intake_cards.find((c) => c.recipient_staff_id === 9).message_id).content,
     `**레벨 테스트 신청 #${a.id}** — 트레이너A 트레이너가 맡았어`);
 });
 
@@ -570,12 +570,12 @@ test("레벨 테스트 칸 넣기 — 남의 칸 · 상담 아님 · 남이 맡�
   fresh();
   const f = flow();
   const a = addApp();
-  assert.equal((await f.book({ appId: a.id, actorStaffId: 2, slotId: addSlot({ trainer_id: 5 }).id })).code, "not_my_slot");
+  assert.equal((await f.book({ appId: a.id, actorStaffId: 2, slotId: addSlot({ trainer_id: 9 }).id })).code, "not_my_slot");
   assert.equal((await f.book({ appId: a.id, actorStaffId: 2, slotId: addSlot({ lesson_type: "personal" }).id })).code, "not_consult_slot");
   assert.equal((await f.book({ appId: a.id, actorStaffId: 2, slotId: addSlot({ slot_start: new Date(clock + HOUR).toISOString() }).id })).code,
     "booking_closed");
   assert.equal(appRow(a.id).status, "claimed", "마감으로 못 넣어도 맡기는 남는다");
-  assert.equal((await f.book({ appId: a.id, actorStaffId: 5, slotId: addSlot({ trainer_id: 5 }).id })).code, "taken");
+  assert.equal((await f.book({ appId: a.id, actorStaffId: 9, slotId: addSlot({ trainer_id: 9 }).id })).code, "taken");
   assert.equal((await f.book({ appId: a.id, actorStaffId: 2, slotId: addSlot().id })).ok, true);
   assert.equal((await f.book({ appId: a.id, actorStaffId: 2, slotId: addSlot().id })).code, "already_booked");
   // 칸이 취소된 booked 신청은 다시 넣는다
@@ -626,7 +626,7 @@ test("등록 — 마침 전 막음 · 미성년은 보호자 확인 뒤 · activ
   const a = addApp({ status: "booked", assigned_trainer_id: 2 });
   assert.equal((await f.enroll({ appId: a.id, actorStaffId: 2, level: "beginner" })).code, "not_tested");
   appRow(a.id).status = "tested";
-  assert.equal((await f.enroll({ appId: a.id, actorStaffId: 5, level: "beginner" })).code, "not_assignee");
+  assert.equal((await f.enroll({ appId: a.id, actorStaffId: 9, level: "beginner" })).code, "not_assignee");
   assert.equal((await f.enroll({ appId: a.id, actorStaffId: 2, level: "beginner" })).code, "owner_check_needed");
   assert.equal((await f.guardianVerify({ appId: a.id, actorDiscordId: OWNER })).ok, true);
   assert.equal(appRow(a.id).guardian_verified_by, "staff:4");
@@ -641,7 +641,7 @@ test("등록 — 마침 전 막음 · 미성년은 보호자 확인 뒤 · activ
   assert.equal((await f.enroll({ appId: a.id, actorStaffId: 2, level: "beginner" })).code, "already_enrolled");
   // 레벨을 마침 때 골랐으면(명부 level) 생략할 수 있다 · 원장은 남의 신청도 등록한다
   db.students.push({ id: 73, name: "가짜둘", status: "prospect", merged_into: null, level: "advanced", trainer_id: null });
-  const b = addApp({ discord_id: "900000000000000093", student_id: 73, real_name: "가짜둘", age: 25, status: "tested", assigned_trainer_id: 5 });
+  const b = addApp({ discord_id: "900000000000000093", student_id: 73, real_name: "가짜둘", age: 25, status: "tested", assigned_trainer_id: 9 });
   assert.equal((await f.enroll({ appId: b.id, actorStaffId: 4 })).ok, true);
-  assert.deepEqual([db.students.find((x) => x.id === 73).status, db.students.find((x) => x.id === 73).trainer_id], ["active", 5]);
+  assert.deepEqual([db.students.find((x) => x.id === 73).status, db.students.find((x) => x.id === 73).trainer_id], ["active", 9]);
 });

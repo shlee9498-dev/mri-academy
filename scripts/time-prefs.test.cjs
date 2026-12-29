@@ -39,7 +39,7 @@ function harness(staffRole = "owner") {
   const db = [];
   const routes = {};
   const app = { get: (p, ...h) => { routes[`GET ${p}`] = h; }, put: (p, ...h) => { routes[`PUT ${p}`] = h; }, delete: (p, ...h) => { routes[`DELETE ${p}`] = h; } };
-  const staff = [{ id: 2, name: "B", role: "trainer", active: true }, { id: 4, name: "O", role: "owner", active: true }, { id: 5, name: "H", role: "trainer", active: true }];
+  const staff = [{ id: 2, name: "B", role: "trainer", active: true }, { id: 4, name: "O", role: "owner", active: true }, { id: 6, name: "H", role: "trainer", active: true }];
   const match = (r, q) => q.split("&").every((f) => {
     const [k, v] = f.split("="); if (["select", "limit", "or"].includes(k)) return true;
     const [op, val] = [v.split(".")[0], v.split(".").slice(1).join(".")];
@@ -65,8 +65,8 @@ function harness(staffRole = "owner") {
 test("저장 → 덮어쓰기(지난 건 기록) · 트레이너 고르기 · 원장 표 · 트레이너는 자기 + 누구든만", async () => {
   const h = harness();
   const me = { portal: { sub: 7 } };
-  let r = await h.call("PUT /api/student-portal/time-prefs", { ...me, body: { slots: ["tue:evening", "fri:evening"], kinds: ["lesson"], trainer: "staff~5", note: "5시~8시 반" } });
-  assert.equal(r.code, 200); assert.deepEqual(r.body.mine.trainer, { key: "staff~5", label: "H" }); assert.equal(r.body.mine.note, "5시~8시 반");
+  let r = await h.call("PUT /api/student-portal/time-prefs", { ...me, body: { slots: ["tue:evening", "fri:evening"], kinds: ["lesson"], trainer: "staff~6", note: "5시~8시 반" } });
+  assert.equal(r.code, 200); assert.deepEqual(r.body.mine.trainer, { key: "staff~6", label: "H" }); assert.equal(r.body.mine.note, "5시~8시 반");
   r = await h.call("PUT /api/student-portal/time-prefs", { ...me, body: { slots: ["sat:afternoon"], kinds: ["course"], trainer: "any" } });
   assert.equal(h.db.length, 2); assert.equal(h.db.filter((x) => x.active).length, 1); assert.ok(h.db[0].superseded_at);
   r = await h.call("GET /api/student-portal/time-prefs", me);
@@ -81,7 +81,7 @@ test("저장 → 덮어쓰기(지난 건 기록) · 트레이너 고르기 · �
   // 트레이너(id 2) — 학생이 「누구든」이라 보인다 · 다른 트레이너를 고르면 안 보인다
   r = await h.call("GET /api/trainer-portal/time-prefs", { staff: { id: 2, role: "trainer" } });
   assert.equal(r.body.total, 1);
-  await h.call("PUT /api/student-portal/time-prefs", { ...me, body: { slots: ["sat:afternoon"], kinds: ["lesson"], trainer: "staff~5" } });
+  await h.call("PUT /api/student-portal/time-prefs", { ...me, body: { slots: ["sat:afternoon"], kinds: ["lesson"], trainer: "staff~6" } });
   r = await h.call("GET /api/trainer-portal/time-prefs", { staff: { id: 2, role: "trainer" } });
   assert.equal(r.body.total, 0);
   // 지우기

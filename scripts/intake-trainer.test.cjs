@@ -176,7 +176,7 @@ const A = (id) => portal.opaqueId("application", id);
 const S = (id) => portal.opaqueId("slot", id);
 const T = (id) => portal.opaqueId("trainer", id);
 
-// ── 픽스처 ── 트레이너A=2 · 사무=3 · 원장=4 · 트레이너B=5
+// ── 픽스처 ── 트레이너A=2 · 사무=3 · 원장=4 · 트레이너B=9
 function fresh() {
   nextId = 5000; sent = []; rpcCalls = []; openArgs = []; botOpen = true; failTable = null; flowOn = true;
   const now = Date.now();
@@ -194,7 +194,7 @@ function fresh() {
       { id: 2, name: "트레이너A", role: "trainer", active: true, discord_id: "900000000000000002" },
       { id: 3, name: "사무A", role: "staff", active: true, discord_id: "900000000000000003" },
       { id: 4, name: "원장A", role: "owner", active: true, discord_id: OWNER_D },
-      { id: 5, name: "트레이너B", role: "trainer", active: true, discord_id: "900000000000000005" },
+      { id: 9, name: "트레이너B", role: "trainer", active: true, discord_id: "900000000000000005" },
     ],
     students: [
       { id: 10, name: "가짜실명가", status: "active", trainer_id: 2, pubg_name: "RegularNick", merged_into: null, level: "beginner" },  // 명부 동명(101)
@@ -209,7 +209,7 @@ function fresh() {
       appRow(101, { student_id: 30, discord_id: "900000000000000099", display_name: "디코A", real_name: "가짜실명가", age: 22,
         tier_checked: "platinum", event_code: "TEST10" }),
       appRow(102, { student_id: 31, discord_id: APPLICANT_B, display_name: "디코B", real_name: "가짜실명나", age: 16, preferred_trainer_id: 2 }),
-      appRow(103, { student_id: 32, discord_id: APPLICANT_C, display_name: "디코C", real_name: "가짜실명다", age: 25, preferred_trainer_id: 5 }),
+      appRow(103, { student_id: 32, discord_id: APPLICANT_C, display_name: "디코C", real_name: "가짜실명다", age: 25, preferred_trainer_id: 9 }),
       appRow(104, { student_id: 33, discord_id: "900000000000000096", display_name: "디코D", real_name: "가짜실명라", status: "closed",
         assigned_trainer_id: 2, closed_reason: "no_reply", updated_at: iso(now - 3 * DAY) }),
       appRow(105, { student_id: 33, discord_id: "900000000000000096", display_name: "디코D옛", real_name: "가짜실명라", status: "enrolled",
@@ -220,7 +220,7 @@ function fresh() {
     trainer_slots: [
       { id: 700, trainer_id: 2, slot_start: iso(now + 2 * DAY), lesson_type: "consult", capacity: 1, status: "open", duration_min: 60, course_level: null },
       { id: 701, trainer_id: 2, slot_start: iso(now + 2 * DAY + HOUR), lesson_type: "personal", capacity: 1, status: "open", duration_min: 30, course_level: null },
-      { id: 702, trainer_id: 5, slot_start: iso(now + 2 * DAY), lesson_type: "consult", capacity: 1, status: "open", duration_min: 90, course_level: null },
+      { id: 702, trainer_id: 9, slot_start: iso(now + 2 * DAY), lesson_type: "consult", capacity: 1, status: "open", duration_min: 90, course_level: null },
       { id: 703, trainer_id: 2, slot_start: iso(now + HOUR), lesson_type: "consult", capacity: 1, status: "open", duration_min: 60, course_level: null },
       { id: 704, trainer_id: 2, slot_start: iso(now + 3 * DAY), lesson_type: "personal", capacity: 1, status: "closed", duration_min: 30, course_level: null },
       { id: 705, trainer_id: 2, slot_start: iso(now + 4 * DAY), lesson_type: "consult", capacity: 1, status: "closed", duration_min: 60, course_level: null },
@@ -255,7 +255,7 @@ test("목록 — 맡을 수 있는 것(누구든 · 나) + 내가 맡은 것(닫
   const b = list.find((x) => x.id === A(102));
   assert.deepEqual(b.preferredTrainer, { trainerKey: T(2), trainerName: "트레이너A" });
   // 트레이너B 는 자기 지정 신청 103 과 「누구든」 101 만
-  const rb = await call(5, "/applications");
+  const rb = await call(9, "/applications");
   assert.deepEqual(idsOf(rb.json.applications), [A(101), A(103)].sort());
 });
 
@@ -275,16 +275,16 @@ test("목록 view=all — 원장 전용 · ownerView(실명 · 나이 · 미성�
 // ════════ POST /claim ════════
 test("맡기 — 먼저 누른 한 명 · 다시 누르면 200 · 남이 맡았으면 409 taken(누가) · 지정 밖은 scope_denied · 사무는 not_staff", async () => {
   fresh();
-  assert.equal((await call(5, `/applications/${A(102)}/claim`, "POST")).json.error.code, "scope_denied");   // 트레이너A 지정
+  assert.equal((await call(9, `/applications/${A(102)}/claim`, "POST")).json.error.code, "scope_denied");   // 트레이너A 지정
   const ok = await call(2, `/applications/${A(102)}/claim`, "POST");
   assert.equal(ok.status, 200);
   assert.deepEqual(ok.json, { status: "claimed", assignedTrainer: { trainerKey: T(2), trainerName: "트레이너A" } });
   const again = await call(2, `/applications/${A(102)}/claim`, "POST");
   assert.equal(again.status, 200); assert.equal(again.json.status, "claimed");
-  assert.equal((await call(5, `/applications/${A(101)}/claim`, "POST")).status, 200);
+  assert.equal((await call(9, `/applications/${A(101)}/claim`, "POST")).status, 200);
   const lost = await call(2, `/applications/${A(101)}/claim`, "POST");
   assert.equal(lost.status, 409);
-  assert.deepEqual(lost.json.error, { code: "taken", assignedTrainer: { trainerKey: T(5), trainerName: "트레이너B" } });
+  assert.deepEqual(lost.json.error, { code: "taken", assignedTrainer: { trainerKey: T(9), trainerName: "트레이너B" } });
   assert.equal((await call(3, `/applications/${A(103)}/claim`, "POST")).json.error.code, "not_staff");
   assert.equal((await call(4, `/applications/${A(104)}/claim`, "POST")).json.error.code, "closed");
   assert.equal((await call(4, `/applications/${A(103)}/claim`, "POST")).status, 200);         // 원장은 지정과 무관
@@ -316,10 +316,10 @@ test("레벨 테스트 넣기 — 내 상담 칸만 · 3시간 마감 · 안내 
   assert.equal(db.intake_applications.find((x) => x.id === 102).status, "booked");
   assert.equal((await bad(S(700))).json.error.code, "already_booked");
   // 아무도 안 맡은 새 신청(103 · 트레이너B 지정)을 트레이너B 가 바로 칸에 넣는다 → 맡기 + 예약
-  const direct = await call(5, `/applications/${A(103)}/assign`, "POST", { slotId: S(702) });
+  const direct = await call(9, `/applications/${A(103)}/assign`, "POST", { slotId: S(702) });
   assert.equal(direct.status, 200);
   const row = db.intake_applications.find((x) => x.id === 103);
-  assert.equal(row.status, "booked"); assert.equal(row.assigned_trainer_id, 5);
+  assert.equal(row.status, "booked"); assert.equal(row.assigned_trainer_id, 9);
   // 남이 맡은 신청에 넣으려 하면 taken
   const taken = await call(2, `/applications/${A(103)}/assign`, "POST", { slotId: S(700) });
   assert.equal(taken.json.error.code, "taken");
@@ -350,7 +350,7 @@ test("등록 — 마침 전 409 · 맡은 사람만 · 미성년은 보호자 �
   const bookingId = portal.readOpaqueId("booking", booked.json.levelTest.bookingId);
   assert.equal((await call(2, `/applications/${A(102)}/enroll`, "POST", { level: "beginner" })).json.error.code, "not_tested");
   assert.equal(await flow.markTested(bookingId), 1);                // 트레이너 「완료」(§9.20.5)
-  assert.equal((await call(5, `/applications/${A(102)}/enroll`, "POST", { level: "beginner" })).json.error.code, "not_assignee");
+  assert.equal((await call(9, `/applications/${A(102)}/enroll`, "POST", { level: "beginner" })).json.error.code, "not_assignee");
   const gate = await call(2, `/applications/${A(102)}/enroll`, "POST", { level: "beginner" });
   assert.equal(gate.status, 409); assert.equal(gate.json.error.code, "owner_check_needed");   // 16세 · 이유는 싣지 않는다
   assert.deepEqual(Object.keys(gate.json.error), ["code"]);
@@ -372,13 +372,13 @@ test("등록 — 마침 전 409 · 맡은 사람만 · 미성년은 보호자 �
 // ════════ POST /close ════════
 test("닫기 — 맡은 사람 · 원장만 · 앞으로 남은 칸은 취소 + 신청자 DM · 사유 · 메모 200자 · 두 번이면 409 closed", async () => {
   fresh();
-  await call(5, `/applications/${A(103)}/assign`, "POST", { slotId: S(702) });
+  await call(9, `/applications/${A(103)}/assign`, "POST", { slotId: S(702) });
   assert.equal((await call(2, `/applications/${A(103)}/close`, "POST", { reason: "declined" })).json.error.code, "not_assignee");
-  assert.equal((await call(5, `/applications/${A(103)}/close`, "POST", { reason: "bogus" })).json.error.code, "invalid_body");
-  assert.equal((await call(5, `/applications/${A(103)}/close`, "POST", {})).json.error.code, "invalid_body");
-  assert.equal((await call(5, `/applications/${A(103)}/close`, "POST", { reason: "other", note: "가".repeat(201) })).json.error.code, "invalid_body");
+  assert.equal((await call(9, `/applications/${A(103)}/close`, "POST", { reason: "bogus" })).json.error.code, "invalid_body");
+  assert.equal((await call(9, `/applications/${A(103)}/close`, "POST", {})).json.error.code, "invalid_body");
+  assert.equal((await call(9, `/applications/${A(103)}/close`, "POST", { reason: "other", note: "가".repeat(201) })).json.error.code, "invalid_body");
   sent = [];
-  const ok = await call(5, `/applications/${A(103)}/close`, "POST", { reason: "declined", note: "본인이 다음에 하기로" });
+  const ok = await call(9, `/applications/${A(103)}/close`, "POST", { reason: "declined", note: "본인이 다음에 하기로" });
   assert.equal(ok.status, 200);
   assert.deepEqual(ok.json, { status: "closed", levelTestCancelled: true, dmSent: true });
   assert.ok(rpcCalls.includes("cancel_booking"));
@@ -386,7 +386,7 @@ test("닫기 — 맡은 사람 · 원장만 · 앞으로 남은 칸은 취소 + 
   const row = db.intake_applications.find((x) => x.id === 103);
   assert.equal(row.status, "closed"); assert.equal(row.closed_reason, "declined"); assert.equal(row.closed_note, "본인이 다음에 하기로");
   assert.ok(sent.some((m) => m.to === APPLICANT_C));
-  assert.equal((await call(5, `/applications/${A(103)}/close`, "POST", { reason: "declined" })).json.error.code, "closed");
+  assert.equal((await call(9, `/applications/${A(103)}/close`, "POST", { reason: "declined" })).json.error.code, "closed");
   // 원장은 누구 신청이든 닫는다 · 칸이 없으면 levelTestCancelled false · dmSent null
   const own = await call(4, `/applications/${A(101)}/close`, "POST", { reason: "spam" });
   assert.deepEqual(own.json, { status: "closed", levelTestCancelled: false, dmSent: null });

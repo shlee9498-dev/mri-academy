@@ -7,6 +7,7 @@
 //   원장 DM: 새 희망 시간이 들어온 날 21시(KST)에 하루 한 번 요약(즉시 알림 없음 · ops_state 'time_prefs:digest')
 // ⚠️ 판수 · 결제 · 정산 · 예약 · 칸 · 취소 규칙은 읽지도 바꾸지도 않는다. 로그에는 건수만.
 
+const { isClosedId } = require("./closed-trainers.cjs");
 const DAYS = Object.freeze(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
 const DAY_KO = Object.freeze({ mon: "월", tue: "화", wed: "수", thu: "목", fri: "금", sat: "토", sun: "일" });
 // 시간 덩어리(KST) — 「심야」는 다음 날 새벽 2시까지
@@ -75,7 +76,7 @@ function mountTimePrefs(app, deps) {
     if (!res.headersSent) fail(res, 503, missing ? "schema_missing" : "portal_unavailable");
   });
   const staffAll = () => sbSelect("staff", "select=id,name,role,active&order=id.asc");
-  const pickable = (s) => s.active !== false && (s.role === "trainer" || s.role === "owner");
+  const pickable = (s) => s.active !== false && (s.role === "trainer" || s.role === "owner") && !isClosedId(s.id);   // §9.90
   // 응답 키에 name · memo 를 쓰지 않는다(수강생 scrub · 트레이너 scrubTrainer 금지어) — label · displayName · note
   const label = (s) => (s.role === "owner" ? `${s.name}(원장)` : s.name);
   const ANY = Object.freeze({ key: "any", label: "누구든" });
