@@ -723,6 +723,11 @@ test("Migration SQL & gmi.html satisfy schema, RLS, UI tab & noindex contracts",
   assert.ok(html.includes(gmiCrypto.UNDERAGE_BLOCK_MESSAGE), "gmi.html 에 정본 미성년자 차단 문구 포함");
   assert.ok(html.includes(gmiCrypto.PLAYTIME_BLOCK_MESSAGE), "gmi.html 에 정본 플레이타임 차단 문구 포함");
   assert.doesNotMatch(html, /부모님 통화|증인|보증|가입 기준 삭제|가입 기준 없이 누구나 입단/);
+
+  // 2026-12-27 오너 정본: 클랜 안내는 「가입비 없음」 — 「회비 0원」 · 「무료」 금지
+  assert.match(html, /가입비 없음/);
+  assert.match(html, /주 2회 접속/);
+  assert.doesNotMatch(html, /회비|무료/);
 });
 
 // ═══ 7. Item #642 (2026-12-21) 최소 기준 하드 검증 (만 18세 이상 · 플레이타임 500시간 이상 · 중점 0개 · DB 무오염) ═══

@@ -496,6 +496,18 @@ test("중복 차단: 동일 comment_id 및 24시간 이내 동일 (user_id, slug
 
 // ═══════════════ 6. VIP partner 팔로우 게이트 즉시 우회 ═══════════════
 
+test("GmI 클랜 안내 문구: 「가입비 없음」 정본 · 「회비」「무료」 0건 · 가입 기준 유지 (2026-12-27 오너)", () => {
+  const clan = FLOW_BY_SLUG.clan.dmText;
+  const squad = TRIAGE_FLOWS.find((t) => t.payload === "TRIAGE_SQUAD").dmText;
+  for (const s of [clan, squad]) {
+    assert.ok(s.includes("가입비 없음! 필요한 건 인성과 게임 열정뿐!"), `가입비 정본 문구 누락: ${s}`);
+    assert.ok(!s.includes("회비"), `「회비」 금지 위반: ${s}`);
+  }
+  // squad 는 맨 아래 친구 동반 레벨테스트 혜택 줄에 「무료」가 있다(클랜 회비 이야기가 아님) — 클랜 DM 만 본다
+  assert.ok(!clan.includes("무료"));
+  for (const k of ["만 18세 이상", "500시간 이상", "주 2회 접속"]) assert.ok(clan.includes(k), `가입 기준 누락: ${k}`);
+});
+
 test("VIP partner 키워드: 정중한 비즈니스 공개 답글 + 팔로우 게이트 없이 미디어킷·이메일 CTA DM 즉시 발송", async () => {
   const h = createHarness({
     env: {

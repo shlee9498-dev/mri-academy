@@ -63,7 +63,7 @@ Railway 서비스(`robust-embrace`) -> **Variables**에 아래 환경변수를 �
 | --- | --- | --- | --- |
 | `scan` | `진단`, `자가진단`, `MRI` | 적용 | 30초 무료 배그 MRI 자가진단기 (`https://mriacademy.gg/scan?utm_source=instagram&utm_medium=dm&utm_content=scan`) |
 | `leveltest` | `레벨`, `레벨테스트`, `수강`, `신청`, `강의` | 적용 | 1:1 정밀 레벨테스트(20,000원) 및 수강 신청 (`https://mriacademy.gg/apply.html?utm_source=instagram&utm_medium=dm&utm_content=leveltest`) |
-| `clan` | `클랜`, `GmI`, `가입` | 적용 | GmI 클랜 (110명+, 만 18세+, 500h+, 회비 0원, `https://discord.gg/YfZD8d22wJ`) |
+| `clan` | `클랜`, `GmI`, `가입` | 적용 | GmI 클랜 (110명+, 만 18세+, 500h+, 주 2회 접속, 가입비 없음, `https://discord.gg/YfZD8d22wJ`) |
 | `settings` | `감도`, `설정`, `키설정` | 적용 | 2026 최신 배그 키설정/감도 최적화 영상 (`https://youtu.be/cx12jXleqGw`) + 1:1 진단 신청 |
 | `map` | `지도`, `지명`, `미라마`, `에란겔` | 적용 | 배그 지명/전술 해부 풀강의(미라마 v5, 에란겔) + 무료 자가진단 (`https://mriacademy.gg/scan?utm_source=instagram&utm_medium=dm&utm_content=map`) |
 | `partner` (VIP) | `협업`, `협찬`, `파트너`, `문의` | **우회 (즉시 발송)** | 공식 파트너 미디어킷 (`https://mriacademy.gg/partner?utm_source=instagram&utm_medium=dm`) + `shlee9498@gmail.com` VIP DM |
