@@ -33,6 +33,7 @@
 /* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
 :root{color-scheme:light}
 h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
+.per-use{margin:14px 0;font-weight:700;line-height:1.55;word-break:keep-all}
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
 </head>
@@ -55,6 +56,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <div class="row"><span class="k">결제 금액</span><span class="v gold" id="dAmount">-</span></div>
       <div class="row"><span class="k">주문번호</span><span class="v" id="dOrder" style="font-size:12px">-</span></div>
     </div>
+    <p class="per-use" id="useNote" hidden>개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</p>
     <a class="btn" href="index.html">홈으로 돌아가기</a>
   </div>
 
@@ -105,6 +107,7 @@ function showFail(t){ document.getElementById("loading").style.display="none"; d
       document.getElementById("testNote").hidden = false;
     }
     document.getElementById("dName").textContent = d.orderName || "-";
+    document.getElementById("useNote").hidden = !/^레슨 \d+회 수강권/.test(String(d.orderName || ""));   // 레슨 수강권이면 쓰는 횟수를 같이 보인다
     document.getElementById("dAmount").textContent = Number(d.amount).toLocaleString() + "원";
     document.getElementById("dOrder").textContent = d.orderId || orderId;
   } catch (e) { showFail("네트워크 오류 — 잠시 후 다시 시도해 주세요."); }

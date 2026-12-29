@@ -31,7 +31,12 @@
   }
   // 마지막으로 쓸 수 있는 날 — 새 규칙 결제분만 · 없으면 null
   function endsOn(paidOn) { return isNewRule(paidOn) ? addMonths(paidOn, VALID_MONTHS) : null; }
+  // 화면에서 [data-rule-old](1월 8일까지 결제분 글)를 기준일부터 숨긴다 — 다시 올리지 않아도 바뀐다
+  function hideOld(doc, ms) {
+    var over = isNewRule(kstToday(ms));
+    Array.prototype.forEach.call(doc.querySelectorAll("[data-rule-old]"), function (el) { el.hidden = over; });
+  }
   return { NEW_RULES_FROM: NEW_RULES_FROM, VALID_MONTHS: VALID_MONTHS, GROUP_P: GROUP_P, PERSONAL_P: PERSONAL_P, PERSONAL_USE: PERSONAL_USE, UNIT: UNIT, groupText: groupText, kstToday: kstToday, isNewRule: isNewRule,
-    addMonths: addMonths, endsOn: endsOn, md: md, dayBefore: dayBefore,
+    addMonths: addMonths, endsOn: endsOn, hideOld: hideOld, md: md, dayBefore: dayBefore,
     LAST_OLD_DAY: dayBefore(NEW_RULES_FROM), FROM_TEXT: md(NEW_RULES_FROM) + " 결제분부터" };
 });

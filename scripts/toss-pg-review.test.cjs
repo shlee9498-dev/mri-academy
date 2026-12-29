@@ -154,6 +154,24 @@ function visibleHtmlText(html) {
   return out.join("").replace(/\s+/g, " ");
 }
 
+// 「10회(앱에서 10P)」 · 「20회(앱에서 20P)」 · 「30회(앱에서 30P)」 — 그 회차의 레슨 카드 버튼 바로 앞에 붙어 있을 때만 지나간다(총무 2026-12-30).
+// 다른 자리 · 다른 숫자 · 짝이 안 맞는 버튼 옆의 P 는 그대로 남아 아래 FORBIDDEN_COPY 에 걸린다.
+const LESSON_CARD = { 10: "gD3mTv", 20: "9tTaRh", 30: "fKprge" };
+function withoutCardUnit(html) {
+  return html.replace(/<span class="card-unit">(10|20|30)회\(앱에서 \1P\)<\/span>(<a class="pl-pay" href="https:\/\/groble\.im\/products\/(\w+)")/g,
+    (all, n, a, id) => (LESSON_CARD[n] === id ? a : all));
+}
+
+test("카드 버튼 옆 「10회(앱에서 10P)」 말고 다른 P 는 여전히 걸린다", () => {
+  const P = /\b(?:10|20|30|100)P\b/;
+  const btn = (n, id) => `<span class="card-unit">${n}회(앱에서 ${n}P)</span><a class="pl-pay" href="https://groble.im/products/${id}">카드로 결제하기</a>`;
+  for (const [n, id] of Object.entries(LESSON_CARD)) assert.ok(!P.test(visibleHtmlText(withoutCardUnit(btn(n, id)))), n);
+  for (const bad of [btn(100, "gD3mTv"), btn(10, "9tTaRh"), btn(10, "gD3mTv").replace("10P", "20P"), "<p>10회(앱에서 10P)</p>", '<span class="card-unit">10회(앱에서 10P)</span>', "<b>10P</b>", btn(10, "gD3mTv") + "<p>20P</p>"])
+    assert.ok(P.test(visibleHtmlText(withoutCardUnit(bad))), bad);
+  const index = read("index.html");
+  for (const [n, id] of Object.entries(LESSON_CARD)) assert.ok(index.includes(`<span class="card-unit">${n}회(앱에서 ${n}P)</span><a class="pl-pay" href="https://groble.im/products/${id}"`), n + "회 카드 버튼");
+});
+
 function loadValidityFn(html) {
   const norm = html.replace(/\r\n/g, "\n");
   const i = norm.indexOf("function applyVoucherValidity(months){");
@@ -186,7 +204,7 @@ test("수강권 표기 · 쓰는 규칙 · 환불 규정 · 충전/포인트 흔
   // 결제/약관/영수증 전 페이지에서 충전·포인트·잔액·적립·P·하드코딩 6개월 흔적 0건
   const FORBIDDEN_COPY = /충전|포인트|잔액|적립|판수\s*충전|포인트\s*마켓|\b(?:10|20|30|100)P\b|1P당|남은\s*P|잔여\s*P|수강권\(P\)|결제일로부터\s*6개월|○개월/;
   for (const p of ["index.html", "apply.html", "terms.html", "payment-success.html", "payment-fail.html"]) {
-    const txt = visibleHtmlText(read(p));
+    const txt = visibleHtmlText(withoutCardUnit(read(p)));
     const m = FORBIDDEN_COPY.exec(txt);
     assert.equal(m, null, `${p} 금지 문구 잔존: ${m && m[0]}`);
   }

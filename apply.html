@@ -37,6 +37,7 @@ h1{font-family:var(--display);font-weight:800;font-size:clamp(24px,6vw,32px);mar
 .radios label,.checks label{flex:0 0 auto;display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:0;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin:0}
 .radios input,.checks input{width:auto;accent-color:var(--gold)}
 .radios label:has(input:checked),.checks label:has(input:checked){border-color:var(--gold-soft);background:rgba(194,97,28,.08);color:var(--gold)}
+.fld label.agree{display:flex;margin:0;font-size:14px;font-weight:700;color:var(--ink)}
 .agree{display:flex;align-items:flex-start;gap:9px;font-size:12.5px;color:var(--ink-dim);cursor:pointer;line-height:1.5}
 .agree input{width:17px;height:17px;accent-color:var(--gold);flex-shrink:0;margin-top:2px}
 .submit{width:100%;background:var(--gold);color:#fff;border:none;padding:15px;font-weight:800;font-size:15px;cursor:pointer;margin-top:6px;transition:transform .15s,background .15s}
@@ -49,6 +50,14 @@ h1{font-family:var(--display);font-weight:800;font-size:clamp(24px,6vw,32px);mar
 .msg.err{display:block;background:rgba(154,59,18,.1);border:1px solid rgba(154,59,18,.35);color:var(--red)}
 .pii-note{font-size:11.5px;color:var(--ink-faint);line-height:1.6;margin-top:14px;padding:13px;background:var(--bg-card);border:1px dashed var(--line);border-radius:0}
 .back{display:inline-block;margin-top:20px;color:var(--gold);text-decoration:none;font-weight:700;font-size:14px}
+/* 쓰는 횟수 — 가격 옆에 늘 보인다. 접거나 숨기지 않는다 */
+.per-use{font-size:14px;font-weight:700;color:var(--ink);line-height:1.55;word-break:keep-all}
+.pay-box .per-use,#payStep .per-use,#depositStep .per-use{margin:0 0 10px}
+.use-box{margin-top:12px;padding:14px;background:var(--bg);border:1px solid var(--line);font-size:13px;line-height:1.6;color:var(--ink-dim);word-break:keep-all}
+.use-box p{margin:0 0 6px}.use-box p:last-child{margin:0}
+.use-box a{color:var(--gold);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.received{background:var(--bg-card);border:1px solid var(--line);padding:16px 20px;font-size:15px;color:var(--ink)}
+[data-rule-old][hidden]{display:none!important}
 /* 할인코드 */
 .code-row{display:flex;gap:8px}
 .code-row input{flex:1;text-transform:uppercase}
@@ -177,18 +186,22 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     for (var i = 0; i < 7; i++) out.push(new Date(base + i * 86400000).toISOString().slice(0, 10));
     return out;
   }
+  // 고를 수 없는 시간(원장 직강) — 서버 lesson-intake.cjs BLOCKED 와 같아야 한다(시험이 대조). 요일 번호 0 = 일요일
+  var BLOCKED = { 0: [18 * 60, 21 * 60], 3: [18 * 60, 21 * 60] };
+  function blockedOf(date) { return BLOCKED[new Date(date + "T00:00:00Z").getUTCDay()] || null; }
+  function overlaps(date, s, e) { var b = blockedOf(date); return !!b && s < b[1] && e > b[0]; }
   // 그날 고를 수 있는 시작 시각(분) — 오늘은 지금보다 뒤 정각부터, 끝이 자정 전 60분 이상 남는 데까지
   function startChoices(date, ms) {
     var c = kstClock(ms), lo = date === c.today ? (Math.floor(c.nowMin / 60) + 1) * 60 : 0, out = [];
-    for (var m = lo; m + MIN_LEN <= END_OF_DAY; m += 60) out.push(m);
+    for (var m = lo; m + MIN_LEN <= END_OF_DAY; m += 60) if (!overlaps(date, m, m + MIN_LEN)) out.push(m);
     return out;
   }
   // 시작 다음의 끝 시각(분) — 60분 뒤 정각부터 자정(23:59)까지
-  function endChoices(start) {
+  function endChoices(start, date) {
     var out = [];
     for (var m = start + MIN_LEN; m < 24 * 60; m += 60) out.push(m);
     if (out[out.length - 1] !== END_OF_DAY && END_OF_DAY - start >= MIN_LEN) out.push(END_OF_DAY);
-    return out;
+    return date ? out.filter(function (e) { return !overlaps(date, start, e); }) : out;
   }
   // [{ date, s, e }](분) → availWindows
   function toWindows(picked) {
@@ -220,7 +233,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     return { avgDamage: +t, damageBasis: basis === "normal" ? "normal" : "ranked" };
   }
   return {
-    DAYS: DAYS, BLOCKS: BLOCKS, TIERS: TIERS, END_OF_DAY: END_OF_DAY, MIN_LEN: MIN_LEN,
+    BLOCKED: BLOCKED, overlaps: overlaps, DAYS: DAYS, BLOCKS: BLOCKS, TIERS: TIERS, END_OF_DAY: END_OF_DAY, MIN_LEN: MIN_LEN,
     hhmm: hhmm, kstClock: kstClock, weekDates: weekDates, startChoices: startChoices, endChoices: endChoices,
     toWindows: toWindows, toPlaySlots: toPlaySlots, validDiscord: validDiscord, safeHttps: safeHttps, damage: damage
   };
@@ -237,8 +250,8 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <p class="sub">문항은 모두 고르기 위주라 1분이면 끝나요. 레벨테스트(20,000원 단품) · 레슨 수강권 · 주말 자유반 · 통합반 중 골라 신청해요</p>
     <ul class="kinds" aria-label="수업 세 가지">
       <li><b>레벨테스트</b><span>내 판 다시보기로 어디서 막히는지 같이 찾아요</span></li>
-      <li><b>개인레슨</b><span>서바이버 트레이너와 같이 게임하면서 나한테 맞춰 배워요. 신청 방식에서 레슨 수강권을 골라요</span></li>
-      <li><b>스쿼드 강의</b><span>팀으로 같이 뛰면서 배워요. 주말 자유반과 통합반은 여기서 신청하고, 이무리 원장 직강과 친구끼리 신청하는 팀 수업은 <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">디스코드로 문의</a>해요. 트레이너 그룹 레슨은 레슨 수강권으로 들어요</span></li>
+      <li><b>개인레슨</b><span>이무리 원장과 둘이 하면서 내 습관을 하나씩 고쳐요. 신청 방식에서 레슨 수강권을 골라요</span></li>
+      <li><b>스쿼드 강의</b><span>팀으로 같이 뛰면서 배워요. 주말 자유반과 통합반은 여기서 신청하고, 이무리 원장 직강과 친구끼리 신청하는 팀 수업은 <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">디스코드로 문의</a>해요. 그룹 레슨은 레슨 수강권으로 들어요</span></li>
     </ul>
   </div>
 
@@ -249,7 +262,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <span class="yubi-diag-code" id="yubiDiagCode"></span>
     </div>
     <p class="yubi-diag-summary" id="yubiDiagSummary"></p>
-    <p class="yubi-diag-meta" id="yubiDiagMeta">신청 시 담당 트레이너 상담 메모에 초진 요약이 함께 전달돼요</p>
+    <p class="yubi-diag-meta" id="yubiDiagMeta">신청하면 이무리 원장에게 초진 요약이 같이 가요</p>
   </div>
 
   <form id="form" novalidate>
@@ -294,8 +307,12 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
         </select>
       </div>
       <div class="fld">
-        <label for="fTrainer">원하는 트레이너<span class="opt">(선택)</span></label>
-        <input id="fTrainer" name="trainer" type="text" placeholder="비워 두면 원장이 맞춰 드려요">
+        <!-- 새 신청은 모두 이무리 원장이 받는다. 이 표시는 원장이 명부와 견주기만 하고, 화면은 명부에 있는지 말하지 않는다(lesson-intake.cjs applyRoute) -->
+        <label class="agree"><input type="checkbox" id="fReturning"><span>이미 배우고 있어요</span></label>
+        <div id="returningBox" hidden style="margin-top:10px">
+          <label for="fTrainer">지금 배우는 트레이너<span class="opt">(선택)</span></label>
+          <input id="fTrainer" name="trainer" type="text" maxlength="30" autocomplete="off">
+        </div>
       </div>
       <!-- 신청 구분 — 2026-12-01 무리 확정 2-트랙: 단품 레벨 테스트(20,000원) vs 레벨 테스트 없이 정규 레슨 바로 시작(첫날 진단 포함) -->
       <div class="fld">
@@ -311,7 +328,15 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
           <label><input type="radio" name="applyType" value="주말 자유반 체험">주말 자유반 체험 (1일 · 39,000원)</label>
           <label><input type="radio" name="applyType" value="통합반">통합반 (지정 8회 + 주말 자유반 4주 · 429,000원)</label>
         </div>
-        <div class="hint">트레이너 레슨 수강권은 양도·현금화가 불가한 온라인 1:1·그룹 교육 수강권이며, 정해진 상품 버튼으로만 구매할 수 있어요(임의 금액 입력 불가). 쓰는 규칙: 그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회. 레벨 테스트 없이 수강권을 고르면 1회차 첫날 수업에서 진단과 코칭을 함께 진행해요</div>
+        <div class="use-box">
+          <p class="per-use">개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</p>
+          <p>1월 9일 결제분부터 그룹 레슨은 2시간 5회, 3시간 8회, 4시간 10회를 써요</p>
+          <p data-rule-old>1월 8일까지 결제하면 그룹 레슨은 1판에 1회예요. 2시간 5회, 3시간 8회, 4시간 10회를 넘지 않아요</p>
+          <p>1월 9일 결제분부터 처음 사는 분은 레벨 테스트(20,000원)를 먼저 받아요. 레슨, 직강, 배린이반, 주말 자유반, 레벨 테스트 가운데 하나라도 받은 적이 있으면 바로 이어서 사요</p>
+          <p data-rule-old>1월 8일까지 결제하면 처음이어도 바로 시작해요. 첫 수업에서 진단과 코칭을 같이 해요</p>
+          <p><a href="terms.html#notice">1월 9일부터 바뀌는 규칙 보기</a></p>
+        </div>
+        <div class="hint">트레이너 레슨 수강권은 양도·현금화가 불가한 온라인 1:1·그룹 교육 수강권이며, 정해진 상품 버튼으로만 구매할 수 있어요(임의 금액 입력 불가). <b>이용 기간</b>은 1월 9일 결제분부터 결제일부터 6개월이에요</div>
         <div class="hint"><b>30회 수강권부터 멤버십 첫 결제 할인</b> · 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30회 135,000원 · 100회 432,000원 (10회 · 20회 할인 없음) · <a href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a></div>
         <div class="hint"><b>주말 자유반 · 통합반</b> · 토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요 · 직강생가(149,000원)는 이무리 직강 수강생 전용가 · 확인 후 적용 · 체험(39,000원)은 정규 등록 시 39,000원 차감돼요</div>
       </div>
@@ -390,8 +415,9 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
 
     <!-- 3. 가능 일정 — 계약 §9.64.1 availWindows · 오늘(KST)부터 7일 · 2~14개 · 한 칸 60분 이상 · 자유 글 없음 · 날짜를 넘는 시각은 없음(끝 = 자정 23:59까지) -->
     <div class="sec">
-      <h2>레벨 테스트 가능 일정</h2>
-      <p class="sec-lead">앞으로 7일 중 되는 시간을 2개 이상 골라 주세요. 원장이 이 안에서 맞춰요</p>
+      <h2>원하는 요일과 시간</h2>
+      <p class="sec-lead">앞으로 7일 중 되는 시간을 2개 이상 골라 주세요. 원하는 요일과 시간을 남겨 주시면 확인하고 알려 드려요</p>
+      <p class="sec-lead">수요일과 일요일 오후 6시부터 9시는 고를 수 없어요</p>
       <div class="fld">
         <span class="lbl">날짜<span class="req">*</span></span>
         <div class="radios days" id="dayChips" role="radiogroup" aria-label="날짜"></div>
@@ -412,14 +438,16 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <div class="sec pay-box">
       <h2>결제 안내</h2>
       <p class="pay-main" id="payMainLine">1:1 정밀 레벨 테스트 <b>20,000원</b></p>
+      <p class="per-use" data-use hidden>개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</p>
       <p class="member-note" id="formMemberNote" hidden></p>
       <!-- 결제 수단 · 이용 규칙 · 유효기간(VOUCHER_VALIDITY_MONTHS 상수 · null = 표시 보류) · 환불(제7조) -->
       <p class="pay-sub">신청하면 카드·간편결제(토스페이먼츠) 결제창이 바로 열려요. 계좌이체(무통장 입금)도 고를 수 있어요</p>
-      <p class="pay-sub">서비스 안내 및 유의사항: 레슨 수강권은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이에요. 쓰는 규칙은 그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회예요. <span data-voucher-validity="수강권 유효기간은 구매일부터 {N}개월이에요. " hidden></span>레벨 테스트(단품)는 예약한 날 진행해요</p>
+      <p class="pay-sub">서비스 안내 및 유의사항: 레슨 수강권은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이에요. 개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요. 1월 9일 결제분부터 그룹 레슨은 2시간 5회, 3시간 8회, 4시간 10회를 써요. <span data-rule-old>1월 8일까지 결제하면 그룹 레슨은 1판에 1회예요. 2시간 5회, 3시간 8회, 4시간 10회를 넘지 않아요. </span><span data-voucher-validity="수강권 유효기간은 구매일부터 {N}개월이에요. " hidden></span>레벨 테스트(단품)는 예약한 날 진행해요</p>
       <p class="pay-sub">레벨 테스트는 60~90분 단품 유료 진단이에요(수강료 차감·진행 후 환불 없음). 예약 3시간 전까지 취소하면 전액 환불이고, 그 뒤 취소와 불참은 환불되지 않아요</p>
       <!-- 7일 환불 — 오너 OK 11/9(「넣기」) · 문장은 계약 §9.61.5 확정본 그대로(#673 · 새로 짓지 않음 · 토스 심사 대상) -->
       <p class="pay-sub">신청 뒤 7일 안에 일정을 맞추지 못하면 20,000원을 전액 환불해요</p>
-      <p class="pay-sub">레벨 테스트 없이 「레슨 수강권」을 고르면 별도 테스트비 없이 1회차 첫날 수업에서 진단과 1:1 코칭을 바로 시작해요</p>
+      <p class="pay-sub">1월 9일 결제분부터 처음 사는 분은 레벨 테스트(20,000원)를 먼저 받아요. 레슨, 직강, 배린이반, 주말 자유반, 레벨 테스트 가운데 하나라도 받은 적이 있으면 바로 이어서 사요</p>
+      <p class="pay-sub" data-rule-old>1월 8일까지 결제하면 처음이어도 바로 시작해요. 첫 수업에서 진단과 코칭을 같이 해요</p>
       <p class="pay-sub">레슨 수강권 환불은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불해요(부분 취소 포함). 자세한 기준은 <a href="terms.html" style="color:var(--gold)">이용약관 제6조의2 · 제7조(환불 규정)</a>에 있어요</p>
       <div class="fld" style="margin-top:14px">
         <label for="fDepositor">입금하실 분 이름<span class="opt">(신청자와 다르면 고쳐 주세요)</span></label>
@@ -428,13 +456,13 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       </div>
     </div>
 
-    <!-- 4-1. 할인코드 — 현재 활성 코드 없음(SHORTS10 만료). 로직/상수는 '다음 코드'용으로 보존, UI만 숨김. -->
-    <div class="sec" style="display:none">
+    <!-- 4-1. 할인코드 — 코드가 붙은 주소(?code=)로 온 분에게만 보인다. 끝난 코드는 「끝난 할인이에요」라고 알리고 정가로 그대로 신청된다 -->
+    <div class="sec" id="discountSec" hidden>
       <h2>할인코드</h2>
       <div class="fld">
         <label>할인코드<span class="opt">(선택)</span></label>
         <div class="code-row">
-          <input name="discountInput" id="discountInput" type="text" placeholder="예: SHORTS10" autocomplete="off" inputmode="text">
+          <input name="discountInput" id="discountInput" type="text" autocomplete="off" inputmode="text">
           <button type="button" id="applyCodeBtn" class="submit code-apply">적용</button>
         </div>
         <div class="hint" id="discountMsg"></div>
@@ -470,6 +498,9 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     </div>
   </form>
 
+  <!-- 접수 한 줄 — 시간이 정해졌다고 말하지 않는다. 이미 배우는 분인지 여부도 말하지 않는다 -->
+  <p class="received" id="receivedBox" role="status" hidden><b id="receivedText"></b></p>
+
   <!-- ===== 토스페이먼츠 결제위젯 (신청서 접수 직후 기본 노출 · 토스 PG 심사 오너 12/4) ===== -->
   <div class="sec" id="payStep" style="display:none;margin-top:22px">
     <!-- 테스트 키(test_) 동안만 보인다 — 심사원 결제창은 아래 그대로, 실제 수강생은 여기서 계좌이체로 바로 접수 -->
@@ -482,13 +513,14 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <span id="payName" style="font-weight:700"></span>
       <span id="payAmount" style="color:var(--gold);font-weight:800;font-size:18px;white-space:nowrap"></span>
     </div>
+    <p class="per-use" data-use hidden>개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</p>
     <p class="member-note" id="payMemberNote" hidden></p>
     <p class="hint" style="margin:8px 0 16px">카드·토스페이·간편결제 중 편한 방법으로 결제해요. 결제가 끝나면 원장이 디스코드로 일정을 잡아 드려요</p>
     <div id="payment-method"></div>
     <div id="agreement" style="margin-top:10px"></div>
     <button class="submit" id="payBtn" type="button" disabled style="margin-top:14px">결제하기</button>
     <div class="msg" id="payMsg"></div>
-    <p class="pay-terms">레슨 수강권은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이에요(그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회). <span data-voucher-validity="수강권 유효기간은 구매일부터 {N}개월이에요. " hidden></span>레벨 테스트(단품)는 예약한 날 진행해요. 미사용 분은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불하며, 주말 자유반은 시작 후 남은 주말 수 비례 환불 · 통합반은 정가 비(290,000 : 199,000)로 나눠 각각 비례 환불해요. 자세한 기준은 <a href="terms.html">이용약관 제6조의2 · 제7조(환불 규정)</a>를 따라요</p>
+    <p class="pay-terms">레슨 수강권은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이에요. 개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요. 1월 9일 결제분부터 그룹 레슨은 2시간 5회, 3시간 8회, 4시간 10회를 써요. <span data-rule-old>1월 8일까지 결제하면 그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회이고, 그룹 레슨은 2시간 5회, 3시간 8회, 4시간 10회를 넘지 않아요. </span><span data-voucher-validity="수강권 유효기간은 구매일부터 {N}개월이에요. " hidden></span>레벨 테스트(단품)는 예약한 날 진행해요. 미사용 분은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불하며, 주말 자유반은 시작 후 남은 주말 수 비례 환불 · 통합반은 정가 비(290,000 : 199,000)로 나눠 각각 비례 환불해요. 자세한 기준은 <a href="terms.html">이용약관 제6조의2 · 제7조(환불 규정)</a>를 따라요</p>
     <a class="pay-switch" id="groblePayLink" href="#" target="_blank" rel="noopener" hidden style="text-align:center;text-decoration:none">그로블 카드로 결제하기</a>
     <button class="pay-switch" id="toDeposit" type="button" hidden>계좌이체(무통장 입금)로 신청하기</button>
   </div>
@@ -510,6 +542,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <span id="depName" style="font-weight:700"></span>
       <span class="dep-final" id="depFinal"></span>
     </div>
+    <p class="per-use" data-use hidden>개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</p>
     <p class="member-note" id="depMemberNote" hidden></p>
     <div class="dep-line">
       <span>입금 금액 <b id="depAmountText"></b></span>
@@ -546,6 +579,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
   <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
 </div>
 
+<script src="lesson-rules.js"></script>
 <script>
 const API_BASE = "https://mri-academy-production.up.railway.app";
 const form = document.getElementById("form");
@@ -701,8 +735,9 @@ function fillTimes(date){
   fillEnd(); timePick.hidden = false; tpHint.textContent = "";
 }
 function fillEnd(){
+  const date = (document.querySelector('input[name="availDay"]:checked') || {}).value;
   const s = +tpStart.value; tpEnd.textContent = "";
-  const ends = AI.endChoices(s); ends.forEach((m) => opt(tpEnd, m));
+  const ends = AI.endChoices(s, date); ends.forEach((m) => opt(tpEnd, m));
   tpEnd.value = String(ends.includes(s + 120) ? s + 120 : ends[0]);
 }
 tpStart.addEventListener("change", fillEnd);
@@ -712,6 +747,7 @@ document.getElementById("tpAdd").addEventListener("click", () => {
   const s = +tpStart.value, e = +tpEnd.value;
   if (!(e - s >= AI.MIN_LEN)) { tpHint.textContent = "1시간 이상으로 골라 주세요"; return; }
   if (!AI.startChoices(date, Date.now()).includes(s)) { tpHint.textContent = "이미 지난 시각이에요. 다시 골라 주세요"; fillTimes(date); return; }
+  if (AI.overlaps(date, s, e)) { tpHint.textContent = ERRORS.blocked_time; return; }
   if (picked.some((p) => p.date === date && s < p.e && e > p.s)) { tpHint.textContent = "이미 고른 시간과 겹쳐요"; return; }
   if (picked.length >= 14) { tpHint.textContent = "14개까지 고를 수 있어요"; return; }
   picked.push({ date, s, e });
@@ -736,6 +772,9 @@ let depositorTouched = false;
 depositorEl.addEventListener("input", () => { depositorTouched = true; });
 nameEl.addEventListener("input", () => { if (!depositorTouched) depositorEl.value = nameEl.value; });
 
+const returningEl = document.getElementById("fReturning");
+returningEl.addEventListener("change", () => { document.getElementById("returningBox").hidden = !returningEl.checked; });
+
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const fd = new FormData(form);
@@ -748,7 +787,7 @@ form.addEventListener("submit", async (e) => {
   for (const [k, label] of need) if (!String(fd.get(k) || "").trim()) { show("err", label + "을(를) 채워 주세요"); return; }
   if (!playSlots.length) { show("err", "배그 주로 하는 요일과 시간대를 하나 이상씩 골라 주세요"); return; }
   if (!focus.length) { show("err", "가장 고치고 싶은 것을 하나 이상 골라 주세요"); return; }
-  if (picked.length < 2) { show("err", "레벨 테스트 가능 일정을 2개 이상 골라 주세요"); return; }
+  if (picked.length < 2) { show("err", "원하는 시간을 2개 이상 골라 주세요"); return; }
   const dmgRaw = String(fd.get("dmg") || "").trim();
   const dmg = AI.damage(dmgRaw, fd.get("damageBasis"));
   if (dmgRaw && dmg.avgDamage == null) { show("err", "평균 딜량은 0~3000 사이 숫자로 적어 주세요"); return; }
@@ -761,7 +800,7 @@ form.addEventListener("submit", async (e) => {
   const payload = {
     name, discord, phone: phone.slice(0, 20),
     friendRequested: document.getElementById("friendReq").checked,
-    applyType: fd.get("applyType"), source: fd.get("source"), trainer: fd.get("trainer") || "",
+    applyType: fd.get("applyType"), source: fd.get("source"), trainer: returningEl.checked ? fd.get("trainer") || "" : "", returning: returningEl.checked,
     platform: fd.get("platform"), nickname: fd.get("nickname"),
     bestTier: tier || null, avgDamage: dmg.avgDamage, damageBasis: dmg.damageBasis,
     playSlots, availWindows: AI.toWindows(picked),
@@ -769,7 +808,7 @@ form.addEventListener("submit", async (e) => {
     depositor, memo: attachedYubiDiag ? attachedYubiDiag.summary : "",
     ...(attachedYubiDiag ? { yubiDiagToken: attachedYubiDiag.token } : {}),
     focus: focus.join(", "), statsConsent: "동의",
-    discount_code: appliedCode ? appliedCode.code : "",
+    discount_code: appliedCode ? appliedCode.code : normCode(document.getElementById("discountInput").value),   // 끝난 코드도 보낸다 — 할인은 서버가 다시 보고, 원장이 어떤 코드로 왔는지 안다
     utm_source: fd.get("utm_source") || "", utm_medium: fd.get("utm_medium") || "", utm_content: fd.get("utm_content") || "",
   };
 
@@ -786,6 +825,8 @@ form.addEventListener("submit", async (e) => {
     if (window.umami) umami.track("apply_submit", { applyType: payload.applyType, source: payload.source });
     if (window.mriTrack) mriTrack("apply_submit", { apply_type: payload.applyType, inflow: payload.source, utm_source: payload.utm_source || "(none)" });
     form.hidden = true;
+    document.getElementById("receivedText").textContent = typeof d.received === "string" && d.received.trim() ? d.received.trim().slice(0, 80) : "받았어요. 확인하고 알려 드릴게요";
+    document.getElementById("receivedBox").hidden = false;
     // 계좌이체 안내는 늘 같이 채워 둔다 — 결제창에서 「계좌이체로 신청하기」 한 번이면 그대로 열린다(접수는 이미 끝남)
     startDeposit(payload.applyType, depositor, d.consultNo, d.depositDueAt, d.depositorName, !PAYMENT_LIVE);
     showContact(d.contact);
@@ -807,6 +848,7 @@ const ERRORS = {
   invalid_tier: "티어를 다시 골라 주세요",
   invalid_damage: "평균 딜량을 다시 확인해 주세요",
   invalid_play_slots: "주로 하는 요일과 시간대를 다시 골라 주세요",
+  blocked_time: "수요일과 일요일 오후 6시부터 9시는 고를 수 없어요. 다른 시간을 골라 주세요",
   invalid_avail: "가능 일정을 다시 골라 주세요. 지난 시간이나 7일 밖이 섞였을 수 있어요",
 };
 function show(type, text) { msg.className = "msg " + type; msg.textContent = text; msg.scrollIntoView({behavior:"smooth", block:"center"}); }
@@ -840,8 +882,14 @@ function consultFee(applyType){
   if (applyType === "통합반" || applyType === "combo")                       return { amount: 429000, name: "통합반 (지정 8회 + 주말 자유반 4주)", grobleKey: "combo", note: "원장 지정 8회 + 주말 자유반 4주 통합 과정 · 토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요" };
   return { amount: 20000, name: "1:1 정밀 레벨 테스트 (단품)" };
 }
+// 레슨 수강권을 고르면 가격 바로 옆에 쓰는 횟수를 같이 보인다(신청서 · 결제창 · 입금 안내)
+function setUse(applyType){
+  const on = /^레슨 (?:\d+회 수강권|바로 시작)/.test(applyType);
+  document.querySelectorAll("[data-use]").forEach((el) => { el.hidden = !on; });
+}
 document.querySelectorAll('input[name="applyType"]').forEach((el) => {
   el.addEventListener("change", () => {
+    setUse(el.value);
     const f = consultFee(el.value);
     const line = document.getElementById("payMainLine");
     if (line) line.innerHTML = `${f.name} <b>${f.amount.toLocaleString()}원</b>`;
@@ -915,6 +963,7 @@ async function startPayment(applyType, customerName, phone, consultNo){
   currentFee = { name: fee.name, amount: fee.amount, applyType, grobleKey: fee.grobleKey || "", consultNo: /^\d+$/.test(String(consultNo ?? "")) ? String(consultNo) : "" };
   document.getElementById("payName").textContent = fee.name;
   document.getElementById("payAmount").textContent = fee.amount.toLocaleString() + "원";
+  setUse(applyType);
   setMemberNote("payMemberNote", fee);
   syncGroblePayLink(fee.grobleKey);
   document.getElementById("testGuard").hidden = !isTestMode;
@@ -987,10 +1036,7 @@ function applyCode(){
   } else {
     // 기간 외/무효 → 코드 미적용, 폼 진행은 허용
     appliedCode = null; hidden.value = ""; badgeEl.style.display = "none";
-    let m = "유효하지 않은 코드입니다";
-    if (st.state === "before") m = "아직 시작 전인 코드입니다";
-    else if (st.state === "after"){ const u = kstFmt(st.def.validUntil); m = `기간이 만료된 코드입니다 (${u.md} ${u.hm24} 종료)`; }
-    msgEl.innerHTML = `<span class="disc-err">${m}</span>`;
+    msgEl.textContent = (st.state === "before" ? "아직 시작 전인 할인이에요" : "끝난 할인이에요") + ". 신청은 정가로 그대로 할 수 있어요";
   }
 }
 document.getElementById("applyCodeBtn").addEventListener("click", applyCode);
@@ -1000,7 +1046,8 @@ document.getElementById("discountInput").addEventListener("keydown", (e) => { if
 (function autoCode(){
   const c = new URLSearchParams(location.search).get("code");
   if (!c) return;
-  document.getElementById("discountInput").value = normCode(c);
+  document.getElementById("discountSec").hidden = false;
+  document.getElementById("discountInput").value = normCode(c).slice(0, 40);
   applyCode();
 })();
 
@@ -1025,6 +1072,7 @@ function startDeposit(applyType, depositor, consultNo, dueIso, depositorName, re
   document.getElementById("depFinal").textContent = fee.amount.toLocaleString() + "원";
   document.getElementById("depAmountText").textContent = fee.amount.toLocaleString() + "원";
   document.getElementById("copyAmount").dataset.copy = String(fee.amount);
+  setUse(applyType);
   setMemberNote("depMemberNote", fee);
   depositReady = true;
   // 입금자명 = 서버가 준 값 그대로(이름 + 신청 번호 두 자리 · §9.64.3 3번) — 응답에 없을 때만 이름
@@ -1125,6 +1173,8 @@ function applyVoucherValidity(months){
   });
 }
 applyVoucherValidity(VOUCHER_VALIDITY_MONTHS);
+// 1월 9일(한국 날짜)부터 예전 규칙 글을 저절로 내린다 — 날짜는 lesson-rules.js 한 곳
+if (window.LESSON_RULES) LESSON_RULES.hideOld(document);
 </script>
 </body>
 </html>

@@ -27,7 +27,7 @@ function base(over) {
     focus: "교전", statsConsent: "동의", discord: "abc", phone: "",
     bestTier: null, avgDamage: null, damageBasis: null,
     playSlots: AI.toPlaySlots(["tue", "sat"], ["night"]),
-    availWindows: AI.toWindows([{ date: "2026-11-11", s: 20 * 60, e: 22 * 60 }, { date: "2026-11-13", s: 19 * 60, e: 21 * 60 }]),
+    availWindows: AI.toWindows([{ date: "2026-11-12", s: 20 * 60, e: 22 * 60 }, { date: "2026-11-13", s: 19 * 60, e: 21 * 60 }]),
   }, over || {});
 }
 
@@ -36,7 +36,7 @@ test("화면 기본 값 → 서버 v2 검사 통과", () => {
   assert.equal(LT.isV2(b), true);
   const r = LT.parseV2(b, NOW);
   assert.equal(r.error, undefined);
-  assert.deepEqual(r.fields.avail_windows, [{ date: "2026-11-11", from: "20:00", to: "22:00" }, { date: "2026-11-13", from: "19:00", to: "21:00" }]);
+  assert.deepEqual(r.fields.avail_windows, [{ date: "2026-11-12", from: "20:00", to: "22:00" }, { date: "2026-11-13", from: "19:00", to: "21:00" }]);
   assert.deepEqual(r.fields.play_slots, ["tue:night", "sat:night"]);
 });
 
@@ -81,7 +81,7 @@ test("고를 수 있는 시각은 전부 서버가 받는다 — 7일 · 오늘 
   let n = 0;
   for (const date of dates) {
     for (const s of AI.startChoices(date, NOW)) {
-      for (const e of AI.endChoices(s)) {
+      for (const e of AI.endChoices(s, date)) {
         assert.ok(e - s >= 60, `${date} ${s}-${e}`);
         const other = date === "2026-11-16" ? "2026-11-15" : "2026-11-16";
         const w = AI.toWindows([{ date, s, e }, { date: other, s: 10 * 60, e: 12 * 60 }]);
@@ -99,10 +99,39 @@ test("고를 수 있는 시각은 전부 서버가 받는다 — 7일 · 오늘 
 
 test("화면이 막는 것은 서버도 막는다", () => {
   const w = (date, from, to) => [{ date, from, to }, { date: "2026-11-12", from: "10:00", to: "12:00" }];
-  assert.equal(LT.parseV2(base({ availWindows: w("2026-11-11", "20:00", "20:59") }), NOW).error, "invalid_avail");   // 60분 미만
+  assert.equal(LT.parseV2(base({ availWindows: w("2026-11-13", "20:00", "20:59") }), NOW).error, "invalid_avail");   // 60분 미만
   assert.equal(LT.parseV2(base({ availWindows: w("2026-11-10", "14:00", "16:00") }), NOW).error, "invalid_avail");   // 오늘 지난 시각
   assert.equal(LT.parseV2(base({ availWindows: w("2026-11-17", "10:00", "12:00") }), NOW).error, "invalid_avail");   // 7일 밖
-  assert.equal(LT.parseV2(base({ availWindows: [w("2026-11-11", "20:00", "22:00")[0]] }), NOW).error, "invalid_avail");   // 1개
+  assert.equal(LT.parseV2(base({ availWindows: [w("2026-11-13", "20:00", "22:00")[0]] }), NOW).error, "invalid_avail");   // 1개
+});
+
+test("수요일 · 일요일 18시 ~ 21시 — 화면이 고르게 하는 시간과 서버가 받는 시간이 분 단위로 같다(§9.91)", () => {
+  const LI = require("../lesson-intake.cjs");
+  const want = Object.fromEntries(LI.BLOCKED.map((b) => [["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(b.day), [LI.toMin(b.from), LI.toMin(b.to)]]));
+  assert.deepEqual(AI.BLOCKED, want);
+  for (const date of AI.weekDates(NOW)) for (let s = 0; s < 1440; s += 30) for (const len of [60, 90, 120, 240]) {
+    if (s + len > 1439) continue;
+    assert.equal(AI.overlaps(date, s, s + len), LI.overlapsBlocked(LI.dayOfYmd(date), s, s + len), `${date} ${s} ${len}`);
+  }
+  const wed = "2026-11-11", starts = AI.startChoices(wed, NOW);
+  for (const h of [18, 19, 20]) assert.ok(!starts.includes(h * 60), h + "시");
+  for (const h of [17, 21, 22]) assert.ok(starts.includes(h * 60), h + "시");
+  assert.deepEqual(AI.endChoices(16 * 60, wed), [17 * 60, 18 * 60]);   // 끝이 18시에 맞닿는 것은 된다
+  assert.ok(HTML.includes(LI.BLOCKED_TEXT) && HTML.includes("수요일과 일요일 오후 6시부터 9시는 고를 수 없어요"));
+});
+
+test("「이미 배우고 있어요」 — 표시만 보내고, 화면은 명부에 있는지 말하지 않는다", () => {
+  assert.ok(HTML.includes("<span>이미 배우고 있어요</span>") && HTML.includes("returning: returningEl.checked"));
+  assert.ok(HTML.includes('trainer: returningEl.checked ? fd.get("trainer") || "" : ""'), "새로 온 분은 트레이너를 고르지 않는다");
+  assert.ok(!HTML.includes("원하는 트레이너") && HTML.includes("받았어요. 확인하고 알려 드릴게요"));
+  assert.doesNotMatch(HTML.slice(HTML.indexOf("form.addEventListener(\"submit\"")), /명부에|등록된 수강생|이미 등록/);
+});
+
+test("끝난 할인 — 코드가 붙은 주소로 온 분에게만 보이고 정가로 그대로 신청된다", () => {
+  assert.ok(HTML.includes('<div class="sec" id="discountSec" hidden>') && !/placeholder="예: SHORTS10"/.test(HTML));
+  const auto = HTML.slice(HTML.indexOf("(function autoCode(){"), HTML.indexOf("})();", HTML.indexOf("(function autoCode(){")));
+  assert.ok(auto.indexOf("if (!c) return;") < auto.indexOf('getElementById("discountSec").hidden = false'));
+  assert.ok(HTML.includes('"끝난 할인이에요") + ". 신청은 정가로 그대로 할 수 있어요"'));
 });
 
 test("KST 날짜 — UTC 자정 근처에서도 KST 오늘", () => {
