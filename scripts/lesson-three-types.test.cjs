@@ -9,7 +9,7 @@ const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8").repla
 const LINES = [
   "내 판 다시보기로 어디서 막히는지 같이 찾아요",
   "서바이버 트레이너와 같이 게임하면서 나한테 맞춰 배워요",
-  "이무리 원장이 같은 팀으로 들어가 직접 오더하면서 가르쳐요",
+  "팀으로 같이 뛰면서 배워요. 이무리 원장이 직접 오더하는 직강도 있어요",
 ];
 const GROUP = "트레이너 그룹 레슨도 있어요, 레슨 수강권으로 들어요";
 const between = (s, a, b) => { const i = s.indexOf(a); assert.ok(i >= 0, a); const j = s.indexOf(b, i); assert.ok(j > i, b); return s.slice(i, j); };
@@ -24,7 +24,7 @@ test("메인 첫 화면과 신청 화면에 세 가지 수업 소개가 그대�
 test("시작하는 순서의 스쿼드 강의는 수업 네 가지를 묶고 가격 대신 문의로 보낸다", () => {
   const flow = between(read("index.html"), 'id="flowH"', "</section>");
   const squad = between(flow, "<h3>스쿼드 강의</h3>", "</div></div>");
-  for (const w of ["이무리 원장 직강", "주말 자유반", "통합반", GROUP, "문의"]) assert.ok(squad.includes(w), w);
+  for (const w of ["이무리 원장 직강", "친구끼리 신청하는 팀 수업", "주말 자유반", "통합반", GROUP, "문의"]) assert.ok(squad.includes(w), w);
   assert.doesNotMatch(squad, /\d원|₩/);
   assert.doesNotMatch(flow, /1:1/);
 });
@@ -45,6 +45,19 @@ test("상담 챗봇은 1:1 문의를 개인레슨으로 알아듣는다", () => 
   const s = read("server.js");
   for (const l of LINES) assert.ok(s.includes(l), l);
   assert.match(s, /손님이 「1:1」이나 「1:1 레슨」이라고 물으면 개인레슨으로 알아듣고/);
+});
+
+test("처음 오는 분은 레벨테스트와 바로 시작 중에 고른다(2026-12-01 오너 결정) — 챗봇 지시문 · 가격 줄", async () => {
+  const start = "레벨테스트부터 받아도 되고, 테스트 없이 개인레슨으로 바로 시작해도 돼요";
+  const server = read("server.js");
+  const priceBook = require("../price-book.cjs");
+  const facts = priceBook.chatbotPriceFacts((await priceBook.loadPrices()).PRICES);
+  for (const s of [server.slice(server.indexOf("const SYSTEM_TEMPLATE"), server.indexOf("const priceBook = require")), facts]) {
+    assert.ok(s.includes(start), start);
+    assert.doesNotMatch(s, /처음이면 레벨 테스트부터|모두 레벨 테스트부터/);
+  }
+  // 스쿼드 강의를 원장 직강만 있는 것처럼 적지 않는다
+  for (const f of ["index.html", "apply.html", "lib/ig-comment-dm.cjs", "server.js"]) assert.ok(!read(f).includes("이무리 원장이 같은 팀으로 들어가 직접 오더하면서 가르쳐요"), f);
 });
 
 test("수업등록 명령은 이름만 바뀌고 저장값은 그대로다", () => {
