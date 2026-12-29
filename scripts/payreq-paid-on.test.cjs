@@ -3,7 +3,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { parsePayreqBody } = require("../payreq-intake.cjs");
-const { ruleLine, fixPaidOn, needDay } = require("../payreq-paid-on.cjs");
+const { ruleLine, fixPaidOn, needDay, dayOf, splitText } = require("../payreq-paid-on.cjs");
+const { voucherRules } = require("../voucher-rules.cjs");
 
 const products = [{ key: "lesson10", kind: "판수", games: 10, amount: 1000, label: "가짜 10회" }];
 const links = { lesson10: "https://groble.im/products/fake" };
@@ -34,6 +35,49 @@ test("승인 단계 한 줄 — 어느 규칙인지 · 모르면 모름이라고
   const stop = srv.indexOf('if (action === "go" && payreqPaidOn.needDay(q))');
   assert.ok(stop > 0 && stop < srv.indexOf('const approve = action === "go"'), "승인을 저장하기 전에 멈춘다");
   assert.equal(ruleLine({ kind: "상담", paid_on: "2027-01-09" }), "");
+});
+test("화면에 보인 규칙 = 실제로 들어가는 규칙 — 신청 1월 8일 · 알림 9일 · 시각을 읽었을 때와 못 읽었을 때 · 원장이 고른 뒤", async () => {
+  const D8 = "2027-01-08", D9 = "2027-01-09", at = (d, hm) => `${d}T${hm}:00+09:00`;
+  const run = async ({ paid_on, alert, fixed }) => {
+    const q = { id: 7, kind: "판수", status: "pending", paid_on, memo: "앱 입금 신청", lesson_enrollment_id: 100 };
+    const db = { payment_requests: [q], payments: [{ lesson_enrollment_id: 100, paid_at: paid_on, voided_at: null }],
+      bank_alerts: alert ? [{ id: 1, match_ref: 7, occurred_at: null, posted_at: null, received_at: null, ...alert }] : [],
+      admin_audit: fixed ? [{ id: 5, action: "payreq.paid_on", target: "payment_requests:7", detail: { date: fixed } }] : [] };
+    const sbSelect = async (t, query) => (t === "admin_audit" && query.includes("voucher.") ? [] : db[t]);
+    const d = await dayOf({ sbSelect }, q);
+    const [pack] = await voucherRules({ sbSelect, sbInsert: async () => {} }).packsOf([{ id: 100, trainer_id: 4, games_total: 10, created_at: at("2027-01-10", "12:00") }]);
+    return { d, line: ruleLine(q, d), pack };
+  };
+  const cases = [
+    [{ paid_on: D8 }, D8], [{ paid_on: D9 }, D9],
+    [{ paid_on: D8, alert: { occurred_at: at(D9, "00:01") } }, D9],            // 은행이 적은 시각이 9일 — 신청한 날과 상관없이 9일
+    [{ paid_on: D9, alert: { occurred_at: at(D8, "23:59") } }, D8],
+    [{ paid_on: D8, alert: { posted_at: at(D8, "23:59") } }, D8],
+    [{ paid_on: D9, alert: { posted_at: at("2027-01-10", "09:00") } }, "2027-01-10"],
+    [{ paid_on: D8, alert: { occurred_at: at(D9, "00:01") }, fixed: D8 }, D8],
+    [{ paid_on: D8, alert: { posted_at: at(D9, "00:01") }, fixed: D9 }, D9],
+  ];
+  for (const [x, day] of cases) {
+    const r = await run(x), name = JSON.stringify(x);
+    assert.equal(r.d.day, day, name);
+    assert.equal(r.pack.paidOn, day, name);
+    assert.ok(r.line.includes(`**${day}** → ${r.pack.old ? "전 규칙 · 이용 기간 없음" : `새 규칙 · ${r.pack.endsOn}까지`}`), name + r.line);
+    assert.equal(/시각을 못 읽어서/.test(r.line), !!x.alert?.posted_at && !x.fixed, name);
+  }
+  // 못 읽었고 8일과 9일로 갈렸다 — 날도 규칙도 말하지 않고 두 날을 보인다
+  for (const alert of [{ posted_at: at(D9, "00:01") }, { received_at: at(D9, "08:00") }]) {
+    const r = await run({ paid_on: D8, alert });
+    assert.deepEqual([r.d.day, r.d.split], [null, [D8, D9]]);
+    assert.match(r.line, /아직 못 정함/);
+    assert.match(splitText(r.d), /2027-01-08 → 전 규칙 · 이용 기간 없음\n· 2027-01-09 → 새 규칙 · 2027-07-09까지/);
+  }
+  assert.equal(splitText({ day: D8 }), null);
+  await assert.rejects(dayOf({ sbSelect: async () => { throw new Error("db down"); } }, { id: 7, kind: "판수", paid_on: D8 }), "읽지 못하면 어림하지 않는다");
+  // 승인 저장 앞에서 — 보인 줄과 다르면 다시 보인다 · 갈렸으면 승인 버튼이 없다
+  const srv = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "server.js"), "utf8");
+  const again = srv.indexOf("line && (/못 정함/.test(line)");
+  assert.ok(again > 0 && again < srv.indexOf('const approve = action === "go"'));
+  assert.match(srv, /payreqButtons\(reqId, pickDay \? null : sid\)/);
 });
 test("모르던 날을 적으면 표시도 같이 지운다 — 신청한 날과 같은 날이어도", async () => {
   const patches = [], q = { id: 7, status: "pending", paid_on: "2027-01-11", memo: "앱 카드 결제 신청 · 결제일 안 적음" };

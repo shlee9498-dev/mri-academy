@@ -159,7 +159,7 @@ test("§9.92 옛 가격으로 넣은 신청이면 승인 글에 한 줄 — 새 
   const srv = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "server.js"), "utf8");
   assert.match(srv, /const notes = \[\.\.\.\(oldPrice \? /);
   assert.match(srv, /oldPrice && !String\(base \|\| ""\)\.includes\(oldPrice\)/);
-  assert.ok(srv.indexOf("await payreqIntake.loadProducts();") > 0 && srv.indexOf("await payreqIntake.loadProducts();") < srv.indexOf("const apply = payreqApplyLine(q, base);"), "가격표를 읽은 뒤에 본다");
+  assert.ok(srv.indexOf("await payreqIntake.loadProducts();") > 0 && srv.indexOf("await payreqIntake.loadProducts();") < srv.indexOf("const apply = payreqApplyLine(q, base, day);"), "가격표를 읽은 뒤에 본다");
 });
 
 test("현금영수증 대상 · 오너 줄 · 수강생 응답(뒤 4자리만)", () => {

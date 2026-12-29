@@ -3769,11 +3769,11 @@ if (process.env.DISCORD_TOKEN) {
   const payreqBaseText = (msg) => String(msg?.content || "").split(PAYREQ_MARK)[0].split(PAYREQ_HOLD_MARK)[0];
   // 승인하면 본표에 들어갈 값 — 카드 본문은 신청 때 찍힌 글이라 정정 뒤에는 옛 값이 남는다.
   //   승인 단계는 늘 DB 행을 다시 읽어 이 한 줄로 보여 준다(§18d 트리거가 쓰는 값이 바로 이것이다).
-  const payreqApplyLine = (q, base) => {
+  const payreqApplyLine = (q, base, day) => {
     const cur = `${won(q.amount)}원`;
     const oldPrice = payreqIntake.oldPriceLine(q);
     const stale = base && !base.includes(cur);                 // 카드 본문 금액과 다르면 정정된 것이다
-    return `\n· ${stale ? "정정된 값으로 승인돼" : "승인하면"}: ${q.kind}${q.games ? ` ${q.games}판` : ""} · ${cur} · 담당 ${q.trainer_name || "미배정"}` + payreqPaidOn.ruleLine(q)
+    return `\n· ${stale ? "정정된 값으로 승인돼" : "승인하면"}: ${q.kind}${q.games ? ` ${q.games}판` : ""} · ${cur} · 담당 ${q.trainer_name || "미배정"}` + payreqPaidOn.ruleLine(q, day)
       + (oldPrice && !String(base || "").includes(oldPrice) ? `\n· **${oldPrice}**` : "");      // 개편 전에 나간 카드에는 이 줄이 없다
   };
   const isPayreqOwner = (itx) => !!process.env.MRI_OWNER_ID && itx.user.id === process.env.MRI_OWNER_ID;
@@ -3825,6 +3825,9 @@ if (process.env.DISCORD_TOKEN) {
     }
     return out;
   }
+  // 입금 시각을 못 읽어 결제한 날이 둘로 갈린 신청 — 승인 대신 두 날을 버튼으로(§9.91.8). 고르면 승인 단계가 다시 열린다
+  const payreqDayRow = (reqId, split) => new ActionRowBuilder().addComponents(split.map((d) =>
+    new ButtonBuilder().setCustomId(`payreq_set:${reqId}:${d.replace(/-/g, "")}`).setLabel(`${d} 에 들어왔어`).setStyle(ButtonStyle.Success)));
   function payreqButtons(reqId, sid) {
     const row = new ActionRowBuilder();
     if (sid != null)
@@ -3839,20 +3842,25 @@ if (process.env.DISCORD_TOKEN) {
   // 카드를 「확인 단계」로 바꾼다. 후보 0 = 보류 · 1 = 승인 버튼 · 2+ = 선택 메뉴(자동 연결 없음).
   async function payreqShowTargets(itx, reqId, q, cands, note) {
     const base = payreqBaseText(itx.message);
-    const tail = note ? `\n${note}` : "";
+    let day = null;
+    try { day = await payreqPaidOn.dayOf({ sbSelect }, q); }
+    catch (e) { console.error("payreq_day", e?.status || e?.message); return itx.reply({ content: `#${reqId} 결제한 날을 못 읽었어. 잠시 뒤 다시 눌러줘.`, ephemeral: true }); }
+    const pickDay = payreqPaidOn.splitText(day);
+    const tail = [note, pickDay].filter(Boolean).map((x) => `\n${x}`).join("");
+    const rows = (sid, first = []) => [...first, ...(pickDay ? [payreqDayRow(reqId, day.split)] : []), payreqButtons(reqId, pickDay ? null : sid)];
     await payreqIntake.loadProducts();                          // 옛 가격 줄이 가격표를 본다(한 번 읽으면 기억한다)
-    const apply = payreqApplyLine(q, base);
+    const apply = payreqApplyLine(q, base, day);
     if (!cands.length) {
       return itx.update({
         content: base + PAYREQ_MARK + apply + `\n승인 보류 — 명부에서 "${q.student_name}"을 못 찾았어(오타·동명·미등록). \`/수강생등록\` 뒤 다시 ✅, 또는 「대상 변경」에 이름·명부 번호를 넣어줘.` + tail,
-        components: [payreqButtons(reqId, null)],
+        components: rows(null),
       });
     }
     const det = await payreqDescribe(cands, q);
     if (det.length === 1) {
       return itx.update({
-        content: base + PAYREQ_MARK + apply + `\n${det[0].line}` + tail + `\n맞으면 「이 대상으로 승인」 — 승인과 함께 명부 #${det[0].id} 로 확정돼. 다른 사람이면 「대상 변경」.`,
-        components: [payreqButtons(reqId, det[0].id)],
+        content: base + PAYREQ_MARK + apply + `\n${det[0].line}` + tail + (pickDay ? "" : `\n맞으면 「이 대상으로 승인」 — 승인과 함께 명부 #${det[0].id} 로 확정돼. 다른 사람이면 「대상 변경」.`),
+        components: rows(det[0].id),
       });
     }
     const menu = new StringSelectMenuBuilder().setCustomId(`payreq_sel:${reqId}`).setPlaceholder("대상 선택 필요 — 명부 행을 고르세요")
@@ -3864,7 +3872,7 @@ if (process.env.DISCORD_TOKEN) {
     return itx.update({
       content: base + PAYREQ_MARK + apply + `\n⚠️ **대상 선택 필요** — "${q.student_name}" 에 명부 ${det.length}행이 걸려 자동으로 잇지 않아.\n`
         + det.map((d) => `· ${d.line}`).join("\n") + tail,
-      components: [new ActionRowBuilder().addComponents(menu), payreqButtons(reqId, null)],
+      components: rows(null, [new ActionRowBuilder().addComponents(menu)]),
     });
   }
   // 처리 전 상태를 DB 에서 재확인(중복 클릭 방어). pending 이 아니면 카드를 닫고 null.
@@ -3882,9 +3890,9 @@ if (process.env.DISCORD_TOKEN) {
 
   client.on("interactionCreate", async (itx) => {
     if (!(itx.isButton() || itx.isStringSelectMenu() || itx.isModalSubmit())) return;
-    const m = String(itx.customId || "").match(/^payreq_(ok|no|go|pick|pickm|sel|day|daym):(\d+)(?::(\d+))?$/);
+    const m = String(itx.customId || "").match(/^payreq_(ok|no|go|pick|pickm|sel|day|daym|set):(\d+)(?::(\d+))?$/);
     if (!m) return;
-    const action = m[1], reqId = Number(m[2]), arg = m[3] != null ? Number(m[3]) : null;
+    let action = m[1]; const reqId = Number(m[2]), arg = m[3] != null ? Number(m[3]) : null;
     if (!isPayreqOwner(itx)) return itx.reply({ content: "오너 전용 버튼이야.", ephemeral: true });
 
     // 「대상 변경」 — 모달(이름 또는 명부 번호). 모달은 첫 응답이어야 해서 DB 조회보다 먼저 연다.
@@ -3907,9 +3915,11 @@ if (process.env.DISCORD_TOKEN) {
     let q = await payreqLoadPending(itx, reqId);
     if (!q) return;
     let dayNote = null;
-    if (action === "daym") {
+    if (action === "daym" || action === "set") {
+      const picked = action === "set" ? String(arg).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3") : String(itx.fields.getTextInputValue("d") || "").trim();
+      action = "daym";                                          // 버튼으로 고른 날도 적은 날과 같은 길
       let out;
-      try { out = await payreqPaidOn.fixPaidOn({ sbSelect, sbInsert, sbPatch }, reqId, String(itx.fields.getTextInputValue("d") || "").trim(), { id: itx.user.id, name: itx.user.username }); }
+      try { out = await payreqPaidOn.fixPaidOn({ sbSelect, sbInsert, sbPatch }, reqId, picked, { id: itx.user.id, name: itx.user.username }); }
       catch (e) { console.error("payreq_paid_on", e?.status || e?.message); out = { ok: false, text: "저장이 안 됐어. 다시 눌러줘" }; }
       if (!out.ok) return itx.reply({ content: `#${reqId} ${out.text}`, ephemeral: true });
       dayNote = out.changed ? `결제한 날을 ${out.before || "빈칸"} → ${out.date} 로 고쳤어.` : `결제한 날 ${out.date} 그대로 확인했어.`;
@@ -3919,6 +3929,17 @@ if (process.env.DISCORD_TOKEN) {
     if (action === "go" && payreqPaidOn.needDay(q)) {
       const s = await payreqStudentById(arg);
       return payreqShowTargets(itx, reqId, q, s ? [s] : await payreqCandidates(q.student_name), payreqPaidOn.needDay(q));
+    }
+
+    // 화면에 보인 결제한 날과 지금 승인하면 들어갈 날이 다르면 승인하지 않고 다시 보인다 — 그사이 입금 알림이 붙었거나 전에 나간 글이다(§9.91.8)
+    if (action === "go" && !q.hold_note) {
+      let line = "";
+      try { line = payreqPaidOn.ruleLine(q, await payreqPaidOn.dayOf({ sbSelect }, q)).trim(); }
+      catch (e) { console.error("payreq_day", e?.status || e?.message); return itx.reply({ content: `#${reqId} 결제한 날을 못 읽었어. 잠시 뒤 다시 눌러줘.`, ephemeral: true }); }
+      if (line && (/못 정함/.test(line) || !String(itx.message?.content || "").includes(line))) {
+        const s = await payreqStudentById(arg);
+        return payreqShowTargets(itx, reqId, q, s ? [s] : await payreqCandidates(q.student_name), "결제한 날이 바뀌었어. 다시 보고 승인해줘.");
+      }
     }
 
     // 정정 대기(§48) — 승인 쪽 버튼(✅ · 대상 선택 · 이 대상으로 승인)은 전부 여기서 멈춘다. 반려(no)만 지나간다.
@@ -9701,7 +9722,7 @@ if (process.env.DISCORD_TOKEN) {
   const t3 = setInterval(() => { if (botClient) { clearInterval(t3); bankChannel.attach(botClient, require("discord.js")); } }, 3000);
   t3.unref?.();
   // 짝 없는 입금 DM 의 추정 버튼(§9.45.7 · bank-match.cjs onButton) — 오너만 · 판정 · 반영은 모듈이, 여기는 디스코드 응답만.
-  //   bankok(명부 재결제) · banknew(새 수강생) · bankreq(대기 결제 신청 승인) · bankno(직접 처리). 결과는 같은 DM 을 고쳐 쓰고 버튼을 거둔다.
+  //   bankok(명부 재결제) · banknew(새 수강생) · bankreq(대기 결제 신청 승인) · bankno(직접 처리). 넣은 결과는 같은 DM 을 고쳐 쓰고 버튼을 거둔다 · 막히면 까닭과 할 일만 보이고 버튼은 남는다.
   const t4 = setInterval(() => {
     if (!botClient) return;
     clearInterval(t4);

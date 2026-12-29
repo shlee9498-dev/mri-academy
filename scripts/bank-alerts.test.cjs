@@ -569,8 +569,9 @@ test("§9.45.7 DM 문안 — 후보 줄 + 버튼 안내 · 짝(matched) 문안�
 
 // 가짜 DB(PostgREST 필터 흉내: eq · in · gte · is.null · neq) + 가짜 §18d 트리거(판수 승인 → payments · 등록 행) — 추론 끝까지
 function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "owner1", products = PRODUCTS } = {}) {
-  const db = { bank_alerts: [], payment_requests: [], intake_applications: [], consults: [], students: [], student_aliases: [], lesson_sessions: [], staff: [{ id: 4, name: "무리", role: "owner", active: true }, { id: 5, name: "현태", role: "trainer", active: true }], payments: [], lesson_enrollments: [], ...tables };
+  const db = { bank_alerts: [], admin_audit: [], payment_requests: [], intake_applications: [], consults: [], students: [], student_aliases: [], lesson_sessions: [], staff: [{ id: 4, name: "무리", role: "owner", active: true }, { id: 5, name: "현태", role: "trainer", active: true }], payments: [], lesson_enrollments: [], ...tables };
   const dms = [];
+  let at = T12;
   const ids = {};
   const nextId = (t) => (ids[t] = (ids[t] || 100) + 1);
   const dec = (s) => decodeURIComponent(String(s));
@@ -626,7 +627,7 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
     return out;
   };
   const silent = { log() {}, warn() {}, error() {} };
-  const match = m.createBankMatch({ sbSelect, sbPatch, sbInsert, now: () => T12, log: silent, levelTestFee: async () => 20000, products: async () => products,
+  const match = m.createBankMatch({ sbSelect, sbPatch, sbInsert, now: () => at, log: silent, levelTestFee: async () => 20000, products: async () => products,
     lowRemaining: async () => (db.students || []).filter((s) => s.status === "active" && Number.isFinite(s.remain)).map((s) => ({ id: s.id, name: s.name, remain: s.remain })),
     autoKnown: () => autoKnown, autoExclude: () => autoExclude,
     notifyOwner: async (text, extra) => { dms.push({ text, components: (extra && extra.components) || [] }); return true; } });
@@ -637,7 +638,7 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
     return res;
   };
   const click = (customId, userId = ownerId) => match.onButton({ customId, userId, ownerId });
-  return { db, dms, send, click, match };
+  return { db, dms, send, click, match, clock: (ms) => { at = ms; } };
 }
 const DEP33 = "140,000원 입금\n홍길동 → 내 토스뱅크 개인사업자 통장";   // 기존 수강생 레슨 금액 모양(가짜)
 const DEP8 = "290,000원 입금\n김철수 → 내 토스뱅크 개인사업자 통장";    // 명부에 없는 이름 · 직강 금액(가짜)
@@ -702,7 +703,7 @@ test("§9.45.7 명부에 없는 이름 · 직강 금액 — 이름 같은 상담
   await h2.send(DEP8);
   assert.match(h2.dms[0].text, /후보: 명부 김철수 #9 · 상품 후보 이무리 직강 8회\(심화 · 현 단일가\) \(후보\)/);
   assert.deepEqual([h2.db.payment_requests.length, h2.dms[0].components[0].components[0].label], [0, "이무리 직강 8회 로 반영"]);
-  assert.match((await h2.click(`banknew:${h2.db.bank_alerts[0].id}:direct8`)).content, /같은 이름이 명부에 있어요: #9/, "같은 이름이 있으면 새로 만들지 않는다");
+  assert.match((await h2.click(`banknew:${h2.db.bank_alerts[0].id}:direct8`)).ephemeral, /같은 이름이 명부에 있어요: #9/, "같은 이름이 있으면 새로 만들지 않는다");
   assert.equal(h2.db.students.length, 1);
   // 옛 직강 초급 금액(250,000)도 직강 후보로 적는다
   const h3 = e2e7({ autoKnown: true, tables: { students: [{ id: 9, name: "김철수", status: "active", trainer_id: 5 }] } });
@@ -771,7 +772,7 @@ test("§9.45.7 자동 치환(오너 확정 · server 기본 켬) — 명부 한 
   await h.send(DEP33);
   assert.match(h.dms[0].text, /참고 · 자동 반영을 못 했어요 · 같은 금액 결제 신청 #60\(14일 안 승인\)이 이미 있어요/);
   assert.equal(h.db.payment_requests.length, 1);
-  assert.match((await h.click(`bankok:${h.db.bank_alerts[0].id}:99:lesson33`)).content, /반영 안 함 · 같은 금액 결제 신청 #60/);
+  assert.match((await h.click(`bankok:${h.db.bank_alerts[0].id}:99:lesson33`)).ephemeral, /같은 금액 결제 신청 #60\(14일 안 승인\)이 이미 있어요\. 같은 돈이면 그대로 두고/);
   // 끄면(AUTO_MATCH_KNOWN_STUDENT=0) 버튼만
   h = e2e7({ autoKnown: false, tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5 }] } });
   await h.send(DEP33);
@@ -852,8 +853,47 @@ test("§9.92.1 통장 입금으로 카드 결제 신청을 승인하지 않는�
   assert.equal(h.db.payments[0].games, 30);
   h = e2e7({ tables: { payment_requests: [{ ...ok }], bank_alerts: [{ id: 1, direction: "in", amount: 150000, counterparty: null, match_kind: null }] } });
   Object.defineProperty(h.db, "students", { get() { h.db.payment_requests[0].hold_note = "방금 멈춤"; return students; } });
-  assert.match((await h.click("bankreq:1:50")).content, /방금 처리됐거나 승인이 멈췄어요/);
+  assert.match((await h.click("bankreq:1:50")).ephemeral, /방금 처리됐거나 승인이 멈췄어요/);
   assert.equal(h.db.payments.length, 0);
+});
+
+test("§9.45.7 승인이 막히면 버튼이 남는다 — 남은 카드 신청을 반려하고 같은 버튼을 다시 누르면 들어간다 · 대기 중인 이체 신청도 할 일을 알려 준다", async () => {
+  const students = [{ id: 99, name: "홍길동", status: "active", trainer_id: 5 }];
+  for (const [pay_channel, want] of [["groble", /카드 결제 신청 #60\(대기\)이 이미 있어요\. 카드로 결제하지 않았으면 #60 을 반려하고 이 글의 버튼을 다시 눌러 주세요/], ["transfer", /결제 신청 #60\(대기\)이 이미 있어요\. #60 신청 글에서 승인하거나, 반려하고/]]) {
+    const h = e2e7({ autoKnown: true, tables: { students, bank_alerts: [{ id: 1, direction: "in", amount: 140000, counterparty: "홍길동", occurred_at: new Date(T12).toISOString(), match_kind: null }],
+      payment_requests: [{ id: 60, status: "pending", student_id: 99, student_name: "홍길동", kind: "판수", games: 33, amount: 140000, pay_channel, created_at: agoD(1) }] } });
+    const c = await h.click("bankok:1:99:lesson33");
+    assert.match(c.ephemeral, want);
+    assert.deepEqual([c.content, c.components, h.db.payments.length], [undefined, undefined, 0], "글과 버튼은 그대로");
+    h.db.payment_requests[0].status = "rejected";
+    assert.match((await h.click("bankok:1:99:lesson33")).content, /✅ 반영했어요/);
+    assert.equal(h.db.payments.length, 1);
+    assert.deepEqual((await h.click("bankok:1:99:lesson33")).components, [], "들어간 뒤에는 버튼을 거둔다");
+    assert.equal(h.db.payments.length, 1);
+  }
+});
+
+test("§9.91.8 입금 시각을 못 읽었고 신청한 날과 알림이 온 날의 규칙이 갈리면 — 저절로 정하지 않고 날을 고르게 한다 · 고르면 그날로 적고 승인된다", async () => {
+  const setup = (alert, paid_on = "2027-01-08") => e2e7({ tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5 }],
+    payment_requests: [{ id: 41, status: "pending", student_id: 99, student_name: "홍길동", kind: "판수", games: 30, amount: 150000, paid_on, pay_channel: "transfer", hold_note: null, created_at: agoD(3) }],
+    bank_alerts: [{ id: 1, direction: "in", amount: 150000, counterparty: null, match_kind: null, occurred_at: null, posted_at: null, ...alert }] } });
+  const NIGHT = "2027-01-09T00:01:00+09:00";
+  for (const [key, day] of [["20270108", "2027-01-08"], ["20270109", "2027-01-09"]]) {
+    const h = setup({ posted_at: NIGHT });
+    const c = await h.click("bankreq:1:41");
+    assert.match(c.content, /통장에 들어온 시각을 못 읽어서[\s\S]*2027-01-08 · 전 규칙 · 이용 기간 없음\n→ 2027-01-09 · 새 규칙 · 2027-07-09까지/);
+    assert.deepEqual(c.components[0].components.map((b) => b.custom_id), ["bankreq:1:41:20270108", "bankreq:1:41:20270109", "bankno:1"]);
+    assert.deepEqual([h.db.payments.length, h.db.payment_requests[0].status, h.db.admin_audit.length], [0, "pending", 0]);
+    h.clock(Date.parse("2027-01-09T10:00:00+09:00"));
+    assert.match((await h.click(`bankreq:1:41:${key}`)).content, /✅ 반영했어요/);
+    assert.deepEqual([h.db.payment_requests[0].paid_on, h.db.payments.length, h.db.admin_audit[0].action, h.db.admin_audit[0].detail.date], [day, 1, "payreq.paid_on", day]);
+  }
+  // 두 날이 아닌 날은 받지 않는다 · 은행 시각을 읽었거나 규칙이 같으면 묻지 않는다
+  const odd = setup({ posted_at: NIGHT });
+  assert.equal((await odd.click("bankreq:1:41:20270101")).result.code, "pick_day");
+  assert.equal(odd.db.payments.length, 0);
+  for (const [a, p] of [[{ occurred_at: NIGHT }, "2027-01-08"], [{ posted_at: "2027-01-08T23:59:00+09:00" }, "2027-01-08"], [{ posted_at: NIGHT }, "2027-01-09"]])
+    assert.match((await setup(a, p).click("bankreq:1:41")).content, /✅ 반영했어요/);
 });
 
 test("§9.45.7 48시간 짝이 있으면 종전 그대로 — 후보 · 버튼 없음 · 추론 재료 표가 없어도 DM 은 간다", async () => {

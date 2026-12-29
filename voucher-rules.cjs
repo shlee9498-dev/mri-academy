@@ -22,6 +22,17 @@ const ADJ_RE = /^adjreq:(\d+)$/, ADJ_REV_RE = /^adjreq:(\d+):rev$/;
 const kstDate = (v) => new Date(Date.parse(v) + 9 * 3600_000).toISOString().slice(0, 10);
 const num = (v) => Number(v || 0);
 
+// 결제한 날 — 승인 화면(payreq-paid-on.cjs) · 통장 글 버튼(bank-match.cjs) · 이용 기간(packsOf)이 모두 이 함수로 정한다(§9.91.8).
+//   own = 신청에 적힌 날 · alert = 짝이 된 입금 알림. 기준은 실제 입금한 날이다.
+//   은행이 적은 시각(occurred_at)을 읽었으면 그날. 못 읽었으면 알림이 온 날인데, 신청한 날과 규칙이 갈리면(1월 8일 · 9일) 정하지 않고 split 으로 돌려준다 — 원장이 고른다
+function payDay(own, alert) {
+  const seen = alert && (alert.occurred_at || alert.posted_at || alert.received_at);
+  if (!seen) return { day: own || null, from: "request" };
+  const day = kstDate(seen);
+  if (!alert.occurred_at && own && R.isNewRule(own) !== R.isNewRule(day)) return { day: null, from: "split", split: [own, day].sort() };
+  return { day, from: alert.occurred_at ? "bank_alert" : "alert_seen" };
+}
+
 // 빠질 P. minutes 를 모르면(옛 앱이 바로 적은 수업) 최대를 정할 수 없어 적은 판수 그대로.
 //   반환 { ok, games, cap, unknownLength } | { ok:false, code:"games_required" }
 function deduct({ rule, minutes, matches }) {
@@ -128,7 +139,8 @@ function voucherRules({ sbSelect, sbInsert, now = Date.now }) {
         sbSelect("bank_alerts", `select=match_ref,occurred_at,posted_at,received_at&match_kind=eq.payment_request&direction=eq.in&match_ref=in.(${rids.join(",")})`),
         sbSelect("admin_audit", `select=id,target,detail&action=eq.payreq.paid_on&target=in.(${rids.map((id) => `"payment_requests:${id}"`).join(",")})&order=id.asc`),
       ]);
-      for (const b of alerts) { const at = b.occurred_at || b.posted_at || b.received_at; if (at) alert.set(Number(b.match_ref), kstDate(at)); }
+      const own = new Map(rs.map((r) => [Number(r.id), r.paid_on ? String(r.paid_on).slice(0, 10) : null]));
+      for (const b of alerts) { const d = payDay(own.get(Number(b.match_ref)), b); if (d.from !== "request" && d.day) alert.set(Number(b.match_ref), d.day); }   // 갈렸는데 고른 날이 없으면 승인 화면에 보인 신청의 날
       const byReq = new Map(rs.map((r) => [Number(r.id), Number(r.lesson_enrollment_id)]));
       for (const a of atApprove) fixed.set(byReq.get(Number(String(a.target).split(":")[1])), a.detail?.date ?? null);
     }
@@ -299,4 +311,4 @@ function voucherRules({ sbSelect, sbInsert, now = Date.now }) {
     endedLeft: (side) => side.packs.reduce((n, p) => n + (p.endsOn && p.endsOn < today() ? p.left : 0), 0), packsOf, today, nowIso: () => new Date(now()).toISOString() };
 }
 
-module.exports = { voucherRules, deduct, drain, ruleOf, periodsOf, usable, PER_MATCH, BY_LENGTH };
+module.exports = { voucherRules, payDay, deduct, drain, ruleOf, periodsOf, usable, PER_MATCH, BY_LENGTH };
