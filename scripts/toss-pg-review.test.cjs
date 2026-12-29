@@ -47,11 +47,11 @@ test("결제 동선 쪽은 이용약관 · 개인정보처리방침 · 환불 �
 
 // apply.html 의 consultFee 를 그대로 꺼내 돌린다
 const APPLY = read("apply.html");
-function loadConsultFee() {
+function loadConsultFee(globals = {}) {
   const i = APPLY.indexOf("function consultFee(applyType){");
   const j = APPLY.indexOf("\n}", i);
   assert.ok(i > 0 && j > i, "consultFee 블록");
-  const box = {};
+  const box = { ...globals };
   vm.runInNewContext(APPLY.slice(i, j + 2) + "\nthis.consultFee = consultFee;", box);
   return (t) => JSON.parse(JSON.stringify(box.consultFee(t)));
 }
@@ -279,14 +279,57 @@ test("서버 정본 상품표 = apply.html consultFee 이름 · 금액(기존 5�
   assert.equal(TC.PRODUCTS.length, ALL_TYPES.length, "서버 상품 수 9종");
   for (const t of ALL_TYPES) {
     const f = fee(t);
-    const p = TC.PRODUCTS.find((x) => x.name === f.name);
-    assert.ok(p, "서버 상품표에 " + f.name);
+    const p = TC.PRODUCTS.find((x) => x.key === f.key);
+    assert.ok(p && (p.until || p.name) === f.name, "서버 상품표에 " + f.name);
     assert.equal(p.amounts[0], f.amount, f.name + " 정가");
     if (f.member) assert.deepEqual([...p.amounts], [f.amount, f.member], f.name + " 회원가");
     else assert.equal(p.amounts.length, 1, f.name);
   }
   assert.deepEqual([...TC.ALLOWED_AMOUNTS].sort((a, b) => a - b), [20000, 39000, 55000, 105000, 135000, 149000, 150000, 199000, 429000, 432000, 480000]);
-  assert.ok(TC.matchProduct(L30, 135000) && !TC.matchProduct(L30, 20000) && !TC.matchProduct("아무 상품", 20000));
+  // 상품 키 표시가 없던 때 열린 결제창 — 이름과 금액으로
+  const old = (orderName, amount) => TC.matchProduct({ orderId: "MRI-A7-1733-abcdef", orderName, amount });
+  assert.ok(old(L30, 135000) && old("레슨 30회 수강권", 150000) && !old(L30, 20000) && !old("아무 상품", 20000));
+});
+
+test("결제 상품 이름 — 1월 8일까지 「(첫날 진단 포함)」 · 1월 9일 0시(KST)부터 빠진다 · 금액과 키는 그대로", () => {
+  const R = require("../lesson-rules.js");
+  const at = (iso) => loadConsultFee({ LESSON_RULES: { ...R, kstToday: () => R.kstToday(Date.parse(iso)) } });
+  const before = at("2027-01-08T23:59:59+09:00"), after = at("2027-01-09T00:00:00+09:00");
+  for (const [n, amount] of [[10, 55000], [20, 105000], [30, 150000], [100, 480000]]) {
+    const a = before(`레슨 ${n}회 수강권`), b = after(`레슨 ${n}회 수강권`);
+    assert.deepEqual([a.name, b.name], [`레슨 ${n}회 수강권 (첫날 진단 포함)`, `레슨 ${n}회 수강권`]);
+    assert.deepEqual([a.key, a.amount, b.key, b.amount], [`lesson${n}`, amount, `lesson${n}`, amount]);
+  }
+  for (const t of ["레벨 테스트", "주말 자유반", "통합반"]) assert.deepEqual(before(t), after(t), t);
+  assert.ok(APPLY.indexOf("currentFee.name = consultFee(currentFee.applyType).name;") < APPLY.indexOf("orderName: currentFee.name"), "누를 때 이름을 다시 읽는다");
+  assert.ok(APPLY.includes('"P" + currentFee.key + "-" + Date.now()'), "주문번호에 상품 키");
+});
+
+test("1월 8일 밤에 결제창을 열고 0시가 지나 마친 결제 — 옛 이름이든 새 이름이든 상품 키와 금액으로 승인 · 이름은 결제창에 뜬 그대로", async () => {
+  const orderId = "MRI-A42-Plesson30-1767884340000-abcdefgh";
+  for (const [orderName, shown] of [[L30, L30], ["레슨 30회 수강권", "레슨 30회 수강권"], ["레슨 30회", "레슨 30회 수강권"]]) {
+    const h = harness({ toss: { orderId, orderName, totalAmount: 150000 } });
+    const res = await h.run({ paymentKey: "pk_night", orderId, amount: 150000 });
+    assert.deepEqual([res.code, res.body.ok, res.body.orderName, res.body.consultPaid], [200, true, shown, true], orderName);
+    assert.ok(h.calls.hook[0].content.includes("· 항목: " + shown + "\n"));
+    assert.equal(h.calls.toss.length, 1, "취소하지 않는다");
+  }
+  // 창을 열어 둔 사이 서버만 새로 올라간 때 — 키가 없는 주문번호
+  const h0 = harness({ toss: { orderId: "MRI-A42-1767884340000-abcdefgh", orderName: L30, totalAmount: 150000 } });
+  assert.equal((await h0.run({ paymentKey: "pk_old", orderId: "MRI-A42-1767884340000-abcdefgh", amount: 150000 })).code, 200);
+  // 키와 금액이 안 맞거나 · 이름이 다른 상품이거나 · 모르는 키면 취소
+  for (const bad of [{ orderId: "MRI-PlevelTest-1-abcdef", orderName: L30, totalAmount: 150000 },
+                     { orderId: "MRI-PlevelTest-1-abcdef", orderName: "레슨 100회 수강권", totalAmount: 20000 },
+                     { orderId: "MRI-Plesson99-1-abcdef", orderName: L30, totalAmount: 150000 }]) {
+    const h = harness({ toss: bad });
+    const res = await h.run({ paymentKey: "pk_bad", orderId: bad.orderId, amount: bad.totalAmount });
+    assert.deepEqual([res.code, res.body.error, res.body.cancelled], [400, "amount_mismatch", true], bad.orderId + bad.orderName);
+    assert.equal(h.calls.patch.length + h.calls.hook.length, 0);
+  }
+  // 가장 긴 주문번호도 토스 한도(64자) 안
+  assert.ok(("MRI-A999999999999-PweekendDirect-1767884340000-abcdefgh").length <= 64);
+  assert.equal(TC.consultNoFromOrderId(orderId), 42);
+  assert.equal(TC.productKeyFromOrderId("MRI-A42-PweekendTrial-1-x"), "weekendTrial");
 });
 
 test("주말 자유반 · 통합반 4종 서버 금액 검증 — 정상 승인 4종 + 위변조/구가격 400 차단 + 짝 불일치 자동 취소 400", async () => {
