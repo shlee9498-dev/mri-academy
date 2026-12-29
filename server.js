@@ -9024,7 +9024,7 @@ const siteIntakeMod = require("./site-intake.cjs");
       const runIntake = () => siteIntake.tick().catch((e) => console.error("[site-intake] tick", e?.status || e?.message));
       run(); setInterval(run, 60_000).unref?.();
       runIntake(); setInterval(runIntake, 60_000).unref?.();
-      // 레벨 테스트 v2(§9.64) — 입금 확인된 「입금 대기」 → 「신청 완료」 + 원장 DM 한 장 · 48시간 지난 것 → 「기한 지남」
+      // 레벨 테스트 v2(§9.64) — 입금 확인된 「입금 대기」 → 「신청 완료」 + 원장 DM 한 장 · 48시간 지난 것 → 취소하지 않고 원장 DM 한 번(§9.64.9)
       const ltIntake = levelTestIntakeMod.createLevelTestIntake({ sbSelect, sbPatch, sbInsert, dm: discordDM, ownerDiscordId: process.env.MRI_OWNER_ID });
       const runLt = () => ltIntake.tick().catch((e) => console.error("[level-test] tick", e?.status || e?.message));
       setInterval(runLt, 60_000).unref?.();
