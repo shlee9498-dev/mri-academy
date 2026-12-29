@@ -18,7 +18,7 @@ test("메인 첫 화면과 신청 화면에 세 가지 수업 소개가 그대�
   const hero = between(read("index.html"), '<ul class="kinds"', "</ul>");
   const apply = between(read("apply.html"), '<ul class="kinds"', "</ul>");
   for (const l of LINES) { assert.ok(hero.includes(l), l); assert.ok(apply.includes(l), l); }
-  assert.match(read("apply.html"), /<h1>레벨테스트 · 개인레슨 · 스쿼드 강의 신청<\/h1>/);
+  assert.match(read("apply.html").replace(/&nbsp;/g, " "), /<h1>레벨테스트 · 개인레슨 · 스쿼드 강의 신청<\/h1>/);
 });
 
 test("시작하는 순서의 스쿼드 강의는 수업 네 가지를 묶고 가격 대신 문의로 보낸다", () => {
