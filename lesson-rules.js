@@ -12,6 +12,9 @@
   var VALID_MONTHS = 6;
   var GROUP_P = [{ min: 120, games: 5 }, { min: 180, games: 8 }, { min: 240, games: 10 }];
   var UNIT = "회";                       // 사이트에 보이는 단위 글자(앱은 P · 1P = 1회). 토스 심사 때문에 회로 적는다 — 바꾸려면 여기와 공지
+  // 가격이 보이는 화면마다 가격 옆에 그대로 적는 한 줄 — 「10회」가 수업 열 번이 아니라는 것을 알린다(scripts/price-unit.test.cjs 가 대조)
+  var PERSONAL_P = [{ min: 60, games: 5 }, { min: 90, games: 8 }, { min: 120, games: 10 }];
+  var PERSONAL_USE = "개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요";
   // 길이별 표를 글로 — "2시간 5회 · 3시간 8회 · 4시간 10회"
   function groupText(unit) { return GROUP_P.map(function (g) { return g.min / 60 + "시간 " + g.games + (unit || UNIT); }).join(" · "); }
   var DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -28,7 +31,7 @@
   }
   // 마지막으로 쓸 수 있는 날 — 새 규칙 결제분만 · 없으면 null
   function endsOn(paidOn) { return isNewRule(paidOn) ? addMonths(paidOn, VALID_MONTHS) : null; }
-  return { NEW_RULES_FROM: NEW_RULES_FROM, VALID_MONTHS: VALID_MONTHS, GROUP_P: GROUP_P, UNIT: UNIT, groupText: groupText, kstToday: kstToday, isNewRule: isNewRule,
+  return { NEW_RULES_FROM: NEW_RULES_FROM, VALID_MONTHS: VALID_MONTHS, GROUP_P: GROUP_P, PERSONAL_P: PERSONAL_P, PERSONAL_USE: PERSONAL_USE, UNIT: UNIT, groupText: groupText, kstToday: kstToday, isNewRule: isNewRule,
     addMonths: addMonths, endsOn: endsOn, md: md, dayBefore: dayBefore,
     LAST_OLD_DAY: dayBefore(NEW_RULES_FROM), FROM_TEXT: md(NEW_RULES_FROM) + " 결제분부터" };
 });

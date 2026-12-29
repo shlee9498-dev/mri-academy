@@ -37,6 +37,8 @@ test("그룹 레슨 P · 이용 기간 — 공지와 새 약관이 서버 표와
   const h = (g) => g.min / 60;
   const p = R.groupText();
   assert.ok(NOTICE.includes("앱의 1P는 1회와 같아요"));
+  assert.ok(NOTICE.includes(R.PERSONAL_USE), R.PERSONAL_USE);
+  assert.equal(R.PERSONAL_USE, `개인레슨 1시간에 ${R.PERSONAL_P[0].games}회, 1시간 30분에 ${R.PERSONAL_P[1].games}회, 2시간에 ${R.PERSONAL_P[2].games}회를 써요`);
   assert.equal(NOTICE.split(p).length - 1, 2, "두 칸 모두 " + p);
   assert.ok(NEXT.includes("그룹 레슨 " + R.GROUP_P.map((g) => `${h(g)}시간 = ${g.games}회`).join(" · ")));
   assert.ok(NEXT.includes(R.GROUP_P.map((g) => `${h(g)}시간 ${g.games}회`).join(", ") + "를 넘지 않습니다"));
