@@ -13,11 +13,11 @@ const MAX_PER_TICK = 5;
 const BUTTON_RE = /^trpick:(\d+):(\d+)$/;
 
 function pickText(q, again) {
-  const what = [q.kind === "판수" && q.games ? `${q.games}P` : q.kind, q.paid_on].filter(Boolean).join(" · ");
+  const what = [q.kind === "판수" && q.games ? `${q.games}회` : q.kind, q.paid_on].filter(Boolean).join(" · ");
   return [
     `🙋 담당을 골라 주세요${again ? " (아직 비어 있어요)" : ""}`,
     `결제 신청 #${q.id} · ${q.student_name || "이름 없음"}${q.student_id ? ` #${q.student_id}` : ""} · ${what}`,
-    "포인트는 이미 들어갔어요. 담당을 고르면 그 트레이너 수업을 예약할 수 있어요.",
+    "회차는 이미 들어갔어요. 담당을 고르면 그 트레이너 수업을 예약할 수 있어요.",
   ].join("\n");
 }
 function pickButtons(reqId, staff) {

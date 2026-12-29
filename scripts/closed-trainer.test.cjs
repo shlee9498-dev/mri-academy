@@ -236,7 +236,7 @@ test("DM — 한 번 보내면 하루 조용 · 하루 뒤 다시 · 고르면 �
   waitingReq();
   await pick.tick(); await pick.tick();
   assert.equal(dms.length, 1);
-  assert.match(dms[0].text, /담당을 골라 주세요\n결제 신청 #90 · 가짜51 #51 · 10P/);
+  assert.match(dms[0].text, /담당을 골라 주세요\n결제 신청 #90 · 가짜51 #51 · 10회/);
   pick = makePick();                                     // 다시 켜짐 — 자국은 ops_state 에 있다
   clock += 23 * 3600_000; await pick.tick();
   assert.equal(dms.length, 1);

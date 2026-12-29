@@ -773,14 +773,14 @@ test("서명 — 맞으면 받고 · 틀림 · 5분 지남 · 본문 바뀜은 4
   assert.equal(h.createdPayreqs.length, 2);
 });
 
-test("비밀값이 없으면 — 토큰이 맞아도 P 승인 카드를 만들지 않고 원장에게 알린다", async () => {
+test("비밀값이 없으면 — 토큰이 맞아도 승인 카드를 만들지 않고 원장에게 알린다", async () => {
   for (const env of [{}, { GROBLE_WEBHOOK_TOKEN: WEBHOOK_TOKEN }]) {
     const h = createPayreqHarness({ env });
     const r = await h.invoke("POST", ENDPOINT, { headers: { "x-groble-token": WEBHOOK_TOKEN }, body: official() });
     assert.equal(r.statusCode, 200);
     assert.equal(r.body.verified, false);
     assert.equal(h.createdPayreqs.length + h.cardCalls.length, 0);
-    assert.match(h.dms[0], /보낸 곳을 확인하지 못한 알림이라 P 승인 카드는 만들지 않았어/);
+    assert.match(h.dms[0], /보낸 곳을 확인하지 못한 알림이라 승인 카드는 만들지 않았어/);
   }
   // 확인 안 된 알림이 먼저 왔어도 진짜 알림이 중복으로 버려지지 않는다
   const env = {}, h = createPayreqHarness({ env });
@@ -843,7 +843,7 @@ test("P 상품이 아니거나 값이 가격표와 다르면 카드 없이 무�
   assert.equal(h.createdPayreqs.length + h.cardCalls.length, 0);
   assert.equal(h.dms.length, 7);
   assert.match(h.dms[6], /가격이나 수량이 가격표와 달라서/, "회차와 시간이 안 맞는 이름");
-  assert.match(h.dms[0], /그로블에서 팔렸어: 1:1 정밀 레벨 테스트[\s\S]*P가 들어가는 상품이 아니라서/);
+  assert.match(h.dms[0], /그로블에서 팔렸어: 1:1 정밀 레벨 테스트[\s\S]*회차가 들어가는 상품이 아니라서/);
   assert.match(h.dms[3], /가격이나 수량이 가격표와 달라서/);
   assert.match(h.dms[4], /가격이나 수량이 가격표와 달라서/);
 });

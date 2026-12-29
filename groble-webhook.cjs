@@ -12,9 +12,9 @@ const paidGuard = require("./consult-paid-guard.cjs");   // 그로블 상담 결
 //     - 전화번호 · 이메일 · 계좌 형태 개인정보는 로그 · 링버퍼 · Discord · Orca 알림 어디에도 원문 노출 금지(마스킹).
 //     - 보낸 곳 확인(공식 서명): env GROBLE_WEBHOOK_SECRET 이 있으면 X-Groble-Signature = HEX(HMAC-SHA256(비밀값, "{timestamp}.{원본 본문}")) ·
 //       timestamp ±5분을 확인한다. 틀리면 401 + 오너 DM.
-//       비밀값이 없으면 전부 「확인되지 않은 알림」이다 — P 승인 카드를 만들지 않고 오너에게 알리기만 한다.
+//       비밀값이 없으면 전부 「확인되지 않은 알림」이다 — 승인 카드를 만들지 않고 오너에게 알리기만 한다.
 //       그동안 GROBLE_WEBHOOK_TOKEN 이 있으면 토큰이 틀린 요청은 받지 않는다(주소에 붙어 다니는 값이라 맞아도 확인으로 치지 않는다).
-//     - P 승인 카드는 이무리 개인레슨 세 상품(GROBLE_LESSONS)만 만든다. 누가 사든 담당은 이무리다. 나머지는 「무엇이 팔렸다」 DM 만 보낸다.
+//     - 승인 카드는 이무리 개인레슨 세 상품(GROBLE_LESSONS)만 만든다. 누가 사든 담당은 이무리다. 나머지는 「무엇이 팔렸다」 DM 만 보낸다.
 //       비밀값이 16자보다 짧으면 없는 것과 똑같이 다루고 오너에게 알린다. 켜졌는지 · 길이가 되는지만 시작 기록과 /recent 에 예 · 아니요로 보인다.
 //     - 저장(승인 카드가 될 신청 행)을 마치고 오너에게 실제로 닿은 다음에만 200 이다(승인 카드 · DM · 채널 글 중 하나). 못 했으면 503 — 그로블이 약 44시간 동안 7번 다시 보낸다.
 //     - 같은 주문번호 신청이 이미 있으면 회차 · 금액 · 결제한 날 · 담당을 견준다. 다르면 승인을 멈추고(hold_note) 오너에게 DM 한다.
@@ -546,11 +546,11 @@ function ownerNoticeText(record) {
   const lines = [];
   if (PAYREQ_ELIGIBLE_EVENTS.includes(record.event)) {
     lines.push(`**그로블에서 팔렸어: ${what}**`, ...facts);
-    if (record.cancelledFirst) lines.push("· 이 주문은 취소 알림이 먼저 왔어. 그래서 P 승인 카드는 만들지 않았어");
-    else if (!record.verified) lines.push("· 보낸 곳을 확인하지 못한 알림이라 P 승인 카드는 만들지 않았어. 그로블 판매 내역을 확인하고, 이무리 개인레슨이면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘");
-    else if (record.lessonReason === "mismatch") lines.push("· 레슨 상품인데 가격이나 수량이 가격표와 달라서 P 승인 카드는 만들지 않았어. 확인하고 맞으면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘");
-    else if (record.lessonReason === "maybe") lines.push("· 이무리 개인레슨 같은데 모르는 상품 이름이라 P 승인 카드는 만들지 않았어. 확인하고 맞으면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘");
-    else lines.push("· P가 들어가는 상품이 아니라서 승인 카드는 만들지 않았어");
+    if (record.cancelledFirst) lines.push("· 이 주문은 취소 알림이 먼저 왔어. 그래서 승인 카드는 만들지 않았어");
+    else if (!record.verified) lines.push("· 보낸 곳을 확인하지 못한 알림이라 승인 카드는 만들지 않았어. 그로블 판매 내역을 확인하고, 이무리 개인레슨이면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘");
+    else if (record.lessonReason === "mismatch") lines.push("· 레슨 상품인데 가격이나 수량이 가격표와 달라서 승인 카드는 만들지 않았어. 확인하고 맞으면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘");
+    else if (record.lessonReason === "maybe") lines.push("· 이무리 개인레슨 같은데 모르는 상품 이름이라 승인 카드는 만들지 않았어. 확인하고 맞으면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘");
+    else lines.push("· 회차가 들어가는 상품이 아니라서 승인 카드는 만들지 않았어");
     if (record.consultCandidates?.length) lines.push(`· 상담 신청 후보: ${record.consultCandidates.slice(0, 3).map((id) => `#${id}`).join(", ")}`);
   } else {
     const head = record.event === "payment_cancel_requested" ? "그로블 취소 요청이 왔어"
@@ -560,8 +560,8 @@ function ownerNoticeText(record) {
     lines.push(`**${head}: ${what}**`, ...facts);
     if (!record.verified) lines.push("· 보낸 곳을 확인하지 못한 알림이야. 그로블 판매 내역에서 확인해줘");
     const p = record.linkedPayreq;
-    if (p === "unknown") lines.push("· 이 주문으로 P가 들어갔는지 확인하지 못했어");
-    else if (p?.status === "approved") lines.push(`· 이 주문은 결제 신청 #${p.id} 로 이미 승인됐어. P와 결제 기록은 그대로니까 직접 정리해줘`);
+    if (p === "unknown") lines.push("· 이 주문으로 회차가 들어갔는지 확인하지 못했어");
+    else if (p?.status === "approved") lines.push(`· 이 주문은 결제 신청 #${p.id} 로 이미 승인됐어. 회차와 결제 기록은 그대로니까 직접 정리해줘`);
     else if (p?.held) lines.push(`· 결제 신청 #${p.id} 는 아직 승인 전이라 승인을 멈춰 뒀어. 그 카드에서 반려를 눌러줘`);
     else if (p?.status === "pending") lines.push(`· 결제 신청 #${p.id} 가 아직 승인 전이야. 환불할 거면 그 카드에서 반려를 눌러줘`);
   }
@@ -1038,7 +1038,7 @@ function createGrobleWebhook(deps = {}) {
     if (token) {
       return { ok: timingSafeTokenMatch(extractToken(req), token), verified: false, short };
     }
-    log.warn?.("[groble-webhook] GROBLE_WEBHOOK_SECRET · GROBLE_WEBHOOK_TOKEN 미설정 — 확인되지 않은 알림으로 받는다(P 승인 카드 없음)");
+    log.warn?.("[groble-webhook] GROBLE_WEBHOOK_SECRET · GROBLE_WEBHOOK_TOKEN 미설정 — 확인되지 않은 알림으로 받는다(승인 카드 없음)");
     return { ok: true, verified: false, short };
   }
 
@@ -1068,7 +1068,7 @@ function createGrobleWebhook(deps = {}) {
 
     const paid = !norm.isTest && PAYREQ_ELIGIBLE_EVENTS.includes(norm.eventCategory);
     const lesson = paid ? lessonOf(norm) : null;
-    // 알림은 순서대로 온다는 보장이 없다 — 취소가 먼저 온 주문에 P 승인 카드를 만들지 않는다
+    // 알림은 순서대로 온다는 보장이 없다 — 취소가 먼저 온 주문에 승인 카드를 만들지 않는다
     record.cancelledFirst = !!(lesson?.games && norm.orderId
       && [...seenMemory.keys()].some((k) => k.startsWith(`ord:${norm.orderId}:payment_cancelled`)));
     record.cancelAsked = !!(lesson?.games && [...seenMemory.keys()].some((k) => k.startsWith(`ord:${norm.orderId}:payment_cancel_requested`)));
@@ -1117,7 +1117,7 @@ function createGrobleWebhook(deps = {}) {
       const env = envOf() || {};
       const nowMs = nowOf();
       const auth = authenticate(req, env, nowMs);
-      if (auth.short) await sendDM("**그로블 비밀 값이 너무 짧아**\n· 16자보다 짧은 값은 없는 것으로 다뤄. 지금은 카드로 사도 P 승인 카드가 나가지 않아\n· 그로블 웹훅 화면의 비밀 값을 서버에 다시 넣어줘", { kind: "short_secret", budget: 1 });
+      if (auth.short) await sendDM("**그로블 비밀 값이 너무 짧아**\n· 16자보다 짧은 값은 없는 것으로 다뤄. 지금은 카드로 사도 승인 카드가 나가지 않아\n· 그로블 웹훅 화면의 비밀 값을 서버에 다시 넣어줘", { kind: "short_secret", budget: 1 });
       if (!auth.ok) {
         log.warn?.("[groble-webhook] unauthorized");
         await sendDM("**그로블 결제 알림 주소로 온 요청이 확인에 걸려서 받지 않았어**\n· 그로블에 적은 비밀값과 서버 값이 다르면 진짜 결제 알림도 이렇게 막혀\n· 그로블 판매 내역과 웹훅 화면의 전송 기록을 확인해줘", { kind: "unauthorized", budget: 1 });

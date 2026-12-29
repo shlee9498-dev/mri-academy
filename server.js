@@ -9649,7 +9649,7 @@ function groupUnclearDM({ bookingId, studentId, day, twice, lost, found, unmarke
     ? `⚠️ 그룹 레슨이 거의 동시에 두 번 기록됐어 — ${what}\nP 가 두 번 빠졌을 수 있어. 앱에서 그날 기록을 보고 하나를 취소해줘`
     : lost
       ? `⚠️ 수업 기록을 저장하다 답이 끊겼어 — ${what}\nP 가 다 빠졌는지 확인이 안 돼. 예약은 다시 열지 않았어. 앱에서 그날 기록을 보고 모자라면 고쳐줘`
-      : `⚠️ 그룹 레슨 완료가 멈췄어 — ${what}\n같은 날 기록이 이 수업 것인지 확실하지 않아서 P 는 안 뺐어. 앱에서 그날 기록을 확인해줘`);
+      : `⚠️ 그룹 레슨 완료가 멈췄어 — ${what}\n같은 날 기록이 이 수업 것인지 확실하지 않아서 회차는 안 뺐어. 앱에서 그날 기록을 확인해줘`);
 }
 require("./trainer-lessons.cjs")(app, {
   sbSelect, sbInsert, sbPatch, sbRpc, limit, recorder: lessonRecorder, trainer: trainerPortal, portal: studentPortal,
