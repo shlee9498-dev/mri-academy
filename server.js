@@ -315,6 +315,7 @@ async function sbDelete(table, filter) {
 
 // 수업 기록 한 벌(2026-09-30 · 오너 지시 「/수업등록 과 같은 함수」) — 봇 /수업등록 과 트레이너 앱 「수업 기록하기」(계약 §9.9)가
 // 같은 함수로 판수를 남긴다. 부족 점검 훅은 아래 gamesShort(§45)를 부른다 — 부르는 때는 요청 처리 중이라 이미 만들어져 있다.
+const payreqPaidOn = require("./payreq-paid-on.cjs");   // 승인 단계의 「결제한 날」(§9.91.8)
 const { parseLessonDate } = require("./lesson-record.cjs");   // /수업등록 「날짜」 칸 해석
 const lessonRecorder = require("./lesson-record.cjs")({
   sbSelect, sbInsertMany, sbRpc, onGamesChanged: (ids) => gamesShort.check(ids),
@@ -3137,7 +3138,7 @@ if (process.env.DISCORD_TOKEN) {
           + `\n· 학생: **${req.student_name}**${fromTrainer && opts.nick && opts.nick !== req.student_name ? ` (디코 ${opts.nick})` : ""}`
           + (fromTrainer ? `\n· 명부: #${req.student_id}` : "")
           + `\n· 상품: ${what} · **${won(req.amount)}원**`
-          + `\n· ${card ? "결제일" : "입금일"}: ${req.paid_on}`
+          + `\n· ${card ? "결제일" : "입금일"}: ${req.paid_on}${card && /결제일 안 적음/.test(String(req.memo || "")) ? "(신청한 날 · 실제 결제한 날은 승인 단계에서 고칠 수 있어)" : ""}`
           + (card
               ? `\n· 그로블 주문번호: ${req.deposit_ref || "-"}\n· 채널: ${channelLine("groble", req.amount)}`
               : `\n· 채널: 계좌이체${req.memo ? `\n· 메모: ${req.memo}` : ""}`)
@@ -3154,11 +3155,16 @@ if (process.env.DISCORD_TOKEN) {
   //   decide_games_adjustment 한 번(요청 줄을 잠그고 pending 일 때만) — 두 번 눌러도 한 번만 들어간다.
   //   반려 = 요청한 트레이너 DM(오너 지시). 승인 = 판수 기록 + 부족 점검(§45) · 트레이너 DM 없음(앱 목록에 뜬다).
   const adjDeltaText = (d) => `${Number(d) > 0 ? "+" : "−"}${Math.abs(Number(d))}판`;
+  const adjreqGrantRow = (id) => new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`adjreq_free:${id}`).setLabel("무료로 드림").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`adjreq_back:${id}`).setLabel("수업 문제로 돌려드림").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`adjreq_no:${id}`).setLabel("❌ 반려").setStyle(ButtonStyle.Danger));
   adjreqPortalCard = async (a) => {
     if (!process.env.MRI_OWNER_ID) return false;
     try {
       const owner = await client.users.fetch(process.env.MRI_OWNER_ID);
-      const row = new ActionRowBuilder().addComponents(
+      // 회차를 넣어 주는 요청이면 무엇인지 고르고 승인한다(§9.91.9) — 규칙과 이용 기간이 달라진다. 특정 수업 정정은 종전 그대로
+      const row = Number(a.remainingDelta) > 0 && !a.hasTarget ? adjreqGrantRow(a.id) : new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId(`adjreq_ok:${a.id}`).setLabel("✅ 승인").setStyle(ButtonStyle.Success),
         new ButtonBuilder().setCustomId(`adjreq_no:${a.id}`).setLabel("❌ 반려").setStyle(ButtonStyle.Danger),
       );
@@ -3176,6 +3182,7 @@ if (process.env.DISCORD_TOKEN) {
       return true;
     } catch (e) { console.error("adjreq_card_dm", e?.message); return false; }
   };
+  const ADJREQ_PICK_MARK = "\n\n**수업 문제로 돌려드림** —";
   // 판수 맞추기 묶음 카드(계약 §9.41.2) — 「줄별 반려」 고르기(여러 개) · [남은 줄 전체 승인] · [전부 반려].
   //   결정은 ledger-reconcile.decide(줄마다 §46 한 번 · 두 번 눌러도 한 번). 다 끝나면 올린 트레이너에게 결과 DM(존댓말).
   const reconcileRows = (b) => {
@@ -3226,16 +3233,33 @@ if (process.env.DISCORD_TOKEN) {
   });
 
   client.on("interactionCreate", async (itx) => {
-    if (!itx.isButton()) return;
-    const m = String(itx.customId || "").match(/^adjreq_(ok|no):(\d+)$/);
+    if (!(itx.isButton() || itx.isStringSelectMenu())) return;
+    const m = String(itx.customId || "").match(/^adjreq_(ok|no|free|back|backsel):(\d+)$/);
     if (!m) return;
     if (!isMriOwner(itx)) return itx.reply({ content: "오너 전용 버튼이야.", ephemeral: true });
-    const approve = m[1] === "ok", reqId = Number(m[2]);
-    const base = String(itx.message?.content || `판수 조정 요청 #${reqId}`);
+    const approve = m[1] !== "no", reqId = Number(m[2]);
+    const base = String(itx.message?.content || `판수 조정 요청 #${reqId}`).split(ADJREQ_PICK_MARK)[0];
     try { await itx.deferUpdate(); } catch (e) { console.error("adjreq_defer", e?.message); return; }
+    // 「수업 문제로 돌려드림」 — 어느 결제의 회차인지 먼저 고른다
+    if (m[1] === "back") {
+      let list = [];
+      try { const r = await lessonGrants.request(reqId); list = r ? await lessonGrants.payments(r.student_id) : []; }
+      catch (e) { console.error("adjreq_payments", e?.status || e?.message); return itx.followUp({ content: "결제 목록을 못 읽었어 — 다시 눌러줘", ephemeral: true }).catch(() => {}); }
+      if (!list.length) return itx.followUp({ content: "이 수강생의 결제 기록을 못 찾았어 — 「무료로 드림」이나 반려로 처리해줘", ephemeral: true }).catch(() => {});
+      const menu = new StringSelectMenuBuilder().setCustomId(`adjreq_backsel:${reqId}`).setPlaceholder("어느 결제의 회차인지 골라줘")
+        .addOptions(list.slice(0, 25).map((p) => ({ value: String(p.enrollmentId),
+          label: (p.enrollmentId < 0 ? `예전부터 이어 온 회차 ${p.games}회` : `#${p.enrollmentId} · ${p.games}회 · ${p.paidOn ? `결제 ${p.paidOn}` : `등록 ${p.registeredOn}`}`).slice(0, 100),
+          description: `${p.trainerName || "담당 없음"} · ${p.newRule ? `${p.endsOn}까지` : "이용 기간 없음"}`.slice(0, 100) })));
+      return itx.editReply({ content: `${base}${ADJREQ_PICK_MARK} 원래 결제를 고르면 바로 들어가`, components: [new ActionRowBuilder().addComponents(menu), adjreqGrantRow(reqId)] }).catch(() => {});
+    }
     let out = null;
-    try { out = await sbRpc("decide_games_adjustment", { p_request_id: reqId, p_approve: approve, p_decided_by: "owner" }); }
+    try {
+      out = m[1] === "free" || m[1] === "backsel"
+        ? await lessonGrants.approve(reqId, m[1] === "free" ? { type: "free" } : { type: "return", enrollmentId: Number(itx.values?.[0]) }, { staff: { actorId: itx.user.id, name: itx.user.username } })
+        : await sbRpc("decide_games_adjustment", { p_request_id: reqId, p_approve: approve, p_decided_by: "owner" });
+    }
     catch (e) {
+      if (e.stop && e.code === "already_decided") return itx.editReply({ content: `${base}\n→ 이미 처리된 요청이야(${e.was})`, components: [] }).catch(() => {});
       console.error("adjreq_decide", e?.status || e?.message);
       return itx.followUp({ content: `#${reqId} 처리 중 오류가 났어. 판수는 안 바뀌었어 — 다시 눌러줘`, ephemeral: true }).catch(() => {});
     }
@@ -3247,7 +3271,7 @@ if (process.env.DISCORD_TOKEN) {
     if (approve) {
       gamesShort.check([out.studentId]);                  // 판수 부족 알림(§45) — 승인으로 음수가 되면 바로
       return itx.editReply({
-        content: `${base}\n→ **승인** · 기록 #${out.sessionId} · 지금 ${out.remainingAfter}판`, components: [],
+        content: `${base}\n→ **승인${m[1] === "free" ? " · 무료로 드림" : m[1] === "backsel" ? " · 수업 문제로 돌려드림" : ""}** · 기록 #${out.sessionId} · 지금 ${out.remainingAfter}판`, components: [],
       }).catch(() => {});
     }
     // 반려 — 요청한 트레이너에게 DM(오너 지시). 실패해도 반려는 끝났다 — 카드에 적는다.
@@ -3737,7 +3761,7 @@ if (process.env.DISCORD_TOKEN) {
   const payreqApplyLine = (q, base) => {
     const cur = `${won(q.amount)}원`;
     const stale = base && !base.includes(cur);                 // 카드 본문 금액과 다르면 정정된 것이다
-    return `\n· ${stale ? "정정된 값으로 승인돼" : "승인하면"}: ${q.kind}${q.games ? ` ${q.games}판` : ""} · ${cur} · 담당 ${q.trainer_name || "미배정"}`;
+    return `\n· ${stale ? "정정된 값으로 승인돼" : "승인하면"}: ${q.kind}${q.games ? ` ${q.games}판` : ""} · ${cur} · 담당 ${q.trainer_name || "미배정"}` + payreqPaidOn.ruleLine(q);
   };
   const isPayreqOwner = (itx) => !!process.env.MRI_OWNER_ID && itx.user.id === process.env.MRI_OWNER_ID;
 
@@ -3794,6 +3818,7 @@ if (process.env.DISCORD_TOKEN) {
       row.addComponents(new ButtonBuilder().setCustomId(`payreq_go:${reqId}:${sid}`).setLabel("✅ 이 대상으로 승인").setStyle(ButtonStyle.Success));
     row.addComponents(
       new ButtonBuilder().setCustomId(`payreq_pick:${reqId}`).setLabel("🔎 대상 변경").setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(`payreq_day:${reqId}`).setLabel("결제한 날 고치기").setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId(`payreq_no:${reqId}`).setLabel("❌ 반려").setStyle(ButtonStyle.Danger),
     );
     return row;
@@ -3843,7 +3868,7 @@ if (process.env.DISCORD_TOKEN) {
 
   client.on("interactionCreate", async (itx) => {
     if (!(itx.isButton() || itx.isStringSelectMenu() || itx.isModalSubmit())) return;
-    const m = String(itx.customId || "").match(/^payreq_(ok|no|go|pick|pickm|sel):(\d+)(?::(\d+))?$/);
+    const m = String(itx.customId || "").match(/^payreq_(ok|no|go|pick|pickm|sel|day|daym):(\d+)(?::(\d+))?$/);
     if (!m) return;
     const action = m[1], reqId = Number(m[2]), arg = m[3] != null ? Number(m[3]) : null;
     if (!isPayreqOwner(itx)) return itx.reply({ content: "오너 전용 버튼이야.", ephemeral: true });
@@ -3855,11 +3880,27 @@ if (process.env.DISCORD_TOKEN) {
         new TextInputBuilder().setCustomId("q").setLabel("수강생 이름(정확히) 또는 명부 번호").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(40)));
       return itx.showModal(modal);
     }
-    if (action === "pickm" && !itx.isFromMessage())
-      return itx.reply({ content: "카드에서 「대상 변경」을 다시 눌러줘.", ephemeral: true });
+    // 「결제한 날 고치기」(§9.91.8) — 규칙과 이용 기간이 이 날로 정해진다
+    if (action === "day") {
+      const modal = new ModalBuilder().setCustomId(`payreq_daym:${reqId}`).setTitle(`#${reqId} 결제한 날 고치기`);
+      modal.addComponents(new ActionRowBuilder().addComponents(
+        new TextInputBuilder().setCustomId("d").setLabel("실제로 결제한 날 (예: 2027-01-09)").setStyle(TextInputStyle.Short).setRequired(true).setMinLength(10).setMaxLength(10)));
+      return itx.showModal(modal);
+    }
+    if ((action === "pickm" || action === "daym") && !itx.isFromMessage())
+      return itx.reply({ content: "카드에서 버튼을 다시 눌러줘.", ephemeral: true });
 
-    const q = await payreqLoadPending(itx, reqId);
+    let q = await payreqLoadPending(itx, reqId);
     if (!q) return;
+    let dayNote = null;
+    if (action === "daym") {
+      let out;
+      try { out = await payreqPaidOn.fixPaidOn({ sbSelect, sbInsert, sbPatch }, reqId, String(itx.fields.getTextInputValue("d") || "").trim(), { id: itx.user.id, name: itx.user.username }); }
+      catch (e) { console.error("payreq_paid_on", e?.status || e?.message); out = { ok: false, text: "저장이 안 됐어. 다시 눌러줘" }; }
+      if (!out.ok) return itx.reply({ content: `#${reqId} ${out.text}`, ephemeral: true });
+      dayNote = out.changed ? `결제한 날을 ${out.before || "빈칸"} → ${out.date} 로 고쳤어.` : `결제한 날 ${out.date} 그대로 확인했어.`;
+      q = { ...q, paid_on: out.date, memo: String(q.memo || "").replace(" · 결제일 안 적음", "") };
+    }
 
     // 정정 대기(§48) — 승인 쪽 버튼(✅ · 대상 선택 · 이 대상으로 승인)은 전부 여기서 멈춘다. 반려(no)만 지나간다.
     //   예전 확인 단계 카드에 남은 「이 대상으로 승인」(go)도 막힌다 — 카드가 아니라 DB 행이 판정한다.
@@ -3875,16 +3916,16 @@ if (process.env.DISCORD_TOKEN) {
     }
 
     // 「입금 받음」(§9.40)은 트레이너가 명부에서 고른 행이 신청에 실려 있다 — 이름 후보 대신 그 행을 먼저 보인다(대상 변경은 그대로 된다).
-    if (action === "ok" && /^(trainer|go|groble):/.test(String(q.requested_by || "")) && q.student_id) {
+    if ((action === "ok" || action === "daym") && /^(trainer|go|groble):/.test(String(q.requested_by || "")) && q.student_id) {
       const s = await payreqStudentById(Number(q.student_id));
       const why = String(q.requested_by).startsWith("go:")
         ? "/go 레벨 테스트 신청이 만든 예비 명부야(§9.49)."
         : String(q.requested_by).startsWith("groble:")
           ? "그로블 웹훅이 이름으로 매칭한 기존 수강생이야."
           : "트레이너가 명부에서 고른 수강생이야.";
-      return payreqShowTargets(itx, reqId, q, s ? [s] : await payreqCandidates(q.student_name), s ? why : null);
+      return payreqShowTargets(itx, reqId, q, s ? [s] : await payreqCandidates(q.student_name), [dayNote, s ? why : null].filter(Boolean).join("\n") || null);
     }
-    if (action === "ok") return payreqShowTargets(itx, reqId, q, await payreqCandidates(q.student_name), null);   // ✅ = 확인 단계(승인 아님)
+    if (action === "ok" || action === "daym") return payreqShowTargets(itx, reqId, q, await payreqCandidates(q.student_name), dayNote);   // ✅ = 확인 단계(승인 아님)
     if (action === "sel") {
       const s = await payreqStudentById(Number(itx.values?.[0]));
       return payreqShowTargets(itx, reqId, q, s ? [s] : [], s ? "선택한 대상이야." : "선택한 명부 행을 못 찾았어.");
@@ -8930,6 +8971,9 @@ require("./owner-staff-dm.cjs").mountOwnerStaffDm(app, {
 
 // ── 원장이 보는 이용 기간(계약 §9.91.8) — 결제일 바로잡기 · 끝나는 날 미루기 · 길이 없이 적힌 그룹 수업 ──
 require("./owner-periods.cjs").mountOwnerPeriods(app, { reqOwner, sbSelect, sbInsert, limit });
+// ── 원장이 회차 넣기(계약 §9.91.9) — 「무료로 드림」 · 「수업 문제로 돌려드림」 을 고르고 넣는다. 디스코드 승인 카드도 같은 함수를 쓴다 ──
+const lessonGrants = require("./owner-grants.cjs").mountOwnerGrants(app, { reqOwner, sbSelect, sbInsert, sbPatch, sbRpc, limit,
+  onGamesChanged: (ids) => gamesShort.check(ids) });
 
 // ── 상담 일정 카드(계약 §9.53 · 오너 11/3) — consults 한 곳 → #상담일정-공유 글 1개(같은 글 수정) · 구글 캘린더(env 있을 때) · 30분 전 · 09시 요약 DM ──
 //   상담 기록(write_up)은 사람이 쓴다: PUT /api/owner/consults/:id/write-up(오너 토큰) — 봇은 읽어서 글 아래에 붙이기만.
@@ -9230,9 +9274,7 @@ require("./booking-api.cjs")(app, {
   autoComplete,                                                     // §9.39 [수업 안 함] → hold
   recorder: lessonRecorder,                                         // §9.29 — 취소한 기록만 있는 날의 「완료」를 대신 기록
   // §9.91.5 — 같은 날 기록이 어느 수업 것인지 확실하지 않아 P 를 빼지 않고 멈춘 그룹 레슨. 이름은 안 싣는다
-  onGroupUnclear: ({ bookingId, day, twice }) => ownerDM(twice
-    ? `⚠️ 그룹 레슨이 거의 동시에 두 번 기록됐어 — 예약 #${bookingId} · ${day}\nP 가 두 번 빠졌을 수 있어. 앱에서 그날 기록을 보고 하나를 취소해줘`
-    : `⚠️ 그룹 레슨 완료가 멈췄어 — 예약 #${bookingId} · ${day}\n같은 날 기록이 이 수업 것인지 확실하지 않아서 P 는 안 뺐어. 앱에서 그날 기록을 확인해줘`),
+  onGroupUnclear: groupUnclearDM,
   onGamesChanged: (studentIds) => gamesShort.check(studentIds),   // §45 — 「완료」 · 예약(선차감) 직후
   onConsultDone: onLevelTestDone,                                  // 레벨 테스트 「완료」 → 상담 기록
   // 레벨 테스트 「완료」의 레벨(계약 §9.16) — 명부 레벨 칸 · 직강생이면 false(반 레벨이 따라간다)
@@ -9566,11 +9608,21 @@ require("./lib/jarvis-live.cjs").mountJarvisLive(app, { limit });
 // 수업 기록은 봇 /수업등록 과 같은 함수(lessonRecorder)로 쓴다. 조정은 요청만 남기고 오너 카드 승인(§46)이 판수를 움직인다.
 // 이 두 화면이 운영에 나간 날 /수업등록 레슨 · /판수정정 잠금을 켠다(계약 §9.7 · LESSON_LOCK_*).
 // 9/30 오너 확정(계약 §9.18): ±10판 이하는 트레이너가 바로 반영 · 넘으면 종전 승인 카드 · + 조정은 오너에게 알림만.
+// 그룹 레슨 기록을 원장이 봐야 할 때(§9.91.5) — 멈춤 · 거의 동시에 두 번 · 닫다가 답이 끊김. 같은 예약 · 같은 까닭은 한 번만 부른다. 이름은 안 싣는다
+function groupUnclearDM({ bookingId, studentId, day, twice, lost }) {
+  const what = `${bookingId ? `예약 #${bookingId}` : `수강생 #${studentId}`} · ${day}`;
+  return discordDM(process.env.MRI_OWNER_ID, twice
+    ? `⚠️ 그룹 레슨이 거의 동시에 두 번 기록됐어 — ${what}\nP 가 두 번 빠졌을 수 있어. 앱에서 그날 기록을 보고 하나를 취소해줘`
+    : lost
+      ? `⚠️ 그룹 레슨을 적다가 답이 끊겼어 — ${what}\n판수는 저장됐는데 P 가 다 빠졌는지 확인이 안 돼. 앱에서 그날 기록을 보고 모자라면 고쳐줘`
+      : `⚠️ 그룹 레슨 완료가 멈췄어 — ${what}\n같은 날 기록이 이 수업 것인지 확실하지 않아서 P 는 안 뺐어. 앱에서 그날 기록을 확인해줘`);
+}
 require("./trainer-lessons.cjs")(app, {
   sbSelect, sbInsert, sbPatch, sbRpc, limit, recorder: lessonRecorder, trainer: trainerPortal, portal: studentPortal,
   adjreqCard: (a) => (adjreqPortalCard ? adjreqPortalCard(a) : Promise.resolve(false)),
   // + 조정 바로 반영 · 그 되돌림 — 오너 DM(승인 버튼 없음). 보냈는지를 돌려준다(owner_notified).
   ownerAlert: (a) => discordDM(process.env.MRI_OWNER_ID, adjustAlertText(a)),
+  onGroupUnclear: groupUnclearDM,
   onGamesChanged: (studentIds) => gamesShort.check(studentIds),   // §45 — 바로 반영 · 되돌림 직후
 });
 // 트레이너봇(계약 §9.37.1 · §9.37.2) — /수업잡기 한 줄 예약 · 끝났나요 벨. 쓰기는 위 트레이너 앱 라우트를 같은 프로세스에서 부른다.
@@ -9684,7 +9736,8 @@ function adjustAlertText(a) {
     + `\n· 사유: ${a.reason}`
     + (a.remainingBefore == null || a.remainingAfter == null ? ""
       : `\n· ${a.trainerName} 기준 ${a.remainingBefore}판 → ${a.remainingAfter}판`)
-    + "\n승인은 필요 없어. 트레이너가 24시간 안에 되돌릴 수 있어";
+    + "\n승인은 필요 없어. 트레이너가 24시간 안에 되돌릴 수 있어"
+    + (a.kindLabel === "정정" ? "" : "\n무료로 드린 건지 수업 문제로 돌려드린 건지 패널 도구 탭에서 골라줘. 이용 기간이 달라져");
 }
 
 // ── 공개 지표 — 최근 30일 실측(GET /api/public-metrics · 로그인 없음 · 숫자와 트레이너 표시명만 · 오너 지시 2026-09-30) ──

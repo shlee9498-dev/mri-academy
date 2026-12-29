@@ -148,12 +148,12 @@ test("취소한 기록만 있던 날 — 다시 완료하면 빠진다 · 자정
   assert.equal(n.spent(), 10);
 });
 
-test("고치기 — 그때 규칙으로 다시 센다 · 옛 앱이 빠진 P 를 그대로 되보내면 판수는 안 바뀐 것", () => {
-  const w = world(), meta = { rule: "per_match", minutes: 180, matches: 12, games: 8, from_old: 8, from_new: 0, booking_ids: [21] }, row = { id: 1, games: 8 };
-  assert.deepEqual((({ games, matches }) => [games, matches])(w.g.recount(row, meta, { games: 6 }).plan), [6, 6]);
-  assert.deepEqual((({ games, matches }) => [games, matches])(w.g.recount(row, meta, { games: 8 }).plan), [8, 12]);
-  assert.equal(w.g.recount(row, { ...meta, rule: "by_length" }, { games: 3 }).plan.games, 8);
-  assert.equal(w.g.recount(row, null, { games: 3 }), null);
+test("고치기 — 그때 규칙으로 다시 센다 · 옛 앱이 빠진 P 를 그대로 되보내면 판수는 안 바뀐 것", async () => {
+  const w = world(), meta = { rule: "per_match", minutes: 180, matches: 12, games: 8, from_old: 8, from_new: 0, booking_ids: [21] }, row = { id: 1, games: 8, student_id: S, trainer_id: T, played_at: "2027-01-20" };
+  assert.deepEqual((({ games, matches }) => [games, matches])((await w.g.recount(row, meta, { games: 6 })).plan), [6, 6]);
+  assert.deepEqual((({ games, matches }) => [games, matches])((await w.g.recount(row, meta, { games: 8 })).plan), [8, 12]);
+  assert.equal((await w.g.recount(row, { ...meta, rule: "by_length" }, { games: 3 })).plan.games, 8);
+  assert.equal(await w.g.recount(row, null, { games: 3 }), null);
 });
 
 test("서버 두 대가 겹친 사이 다른 쪽에서 같은 날 기록이 끼어들면 원장에게 알린다", async () => {

@@ -14,6 +14,7 @@
 //   카드       method "card" · 그로블 주문번호(orderNo) 필수 · 같은 주문번호 두 번 금지(대기 · 승인).
 //              링크는 env(GROBLE_LINK_LESSON10/20/30) — 없으면 그 상품은 카드를 받지 않는다(앱은 카드 선택지를 숨긴다).
 //              레벨 테스트 링크(GROBLE_LINK_LEVELTEST)는 신청 창구(start.html · intake-api.cjs)만 읽는다(결제 트랙 10/2).
+//              paidOn(선택) = 그로블에서 결제한 날 — 규칙과 이용 기간이 결제한 날로 정해진다. 안 오면 신청한 날로 적고 원장 카드에 표시한다.
 //              가격은 계좌이체와 같다(카드 할증 없음) · 할부는 기록하지 않는다(판수는 승인 때 전부).
 // ============================================================
 "use strict";
@@ -45,8 +46,14 @@ const GROBLE_LINK_ENV_WEEKEND = Object.freeze({
 });
 const PURPOSES = Object.freeze({ deduction: "소득공제", proof: "지출증빙" });
 const PAYREQ_KEYS = Object.freeze(["productKey", "quantity", "method", "depositorName", "orderNo",
-                                   "cashReceipt", "trainerId", "confirmDuplicate"]);
+                                   "cashReceipt", "trainerId", "confirmDuplicate", "paidOn"]);
 
+const PAID_ON_BACK_DAYS = 60;                  // 카드 결제일은 신청한 날부터 이만큼 전까지
+function validPaidOn(s, nowMs) {
+  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const t = Date.parse(`${s}T00:00:00Z`), today = kstDate(new Date(nowMs).toISOString());
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === s && s <= today && s >= addDays(today, -PAID_ON_BACK_DAYS);
+}
 const ORDER_NO = /^[A-Za-z0-9_-]{4,40}$/;
 
 // 앱에서 팔 수 있는 상품 — 승인 시 본표 편입이 **자동인 것**(판수)뿐이다(계약 §9.5).
@@ -113,7 +120,7 @@ function normalizeCashReceipt(cr) {
 
 // POST /payment-requests 본문 — 금액 · 판수는 본문에서 받지 않는다(bodyOnly 가 먼저 막는다). 단가 표에서 계산한다.
 //   products = [{ key, kind, games, amount, label }] (단가) · links = cardLinksFromEnv().links
-function parsePayreqBody(body, { products = [], links = {} } = {}) {
+function parsePayreqBody(body, { products = [], links = {}, nowMs = Date.now() } = {}) {
   const b = body || {};
   const product = products.find((p) => p.key === b.productKey);
   if (!product) return { ok: false, code: "invalid_body" };
@@ -131,7 +138,7 @@ function parsePayreqBody(body, { products = [], links = {} } = {}) {
   const out = {
     ok: true, product, quantity, method,
     won: product.amount * quantity, games: product.games * quantity,
-    depositor: null, orderNo: null, cashReceipt: null,
+    depositor: null, orderNo: null, cashReceipt: null, paidOn: null,
     confirmDuplicate: b.confirmDuplicate === true,
   };
   if (method === "card") {
@@ -139,9 +146,14 @@ function parsePayreqBody(body, { products = [], links = {} } = {}) {
     const orderNo = typeof b.orderNo === "string" ? b.orderNo.trim() : "";
     if (!ORDER_NO.test(orderNo)) return { ok: false, code: "invalid_body" };
     if (b.cashReceipt !== undefined && b.cashReceipt !== null) return { ok: false, code: "invalid_body" };   // 카드는 대상 아님
+    if (b.paidOn !== undefined && b.paidOn !== null) {
+      if (!validPaidOn(b.paidOn, nowMs)) return { ok: false, code: "invalid_body" };
+      out.paidOn = b.paidOn;
+    }
     out.orderNo = orderNo;
     return out;
   }
+  if (b.paidOn !== undefined && b.paidOn !== null) return { ok: false, code: "invalid_body" };        // 계좌이체는 통장 알림의 날을 쓴다
   const depositor = String(b.depositorName || "").trim().slice(0, 20);
   if (depositor.length < 2) return { ok: false, code: "invalid_body" };
   const cr = normalizeCashReceipt(b.cashReceipt);

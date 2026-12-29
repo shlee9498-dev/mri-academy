@@ -146,7 +146,7 @@ test("POST 카드 — 링크 없으면 400 · 주문번호 저장 · 같은 주�
   assert.equal(ok.status, 200);
   assert.equal(ok.json.method, "card");
   const row = st.inserts[0].row;
-  assert.deepEqual([row.pay_channel, row.deposit_ref, row.memo], ["groble", "G0001", "앱 카드 결제 신청"]);
+  assert.deepEqual([row.pay_channel, row.deposit_ref, row.memo], ["groble", "G0001", "앱 카드 결제 신청 · 결제일 안 적음"]);
   assert.match(st.dms[0].text, /카드 결제 신청이 들어왔어/);
   st.used = [{ id: 950 }];
   assert.deepEqual((await call("POST", "/payment-requests", { productKey: "lesson30", method: "card", orderNo: "G0001" })).json, { error: { code: "order_used" } });

@@ -578,7 +578,7 @@ function mountTrainerAutomation(app, deps) {
     const [slots, staffRows] = await Promise.all([
       sbSelect("trainer_slots",
         `select=id,trainer_id,slot_start,duration_min,lesson_type&trainer_id=eq.${Number(req.staff.id)}`
-        + `&lesson_type=in.(personal,participate,spectate)&status=neq.cancelled`
+        + "&lesson_type=eq.personal&status=neq.cancelled"            // 그룹은 「수업 완료」에서 판수를 적는다(§9.91.5)
         + `&slot_start=gte.${encodeURIComponent(dayStartIso)}&slot_start=lt.${encodeURIComponent(dayEndIso)}&order=slot_start.asc`),
       sbSelect("staff", `select=id,discord_id&id=eq.${Number(req.staff.id)}&limit=1`),
     ]);
@@ -680,6 +680,13 @@ function mountTrainerAutomation(app, deps) {
     return { ok: true, games: Number(out?.games ?? games), sessionId };
   }
 
+  // 그룹 레슨은 판수로 P 가 정해진다(§9.91.5) — 음성 시간으로는 못 뺀다. 이미 떠 있던 초안이나 옛 앱에서 눌러도 여기서 막는다
+  const groupRefused = (res, ctx) => {
+    if (ctx.slot.lesson_type === "personal") return false;
+    res.status(409).json({ error: { code: "use_complete", message: "수업 완료에서 판수를 적어 주세요" } });
+    return true;
+  };
+
   function mapRecordRpcError(res, code) {
     if (code === "already_recorded" || code === "already_done") return fail(res, 409, "already_recorded");
     if (code === "locked_month") return fail(res, 409, "locked_month");
@@ -694,6 +701,7 @@ function mountTrainerAutomation(app, deps) {
     const ctx = await loadDraftContext(bookingId);
     if (!ctx || !ctx.draft) return fail(res, 404, "not_found");
     if (ctx.slot.trainer_id !== req.staff.id && req.staff.role !== "owner") return fail(res, 403, "not_yours");
+    if (groupRefused(res, ctx)) return;
     if (ctx.draft.state === "done") return fail(res, 409, "already_recorded");
     if (ctx.draft.state !== "ready" || ctx.draft.draftGames == null) return fail(res, 409, "not_ready");
     if (await isLockedMonth(kstDate(ctx.slot.slot_start))) return fail(res, 409, "locked_month");
@@ -722,6 +730,7 @@ function mountTrainerAutomation(app, deps) {
     const ctx = await loadDraftContext(bookingId);
     if (!ctx || !ctx.draft) return fail(res, 404, "not_found");
     if (ctx.slot.trainer_id !== req.staff.id && req.staff.role !== "owner") return fail(res, 403, "not_yours");
+    if (groupRefused(res, ctx)) return;
     if (ctx.draft.state === "done") return fail(res, 409, "already_recorded");
     if (ctx.draft.state === "pending") return fail(res, 409, "not_ready");
     if (await isLockedMonth(kstDate(ctx.slot.slot_start))) return fail(res, 409, "locked_month");

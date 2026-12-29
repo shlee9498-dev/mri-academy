@@ -107,16 +107,27 @@ test("끝나는 날은 미루기만 · 결제일을 뒤로 고쳐도 6개월보�
   assert.equal((await post({ enrollmentId: 12, field: "endsOn", date: "2027-12-01" })).status, 409, "결제일을 모르면 먼저 결제일");
 });
 
-test("못 받는 값 — 없는 날 · 앞날 · 1월 9일 전 등록 · 없는 번호 · DB 가 멈춤", async () => {
+test("못 받는 값 — 없는 날 · 앞날 · 기간이 없는 수강권의 끝나는 날 · 없는 번호 · DB 가 멈춤", async () => {
   assert.equal(checkPaidOn("2027-02-30", "2027-03-01"), "invalid_date");
   assert.equal(checkPaidOn("2027-03-02", "2027-03-01"), "future_date");
   assert.equal(checkPaidOn("2025-03-02", "2027-03-01"), "too_old");
   assert.equal(checkEndsOn("2030-01-01", { paidOn: "2027-01-10" }), "too_far");
-  assert.equal((await post({ enrollmentId: 10, field: "paidOn", date: "2027-01-10" })).status, 409);
+  assert.equal((await post({ enrollmentId: 10, field: "endsOn", date: "2027-08-10" })).status, 409);
   assert.equal((await post({ enrollmentId: 99, field: "paidOn", date: "2027-01-10" })).status, 404);
   for (const b of [{}, { enrollmentId: "11", field: "paidOn", date: "2027-01-10" }, { enrollmentId: 11, field: "games", date: "2027-01-10" }]) assert.equal((await post(b)).status, 400);
   assert.equal(db.admin_audit.length, 4);
   down = true;
   assert.equal((await get()).status, 503);
   assert.equal((await post({ enrollmentId: 11, field: "paidOn", date: "2027-01-10" })).status, 503);
+});
+
+test("1월 8일까지 등록됐어도 결제한 날을 고치면 그 날을 따른다 — 직전 한 달 것은 따로 보이고, 더 오래된 것도 고친 뒤에는 보인다", async () => {
+  db.lesson_enrollments.push(enr(15, 2, "2027-01-08"));
+  let j = (await get()).json;
+  assert.deepEqual([pack(j, 15).early, pack(j, 15).newRule, pack(j, 10)], [true, false, undefined]);
+  const r = await post({ enrollmentId: 15, field: "paidOn", date: "2027-01-10" });
+  assert.deepEqual([r.status, r.json.newRule, r.json.endsOn], [200, true, "2027-07-10"]);
+  assert.equal((await post({ enrollmentId: 10, field: "paidOn", date: "2027-01-09" })).status, 200);
+  j = (await get()).json;
+  assert.deepEqual([pack(j, 10).endsOn, pack(j, 15).endsOn, pack(j, 15).paidFrom], ["2027-07-09", "2027-07-10", "owner"]);
 });

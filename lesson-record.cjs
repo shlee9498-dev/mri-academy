@@ -17,6 +17,13 @@ const APP_CREATED_BY = new Set(["portal", "auto:bell"]);
 
 const { voidRef, voidState } = require("./ops-status.cjs");   // 수업 기록 취소(§9.29) 판정 한 벌
 
+// 「그런 칸이 없다」는 오류인가 — 이때만 칸을 빼고 다시 넣는다. 그 밖의 오류는 저장됐는지 모르는 것이다
+function columnMissing(e) {
+  let code = null;
+  try { code = JSON.parse(e?.body || "{}").code; } catch { /* 본문 없음 */ }
+  return code === "42703" || code === "PGRST204";
+}
+
 // 수업 날짜 입력 해석(봇 /수업등록 「날짜」 칸 · 오너 지시 2026-09-30 「밀린 9월 수업은 실제 날짜로」).
 //   "9/12" · "9.12" · "9-12" · "9월 12일" · "2026-09-12" → "2026-09-12". 비우면 오늘.
 //   연도 없이 쓴 날짜가 오늘보다 뒤면 작년으로 본다(1월에 12/30 을 넣는 경우).
@@ -41,7 +48,7 @@ function parseLessonDate(input, today) {
 }
 
 module.exports = function createLessonRecorder(deps) {
-  const { sbSelect, sbInsertMany, sbRpc } = deps;
+  const { sbSelect, sbInsertMany, sbRpc, sbPatch } = deps;
   const onGamesChanged = typeof deps.onGamesChanged === "function" ? deps.onGamesChanged : null;
 
   // 세션 → 등록 귀속(§19). **산술적으로 유일할 때만** 붙이고 모호하면 null로 남긴다.
@@ -86,9 +93,25 @@ module.exports = function createLessonRecorder(deps) {
   //   · 베스트에포트다. 실패해도 판수 기록을 되돌리지 않는다 — 예약 상태가 늦게 닫히면
   //     48시간 뒤 pending_review 로 올라가 트레이너 홈에 보인다(§23g).
   // 반환 = 닫은 예약 수(앱 응답 closedBookings). 봇은 쓰지 않는다.
-  async function closeBookingsFor(trainerId, studentIds, playedAt) {
+  //   personalOnly = 개인 레슨으로 적은 기록(앱) — 같은 날 그룹 레슨 예약이 있으면 그것은 열어 둔다(그룹은 「완료」에서 따로 빠진다).
+  async function closeBookingsFor(trainerId, studentIds, playedAt, personalOnly = false) {
     if (!trainerId || !studentIds.length) return 0;
     try {
+      if (personalOnly && sbPatch) {
+        const next = new Date(Date.parse(`${playedAt}T00:00:00Z`) + 86400_000).toISOString().slice(0, 10);
+        const open = await sbSelect("slot_bookings", "select=id,trainer_slots!inner(trainer_id,slot_start,lesson_type)"
+          + `&student_id=in.(${[...new Set(studentIds)].join(",")})&span_head_id=is.null&status=in.(booked,pending_review)&trainer_slots.trainer_id=eq.${Number(trainerId)}`
+          + `&trainer_slots.slot_start=gte.${encodeURIComponent(`${playedAt}T00:00:00+09:00`)}&trainer_slots.slot_start=lt.${encodeURIComponent(`${next}T00:00:00+09:00`)}`);
+        const group = open.filter((b) => ["participate", "spectate"].includes(b.trainer_slots?.lesson_type));
+        if (group.length) {
+          const ids = open.filter((b) => !group.includes(b) && b.trainer_slots?.lesson_type !== "course").map((b) => Number(b.id));
+          for (const id of ids) {
+            await sbPatch("slot_bookings", `id=eq.${id}&status=in.(booked,pending_review)`, { status: "done" });
+            await sbPatch("slot_bookings", `span_head_id=eq.${id}`, { status: "done" });
+          }
+          return ids.length;
+        }
+      }
       const out = await sbRpc("complete_bookings_for_session", {
         p_trainer_id: trainerId, p_student_ids: [...new Set(studentIds)], p_played_at: playedAt,
       });
@@ -133,11 +156,13 @@ module.exports = function createLessonRecorder(deps) {
   //   entries = [{ sid, games }] (명부 id 확정분만 · 중복 판정은 호출자가 끝낸 뒤)
   //   반환 = { inserted: [행], unattachedSids, degraded?, closed, error? }
   //   · lesson_enrollment_id 는 SCHEMA_OPTIONAL 이다 — 컬럼이 없는 배포에서는 PGRST204 로 INSERT 전체가 죽고
-  //     판수가 통째로 유실된다. 귀속은 부가가치이고 판수 기록이 본체이므로, 실패하면 컬럼을 뺀 축소 재요청으로
-  //     한 번 흡수한다(admin-panel.js:350 과 같은 처리). 조용히 넘기지 않고 degraded 로 올린다.
+  //     판수가 통째로 유실된다. 귀속은 부가가치이고 판수 기록이 본체이므로, **칸이 없다는 오류일 때만** 컬럼을 뺀
+  //     축소 재요청으로 한 번 흡수한다(admin-panel.js:350 과 같은 처리). 조용히 넘기지 않고 degraded 로 올린다.
+  //   · 다른 오류는 저장이 됐는지 모르는 것이다(답만 끊겼을 수 있다) — 다시 넣지 않고 그날 줄을 읽어 본다.
+  //     넣기 전에 없던 줄이 사람마다 있으면 저장된 것이고, 하나도 없으면 실패다. 읽지도 못했으면 uncertain 으로 알린다.
   //   · 여러 명(그룹)은 **한 요청**으로 넣는다 — 같이 들어가거나 같이 안 들어간다.
   //   · 예약 닫기 · 부족 점검은 기록이 들어간 뒤에만 한다(축소 재요청으로 들어간 경우도 같다).
-  async function writeLessonRows({ trainerId, entries, playedAt, memo, createdBy, closeBookings = true }) {
+  async function writeLessonRows({ trainerId, entries, playedAt, memo, createdBy, closeBookings = true, personalOnly = false }) {
     const rows = [], unattachedSids = [];
     for (const e of entries) {
       const enrId = await resolveEnrollmentId(e.sid, trainerId);
@@ -147,10 +172,21 @@ module.exports = function createLessonRecorder(deps) {
     }
     if (!rows.length) return { inserted: [], unattachedSids, closed: 0 };
 
+    const dayRows = () => sbSelect("lesson_sessions", `select=id,student_id,trainer_id,played_at,games,created_by&trainer_id=eq.${Number(trainerId)}`
+      + `&played_at=eq.${playedAt}&student_id=in.(${rows.map((r) => Number(r.student_id)).join(",")})`);
+    const had = trainerId == null ? null : await dayRows().then((l) => new Set(l.map((r) => Number(r.id))), () => null);
     let inserted, degraded = false;
     try { inserted = await sbInsertMany("lesson_sessions", rows); }
     catch (e) {
       console.error("dualwrite_insert", e?.message);
+      if (!columnMissing(e)) {
+        const found = had && await dayRows().then((l) => l.filter((r) => !had.has(Number(r.id)) && r.created_by === String(createdBy)), () => null);
+        const mine = found && rows.map((r) => found.find((x) => Number(x.student_id) === Number(r.student_id) && Number(x.games) === Number(r.games)));
+        if (!mine || (mine.some(Boolean) && !mine.every(Boolean))) return { error: true, uncertain: true, inserted: [], unattachedSids, closed: 0 };
+        if (!mine.every(Boolean)) return { error: true, inserted: [], unattachedSids, closed: 0 };
+        console.error("dualwrite_insert_found", "답은 끊겼지만 저장돼 있다", rows.length);
+        inserted = mine;
+      } else
       try {
         inserted = await sbInsertMany("lesson_sessions", rows.map(({ lesson_enrollment_id, ...r }) => r));
         console.error("dualwrite_enr_column_missing", "lesson_enrollment_id 없이 재기록", rows.length);
@@ -161,7 +197,7 @@ module.exports = function createLessonRecorder(deps) {
       }
     }
     const sids = rows.map((r) => r.student_id);
-    const closed = closeBookings ? await closeBookingsFor(trainerId, sids, playedAt) : 0;
+    const closed = closeBookings ? await closeBookingsFor(trainerId, sids, playedAt, personalOnly) : 0;
     // 판수 부족 알림(§45) — 예약이 닫힌 뒤의 잔여로 본다 · 기다리지 않는다
     if (onGamesChanged) { try { onGamesChanged(sids); } catch (e) { console.error("short_hook", e?.message); } }
     return { inserted: Array.isArray(inserted) ? inserted : [], unattachedSids, degraded, closed };
@@ -171,4 +207,5 @@ module.exports = function createLessonRecorder(deps) {
 };
 
 module.exports.parseLessonDate = parseLessonDate;
+module.exports.columnMissing = columnMissing;
 module.exports.APP_CREATED_BY = APP_CREATED_BY;

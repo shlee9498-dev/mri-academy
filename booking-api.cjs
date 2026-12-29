@@ -961,6 +961,7 @@ module.exports = function mountBookingApi(app, deps) {
   }));
 
   // 「완료」가 already:'session' 으로 닫혔는데 그날 이 트레이너 · 수강생의 기록이 **취소한 기록뿐**이면 여기서 판수를 대신 기록한다(§9.29).
+  //   그날 기록이 **그룹 레슨 것뿐**일 때도 같다 — 같은 날 개인 레슨은 다른 수업이라 따로 빠진다(§9.91.5).
   //   그 밖(진짜 기록이 있다)은 null — 종전대로 already_recorded. 판수 = 보낸 games, 없으면 예약이 잡았던 선차감분(개인 5 · 8 · 10).
   //   그룹 레슨은 group-lessons.cjs 가 따로 한다(같은 날 다른 칸 · 4시간 두 칸).
   async function recordOverVoided(bookingId, playedAt, games, trainerId) {
@@ -970,16 +971,23 @@ module.exports = function mountBookingApi(app, deps) {
     const rows = await sbSelect("lesson_sessions",
       `select=id,games,created_by&student_id=eq.${bk.student_id}&trainer_id=eq.${trainerId}&played_at=eq.${playedAt}`);
     const { voided } = voidState(rows);
-    const live = rows.some((r) => Number(r.games) > 0 && !String(r.created_by || "").startsWith("adjreq:")
+    const live = rows.filter((r) => Number(r.games) > 0 && !String(r.created_by || "").startsWith("adjreq:")
       && !voidRef(r) && !voided.has(Number(r.id)));
-    if (live || !rows.some((r) => voided.has(Number(r.id)))) return null;
+    if (live.length) {
+      const meta = await vouchers.sessionsMeta(live.map((r) => r.id));
+      if (!live.every((r) => meta.get(Number(r.id))?.rule)) return null;      // 그룹 레슨으로 적힌 줄이라고 확인된 것만
+    } else if (!rows.some((r) => voided.has(Number(r.id)))) return null;
     const g = Number.isInteger(games) ? games : Number(bk.games_held || 0);
     if (!(g > 0)) return null;
     const w = await recorder.writeLessonRows({
-      trainerId, entries: [{ sid: bk.student_id, games: g }], playedAt, memo: null, createdBy: "portal",
+      trainerId, entries: [{ sid: bk.student_id, games: g }], playedAt, memo: null, createdBy: "portal", closeBookings: false,
     });
-    if (w.error || !w.inserted?.length) return null;
-    console.log("[booking] 완료 — 취소한 기록만 있던 날이라 판수를 대신 기록", bookingId);
+    if (w.error || !w.inserted?.length) {
+      // 안 들어간 것이 확실하면 예약을 다시 열어 다시 누를 수 있게 한다 · 모르면 열지 않는다(두 번 빠지지 않게)
+      if (!w.uncertain && sbPatch) await sbPatch("slot_bookings", `id=eq.${bookingId}&status=eq.done`, { status: "booked" });
+      return null;
+    }
+    console.log("[booking] 완료 — 취소한 기록이나 그룹 레슨 기록만 있던 날이라 판수를 대신 기록", bookingId);
     let rem = null;
     try { const v = await sbRpc("portal_remaining_for_trainer", { p_student_id: bk.student_id, p_trainer_id: trainerId }); rem = v == null ? null : Number(v); }
     catch { rem = null; }
@@ -1040,15 +1048,15 @@ module.exports = function mountBookingApi(app, deps) {
   async function groupRulesFor(studentId, trainerIds) {
     const ids = [...new Set(trainerIds)];
     if (!ids.length) return new Map();
-    try { const sides = await vouchers.load(studentId); return new Map(ids.map((id) => [id, vouchers.ruleIn(sides, id)])); }
+    try { return await vouchers.rulesFor(studentId, ids); }
     catch (e) { console.error("group_rule_read", e?.status || e?.message); return new Map(ids.map((id) => [id, null])); }
   }
-  const PERIOD_TEXT = "이용 기간이 끝나는 날보다 뒤의 수업이에요. 고객센터에 말하면 끝나는 날을 미룰 수 있어요";
-  // 새로 잡는 수업이 남은 P 의 이용 기간 안인가(§9.91.5) — 이미 잡은 수업 · 레벨 테스트 · 직강은 보지 않는다. 읽기 실패는 막지 않는다(예약은 DB 함수가 판정).
+  const PERIOD_TEXT = "이용 기간이 끝나서 새 수업을 잡을 수 없어요. 고객센터에 말하면 끝나는 날을 미룰 수 있어요";
+  // 예약하는 지금이 남은 P 의 이용 기간 안인가(§9.91.5 · 끝나는 날까지 잡으면 수업은 그 뒤여도 된다) — 이미 잡은 수업 · 레벨 테스트 · 직강은 보지 않는다. 읽기 실패는 막지 않는다(예약은 DB 함수가 판정).
   async function periodEnded(studentId, slot, durationMin) {
     if (!slot || !(slot.lesson_type === "personal" || GROUP_TYPES.has(slot.lesson_type)) || !slot.slot_start) return false;
     const need = slot.lesson_type === "personal" ? PERSONAL_LENGTHS.find((p) => p.min === (durationMin || slot.duration_min))?.games || 1 : 1;
-    try { return await vouchers.endedFor({ studentId, trainerId: slot.trainer_id, on: kstDate(slot.slot_start), need }); }
+    try { return await vouchers.endedFor({ studentId, trainerId: slot.trainer_id, on: vouchers.today(), need }); }
     catch (e) { console.error("voucher_period_read", e?.status || e?.message); return false; }
   }
 

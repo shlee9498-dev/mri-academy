@@ -560,12 +560,12 @@ module.exports = function mountStudentPortal(app, deps) {
             student_id: req.portal.sub, student_name: stu.name,
             trainer_id: targetTrainer ?? null, trainer_name: trainerName,
             kind: p.kind, amount: parsed.won, games: parsed.games, quantity: parsed.quantity,
-            paid_on: kstToday(),
+            paid_on: parsed.paidOn || kstToday(),
             // 채널을 적는다 — 승인 때 §18d 가 이 값으로 수수료(그로블 4.84%)를 기록한다. 종전 앱 신청은 null(= 계좌이체).
             pay_channel: isCard ? "groble" : "transfer",
             deposit_ref: isCard ? parsed.orderNo : null,
             // 입금자명은 memo 로 간다 — 전용 칸을 만들지 않는다(§18 표를 그대로 쓴다). 카드는 주문번호가 deposit_ref 에 있다.
-            memo: isCard ? "앱 카드 결제 신청" : `앱 입금 신청 · 입금자 ${parsed.depositor}`,
+            memo: isCard ? `앱 카드 결제 신청${parsed.paidOn ? "" : " · 결제일 안 적음"}` : `앱 입금 신청 · 입금자 ${parsed.depositor}`,
             // 현금영수증 번호 원문은 이 칸 한 곳에만 둔다(계약 §9.5 — 오너 카드만 원문 · 나머지 뒤 4자리).
             cash_receipt_purpose: parsed.cashReceipt?.purpose ?? null,
             cash_receipt_number: parsed.cashReceipt?.number ?? null,

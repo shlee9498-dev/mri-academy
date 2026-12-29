@@ -23,7 +23,7 @@ function fakeDb({ carry = 0, enrollments = [], usedByEnr = {}, failInsert = 0, c
     },
     sbInsertMany: async (table, rows) => {
       log.inserts.push({ table, rows });
-      if (insertFails > 0) { insertFails--; throw new Error("PGRST204"); }
+      if (insertFails > 0) { insertFails--; throw Object.assign(new Error("400"), { status: 400, body: JSON.stringify({ code: "PGRST204" }) }); }
       return rows.map((r) => ({ id: nextId++, ...r }));
     },
     sbRpc: async (fn, args) => { log.rpc.push({ fn, args }); return { closed }; },

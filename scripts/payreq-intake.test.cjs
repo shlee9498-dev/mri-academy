@@ -186,5 +186,5 @@ test("계약 키 — 응답에 쓰는 키가 앱 가드 어간에 안 걸린다"
     const n = k.toLowerCase();
     assert.equal(STEM.some((s) => n.includes(s)), false, k);
   }
-  assert.deepEqual([...P.PAYREQ_KEYS].sort(), ["cashReceipt", "confirmDuplicate", "depositorName", "method", "orderNo", "productKey", "quantity", "trainerId"]);
+  assert.deepEqual([...P.PAYREQ_KEYS].sort(), ["cashReceipt", "confirmDuplicate", "depositorName", "method", "orderNo", "paidOn", "productKey", "quantity", "trainerId"]);
 });

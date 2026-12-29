@@ -11,10 +11,10 @@ const kst = (ymd, hm) => new Date(`${ymd}T${hm}:00+09:00`).toISOString();
 const kstDate = (v) => new Date(Date.parse(v) + 9 * 3600_000).toISOString().slice(0, 10);
 
 function splitTop(s) { const out = []; let d = 0, c = "", q = false; for (const ch of s) { if (ch === '"') q = !q; if (!q && ch === "(") d++; if (!q && ch === ")") d--; if (ch === "," && !d && !q) { out.push(c); c = ""; } else c += ch; } if (c) out.push(c); return out; }
-function world({ enroll = [], sessions = [], slots = [], bookings = [], now = kst("2027-01-20", "23:00"), slow = false } = {}) {
+function world({ enroll = [], sessions = [], slots = [], bookings = [], now = kst("2027-01-20", "23:00"), slow = false, wrap = null } = {}) {
   const db = {
     students: [{ id: S, trainer_id: T, carry_games: 0 }, { id: 11, trainer_id: T, carry_games: 0 }],
-    lesson_enrollments: [], payments: [], payment_requests: [], bank_alerts: [], admin_audit: [],
+    lesson_enrollments: [], payments: [], payment_requests: [], bank_alerts: [], admin_audit: [], games_adjust_requests: [],
     lesson_sessions: sessions.map((s, i) => ({ id: 500 + i, student_id: S, trainer_id: T, created_by: "portal", lesson_enrollment_id: null, memo: null, ...s })),
     trainer_slots: slots.map((s) => ({ trainer_id: T, lesson_type: "participate", ...s })),
     slot_bookings: bookings.map((b) => ({ student_id: S, status: "booked", games_held: 0, span_head_id: null, duration_min: null, ...b })),
@@ -46,13 +46,22 @@ function world({ enroll = [], sessions = [], slots = [], bookings = [], now = ks
     return JSON.parse(JSON.stringify(rows.sort((a, b) => (a.id || 0) - (b.id || 0)).slice(0, lim)));
   };
   const fail = { audit: null };
-  const sbInsert = async (table, row) => { await tick(); if (table === "admin_audit" && fail.audit === row.action) throw new Error("audit down"); const r = { id: ++seq, ...row }; (db[table] = db[table] || []).push(r); return r; };
+  const sbInsert = async (table, row) => { await tick(); if (table === "admin_audit" && fail.audit === row.action) throw new Error("audit down"); const r = { id: ++seq, ...(table === "games_adjust_requests" ? { status: "pending", created_at: now } : {}), ...row }; (db[table] = db[table] || []).push(r); return r; };
   const sbInsertMany = async (table, rows) => { await tick(); return rows.map((row) => { const r = { id: ++seq, ...row }; db[table].push(r); return { ...r }; }); };
   const sbPatch = async (table, q, patch) => { const m = /^id=eq\.(\d+)&status=eq\.(\w+)$/.exec(q); for (const r of db[table]) if (r.id === Number(m[1]) && r.status === m[2]) Object.assign(r, patch); };
   const left = () => db.lesson_enrollments.filter((e) => e.student_id === S).reduce((n, e) => n + e.games_total, 0) - db.lesson_sessions.filter((s) => s.student_id === S).reduce((n, s) => n + s.games, 0);
   const sbRpc = async (fn, a) => {
     await tick();
     if (fn === "portal_remaining_for_trainer") return left();
+    if (fn === "decide_games_adjustment") {                          // §46 — 대기 중일 때만 · 승인이면 반대 부호의 줄 하나
+      const q = db.games_adjust_requests.find((x) => x.id === a.p_request_id);
+      if (!q) return { error: "not_found" };
+      if (q.status !== "pending") return { error: "already_decided", status: q.status };
+      q.status = a.p_approve ? "approved" : "rejected"; q.decided_by = a.p_decided_by; q.decided_at = now;
+      if (!a.p_approve) return { ok: true, studentId: q.student_id };
+      const row = { id: ++seq, student_id: q.student_id, trainer_id: q.trainer_id, played_at: q.played_at, games: -q.remaining_delta, created_by: `adjreq:${q.id}`, created_at: now, memo: null };
+      db.lesson_sessions.push(row); return { ok: true, sessionId: row.id, studentId: q.student_id, remainingAfter: left() };
+    }
     if (fn === "complete_bookings_for_session") { let n = 0; for (const b of db.slot_bookings) { const s = db.trainer_slots.find((x) => x.id === b.slot_id);
       if (a.p_student_ids.includes(b.student_id) && s.trainer_id === a.p_trainer_id && kstDate(s.slot_start) === a.p_played_at && ["booked", "pending_review"].includes(b.status)) { b.status = "done"; n++; } } return { closed: n }; }
     assert.equal(fn, "record_lesson_from_booking");
@@ -68,13 +77,14 @@ function world({ enroll = [], sessions = [], slots = [], bookings = [], now = ks
     db.lesson_sessions.push(row); b.status = "done";
     return { recorded: true, games: a.p_games, playedAt: day, sessionId: row.id, remainingAfter: left() };
   };
-  const vouchers = V.voucherRules({ sbSelect, sbInsert, now: () => Date.parse(now) });
-  const recorder = createLessonRecorder({ sbSelect, sbInsertMany, sbRpc });
+  const deps = { sbSelect, sbInsert, sbInsertMany, sbPatch, sbRpc }; wrap?.(deps, db);   // 답이 끊기는 경우 따위를 시험이 끼워 넣는다
+  const vouchers = V.voucherRules({ ...deps, now: () => Date.parse(now) });
+  const recorder = createLessonRecorder(deps);
   const told = [];
-  const g = groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, notifyOwner: (x) => told.push(x) });
+  const g = groupLessons({ ...deps, recorder, vouchers, notifyOwner: (x) => told.push(x) });
   const staff = { id: T, name: "가짜 트레이너" };
   const done = async (id, o = {}) => { try { return await g.complete({ staff, h: await g.head(id), ...o }); } catch (e) { if (!e.stop) throw e; return { stopped: e.code }; } };
-  return { db, deps: { sbSelect, sbInsert, sbInsertMany, sbPatch, sbRpc }, g, vouchers, recorder, staff, told, done, fail, spent: () => db.lesson_sessions.reduce((n, s) => n + s.games, 0), st: (id) => db.slot_bookings.find((b) => b.id === id).status };
+  return { db, deps, g, vouchers, recorder, staff, told, done, fail, spent: () => db.lesson_sessions.reduce((n, s) => n + s.games, 0), st: (id) => db.slot_bookings.find((b) => b.id === id).status };
 }
 
 module.exports = { world, kst, T, S };
