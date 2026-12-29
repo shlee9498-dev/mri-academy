@@ -62,8 +62,13 @@
     }
   ],
   "fallbackSubtitle": "방금 구간 기록했어. 표적 하나 더 잡고 따라가 봐.",
+  "fallbackCueFile": "/audio/yubi-coach/tracking_next_set_01.mp3",
   "deepTips": [
     "같은 실수가 이어져. 감도를 한 칸 낮추고 팔로 미는 감각부터 다시 잡아 보자.",
     "이번엔 발 얘기야. 캐릭터를 표적과 같은 방향으로 움직이면서 쏘면 따라가기가 쉬워져."
+  ],
+  "deepTipCueFiles": [
+    "/audio/yubi-coach/tracking_tip_01.mp3",
+    "/audio/yubi-coach/tracking_tip_02.mp3"
   ]
 }

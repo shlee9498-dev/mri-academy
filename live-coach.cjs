@@ -181,7 +181,7 @@ function judge(drill, cv, setNo) {
     const dynamic = f.dynamicTemplate && evalCondition(f.dynamicTtsWhen || "false", ctx) ? fillTemplate(f.dynamicTemplate, ctx) : "";
     return { faultCode: f.code, subtitle: f.prebakedSubtitle, cueFile: f.prebakedCueFile, dynamicLine: dynamic, good: /^(GOOD|OK)_/.test(f.code) };
   }
-  return { faultCode: "NONE", subtitle: drill.fallbackSubtitle || "", cueFile: null, dynamicLine: "", good: false };
+  return { faultCode: "NONE", subtitle: drill.fallbackSubtitle || "", cueFile: drill.fallbackCueFile || null, dynamicLine: "", good: false };
 }
 
 // ── Vision 확인(Gemini 2.5 Flash 구조화 출력) — 시트가 훈련 화면인지와 확신도만 묻는다 ──
@@ -680,14 +680,15 @@ function mountLiveCoach(app, deps = {}) {
     if (!j.good && j.faultCode === s.lastFault) s.sameFault++; else s.sameFault = j.good || j.faultCode === "NONE" ? 0 : 1;
     s.lastFault = j.faultCode;
     if (s.sameFault >= SAME_FAULT_LIMIT && Array.isArray(drill.deepTips) && drill.deepTips.length) {
-      line = drill.deepTips[(s.sameFault - SAME_FAULT_LIMIT) % drill.deepTips.length]; cueFile = null; dynamicLine = "";   // 같은 잔소리 3번째부터는 다른 팁
+      const k = (s.sameFault - SAME_FAULT_LIMIT) % drill.deepTips.length;
+      line = drill.deepTips[k]; cueFile = (drill.deepTipCueFiles || [])[k] || null; dynamicLine = "";   // 같은 잔소리 3번째부터는 다른 팁
     }
     if (dynamicLine && !hasBannedWord(dynamicLine)) line = dynamicLine;
     if (!line || hasBannedWord(line)) return quiet("wording");
 
-    // 목소리 — 사전 녹음 파일 → 맞춤 합성 → 자막 + 브라우저 음성
-    let cueUrl = null, voiceUrl = null, speakMode = "browser";
-    if (line === j.subtitle && cueFile) {
+    // 목소리 — 고정 문장은 사전 녹음 파일, 숫자가 든 문장은 맞춤 합성. 둘 다 없으면 자막만
+    let cueUrl = null, voiceUrl = null, speakMode = "subtitle";
+    if (line !== dynamicLine && cueFile) {
       const cue = voice.resolveCue(cueFile);
       if (cue && cue.cueUrl) { cueUrl = cue.cueUrl; speakMode = "cue"; s.cuesPrebaked++; }
     }

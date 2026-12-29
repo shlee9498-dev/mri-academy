@@ -76,8 +76,13 @@
     }
   ],
   "fallbackSubtitle": "방금 탄창 기록했어. 장전하고 같은 자리에 한 번 더 쏴 봐.",
+  "fallbackCueFile": "/audio/yubi-coach/spray_next_set_01.mp3",
   "deepTips": [
     "같은 쪽으로 세 번 샜어. 이번엔 15발에서 한 번 끊고 다시 쏴 봐, 실전에서도 그게 더 잘 맞아.",
     "앉아쏘기 타이밍을 바꿔 보자. 초탄 다섯 발 안에 앉으면 뒤쪽 퍼짐이 확 줄어."
+  ],
+  "deepTipCueFiles": [
+    "/audio/yubi-coach/spray_tip_01.mp3",
+    "/audio/yubi-coach/spray_tip_02.mp3"
   ]
 }

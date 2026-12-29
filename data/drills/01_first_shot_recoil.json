@@ -94,8 +94,13 @@
     }
   ],
   "fallbackSubtitle": "방금 세트 기록했어. 같은 자리에서 한 세트 더 쏴 봐.",
+  "fallbackCueFile": "/audio/yubi-coach/recoil_next_set_01.mp3",
   "deepTips": [
     "같은 실수가 세 번째야. 잔소리 대신 팁 하나. 수직 감도를 1.0에서 1.1로 올리면 덜 당겨도 같은 폭이 내려가.",
     "이번엔 자세부터 보자. 마우스를 쥔 손목이 떠 있으면 첫 발 타이밍이 늦어. 손목 뿌리를 패드에 붙이고 쏴 봐."
+  ],
+  "deepTipCueFiles": [
+    "/audio/yubi-coach/recoil_tip_01.mp3",
+    "/audio/yubi-coach/recoil_tip_02.mp3"
   ]
 }

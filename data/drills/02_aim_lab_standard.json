@@ -84,8 +84,13 @@
     }
   ],
   "fallbackSubtitle": "방금 판 기록했어. 명중률 팔십을 먼저 보고 한 판 더 가자.",
+  "fallbackCueFile": "/audio/yubi-coach/aimlab_next_set_01.mp3",
   "deepTips": [
     "같은 자리에서 세 번 막혔어. 감도를 건드려 보자. 화면 끝에서 끝까지 마우스가 패드 절반을 쓰는지 확인해 봐.",
     "이번엔 눈 얘기야. 조준점 말고 다음 타겟을 먼저 보고 손이 따라가게 해 봐."
+  ],
+  "deepTipCueFiles": [
+    "/audio/yubi-coach/aimlab_tip_01.mp3",
+    "/audio/yubi-coach/aimlab_tip_02.mp3"
   ]
 }
