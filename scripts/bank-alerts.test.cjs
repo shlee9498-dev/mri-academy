@@ -1991,6 +1991,25 @@ test("§9.45.8 넷째 옛 글이 대기 신청과 짝지어져 있을 때도 같
   }
 });
 
+test("§9.45.8 넷째 글의 버튼이 거의 같은 때 두 번 처리돼도 한 번 들어간다 — 서버 하나 · 둘, DB 왕복 0 · 40 · 200ms, 0 ~ 400ms 차이, 재결제 · 새 수강생, 카드 신청을 반려한 뒤", async () => {
+  const sleep = (n) => new Promise((r) => setTimeout(r, n));
+  const one = async (kind, two, L, d, card) => {
+    const what = `${kind} · 서버 ${two ? "둘" : "하나"} · DB ${L}ms · ${d}ms 차이${card ? " · 카드 반려 뒤" : ""}`, hook = {}, who = kind === "banknew" ? "김새봄" : "홍길동";
+    const [a, c, t] = twoServers({}, { hook, autoKnown: false });
+    await a.send(dep(55000, who));
+    if (card) t.payment_requests.push(reqRow(41, 55000, 10, { status: "rejected", decided_at: atH(0), pay_channel: "groble", student_id: kind === "banknew" ? null : 99, student_name: who }));
+    const btn = idsOf(a).find((x) => x.startsWith(kind));
+    assert.ok(btn, what);
+    if (L) for (const k of ["select", "insert", "inserted", "patch", "patched"]) hook[k] = () => sleep(L / 2);
+    await Promise.all([a.click(btn), sleep(d).then(() => (two ? c : a).click(btn))]);
+    assert.deepEqual([t.payments.length, a.points(), t.payment_requests.filter((q) => q.status === "pending").length], [1, 10, 0], what);
+    assert.equal(t.bank_alerts[0].match_ref, t.payment_requests.find((q) => q.status === "approved").id, what);
+  };
+  const all = [];
+  for (const kind of ["bankok", "banknew"]) for (const two of [false, true]) for (const L of [0, 40, 200]) for (const d of [0, 30, 100, 150, 400]) for (const card of [false, true]) all.push(one(kind, two, L, d, card));
+  await Promise.all(all);
+});
+
 // ── 무작위 순서 — 한 번 낸 돈(55,000원) · 신청 0~3건 · 끊김 · 꺼짐 · 겹쳐 누름. 원장은 정직하다(통장에 한 번 찍힌 것을 안다).
 //   셋 가운데 하나(번호가 3의 배수)는 알림이 며칠씩 늦는다 — 시작한 때부터 많아야 13일쯤이라 늘 14일 안이다.
 //   또 하나(나머지가 1)는 입금이 온 뒤 이틀을 넘겨 다른 금액 신청이 들어온다 — 옛 입금 글이 답 없이 남아 있을 때.
