@@ -12,6 +12,7 @@ ga.js
 apply.html
 privacy.html
 terms.html
+lesson-rules.js
 consent.html
 payment-success.html
 payment-fail.html
@@ -83,9 +84,9 @@ img/trainers/jg-frame.jpg
 img/trainers/mr-frame.jpg
 img/yubiseo/yubi-v2-coach-main.webp
 img/yubiseo/yubi-v2-coach-chic.webp
-img/yubiseo/mri_site_santa_alive_wave.webm
-img/yubiseo/mri_site_santa_alive_blanket.webm
-img/yubiseo/mri_site_santa_avatar.webp
+img/three/leveltest.mp4
+img/three/leveltest.webp
+img/three/personal.mp4
 img/a/range_target.jpg
 img/a/range_target.mp4
 img/a/range_target.webm
@@ -97,9 +98,9 @@ img/trainers/portrait_jungu.webp
 img/hero/target-before.jpg
 img/hero/target-after.jpg
 img/hero/intro-poster.jpg
-img/hero/mri_hero_1080p_christmas.webm
-img/hero/mri_hero_1080p_christmas.mp4
-img/hero/mri_hero_1080p_christmas_poster.webp
+img/three/personal.webp
+img/three/squad.mp4
+img/three/squad.webp
 img/hero/survivor_emblem.png
 img/gmi-logo.png
 img/brand/mri_badge_hex.webp

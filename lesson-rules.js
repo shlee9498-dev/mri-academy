@@ -11,6 +11,9 @@
   var NEW_RULES_FROM = "2027-01-09";
   var VALID_MONTHS = 6;
   var GROUP_P = [{ min: 120, games: 5 }, { min: 180, games: 8 }, { min: 240, games: 10 }];
+  var UNIT = "회";                       // 사이트에 보이는 단위 글자(앱은 P · 1P = 1회). 토스 심사 때문에 회로 적는다 — 바꾸려면 여기와 공지
+  // 길이별 표를 글로 — "2시간 5회 · 3시간 8회 · 4시간 10회"
+  function groupText(unit) { return GROUP_P.map(function (g) { return g.min / 60 + "시간 " + g.games + (unit || UNIT); }).join(" · "); }
   var DATE = /^\d{4}-\d{2}-\d{2}$/;
   function kstToday(ms) { return new Date((ms === undefined ? Date.now() : ms) + 9 * 3600000).toISOString().slice(0, 10); }
   // 결제한 날이 새 규칙인가 — 날짜를 모르면 아니다(전에 산 것으로 친다)
@@ -25,7 +28,7 @@
   }
   // 마지막으로 쓸 수 있는 날 — 새 규칙 결제분만 · 없으면 null
   function endsOn(paidOn) { return isNewRule(paidOn) ? addMonths(paidOn, VALID_MONTHS) : null; }
-  return { NEW_RULES_FROM: NEW_RULES_FROM, VALID_MONTHS: VALID_MONTHS, GROUP_P: GROUP_P, kstToday: kstToday, isNewRule: isNewRule,
+  return { NEW_RULES_FROM: NEW_RULES_FROM, VALID_MONTHS: VALID_MONTHS, GROUP_P: GROUP_P, UNIT: UNIT, groupText: groupText, kstToday: kstToday, isNewRule: isNewRule,
     addMonths: addMonths, endsOn: endsOn, md: md, dayBefore: dayBefore,
     LAST_OLD_DAY: dayBefore(NEW_RULES_FROM), FROM_TEXT: md(NEW_RULES_FROM) + " 결제분부터" };
 });
