@@ -64,3 +64,8 @@ test("그룹 규칙은 결제분별 — 옛 판수가 남아 있으면 옛 규�
   assert.equal(u(0, 0), false);     // 새로 산 게 없다 → 옛 규칙(새 규칙은 기준 이후 결제분부터)
   assert.equal(u(null, 33), false); assert.equal(u(undefined, 0), false);   // 잔여를 못 읽으면 옛 규칙
 });
+
+test("앱에 보일 그룹 레슨 차감표(§9.91.4) — 2시간 5P · 3시간 8P · 4시간 10P · 완료할 때와 같은 식", () => {
+  assert.deepEqual(L.GROUP_PRICES.map((g) => [g.min, g.games]), [[120, 5], [180, 8], [240, 10]]);
+  for (const g of L.GROUP_PRICES) assert.equal(L.groupGamesForMinutes(g.min), g.games);
+});

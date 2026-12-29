@@ -137,7 +137,7 @@ module.exports = function createLessonRecorder(deps) {
   //     한 번 흡수한다(admin-panel.js:350 과 같은 처리). 조용히 넘기지 않고 degraded 로 올린다.
   //   · 여러 명(그룹)은 **한 요청**으로 넣는다 — 같이 들어가거나 같이 안 들어간다.
   //   · 예약 닫기 · 부족 점검은 기록이 들어간 뒤에만 한다(축소 재요청으로 들어간 경우도 같다).
-  async function writeLessonRows({ trainerId, entries, playedAt, memo, createdBy }) {
+  async function writeLessonRows({ trainerId, entries, playedAt, memo, createdBy, closeBookings = true }) {
     const rows = [], unattachedSids = [];
     for (const e of entries) {
       const enrId = await resolveEnrollmentId(e.sid, trainerId);
@@ -161,7 +161,7 @@ module.exports = function createLessonRecorder(deps) {
       }
     }
     const sids = rows.map((r) => r.student_id);
-    const closed = await closeBookingsFor(trainerId, sids, playedAt);
+    const closed = closeBookings ? await closeBookingsFor(trainerId, sids, playedAt) : 0;
     // 판수 부족 알림(§45) — 예약이 닫힌 뒤의 잔여로 본다 · 기다리지 않는다
     if (onGamesChanged) { try { onGamesChanged(sids); } catch (e) { console.error("short_hook", e?.message); } }
     return { inserted: Array.isArray(inserted) ? inserted : [], unattachedSids, degraded, closed };

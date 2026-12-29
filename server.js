@@ -9654,6 +9654,8 @@ require("./notices.cjs")(app, {
     opsSet: (key, value) => sbUpsert("ops_state", { key, value, updated_at: new Date().toISOString() }, "key"),
     dm: discordDM, ownerDiscordId: process.env.MRI_OWNER_ID,
   });
+  // 원하는 시간 남기기(계약 §9.91.3) — 위와 같은 표에 넣고 원장에게 바로 알린다. 예약이 아니다
+  require("./lesson-wish.cjs").mountLessonWish(app, { sbSelect, sbInsert, sbPatch, limit, portal: studentPortal, dm: discordDM, ownerDiscordId: process.env.MRI_OWNER_ID });
   if (process.env.SUPABASE_URL) setInterval(() => timePrefs.digestTick().catch((e) => console.error("[time-prefs] digest", e?.status || e?.message)), 10 * 60_000).unref?.();
 }
 // 오너 알림 본문 — 승인 카드(adjreqPortalCard)와 같은 줄 모양. 운영진 DM 이라 반말이다.

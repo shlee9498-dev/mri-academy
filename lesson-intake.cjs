@@ -33,10 +33,9 @@ function blockedAt(startIso, durationMin) {
   return overlapsBlocked(DAY_KEYS[k.getUTCDay()], s, s + (Number(durationMin) || 30));
 }
 const BLOCKED_TEXT = "수요일과 일요일 오후 6시부터 9시는 고를 수 없어요. 다른 시간을 골라 주세요";
-// 예약 화면의 원장 레슨 칸이 막힌 시간에 걸치나 — 직강 칸은 그 시간의 주인이라 막지 않는다
-const LESSON_SLOT = new Set(["personal", "spectate", "participate"]);
+// 예약 화면의 원장 칸이 막힌 시간에 걸치나 — 직강 칸은 그 시간의 주인이라 막지 않는다(레슨 · 레벨 테스트는 막는다)
 const blockedLeadSlot = (slot, leadId) => !!slot && leadId != null && Number(slot.trainer_id) === Number(leadId)
-  && LESSON_SLOT.has(slot.lesson_type) && blockedAt(slot.slot_start, slot.duration_min);
+  && slot.lesson_type !== "course" && blockedAt(slot.slot_start, slot.duration_min);
 
 // ── 수강생이 지금까지 누구에게 배웠나(명부 담당 · 살아 있는 등록 · 최근 90일 수업)
 const RECENT_DAYS = 90;

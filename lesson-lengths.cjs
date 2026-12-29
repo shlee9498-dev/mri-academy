@@ -37,29 +37,18 @@ const hoursLabel = (h) => {
   return `${whole}시간${half ? " 30분" : ""}`;
 };
 
-// ── 그룹 참여형 시간당 차감(계약 §9.70 · 오너 OK 11/12 「a 올려 수정해」) ──
-//   2시간 묶음마다 새로 센다 — 묶음 안 첫 1시간 3판 · 2시간째(연강) +2판 = 5판.
-//   1시간 3 · 2시간 5 · 3시간 8 · 4시간 10. 시작한 시간을 한 시간으로 센다(30분 3판 · 1시간 30분 5판 — §9.70 확인 필요 ③).
-//   이 날 이후 **연 칸**(trainer_slots.created_at) + 이 날 이후 **결제분**으로 듣는 수강생만 — 그 밖은 옛 규칙(진행한 판 = 판수).
-const GROUP_HOURLY_FROM = "2026-11-13T00:00:00+09:00";
+// ── 그룹 레슨 길이별 P(계약 §9.91.5) ── 길이만 본다. 누구에게 어떤 규칙인지는 voucher-rules.cjs · 기준일은 lesson-rules.js 한 곳.
+//   2시간 묶음마다 새로 센다 — 묶음 안 첫 1시간 3 · 2시간째 +2 = 5. 1시간 3 · 1시간 30분 5 · 2시간 5 · 3시간 8 · 4시간 10.
+//   새 규칙에서는 빠지는 P · 전에 산 P 에서는 넘지 않는 최대다. (11/13 기준으로 나누던 판정은 2026-12-30 오너 확정으로 없앴다)
 function groupGamesForMinutes(min) {
   const m = Number(min);
-  if (!Number.isInteger(m) || m <= 0) return null;
+  if (min == null || !Number.isInteger(m) || m <= 0) return null;
   const blocks = Math.floor(m / 120), rem = m - blocks * 120;
   return blocks * 5 + (rem === 0 ? 0 : rem <= 60 ? 3 : 5);
 }
-// 이 칸이 시간당 규칙 후보인가 — 그룹(참여형 · 관전형 · 오너 확정 11/12) · 기준 시각 이후에 연 칸
-const isHourlyGroupSlot = (slot) => (slot?.lesson_type === "participate" || slot?.lesson_type === "spectate")
-  && Number.isFinite(Date.parse(slot?.created_at)) && Date.parse(slot.created_at) >= Date.parse(GROUP_HOURLY_FROM);
-// 이 수강생이 새 규칙 판수로 듣는가(§9.70.3 · 오너 확정 11/12 「기존 잔여 판수엔 적용하지 않음」).
-//   판수는 먼저 산 것부터 쓴다고 본다 — 그 트레이너 잔여에서 기준 이후 결제분(등록 created_at ≥ 기준)을 빼고도 남으면
-//   아직 옛 판수를 쓰는 중 → 옛 규칙(진행한 판 = 판수). 0 이하면 새 판수 → 시간당.
-//   remaining: 기록 전 그 트레이너 잔여(portal_remaining_for_trainer) · newGranted: 기준 이후 등록 판수 합(+보너스)
-function usesNewGroupRule(remaining, newGranted) {
-  if (remaining == null || remaining === "") return false;   // 잔여를 못 읽으면 옛 규칙(트레이너 입력)
-  const r = Number(remaining), n = Number(newGranted) || 0;
-  if (!Number.isFinite(r) || n <= 0) return false;           // 기준 이후 결제분이 없으면 옛 규칙
-  return r - n <= 0;
-}
+// 앱 · 사이트에 보이는 표 — 2시간 5P · 3시간 8P · 4시간 10P
+const GROUP_PRICES = Object.freeze(require("./lesson-rules.js").GROUP_P.map((g) => Object.freeze({ ...g })));
+// 예약 없이 적는 그룹 수업의 길이(계약 §9.9) — 칸 길이표 + 4시간(두 칸을 한 번에 적을 때)
+const GROUP_RECORD_MINUTES = Object.freeze([...new Set([...GROUP_LENGTHS, 240])]);
 
-module.exports = { GROUP_HOURLY_FROM, groupGamesForMinutes, isHourlyGroupSlot, usesNewGroupRule, PERSONAL_LENGTHS, PERSONAL_DURATIONS, GROUP_LENGTHS, LEVEL_TEST_LENGTHS, gamesForMinutes, HOURS_TO_GAMES, hoursLabel };
+module.exports = { GROUP_PRICES, GROUP_RECORD_MINUTES, groupGamesForMinutes, PERSONAL_LENGTHS, PERSONAL_DURATIONS, GROUP_LENGTHS, LEVEL_TEST_LENGTHS, gamesForMinutes, HOURS_TO_GAMES, hoursLabel };

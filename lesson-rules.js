@@ -1,0 +1,31 @@
+// ═══════════════ 레슨 이용 규칙 — 한 곳 (계약 trainer-portal-api §9.91.5 · 2026-12-30 오너 확정) ═══════════════
+// 서버(require) · 사이트(<script src>) · 약관 시험이 모두 이 파일을 본다. 기준일을 바꾸면 여기 한 줄만 고친다.
+//   가르는 값은 **결제하거나 입금한 날(한국 날짜)** 하나다. 등록한 날 · 시각은 보지 않는다.
+//   기준일 전 결제: 그룹 레슨 한 판에 1P(길이별 최대까지) · 이용 기간 없음 · 레벨 테스트 없이 시작
+//   기준일부터 결제: 그룹 레슨 길이별 P · 결제일부터 6개월 · 처음 사는 분은 레벨 테스트 먼저
+(function (root, make) {
+  var api = make();
+  if (typeof module === "object" && module.exports) module.exports = api; else root.LESSON_RULES = api;
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+  var NEW_RULES_FROM = "2027-01-09";
+  var VALID_MONTHS = 6;
+  var GROUP_P = [{ min: 120, games: 5 }, { min: 180, games: 8 }, { min: 240, games: 10 }];
+  var DATE = /^\d{4}-\d{2}-\d{2}$/;
+  function kstToday(ms) { return new Date((ms === undefined ? Date.now() : ms) + 9 * 3600000).toISOString().slice(0, 10); }
+  // 결제한 날이 새 규칙인가 — 날짜를 모르면 아니다(전에 산 것으로 친다)
+  function isNewRule(paidOn) { return typeof paidOn === "string" && DATE.test(paidOn) && paidOn >= NEW_RULES_FROM; }
+  function md(ymd) { return Number(ymd.slice(5, 7)) + "월 " + Number(ymd.slice(8, 10)) + "일"; }
+  function dayBefore(ymd) { return new Date(Date.parse(ymd + "T00:00:00Z") - 86400000).toISOString().slice(0, 10); }
+  // n달 뒤 같은 날 · 그달에 그날이 없으면 그달 마지막 날(8월 31일 → 2월 28일 · 29일)
+  function addMonths(ymd, n) {
+    var y = Number(ymd.slice(0, 4)), m = Number(ymd.slice(5, 7)) - 1 + n, d = Number(ymd.slice(8, 10));
+    var last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return new Date(Date.UTC(y, m, Math.min(d, last))).toISOString().slice(0, 10);
+  }
+  // 마지막으로 쓸 수 있는 날 — 새 규칙 결제분만 · 없으면 null
+  function endsOn(paidOn) { return isNewRule(paidOn) ? addMonths(paidOn, VALID_MONTHS) : null; }
+  return { NEW_RULES_FROM: NEW_RULES_FROM, VALID_MONTHS: VALID_MONTHS, GROUP_P: GROUP_P, kstToday: kstToday, isNewRule: isNewRule,
+    addMonths: addMonths, endsOn: endsOn, md: md, dayBefore: dayBefore,
+    LAST_OLD_DAY: dayBefore(NEW_RULES_FROM), FROM_TEXT: md(NEW_RULES_FROM) + " 결제분부터" };
+});
