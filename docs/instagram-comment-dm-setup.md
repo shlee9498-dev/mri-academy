@@ -62,9 +62,9 @@ Railway 서비스(`robust-embrace`) -> **Variables**에 아래 환경변수를 �
 | 슬러그 | 트리거 키워드 | 팔로우 게이트 | 목적지 및 안내 |
 | --- | --- | --- | --- |
 | `scan` | `진단`, `자가진단`, `MRI` | 적용 | 30초 무료 배그 MRI 자가진단기 (`https://mriacademy.gg/scan?utm_source=instagram&utm_medium=dm&utm_content=scan`) |
-| `leveltest` | `레벨`, `레벨테스트`, `수강`, `신청`, `강의` | 적용 | 레벨테스트(20,000원) · 개인레슨 · 스쿼드 강의 신청 (`https://mriacademy.gg/apply.html?utm_source=instagram&utm_medium=dm&utm_content=leveltest`) |
+| `leveltest` | `레벨`, `레벨테스트`, `수강`, `신청`, `강의` | 적용 | 레벨 테스트(20,000원) · 개인레슨 · 스쿼드 강의 신청 (`https://mriacademy.gg/apply.html?utm_source=instagram&utm_medium=dm&utm_content=leveltest`) |
 | `clan` | `클랜`, `GmI`, `가입` | 적용 | GmI 클랜 (110명+, 만 18세+, 500h+, 주 2회 접속, 가입비 없음, `https://discord.gg/YfZD8d22wJ`) |
-| `settings` | `감도`, `설정`, `키설정` | 적용 | 2026 최신 배그 키설정/감도 최적화 영상 (`https://youtu.be/cx12jXleqGw`) + 레벨테스트 신청 |
+| `settings` | `감도`, `설정`, `키설정` | 적용 | 2026 최신 배그 키설정/감도 최적화 영상 (`https://youtu.be/cx12jXleqGw`) + 레벨 테스트 신청 |
 | `map` | `지도`, `지명`, `미라마`, `에란겔` | 적용 | 배그 지명/전술 해부 풀강의(미라마 v5, 에란겔) + 무료 자가진단 (`https://mriacademy.gg/scan?utm_source=instagram&utm_medium=dm&utm_content=map`) |
 | `partner` (VIP) | `협업`, `협찬`, `파트너`, `문의` | **우회 (즉시 발송)** | 공식 파트너 미디어킷 (`https://mriacademy.gg/partner?utm_source=instagram&utm_medium=dm`) + `shlee9498@gmail.com` VIP DM |
 
@@ -78,10 +78,9 @@ Railway 서비스(`robust-embrace`) -> **Variables**에 아래 환경변수를 �
    - `true`: 요청한 CTA 링크 카드 발송 + **원탭 3분기 트리아지 버튼** 3개 동시 제공
    - `false`: 팔로우 안내 문구 + 재확인 버튼 발송
 3. **3단계 (원탭 3분기 트리아지 처방전)**:
-   - `TRIAGE_AIM` ("초반 교전, 에임이 답답해"): 에임/초탄 팩폭 + `/scan` + `https://youtu.be/cx12jXleqGw` + 레벨테스트(20,000원)
-   - `TRIAGE_MACRO` ("중후반 자리, 자기장이 꼬여"): 회전각/자리 팩폭 + `/scan` + `https://youtu.be/lPeFwhOlN6M` + 레벨테스트(20,000원)
-   - `TRIAGE_SQUAD` ("같이 뛸 클랜, 스쿼드 필요해"): GmI 클랜 (110명+, G드컵, 5v5) + `https://discord.gg/YfZD8d22wJ` + 레벨테스트(20,000원)
-   - 모든 처방전 DM 하단에 친구 동반 정규 등록 시 레벨테스트(20,000원) 무료 혜택 안내 문구를 자동 첨부합니다.
+   - `TRIAGE_AIM` ("초반 교전, 에임이 답답해"): 에임/초탄 팩폭 + `/scan` + `https://youtu.be/cx12jXleqGw` + 레벨 테스트(20,000원)
+   - `TRIAGE_MACRO` ("중후반 자리, 자기장이 꼬여"): 회전각/자리 팩폭 + `/scan` + `https://youtu.be/lPeFwhOlN6M` + 레벨 테스트(20,000원)
+   - `TRIAGE_SQUAD` ("같이 뛸 클랜, 스쿼드 필요해"): GmI 클랜 (110명+, G드컵, 5v5) + `https://discord.gg/YfZD8d22wJ` + 레벨 테스트(20,000원)
 
 ---
 
