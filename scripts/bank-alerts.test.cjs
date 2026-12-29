@@ -1836,6 +1836,20 @@ test("§9.45.8 셋째 저절로 넣은 DM 에 이름이 다른 같은 금액의 
   assert.doesNotMatch(h2.last().text, /대기 신청/);
 });
 
+test("§9.45.8 셋째 카드(그로블) 신청은 「따로 들어온 돈」 버튼으로 승인하게 하지 않는다 — 계좌이체 신청이 함께 있으면 그것만 묻는다", async () => {
+  const card = (id) => reqRow(id, 55000, 10, { pay_channel: "groble", requested_by: "groble:owner" });
+  for (const first of [55000, 45000]) {
+    const h = guard7([reqRow(40, first, 10), card(41)]);
+    await h.card(40); h.tick(HR); await h.send(dep(55000));
+    assert.deepEqual([h.points(), idsOf(h).filter((x) => x.startsWith("bankreq:"))], [10, []], String(first));
+    const h2 = guard7([reqRow(40, first, 10), card(41), reqRow(42, 55000, 10)]);
+    await h2.card(40); h2.tick(HR); await h2.send(dep(55000));
+    assert.deepEqual([h2.points(), idsOf(h2).map((x) => x.split(":").slice(0, 3).join(":"))], [10, ["bankreq:101:42", "bankno:101"]], String(first));
+    await h2.click(idsOf(h2)[0]);
+    assert.deepEqual(h2.db.payment_requests.map((q) => q.status), ["approved", "pending", "approved"], String(first));
+  }
+});
+
 // ── 무작위 순서 — 한 번 낸 돈(55,000원) · 신청 0~3건 · 끊김 · 꺼짐 · 겹쳐 누름. 원장은 정직하다(통장에 한 번 찍힌 것을 안다).
 //   셋 가운데 하나(번호가 3의 배수)는 알림이 며칠씩 늦는다 — 시작한 때부터 많아야 13일쯤이라 늘 14일 안이다.
 //   BANK_FUZZ_RUNS=5000 BANK_FUZZ_FROM=1 node --test scripts/bank-alerts.test.cjs 로 더 돌린다
