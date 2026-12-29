@@ -1246,7 +1246,7 @@ async function share() {
   }
   // 목소리가 안 나와도 훈련은 그대로 시작할 수 있다 — 자막으로 알려 준다고만 적는다
   const gun = hasAudio ? "총소리도 같이 받아요" : "소리 공유는 꺼져 있어요(화면만으로도 돼요)";
-  hudVoice.play({ url: cueUrl(READY.cue), text: READY.sub,
+  hudVoice.play({ url: cueUrl(READY), text: READY.sub,
     onSound: () => setCheck("voice", "ok", `${READY.sub} · ${gun}`),
     onSilent: () => setCheck("voice", "ok", `지금은 목소리 대신 자막으로 알려 드려요 · ${gun}`) });
 }
@@ -1438,7 +1438,7 @@ function lcVoice({ newAudio, onWave, route }) {
 }
 /*lc-voice:end*/
 const voiceAudio = (url) => { const a = new Audio(); a.crossOrigin = "anonymous"; a.src = API + url; return a; };
-const cueUrl = (cue) => "/api/live-coach/cue/" + cue;
+const cueUrl = (l) => "/api/live-coach/cue/" + l.cue + "?v=" + l.v;   // v = 녹음의 판 번호. 녹음을 갈면 주소가 바뀐다
 let barsT = 0;
 function bars(on) {
   clearInterval(barsT);
@@ -1596,19 +1596,19 @@ const TIERS_UI = [
   { k: "survivor", name: "서바이버 상위 1%", min: 8.6 },
 ];
 const GAP_LIMIT = { gold: 99, plat: 99, dia: 2.6, master: 1.7, survivor: 1.1 };   // 1→2발 벌어짐(칸) — 넘으면 한 단계 내린다
-// 고정 문장 — cue 는 녹음 파일 이름(audio/yubi-coach/<cue>.mp3), sub 는 녹음할 문장이자 자막이다.
-// 문장을 바꾸면 녹음도 같이 바꾸고 `node scripts/yubi-coach-lines.cjs` 로 표(docs/yubi-coach-lines.md)를 다시 뽑는다.
+// 고정 문장 — cue 는 녹음 파일 이름(audio/yubi-coach/<cue>.mp3), v 는 그 녹음의 판 번호, sub 는 녹음할 문장이자 자막이다.
+// 문장을 바꾸면 녹음도 같이 바꾸고 `node scripts/yubi-coach-lines.cjs --voice` 로 판 번호와 표(docs/yubi-coach-lines.md)를 다시 적는다.
 // recoil_* 두 문장은 data/drills/01_first_shot_recoil.json 과 같은 녹음을 쓴다 — 두 곳의 글자가 같아야 한다(시험이 지킨다)
 /*lc-lines:start*/
-const HELLO = { cue: "lobby_hello_01", sub: "안녕, 나는 유비서야. 아래 과녁을 꾹 누른 채 쓸어내리면 내가 1발이랑 2발 사이 튐을 바로 재 줄게." };
-const READY = { cue: "coach_ready_01", sub: "들리면 준비 끝이야" };
+const HELLO = { cue: "lobby_hello_01", v: "dbe0c9a73f", sub: "안녕, 나 유비서! 아래 과녁 꾹 누른 채로 쓸어내려 봐. 1발이랑 2발 사이 튐, 내가 바로 재 줄게." };
+const READY = { cue: "coach_ready_01", v: "1cabc5666a", sub: "내 말 들려? 들리면 준비 끝!" };
 const CUES = {
-  good: { cue: "recoil_perfect_01", sub: "나이스! 방금 1번 탄이랑 2번 탄 거의 한 구멍에 겹쳤어. 지금 손목 타이밍 그대로 기억해!" },
-  jump: { cue: "recoil_jump_late_pull_01", sub: "초탄이랑 두 번째 탄 사이가 확 벌어졌어! 쏘고 나서 내리지 말고 첫 발 누르는 동시에 손목을 당겨 봐." },
-  high: { cue: "lobby_high_01", sub: "뒤로 갈수록 탄이 위로 새고 있어. 3발째부터 손목을 끝까지 꾸준히 내려 봐." },
-  low: { cue: "lobby_low_01", sub: "너무 세게 내렸어. 총이 튀는 만큼만 따라 내리면 돼. 힘을 조금만 빼 봐." },
-  side: { cue: "lobby_side_01", sub: "좌우로 흔들렸어. 옆으로 끌지 말고 아래로 곧게 당겨 봐." },
-  spread: { cue: "lobby_spread_01", sub: "탄이 조금씩 퍼졌어. 첫 발부터 마지막 발까지 같은 힘으로 쭉 당겨 봐." },
+  good: { cue: "recoil_perfect_01", v: "a2feb0eca6", sub: "나이스! 1번 탄이랑 2번 탄이 거의 한 구멍이야. 방금 그 손목 타이밍, 그대로 기억해!" },
+  jump: { cue: "recoil_jump_late_pull_01", v: "2fcd6e59aa", sub: "초탄이랑 두 번째 탄이 확 벌어졌어! 쏘고 나서 말고, 첫 발 누르는 거랑 동시에 손목을 당겨 봐." },
+  high: { cue: "lobby_high_01", v: "2e29ef93c0", sub: "뒤로 갈수록 탄이 위로 새네. 3발째부터 손목을 끝까지, 꾸준히 내려 봐." },
+  low: { cue: "lobby_low_01", v: "3570da1d85", sub: "너무 세게 내렸어. 총이 튀는 만큼만 따라 내리면 돼. 힘 조금만 빼 보자." },
+  side: { cue: "lobby_side_01", v: "cf3cf18802", sub: "좌우로 흔들렸어. 옆으로 끌지 말고 아래로 곧게 당겨 봐." },
+  spread: { cue: "lobby_spread_01", v: "bd15d3ff80", sub: "탄이 조금씩 퍼졌어. 첫 발부터 마지막 발까지 같은 힘으로 쭉 당겨 봐." },
 };
 /*lc-lines:end*/
 const PLAY = {
@@ -1876,7 +1876,7 @@ function demoVoice() { $("demoSub").textContent = PLAY.voice.sub; speakLobby(PLA
 function helloVoice() { speakLobby(HELLO, "ybWave", () => { $("ybLine").textContent = helloShort; }); $("ybLine").textContent = HELLO.sub; }
 function speakLobby(p, id, onDone) {
   lobbyVoice.stop(); wave(false, id);
-  lobbyVoice.play({ url: cueUrl(p.cue), text: p.sub, onDone, onSilent: () => toast("지금은 목소리가 안 나와요. 자막으로 봐 주세요") });
+  lobbyVoice.play({ url: cueUrl(p), text: p.sub, onDone, onSilent: () => toast("지금은 목소리가 안 나와요. 자막으로 봐 주세요") });
 }
 
 /* ── 모바일 · PC로 주소 보내기 — 과녁 카드가 화면에서 벗어났을 때만 아래에 한 개 ── */

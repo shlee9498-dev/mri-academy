@@ -1,15 +1,18 @@
 // scripts/yubi-coach-lines.cjs — 화면 코칭 고정 문장 표(docs/yubi-coach-lines.md)를 원문에서 뽑는다
 //   node scripts/yubi-coach-lines.cjs           표를 다시 쓴다
 //   node scripts/yubi-coach-lines.cjs --check   표가 원문과 같은지만 본다(다르면 1)
+//   node scripts/yubi-coach-lines.cjs --voice   녹음을 새로 넣은 뒤에만. 지금 문장과 지금 녹음을 짝으로 적고(audio/yubi-coach/lines.json) 화면의 판 번호를 고친다
 //   문장 정본은 두 곳이다 — 훈련 멘트 = data/drills/*.json · 로비와 시작 전 점검 = live-coach.html 의 /*lc-lines*/ 표식 사이.
 //   이 스크립트는 읽기만 한다(음성 합성 · 네트워크 없음).
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
+const { cueVersion } = require("../live-coach-voice.cjs");
 
 const ROOT = path.join(__dirname, "..");
 const OUT = path.join(ROOT, "docs", "yubi-coach-lines.md");
 const CUE_DIR = path.join(ROOT, "audio", "yubi-coach");
+const PAIRS = path.join(CUE_DIR, "lines.json");   // { cue: { v, text } } — 이 녹음은 이 문장을 읽은 것이다
 
 // 최대 길이 — 글자 수는 공백 · 문장부호까지 센다. 초는 1.08배속에서 1초에 8자쯤 읽는다고 본 어림값이다(실측 아님)
 const LIMITS = {
@@ -99,29 +102,45 @@ function dynamicLines() {
   return drillFiles().flatMap((d) => d.faultCatalog.filter((f) => f.dynamicTemplate).map((f) => ({ drill: d.order, text: f.dynamicTemplate })));
 }
 
+// 넣어 둔 녹음의 판 번호 — { cue: v }
+function voices() {
+  const files = fs.existsSync(CUE_DIR) ? fs.readdirSync(CUE_DIR).filter((f) => f.endsWith(".mp3")).sort() : [];
+  return Object.fromEntries(files.map((f) => [f.slice(0, -4), cueVersion(fs.readFileSync(path.join(CUE_DIR, f)))]));
+}
+function stampVoices() {
+  const have = voices(), text = Object.fromEntries(collect().map((r) => [r.cue, r.text]));
+  fs.writeFileSync(PAIRS, JSON.stringify(Object.fromEntries(Object.keys(have).map((c) => [c, { v: have[c], text: text[c] }])), null, 2) + "\n");
+  const file = path.join(ROOT, "live-coach.html"), html = fs.readFileSync(file, "utf8");
+  const a = html.indexOf("/*lc-lines:start*/"), b = html.indexOf("/*lc-lines:end*/");
+  const body = html.slice(a, b).replace(/cue: "([a-z0-9_]+)",(?: v: "[a-f0-9]*",)?/g, (_, c) => `cue: "${c}", v: "${have[c] || ""}",`);
+  fs.writeFileSync(file, html.slice(0, a) + body + html.slice(b));
+  return Object.keys(have).length;
+}
+
 function render() {
-  const rows = collect(), groups = [...new Set(rows.map((r) => r.group))], liveN = rows.filter((r) => r.live).length;
+  const have = voices(), rows = collect(), groups = [...new Set(rows.map((r) => r.group))], liveN = rows.filter((r) => r.live).length;
   const cell = (s) => String(s).replace(/\|/g, "\\|");
   const out = [
     "# 유비서 화면 코칭 고정 문장 표", "",
     "> 이 표는 `node scripts/yubi-coach-lines.cjs` 가 원문에서 뽑는다. 표를 직접 고치지 말고 문장 정본을 고친 뒤 다시 뽑는다.", "",
-    `녹음할 문장은 모두 **${rows.length}개**다. 지금 화면에서 나오는 것이 ${liveN}개, 아직 준비 중인 훈련의 것이 ${rows.length - liveN}개다.`, "",
+    `녹음할 문장은 모두 **${rows.length}개**다. 지금 화면에서 나오는 것이 ${liveN}개, 아직 준비 중인 훈련의 것이 ${rows.length - liveN}개다. 녹음이 들어 있는 것은 ${rows.filter((r) => have[r.cue]).length}개다.`, "",
     "## 녹음을 넣는 법", "",
     "1. 문장을 바꾼다. 훈련 멘트는 `data/drills/*.json`, 첫 화면과 시작 전 점검은 `live-coach.html` 의 `/*lc-lines:start*/` 아래에 있다.",
     "2. 표의 파일 이름 그대로 `audio/yubi-coach/` 에 mp3 를 넣는다. 파일은 200바이트보다 크고 2MB 보다 작아야 한다.",
-    "3. `node scripts/yubi-coach-lines.cjs` 로 표를 다시 뽑고 `npm run check` 를 돌린다. 코드는 고칠 것이 없다.", "",
+    "3. `node scripts/yubi-coach-lines.cjs --voice` 로 짝과 판 번호와 표를 다시 적고 `npm run check` 를 돌린다. 코드는 고칠 것이 없다.", "",
     "- 녹음이 없는 문장은 자막만 나온다. 일부만 먼저 넣어도 된다.",
-    "- 문장과 녹음은 같이 바꾼다. 한쪽만 바꾸면 자막과 소리가 어긋나고, 이건 시험이 못 잡는다.",
+    "- 문장과 녹음은 같이 바꾼다. 한쪽만 바꾸면 시험이 막는다(`audio/yubi-coach/lines.json` 이 어느 녹음이 어느 문장을 읽었는지 적어 둔 짝이다). 소리가 정말 그 문장인지는 사람이 들어야 한다.",
+    "- 화면은 판 번호가 붙은 주소로 녹음을 부른다. 녹음을 갈면 주소가 바뀌어 옛 소리가 새 글과 함께 나오지 않는다. 판 번호가 다른 화면에는 소리를 주지 않고 자막만 나온다.",
     "- 목소리 값: sena · eleven_v4 · stability 0 · similarity 0.8 · style 0.6 · speaker boost 켬 · 속도 1.08 (정본 `live-coach-voice.cjs` 의 `YUBI_VOICE`).",
     "- 최대 길이의 글자 수는 공백과 문장부호까지 센 값이다. 초는 1초에 8자쯤 읽는다고 본 어림값이라 첫 녹음 때 재서 고친다.",
     "- 훈련 중 코칭은 빠르면 4.5초 뒤에 다음 말이 온다. 길면 뒤가 잘리니 중요한 말을 앞에 둔다.", "",
   ];
   for (const g of groups) {
     const rs = rows.filter((r) => r.group === g);
-    out.push(`## ${g}${rs[0].live ? "" : " (준비 중)"}`, "", "| 파일 이름 | 언제 나오나 | 지금 문장 | 지금 글자 수 | 최대 길이 |", "|---|---|---|---|---|");
+    out.push(`## ${g}${rs[0].live ? "" : " (준비 중)"}`, "", "| 파일 이름 | 언제 나오나 | 지금 문장 | 지금 글자 수 | 최대 길이 | 녹음 |", "|---|---|---|---|---|---|");
     for (const r of rs) {
       const l = LIMITS[r.limit];
-      out.push(`| \`${r.cue}.mp3\` | ${cell(WHEN[r.cue] || "")}${r.shared.length ? ". 첫 화면 과녁 결과에서도 쓴다" : ""} | ${cell(r.text)} | ${r.text.length}자 | ${l.chars}자 · ${l.sec}초 |`);
+      out.push(`| \`${r.cue}.mp3\` | ${cell(WHEN[r.cue] || "")}${r.shared.length ? ". 첫 화면 과녁 결과에서도 쓴다" : ""} | ${cell(r.text)} | ${r.text.length}자 | ${l.chars}자 · ${l.sec}초 | ${have[r.cue] ? "있음" : ""} |`);
     }
     out.push("");
   }
@@ -130,9 +149,10 @@ function render() {
   return out.join("\n") + "\n";
 }
 
-module.exports = { collect, render, htmlLines, LIMITS, WHEN, OUT, CUE_DIR };
+module.exports = { collect, render, htmlLines, voices, LIMITS, WHEN, OUT, CUE_DIR, PAIRS };
 
 if (require.main === module) {
+  if (process.argv.includes("--voice")) console.log(`녹음 ${stampVoices()}개를 지금 문장과 짝으로 적었다`);
   const want = render();
   if (process.argv.includes("--check")) {
     const have = fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8").replace(/\r\n/g, "\n") : "";
