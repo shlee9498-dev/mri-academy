@@ -6,6 +6,7 @@
 //   ② 한 줄 — 통장 이름표별 앞머리 [사업] toss · [개인] ibk · [방지턱] sabi. 금액 · 입출금 · 시각 · 입금자 이름(입금 줄만) · 다 못 읽은 알림은 가린 원문 앞부분.
 //      계좌 모양 숫자는 bank-alerts maskRaw 를 지난 뒤라 이미 「[계좌]」 — 이 모듈은 다시 한 번 10자리 넘는 숫자를 통째로 가린다(이중 안전 · 끝 4자리도 안 남김).
 //   ③ 「이동」 — 방지턱 ↔ 사업 통장 사이에 같은 금액이 반대 방향으로 15분 안에 오가면 그 줄에 「이동」을 붙인다(매출 대조에서 뺄 줄 표시).
+//   ④ 1분 안에 똑같은 입금 알림이 또 온 것은 저장하지 않는다 — 대신 10분에 한 줄로 묶어 올린다(진짜 두 번 보낸 돈이면 통장을 보고 직접 넣게 · 계약 §9.45.8).
 // ⚠️ payments · 정산 · 신청 상태는 건드리지 않는다(정본은 통장 거래내역). 채널에 못 올려도 받기 응답은 그대로(로그만).
 
 const { classifyBankAlertForDiscord, createUnclassifiedDigest } = require("./lib/bank-alert-filter.cjs");
@@ -55,6 +56,13 @@ function lineOf(row, { moved = false, test = false } = {}) {
 function badKeyLine(counts) {
   const parts = Object.entries(counts).filter(([, n]) => n > 0).map(([k, n]) => `${k === "inbound-alert" ? "숨고 알림" : "통장 알림"} ${n}건`);
   return parts.length ? `⚠ 키 불일치 · 최근 10분 ${parts.join(" · ")} — 매크로 key= 값을 새 비밀 값으로 바꿨는지 확인해 주세요` : "";
+}
+
+// 1분 안에 또 온 똑같은 입금 알림 묶음 줄(순수 함수) — [{ row, n, at }]
+function droppedLine(list) {
+  if (!list.length) return "";
+  const parts = list.slice(0, 5).map(({ row, n, at }) => `${PREFIX[row.account_key] || `[${str(row.account_key)}]`} ${won(row.amount)}${row.counterparty ? ` · ${maskLong(row.counterparty)}` : ""} · ${kst(at)} · ${n}번`);
+  return `↩ 1분 안에 똑같은 입금 알림이 또 와서 저장하지 않았어요\n${parts.join("\n")}${list.length > 5 ? `\n외 ${list.length - 5}건` : ""}\n→ 통장에 두 번 찍혀 있으면 한 번은 직접 넣어 주세요`.slice(0, 1800);
 }
 
 // 가짜 알림(시험) — 계좌 번호 모양 숫자가 가려지는지 채널에서 눈으로 본다
@@ -126,6 +134,23 @@ function mountBankChannel(deps) {
     flushBadKey().catch(() => {});
   }
 
+  let drops = new Map(), dropAt = 0;
+  async function flushDropped(force = false) {
+    if (!drops.size || (!force && Date.now() - dropAt < BADKEY_EVERY_MS)) return false;
+    const line = droppedLine([...drops.values()]);
+    const was = drops; drops = new Map(); dropAt = Date.now();
+    let ok = false;
+    try { ok = await post(line); } catch (e) { log.error("[bank-channel] dropped post failed", e?.code || e?.message); }
+    if (!ok) for (const [k, d] of was) drops.set(k, drops.has(k) ? { ...d, n: d.n + drops.get(k).n } : d);      // 못 올렸으면 다음 차례에 다시
+    return ok;
+  }
+  // 저장하지 않은 똑같은 입금 알림 하나 — 이름 · 금액은 채널에만 쓰고 로그에는 없다
+  function onDropped(row) {
+    const k = [row.account_key, row.amount, row.counterparty].join("|"), d = drops.get(k);
+    drops.set(k, { row, n: (d ? d.n : 0) + 1, at: new Date().toISOString() });
+    flushDropped().catch(() => {});
+  }
+
   async function createChannel() {
     const { ChannelType, PermissionFlagsBits: F } = discord;
     const g = client.guilds.cache.get(guildId);
@@ -149,6 +174,7 @@ function mountBankChannel(deps) {
     if (busy || !client) return; busy = true;
     try {
       await flushBadKey();
+      await flushDropped();
       const plan = await deps.opsGet("bank_alerts:channel").catch(() => null);
       if (!plan || !plan.go || (await deps.opsGet("bank_alerts:channel_result").catch(() => null))) return;
       await deps.opsSet("bank_alerts:channel_result", { running: true, at: new Date().toISOString() }).catch(() => {});
@@ -175,7 +201,7 @@ function mountBankChannel(deps) {
     };
     if (typeof c.isReady === "function" && c.isReady()) go(); else c.once("clientReady", go);
   }
-  return { attach, onSaved, onBadKey, flushBadKey, tick, lineOf, post, digest: unclassified.digest };
+  return { attach, onSaved, onBadKey, flushBadKey, onDropped, flushDropped, tick, lineOf, post, digest: unclassified.digest };
 }
 
-module.exports = { mountBankChannel, lineOf, badKeyLine, maskLong, PREFIX, CHANNEL_NAME, TEST_TEXT };
+module.exports = { mountBankChannel, lineOf, badKeyLine, droppedLine, maskLong, PREFIX, CHANNEL_NAME, TEST_TEXT };

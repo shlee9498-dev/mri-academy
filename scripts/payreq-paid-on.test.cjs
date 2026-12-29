@@ -31,7 +31,7 @@ test("승인 단계 한 줄 — 어느 규칙인지 · 모르면 모름이라고
   assert.equal(needDay({ ...unknown, memo: "앱 카드 결제 신청" }), null);
   assert.equal(needDay({ ...unknown, kind: "상담" }), null);
   const srv = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "server.js"), "utf8");
-  const stop = srv.indexOf('if (action === "go" && payreqPaidOn.needDay(q))');
+  const stop = srv.indexOf('if ((action === "go" || action === "sure") && payreqPaidOn.needDay(q))');
   assert.ok(stop > 0 && stop < srv.indexOf('const approve = action === "go"'), "승인을 저장하기 전에 멈춘다");
   assert.equal(ruleLine({ kind: "상담", paid_on: "2027-01-09" }), "");
 });

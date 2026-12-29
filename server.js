@@ -3878,7 +3878,7 @@ if (process.env.DISCORD_TOKEN) {
 
   client.on("interactionCreate", async (itx) => {
     if (!(itx.isButton() || itx.isStringSelectMenu() || itx.isModalSubmit())) return;
-    const m = String(itx.customId || "").match(/^payreq_(ok|no|go|pick|pickm|sel|day|daym):(\d+)(?::(\d+))?$/);
+    const m = String(itx.customId || "").match(/^payreq_(ok|no|go|sure|pick|pickm|sel|day|daym):(\d+)(?::(\d+))?(?::(\d+))?$/);
     if (!m) return;
     const action = m[1], reqId = Number(m[2]), arg = m[3] != null ? Number(m[3]) : null;
     if (!isPayreqOwner(itx)) return itx.reply({ content: "오너 전용 버튼이야.", ephemeral: true });
@@ -3912,7 +3912,7 @@ if (process.env.DISCORD_TOKEN) {
       q = { ...q, paid_on: out.date, memo: payreqPaidOn.knownMemo(q.memo) };
     }
     // 결제한 날을 모르는 카드 신청은 승인 직전에 멈춘다(§9.91.8) — 규칙과 이용 기간이 이 날로 정해진다. 날을 적으면 다시 이 단계로 온다
-    if (action === "go" && payreqPaidOn.needDay(q)) {
+    if ((action === "go" || action === "sure") && payreqPaidOn.needDay(q)) {
       const s = await payreqStudentById(arg);
       return payreqShowTargets(itx, reqId, q, s ? [s] : await payreqCandidates(q.student_name), payreqPaidOn.needDay(q));
     }
@@ -3951,7 +3951,7 @@ if (process.env.DISCORD_TOKEN) {
       return payreqShowTargets(itx, reqId, q, cands, `입력: "${text}"`);
     }
 
-    const approve = action === "go";
+    const approve = action === "go" || action === "sure";
     const patch = { status: approve ? "approved" : "rejected", decided_by: itx.user.id, decided_at: new Date().toISOString() };
     // 신청에 적힌 트레이너가 새로 받지 않는 사람이면 비우고 승인한다 — 포인트는 바로 들어가고 담당은 원장이 버튼으로 고른다(§9.90)
     const cleared = approve ? closedTrainers.clearedTrainer(q) : {};
@@ -3963,9 +3963,25 @@ if (process.env.DISCORD_TOKEN) {
       if (!target) return itx.reply({ content: `명부 #${arg} 행이 없어. 「대상 변경」으로 다시 골라줘.`, ephemeral: true });
       patch.student_id = target.id;
     }
+    // 대기 중일 때만 바꾼다 — 그 사이 다른 버튼(통장 DM · 다른 서버)이 승인했으면 반려가 덮지 않는다(§9.45.8)
+    const write = () => sbPatch("payment_requests", `id=eq.${reqId}&status=eq.pending`, patch);
     let patched = null;
-    try { patched = await sbPatch("payment_requests", `id=eq.${reqId}`, patch); }
-    catch (e) {
+    try {
+      // 이중 반영 확인(§9.45.8 ②) — 이 신청의 돈이 안 보이는데 최근 들어간 포인트가 있으면 한 번 더 묻는다. 확인 · 승인 · 입금 줄 잇기는 한 묶음(approveCard).
+      //   sure 버튼은 그때 본 마지막 번호를 싣는다 — 그 사이 또 들어갔으면 다시 묻는다.
+      const done = approve ? await bankMatch.approveCard(q, target.id, { sure: action === "sure" ? Number(m[4]) : null, patch: write }) : { patched: await write() };
+      const guard = done.guard;
+      if (guard) {
+        return itx.update({
+          content: (payreqBaseText(itx.message) + PAYREQ_MARK + payreqApplyLine(q, null) + `\n명부 #${target.id} ${target.name}\n\n` + guard.lines.join("\n")).slice(0, 1990),
+          components: [new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId(`payreq_sure:${reqId}:${target.id}:${guard.latest}`).setLabel("따로 들어온 돈이 맞아요 · 승인").setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId(`payreq_no:${reqId}`).setLabel("❌ 반려").setStyle(ButtonStyle.Danger),
+          )],
+        });
+      }
+      patched = done.patched;
+    } catch (e) {
       // §18d 트리거 예외(잠금·판수 없음·명부 미연결 등)가 여기로 온다 — 상태는 롤백돼 pending 그대로다.
       // 사유를 오너에게 그대로 보인다(조용히 넘어가는 것이 9/17 사고의 본질 — 요건 3).
       console.error("payreq_patch", e?.message);
@@ -3975,6 +3991,10 @@ if (process.env.DISCORD_TOKEN) {
         content: `#${reqId} 상태 갱신이 DB에서 거부됐어${why ? ` — ${why.slice(0, 300)}` : ""}\n원인을 고친 뒤 버튼을 다시 눌러줘(신청은 pending 그대로).`,
         ephemeral: true,
       });
+    }
+    if (Array.isArray(patched) && !patched.length) {        // 읽은 뒤 누르는 사이에 처리됐다 — 실제 상태대로 답하고 안내 · 알림은 보내지 않는다
+      if (await payreqLoadPending(itx, reqId)) await itx.reply({ content: `#${reqId} 상태를 못 바꿨어. 버튼을 다시 눌러줘(신청은 pending 그대로).`, ephemeral: true });
+      return;
     }
     if (approve) {
       console.log(`[payreq] approve #${reqId} → students.id=${target.id} (승인자 확정)`);
@@ -7696,12 +7716,17 @@ const bankMatch = require("./bank-match.cjs").createBankMatch({
     try { const u = await botClient.users.fetch(String(oid)); await u.send(extra && Array.isArray(extra.components) && extra.components.length ? { content: text, components: extra.components } : text); return true; }
     catch (_) { return false; }
   },
+  // 다시 알리기(§9.45.8 ⑤) — 기준 시각은 ops_state 'bank_alerts:renotify_since' { at } 한 줄(처음 켜질 때 스스로 적는다)
+  ready: () => !!(botClient && process.env.MRI_OWNER_ID), stateGet: opsStateGetStrict, stateSet: opsStateSetStrict, accounts: bankAlerts.MATCH_ACCOUNTS,
 });
 // 통장 알림 채널 한 줄(주문함 11/27 「입금알림 연동」 · bank-channel.cjs) — 봇 쪽에서 붙인다(아래 lesson-rooms 옆). 없으면 조용히 넘어간다.
 let bankChannel = null;
 bankAlerts.createBankAlerts({ insert: (row) => sbInsert("bank_alerts", row), afterSave: (row) => bankMatch.onSaved(row),
+  // 글자가 똑같은 입금 알림이 또 왔을 때 앞 줄(§9.45.8) — 1분이 지났으면 저장하고 원장에게 새 입금인지 묻는다
+  lastSame: async (row) => (await sbSelect("bank_alerts", `select=id,received_at,match_kind,match_ref&account_key=eq.${encodeURIComponent(row.account_key)}&direction=eq.in&amount=eq.${Number(row.amount)}&${row.counterparty ? `counterparty=eq.${encodeURIComponent(row.counterparty)}` : "counterparty=is.null"}&order=received_at.desc&limit=1`))[0] || null,
   onSaved: (row) => (bankChannel ? bankChannel.onSaved(row) : null),
   onTest: (row) => (bankChannel ? bankChannel.onSaved({ ...row, received_at: new Date().toISOString() }, { test: true }) : null),
+  onDropped: (row) => { if (bankChannel) bankChannel.onDropped(row); },   // 1분 안의 똑같은 입금 알림 — 저장하지 않은 것을 채널에 남긴다
   onBadKey: (kind) => { if (bankChannel) bankChannel.onBadKey(kind); } })
   .mount(app, { express, limiter: limit("bankAlerts", 30, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
 // 숨고 메시지 알림 받기(§94 · 계약 §9.54) — POST /hooks/inbound-alert · 통장 알림과 같은 비밀 값(BANK_ALERT_SECRET) · 숨고 외 알림은 저장 · 로그 없음
@@ -9696,23 +9721,20 @@ if (process.env.DISCORD_TOKEN) {
     ownerIds: [...new Set([process.env.MRI_OWNER_ID, ...OWNER_IDS_T].filter(Boolean))] });
   const t3 = setInterval(() => { if (botClient) { clearInterval(t3); bankChannel.attach(botClient, require("discord.js")); } }, 3000);
   t3.unref?.();
-  // 짝 없는 입금 DM 의 추정 버튼(§9.45.7 · bank-match.cjs onButton) — 오너만 · 판정 · 반영은 모듈이, 여기는 디스코드 응답만.
+  // 짝 없는 입금 DM 의 추정 버튼(§9.45.7 · bank-match.cjs onButton) — 오너만 · 판정 · 반영 · 응답은 모듈이(handleBankButton).
   //   bankok(명부 재결제) · banknew(새 수강생) · bankreq(대기 결제 신청 승인) · bankno(직접 처리). 결과는 같은 DM 을 고쳐 쓰고 버튼을 거둔다.
   const t4 = setInterval(() => {
     if (!botClient) return;
     clearInterval(t4);
-    botClient.on("interactionCreate", async (itx) => {
-      try {
-        if (!itx.isButton?.() || !/^bank(ok|new|req|no):/.test(String(itx.customId || ""))) return;
-        const r = await bankMatch.onButton({ customId: itx.customId, userId: itx.user?.id, ownerId: process.env.MRI_OWNER_ID });
-        if (!r) return;
-        if (r.ephemeral) return itx.reply({ content: r.ephemeral, ephemeral: true });
-        const base = String(itx.message?.content || "").split("\n").filter((l) => !/^→ /.test(l)).join("\n");
-        await itx.update({ content: `${base}\n${r.content}`.slice(0, 1900), components: r.components || [] });
-      } catch (e) { console.error("bank_button", e?.message); try { await itx.reply({ content: "처리 중 오류가 났어요 · 잠시 뒤 다시 눌러 주세요", ephemeral: true }); } catch (_) {} }
-    });
+    botClient.on("interactionCreate", (itx) => bankMatchMod.handleBankButton(itx, { match: bankMatch, ownerId: process.env.MRI_OWNER_ID }));
   }, 3000);
   t4.unref?.();
+  // 원장이 못 본 입금 다시 알리기(§9.45.8 ⑤) — 켜질 때와 5분마다. DM 만 보내고 포인트는 넣지 않는다. 봇이 뜨기 전이면 쉰다.
+  if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    const again = () => bankMatch.renotify().catch((e) => console.error("bank_renotify", e?.status || "error"));
+    again();
+    setInterval(again, 5 * 60_000).unref?.();
+  }
 }
 // 공지 · 전달문(계약 §9.30 · 2026-10-04) — 초안함 → 미리보기 → 보내기 · 앱 알림함 + 봇 DM. §65 미실행이면 이 라우트군만 503.
 // TRAINER_APP_URL = 트레이너 전달문 DM 끝의 앱 링크(트레이너 앱은 다른 저장소 · 이 저장소에 주소가 없다 — 오너가 주면 적는다 ·

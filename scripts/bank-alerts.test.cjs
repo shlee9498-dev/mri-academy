@@ -330,7 +330,7 @@ test("§9.45 끝까지 — 가짜 입금 알림 → bank_alerts 1줄 · 짝 맞�
   assert.deepEqual([h.db.bank_alerts.length, h.dms.length], [1, 1]);
 });
 
-test("§9.45 끝까지 — 레벨 테스트 신청 · 상담 짝 · 짝 없음 · 출금 · 못 읽음 · 킬내기 통장은 DM 없음 · DM 실패는 표시만(다시 안 보냄)", async () => {
+test("§9.45 끝까지 — 레벨 테스트 신청 · 상담 짝 · 짝 없음 · 출금 · 못 읽음 · 킬내기 통장은 DM 없음 · DM 실패는 표시만", async () => {
   // 레벨 테스트비(20,000)와 같은 금액 · 보호자(자녀) 이름
   let h = e2e({ tables: { intake_applications: [{ id: 5, status: "booked", real_name: "김민수", display_name: "민수짱", deposit_confirmed_at: null, created_at: ago(5) }] } });
   await h.send(ALERTS.guardian);
@@ -357,7 +357,7 @@ test("§9.45 끝까지 — 레벨 테스트 신청 · 상담 짝 · 짝 없음 �
   h = e2e({ tables: { payment_requests: [{ id: 41, status: "pending", student_name: "홍길동", kind: "레슨", amount: 45000, created_at: ago(3) }] } });
   await h.send(ALERTS.tossIn, "sabi");
   assert.deepEqual([h.db.bank_alerts.length, h.dms.length], [1, 0]);
-  // DM 실패 — notify_failed_at 만 남기고 다시 보내지 않는다(같은 줄 onSaved 를 또 불러도 DM 0)
+  // DM 실패 — notify_failed_at 만 남긴다(다시 보내는 것은 renotify 몫 · §9.45.8 ⑤)
   h = e2e({ dmOk: false, tables: { payment_requests: [{ id: 41, status: "pending", student_name: "홍길동", kind: "레슨", amount: 45000, created_at: ago(3) }] } });
   await h.send(ALERTS.tossIn);
   assert.ok(h.db.bank_alerts[0].notify_failed_at);
@@ -568,19 +568,26 @@ test("§9.45.7 DM 문안 — 후보 줄 + 버튼 안내 · 짝(matched) 문안�
 });
 
 // 가짜 DB(PostgREST 필터 흉내: eq · in · gte · is.null · neq) + 가짜 §18d 트리거(판수 승인 → payments · 등록 행) — 추론 끝까지
-function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "owner1", products = PRODUCTS } = {}) {
+function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "owner1", products = PRODUCTS, start = T12, dmOk = () => true, hook = {}, account = "toss", idBase = 100, state = {}, ready = () => true } = {}) {
+  // hook = DB 를 부르는 사이에 끼어들기(끊김 · 느림) · state = ops_state · 같은 tables · state 를 주면 다시 켜진 서버 · 두 번째 서버가 된다
+  let t = start;
+  const logs = [];
   const db = { bank_alerts: [], payment_requests: [], intake_applications: [], consults: [], students: [], student_aliases: [], lesson_sessions: [], staff: [{ id: 4, name: "무리", role: "owner", active: true }, { id: 5, name: "현태", role: "trainer", active: true }], payments: [], lesson_enrollments: [], ...tables };
   const dms = [];
   const ids = {};
-  const nextId = (t) => (ids[t] = (ids[t] || 100) + 1);
+  const nextId = (t) => (ids[t] = (ids[t] || idBase) + 1);
   const dec = (s) => decodeURIComponent(String(s));
   const test1 = (r, k, op, v) => {
     const x = r[k];
     if (op === "eq") return String(x) === v;
     if (op === "neq") return String(x) !== v;
     if (op === "gte") return String(x) >= v;
+    if (op === "gt") return Number(x) > Number(v);
+    if (op === "lt") return Number(x) < Number(v);
+    if (op === "not.is") return x != null;
     if (op === "is") return v === "null" ? x == null : x != null;
     if (op === "in") return v.replace(/^\(|\)$/g, "").split(",").map((s) => s.replace(/^"|"$/g, "")).includes(String(x));
+    if (op === "like") return x != null && new RegExp(`^${v.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`).test(String(x));
     if (op === "ilike") return new RegExp(`^${v.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`, "i").test(String(x ?? ""));
     return true;
   };
@@ -590,19 +597,28 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
       const [k, v] = part.split("=");
       if (!v || ["select", "limit", "order"].includes(k)) continue;
       if (k === "or") {   // or=(col.op.v,col.op.v) — 쉼표가 값 안에 없는 꼴만(이 시험의 쓰임)
-        ors.push(dec(v).replace(/^\(|\)$/g, "").split(",").map((s) => { const m3 = /^([a-z_]+)\.(eq|neq|gte|in|is|ilike)\.(.*)$/.exec(s); return m3 && { k: m3[1], op: m3[2], v: m3[3] }; }).filter(Boolean));
+        ors.push(dec(v).replace(/^\(|\)$/g, "").split(",").map((s) => { const m3 = /^([a-z_]+)\.(eq|neq|gte|gt|lt|in|is|not\.is|ilike)\.(.*)$/.exec(s); return m3 && { k: m3[1], op: m3[2], v: m3[3] }; }).filter(Boolean));
         continue;
       }
-      const mm = /^(eq|neq|gte|in|is|ilike)\.(.*)$/.exec(dec(v));
+      const mm = /^(eq|neq|gte|gt|lt|in|is|not\.is|ilike|like)\.(.*)$/.exec(dec(v));
       if (!mm) continue;
       conds.push({ k, op: mm[1], v: mm[2] });
     }
     return (r) => conds.every(({ k, op, v }) => test1(r, k, op, v)) && ors.every((alts) => alts.some(({ k, op, v }) => test1(r, k, op, v)));
   };
-  const sbSelect = async (t, q) => { if (!db[t]) { const e = new Error("supabase_select_404"); e.status = 404; throw e; } return db[t].filter(where(q)).map((r) => ({ ...r })); };
-  const sbInsert = async (t, row) => { const r = { id: nextId(t), created_at: new Date(T12).toISOString(), ...row }; db[t].push(r); return { ...r }; };
+  const iso = () => new Date(t).toISOString();
+  const sbSelect = async (t, q) => { if (hook.select) await hook.select(t, q); if (!db[t]) { const e = new Error("supabase_select_404"); e.status = 404; throw e; } return db[t].filter(where(q)).map((r) => ({ ...r })); };
+  const sbInsert = async (t, row) => { if (hook.insert) await hook.insert(t, row); const r = { id: nextId(t), created_at: iso(), ...row }; db[t].push(r); if (hook.inserted) await hook.inserted(t, r); return { ...r }; };
+  // bank_alerts 표의 check 제약(supabase_admin_panel.sql §88 · §90)과 같은 거절
+  const checkAlert = (r) => {
+    const st = r.match_status ?? null, k = r.match_kind ?? null, ref = r.match_ref ?? null;
+    if (![null, "matched", "multiple", "none"].includes(st) || ![null, "payment_request", "intake", "consult"].includes(k) || (k === null) !== (ref === null) || (k !== null && st !== "matched"))
+      throw Object.assign(new Error("supabase_patch_400"), { status: 400, body: JSON.stringify({ code: "23514", message: "bank_alerts check" }) });
+  };
   const sbPatch = async (t, f, patch) => {
+    if (hook.patch) await hook.patch(t, patch);
     const hit = (db[t] || []).filter(where(f));
+    if (t === "bank_alerts") for (const r of hit) checkAlert({ ...r, ...patch });
     for (const r of hit) {
       const was = r.status;
       Object.assign(r, patch);
@@ -617,27 +633,42 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
         }
       }
     }
+    if (hook.patched) await hook.patched(t, patch);
     return hit.map((r) => ({ ...r }));
   };
   const insert = async (row) => {
     if (db.bank_alerts.some((r) => r.dedupe_key === row.dedupe_key)) { const e = new Error("dup"); e.status = 409; throw e; }
-    const out = { id: nextId("bank_alerts"), received_at: new Date(T12).toISOString(), ...row };
+    const out = { id: nextId("bank_alerts"), received_at: iso(), ...row };
     db.bank_alerts.push(out);
-    return out;
+    return { ...out };
   };
-  const silent = { log() {}, warn() {}, error() {} };
-  const match = m.createBankMatch({ sbSelect, sbPatch, sbInsert, now: () => T12, log: silent, levelTestFee: async () => 20000, products: async () => products,
+  const silent = { log: (x) => logs.push(String(x)), warn: (x) => logs.push(String(x)), error: (x) => logs.push(String(x)) };
+  const lastSame = async (row) => (db.bank_alerts.filter((x) => x.account_key === row.account_key && x.direction === "in" && Number(x.amount) === Number(row.amount) && (x.counterparty || null) === (row.counterparty || null))
+    .sort((x, y) => Date.parse(y.received_at) - Date.parse(x.received_at))[0]) || null;
+  const match = m.createBankMatch({ sbSelect, sbPatch, sbInsert, now: () => t, log: silent, levelTestFee: async () => 20000, products: async () => products,
     lowRemaining: async () => (db.students || []).filter((s) => s.status === "active" && Number.isFinite(s.remain)).map((s) => ({ id: s.id, name: s.name, remain: s.remain })),
     autoKnown: () => autoKnown, autoExclude: () => autoExclude,
-    notifyOwner: async (text, extra) => { dms.push({ text, components: (extra && extra.components) || [] }); return true; } });
-  const api = b.createBankAlerts({ secret: () => SECRET, now: () => T12, log: silent, insert, afterSave: (row) => match.onSaved(row) });
+    ready, stateGet: async (k) => state[k] || null, stateSet: async (k, v) => { state[k] = v; },
+    notifyOwner: async (text, extra) => { dms.push({ text, components: (extra && extra.components) || [] }); return dmOk(); } });
+  const api = b.createBankAlerts({ secret: () => SECRET, now: () => t, log: silent, insert, lastSame, afterSave: (row) => match.onSaved(row) });
   const send = async (content) => {
     const res = { code: 200, body: null, status(c) { this.code = c; return this; }, json(o) { this.body = o; return this; } };
-    await api.handle({ body: `account=toss\n---\n${content}`, headers: { "x-bank-alert-key": SECRET } }, res);
+    await api.handle({ body: `account=${account}\n---\n${content}`, headers: { "x-bank-alert-key": SECRET } }, res);
     return res;
   };
   const click = (customId, userId = ownerId) => match.onButton({ customId, userId, ownerId });
-  return { db, dms, send, click, match };
+  const tick = (ms) => { t += ms; };
+  // 신청 카드의 「승인」(server.js payreq go) — 확인을 거치고 승인 뒤 입금 줄을 잇는다. sure = 「따로 들어온 돈이 맞아요」
+  const card = async (reqId, sure = null) => {
+    const q = db.payment_requests.find((x) => x.id === reqId);
+    const r = await match.approveCard({ ...q }, q.student_id, { sure,
+      patch: () => sbPatch("payment_requests", `id=eq.${reqId}&status=eq.pending`, { status: "approved", decided_by: "owner1", decided_at: new Date(t).toISOString() }) });
+    return r.guard || { warn: false, approved: r.patched.length > 0 };
+  };
+  const points = () => db.lesson_enrollments.reduce((x, e) => x + Number(e.games_total || 0), 0);
+  const last = () => dms[dms.length - 1];
+  const buttons = (d = last()) => (d.components || []).flatMap((x) => x.components);
+  return { db, dms, logs, send, click, match, tick, card, points, last, buttons, sbPatch, state };
 }
 const DEP33 = "140,000원 입금\n홍길동 → 내 토스뱅크 개인사업자 통장";   // 기존 수강생 레슨 금액 모양(가짜)
 const DEP8 = "290,000원 입금\n김철수 → 내 토스뱅크 개인사업자 통장";    // 명부에 없는 이름 · 직강 금액(가짜)
@@ -769,9 +800,10 @@ test("§9.45.7 자동 치환(오너 확정 · server 기본 켬) — 명부 한 
   h = e2e7({ autoKnown: true, tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5 }],
     payment_requests: [{ id: 60, status: "approved", student_id: 99, student_name: "홍길동", kind: "판수", games: 33, amount: 140000, created_at: agoD(1), payment_id: 5 }] } });
   await h.send(DEP33);
-  assert.match(h.dms[0].text, /참고 · 자동 반영을 못 했어요 · 같은 금액 결제 신청 #60\(14일 안 승인\)이 이미 있어요/);
+  assert.match(h.dms[0].text, /최근 승인한 신청이 있어서 저절로 넣지 않았어요\n받은 금액: 140,000원 · 33P\(옛 가격\)\n있는 신청: 결제 신청 #60 · 140,000원 · 33P · 승인됨/);
   assert.equal(h.db.payment_requests.length, 1);
-  assert.match((await h.click(`bankok:${h.db.bank_alerts[0].id}:99:lesson33`)).content, /반영 안 함 · 같은 금액 결제 신청 #60/);
+  assert.match((await h.click(`bankok:${h.db.bank_alerts[0].id}:99:lesson33`)).content, /아직 넣지 않았어요 · 한 번 더 확인해 주세요/);
+  assert.equal(h.db.payment_requests.length, 1);
   // 끄면(AUTO_MATCH_KNOWN_STUDENT=0) 버튼만
   h = e2e7({ autoKnown: false, tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5 }] } });
   await h.send(DEP33);
@@ -1084,4 +1116,893 @@ test("사업자계좌 분리 — 개인 토스 · KB 입금은 저장만 하고 
   assert.deepEqual(rows.map((r) => r.account_key), ["toss_personal", "kb", "toss"]);
   assert.deepEqual(matched, ["toss"], "사업자 통장 줄만 대사로");
   for (const r of rows) assert.match(r.account_key, /^[a-z][a-z0-9_]{1,23}$/, "표 check 제약 모양");
+});
+
+// ═══════════════ §9.45.8 두 번 들어가는 것 막기 — 이름 · 금액은 전부 가짜 ═══════════════
+const LIVE = require("../config/payments.js").DEPOSIT_PRODUCTS;       // 실제 가격표(가격이 바뀌면 이 시험도 같이 본다)
+const JAN = KST("2027-01-01T10:00:00");
+const dep = (amount, who = "홍길동") => `${amount.toLocaleString("ko-KR")}원 입금\n${who} → 내 토스뱅크 개인사업자 통장`;
+const reqRow = (id, amount, games, o = {}) => ({ id, status: "pending", student_name: "홍길동", student_id: 99, kind: "판수", games, amount, trainer_id: 5, trainer_name: "현태",
+  pay_channel: null, requested_by: "app:1", created_at: new Date(JAN - 3600_000).toISOString(), paid_on: "2027-01-01", ...o });
+const guard7 = (reqs = [], o = {}) => e2e7({ autoKnown: true, products: LIVE, start: JAN, tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5, remain: 2 }], payment_requests: reqs }, ...o });
+
+test("§9.45.8 열네 가지 — 신청과 입금이 어긋나도 포인트는 한 번만 들어간다", async () => {
+  const cases = [
+    ["옛 가격 신청 45,000 · 새 가격 55,000 입금", [reqRow(41, 45000, 10)], [55000], 0, "conflict"],
+    ["새 가격 신청 55,000 · 옛 가격 45,000 입금", [reqRow(41, 55000, 10)], [45000], 0, "conflict"],
+    ["신청 없이 옛 가격 45,000(1월부터는 묻는다 §9.92)", [], [45000], 0, "ask"],
+    ["신청 90,000 · 입금 90,000", [reqRow(41, 90000, 20)], [90000], 0, "matched"],
+    ["신청 없이 90,000(1월부터는 묻는다)", [], [90000], 0, "ask"],
+    ["신청 135,000 · 입금 135,000", [reqRow(41, 135000, 30)], [135000], 0, "matched"],
+    ["신청 없이 135,000", [], [135000], 30, "auto"],
+    ["신청 없이 새 가격 55,000", [], [55000], 10, "auto"],
+    ["신청 110,000 · 입금 110,000", [reqRow(41, 110000, 20)], [110000], 0, "matched"],
+    ["신청 없이 110,000(가격표에 없음)", [], [110000], 0, "ask"],
+    ["옛 가격 신청 140,000 · 150,000 입금", [reqRow(41, 140000, 33)], [150000], 0, "conflict"],
+    ["신청 45,000 · 입금 45,000", [reqRow(41, 45000, 10)], [45000], 0, "matched"],
+    ["50시간 지난 신청 45,000 · 입금 45,000", [reqRow(41, 45000, 10, { created_at: new Date(JAN - 50 * 3600_000).toISOString() })], [45000], 0, "button"],
+    ["신청 90,000 · 입금자 이름이 다름", [reqRow(41, 90000, 20)], [90000], 0, "ask", "박영수"],
+    ["신청 45,000 · 45,000 뒤에 차액 10,000", [reqRow(41, 45000, 10)], [45000, 10000], 0, "ask"],
+  ];
+  for (const [name, reqs, amounts, pts, want, who] of cases) {
+    const h = guard7(reqs);
+    for (const a of amounts) await h.send(dep(a, who));
+    assert.equal(h.points(), pts, `${name} — 입금만으로 들어간 포인트`);
+    assert.equal(h.dms.length, amounts.length, `${name} — 입금마다 DM 한 통`);
+    const t = h.last().text;
+    if (want === "conflict") {
+      const q = reqs[0], n = (x) => x.toLocaleString("ko-KR");
+      assert.ok(t.includes(`받은 금액: ${n(amounts[0])}원`) && t.includes(`있는 신청: 결제 신청 #41 · ${n(q.amount)}원 · ${q.games}P · 대기 중`), `${name} — 받은 금액 · 신청 금액 · 번호`);
+      assert.deepEqual(h.buttons().map((c) => c.custom_id.split(":")[0]), ["bankgo", "bankno"], name);
+      // 신청대로 승인하면 신청 포인트만, 입금대로 넣고 신청을 승인하려 하면 한 번 더 묻는다
+      const viaCard = await h.card(41);
+      assert.equal(viaCard.approved, true, name);
+      assert.equal(h.points(), q.games, `${name} — 신청 승인 한 번`);
+      const h2 = guard7(reqs.map((x) => ({ ...x, status: "pending" })));
+      await h2.send(dep(amounts[0]));
+      assert.match((await h2.click(h2.buttons()[0].custom_id)).content, /^✅ 반영했어요/, name);
+      const once = h2.points();
+      const g = await h2.card(41);
+      assert.deepEqual([g.warn, h2.points()], [true, once], `${name} — 이미 들어간 뒤 신청 승인은 확인부터`);
+    } else if (want === "auto") assert.match(t, /자동 반영했어요/, name);
+    else if (want === "matched") {
+      assert.match(t, /짝: 결제 신청 #41/, name);
+      assert.equal((await h.card(41)).approved, true, name);
+      assert.equal(h.points(), reqs[0].games, name);
+    } else if (want === "button") assert.equal(h.buttons()[0].custom_id.split(":")[0], "bankreq", name);
+  }
+});
+
+test("§9.45.8 제대로 두 번 산 분은 막지 않는다 — 신청 둘 · 입금 둘", async () => {
+  const h = guard7([reqRow(41, 45000, 10), reqRow(42, 90000, 20)]);
+  await h.send(dep(45000)); await h.send(dep(90000));
+  assert.deepEqual(h.db.bank_alerts.map((a) => a.match_ref), [41, 42]);
+  assert.deepEqual([(await h.card(41)).approved, (await h.card(42)).approved, h.points()], [true, true, 30]);
+});
+
+test("§9.45.8 같은 날 같은 금액 두 번 — 신청 둘 · 글자가 똑같은 입금 둘도 하나씩 이어진다", async () => {
+  const h = guard7([reqRow(41, 55000, 10), reqRow(42, 55000, 10)]);
+  await h.send(dep(55000));
+  assert.match(h.last().text, /짝 후보가 2개라 못 골랐어요/);
+  h.tick(30 * 60_000);
+  await h.send(dep(55000));
+  assert.deepEqual(h.buttons().map((c) => c.label), ["새 입금", "같은 입금"]);
+  await h.click(h.buttons()[0].custom_id);
+  assert.deepEqual([(await h.card(41)).approved, (await h.card(42)).approved, h.points()], [true, true, 20]);
+  assert.deepEqual(h.db.bank_alerts.map((a) => a.match_ref), [41, 42], "입금 하나에 신청 하나");
+});
+
+test("§9.45.8 신청 없이 같은 금액을 두 번 보낸 분 — 「새 입금」이면 한 번 더 들어가고 「같은 입금」이면 그대로", async () => {
+  const h = guard7();
+  await h.send(dep(55000));
+  assert.equal(h.points(), 10);
+  h.tick(90 * 60_000);
+  const r = await h.send(dep(55000));
+  assert.deepEqual([r.body.saved, h.points()], [true, 10], "저장은 하고 포인트는 넣지 않는다");
+  assert.match(h.last().text, /^💰 새 입금인지 확인 필요 · 55,000원 · 홍길동 · 1\/1 11:30\n글자가 똑같은 알림이 또 와서 아직 아무것도 넣지 않았어요\n앞에 같은 이름과 금액으로 들어온 때: 1\/1 10:00 · 결제 신청 #\d+\n→ 통장에 두 번 찍혀 있으면 「새 입금」 · 한 번이면 「같은 입금」$/);
+  const [yes, no] = h.buttons().map((c) => c.custom_id);
+  assert.deepEqual(await h.click(yes, "someone"), { ephemeral: "원장만 누를 수 있어요" });
+  assert.match((await h.click(no)).content, /같은 입금으로 두었어요/);
+  assert.equal(h.points(), 10);
+  assert.match((await h.click(yes)).content, /자동 반영했어요/, "잘못 눌렀으면 남은 버튼으로 되돌릴 수 있다");
+  assert.equal(h.points(), 20);
+  assert.match((await h.click(yes)).content, /이미 결제 신청 #\d+ 로 처리됐어요/);
+  assert.equal(h.points(), 20, "두 번 눌러도 한 번");
+  const h2 = guard7();
+  await h2.send(dep(55000)); h2.tick(3600_000); await h2.send(dep(55000));
+  const id = h2.buttons()[0].custom_id;
+  await Promise.all([h2.click(id), h2.click(id), h2.click(id)]);
+  assert.equal(h2.points(), 20, "동시에 눌러도 한 번");
+});
+
+test("§9.45.8 1분 기준 — 59초 · 60초는 폰이 두 번 보낸 것 · 61초부터 묻는다 · 버린 횟수는 로그에(이름 · 금액 없음)", async () => {
+  for (const [sec, asks] of [[3, false], [59, false], [60, false], [61, true]]) {
+    const h = guard7();
+    await h.send(dep(55000)); h.tick(sec * 1000);
+    const r = await h.send(dep(55000));
+    assert.deepEqual([r.body.saved, h.dms.length, h.db.bank_alerts.length, h.points()], asks ? [true, 2, 2, 10] : [false, 1, 1, 10], `${sec}초`);
+    if (!asks) assert.ok(h.logs.some((l) => l === `[bank-alert] duplicate account=toss dir=in gap=${sec}s dropped=1`), h.logs.join("|"));
+    assert.ok(!h.logs.some((l) => /홍길동|55,?000/.test(l)), "로그에 이름 · 금액 없음");
+  }
+});
+
+test("§9.45.8 답하지 않은 · 「같은 입금」인 알림은 돈으로 세지 않는다 — 신청의 짝으로 이어지지 않는다", async () => {
+  const h = guard7();
+  await h.send(dep(55000)); h.tick(3600_000); await h.send(dep(55000));
+  await h.click(h.buttons()[1].custom_id);
+  h.db.payment_requests.push(reqRow(77, 55000, 10, { created_at: new Date(JAN + 2 * 3600_000).toISOString() }));
+  const g = await h.card(77);
+  assert.deepEqual([g.warn, g.link ?? null, h.points()], [true, null, 10]);
+  assert.match(g.lines.join("\n"), /들어간 포인트: 결제 신청 #\d+ · 55,000원 · 10P/);
+  assert.equal((await h.card(77, g.latest)).approved, true, "따로 들어온 돈이라고 확인하면 승인된다");
+});
+
+test("§9.45.8 가족 이름으로 보낸 입금 — 저절로 넣지 않고 신청 승인은 막지 않는다", async () => {
+  const h = guard7([reqRow(41, 55000, 10)]);
+  await h.send(dep(55000, "홍부모"));
+  assert.equal(h.points(), 0);
+  assert.equal((await h.card(41)).approved, true);
+  assert.equal(h.points(), 10);
+});
+
+test("§9.45.8 읽기 · 기록이 안 되면 넣지 않는다 — 신청을 못 읽음 · 카드 확인을 못 읽음 · DM 실패 · 본 신청이 바뀜", async () => {
+  const h = guard7([reqRow(41, 45000, 10)]);
+  await h.send(dep(55000));
+  const go = h.buttons()[0].custom_id;
+  h.db.payment_requests.push(reqRow(43, 90000, 20));
+  assert.match((await h.click(go)).content, /그 사이 신청이 바뀌었어요/);
+  assert.equal(h.points(), 0);
+  const h2 = guard7();
+  delete h2.db.payment_requests;
+  await h2.send(dep(55000));
+  assert.equal(h2.points(), 0);
+  assert.match(h2.last().text, /지난 결제 신청을 못 읽어서 넣지 않았어요/);
+  const h3 = guard7([reqRow(41, 55000, 10)]);
+  delete h3.db.bank_alerts;
+  const g = await h3.match.approvalGuard(h3.db.payment_requests[0], 99);
+  assert.deepEqual([g.warn, /못 읽어서/.test(g.lines.join())], [true, true]);
+  const h4 = guard7([], { dmOk: () => false });
+  await h4.send(dep(55000)); h4.tick(3600_000); await h4.send(dep(55000));
+  assert.ok(h4.db.bank_alerts[1].notify_failed_at, "DM 이 안 가면 표시가 남는다");
+  assert.equal(h4.points(), 10);
+});
+
+test("§9.45.8 server.js — 신청 승인은 확인을 거친 뒤에만 쓴다 · 새 버튼이 두 정규식에 다 있다", () => {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8");
+  assert.match(src, /const write = \(\) => sbPatch\("payment_requests", `id=eq\.\$\{reqId\}&status=eq\.pending`, patch\);/, "대기 중일 때만 바꾼다");
+  assert.match(src, /approve \? await bankMatch\.approveCard\(q, target\.id, \{[^}]*patch: write \}\) : \{ patched: await write\(\) \}/, "승인은 확인과 한 묶음으로만");
+  assert.match(src, /onDropped: \(row\) => \{ if \(bankChannel\) bankChannel\.onDropped\(row\); \}/);
+  assert.match(src, /\^payreq_\(ok\|no\|go\|sure\|/);
+  assert.match(src, /handleBankButton\(itx, \{ match: bankMatch, ownerId: process\.env\.MRI_OWNER_ID \}\)/);
+  assert.match(src, /bankMatch\.renotify\(\)/);
+  for (const k of ["ok", "new", "req", "no", "go", "rep", "same"]) assert.ok(m.BUTTON_RE.test(`bank${k}:7`), k);
+});
+
+// ═══════════════ §9.45.8 독립 검토에서 나온 것(2026-12-31) — 앞의 기호는 검토 보고서의 번호 · 이름 · 금액은 전부 가짜 ═══════════════
+const HR = 3600_000, MN = 60_000, DY = 86400_000;
+const atH = (h) => new Date(JAN + h * HR).toISOString();
+const wait5 = () => new Promise((r) => setTimeout(r, 5));
+const never = new Promise(() => {});
+const oneStudent = () => [{ id: 99, name: "홍길동", status: "active", trainer_id: 5, remain: 2 }];
+const alert7 = (o) => ({ id: 7, account_key: "toss", direction: "in", amount: 55000, counterparty: "홍길동", received_at: atH(0), match_status: "none", match_kind: null, match_ref: null, notified_at: atH(0), notify_failed_at: null, ...o });
+// 같은 DB 를 보는 서버 두 대(DB 왕복 5ms)
+const twoServers = (tables = {}, o = {}) => {
+  const hook = { select: wait5, insert: wait5, patched: wait5 }, state = {};
+  const t = { bank_alerts: [], payment_requests: [], intake_applications: [], consults: [], students: oneStudent(), student_aliases: [], staff: [{ id: 5, name: "현태", role: "trainer", active: true }], payments: [], lesson_enrollments: [], ...tables };
+  return [guard7([], { hook, tables: t, state, ...o }), guard7([], { hook, tables: t, state, idBase: 500, ...o }), t];
+};
+// 서버가 다시 켜짐 — DB 와 ops_state 는 그대로 · 메모리는 새로
+const reboot = (h, ms, o = {}) => guard7([], { tables: h.db, state: h.state, start: JAN + ms, idBase: 500, ...o });
+// 디스코드에서 버튼을 누른 것 — acked 를 나눠 쓰면 한 번 누른 것이 서버 두 대에 간 것
+const press = (h, customId, { acked = { n: 0 }, editFails = false, userId = "owner1", message = "앞 글\n→ 안내" } = {}) => {
+  const log = [];
+  const itx = { isButton: () => true, customId, user: { id: userId }, message: { content: message },
+    deferUpdate: async () => { log.push("defer"); if (acked.n++) throw new Error("already acknowledged"); },
+    editReply: async (x) => { log.push("edit"); if (editFails) throw new Error("network"); itx.edited = x; },
+    followUp: async (x) => { log.push("follow"); (itx.follows ||= []).push(x); } };
+  return m.handleBankButton(itx, { match: h.match, ownerId: "owner1", log: { error() {} } }).then(() => ({ log, edited: itx.edited, follows: itx.follows || [] }));
+};
+const lecture = async () => { const h = guard7(); await h.send(dep(290000)); h.tick(3 * DY); await h.send(dep(290000)); return h; };   // 직강 금액 = 자동 아님 · 버튼으로 고른다
+
+test("§9.45.8 A1 「새 입금」의 답이 화면에 안 닿아도 다시 누르면 고를 버튼이 돌아온다 · 누르지 않아도 다시 알린다", async () => {
+  const h = await lecture();
+  await h.match.renotify();
+  const yes = h.buttons()[0].custom_id;
+  const first = await press(h, yes, { editFails: true });
+  assert.equal(first.edited, undefined);
+  const row = h.db.bank_alerts[1];
+  assert.ok(row.notify_failed_at, "답이 안 닿은 줄은 표시가 남는다");
+  h.tick(10 * MN); await h.match.renotify();
+  assert.match(h.last().text, /^다시 알려요 · /);
+  assert.ok(h.buttons().some((c) => /^bankok:/.test(c.custom_id)), "다시 알린 DM 에도 고를 버튼이 있다");
+  const again = await press(h, yes);
+  assert.ok(again.edited.components[0].components.some((c) => /^bankok:/.test(c.custom_id)));
+  assert.deepEqual([row.match_ref ?? null, row.notify_failed_at, h.points()], [null, null, 0], "보여 주기만 했다");
+});
+test("§9.45.8 A2 「새 입금」을 빠르게 두 번 — 어느 답이 남아도 고를 버튼이 있다", async () => {
+  const h = await lecture(), yes = h.buttons()[0].custom_id;
+  const rs = await Promise.all([h.click(yes), h.click(yes)]);
+  assert.ok(rs.every((r) => r.ephemeral || r.components.length));
+  assert.equal(rs.filter((r) => r.components).length, 1);
+});
+test("§9.45.8 A3 이미 넣은 입금에 「같은 입금」을 누르면 넣은 신청을 말한다", async () => {
+  const h = guard7();
+  await h.send(dep(55000)); h.tick(HR); await h.send(dep(55000));
+  const [yes, no] = h.buttons().map((c) => c.custom_id);
+  await h.click(yes);
+  const r = await h.click(no);
+  assert.doesNotMatch(r.content, /넣은 포인트 없음/);
+  assert.match(r.content, /이미 결제 신청 #\d+ 로 처리됐어요/);
+  assert.deepEqual([h.points(), h.db.bank_alerts[1].match_status], [20, "matched"]);
+});
+test("§9.45.8 A4 누른 것을 먼저 잡고 처리한다 — DB 가 느려도 디코 3초 제한에 안 걸린다 · 남이 누르면 그대로", async () => {
+  const seen = []; const hook = { select: async () => { seen.push("db"); } };
+  const h = guard7([], { hook });
+  await h.send(dep(55000)); h.tick(HR); await h.send(dep(55000)); seen.length = 0;
+  const id = h.buttons()[0].custom_id;
+  const other = await press(h, id, { userId: "someone" });
+  assert.deepEqual([other.log, other.follows[0].ephemeral, seen.length, h.points()], [["defer", "follow"], true, 0, 10]);
+  const r = await press(h, id, { message: `긴 글 ${"가".repeat(1900)}` });
+  assert.deepEqual(r.log, ["defer", "edit"]);
+  assert.ok(r.edited.content.length <= 1900 && /자동 반영했어요/.test(r.edited.content), "앞 글이 길어도 답은 잘리지 않는다");
+  assert.equal(h.points(), 20);
+});
+
+test("§9.45.8 B1 사흘 전 신청을 방금 승인한 뒤 다른 금액이 들어오면 묻는다(승인한 때로 잰다)", async () => {
+  const h = guard7([reqRow(41, 45000, 10, { created_at: atH(-72) })]);
+  assert.equal((await h.card(41)).approved, true);
+  h.tick(5 * MN); await h.send(dep(55000));
+  assert.equal(h.points(), 10);
+  assert.match(h.last().text, /최근 승인한 신청이 있어서 저절로 넣지 않았어요/);
+});
+test("§9.45.8 B2 신청을 고쳐 다시 낸 분 — 입금과 짝지어 승인한 신청이 있으면 옛 신청 승인은 묻는다", async () => {
+  const h = guard7([reqRow(41, 45000, 10, { created_at: atH(-2) }), reqRow(42, 55000, 10)]);
+  await h.send(dep(55000)); assert.equal(h.db.bank_alerts[0].match_ref, 42);
+  assert.equal((await h.card(42)).approved, true);
+  h.tick(HR);
+  const g = await h.card(41);
+  assert.deepEqual([g.warn, h.points()], [true, 10]);
+  assert.match(g.lines.join("\n"), /들어간 포인트: 결제 신청 #42 · 55,000원 · 10P/);
+});
+test("§9.45.8 B3 명부 번호 없이 별칭 · 디코 닉 · 입금자명으로 올린 대기 신청도 본다 — 남의 신청으로는 안 묻는다", async () => {
+  const cases = [["길동이", {}, true], ["닉가짜", {}, true], ["아무개", { memo: "입금자 홍길동" }, true], ["박영수", {}, false], ["홍길", {}, false]];
+  for (const [name, o, asks] of cases) {
+    const h = guard7([reqRow(41, 45000, 10, { student_id: null, student_name: name, requested_by: "555", ...o })]);
+    h.db.students[0].discord_nick = "닉가짜#1234";
+    h.db.student_aliases.push({ id: 1, student_id: 99, alias: "길동이" });
+    await h.send(dep(55000));
+    assert.equal(h.points(), asks ? 0 : 10, name);
+  }
+});
+
+test("§9.45.8 C1 시각이나 잔액이 있는 알림이 뒤에 또 오면 예전처럼 한 줄", async () => {
+  for (const text of ["[KB]01/01 09:59\n778899**012\n홍길동\n전자금융입금\n10,000\n잔액1,234,567", "[KB]01/01 09:59\n778899**012\n홍길동\n전자금융입금\n10,000", "홍길동님 55,000원 입금\n잔액 1,234,567원"]) {
+    const h = guard7([], { account: "sabi" });
+    await h.send(text); h.tick(2 * MN);
+    assert.ok(h.db.bank_alerts[0].occurred_at || h.db.bank_alerts[0].balance, text);
+    assert.deepEqual([(await h.send(text)).body.duplicate, h.db.bank_alerts.length], [true, 1], text);
+  }
+});
+
+test("§9.45.8 D1 입금 줄에는 적혔는데 답만 끊김 — 다시 읽어서 이어 간다", async () => {
+  let once = true;
+  const hook = { patched: async (t, p) => { if (once && t === "bank_alerts" && p.match_kind === "payment_request") { once = false; throw new Error("fetch failed"); } } };
+  const h = guard7([], { hook });
+  await h.send(dep(55000));
+  assert.deepEqual([h.points(), h.db.payment_requests.map((q) => q.status)], [10, ["approved"]]);
+  assert.match(h.last().text, /자동 반영했어요/);
+});
+test("§9.45.8 D1 거둔 신청에 이어진 채 남은 줄 — 처리됐다고 하지 않고 고를 버튼을 준다", async () => {
+  const h = guard7([reqRow(41, 55000, 10, { status: "void", requested_by: "bank:7", decided_by: "bank:7" })]);
+  h.db.bank_alerts.push(alert7({ match_status: "matched", match_kind: "payment_request", match_ref: 41 }));
+  const r = await h.click("bankok:7:99:p10");
+  assert.doesNotMatch(r.content, /이미 .*처리/);
+  await h.click(r.components[0].components[0].custom_id);
+  assert.equal(h.points(), 10);
+});
+test("§9.45.8 D1 승인 답이 끊김 — 승인됐으면 반영으로, 모르면 거두고 두 번 넣지 않는다", async () => {
+  const cut = (when) => { let once = true; return { [when]: async (t, p) => { if (once && t === "payment_requests" && p.status === "approved") { once = false; throw new Error("fetch failed"); } } }; };
+  const a = guard7([], { hook: cut("patched") });              // DB 에는 승인됨
+  await a.send(dep(55000));
+  assert.deepEqual([a.points(), a.db.payment_requests.map((q) => q.status), !!a.db.bank_alerts[0].match_ref], [10, ["approved"], true]);
+  const c = guard7([], { hook: cut("patch") });                // DB 에 안 감
+  await c.send(dep(55000));
+  assert.deepEqual([c.points(), c.db.payment_requests.map((q) => q.status), c.db.bank_alerts[0].match_ref], [0, ["void"], null]);
+  await c.click(c.buttons()[0].custom_id);
+  assert.equal(c.points(), 10);
+});
+test("§9.45.8 D2 DB 가 승인을 거부하면 만들던 신청을 거둔다 — 카드 없는 대기 신청이 안 남는다", async () => {
+  let bad = true;
+  const hook = { patch: async (t, p) => { if (bad && t === "payment_requests" && p.status === "approved") throw Object.assign(new Error("x"), { status: 400, body: JSON.stringify({ message: "잠긴 달" }) }); } };
+  const h = guard7([], { hook });
+  await h.send(dep(55000)); bad = false;
+  assert.match(h.last().text, /DB 가 승인을 거부했어요 — 잠긴 달 · 만들던 신청은 거뒀어요/);
+  assert.deepEqual(h.db.payment_requests.map((q) => q.status), ["void"]);
+  assert.match((await h.click(h.buttons()[0].custom_id)).content, /^✅ 반영했어요/);
+  assert.equal(h.points(), 10);
+});
+test("§9.45.8 D3 넣는 도중 서버가 꺼짐 — 10분 · 1시간 · 하루 뒤 알리기만 하고, 버튼을 누르면 한 번 들어간다", async () => {
+  const hook = { patched: async (t, p) => { if (t === "bank_alerts" && p.match_kind === "payment_request") await never; } };
+  const h = guard7([], { hook });
+  await h.match.renotify();
+  h.send(dep(55000)); await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual([h.points(), h.dms.length, h.db.payment_requests[0].status, h.db.bank_alerts[0].match_kind], [0, 0, "pending", "payment_request"]);
+  let n = 0, last = null;
+  for (let ms = 5 * MN; ms <= 25 * DY; ms += 25 * MN) { const s = reboot(h, ms); await s.match.renotify(); n += s.dms.length; if (s.dms.length) last = s; }
+  assert.ok(n >= 1 && n <= 4, `${n}통`);
+  assert.equal(h.points(), 0, "알리기는 넣지 않는다");
+  assert.match(last.last().text, /승인 전에 멈췄어요 · 포인트는 아직 안 들어갔어요/);
+  const ids = last.buttons().map((c) => c.custom_id);
+  assert.match(ids[0], /^bankreq:/); assert.match(ids[1], /^payreq_no:/);
+  await Promise.all([last.click(ids[0]), last.click(ids[0])]);
+  assert.match((await last.click(ids[0])).content, /이미 결제 신청 #\d+ 로 처리됐어요/);
+  assert.equal(h.points(), 10);
+});
+test("§9.45.8 D4 묻는 DM 이 안 가면 다시 알린다 — 닿으면 끝", async () => {
+  let ok = false;
+  const h = guard7([reqRow(41, 45000, 10)], { dmOk: () => ok });
+  await h.match.renotify();
+  await h.send(dep(55000));
+  assert.deepEqual([h.points(), !!h.db.bank_alerts[0].notify_failed_at], [0, true]);
+  h.tick(9 * MN); assert.equal((await h.match.renotify()).due, 0, "9분에는 아직");
+  h.tick(MN); assert.deepEqual(await h.match.renotify(), { due: 1, sent: 0, failed: 1 });
+  h.tick(5 * MN); assert.equal((await h.match.renotify()).due, 0, "같은 차례에 두 번 안 보낸다");
+  ok = true; h.tick(45 * MN); assert.equal((await h.match.renotify()).sent, 1);
+  assert.match(h.last().text, /^다시 알려요 · 앞 알림이 안 갔을 수 있는 입금이에요\n💰 입금 확인 필요 · 55,000원 · 홍길동/);
+  assert.deepEqual(h.buttons().map((c) => c.custom_id.split(":")[0]), ["bankgo", "bankno"]);
+  const n = h.dms.length;
+  for (let i = 0; i < 40; i++) { h.tick(DY); await h.match.renotify(); }
+  assert.deepEqual([h.dms.length, h.points()], [n, 0]);
+});
+
+test("§9.45.8 E1 배포 앞에 보낸 버튼 — 한 번 더 묻고 그다음 한 번만", async () => {
+  const h = guard7([reqRow(41, 45000, 10)]);
+  h.db.bank_alerts.push(alert7());
+  const r = await h.click("bankok:7:99:p10"); assert.match(r.content, /한 번 더 확인/);
+  const go = r.components[0].components[0].custom_id;
+  await Promise.all([h.click(go), h.click(go), h.click("bankok:7:99:p10")]);
+  assert.equal(h.points(), 10);
+});
+test("§9.45.8 E2 「새 수강생」을 동시에 두 번 — 포인트 한 번 · 예비 명부 한 줄", async () => {
+  const h = guard7(); h.db.students.length = 0;
+  await h.send(dep(55000, "김새롬"));
+  const id = h.buttons()[0].custom_id;
+  await Promise.all([h.click(id), h.click(id)]);
+  assert.deepEqual([h.points(), h.db.students.length], [10, 1]);
+});
+test("§9.45.8 E3 한 입금이 글 모양만 다른 알림 둘로 같은 순간에 와도 한 번만 넣고 묻는다", async () => {
+  const h = guard7([], { hook: { select: wait5, insert: wait5 } });
+  await Promise.all([h.send(dep(55000)), h.send("홍길동님 55,000원 입금")]);
+  assert.deepEqual([h.db.bank_alerts.length, h.points()], [2, 10]);
+  assert.match(h.last().text, /저절로 넣지 않았어요/);
+});
+test("§9.45.8 E4 금액이 다른 두 묶음을 나눠 보내면 둘 다 저절로", async () => {
+  const h = guard7(); await h.send(dep(55000)); h.tick(MN); await h.send(dep(105000));
+  assert.equal(h.points(), 30);
+});
+
+test("§9.45.8 F1 배포로 서버가 겹침 — 한 번 누른 버튼은 먼저 잡은 서버만 처리한다", async () => {
+  const [a, c] = twoServers({ bank_alerts: [alert7()] });
+  const acked = { n: 0 };
+  const rs = await Promise.all([press(a, "bankok:7:99:p10", { acked }), press(c, "bankok:7:99:p10", { acked })]);
+  assert.deepEqual(rs.map((r) => r.log), [["defer", "edit"], ["defer"]]);
+  assert.equal(a.points(), 10);
+});
+test("§9.45.8 F2 서버 두 대가 「새 입금」을 함께 처리해도 어느 답에나 고를 버튼이 있다", async () => {
+  const [a, c] = twoServers({ bank_alerts: [alert7({ amount: 290000, match_status: null })] });
+  const rs = await Promise.all([a.click("bankrep:7"), c.click("bankrep:7")]);
+  assert.ok(rs.every((r) => r.components.length), rs.map((r) => r.content).join("|"));
+});
+test("§9.45.8 F3 서버 두 대가 같은 반영을 함께 처리해도 한 번", async () => {
+  const [a, c] = twoServers({ bank_alerts: [alert7()] });
+  await Promise.all([a.click("bankok:7:99:p10"), c.click("bankok:7:99:p10")]);
+  assert.equal(a.points(), 10);
+});
+test("§9.45.8 F4 이름을 못 이은 대기 신청은 승인할 때 묻는다(뒷방어)", async () => {
+  const h = guard7([reqRow(41, 45000, 10, { student_id: null, student_name: "모르는별명", requested_by: "555" })]);
+  await h.send(dep(55000));
+  assert.equal((await h.match.approvalGuard({ ...h.db.payment_requests[0] }, 99)).warn, true);
+});
+test("§9.45.8 F5 되돌림 — 넣은 입금 줄에는 옛 코드가 보는 짝 표시(match_kind)가 늘 있다", async () => {
+  const h = guard7([reqRow(41, 45000, 10)]);
+  await h.send(dep(55000)); await h.click(h.buttons()[0].custom_id);
+  h.tick(HR); await h.send(dep(55000)); await h.click(h.buttons()[0].custom_id);
+  for (const q of h.db.payment_requests.filter((x) => x.status === "approved")) assert.equal(h.db.bank_alerts.filter((x) => x.match_kind === "payment_request" && x.match_ref === q.id).length, 1);
+  assert.equal(h.points(), 10 * h.db.payment_requests.filter((x) => x.status === "approved").length);
+});
+test("§9.45.8 G1 로그에 이름 · 금액 없음(위 흐름 섞어서 · 다시 알리기 포함)", async () => {
+  let ok = true;
+  const h = guard7([reqRow(41, 45000, 10)], { dmOk: () => ok });
+  await h.match.renotify();
+  await h.send(dep(55000)); await h.click(h.buttons()[0].custom_id); h.tick(HR); ok = false; await h.send(dep(55000)); ok = true;
+  h.tick(HR); await h.match.renotify(); await h.click(h.buttons()[0].custom_id); await h.card(41);
+  assert.ok(h.logs.some((l) => /renotify=unsent dm=sent/.test(l)));
+  assert.ok(!h.logs.some((l) => /홍길동|55,?000|45,?000/.test(l)), h.logs.join("|"));
+});
+
+test("§9.45.8 다시 알리기 — DM 이 계속 안 가도 9번까지 · 서버가 매번 다시 켜져도 같은 횟수", async () => {
+  const steps = [];
+  const h = guard7([], { dmOk: () => false });
+  await h.match.renotify(); await h.send(dep(55000));
+  for (let ms = 0; ms <= 30 * DY; ms += 5 * MN) { const s = reboot(h, ms, { dmOk: () => false }); await s.match.renotify(); if (s.dms.length) steps.push(ms / MN); }
+  assert.deepEqual(steps, [10, 60, 1440, 2880, 4320, 5760, 7200, 8640, 10080]);
+  assert.equal(h.points(), 10, "처음 자동으로 들어간 것뿐");
+});
+test("§9.45.8 다시 알리기 — 이 코드가 켜지기 전에 받은 줄은 보지 않는다 · 기준 시각은 다시 켜져도 그대로 · 못 읽으면 쉰다", async () => {
+  const old = [1, 2, 3].map((id) => alert7({ id, received_at: atH(-id), notified_at: atH(-id), notify_failed_at: atH(-id) }));
+  const h = guard7([], { dmOk: () => false });
+  h.db.bank_alerts.push(...old, alert7({ id: 4, received_at: atH(-5), notified_at: null }));
+  await h.match.renotify();
+  assert.deepEqual(h.state[m.RENOTIFY_KEY], { at: new Date(JAN).toISOString() });
+  for (const d of [1, 3, 8]) { const s = reboot(h, d * DY); assert.equal((await s.match.renotify()).due, 0); }
+  assert.deepEqual(h.state[m.RENOTIFY_KEY], { at: new Date(JAN).toISOString() });
+  const s = reboot(h, DY); s.db.bank_alerts.push(alert7({ id: 9, received_at: atH(1), notified_at: atH(1), notify_failed_at: atH(1) }));
+  const bad = m.createBankMatch({ sbSelect: async () => { throw new Error("x"); }, sbPatch: async () => [], notifyOwner: async () => assert.fail("보내면 안 된다"), stateGet: async () => { throw new Error("x"); }, stateSet: async () => {} });
+  await assert.rejects(bad.renotify());
+  assert.equal((await s.match.renotify()).sent, 1, "켜진 뒤 받은 줄은 알린다");
+});
+test("§9.45.8 다시 알리기 — 서버 두 대여도 한 통 · 봇이 뜨기 전에는 차례를 쓰지 않음 · 한 번에 다섯 통까지", async () => {
+  const rows = Array.from({ length: 7 }, (_, i) => alert7({ id: i + 1, received_at: atH(0), notify_failed_at: atH(0) }));
+  let up = false;
+  const [a, c] = twoServers({ bank_alerts: rows }, { ready: () => up });
+  assert.deepEqual(await a.match.renotify(), { skipped: "not_ready" });
+  a.tick(20 * MN); c.tick(20 * MN);
+  assert.deepEqual([await a.match.renotify(), a.dms.length], [{ skipped: "not_ready" }, 0]);
+  up = true;
+  await Promise.all([a.match.renotify(), c.match.renotify()]);
+  const first = a.dms.length + c.dms.length;
+  assert.equal(first, 5);
+  a.tick(5 * MN); await a.match.renotify();
+  assert.equal(a.dms.length + c.dms.length, 7);
+  a.tick(5 * MN); assert.equal((await a.match.renotify()).due, 0);
+});
+test("§9.45.8 다시 알리기 — 저장만 되고 판정을 못 한 줄은 버튼으로만 · 「새 입금인가」를 묻던 줄은 다시 묻기만 · 반려한 신청은 조용히", async () => {
+  const h = guard7(); await h.match.renotify();
+  h.db.bank_alerts.push(alert7({ match_status: null, notified_at: null }));
+  h.tick(10 * MN); await h.match.renotify();
+  assert.deepEqual([h.points(), h.dms.length, h.buttons()[0].custom_id], [0, 1, "bankok:7:99:p10"]);
+  h.db.bank_alerts.push(alert7({ id: 8, match_status: null, received_at: atH(1), notified_at: atH(1), notify_failed_at: atH(1) }));
+  h.tick(2 * HR); await h.match.renotify();
+  assert.deepEqual(h.buttons().map((c) => c.custom_id), ["bankrep:8", "banksame:8"]);
+  await h.click("banksame:8");
+  h.db.payment_requests.push(reqRow(50, 55000, 10, { status: "rejected", decided_by: "owner1" }));
+  h.db.bank_alerts.push(alert7({ id: 9, match_status: "matched", match_kind: "payment_request", match_ref: 50 }));
+  for (let i = 0; i < 25; i++) { h.tick(DY); await h.match.renotify(); }
+  assert.deepEqual([h.dms.length, h.points()], [2, 0]);
+});
+test("§9.45.8 다시 알리기 — 짝 신청이 하루 넘게 승인 전이면 한 번만", async () => {
+  const h = guard7([reqRow(41, 55000, 10)]); await h.match.renotify();
+  await h.send(dep(55000)); assert.equal(h.dms.length, 1);
+  h.tick(23 * HR); await h.match.renotify(); assert.equal(h.dms.length, 1);
+  h.tick(HR); await h.match.renotify();
+  assert.match(h.last().text, /하루 넘게 승인 전인 신청의 입금이에요[\s\S]*결제 신청 #41 과 짝이에요/);
+  for (let i = 0; i < 25; i++) { h.tick(DY); await h.match.renotify(); }
+  assert.deepEqual([h.dms.length, h.points()], [2, 0]);
+});
+
+test("§9.45.8 반영한 뒤 남은 대기 신청은 이어서 온 글의 반려 버튼으로 바로 정리할 수 있다", async () => {
+  const h = guard7([reqRow(41, 45000, 10)]);
+  await h.send(dep(55000));
+  assert.ok(!h.buttons().some((c) => /^payreq_no/.test(c.custom_id)), "반영 앞에는 없다 — 반려하면 그 글이 바뀌어 반영 버튼이 사라진다");
+  const r = await press(h, h.buttons()[0].custom_id);
+  assert.match(r.edited.content, /✅ 반영했어요/);
+  assert.equal(r.follows.length, 1);
+  assert.match(r.follows[0].content, /결제 신청 #41 · 45,000원 · 10P 은 아직 대기 중이에요/);
+  assert.deepEqual(r.follows[0].components[0].components.map((c) => c.custom_id), ["payreq_no:41"]);
+  assert.match("payreq_no:41", /^payreq_(ok|no|go|sure|pick|pickm|sel):(\d+)(?::(\d+))?(?::(\d+))?$/);
+});
+
+// ═══════════════ §9.45.8 두 번째 독립 검토에서 나온 것(2027-01) — 「둘째 N」 = 그 보고서의 번호 · 이름 · 금액은 전부 가짜 ═══════════════
+const OTHER = "김영희";                                                  // 신청에 적은 입금자 이름(수강생 이름과 다름)
+const byOther = (id, amount, games, o = {}) => reqRow(id, amount, games, { memo: `앱 입금 신청 · 입금자 ${OTHER}`, requested_by: "app:99", ...o });
+const idsOf = (h) => h.buttons().map((c) => c.custom_id);
+const linksOf = (h) => h.db.bank_alerts.map((a) => a.match_ref ?? null);
+
+test("§9.45.8 둘째 2 신청 둘 · 하나를 카드로 먼저 승인 · 알림이 늦게 옴 — 남은 신청에 짝짓지 않고, 승인하려 하면 묻는다", async () => {
+  const h = guard7([reqRow(41, 55000, 10), reqRow(42, 55000, 10)]);
+  assert.equal((await h.card(41)).approved, true);
+  h.tick(10 * MN); await h.send(dep(55000));
+  assert.deepEqual([linksOf(h), h.points()], [[null], 10]);
+  assert.match(h.last().text, /먼저 승인한 신청의 돈일 수 있어서 아무것도 넣지 않았어요\n먼저 승인한 신청: 결제 신청 #41 · 55,000원 · 10P · 승인됨\n남은 신청: 결제 신청 #42 · 55,000원 · 10P · 대기 중/);
+  assert.match(h.last().text, /한 번만 찍혀 있으면 넣을 것이 없어요 · 신청 #42 은 반려/);
+  const g = await h.card(42);
+  assert.deepEqual([g.warn, h.points()], [true, 10]);
+  assert.match(g.lines.join("\n"), /들어간 포인트: 결제 신청 #41 · 55,000원 · 10P .* 입금 알림 없이 승인[\s\S]*입금 알림 #101 은 먼저 승인한 신청 #41 의 돈일 수 있어요/);
+  // 정말 따로 들어온 돈이면 DM 버튼으로 넣을 수 있고, 그 입금 줄에 이어진다
+  assert.match((await h.click(idsOf(h)[0])).content, /^✅ 반영했어요/);
+  assert.deepEqual([linksOf(h), h.points()], [[42], 20]);
+});
+test("§9.45.8 둘째 2 먼저 승인 → 늦은 알림 → 같은 금액 신청이 또 옴 — 승인 앞에 묻는다 · 확인하면 그 입금에 이어진다", async () => {
+  const h = guard7([reqRow(41, 55000, 10)]);
+  await h.card(41); h.tick(10 * MN); await h.send(dep(55000));
+  assert.equal(h.points(), 10);
+  h.tick(5 * HR); h.db.payment_requests.push(reqRow(42, 55000, 10, { created_at: atH(5) }));
+  const g = await h.card(42);
+  assert.deepEqual([g.warn, h.points()], [true, 10]);
+  assert.equal((await h.card(42, g.latest)).approved, true);
+  assert.deepEqual([linksOf(h), h.points()], [[42], 20]);
+});
+test("§9.45.8 둘째 2 먼저 승인한 신청마다 입금이 하나씩 오면 막지 않는다 — 신청 둘 · 입금 둘(하나는 먼저 승인)", async () => {
+  const h = guard7([reqRow(41, 55000, 10), reqRow(42, 105000, 20)]);
+  assert.equal((await h.card(41)).approved, true);
+  h.tick(5 * MN); await h.send(dep(55000)); h.tick(5 * MN); await h.send(dep(105000));
+  assert.equal(h.db.bank_alerts[1].match_ref, 42, "앞 입금이 41 의 돈이라 뒤 입금은 42 의 짝");
+  assert.deepEqual([(await h.card(42)).approved, h.points()], [true, 30]);
+});
+test("§9.45.8 둘째 2 카드 승인과 DM 버튼을 같은 순간에 눌러도 한 번", async () => {
+  const h = guard7([reqRow(41, 45000, 10)], { hook: { select: wait5, patch: wait5 } });
+  await h.send(dep(55000));
+  const [c] = await Promise.all([h.card(41), h.click(idsOf(h)[0])]);
+  assert.deepEqual([c.approved, h.points()], [true, 10]);
+  const h2 = guard7([reqRow(41, 45000, 10)], { hook: { select: wait5, patch: wait5 } });
+  await h2.send(dep(55000));
+  const [, g] = await Promise.all([h2.click(idsOf(h2)[0]), h2.card(41)]);
+  assert.deepEqual([g.warn, h2.points()], [true, 10]);
+});
+
+test("§9.45.8 둘째 3 입금자 이름이 수강생 이름과 다르고 금액도 다름 — 신청으로 찾아서 묻고, 어느 순서로 눌러도 한 번", async () => {
+  const mk = async () => { const h = guard7([byOther(41, 45000, 10)]); await h.send(dep(55000, OTHER)); return h; };
+  const h = await mk();
+  assert.match(h.last().text, /이 수강생에게 대기 중인 신청이 있어서[\s\S]*있는 신청: 결제 신청 #41 · 45,000원 · 10P · 대기 중/);
+  assert.doesNotMatch(h.last().text, /신청에 없어요/);
+  assert.match(idsOf(h)[0], /^bankgo:101:99:p10:/);
+  assert.match((await h.click(idsOf(h)[0])).content, /^✅ 반영했어요/);
+  const g = await h.card(41);
+  assert.deepEqual([g.warn, h.points(), h.db.lesson_enrollments.map((e) => e.student_id)], [true, 10, [99]]);
+  const h2 = await mk();
+  assert.equal((await h2.card(41)).approved, true);
+  const r = await h2.click(idsOf(h2)[0]);
+  assert.deepEqual([/신청이 바뀌었어요|한 번 더 확인/.test(r.content), h2.points()], [true, 10]);
+});
+test("§9.45.8 둘째 3 입금자 이름이 명부의 다른 수강생과 같음 — 저절로 넣지 않고 두 사람 버튼 · 승인 앞 확인도 같다", async () => {
+  const mk = async (o) => { const h = guard7([byOther(41, 45000, 10, o)]); h.db.students.push({ id: 77, name: OTHER, status: "active", trainer_id: 5, remain: 2 }); await h.send(dep(55000, OTHER)); return h; };
+  const h = await mk();
+  assert.deepEqual([h.points(), h.dms.length], [0, 1], "저절로 들어가지 않는다");
+  assert.match(h.last().text, /이 입금자 이름으로 대기 중인 신청이 있어서[\s\S]*#41 · 45,000원 · 10P · 대기 중 · 홍길동/);
+  assert.deepEqual(idsOf(h).map((x) => x.split(":").slice(0, 3).join(":")), ["bankgo:101:77", "bankgo:101:99", "bankno:101"]);
+  assert.deepEqual(h.buttons().map((c) => c.label).slice(0, 2), [`${OTHER} #77 에게 10P 반영`, "홍길동 #99 에게 10P 반영"]);
+  for (const i of [0, 1]) {
+    const x = await mk(); await x.click(idsOf(x)[i]);
+    const g = await x.card(41);
+    assert.deepEqual([g.warn, x.points(), x.db.lesson_enrollments.map((e) => e.student_id)], [true, 10, [[77, 99][i]]], `버튼 ${i}`);
+  }
+  // 신청을 카드로 먼저 승인하고 알림이 늦게 와도 저절로 넣지 않는다
+  const y = guard7([byOther(41, 45000, 10)]); y.db.students.push({ id: 77, name: OTHER, status: "active", trainer_id: 5, remain: 2 });
+  await y.card(41); y.tick(5 * MN); await y.send(dep(55000, OTHER));
+  assert.equal(y.points(), 10);
+});
+test("§9.45.8 둘째 3 신청에 적은 입금자 이름으로 온 같은 금액 입금 — 짝이 되고 그대로 승인된다 · 남의 이름은 섞이지 않는다", async () => {
+  const h = guard7([byOther(41, 55000, 10), reqRow(43, 45000, 10, { student_id: 88, student_name: "박영수" })]);
+  h.db.students.push({ id: 88, name: "박영수", status: "active", trainer_id: 5, remain: 2 });
+  await h.send(dep(55000, OTHER));
+  assert.equal(h.db.bank_alerts[0].match_ref, 41);
+  assert.equal((await h.card(41)).approved, true);
+  assert.deepEqual([(await h.card(43)).approved, h.points()], [true, 20], "박영수 신청은 홍길동의 포인트 때문에 묻지 않는다");
+});
+
+for (const where of ["만든 직후 꺼짐", "만들었는데 답이 끊김"]) test(`§9.45.8 둘째 4 ${where} — 자기가 만든 신청을 남의 짝으로 보지 않고 승인 버튼이 달린 DM 을 보낸다`, async () => {
+  let on = true; const hook = {};
+  if (where === "만든 직후 꺼짐") hook.patch = async (t, p) => { if (t === "bank_alerts" && p.match_kind) await never; };
+  else hook.inserted = async (t) => { if (on && t === "payment_requests") { on = false; throw Object.assign(new Error("fetch failed"), { status: 503 }); } };
+  const h = guard7([], { hook });
+  await h.match.renotify(); h.tick(MN);
+  const p = h.send(dep(55000)); await Promise.race([p, new Promise((r) => setTimeout(r, 60))]);
+  assert.deepEqual([h.points(), h.db.payment_requests.map((q) => [q.status, q.requested_by])], [0, [["pending", "bank:101"]]]);
+  const h2 = reboot(h, 20 * MN); await h2.match.renotify(); h2.tick(2 * HR); await h2.match.renotify();
+  assert.ok(h2.dms.length >= 1, "다시 알린다");
+  assert.deepEqual(idsOf(h2), ["bankreq:101:101", "payreq_no:101"]);
+  assert.match(h2.last().text, /승인 전에 멈췄어요 · 포인트는 아직 안 들어갔어요/);
+  assert.doesNotMatch(h2.last().text, /짝: |→ 신청 카드에서 승인/);
+  await Promise.all([h2.click(idsOf(h2)[0]), h2.click(idsOf(h2)[0])]);
+  assert.deepEqual([h2.points(), h2.db.payment_requests.map((q) => q.status)], [10, ["approved"]]);
+});
+test("§9.45.8 둘째 4 그 상태에서 앞 DM 의 버튼을 눌러도 신청을 새로 만들지 않고 이어서 쓴다", async () => {
+  const h = guard7([reqRow(50, 55000, 10, { requested_by: "bank:7" })]);
+  h.db.bank_alerts.push(alert7());
+  assert.match((await h.click("bankok:7:99:p10")).content, /^✅ 반영했어요/);
+  assert.deepEqual([h.points(), h.db.payment_requests.map((q) => [q.id, q.status])], [10, [[50, "approved"]]]);
+});
+
+test("§9.45.8 무작위 순서에서 나온 것 — 명부를 못 읽으면 「새 수강생」이 같은 이름을 하나 더 만들지 않는다", async () => {
+  let cut = true;
+  const h = guard7([], { hook: { select: async (t, q) => { if (cut && t === "students" && /name=eq/.test(q)) throw Object.assign(new Error("net"), { status: 503 }); } } });
+  await h.send(dep(55000));
+  assert.match(idsOf(h)[0], /^banknew:101:p10/);
+  const r = await h.click(idsOf(h)[0]);
+  assert.match(r.ephemeral, /명부를 못 읽어서 넣지 않았어요 · 잠시 뒤 다시 눌러 주세요/);
+  cut = false;
+  const again = await h.click(idsOf(h)[0]);
+  assert.equal(h.db.students.length, 1);
+  await h.click(again.components[0].components[0].custom_id);
+  assert.deepEqual([h.points(), h.db.lesson_enrollments[0].student_id], [10, 99]);
+});
+test("§9.45.8 무작위 순서에서 나온 것 — 먼저 승인한 신청의 돈이 늦게 보이면, 이틀이 지나 다른 금액 신청을 승인할 때도 묻는다", async () => {
+  const h = guard7([reqRow(41, 55000, 10), reqRow(43, 45000, 10)]);
+  await h.card(41); h.tick(10 * MN); await h.send(dep(55000));
+  h.tick(3 * DY);
+  const g = await h.card(43);
+  assert.deepEqual([g.warn, h.points()], [true, 10]);
+});
+
+// server.js 의 실제 신청 카드 처리기(payreq_*)를 떼어 돌린다 — 디스코드 · DB 는 가짜
+function realCard(h, sbPatch = h.sbPatch) {
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8").replace(/\r\n/g, "\n");
+  const a = src.indexOf("  const PAYREQ_MARK ="), z = src.indexOf("  // 현금영수증 「발급함」", a);
+  assert.ok(a > 0 && z > a, "신청 카드 처리기 자리");
+  const handlers = [], told = [];
+  const deps = { client: { on: (_e, f) => handlers.push(f), users: { fetch: async () => ({ send: async (x) => { told.push(x); } }) } }, bankMatch: h.match, isPayreqOwner: () => true,
+    process: { env: { MRI_OWNER_ID: "owner1", OWNER_DISCORD_IDS: "owner1" } }, console: { log() {}, warn() {}, error() {} }, discordDM: async (...x) => { told.push(x); },
+    emitPaymentConfirmed: async (x) => { told.push(x); }, isEligibleKind: () => false, sbPatch,
+    closedTrainers: { clearedTrainer: () => ({}) }, trainerPick: { tick: async () => {} }, payreqPaidOn: { needDay: () => null },      // 담당 비우기(§9.90 · #855) · 결제한 날 확인(§9.91.8 · #857)과 합쳐도 돌게
+    sbSelect: async (t, q) => { const id = /(?:^|&)id=eq\.(\d+)/.exec(q); return (h.db[t] || []).filter((r) => !id || r.id === Number(id[1])).map((r) => ({ ...r })); } };
+  const scope = new Proxy(deps, { has: (t, k) => typeof k === "string" && !(k in globalThis && !(k in t)), get: (t, k) => (k === Symbol.unscopables ? undefined : t[k]) });
+  new Function("scope", `with (scope) { ${src.slice(a, z).replace(/const isPayreqOwner =[^\n]*\n/, "\n")} }`)(scope);
+  const press = async (customId) => {
+    const said = [];
+    const itx = { customId, isButton: () => true, isStringSelectMenu: () => false, isModalSubmit: () => false, isFromMessage: () => true, user: { id: "owner1" }, message: { content: "카드" },
+      reply: async (x) => { said.push(x.content); }, update: async (x) => { said.push(x.content); }, followUp: async (x) => { said.push(x.content); } };
+    await Promise.all(handlers.map((f) => f(itx)));
+    return said;
+  };
+  return { press, told };
+}
+test("§9.45.8 둘째 나중 1 카드의 반려가 DM 의 승인보다 늦게 닿음 — 승인된 채로 두고 실제 상태대로 답한다 · 안내도 안 나간다", async () => {
+  const h = guard7([reqRow(41, 55000, 10, { requested_by: "bank:7" })]);
+  h.db.bank_alerts.push(alert7({ match_status: "matched", match_kind: "payment_request", match_ref: 41 }));
+  let go; const gate = new Promise((r) => { go = r; });
+  const card = realCard(h, async (t, f, p) => { await gate; return h.sbPatch(t, f, p); });
+  const rej = card.press("payreq_no:41"); await wait5();
+  assert.match((await h.click("bankreq:7:41")).content, /^✅ 반영했어요/);
+  go(); const said = await rej;
+  assert.deepEqual([h.db.payment_requests[0].status, h.points()], ["approved", 10]);
+  assert.deepEqual(said, ["#41은 이미 처리됐어(승인)."]);
+  assert.equal(card.told.length, 0, "반려 안내가 나가지 않는다");
+  assert.deepEqual(await card.press("payreq_no:41"), ["#41은 이미 처리됐어(승인)."]);
+});
+test("§9.45.8 둘째 나중 1 카드의 승인도 대기 중일 때만 — 반려된 신청은 되살리지 않는다 · 대기 중이면 전처럼 반려된다", async () => {
+  const h = guard7([reqRow(41, 55000, 10), reqRow(42, 55000, 10)]);
+  let first = true;
+  const card = realCard(h, async (t, f, p) => { if (first) { first = false; h.db.payment_requests[0].status = "rejected"; } return h.sbPatch(t, f, p); });
+  assert.deepEqual(await card.press("payreq_go:41:99"), ["#41은 이미 처리됐어(반려)."]);
+  assert.deepEqual([h.points(), card.told.length], [0, 0]);
+  await card.press("payreq_no:42").catch(() => {});
+  assert.equal(h.db.payment_requests[1].status, "rejected");
+});
+
+test("§9.45.8 둘째 나중 2 폰이 같은 글을 2분마다 되풀이 — 줄은 다 남고 DM 은 묶어서 몇 통만 · 몇 번 더 왔는지 적는다", async () => {
+  const h = guard7([]); await h.match.renotify();
+  await h.send(dep(55000));
+  for (let i = 0; i < 90; i++) { h.tick(2 * MN); await h.send(dep(55000)); if (i % 3 === 0) await h.match.renotify(); }      // 세 시간
+  assert.equal(h.db.bank_alerts.length, 91, "알림은 하나도 안 버린다");
+  assert.equal(h.points(), 10);
+  assert.ok(h.dms.length >= 3 && h.dms.length <= 5, `${h.dms.length}통`);
+  assert.match(h.last().text, /그 뒤로 똑같은 알림이 \d+번 더 왔어요 · 마지막 1\/1 \d\d:\d\d/);
+  h.tick(4 * HR); await h.match.renotify();
+  assert.match(h.last().text, /그 뒤로 똑같은 알림이 89번 더 왔어요/, "마지막에는 모두 알린다");
+  const n = h.dms.length;
+  for (let i = 0; i < 30; i++) { h.tick(DY); await h.match.renotify(); }
+  assert.equal(h.dms.length, n, "새로 온 것이 없으면 다시 묻지 않는다");
+});
+test("§9.45.8 둘째 나중 2 묶인 알림 가운데 진짜가 둘 — 「새 입금」을 누르면 남은 것을 이어서 묻는다 · 서버가 다시 켜져도 묻히지 않는다", async () => {
+  const h = guard7([]); await h.match.renotify();
+  await h.send(dep(55000)); h.tick(5 * MN); await h.send(dep(55000)); h.tick(5 * MN); await h.send(dep(55000));
+  assert.deepEqual([h.dms.length, h.db.bank_alerts.length], [2, 3], "셋째는 아직 DM 없이 줄만");
+  const h2 = reboot(h, HR); await h2.match.renotify();
+  assert.match(h2.last().text, /더 왔어요/);
+  const r = await press(h2, idsOf(h2)[0]);
+  assert.equal(h2.points(), 20);
+  assert.equal(r.follows.length, 1, "남은 하나를 이어서 묻는다");
+  const more = r.follows[0].components[0].components.map((c) => c.custom_id);
+  assert.deepEqual(more, ["bankrep:103", "banksame:103"]);
+  await h2.click(more[0]);
+  assert.equal(h2.points(), 30);
+});
+test("§9.45.8 둘째 나중 2 DM 이 안 가면 묶음째 다시 알린다 · 다른 분 · 다른 금액은 묶지 않는다", async () => {
+  let ok = true; const h = guard7([], { dmOk: () => ok }); await h.match.renotify();
+  await h.send(dep(55000)); ok = false;
+  h.tick(5 * MN); await h.send(dep(55000)); h.tick(2 * MN); await h.send(dep(55000));
+  ok = true; const n = h.dms.length; h.tick(HR); await h.match.renotify();
+  assert.equal(h.dms.length, n + 1);
+  assert.match(h.last().text, /그 뒤로 똑같은 알림이 1번 더 왔어요/);
+  assert.ok(h.db.bank_alerts.every((a) => a.notified_at && !a.notify_failed_at));
+  await h.send(dep(105000)); h.tick(2 * MN); const m0 = h.dms.length; await h.send(dep(105000));
+  assert.equal(h.dms.length, m0 + 1, "다른 금액의 첫 물음은 바로");
+});
+test("§9.45.8 둘째 나중 3 1분 안의 똑같은 알림 — 저장하지 않되 채널에 남길 것을 넘긴다 · 시각이나 잔액이 있는 글은 넘기지 않는다", async () => {
+  const rows = [], got = []; let t = JAN;
+  const api = b.createBankAlerts({ secret: () => SECRET, now: () => t, log: { log() {}, warn() {}, error() {} }, env: {},
+    insert: async (r) => { if (rows.some((x) => x.dedupe_key === r.dedupe_key)) throw Object.assign(new Error("dup"), { status: 409 }); rows.push({ ...r, received_at: new Date(t).toISOString() }); return rows[rows.length - 1]; },
+    lastSame: async (r) => rows.filter((x) => x.amount === r.amount).pop() || null, onDropped: (row, gap) => got.push([row.amount, row.counterparty, gap]) });
+  const send = (c) => api.handle({ body: `account=toss\n---\n${c}`, headers: { "x-bank-alert-key": SECRET } }, { status() { return this; }, json() { return this; } });
+  await send(dep(55000)); t += 40_000; await send(dep(55000));
+  assert.deepEqual([rows.length, got], [1, [[55000, "홍길동", 40]]]);
+  await send("홍길동님 55,000원 입금\n잔액 1,234,567원"); await send("홍길동님 55,000원 입금\n잔액 1,234,567원");
+  assert.equal(got.length, 1);
+});
+
+// ═══ §9.45.8 셋째 — 먼저 승인한 신청의 돈이 신청과 다른 금액으로 이틀을 넘겨 늦게 알려짐 ═══
+test("§9.45.8 셋째 신청 45,000 을 승인한 뒤 55,000 알림이 늦게 옴 — 14일 안이면 묻고 저절로 넣지 않는다 · 15일이면 따로 낸 돈으로 본다", async () => {
+  for (const [ask, got] of [[45000, 55000], [55000, 45000], [140000, 150000]]) for (const [hours, asks] of [[1, true], [47, true], [49, true], [3 * 24, true], [13 * 24, true], [15 * 24, false]]) {
+    const h = guard7([reqRow(41, ask, 10)]), what = `${ask} 신청 · ${got} 입금 · ${hours}시간 뒤`;
+    assert.equal((await h.card(41)).approved, true, what);
+    h.tick(hours * HR); await h.send(dep(got));
+    assert.equal(h.dms.length, 1, what);
+    if (!asks && got === 45000) { assert.equal(h.points(), 10, what); assert.match(h.last().text, /옛 가격을 저절로 넣지 않았어요/, what); continue; }     // 옛 가격은 1월부터 묻는다(§9.92)
+    if (!asks) { assert.ok(h.points() > 10, what); assert.match(h.last().text, /자동 반영했어요/, what); continue; }
+    assert.deepEqual([h.points(), linksOf(h)], [10, [null]], what);
+    assert.match(h.last().text, /최근 승인한 신청이 있어서 저절로 넣지 않았어요/, what);
+    assert.deepEqual(idsOf(h).map((x) => x.split(":")[0]), ["bankgo", "bankno"], what);
+  }
+});
+test("§9.45.8 셋째 신청을 오래 두었다가 승인 — 이틀 뒤가 아니라 승인한 때부터 14일로 잰다", async () => {
+  const h = guard7([reqRow(41, 45000, 10, { created_at: atH(-30 * 24) })]);
+  await h.card(41); h.tick(10 * DY); await h.send(dep(55000));
+  assert.equal(h.points(), 10);
+});
+test("§9.45.8 셋째 정말 따로 낸 돈이면 버튼 한 번에 들어간다 · 또 눌러도 한 번", async () => {
+  const h = guard7([reqRow(41, 45000, 10)]);
+  await h.card(41); h.tick(3 * DY); await h.send(dep(55000));
+  const go = idsOf(h)[0];
+  assert.match((await h.click(go)).content, /^✅ 반영했어요/);
+  assert.equal(h.points(), 20);
+  await h.click(go);
+  assert.equal(h.points(), 20);
+});
+test("§9.45.8 셋째 같은 금액 새 신청이 있어도 짝짓지 않고 묻는다 — 신청 카드의 승인도 묻는다 · 버튼 한 번이면 들어간다", async () => {
+  const start = async () => { const h = guard7([reqRow(41, 45000, 10)]); await h.card(41); h.tick(3 * DY); h.db.payment_requests.push(reqRow(42, 55000, 10, { created_at: atH(71) })); await h.send(dep(55000)); return h; };
+  const h = await start();
+  assert.deepEqual([linksOf(h), h.points()], [[null], 10]);
+  const g = await h.card(42);
+  assert.deepEqual([g.warn, h.points()], [true, 10]);
+  const h2 = await start();
+  assert.match((await h2.click(idsOf(h2)[0])).content, /^✅ 반영했어요/);
+  assert.deepEqual([linksOf(h2), h2.points()], [[42], 20]);
+});
+test("§9.45.8 셋째 먼저 승인한 신청의 돈이 이미 와 있으면 다음 입금은 전처럼 저절로 들어간다", async () => {
+  // [먼저 온 돈, 승인 뒤 몇 시간, 다음 입금까지 몇 시간]
+  for (const [first, late, gap] of [[45000, 1, 1], [45000, 1, 72], [45000, 72, 24], [55000, 1, 1], [55000, 1, 72], [55000, 72, 24], [55000, 13 * 24, 24]]) {
+    const h = guard7([reqRow(41, 45000, 10)]), what = `${first} 이 ${late}시간 뒤 · 다음은 ${gap}시간 뒤`;
+    await h.card(41); h.tick(late * HR); await h.send(dep(first));
+    assert.equal(h.points(), 10, what);
+    h.tick(gap * HR); await h.send(dep(105000));
+    assert.match(h.last().text, /자동 반영했어요/, what);
+    assert.equal(h.points(), 30, what);
+  }
+});
+test("§9.45.8 셋째 레슨 금액이 아닌 다른 돈은 먼저 승인한 신청을 갚은 것으로 치지 않는다 — 앞에 왔든 뒤에 왔든 늦은 알림을 묻는다", async () => {
+  for (const other of [290000, 10000]) {
+    const before = guard7([]);                                             // 직강 · 차액 입금 → 닷새 뒤 신청을 먼저 승인 → 늦은 알림
+    await before.send(dep(other)); before.tick(5 * DY);
+    before.db.payment_requests.push(reqRow(41, 45000, 10, { created_at: atH(119) }));
+    await before.card(41); before.tick(HR); await before.send(dep(55000));
+    assert.equal(before.points(), 10, `${other} 이 앞에`);
+    for (const [a, z] of [[24, 12], [72, 24]]) {
+      const after = guard7([reqRow(41, 45000, 10)]);
+      await after.card(41); after.tick(a * HR); await after.send(dep(other)); after.tick(z * HR); await after.send(dep(55000));
+      assert.equal(after.points(), 10, `${other} 이 승인 ${a}시간 뒤`);
+    }
+  }
+});
+test("§9.45.8 셋째 신청 카드의 승인도 같다 — 사이에 직강 · 차액 입금이 있어도, 먼저 승인한 신청의 늦은 돈으로 새 신청을 그냥 승인하지 않는다", async () => {
+  for (const other of [290000, 10000]) {
+    const h = guard7([reqRow(41, 45000, 10)]);
+    await h.card(41); h.tick(DY); await h.send(dep(other)); h.tick(2 * DY);
+    h.db.payment_requests.push(reqRow(42, 55000, 10, { created_at: atH(71) }));
+    await h.send(dep(55000));
+    const g = await h.card(42);
+    assert.deepEqual([!!g.warn, h.points()], [true, 10], String(other));
+    assert.equal((await h.card(42, g.latest)).approved, true);
+    assert.deepEqual([h.points(), h.db.bank_alerts[1].match_ref], [20, 42], "확인하고 누르면 그 입금에 이어진다");
+  }
+});
+test("§9.45.8 셋째 닷새 앞에 넣지 않고 남겨 둔 레슨 금액도 새로 승인한 신청의 돈으로 보지 않는다", async () => {
+  const h = guard7([]);
+  h.db.bank_alerts.push(alert7({ amount: 105000 })); h.tick(5 * DY);
+  h.db.payment_requests.push(reqRow(41, 45000, 10, { created_at: atH(119) }));
+  await h.card(41); h.tick(HR); await h.send(dep(55000));
+  assert.equal(h.points(), 10);
+});
+test("§9.45.8 셋째 알림이 아직 안 왔는데 금액이 다른 신청 둘을 이틀 넘게 떨어져 카드에서 승인 — 둘째는 묻는다 · 그 신청의 입금이 와 있거나 15일이 지났으면 묻지 않는다", async () => {
+  for (const [hours, warn] of [[47, true], [49, true], [13 * 24, true], [15 * 24, false]]) {
+    const h = guard7([reqRow(41, 55000, 10), reqRow(42, 45000, 10)]);
+    await h.card(41); h.tick(hours * HR);
+    const g = await h.card(42);
+    assert.deepEqual([!!g.warn, h.points()], [warn, warn ? 10 : 20], `${hours}시간 뒤`);
+    if (warn) { assert.equal((await h.card(42, g.latest)).approved, true, "따로 들어온 돈이 맞으면 한 번 더 눌러 승인"); assert.equal(h.points(), 20); }
+  }
+  const h = guard7([reqRow(41, 55000, 10), reqRow(42, 45000, 10)]);
+  await h.card(41); h.tick(HR); await h.send(dep(55000)); h.tick(3 * DY); await h.send(dep(45000));
+  assert.deepEqual([(await h.card(42)).approved, h.points(), h.db.bank_alerts[1].match_ref], [true, 20, 42]);
+});
+test("§9.45.8 셋째 저절로 넣은 DM 에 이름이 다른 같은 금액의 대기 신청 번호를 적는다 — 다른 금액 · 끝난 신청 · 15일 지난 신청은 적지 않는다", async () => {
+  const who = { student_id: 77, student_name: "박영수" };
+  const h = guard7([reqRow(41, 55000, 10, { ...who, created_at: atH(-120) }), reqRow(42, 45000, 10, who), reqRow(43, 55000, 10, { ...who, status: "rejected" }), reqRow(44, 55000, 10, { ...who, created_at: atH(-15 * 24) })]);
+  await h.send(dep(55000));
+  assert.equal(h.points(), 10);
+  assert.match(h.last().text, /자동 반영했어요/);
+  assert.match(h.last().text, /\n참고 · 같은 금액의 대기 신청이 있어요: 결제 신청 #41 · 그 신청의 돈인지 봐 주세요$/);
+  const h2 = guard7([]); await h2.send(dep(55000));
+  assert.doesNotMatch(h2.last().text, /대기 신청/);
+});
+
+// ── 무작위 순서 — 한 번 낸 돈(55,000원) · 신청 0~3건 · 끊김 · 꺼짐 · 겹쳐 누름. 원장은 정직하다(통장에 한 번 찍힌 것을 안다).
+//   셋 가운데 하나(번호가 3의 배수)는 알림이 며칠씩 늦는다 — 시작한 때부터 많아야 13일쯤이라 늘 14일 안이다.
+//   BANK_FUZZ_RUNS=5000 BANK_FUZZ_FROM=1 node --test scripts/bank-alerts.test.cjs 로 더 돌린다
+async function randomOrder(seed) {
+  let x = Math.imul(seed, 2654435761) >>> 0 || 1;
+  const rnd = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; };
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const tr = []; let faults = true, gen = 0, ms = 0, id = 500;
+  const mkHook = () => {
+    const mine = gen, dead = async () => { if (gen !== mine) await never; };
+    const f = async (p, w) => { await dead(); if (faults && rnd() < p) { tr.push(w); throw Object.assign(new Error("net"), { status: 503 }); } };
+    const kill = async (w) => { if (faults && rnd() < 0.04) { tr.push(`꺼짐:${w}`); gen += 1; await never; } };
+    return { select: () => f(0.02, "읽기끊김"), insert: (t) => f(0.03, `넣기끊김:${t}`), patch: async (t) => { await f(0.04, `쓰기끊김:${t}`); await kill(t); },
+      inserted: async (t) => { await kill(t); await f(0.06, `넣은뒤끊김:${t}`); }, patched: (t) => f(0.05, `쓴뒤끊김:${t}`) };
+  };
+  const dmOk = () => !(faults && rnd() < 0.2);
+  const payer = rnd() < 0.5 ? OTHER : "홍길동", inRoster = payer === OTHER && rnd() < 0.5;
+  const reqs = Array.from({ length: Math.floor(rnd() * 4) }, (_, i) => (payer === OTHER ? byOther : reqRow)(41 + i, pick([55000, 55000, 45000]), 10, { created_at: new Date(JAN - pick([1, 5, 30, 60]) * HR).toISOString() }));
+  const students = [...oneStudent(), ...(inRoster ? [{ id: 77, name: OTHER, status: "active", trainer_id: 5, remain: 2 }] : [])];
+  const late = reqs.length > 1 && rnd() < 0.4 ? reqs.pop() : null;          // 하나는 나중에 들어온다
+  tr.push(`입금자=${payer}${inRoster ? "(명부)" : ""}`, ...reqs.map((r) => `#${r.id}:${r.amount}`), ...(late ? [`늦게#${late.id}:${late.amount}`] : []));
+  let h = guard7([], { hook: mkHook(), dmOk, tables: { students, payment_requests: reqs } }), my = 0;
+  const dms = [], all = () => [...dms, ...h.dms];
+  const run = (p) => Promise.race([Promise.resolve(p).catch(() => null), new Promise((r) => { let n = 12; const go = () => (n-- ? setImmediate(go) : r("멈춤")); go(); })]);
+  const heal = () => { if (gen === my) return; my = gen; dms.push(...h.dms); h = guard7([], { tables: h.db, state: h.state, start: JAN + ms, idBase: (id += 500), hook: mkHook(), dmOk }); };
+  const tick = (n) => { ms += n; h.tick(n); };
+  const btns = (d) => (d.components || []).flatMap((c) => c.components);
+  // 정직한 원장: 한 번 찍힌 돈이라 「같은 입금」만 · 이미 승인된 신청이 보이는 확인은 누르지 않는다
+  const okay = (d, c) => /^bank(ok|new|req|go|same)/.test(c.custom_id) && !(/승인됨/.test(d.text) && /^bank(go|req:\d+:\d+:go)/.test(c.custom_id));
+  const click = async (d, c, times = 1) => {
+    tr.push(c.custom_id);
+    const rs = await run(Promise.all(Array.from({ length: times }, () => h.click(c.custom_id).catch(() => null))));
+    if (Array.isArray(rs)) for (const r of rs) if (r) { if ((r.components || []).length) h.dms.push({ text: r.content, components: r.components, screen: true }); for (const f of r.follow || []) h.dms.push({ text: f.content, components: f.components, screen: true }); }
+  };
+  const pending = () => h.db.payment_requests.filter((q) => q.status === "pending" && /^app:/.test(q.requested_by));
+  const card = async () => { const q = pending().length && pick(pending()); if (q) { tr.push(`카드#${q.id}`); await run(h.card(q.id)); } };
+  await run(h.match.renotify()); heal();
+  let sent = false, room = seed % 3 === 0 ? 10 * DY : 0;                      // room = 알림이 더 늦을 수 있는 시간
+  const hurry = room ? 0.1 : 0.5;
+  for (let i = 0, n = 8 + Math.floor(rnd() * 14); i < n; i++) {
+    const r = rnd();
+    if ((!sent && r < hurry) || r < 0.06) { tr.push("알림"); await run(h.send(dep(55000, payer))); sent = h.db.bank_alerts.length > 0; }
+    else if (r < 0.36) { const d = all().length && pick(all()); const c = d && btns(d).find((y) => okay(d, y)); if (c) await click(d, c, rnd() < 0.3 ? 2 : 1); }
+    else if (r < 0.5) await card();
+    else if (r < 0.55 && pending().length > 1) { const q = pick(pending()); tr.push(`반려#${q.id}`); await run(h.sbPatch("payment_requests", `id=eq.${q.id}&status=eq.pending`, { status: "rejected", decided_at: new Date(JAN + ms).toISOString() })); }
+    else if (r < 0.6 && late && !h.db.payment_requests.some((q) => q.id === late.id)) { tr.push(`신청#${late.id}`); h.db.payment_requests.push({ ...late, created_at: new Date(JAN + ms).toISOString() }); }
+    else if (r < 0.68) { gen += 1; tr.push("다시켜짐"); }
+    else { tr.push("다시알리기"); await run(h.match.renotify()); }
+    heal(); tick(pick([MN, 5 * MN, 20 * MN, 3 * HR]));
+    if (!sent && room > 0) { const d = Math.min(room, pick([HR, DY, 2 * DY, 3 * DY])); room -= d; tick(d); tr.push(`${d / HR}시간 지남`); }
+  }
+  // 끊김이 풀린 뒤 — 원장이 DM 과 신청 카드만으로 끝낼 수 있어야 한다
+  faults = false; heal();
+  if (!h.db.bank_alerts.length) await h.send(dep(55000, payer));
+  for (let i = 0; i < 60; i++) { tick(30 * MN); await h.match.renotify(); }
+  const dmCount = all().filter((d) => !d.screen).length, mid = h.points();
+  const tried = new Set();
+  for (let i = 0; i < 12 && !h.points(); i++) {                                 // 마지막 DM 부터 하나씩 눌러 보고, 안 되면 신청 카드
+    const d = all().reverse().find((y) => !tried.has(y) && btns(y).some((c) => okay(y, c)));
+    if (d) { tried.add(d); await click(d, btns(d).find((c) => okay(d, c))); }
+    if (!h.points()) { const q = pending()[0]; if (q) { const g = await h.card(q.id); if (g.warn) tr.push(`경고#${q.id}`); } }
+  }
+  const end = h.points();
+  for (const q of pending()) await h.card(q.id);                                // 남은 신청을 그냥 승인하려 해도 확인이 막는다
+  for (const d of all()) for (const c of btns(d)) if (/^bank(ok|new|req)/.test(c.custom_id) && okay(d, c)) await h.click(c.custom_id).catch(() => null);
+  const first = h.db.bank_alerts[0], early = h.db.payment_requests.filter((q) => q.status === "approved" && /^app:/.test(q.requested_by) && Number(q.amount) !== 55000);
+  const lateBy = Math.max(0, ...early.map((q) => Date.parse(first.received_at) - Date.parse(q.decided_at)));      // 다른 금액 신청을 승인하고 알림이 온 때까지
+  return { h, tr, dmCount, mid, end, lateBy, points: h.points() };
+}
+test("§9.45.8 무작위 순서 — 신청이 여럿이고 입금자 이름이 달라도, 한 번 낸 돈은 한 번만 들어가고 원장이 끝낼 수 있다", async () => {
+  const from = Number(process.env.BANK_FUZZ_FROM || 1), runs = Number(process.env.BANK_FUZZ_RUNS || 400);
+  const bad = {}; let slow = 0;
+  for (let seed = from; seed < from + runs; seed++) {
+    const r = await randomOrder(seed);
+    if (r.lateBy > 2 * DY) slow += 1;
+    const why = r.points > 10 ? "두 번 들어감" : r.end < 10 ? "끝낼 수 없음" : !r.dmCount ? "DM 없음" : r.dmCount > 12 ? "DM 이 너무 많음" : null;
+    if (why) (bad[why] = bad[why] || []).push(`seed ${seed} · ${r.points}P · DM ${r.dmCount} · ${r.tr.join(" > ")} · 신청 ${r.h.db.payment_requests.map((q) => `${q.id}:${q.amount}:${q.status}:${q.requested_by}`).join(" ")} · 줄 ${r.h.db.bank_alerts.map((a) => `${a.id}:${a.match_status}:${a.match_ref}`).join(" ")}`);
+  }
+  assert.deepEqual(Object.entries(bad).map(([k, v]) => `${k} ${v.length}건\n${v.slice(0, 2).join("\n")}`), []);
+  if (runs >= 400) assert.ok(slow >= 5, `이틀 넘게 늦은 순서가 ${slow}가지뿐`);
 });
