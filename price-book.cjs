@@ -6,6 +6,7 @@
 // 챗봇 안내문의 금액을 손으로 적지 않는다 — 가격이 바뀌면 config/payments.js 한 곳만 고친다.
 // ============================================================
 "use strict";
+const R = require("./lesson-rules.js");
 
 const DEFAULT_WEEKEND_PRICES = Object.freeze({ weekend: 199000, weekendDirect: 149000, weekendTrial: 39000, combo: 429000 });
 const DEFAULT_WEEKEND_DESC = "토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요";
@@ -45,7 +46,7 @@ function chatbotPriceFacts(P, validityMonths = null, weekendPrices = loadedWeeke
   return [
     `- 레슨 수강권: 레슨 10회 수강권 ${won(P.lesson10)} / 20회 ${won(P.lesson20)} / 30회 ${won(P.lesson30)} / 100회 ${won(P.lesson100)}(100회는 계좌이체로만 삽니다).`,
     `- 쓰는 횟수: 개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 씁니다. 1회는 수업 한 번이 아니라 수업 시간에 따라 빠지는 단위입니다. 10회를 사도 수업을 열 번 받는 것이 아니니, 회차 가격을 말할 때 이 줄을 꼭 같이 말하세요.`,
-    `- 그룹 레슨에 쓰는 횟수: 2027년 1월 9일 결제분부터 2시간 5회, 3시간 8회, 4시간 10회입니다. 1월 8일까지 결제한 회차는 1판에 1회이고 2시간 5회, 3시간 8회, 4시간 10회를 넘지 않습니다.`,
+    `- 그룹 레슨에 쓰는 횟수: 2027년 1월 9일 결제분부터 ${R.groupText("", ", ")}입니다. 1월 8일까지 결제한 회차는 1판에 1회이고 ${R.groupText("", ", ")}를 넘지 않습니다.`,
     `- 원장 1:1 직강 · VIP DAY PASS: 가격을 공개하지 않습니다. **금액을 말하지 말고**, 홈페이지 VIP 룸(https://mriacademy.gg/#vip)에서 카카오나 디스코드로 문의하면 목표와 쓸 수 있는 시간에 맞춰 구성과 금액을 안내한다고만 답하세요.`,
     `- 원장 직강 8회: ${won(P.direct8)}(1회 3시간 × 8번 = 총 24시간). 초급 · 중급 · 심화 반 모두 같은 가격이고, 초급 반은 레벨 테스트 직후 바로 들어올 수 있습니다. 시간 예약제.`,
     `- 주말 자유반 · 통합반(2026-12-13 개정): 주말 자유반 월 ${won(W.weekend)}(직강생 ${won(W.weekendDirect)} · 체험 ${won(W.weekendTrial)}, 등록하면 차감) — ${desc}. 통합반(지정 8회 + 주말 자유반 4주) ${won(W.combo)}.`,

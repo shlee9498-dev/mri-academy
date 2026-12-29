@@ -5,6 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { up, closeAll, at, DAY, PAIR, T, S } = require("./group-routes-world.cjs");
 test.after(closeAll);
+const [A, B, C] = require("../lesson-rules.js").GROUP_P.map((g) => g.games);   // 2 · 3 · 4시간 회차 — 숫자가 바뀌어도 시험이 따라간다
 const OLD = [{ size: 2, paid: "2026-12-01" }];                    // 전에 산 P 2 — 새 P 는 결제일을 원장이 바로잡은 줄로 흉내 낸다
 const withNew = (w, size) => { w.db.lesson_enrollments.push({ id: 190, student_id: S, trainer_id: w.db.trainer_slots[0]?.trainer_id || T, games_total: size, bonus_games: 0, status: "active", started_on: DAY, created_at: "2027-01-09T03:00:00Z" });
   w.db.admin_audit.push({ id: 1, action: "voucher.paid_on", target: "lesson_enrollments:190", detail: { date: "2027-01-09" } }); };
@@ -37,7 +38,7 @@ test("옛 앱 — 칸마다 { games } 만 보내도 받는다 · 판수가 없�
   assert.equal((await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", {})).json.error.code, "games_required");
   const a = await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { games: 4 });
   const b = await w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 9 });
-  assert.deepEqual([a.json.games, a.json.outcome, b.json.games, w.spent()], [4, "recorded", 6, 10]);
+  assert.deepEqual([a.json.games, a.json.outcome, b.json.games, w.spent()], [4, "recorded", C - 4, C]);
   assert.equal((await w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 9 })).json.error.code, "already_recorded");
   assert.equal((await w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 9, requestKey: "x" })).status, 400);
 });
@@ -60,19 +61,19 @@ test("예약 없이 적기 — 미리보기와 같은 값 · 여러 명이면 �
   const body = { kind: "group", studentIds: [w.ST(S), w.ST(11)], playedAt: DAY, durationMin: 180, games: 12 };
   const p = await w.call(T, "/lessons/preview", "POST", body);
   assert.equal(p.status, 200, JSON.stringify(p.json));
-  assert.deepEqual(p.json.rows.map((r) => [r.points, r.maxPoints, r.recordedToday]), [[8, 8, false], [8, 8, false]]);
+  assert.deepEqual(p.json.rows.map((r) => [r.points, r.maxPoints, r.recordedToday]), [[B, B, false], [B, B, false]]);
   const r = await w.call(T, "/lessons", "POST", { ...body, previewKey: p.json.previewKey, requestKey: "lesson-000001" });
   assert.equal(r.status, 200, JSON.stringify(r.json));
-  assert.deepEqual(r.json.recorded.map((x) => [x.games, x.points, x.gamesPlayed, x.durationMin]), [[8, 8, 12, 180], [8, 8, 12, 180]]);
+  assert.deepEqual(r.json.recorded.map((x) => [x.games, x.points, x.gamesPlayed, x.durationMin]), [[B, B, 12, 180], [B, B, 12, 180]]);
   assert.equal((await w.call(T, "/lessons", "POST", { ...body, requestKey: "lesson-000001" })).json.repeated, true);
   assert.equal((await w.call(T, "/lessons", "POST", body)).json.error.code, "already_recorded_today");
-  assert.equal(w.spent(), 16);
+  assert.equal(w.spent(), B + B);
   const [row] = (await w.call(T, `/students/${w.ST(S)}/lessons`)).json.lessons;
-  assert.deepEqual([row.kind, row.games, row.points, row.gamesPlayed, row.durationMin], ["group", 8, 8, 12, 180]);
-  // 고치기 — 판수를 6 으로 바꾸면 그때 규칙으로 6P · 판수와 길이가 새 줄에 이어진다
-  const fix = await w.call(T, `/lessons/${row.sessionId}/correct`, "POST", { games: 6, reason: "판수 틀림" });
+  assert.deepEqual([row.kind, row.games, row.points, row.gamesPlayed, row.durationMin], ["group", B, B, 12, 180]);
+  // 고치기 — 판수를 5 로 바꾸면 그때 규칙으로 5P · 판수와 길이가 새 줄에 이어진다
+  const fix = await w.call(T, `/lessons/${row.sessionId}/correct`, "POST", { games: 5, reason: "판수 틀림" });
   assert.equal(fix.status, 200, JSON.stringify(fix.json));
-  assert.deepEqual([fix.json.recorded.games, fix.json.recorded.gamesPlayed, fix.json.recorded.durationMin, w.spent()], [6, 6, 180, 14]);
+  assert.deepEqual([fix.json.recorded.games, fix.json.recorded.gamesPlayed, fix.json.recorded.durationMin, w.spent()], [5, 5, 180, B + 5]);
 });
 
 // ── 검토 보고서(2026-12-30)의 번호대로 ──
@@ -99,19 +100,19 @@ test("사 음성 초안의 「맞음」 — 같은 날 그룹이 먼저 끝났�
   assert.equal((await w.call(T, `/trainer/voice-drafts/${w.B(22)}/accept`, "POST")).status, 409);
   assert.equal(w.spent(), 8);
 });
-test("2 고치기 라우트 — 3판 + 9판에서 9 → 8 은 합 10 · 3 → 5 도 합 10 · 9 → 1 은 합 4 · 다른 칸이 더 썼으면 다시 나눈다", async () => {
+test("2 고치기 라우트 — 3판 + 9판에서 9 → 8 · 3 → 5 는 4시간 최대 · 9 → 1 은 합 4 · 다른 칸이 더 썼으면 다시 나눈다", async () => {
   const live = (w) => { const gone = new Set(w.db.lesson_sessions.filter((r) => String(r.created_by).startsWith("void:")).map((r) => Number(r.created_by.split(":")[1]))); return w.db.lesson_sessions.filter((r) => r.games > 0 && !gone.has(r.id)); };
-  for (const [which, to, sum, n] of [[1, 8, 10, 2], [0, 5, 10, 2], [1, 1, 4, 2]]) {
+  for (const [which, to, sum, n] of [[1, 8, C, 2], [0, 5, C, 2], [1, 1, 4, 2]]) {
     const w = await up({ ...PAIR, enroll: [{ size: 30, paid: "2026-12-01" }] });
     await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { games: 3 }); await w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 9 });
     const r = await w.call(T, `/lessons/${w.SE(live(w)[which].id)}/correct`, "POST", { games: to, reason: "가짜 까닭" });
     assert.equal(r.status, 200, JSON.stringify(r.json));
     assert.deepEqual([w.spent(), live(w).length], [sum, n]);
   }
-  // 첫 칸 9판(최대 5) + 둘째 칸 1판(5) → 둘째를 먼저 줄이면 9+1=10판이라 5 그대로 · 첫 칸을 1판으로 고치면 합 2판인데 둘째가 5 를 썼다 → 1 + 1 로 다시 나눈다
+  // 첫 칸 9판(2시간 최대) + 둘째 칸 1판(4시간 최대까지 나머지) → 첫 칸을 1판으로 고치면 합 2판인데 둘째가 더 썼다 → 1 + 1 로 다시 나눈다
   const w = await up({ ...PAIR, enroll: [{ size: 30, paid: "2026-12-01" }] });
   await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { games: 9 }); await w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 1 });
-  assert.equal(w.spent(), 10);
+  assert.equal(w.spent(), C);
   const r = await w.call(T, `/lessons/${w.SE(live(w)[0].id)}/correct`, "POST", { games: 1, reason: "가짜 까닭" });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.deepEqual([w.spent(), live(w).length, r.json.recorded.points, r.json.recorded.pairChanged], [2, 2, 1, true]);

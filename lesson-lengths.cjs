@@ -38,16 +38,11 @@ const hoursLabel = (h) => {
 };
 
 // ── 그룹 레슨 길이별 P(계약 §9.91.5) ── 길이만 본다. 누구에게 어떤 규칙인지는 voucher-rules.cjs · 기준일은 lesson-rules.js 한 곳.
-//   2시간 묶음마다 새로 센다 — 묶음 안 첫 1시간 3 · 2시간째 +2 = 5. 1시간 3 · 1시간 30분 5 · 2시간 5 · 3시간 8 · 4시간 10.
-//   새 규칙에서는 빠지는 P · 전에 산 P 에서는 넘지 않는 최대다. (11/13 기준으로 나누던 판정은 2026-12-30 오너 확정으로 없앴다)
-function groupGamesForMinutes(min) {
-  const m = Number(min);
-  if (min == null || !Number.isInteger(m) || m <= 0) return null;
-  const blocks = Math.floor(m / 120), rem = m - blocks * 120;
-  return blocks * 5 + (rem === 0 ? 0 : rem <= 60 ? 3 : 5);
-}
-// 앱 · 사이트에 보이는 표 — 2시간 5P · 3시간 8P · 4시간 10P
-const GROUP_PRICES = Object.freeze(require("./lesson-rules.js").GROUP_P.map((g) => Object.freeze({ ...g })));
+//   숫자와 식은 lesson-rules.js 한 곳(GROUP_P · groupGames)에 있다. 새 규칙에서는 빠지는 P · 전에 산 P 에서는 넘지 않는 최대다. (11/13 기준으로 나누던 판정은 2026-12-30 오너 확정으로 없앴다)
+const RULES = require("./lesson-rules.js");
+const groupGamesForMinutes = RULES.groupGames;
+// 앱에 주는 표(2 · 3 · 4시간)
+const GROUP_PRICES = Object.freeze(RULES.GROUP_P.map((g) => Object.freeze({ ...g })));
 // 예약 없이 적는 그룹 수업의 길이(계약 §9.9) — 칸 길이표 + 4시간(두 칸을 한 번에 적을 때)
 const GROUP_RECORD_MINUTES = Object.freeze([...new Set([...GROUP_LENGTHS, 240])]);
 

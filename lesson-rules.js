@@ -10,15 +10,25 @@
   "use strict";
   var NEW_RULES_FROM = "2027-01-09";
   var VALID_MONTHS = 6;
-  var GROUP_P = [{ min: 120, games: 5 }, { min: 180, games: 8 }, { min: 240, games: 10 }];
+  // 그룹 레슨에서 빠지는 회차 — **숫자는 이 줄 하나다.** 바꾸면 `node scripts/set-group-numbers.cjs` 를 한 번 돌려 화면 · 공지 · 약관에 적힌 글을 맞춘다(안 돌리면 시험이 멈춘다).
+  //   1월 9일 결제분부터는 빠지는 회차 · 1월 8일까지 결제분은 한 판에 1회씩 세되 넘지 않는 최대다. 개인레슨(PERSONAL_P)과 따로다.
+  var GROUP_P = [{ min: 120, games: 5 }, { min: 180, games: 7 }, { min: 240, games: 9 }];
+  // 길이(분) → 그룹 회차. 표에 없는 길이도 표의 세 숫자로만 정한다: 2시간까지는 첫 1시간 = 3시간 − 2시간 몫 · 그 뒤는 2시간 값,
+  //   3시간까지 3시간 값, 4시간까지 4시간 값, 4시간을 넘으면 4시간마다 새로. 나누기를 쓰지 않아 홀수여도 같다
+  function groupGames(min) {
+    var m = Number(min);
+    if (min == null || Math.floor(m) !== m || !(m > 0)) return null;
+    var a = GROUP_P[0].games, b = GROUP_P[1].games, c = GROUP_P[2].games, rest = m % 240;
+    return Math.floor(m / 240) * c + (rest === 0 ? 0 : rest <= 60 ? b - a : rest <= 120 ? a : rest <= 180 ? b : c);
+  }
   var UNIT = "회";                       // 사이트와 앱에 보이는 단위 글자 — 둘 다 「회」 하나로 쓴다(오너 2026-12-30)
   // 가격이 보이는 화면마다 가격 옆에 그대로 적는 한 줄 — 「10회」가 수업 열 번이 아니라는 것을 알린다(scripts/price-unit.test.cjs 가 대조)
   var PERSONAL_P = [{ min: 60, games: 5 }, { min: 90, games: 8 }, { min: 120, games: 10 }];
   var PERSONAL_USE = "개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요";
   // 같은 가격 옆에 한 번 — 「1회 = 수업 한 번」으로 읽히지 않게(그로블 상품 설명과 같은 글)
   var UNIT_NOTE = "1회는 수업 한 번이 아니라, 수업 시간에 따라 빠지는 단위예요";
-  // 길이별 표를 글로 — "2시간 5회 · 3시간 8회 · 4시간 10회"
-  function groupText(unit) { return GROUP_P.map(function (g) { return g.min / 60 + "시간 " + g.games + (unit || UNIT); }).join(" · "); }
+  // 길이별 표를 글로 — 「2시간 N회 · 3시간 N회 · 4시간 N회」
+  function groupText(unit, sep) { return GROUP_P.map(function (g) { return g.min / 60 + "시간 " + g.games + (unit || UNIT); }).join(sep || " · "); }
   var DATE = /^\d{4}-\d{2}-\d{2}$/;
   function kstToday(ms) { return new Date((ms === undefined ? Date.now() : ms) + 9 * 3600000).toISOString().slice(0, 10); }
   // 결제한 날이 새 규칙인가 — 날짜를 모르면 아니다(전에 산 것으로 친다)
@@ -38,7 +48,7 @@
     var over = isNewRule(kstToday(ms));
     Array.prototype.forEach.call(doc.querySelectorAll("[data-rule-old]"), function (el) { el.hidden = over; });
   }
-  return { NEW_RULES_FROM: NEW_RULES_FROM, VALID_MONTHS: VALID_MONTHS, GROUP_P: GROUP_P, PERSONAL_P: PERSONAL_P, PERSONAL_USE: PERSONAL_USE, UNIT_NOTE: UNIT_NOTE, UNIT: UNIT, groupText: groupText, kstToday: kstToday, isNewRule: isNewRule,
+  return { NEW_RULES_FROM: NEW_RULES_FROM, VALID_MONTHS: VALID_MONTHS, GROUP_P: GROUP_P, PERSONAL_P: PERSONAL_P, PERSONAL_USE: PERSONAL_USE, UNIT_NOTE: UNIT_NOTE, UNIT: UNIT, groupText: groupText, groupGames: groupGames, kstToday: kstToday, isNewRule: isNewRule,
     addMonths: addMonths, endsOn: endsOn, hideOld: hideOld, md: md, dayBefore: dayBefore,
     LAST_OLD_DAY: dayBefore(NEW_RULES_FROM), FROM_TEXT: md(NEW_RULES_FROM) + " 결제분부터" };
 });

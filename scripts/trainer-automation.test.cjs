@@ -13,6 +13,7 @@ process.env.SESSION_SECRET = "test-session-secret-phaseb-980";
 process.env.RAILWAY_PORTAL_SHARED_SECRET = "test-shared-secret-phaseb-980";
 
 const auto = require("../trainer-automation.cjs");
+const { groupGamesForMinutes } = require("../lesson-lengths.cjs");
 const mountStudentPortal = require("../student-portal.cjs");
 const mountTrainerPortal = require("../trainer-portal.cjs");
 const mountBookingApi = require("../booking-api.cjs");
@@ -75,7 +76,8 @@ test("§9.80.7 개인 레슨 1시간(5P) — 정시 · 8분 무료 · 15분 +1P 
   assert.match(d4.rule, /초과 35분 · \+3회/);
 });
 
-test("§9.80.7 그룹 레슨 — 1시간(3P) 10분 무료 · 25분 +1P · 2시간 연강(5P) 5분 무료", () => {
+test("§9.80.7 그룹 레슨 — 1시간 10분 무료 · 25분 +1P · 2시간 연강 5분 무료", () => {
+  const [ONE, A] = [60, 120].map(groupGamesForMinutes);
   const student = { id: 902, name: "수강생B", discord_id: "stu_2" };
   const nowMs = T("2026-12-09T23:00:00");
 
@@ -90,10 +92,10 @@ test("§9.80.7 그룹 레슨 — 1시간(3P) 10분 무료 · 25분 +1P · 2시�
     ],
   });
 
-  assert.equal(runGroup(60, "2026-12-09T20:00:00").draftGames, 3);
-  assert.equal(runGroup(60, "2026-12-09T20:10:00").draftGames, 3); // 10분 무료 경계
-  assert.equal(runGroup(60, "2026-12-09T20:25:00").draftGames, 4); // ceil(15/20)=1 → 4P
-  assert.equal(runGroup(120, "2026-12-09T21:05:00", "spectate").draftGames, 5);
+  assert.equal(runGroup(60, "2026-12-09T20:00:00").draftGames, ONE);
+  assert.equal(runGroup(60, "2026-12-09T20:10:00").draftGames, ONE); // 10분 무료 경계
+  assert.equal(runGroup(60, "2026-12-09T20:25:00").draftGames, ONE + 1); // ceil(15/20)=1
+  assert.equal(runGroup(120, "2026-12-09T21:05:00", "spectate").draftGames, A);
   assert.equal(runGroup(120, "2026-12-09T21:05:00", "spectate").kind, "group_watch");
 });
 
@@ -125,10 +127,10 @@ test("§9.80.7 트레이너 지각 감면 — 개인 3분(-1P)·13분(-2P) · �
   const g25 = runLate("participate", "2026-12-09T14:25:00");
   assert.equal(g25.trainerLateMin, 25);
   assert.equal(g25.lateWaiveGames, 2);
-  assert.equal(g25.draftGames, 1);
+  assert.equal(g25.draftGames, Math.max(0, groupGamesForMinutes(60) - 2));
 });
 
-test("§9.80.7 노쇼 · 늦은 취소 상한(개인 5P · 그룹 3P) · 전날 자정 이전 취소 제외", () => {
+test("§9.80.7 노쇼 · 늦은 취소 상한(한 시간분) · 전날 자정 이전 취소 제외", () => {
   const student = { id: 904, name: "수강생D", discord_id: "stu_4" };
   const nowMs = T("2026-12-09T20:00:00");
 
@@ -143,14 +145,14 @@ test("§9.80.7 노쇼 · 늦은 취소 상한(개인 5P · 그룹 3P) · 전날 
   assert.equal(nsP.voiceMinutes, 0);
   assert.equal(nsP.draftGames, 5);
 
-  // 그룹 2시간(5P) 노쇼 → 최대 1시간분 = 3P
+  // 그룹 2시간 노쇼 → 최대 1시간분
   const nsG = auto.computeVoiceDraft({
     draftId: "bk_ns2",
     slot: { id: 5, trainer_id: 5, slot_start: ISO("2026-12-09T14:00:00"), duration_min: 120, lesson_type: "participate" },
     booking: { id: 105, slot_id: 5, student_id: 904, status: "no_show", duration_min: 120, games_held: 5 },
     student, trainerDiscordId: "tr_5", nowMs, spans: [],
   });
-  assert.equal(nsG.draftGames, 3);
+  assert.equal(nsG.draftGames, groupGamesForMinutes(60));
 
   // 전날 23:59 KST 취소 → 차감 대상 아님(null)
   const earlyCancel = auto.computeVoiceDraft({

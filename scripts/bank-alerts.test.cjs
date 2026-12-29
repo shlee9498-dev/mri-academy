@@ -572,7 +572,7 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
   // hook = DB 를 부르는 사이에 끼어들기(끊김 · 느림) · state = ops_state · 같은 tables · state 를 주면 다시 켜진 서버 · 두 번째 서버가 된다
   let t = start;
   const logs = [];
-  const db = { bank_alerts: [], payment_requests: [], intake_applications: [], consults: [], students: [], student_aliases: [], lesson_sessions: [], staff: [{ id: 4, name: "무리", role: "owner", active: true }, { id: 5, name: "현태", role: "trainer", active: true }], payments: [], lesson_enrollments: [], ...tables };
+  const db = { bank_alerts: [], admin_audit: [], payment_requests: [], intake_applications: [], consults: [], students: [], student_aliases: [], lesson_sessions: [], staff: [{ id: 4, name: "무리", role: "owner", active: true }, { id: 5, name: "현태", role: "trainer", active: true }], payments: [], lesson_enrollments: [], ...tables };
   const dms = [];
   const ids = {};
   const nextId = (t) => (ids[t] = (ids[t] || idBase) + 1);
@@ -668,7 +668,7 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
   const points = () => db.lesson_enrollments.reduce((x, e) => x + Number(e.games_total || 0), 0);
   const last = () => dms[dms.length - 1];
   const buttons = (d = last()) => (d.components || []).flatMap((x) => x.components);
-  return { db, dms, logs, send, click, match, tick, card, points, last, buttons, sbPatch, state };
+  return { db, dms, logs, send, click, match, tick, card, points, last, buttons, sbSelect, sbInsert, sbPatch, state, clock: (ms) => { t = ms; } };
 }
 const DEP33 = "140,000원 입금\n홍길동 → 내 토스뱅크 개인사업자 통장";   // 기존 수강생 레슨 금액 모양(가짜)
 const DEP8 = "290,000원 입금\n김철수 → 내 토스뱅크 개인사업자 통장";    // 명부에 없는 이름 · 직강 금액(가짜)
@@ -886,6 +886,50 @@ test("§9.92.1 통장 입금으로 카드 결제 신청을 승인하지 않는�
   Object.defineProperty(h.db, "students", { get() { h.db.payment_requests[0].hold_note = "방금 멈춤"; return students; } });
   assert.match((await h.click("bankreq:1:50")).content, /방금 처리됐거나 승인이 멈췄어요/);
   assert.equal(h.db.payments.length, 0);
+});
+
+test("§9.45.7 대기 중인 신청이 있으면 넣지 않고 확인을 받는다 — 카드 신청은 카드라고 알려 준다 · 반려하고 처음 버튼을 다시 눌러도 들어간다 · 한 번만", async () => {
+  const students = [{ id: 99, name: "홍길동", status: "active", trainer_id: 5 }];
+  for (const [pay_channel, want, not] of [["groble", /있는 신청: 카드 결제 신청 #60 [^]*카드로 결제하지 않고 통장으로 보낸 거면: 아래 반영을 누르고 신청 #60 은 신청 카드에서 반려/, /다른 금액으로 보낸 거면/], ["transfer", /있는 신청: 결제 신청 #60 [^]*다른 금액으로 보낸 거면[^]*신청 카드에서 승인/, /카드로 결제/]]) {
+    const setup = () => e2e7({ autoKnown: true, tables: { students, bank_alerts: [{ id: 1, direction: "in", amount: 140000, counterparty: "홍길동", occurred_at: new Date(T12).toISOString(), match_kind: null }],
+      payment_requests: [{ id: 60, status: "pending", student_id: 99, student_name: "홍길동", kind: "판수", games: 33, amount: 140000, pay_channel, created_at: agoD(1) }] } });
+    const h = setup(), c = await h.click("bankok:1:99:lesson33"), ids = c.components[0].components.map((b) => b.custom_id);
+    assert.match(c.content, want); assert.doesNotMatch(c.content, not);
+    assert.match(ids[0], /^bankgo:1:99:lesson33:/); assert.equal(ids[1], "bankno:1");
+    assert.equal(h.db.payments.length, 0, "아직 넣지 않았다");
+    h.db.payment_requests[0].status = "rejected";
+    assert.match((await h.click("bankok:1:99:lesson33")).content, /✅ 반영했어요/);
+    assert.deepEqual((await h.click("bankok:1:99:lesson33")).components, [], "들어간 뒤에는 버튼을 거둔다");
+    assert.equal((await h.click(ids[0])).components.length, 0);
+    assert.equal(h.db.payments.length, 1);
+    // 반려하지 않고 확인 버튼으로 — 따로 들어온 돈으로 한 번만
+    const h2 = setup(), g = (await h2.click("bankok:1:99:lesson33")).components[0].components[0].custom_id;
+    assert.match((await h2.click(g)).content, /✅ 반영했어요/); await h2.click(g);
+    assert.deepEqual([h2.db.payments.length, h2.db.payment_requests[0].status], [1, "pending"]);
+  }
+});
+
+test("§9.91.8 입금 시각을 못 읽었고 신청한 날과 알림이 온 날의 규칙이 갈리면 — 저절로 정하지 않고 날을 고르게 한다 · 고르면 그날로 적고 승인된다", async () => {
+  const setup = (alert, paid_on = "2027-01-08") => e2e7({ tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5 }],
+    payment_requests: [{ id: 41, status: "pending", student_id: 99, student_name: "홍길동", kind: "판수", games: 30, amount: 150000, paid_on, pay_channel: "transfer", hold_note: null, created_at: agoD(3) }],
+    bank_alerts: [{ id: 1, direction: "in", amount: 150000, counterparty: null, match_kind: null, occurred_at: null, posted_at: null, ...alert }] } });
+  const NIGHT = "2027-01-09T00:01:00+09:00";
+  for (const [key, day] of [["20270108", "2027-01-08"], ["20270109", "2027-01-09"]]) {
+    const h = setup({ posted_at: NIGHT });
+    const c = await h.click("bankreq:1:41");
+    assert.match(c.content, /통장에 들어온 시각을 못 읽어서[\s\S]*2027-01-08 · 전 규칙 · 이용 기간 없음\n→ 2027-01-09 · 새 규칙 · 2027-07-09까지/);
+    assert.deepEqual(c.components[0].components.map((b) => b.custom_id), ["bankreq:1:41:20270108", "bankreq:1:41:20270109", "bankno:1"]);
+    assert.deepEqual([h.db.payments.length, h.db.payment_requests[0].status, h.db.admin_audit.length], [0, "pending", 0]);
+    h.clock(Date.parse("2027-01-09T10:00:00+09:00"));
+    assert.match((await h.click(`bankreq:1:41:${key}`)).content, /✅ 반영했어요/);
+    assert.deepEqual([h.db.payment_requests[0].paid_on, h.db.payments.length, h.db.admin_audit[0].action, h.db.admin_audit[0].detail.date], [day, 1, "payreq.paid_on", day]);
+  }
+  // 두 날이 아닌 날은 받지 않는다 · 은행 시각을 읽었거나 규칙이 같으면 묻지 않는다
+  const odd = setup({ posted_at: NIGHT });
+  assert.equal((await odd.click("bankreq:1:41:20270101")).result.code, "pick_day");
+  assert.equal(odd.db.payments.length, 0);
+  for (const [a, p] of [[{ occurred_at: NIGHT }, "2027-01-08"], [{ posted_at: "2027-01-08T23:59:00+09:00" }, "2027-01-08"], [{ posted_at: NIGHT }, "2027-01-09"]])
+    assert.match((await setup(a, p).click("bankreq:1:41")).content, /✅ 반영했어요/);
 });
 
 test("§9.45.7 48시간 짝이 있으면 종전 그대로 — 후보 · 버튼 없음 · 추론 재료 표가 없어도 DM 은 간다", async () => {
@@ -1270,7 +1314,7 @@ test("§9.45.8 읽기 · 기록이 안 되면 넣지 않는다 — 신청을 못
 test("§9.45.8 server.js — 신청 승인은 확인을 거친 뒤에만 쓴다 · 새 버튼이 두 정규식에 다 있다", () => {
   const src = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8");
   assert.match(src, /const write = \(\) => sbPatch\("payment_requests", `id=eq\.\$\{reqId\}&status=eq\.pending`, patch\);/, "대기 중일 때만 바꾼다");
-  assert.match(src, /approve \? await bankMatch\.approveCard\(q, target\.id, \{[^}]*patch: write \}\) : \{ patched: await write\(\) \}/, "승인은 확인과 한 묶음으로만");
+  assert.match(src, /approve \? await bankMatch\.approveCard\(q, target\.id, \{[^}]*patch: write, sameDay: [^\n]*\}\) : \{ patched: await write\(\) \}/, "승인은 확인과 한 묶음으로만");
   assert.match(src, /onDropped: \(row\) => \{ if \(bankChannel\) bankChannel\.onDropped\(row\); \}/);
   assert.match(src, /\^payreq_\(ok\|no\|go\|sure\|/);
   assert.match(src, /handleBankButton\(itx, \{ match: bankMatch, ownerId: process\.env\.MRI_OWNER_ID \}\)/);
@@ -1733,18 +1777,23 @@ function realCard(h, sbPatch = h.sbPatch) {
   const deps = { client: { on: (_e, f) => handlers.push(f), users: { fetch: async () => ({ send: async (x) => { told.push(x); } }) } }, bankMatch: h.match, isPayreqOwner: () => true,
     process: { env: { MRI_OWNER_ID: "owner1", OWNER_DISCORD_IDS: "owner1" } }, console: { log() {}, warn() {}, error() {} }, discordDM: async (...x) => { told.push(x); },
     emitPaymentConfirmed: async (x) => { told.push(x); }, isEligibleKind: () => false, sbPatch,
-    closedTrainers: { clearedTrainer: () => ({}) }, trainerPick: { tick: async () => {} }, payreqPaidOn: { needDay: () => null },      // 담당 비우기(§9.90 · #855) · 결제한 날 확인(§9.91.8 · #857)과 합쳐도 돌게
-    sbSelect: async (t, q) => { const id = /(?:^|&)id=eq\.(\d+)/.exec(q); return (h.db[t] || []).filter((r) => !id || r.id === Number(id[1])).map((r) => ({ ...r })); } };
+    closedTrainers: { clearedTrainer: () => ({}) }, trainerPick: { tick: async () => {} }, payreqPaidOn: require("../payreq-paid-on.cjs"), payreqIntake: { loadProducts: async () => {}, oldPriceLine: () => null },
+    won: (n) => String(n), staffNameMap: async () => ({}), sbRpc: async () => 0, compareIgn: () => "", NOT_MERGED: "", ensureStudentActiveOnPayment: async () => {}, hasRate: () => false, CHANNEL_LABEL: {},
+    ActionRowBuilder: class { constructor() { this.components = []; } addComponents(...x) { this.components.push(...x.flat()); return this; } },
+    ButtonBuilder: class { setCustomId(x) { this.id = x; return this; } setLabel(x) { this.label = x; return this; } setStyle() { return this; } }, ButtonStyle: {},
+    sbInsert: h.sbInsert, sbSelect: async (t, q) => { if (t === "admin_audit" || t === "bank_alerts") return h.sbSelect(t, q); const id = /(?:^|&)id=eq\.(\d+)/.exec(q); return (h.db[t] || []).filter((r) => !id || r.id === Number(id[1])).map((r) => ({ ...r })); } };
   const scope = new Proxy(deps, { has: (t, k) => typeof k === "string" && !(k in globalThis && !(k in t)), get: (t, k) => (k === Symbol.unscopables ? undefined : t[k]) });
   new Function("scope", `with (scope) { ${src.slice(a, z).replace(/const isPayreqOwner =[^\n]*\n/, "\n")} }`)(scope);
+  // 화면 = 카드에 지금 보이는 글과 버튼(update 가 바꾼다)
+  const screen = { content: "카드", buttons: [] };
   const press = async (customId) => {
     const said = [];
-    const itx = { customId, isButton: () => true, isStringSelectMenu: () => false, isModalSubmit: () => false, isFromMessage: () => true, user: { id: "owner1" }, message: { content: "카드" },
-      reply: async (x) => { said.push(x.content); }, update: async (x) => { said.push(x.content); }, followUp: async (x) => { said.push(x.content); } };
+    const itx = { customId, isButton: () => true, isStringSelectMenu: () => false, isModalSubmit: () => false, isFromMessage: () => true, user: { id: "owner1" }, message: { content: screen.content },
+      reply: async (x) => { said.push(x.content); }, update: async (x) => { said.push(x.content); screen.content = x.content; screen.buttons = (x.components || []).flatMap((r) => r.components.map((b) => b.id)); }, followUp: async (x) => { said.push(x.content); } };
     await Promise.all(handlers.map((f) => f(itx)));
     return said;
   };
-  return { press, told };
+  return { press, told, screen };
 }
 test("§9.45.8 둘째 나중 1 카드의 반려가 DM 의 승인보다 늦게 닿음 — 승인된 채로 두고 실제 상태대로 답한다 · 안내도 안 나간다", async () => {
   const h = guard7([reqRow(41, 55000, 10, { requested_by: "bank:7" })]);
@@ -1763,6 +1812,8 @@ test("§9.45.8 둘째 나중 1 카드의 승인도 대기 중일 때만 — 반�
   const h = guard7([reqRow(41, 55000, 10), reqRow(42, 55000, 10)]);
   let first = true;
   const card = realCard(h, async (t, f, p) => { if (first) { first = false; h.db.payment_requests[0].status = "rejected"; } return h.sbPatch(t, f, p); });
+  await card.press("payreq_ok:41");
+  assert.deepEqual(card.screen.buttons.slice(0, 1), ["payreq_go:41:99"]);
   assert.deepEqual(await card.press("payreq_go:41:99"), ["#41은 이미 처리됐어(반려)."]);
   assert.deepEqual([h.points(), card.told.length], [0, 0]);
   await card.press("payreq_no:42").catch(() => {});

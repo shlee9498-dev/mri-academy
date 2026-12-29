@@ -395,7 +395,7 @@ test("테스트 키(test_) 결제 — isTest: true · 운영 알림 라벨 · �
   assert.ok(!h.calls.hook[0].content.includes("결제 완료 (실제 결제)"), "실제 결제 알림과 분리");
 });
 
-test("라이브 결제 — orderId 신청 번호의 consult 를 paid 로(48시간 자동 취소 방지) · isTest: false", async () => {
+test("라이브 결제 — orderId 신청 번호의 consult 를 paid 로(이틀 뒤 「통장을 확인해 줘」 DM 이 가지 않게) · isTest: false", async () => {
   const h = harness({ secret: "live_gsk_abc", toss: { orderId: "MRI-A42-1733-abcdef", orderName: L30, totalAmount: 135000 } });
   const res = await h.run({ paymentKey: "pk_1", orderId: "MRI-A42-1733-abcdef", amount: 135000 });
   assert.equal(res.code, 200);
@@ -409,8 +409,10 @@ test("라이브 결제 — orderId 신청 번호의 consult 를 paid 로(48시�
   assert.equal(p.patch.paid_status, "paid");
   assert.ok(!("intake_state" in p.patch), "신청 완료 전환 · 원장 DM 은 level-test-intake 틱이 한다");
   assert.ok(h.calls.hook[0].content.includes("신청 #42: 입금 완료로 바꿈"));
-  // level-test-intake 의 기한 만료 조건은 paid_status=neq.paid — paid 가 된 신청은 취소되지 않는다
-  assert.ok(read("level-test-intake.cjs").includes("paid_status=neq.paid"), "만료 쪽 조건");
+  // level-test-intake 는 paid_status=eq.unpaid 인 신청만 원장에게 묻고, 이틀이 지나도 취소하지 않는다(§9.64.9)
+  const intake = read("level-test-intake.cjs");
+  assert.ok(intake.includes("paid_status=eq.unpaid"), "입금 전 신청만 묻는다");
+  assert.ok(!/status:\s*"cancelled"/.test(intake), "저절로 취소하지 않는다");
   // 신청 번호 없는 주문(결제 직행 ?pay=)은 아무 신청도 바꾸지 않는다
   const h2 = harness({ toss: { orderId: "MRI-1733-abcdef", orderName: L30, totalAmount: 150000 } });
   const r2 = await h2.run({ paymentKey: "pk_2", orderId: "MRI-1733-abcdef", amount: 150000 });

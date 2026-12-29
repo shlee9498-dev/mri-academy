@@ -160,7 +160,7 @@ function computeVoiceDraft({
   if (!kind) return null;
   const isGroup = kind !== "personal";
   const intervalMin = isGroup ? 20 : 12;
-  const noShowCap = isGroup ? 3 : 5;
+  const noShowCap = isGroup ? groupGamesForMinutes(60) : 5;   // 한 시간분
 
   const startMs = Date.parse(slot.slot_start);
   const bookedMinutes = Number(booking.duration_min || slot.duration_min || 60);

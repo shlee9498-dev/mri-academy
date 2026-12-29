@@ -25,6 +25,7 @@ const payreqPaidOn = require("./payreq-paid-on.cjs");    // 결제한 날을 모
 const courseProgress = require("./course-progress.cjs");
 const { isClosedId, isLessonKind } = require("./closed-trainers.cjs");
 const { NEW_RULES_FROM } = require("./lesson-rules.js");
+const { GROUP_PRICES } = require("./lesson-lengths.cjs");
 const { voucherRules } = require("./voucher-rules.cjs");    // 산 P 묶음 · 이용 기간(§9.91.5)
 const { neverStudied } = require("./study-records.cjs");   // 레벨 테스트를 먼저 받을 분인가(§9.91.8)
 const lessonIntake = require("./lesson-intake.cjs");       // 새 신청의 담당(§9.91)
@@ -434,6 +435,8 @@ module.exports = function mountStudentPortal(app, deps) {
       //   quantityMax = 그 상품 수량 한도(99판 1 · 나머지 5 · 2026-10-02). 맨 위 quantityMax 는 공통 한도(종전 키 · 그대로 둔다).
       products: list.map((p) => ({ key: p.key, label: p.label, won: p.amount, games: p.games, quantityMax: payreqIntake.quantityMaxOf(p) })),
       quantityMax: payreqIntake.QUANTITY_MAX,
+      // 그룹 레슨 길이별 회차 — /availability 의 groupLengths 와 같은 값 · 같은 모양(계약 §9.91.5)
+      groupLengths: GROUP_PRICES,
       // 계좌이체 합계가 이 금액 이상이면 앱이 현금영수증 번호 입력을 권한다(필수 아님).
       cashReceipt: { recommendFromWon: payreqIntake.CR_RECOMMEND_FROM_WON },
       // 카드 링크가 하나도 없으면 card 키 자체가 없다 — 앱은 카드 선택지를 숨긴다.

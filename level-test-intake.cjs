@@ -1,7 +1,7 @@
 "use strict";
 // ═══════════════ 레벨 테스트 신청 v2 — 입금 먼저 · 날짜 · 시각 일정 (계약 trainer-portal-api §9.64 · §9.61 개정 · 2026-11-09 · 총무 주문 · 오너 「레벨테스트 신청란 개선안 적용해서 지금 작업시작해」) ═══════════════
 //   ① /api/apply 가 v2 칸(availWindows 등)을 받으면 검사해서 consults 에 「입금 대기」로 저장(intake_state · deposit_due_at = +48시간)
-//   ② 1분마다: 입금 확인(paid_status='paid')된 「입금 대기」 → 「신청 완료」 + 원장 DM 한 장(한 번) · 48시간 지난 「입금 대기」 → 「기한 지남」(지우지 않음)
+//   ② 1분마다: 입금 확인(paid_status='paid')된 「입금 대기」 → 「신청 완료」 + 원장 DM 한 장(한 번) · 48시간 지난 「입금 대기」 → 취소하지 않고 원장에게 한 번 알림(§9.64.9 · 오너 결정 12/30)
 // ⚠️ 결제 · 판수 · 정산은 읽지도 바꾸지도 않는다. paid 확정은 지금처럼 회계 대조(사람) — 이 모듈은 그 결과만 본다.
 // ⚠️ 로그에는 #번호만. 원장 DM 에 연락처 값 · 실명은 쓰지 않는다.
 const { overlapsBlocked, dayOfYmd, BLOCKED_TEXT } = require("./lesson-intake.cjs");
@@ -109,42 +109,84 @@ function confirmedLine(r) {
     "일정 정해지면 캘린더 등록은 다음 단계예요"].filter(Boolean).join("\n");
 }
 
-// deps: sbSelect, sbPatch, sbInsert, dm, ownerDiscordId, now, log
+// 이틀이 지나도 입금 확인이 안 된 신청 — 원장 DM(§9.64.9). 실명은 쓰지 않는다. 입금자 이름 끝에 붙은 번호로 통장에서 찾는다
+const unpaidText = (rows) => [rows.length === 1 ? "이틀이 지났는데 입금 확인이 안 됐어. 통장을 확인해 줘" : `이틀이 지났는데 입금 확인이 안 된 신청이 ${rows.length}건 있어. 통장을 확인해 줘`,
+  ...rows.map((r) => `· 신청 #${r.id} · 닉 ${r.game_nick || "—"}${r.platform ? ` (${r.platform})` : ""} · 입금자 이름 끝 번호 ${String(r.id % 100).padStart(2, "0")}`),
+  "신청은 취소하지 않고 입금 대기로 두었어"].join("\n");
+
+const PAGE = 50;            // 한 번에 읽는 줄 — 끝까지 이어서 읽는다
+const ASK_MAX = 20;         // DM 한 통에 담는 신청 수 — 넘으면 다음 번에
+
+// deps: sbSelect, sbPatch, sbInsert, dm(보냈으면 true), ownerDiscordId, now, log
 function createLevelTestIntake(deps) {
   const now = deps.now || (() => Date.now());
   const log = deps.log || console;
+  const iso = () => new Date(now()).toISOString();
   let running = false;
+  // 조건에 맞는 신청을 번호 순으로 끝까지 — 오래 쌓인 신청이 새 신청을 밀어내지 않는다
+  async function all(cols, where) {
+    const out = [];
+    for (let last = 0; ;) {
+      const rows = await deps.sbSelect("consults", `select=${cols}&intake_state=eq.awaiting_deposit&${where}&id=gt.${last}&order=id.asc&limit=${PAGE}`);
+      out.push(...rows);
+      if (rows.length < PAGE) return out;
+      last = Number(rows[rows.length - 1].id);
+    }
+  }
+  async function ensureCard(id) {
+    try { await deps.sbInsert("consult_cards", { consult_id: id }); } catch (e) { if (!(e && (e.status === 409 || /23505/.test(String(e.body || e.message))))) throw e; }
+  }
+  // 아직 안 낸 신청인가 — 상담을 마쳤거나(§9.64.8) 사람이 취소했거나 환불한 것은 묻지 않는다
+  const UNPAID = "paid_status=eq.unpaid&status=in.(pending,confirmed,scheduled)&done_at=is.null";
+  // 기한이 지난 신청을 원장에게 한 번만 알린다(오너 결정 12/30 · 취소하지 않는다). 밀린 것이 여럿이면 한 통으로 묶는다
+  async function askOwner() {
+    if (!deps.ownerDiscordId) return 0;
+    const due = await all("id,game_nick,platform", `${UNPAID}&deposit_due_at=lte.${encodeURIComponent(iso())}`);
+    const told = new Set();
+    for (let i = 0; i < due.length; i += PAGE)
+      for (const c of await deps.sbSelect("consult_cards", `select=consult_id&consult_id=in.(${due.slice(i, i + PAGE).map((r) => r.id).join(",")})&deposit_reminded_at=not.is.null&limit=${PAGE}`)) told.add(Number(c.consult_id));
+    const mine = [], at = iso();
+    const undo = async () => { for (const r of mine) await deps.sbPatch("consult_cards", `consult_id=eq.${r.id}&deposit_reminded_at=eq.${encodeURIComponent(at)}`, { deposit_reminded_at: null }).catch((e) => log.error(`[level-test] #${r.id} 알림 표시 되돌리기`, e?.status || e?.message)); };
+    for (const r of due.filter((x) => !told.has(Number(x.id))).slice(0, ASK_MAX)) {
+      try {
+        await ensureCard(r.id);                                   // 먼저 잡고 보낸다 — 서버가 둘 떠 있어도 한 번
+        const got = await deps.sbPatch("consult_cards", `consult_id=eq.${r.id}&deposit_reminded_at=is.null`, { deposit_reminded_at: at });
+        if (Array.isArray(got) && got.length) mine.push(r);
+      } catch (e) { log.error(`[level-test] #${r.id}`, e?.status || e?.message); }
+    }
+    if (!mine.length) return 0;
+    let send = [], ok = false;
+    try {
+      // 읽는 사이에 입금이 확인됐거나 취소된 신청은 뺀다
+      const still = new Set((await deps.sbSelect("consults", `select=id&intake_state=eq.awaiting_deposit&${UNPAID}&id=in.(${mine.map((r) => r.id).join(",")})&limit=${PAGE}`)).map((r) => Number(r.id)));
+      send = mine.filter((r) => still.has(Number(r.id)));
+      ok = !send.length || (await deps.dm(String(deps.ownerDiscordId), unpaidText(send))) === true;
+    } catch (e) { log.error("[level-test] 미입금 알림", e?.status || e?.message); }
+    if (!ok) { await undo(); return 0; }                           // 못 보냈으면 다음 번에 다시
+    for (const r of send) log.log(`[level-test] #${r.id} 이틀 지남 · 원장에게 알림`);
+    return send.length;
+  }
   async function tick() {
     if (running) return { skipped: "running" };
     running = true;
     try {
-      const rows = await deps.sbSelect("consults",
-        "select=id,status,done_at,paid_status,intake_state,deposit_due_at,discord_handle,game_nick,platform,best_tier,avg_damage,damage_basis,play_slots,avail_windows,focus"
-        + "&intake_state=eq.awaiting_deposit&order=id.asc&limit=50");
-      let confirmed = 0, expired = 0;
+      const rows = await all("id,status,done_at,paid_status,intake_state,deposit_due_at,discord_handle,game_nick,platform,best_tier,avg_damage,damage_basis,play_slots,avail_windows,focus", "paid_status=eq.paid");
+      let confirmed = 0, asked = 0;
       for (const r of rows) {
         try {
-          if (r.paid_status === "paid") {
-            const got = await deps.sbPatch("consults", `id=eq.${r.id}&intake_state=eq.awaiting_deposit`, { intake_state: "confirmed", updated_at: new Date(now()).toISOString() });
-            if (!(Array.isArray(got) && got.length)) continue;
-            try { await deps.sbInsert("consult_cards", { consult_id: r.id }); } catch (e) { if (!(e && (e.status === 409 || /23505/.test(String(e.body || e.message))))) throw e; }
-            const claim = await deps.sbPatch("consult_cards", `consult_id=eq.${r.id}&confirmed_dm_at=is.null`, { confirmed_dm_at: new Date(now()).toISOString() });
-            if (Array.isArray(claim) && claim.length && deps.ownerDiscordId) await deps.dm(String(deps.ownerDiscordId), confirmedLine(r));
-            confirmed++; log.log(`[level-test] #${r.id} 신청 완료`);
-          } else if (r.status === "done" || r.done_at) {
-            // §9.64.2 보완(총무 11/10 · 「상담을 마친 건은 입금 기한으로 취소하지 않기」) — 기한이 지나도 그대로 「입금 대기」로 둔다(= 입금 확인 필요 · 사람이 통장 대사)
-            continue;
-          } else if (r.deposit_due_at && Date.parse(r.deposit_due_at) <= now()) {
-            const got = await deps.sbPatch("consults", `id=eq.${r.id}&intake_state=eq.awaiting_deposit&paid_status=neq.paid&status=neq.done&done_at=is.null`,
-              { intake_state: "expired", intake_expired_at: new Date(now()).toISOString(), status: "cancelled", cancel_reason: "입금 기한 지남", updated_at: new Date(now()).toISOString() });
-            if (Array.isArray(got) && got.length) { expired++; log.log(`[level-test] #${r.id} 기한 지남`); }
-          }
+          const got = await deps.sbPatch("consults", `id=eq.${r.id}&intake_state=eq.awaiting_deposit`, { intake_state: "confirmed", updated_at: iso() });
+          if (!(Array.isArray(got) && got.length)) continue;
+          await ensureCard(r.id);
+          const claim = await deps.sbPatch("consult_cards", `consult_id=eq.${r.id}&confirmed_dm_at=is.null`, { confirmed_dm_at: iso() });
+          if (Array.isArray(claim) && claim.length && deps.ownerDiscordId) await deps.dm(String(deps.ownerDiscordId), confirmedLine(r));
+          confirmed++; log.log(`[level-test] #${r.id} 신청 완료`);
         } catch (e) { log.error(`[level-test] #${r.id}`, e?.status || e?.message); }
       }
-      return { rows: rows.length, confirmed, expired };
+      try { asked = await askOwner(); } catch (e) { log.error("[level-test] 미입금 조회", e?.status || e?.message); }
+      return { confirmed, asked };
     } finally { running = false; }
   }
   return { tick };
 }
 
-module.exports = { DUP_MS, findRecentDuplicate, CONTACT, ERROR_TEXT, validDiscord, DUE_MS, TIERS, BLOCKS, isV2, parseV2, windowsText, playText, confirmedLine, createLevelTestIntake };
+module.exports = { DUP_MS, findRecentDuplicate, CONTACT, ERROR_TEXT, validDiscord, DUE_MS, TIERS, BLOCKS, isV2, parseV2, windowsText, playText, confirmedLine, unpaidText, createLevelTestIntake };
