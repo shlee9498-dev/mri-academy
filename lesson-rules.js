@@ -10,7 +10,7 @@
   "use strict";
   var NEW_RULES_FROM = "2027-01-09";
   var VALID_MONTHS = 6;
-  var GROUP_P = [{ min: 120, games: 5 }, { min: 180, games: 8 }, { min: 240, games: 10 }];
+  var GROUP_P = [{ min: 120, games: 5 }, { min: 180, games: 7 }, { min: 240, games: 9 }];
   var UNIT = "회";                       // 사이트와 앱에 보이는 단위 글자 — 둘 다 「회」 하나로 쓴다(오너 2026-12-30)
   // 가격이 보이는 화면마다 가격 옆에 그대로 적는 한 줄 — 「10회」가 수업 열 번이 아니라는 것을 알린다(scripts/price-unit.test.cjs 가 대조)
   var PERSONAL_P = [{ min: 60, games: 5 }, { min: 90, games: 8 }, { min: 120, games: 10 }];
