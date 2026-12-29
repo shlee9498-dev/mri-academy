@@ -607,7 +607,7 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
     return (r) => conds.every(({ k, op, v }) => test1(r, k, op, v)) && ors.every((alts) => alts.some(({ k, op, v }) => test1(r, k, op, v)));
   };
   const iso = () => new Date(t).toISOString();
-  const sbSelect = async (t, q) => { if (hook.select) await hook.select(t, q); if (!db[t]) { const e = new Error("supabase_select_404"); e.status = 404; throw e; } return db[t].filter(where(q)).map((r) => ({ ...r })); };
+  const sbSelect = async (t, q) => { if (hook.select) await hook.select(t, q); if (!db[t]) { const e = new Error("supabase_select_404"); e.status = 404; throw e; } const rows = db[t].filter(where(q)).map((r) => ({ ...r })); return /(^|&)order=id\.desc/.test(q) ? rows.sort((a, b) => b.id - a.id) : rows; };
   const sbInsert = async (t, row) => { if (hook.insert) await hook.insert(t, row); const r = { id: nextId(t), created_at: iso(), ...row }; db[t].push(r); if (hook.inserted) await hook.inserted(t, r); return { ...r }; };
   // bank_alerts 표의 check 제약(supabase_admin_panel.sql §88 · §90)과 같은 거절
   const checkAlert = (r) => {
@@ -617,6 +617,7 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
   };
   const sbPatch = async (t, f, patch) => {
     if (hook.patch) await hook.patch(t, patch);
+    if (db.failApprove && t === "payment_requests" && patch.status === "approved") throw Object.assign(new Error("supabase_patch"), { status: db.failApprove, body: "{}" });      // 400 = DB 가 거부 · 500 = 답을 못 받음
     const hit = (db[t] || []).filter(where(f));
     if (t === "bank_alerts") for (const r of hit) checkAlert({ ...r, ...patch });
     for (const r of hit) {
@@ -668,7 +669,7 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
   const points = () => db.lesson_enrollments.reduce((x, e) => x + Number(e.games_total || 0), 0);
   const last = () => dms[dms.length - 1];
   const buttons = (d = last()) => (d.components || []).flatMap((x) => x.components);
-  return { db, dms, logs, send, click, match, tick, card, points, last, buttons, sbSelect, sbInsert, sbPatch, state, clock: (ms) => { t = ms; } };
+  return { db, dms, logs, send, click, match, tick, card, points, last, buttons, sbSelect, sbInsert, sbPatch, state, clock: (ms) => { t = ms; }, today: () => new Date(t + 9 * 3600_000).toISOString().slice(0, 10) };
 }
 const DEP33 = "140,000원 입금\n홍길동 → 내 토스뱅크 개인사업자 통장";   // 기존 수강생 레슨 금액 모양(가짜)
 const DEP8 = "290,000원 입금\n김철수 → 내 토스뱅크 개인사업자 통장";    // 명부에 없는 이름 · 직강 금액(가짜)
@@ -687,7 +688,7 @@ test("§9.45.7 끝까지(자동 꺼짐) — 명부 한 명 + 레슨 금액 → �
   assert.equal((await h.click(`bankok:${alertId}:99:lesson33`, "someone")).ephemeral, "원장만 누를 수 있어요");
   // 오너 클릭 → 반영
   const c = await h.click(`bankok:${alertId}:99:lesson33`);
-  assert.match(c.content, /^✅ 반영했어요\n결제 신청 #\d+ 승인 · 홍길동 #99 · 33P\(옛 가격\)\npayments #\d+ · 등록 #\d+$/);
+  assert.match(c.content, /^✅ 반영했어요\n결제 신청 #\d+ 승인 · 홍길동 #99 · 33P\(옛 가격\)\npayments #\d+ · 등록 #\d+\n결제한 날 2026-12-02 · 전 규칙 · 이용 기간 없음$/);
   assert.deepEqual(c.components, []);
   const q = h.db.payment_requests[0];
   assert.deepEqual([q.status, q.student_id, q.kind, q.games, q.amount, q.paid_on, q.pay_channel, q.trainer_id, q.trainer_name, q.requested_by, q.decided_by],
@@ -775,7 +776,7 @@ test("§9.45.7 4순위 — 입금자명이 없으면 최근 7일 금액 같은 �
 test("§9.45.7 자동 치환(오너 확정 · server 기본 켬) — 명부 한 명 + 레슨 P 금액(옛 가격 포함)은 버튼 없이 바로 트레이너 P 반영 · 원장 직접 담당(autoExclude · 폭시)은 버튼만 · 같은 금액 신청이 살아 있으면 두 번 안 넣음", async () => {
   let h = e2e7({ autoKnown: true, tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5, remain: 2 }] } });
   await h.send(DEP33);
-  assert.match(h.dms[0].text, /^💰 입금 확인 · 140,000원 · 홍길동 · 12\/2 09:14\n이름이 명부에 하나뿐이고 레슨 금액이라 트레이너 P로 자동 반영했어요\n결제 신청 #\d+ 승인 · 홍길동 #99 · 33P\(옛 가격\)\npayments #\d+ · 등록 #\d+$/);
+  assert.match(h.dms[0].text, /^💰 입금 확인 · 140,000원 · 홍길동 · 12\/2 09:14\n이름이 명부에 하나뿐이고 레슨 금액이라 트레이너 P로 자동 반영했어요\n결제 신청 #\d+ 승인 · 홍길동 #99 · 33P\(옛 가격\)\npayments #\d+ · 등록 #\d+\n결제한 날 2026-12-02 · 전 규칙 · 이용 기간 없음$/);
   assert.deepEqual([h.dms[0].components, h.db.payment_requests[0].status, h.db.payment_requests[0].decided_by, h.db.payments.length, h.db.bank_alerts[0].match_kind], [[], "approved", "auto", 1, "payment_request"]);
   // 현행 P 상품(30P)도 같다
   h = e2e7({ autoKnown: true, tables: { students: [{ id: 7, name: "김철수", status: "active", trainer_id: 5 }] } });
@@ -921,7 +922,8 @@ test("§9.91.8 입금 시각을 못 읽었고 신청한 날과 알림이 온 날
     assert.deepEqual(c.components[0].components.map((b) => b.custom_id), ["bankreq:1:41:20270108", "bankreq:1:41:20270109", "bankno:1"]);
     assert.deepEqual([h.db.payments.length, h.db.payment_requests[0].status, h.db.admin_audit.length], [0, "pending", 0]);
     h.clock(Date.parse("2027-01-09T10:00:00+09:00"));
-    assert.match((await h.click(`bankreq:1:41:${key}`)).content, /✅ 반영했어요/);
+    const done = (await h.click(`bankreq:1:41:${key}`)).content;
+    assert.match(done, /✅ 반영했어요/); assert.ok(done.endsWith(`\n결제한 날 ${day} · ${key === "20270108" ? "전 규칙 · 이용 기간 없음" : "새 규칙 · 2027-07-09까지"}`), done);
     assert.deepEqual([h.db.payment_requests[0].paid_on, h.db.payments.length, h.db.admin_audit[0].action, h.db.admin_audit[0].detail.date], [day, 1, "payreq.paid_on", day]);
   }
   // 두 날이 아닌 날은 받지 않는다 · 은행 시각을 읽었거나 규칙이 같으면 묻지 않는다
@@ -930,6 +932,43 @@ test("§9.91.8 입금 시각을 못 읽었고 신청한 날과 알림이 온 날
   assert.equal(odd.db.payments.length, 0);
   for (const [a, p] of [[{ occurred_at: NIGHT }, "2027-01-08"], [{ posted_at: "2027-01-08T23:59:00+09:00" }, "2027-01-08"], [{ posted_at: NIGHT }, "2027-01-09"]])
     assert.match((await setup(a, p).click("bankreq:1:41")).content, /✅ 반영했어요/);
+});
+
+test("§9.91.8 날을 고른 뒤 승인이 막혔으면 — 다시 고른 날로 들어가고, 결과 글에 들어간 날이 보인다", async () => {
+  const NIGHT = "2027-01-09T00:01:00+09:00", K = { "2027-01-08": "20270108", "2027-01-09": "20270109" };
+  const rule = { "2027-01-08": "전 규칙 · 이용 기간 없음", "2027-01-09": "새 규칙 · 2027-07-09까지" };
+  const setup = (alert = {}) => { const h = e2e7({ tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5 }],
+    payment_requests: [{ id: 41, status: "pending", student_id: 99, student_name: "홍길동", kind: "판수", games: 30, amount: 150000, paid_on: "2027-01-08", pay_channel: "transfer", hold_note: null, created_at: agoD(3) }],
+    bank_alerts: [{ id: 1, direction: "in", amount: 150000, counterparty: null, match_kind: null, occurred_at: null, posted_at: NIGHT, ...alert }] } });
+    h.clock(Date.parse("2027-01-09T10:00:00+09:00")); return h; };
+  for (const [first, second] of [["2027-01-08", "2027-01-09"], ["2027-01-09", "2027-01-08"], ["2027-01-08", null], ["2027-01-09", null]]) {
+    const h = setup();
+    h.db.failApprove = 400;                                        // DB 가 승인만 거부한다
+    const blocked = await h.click(`bankreq:1:41:${K[first]}`);
+    assert.equal(blocked.result.ok, false);
+    assert.deepEqual([h.db.payments.length, h.db.payment_requests[0].paid_on], [0, first]);
+    h.db.failApprove = false;
+    const c = await h.click(`bankreq:1:41${second ? `:${K[second]}` : ""}`), want = second || first;
+    assert.ok(c.content.endsWith(`\n결제한 날 ${want} · ${rule[want]}`), c.content);
+    assert.deepEqual([h.db.payment_requests[0].paid_on, h.db.payments.length, h.db.admin_audit.at(-1).detail.date], [want, 1, want]);
+  }
+  // 답을 못 받았으면(500) 들어갔는지 모른다 — 입금은 그 신청에 이은 채로 두고 신청 카드에서 이어서 승인한다. 글의 버튼으로는 더 넣지 않는다(§9.45.8)
+  const u = setup(); u.db.failApprove = 500; await u.click(`bankreq:1:41:${K["2027-01-08"]}`); u.db.failApprove = 0;
+  assert.match((await u.click(`bankreq:1:41:${K["2027-01-09"]}`)).content, /신청 카드에서 승인해 주세요/);
+  assert.deepEqual([u.db.payments.length, u.db.payment_requests[0].paid_on, u.db.admin_audit.length], [0, "2027-01-08", 1]);
+  const card = realCard(u); await card.press("payreq_ok:41");
+  assert.match(card.screen.content, /결제한 날: \*\*2027-01-08\*\* → 전 규칙/);
+  await card.press("payreq_set:41:20270109");
+  assert.match(card.screen.content, /결제한 날: \*\*2027-01-09\*\* → 새 규칙/);
+  await card.press("payreq_go:41:99"); await card.press("payreq_go:41:99"); await u.click(`bankreq:1:41:${K["2027-01-08"]}`);
+  assert.deepEqual([u.db.payments.length, u.db.payment_requests[0].status, u.db.payment_requests[0].paid_on, u.db.admin_audit.at(-1).detail.date], [1, "approved", "2027-01-09", "2027-01-09"]);
+  // 신청 없이 들어온 입금 — 기준일에 온 알림이고 은행 시각을 못 읽었으면 한 번 보라고 적는다 · 읽었으면 적지 않는다
+  for (const [a, more] of [[{}, true], [{ occurred_at: NIGHT }, false], [{ posted_at: "2027-01-10T00:01:00+09:00" }, false]]) {
+    const h = setup({ counterparty: "홍길동", ...a }); h.db.payment_requests.length = 0; h.clock(Date.parse("2027-01-10T10:00:00+09:00"));
+    const c = (await h.click("bankok:1:99:p30")).content;
+    assert.match(c, /\n결제한 날 2027-01-(09 · 새 규칙 · 2027-07-09|10 · 새 규칙 · 2027-07-10)까지/);
+    assert.equal(/알림이 온 날로 적었어요/.test(c), more, c);
+  }
 });
 
 test("§9.45.7 48시간 짝이 있으면 종전 그대로 — 후보 · 버튼 없음 · 추론 재료 표가 없어도 DM 은 간다", async () => {
@@ -1773,12 +1812,12 @@ function realCard(h, sbPatch = h.sbPatch) {
   const src = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8").replace(/\r\n/g, "\n");
   const a = src.indexOf("  const PAYREQ_MARK ="), z = src.indexOf("  // 현금영수증 「발급함」", a);
   assert.ok(a > 0 && z > a, "신청 카드 처리기 자리");
-  const handlers = [], told = [];
+  const handlers = [], told = [], PO = require("../payreq-paid-on.cjs");
   const deps = { client: { on: (_e, f) => handlers.push(f), users: { fetch: async () => ({ send: async (x) => { told.push(x); } }) } }, bankMatch: h.match, isPayreqOwner: () => true,
     process: { env: { MRI_OWNER_ID: "owner1", OWNER_DISCORD_IDS: "owner1" } }, console: { log() {}, warn() {}, error() {} }, discordDM: async (...x) => { told.push(x); },
     emitPaymentConfirmed: async (x) => { told.push(x); }, isEligibleKind: () => false, sbPatch,
-    closedTrainers: { clearedTrainer: () => ({}) }, trainerPick: { tick: async () => {} }, payreqPaidOn: require("../payreq-paid-on.cjs"), payreqIntake: { loadProducts: async () => {}, oldPriceLine: () => null },
-    won: (n) => String(n), staffNameMap: async () => ({}), sbRpc: async () => 0, compareIgn: () => "", NOT_MERGED: "", ensureStudentActiveOnPayment: async () => {}, hasRate: () => false, CHANNEL_LABEL: {},
+    closedTrainers: { clearedTrainer: () => ({}) }, trainerPick: { tick: async () => {} }, payreqPaidOn: { ...PO, fixPaidOn: (d, ...x) => PO.fixPaidOn({ ...d, today: h.today() }, ...x) }, payreqIntake: new Proxy({}, { get: () => () => "" }),
+    won: (n) => String(n), staffNameMap: async () => ({}), sbRpc: async () => 0, compareIgn: () => "", NOT_MERGED: "", ensureStudentActiveOnPayment: async () => {}, hasRate: () => false, CHANNEL_LABEL: {}, channelLine: () => "", welcomeGuide: { run: async () => ({}) },
     ActionRowBuilder: class { constructor() { this.components = []; } addComponents(...x) { this.components.push(...x.flat()); return this; } },
     ButtonBuilder: class { setCustomId(x) { this.id = x; return this; } setLabel(x) { this.label = x; return this; } setStyle() { return this; } }, ButtonStyle: {},
     sbInsert: h.sbInsert, sbSelect: async (t, q) => { if (t === "admin_audit" || t === "bank_alerts") return h.sbSelect(t, q); const id = /(?:^|&)id=eq\.(\d+)/.exec(q); return (h.db[t] || []).filter((r) => !id || r.id === Number(id[1])).map((r) => ({ ...r })); } };
@@ -2059,6 +2098,82 @@ test("§9.45.8 넷째 글의 버튼이 거의 같은 때 두 번 처리돼도 �
   const all = [];
   for (const kind of ["bankok", "banknew"]) for (const two of [false, true]) for (const L of [0, 40, 200]) for (const d of [0, 30, 100, 150, 400]) for (const card of [false, true]) all.push(one(kind, two, L, d, card));
   await Promise.all(all);
+});
+
+// ═══════════════ 두 번 막기(§9.45.8)와 결제한 날 고르기(§9.91.8)가 만나는 자리 ═══════════════
+const D8 = "2027-01-08", D9 = "2027-01-09", keyOf = (d) => d.replace(/-/g, "");
+const splitAlert = (o = {}) => ({ id: 1, account_key: "toss", direction: "in", amount: 55000, counterparty: null, occurred_at: null, posted_at: `${D9}T00:01:00+09:00`, received_at: new Date(KST(`${D9}T00:01:00`)).toISOString(), match_status: "none", match_kind: null, match_ref: null, ...o });
+const dayReq = (id, o = {}) => reqRow(id, 55000, 10, { paid_on: D8, hold_note: null, created_at: new Date(KST(`${D8}T20:00:00`)).toISOString(), ...o });
+test("§9.45.8 × §9.91.8 날 고르는 버튼이 거의 같은 때 두 번 처리돼도 한 번 들어가고, 들어간 날과 기록한 날이 같다 — 같은 날 두 번 · 다른 날 하나씩 · 다른 날을 다시 고른 뒤 두 번", async () => {
+  const sleep = (n) => new Promise((r) => setTimeout(r, n));
+  const one = async (two, L, d, first, second, blocked) => {
+    const what = `서버 ${two ? "둘" : "하나"} · DB ${L}ms · ${d}ms 차이 · ${first} → ${second}${blocked ? ` · 앞서 ${blocked} 가 막힘` : ""}`, hook = {};
+    const [a, c, t] = twoServers({ admin_audit: [], payment_requests: [dayReq(41)], bank_alerts: [splitAlert()] }, { hook, autoKnown: false, start: KST(`${D9}T10:00:00`) });
+    if (blocked) { t.failApprove = 400; a.db.failApprove = 400; await a.click(`bankreq:1:41:${keyOf(blocked)}`); t.failApprove = 0; a.db.failApprove = 0; assert.deepEqual([t.payments.length, t.payment_requests[0].paid_on], [0, blocked], what); }
+    if (L) for (const k of ["select", "insert", "inserted", "patch", "patched"]) hook[k] = () => sleep(L / 2);
+    const [x, y] = await Promise.all([a.click(`bankreq:1:41:${keyOf(first)}`), sleep(d).then(() => (two ? c : a).click(`bankreq:1:41:${keyOf(second)}`))]);
+    const q = t.payment_requests[0], won = [x, y].filter((r) => /^✅ 반영했어요/.test(r.content || ""));
+    assert.deepEqual([t.payments.length, a.points(), q.status, won.length], [1, 10, "approved", 1], what);
+    const day = won[0] === x ? first : second;
+    assert.deepEqual([q.paid_on, t.admin_audit.at(-1).detail.date], [day, day], `${what} · 진 쪽이 날을 바꾸지 않는다`);
+    assert.ok(won[0].content.includes(`결제한 날 ${day} · `), what);
+  };
+  const all = [];
+  for (const two of [false, true]) for (const L of [0, 40, 200]) for (const d of [0, 30, 100, 150, 400, 1000]) for (const [x, y, b] of [[D8, D8], [D9, D9], [D8, D9], [D9, D8], [D9, D9, D8], [D8, D8, D9], [D9, D8, D8]]) all.push(one(two, L, d, x, y, b));
+  await Promise.all(all);
+});
+test("§9.45.8 × §9.91.8 고른 날을 못 적으면 승인하지 않고 입금 줄도 놓는다 — 다시 누르면 들어간다", async () => {
+  const hook = {}, h = guard7([dayReq(41)], { hook, autoKnown: false, start: KST(`${D9}T10:00:00`) }); h.db.bank_alerts.push(splitAlert());
+  hook.insert = (t) => { if (t === "admin_audit") throw Object.assign(new Error("down"), { status: 503 }); };
+  assert.match((await h.click(`bankreq:1:41:${keyOf(D8)}`)).ephemeral, /결제한 날을 읽거나 적지 못했어요/);
+  assert.deepEqual([h.points(), h.db.payment_requests[0].status, h.db.bank_alerts[0].match_kind], [0, "pending", null]);
+  delete hook.insert;
+  assert.match((await h.click(`bankreq:1:41:${keyOf(D9)}`)).content, new RegExp(`결제한 날 ${D9} · 새 규칙`));
+  assert.equal(h.points(), 10);
+});
+test("§9.45.8 × §9.91.8 입금 글 — 「따로 들어온 돈」 확인과 날 고르기가 둘 다 필요하면 확인부터 받고 이어서 고른다 · 확인을 건너뛴 날 버튼은 넣지 않는다", async () => {
+  const start = async () => {
+    const h = guard7([dayReq(40), dayReq(41)], { autoKnown: false, start: KST(`${D8}T21:00:00`) });
+    assert.equal((await h.card(40)).approved, true);                          // 짝 입금 없이 먼저 승인한 같은 금액 신청
+    h.clock(KST(`${D9}T10:00:00`)); h.db.bank_alerts.push(splitAlert({ counterparty: "홍길동" }));
+    return h;
+  };
+  for (const day of [D8, D9]) {
+    const h = await start();
+    for (const skip of ["bankreq:1:41", `bankreq:1:41:${keyOf(day)}`]) { const r = await h.click(skip); assert.equal(r.result.code, "conflict", skip); assert.equal(h.points(), 10, skip); }
+    const ask = await h.click("bankreq:1:41"), go = ask.components.flatMap((x) => x.components).find((b) => /^bankreq:1:41:/.test(b.custom_id)).custom_id;
+    const pick = await h.click(go);
+    assert.match(pick.content, /실제로 들어온 날을 골라 주세요/); assert.equal(h.points(), 10);
+    const btn = pick.components[0].components.map((b) => b.custom_id).find((x) => x.includes(`:${keyOf(day)}:`));
+    assert.ok(btn, "본 신청 목록이 날 버튼에 실린다");
+    assert.match((await h.click(btn)).content, new RegExp(`^✅ 반영했어요[^]*결제한 날 ${day} · `)); await h.click(btn);
+    assert.deepEqual([h.points(), h.db.payment_requests[1].paid_on], [20, day]);
+  }
+});
+test("§9.45.8 × §9.91.8 신청 카드 — 승인하면서 이을 입금의 날이 화면과 다르면 넣지 않고 새 날을 보인다 · 「따로 들어온 돈이 맞아요」도 같다", async () => {
+  // 신청한 날 8일 · 이름이 있는 입금이 9일에 들어왔는데 아직 안 이어졌다
+  for (const occurred of [`${D9}T00:01:00+09:00`, null]) {
+    const h = guard7([dayReq(41)], { autoKnown: false, start: KST(`${D9}T10:00:00`) }), card = realCard(h);
+    h.db.bank_alerts.push(splitAlert({ counterparty: "홍길동", occurred_at: occurred }));
+    await card.press("payreq_ok:41"); assert.match(card.screen.content, /\*\*2027-01-08\*\* → 전 규칙/);
+    await card.press("payreq_go:41:99");
+    assert.deepEqual([h.points(), h.db.payment_requests[0].status, h.db.bank_alerts[0].match_ref], [0, "pending", 41]);
+    if (occurred) assert.match(card.screen.content, /\*\*2027-01-09\*\* → 새 규칙[^]*결제한 날이 바뀌었어/);
+    else { assert.ok(card.screen.buttons.includes("payreq_set:41:20270108") && !card.screen.buttons.some((b) => /^payreq_go/.test(b)), "갈렸으면 승인 버튼 없이 날부터"); await card.press("payreq_set:41:20270109"); }
+    assert.ok(card.screen.buttons.includes("payreq_go:41:99"));
+    await card.press("payreq_go:41:99"); await card.press("payreq_go:41:99");
+    assert.deepEqual([h.points(), h.db.payment_requests[0].status], [10, "approved"]);
+  }
+  // 최근 승인이 있어 한 번 더 묻는 신청 — 묻는 글에도 날이 있고, 그사이 날이 바뀌면 sure 도 넣지 않는다
+  const h = guard7([dayReq(40), dayReq(41)], { autoKnown: false, start: KST(`${D9}T10:00:00`) }), card = realCard(h);
+  assert.equal((await h.card(40)).approved, true);
+  await card.press("payreq_ok:41"); await card.press("payreq_go:41:99");
+  const sure = card.screen.buttons.find((b) => /^payreq_sure:41:99:/.test(b));
+  assert.ok(sure, card.screen.content); assert.match(card.screen.content, /\*\*2027-01-08\*\* → 전 규칙/);
+  h.db.bank_alerts.push(splitAlert({ occurred_at: `${D9}T00:01:00+09:00`, match_status: "matched", match_kind: "payment_request", match_ref: 41 }));
+  await card.press(sure);
+  assert.deepEqual([h.points(), h.db.payment_requests[1].status], [10, "pending"]);
+  assert.match(card.screen.content, /\*\*2027-01-09\*\* → 새 규칙[^]*결제한 날이 바뀌었어/);
 });
 
 // ── 무작위 순서 — 한 번 낸 돈(55,000원) · 신청 0~3건 · 끊김 · 꺼짐 · 겹쳐 누름. 원장은 정직하다(통장에 한 번 찍힌 것을 안다).

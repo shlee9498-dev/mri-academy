@@ -116,6 +116,10 @@ const unpaidText = (rows) => [rows.length === 1 ? "이틀이 지났는데 입금
 
 const PAGE = 50;            // 한 번에 읽는 줄 — 끝까지 이어서 읽는다
 const ASK_MAX = 20;         // DM 한 통에 담는 신청 수 — 넘으면 다음 번에
+// 이틀 알림의 「보내는 중」과 「보냄」을 한 칸(deposit_reminded_at)으로 가른다(§9.64.9) — 보내는 중 = 잡은 시각을 50년 앞당긴 값(1976년쯤) · 보냄 = 보낸 시각
+//   보내다가 서버가 꺼져 보내는 중인 채 5분이 지나면 다시 보낸다. 보낸 바로 뒤에 꺼지면 드물게 두 번 갈 수 있다(안 가는 것보다 낫다)
+const SENDING_BACK = 50 * 365 * 86400_000, SENDING_RETRY_MS = 5 * 60_000;
+const askState = (v, nowMs) => { const t = v ? Date.parse(v) : NaN; return !v ? "none" : t > Date.parse("2000-01-01T00:00:00Z") ? "sent" : nowMs - (t + SENDING_BACK) > SENDING_RETRY_MS ? "stuck" : "sending"; };
 
 // deps: sbSelect, sbPatch, sbInsert, dm(보냈으면 true), ownerDiscordId, now, log
 function createLevelTestIntake(deps) {
@@ -123,6 +127,7 @@ function createLevelTestIntake(deps) {
   const log = deps.log || console;
   const iso = () => new Date(now()).toISOString();
   let running = false;
+  const unsaved = new Map();                                       // 보냈는데 「보냄」을 못 적은 것 — 같은 서버는 다시 보내지 않고 적기만 다시 한다
   // 조건에 맞는 신청을 번호 순으로 끝까지 — 오래 쌓인 신청이 새 신청을 밀어내지 않는다
   async function all(cols, where) {
     const out = [];
@@ -142,15 +147,23 @@ function createLevelTestIntake(deps) {
   async function askOwner() {
     if (!deps.ownerDiscordId) return 0;
     const due = await all("id,game_nick,platform", `${UNPAID}&deposit_due_at=lte.${encodeURIComponent(iso())}`);
-    const told = new Set();
+    const marks = new Map();
     for (let i = 0; i < due.length; i += PAGE)
-      for (const c of await deps.sbSelect("consult_cards", `select=consult_id&consult_id=in.(${due.slice(i, i + PAGE).map((r) => r.id).join(",")})&deposit_reminded_at=not.is.null&limit=${PAGE}`)) told.add(Number(c.consult_id));
-    const mine = [], at = iso();
-    const undo = async () => { for (const r of mine) await deps.sbPatch("consult_cards", `consult_id=eq.${r.id}&deposit_reminded_at=eq.${encodeURIComponent(at)}`, { deposit_reminded_at: null }).catch((e) => log.error(`[level-test] #${r.id} 알림 표시 되돌리기`, e?.status || e?.message)); };
-    for (const r of due.filter((x) => !told.has(Number(x.id))).slice(0, ASK_MAX)) {
+      for (const c of await deps.sbSelect("consult_cards", `select=consult_id,deposit_reminded_at&consult_id=in.(${due.slice(i, i + PAGE).map((r) => r.id).join(",")})&deposit_reminded_at=not.is.null&limit=${PAGE}`)) marks.set(Number(c.consult_id), c.deposit_reminded_at);
+    const mine = [], at = new Date(now() - SENDING_BACK).toISOString();
+    // 내가 잡은 표시만 바꾼다 — 다른 서버가 다시 잡은 것은 건드리지 않는다
+    const mark = (id, from, to) => deps.sbPatch("consult_cards", `consult_id=eq.${id}&deposit_reminded_at=eq.${encodeURIComponent(from)}`, { deposit_reminded_at: to });
+    const undo = async () => { for (const r of mine) await mark(r.id, at, null).catch((e) => log.error(`[level-test] #${r.id} 알림 표시 되돌리기`, e?.status || e?.message)); };
+    const save = async (id, from, sentAt) => {
+      try { await mark(id, from, sentAt); unsaved.delete(id); } catch (e) { unsaved.set(id, [from, sentAt]); log.error(`[level-test] #${id} 보냄 표시`, e?.status || e?.message); }
+    };
+    for (const [id, [from, sentAt]] of [...unsaved]) await save(id, from, sentAt);
+    const open = (r) => !unsaved.has(Number(r.id)) && ["none", "stuck"].includes(askState(marks.get(Number(r.id)), now()));
+    for (const r of due.filter(open).slice(0, ASK_MAX)) {
       try {
         await ensureCard(r.id);                                   // 먼저 잡고 보낸다 — 서버가 둘 떠 있어도 한 번
-        const got = await deps.sbPatch("consult_cards", `consult_id=eq.${r.id}&deposit_reminded_at=is.null`, { deposit_reminded_at: at });
+        const old = marks.get(Number(r.id));
+        const got = old ? await mark(r.id, old, at) : await deps.sbPatch("consult_cards", `consult_id=eq.${r.id}&deposit_reminded_at=is.null`, { deposit_reminded_at: at });
         if (Array.isArray(got) && got.length) mine.push(r);
       } catch (e) { log.error(`[level-test] #${r.id}`, e?.status || e?.message); }
     }
@@ -162,7 +175,8 @@ function createLevelTestIntake(deps) {
       send = mine.filter((r) => still.has(Number(r.id)));
       ok = !send.length || (await deps.dm(String(deps.ownerDiscordId), unpaidText(send))) === true;
     } catch (e) { log.error("[level-test] 미입금 알림", e?.status || e?.message); }
-    if (!ok) { await undo(); return 0; }                           // 못 보냈으면 다음 번에 다시
+    if (!ok) { await undo(); return 0; }                           // 못 보냈으면 다음 번에 다시(되돌리기까지 실패하면 5분 뒤 다시)
+    for (const r of mine) await save(Number(r.id), at, iso());
     for (const r of send) log.log(`[level-test] #${r.id} 이틀 지남 · 원장에게 알림`);
     return send.length;
   }
