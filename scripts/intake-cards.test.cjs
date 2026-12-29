@@ -155,7 +155,7 @@ function fresh() {
   clock = KST10;
   db = {
     staff: [
-      { id: 2, name: "트레이너A", role: "trainer", active: true, discord_id: T_A },
+      { id: 8, name: "트레이너A", role: "trainer", active: true, discord_id: T_A },
       { id: 3, name: "사무A", role: "staff", active: true, discord_id: null },
       { id: 4, name: "원장A", role: "owner", active: true, discord_id: OWNER },
       { id: 9, name: "트레이너B", role: "trainer", active: true, discord_id: T_B },
@@ -188,7 +188,7 @@ function addApp(over = {}) {
   return row;
 }
 function addSlot(over = {}) {
-  const slot = { id: nextId++, trainer_id: 2, slot_start: new Date(clock + 2 * 86400_000).toISOString(), lesson_type: "consult",
+  const slot = { id: nextId++, trainer_id: 8, slot_start: new Date(clock + 2 * 86400_000).toISOString(), lesson_type: "consult",
     status: "open", duration_min: 90, ...over };
   db.trainer_slots.push(slot);
   return slot;
@@ -204,8 +204,8 @@ const BANK = { name: "가짜은행", account: "000-00-000000", holder: "가짜�
 const flow = () => mountIntakeFlow({ sbSelect, sbInsert, sbPatch, sbUpsert, sbRpc, send, edit, ownerDiscordId: OWNER,
   bank: () => BANK, appUrl: "https://app.example.test", levelTestWon: async () => 20000, now: () => clock, log: () => {}, logError: () => {} });
 const appRow = (id) => db.intake_applications.find((a) => a.id === id);
-const ctxBase = { staffName: (id) => ({ 2: "트레이너A", 4: "원장A", 9: "트레이너B" }[id] || null),
-  staffRole: (id) => ({ 2: "trainer", 4: "owner", 9: "trainer" }[id] || null), eventTitle: "가짜 이벤트", sameNameCount: 1, price: 20000 };
+const ctxBase = { staffName: (id) => ({ 8: "트레이너A", 4: "원장A", 9: "트레이너B" }[id] || null),
+  staffRole: (id) => ({ 8: "trainer", 4: "owner", 9: "trainer" }[id] || null), eventTitle: "가짜 이벤트", sameNameCount: 1, price: 20000 };
 
 // ════════ 순수 — 날짜 · DM 원문 · 수신자 · 카드 ════════
 test("fmtWhen — 「월. 일. (요일) 시:분」 KST", () => {
@@ -241,18 +241,18 @@ test("DM 3종 — 어플 전달 원문 그대로(가격만 정본 값)", () => {
 test("수신자 — 오너 늘 · 원하는 트레이너 한 명 · 「누구든」이면 활성 트레이너 전원 · 원장을 고르면 오너 카드 하나", () => {
   fresh();
   const ids = (a) => recipientsFor(a, db.staff, OWNER).map((r) => `${r.staffId}:${r.view}`);
-  assert.deepEqual(ids({ preferred_trainer_id: null }), ["4:owner", "2:trainer", "9:trainer"]);   // 쉬는 · 디스코드 없는 · staff 역할 제외
+  assert.deepEqual(ids({ preferred_trainer_id: null }), ["4:owner", "8:trainer", "9:trainer"]);   // 쉬는 · 디스코드 없는 · staff 역할 제외
   assert.deepEqual(ids({ preferred_trainer_id: 9 }), ["4:owner", "9:trainer"]);
   assert.deepEqual(ids({ preferred_trainer_id: 4 }), ["4:owner"]);
-  assert.deepEqual(ids({ preferred_trainer_id: 6 }), ["4:owner", "2:trainer", "9:trainer"]);    // 고른 사람이 쉬면 전원
+  assert.deepEqual(ids({ preferred_trainer_id: 6 }), ["4:owner", "8:trainer", "9:trainer"]);    // 고른 사람이 쉬면 전원
 });
 
 test("수신자 — 신규 배정 중지(paused) 트레이너는 「누구든」 카드를 안 받는다 · 그 사람을 직접 고르면 그 사람에게", () => {
   fresh();
-  const staff = db.staff.map((x) => (x.id === 2 ? { ...x, paused: true } : x));
+  const staff = db.staff.map((x) => (x.id === 8 ? { ...x, paused: true } : x));
   const ids = (a) => recipientsFor(a, staff, OWNER).map((r) => `${r.staffId}:${r.view}`);
   assert.deepEqual(ids({ preferred_trainer_id: null }), ["4:owner", "9:trainer"]);
-  assert.deepEqual(ids({ preferred_trainer_id: 2 }), ["4:owner", "2:trainer"]);
+  assert.deepEqual(ids({ preferred_trainer_id: 8 }), ["4:owner", "8:trainer"]);
   assert.deepEqual(ids({ preferred_trainer_id: 9 }), ["4:owner", "9:trainer"]);
 });
 
@@ -274,7 +274,7 @@ test("카드 — 오너는 실명 · 나이 · 미성년 · 동명 · 멘션 · 
   assert.match(verified.content, /미성년 · 보호자 동의 확인 10\. 8\. \(목\) 12:00/);
   assert.ok(!buttonsOf(verified).includes(`intake_gv:${a.id}`));
 
-  const tr = renderCard(a, { ...ctxBase, view: "trainer", me: 2 });
+  const tr = renderCard(a, { ...ctxBase, view: "trainer", me: 8 });
   assert.ok(!tr.content.includes("가짜신청"), "트레이너 카드에 실명이 없다");
   assert.ok(!tr.content.includes("16세"), "트레이너 카드에 나이가 없다");
   assert.ok(!tr.content.includes(`<@${APPLICANT}>`), "맡기 전 트레이너 카드에는 멘션이 없다");
@@ -284,13 +284,13 @@ test("카드 — 오너는 실명 · 나이 · 미성년 · 동명 · 멘션 · 
 test("카드 — 남이 맡으면 트레이너 카드는 한 줄로 접히고, 원장이 맡으면 「원장이 맡았어」", () => {
   fresh();
   const a = addApp({ status: "claimed", assigned_trainer_id: 9 });
-  assert.equal(renderCard(a, { ...ctxBase, view: "trainer", me: 2 }).content, `**레벨 테스트 신청 #${a.id}** — 트레이너B 트레이너가 맡았어`);
+  assert.equal(renderCard(a, { ...ctxBase, view: "trainer", me: 8 }).content, `**레벨 테스트 신청 #${a.id}** — 트레이너B 트레이너가 맡았어`);
   const mine = renderCard(a, { ...ctxBase, view: "trainer", me: 9 });
   assert.match(mine.content, /내가 맡은 신청이야/);
   assert.ok(mine.content.includes(`<@${APPLICANT}>`), "맡은 사람에게는 멘션이 보인다");
   assert.deepEqual(buttonsOf(mine), []);
   const byOwner = addApp({ status: "claimed", assigned_trainer_id: 4, discord_id: "900000000000000098" });
-  assert.equal(renderCard(byOwner, { ...ctxBase, view: "trainer", me: 2 }).content, `**레벨 테스트 신청 #${byOwner.id}** — 원장A 원장이 맡았어`);
+  assert.equal(renderCard(byOwner, { ...ctxBase, view: "trainer", me: 8 }).content, `**레벨 테스트 신청 #${byOwner.id}** — 원장A 원장이 맡았어`);
   assert.match(renderCard(byOwner, { ...ctxBase, view: "owner", me: 4 }).content, /맡은 사람 원장A \(원장\)/);
 });
 
@@ -313,7 +313,7 @@ test("제출 — 접수 DM ① · 오너 + 트레이너 카드 · 카드 위치 
   assert.equal(sentTo(OWNER).length, 1);
   assert.equal(sentTo(T_A).length, 1);
   assert.equal(sentTo(T_B).length, 1);
-  assert.deepEqual(db.intake_cards.map((c) => c.recipient_staff_id).sort(), [2, 4, 9]);
+  assert.deepEqual(db.intake_cards.map((c) => c.recipient_staff_id).sort(), [4, 8, 9]);
   assert.equal(appRow(a.id).dm_failed_at, null);
 });
 
@@ -321,7 +321,7 @@ test("제출 — 접수 DM 이 안 닿으면 시각을 적고 카드에 「DM �
   fresh();
   blocked.add(APPLICANT);
   const f = flow();
-  const a = addApp({ preferred_trainer_id: 2 });
+  const a = addApp({ preferred_trainer_id: 8 });
   const out = await f.onSubmitted({ ...a });
   assert.equal(out.dmOk, false);
   assert.equal(out.cards, 2);
@@ -341,7 +341,7 @@ test("맡기 — 먼저 누른 한 명 · 늦게 누른 사람은 taken · 다�
   assert.equal(appRow(a.id).assigned_trainer_id, 9);
   const late = await f.claim({ appId: a.id, actorDiscordId: T_A });
   assert.deepEqual({ ok: late.ok, code: late.code, by: late.by }, { ok: false, code: "taken", by: "트레이너B" });
-  assert.equal(lastEditOf(cardOf(2)).content, `**레벨 테스트 신청 #${a.id}** — 트레이너B 트레이너가 맡았어`);
+  assert.equal(lastEditOf(cardOf(8)).content, `**레벨 테스트 신청 #${a.id}** — 트레이너B 트레이너가 맡았어`);
   assert.match(lastEditOf(cardOf(9)).content, /내가 맡은 신청이야/);
   assert.deepEqual(buttonsOf(lastEditOf(cardOf(4))), [`intake_asg:${a.id}`, `intake_gv:${a.id}`, `intake_close:${a.id}`]);
   assert.equal((await f.claim({ appId: a.id, actorDiscordId: "900000000000000077" })).code, "not_staff");
@@ -350,14 +350,14 @@ test("맡기 — 먼저 누른 한 명 · 늦게 누른 사람은 taken · 다�
 test("배정 — 카드가 없던 트레이너에게 새 카드 · 옮기면 전 사람에게 한 줄 · 칸이 잡힌 뒤에는 막는다", async () => {
   fresh();
   const f = flow();
-  const a = addApp({ preferred_trainer_id: 2 });
+  const a = addApp({ preferred_trainer_id: 8 });
   await f.onSubmitted({ ...a });
   assert.equal(sentTo(T_B).length, 0);
   const r1 = await f.assign({ appId: a.id, trainerId: 9 });
   assert.equal(r1.ok, true);
   assert.equal(sentTo(T_B).length, 1, "카드가 없던 사람에게는 새 카드(알림)");
   assert.ok(db.intake_cards.some((c) => c.recipient_staff_id === 9));
-  const r2 = await f.assign({ appId: a.id, trainerId: 2 });
+  const r2 = await f.assign({ appId: a.id, trainerId: 8 });
   assert.equal(r2.ok, true);
   assert.equal(sentTo(T_B).at(-1).payload.content, `신청 #${a.id} 은 트레이너A에게 넘어갔어`);
   assert.equal(sentTo(T_A).at(-1).payload.content, `신청 #${a.id} 이 너에게 배정됐어 — 위 카드 확인해줘`);
@@ -369,7 +369,7 @@ test("배정 — 카드가 없던 트레이너에게 새 카드 · 옮기면 전
 test("입금 확인 — 결제 요청 1건(상담 · 정가 · intake:<id>) → 승인 → payments · paid · DM ③ · 트레이너 한 줄", async () => {
   fresh();
   const f = flow();
-  const a = addApp({ status: "claimed", assigned_trainer_id: 2 });
+  const a = addApp({ status: "claimed", assigned_trainer_id: 8 });
   await f.onSubmitted({ ...a });
   assert.equal((await f.confirmDeposit({ appId: a.id, actorDiscordId: OWNER })).code, "not_booked");
   const bk = addBooking("2026-10-09T11:00:00Z");
@@ -383,7 +383,7 @@ test("입금 확인 — 결제 요청 1건(상담 · 정가 · intake:<id>) → 
     { kind: q.kind, amount: q.amount, student_id: q.student_id, student_name: q.student_name, trainer_id: q.trainer_id,
       trainer_name: q.trainer_name, requested_by: q.requested_by, pay_channel: q.pay_channel, status: q.status, decided_by: q.decided_by,
       paid_on: q.paid_on, games: q.games },
-    { kind: "상담", amount: 20000, student_id: 71, student_name: "가짜신청", trainer_id: 2, trainer_name: "트레이너A",
+    { kind: "상담", amount: 20000, student_id: 71, student_name: "가짜신청", trainer_id: 8, trainer_name: "트레이너A",
       requested_by: `intake:${a.id}`, pay_channel: "transfer", status: "approved", decided_by: OWNER, paid_on: "2026-10-08", games: undefined });
   assert.equal(out.paymentId, q.payment_id);
   assert.equal(appRow(a.id).status, "paid");
@@ -402,7 +402,7 @@ test("입금 확인 — §18d 가 막으면 pending 그대로 · 신청은 booke
   fresh();
   const f = flow();
   const bk = addBooking("2026-10-09T11:00:00Z");
-  const a = addApp({ status: "booked", assigned_trainer_id: 2, booking_id: bk.id });
+  const a = addApp({ status: "booked", assigned_trainer_id: 8, booking_id: bk.id });
   trigger.fail = "입금월 2026-10 과 현재 월 2026-10 이 모두 잠겨 있습니다";
   const bad = await f.confirmDeposit({ appId: a.id, actorDiscordId: OWNER });
   assert.equal(bad.code, "approve_failed");
@@ -421,7 +421,7 @@ test("입금 확인 — 칸이 취소됐으면 막고, DM ③ 이 안 닿으면 
   fresh();
   const f = flow();
   const gone = addBooking("2026-10-09T11:00:00Z", "cancelled");
-  const a = addApp({ status: "booked", assigned_trainer_id: 2, booking_id: gone.id });
+  const a = addApp({ status: "booked", assigned_trainer_id: 8, booking_id: gone.id });
   assert.equal((await f.confirmDeposit({ appId: a.id, actorDiscordId: OWNER })).code, "booking_gone");
   const bk = addBooking("2026-10-09T11:00:00Z");
   appRow(a.id).booking_id = bk.id;
@@ -441,7 +441,7 @@ test("닫기 — 이유 6종만 · 앞으로 남은 칸은 취소하고 취소 D
   const soon = addSlot({ slot_start: new Date(clock + 2 * HOUR).toISOString() });
   const soonBk = { id: nextId++, slot_id: soon.id, student_id: 71, status: "booked" };
   db.slot_bookings.push(soonBk);
-  Object.assign(appRow(a.id), { status: "booked", assigned_trainer_id: 2, booking_id: soonBk.id });
+  Object.assign(appRow(a.id), { status: "booked", assigned_trainer_id: 8, booking_id: soonBk.id });
   assert.equal((await f.close({ appId: a.id, reason: "declined" })).code, "cancel_window_passed", "3시간 안 칸은 취소 창이 지났다");
   assert.equal(appRow(a.id).status, "booked");
 
@@ -463,17 +463,17 @@ test("닫기 — 이유 6종만 · 앞으로 남은 칸은 취소하고 취소 D
   // 지난 칸(노쇼)은 취소하지 않고 닫는다
   const b = addApp({ discord_id: "900000000000000096" });
   const past = addBooking(new Date(clock - HOUR).toISOString());
-  Object.assign(appRow(b.id), { status: "booked", assigned_trainer_id: 2, booking_id: past.id });
+  Object.assign(appRow(b.id), { status: "booked", assigned_trainer_id: 8, booking_id: past.id });
   assert.deepEqual(await f.close({ appId: b.id, reason: "no_show" }), { ok: true, paid: false, cancelled: false, dmSent: null });
 });
 
 test("트레이너 앱 닫기 — 맡은 트레이너 · 원장만", async () => {
   fresh();
   const f = flow();
-  const a = addApp({ status: "claimed", assigned_trainer_id: 2 });
+  const a = addApp({ status: "claimed", assigned_trainer_id: 8 });
   assert.equal((await f.close({ appId: a.id, reason: "spam", actorStaffId: 9 })).code, "not_assignee");
-  assert.equal((await f.close({ appId: a.id, reason: "spam", actorStaffId: 2 })).ok, true);
-  const b = addApp({ discord_id: "900000000000000095", status: "claimed", assigned_trainer_id: 2 });
+  assert.equal((await f.close({ appId: a.id, reason: "spam", actorStaffId: 8 })).ok, true);
+  const b = addApp({ discord_id: "900000000000000095", status: "claimed", assigned_trainer_id: 8 });
   assert.equal((await f.close({ appId: b.id, reason: "duplicate", actorStaffId: 4 })).ok, true, "원장은 남의 신청도 닫는다");
 });
 
@@ -550,12 +550,12 @@ test("레벨 테스트 칸 넣기 — 새 신청이면 내가 맡고 · book_slo
   const a = addApp();
   await f.onSubmitted({ ...a });
   const slot = addSlot();
-  const out = await f.book({ appId: a.id, actorStaffId: 2, slotId: slot.id });
+  const out = await f.book({ appId: a.id, actorStaffId: 8, slotId: slot.id });
   assert.equal(out.ok, true);
   assert.equal(out.dmSent, true);
   assert.equal(out.durationMin, 90);
   const row = appRow(a.id);
-  assert.deepEqual([row.status, row.assigned_trainer_id, row.booking_id], ["booked", 2, out.bookingId]);
+  assert.deepEqual([row.status, row.assigned_trainer_id, row.booking_id], ["booked", 8, out.bookingId]);
   assert.deepEqual(rpcCalls.find(([fn]) => fn === "book_slot")[1], { p_student_id: 71, p_slot_id: slot.id, p_duration_min: null });
   assert.equal(sentTo(APPLICANT).at(-1).payload.content,
     dmScheduled({ name: "가짜신청", trainer: "트레이너A", startsAt: slot.slot_start, price: 20000, bank: BANK, eventCode: "TEST10" }));
@@ -570,17 +570,17 @@ test("레벨 테스트 칸 넣기 — 남의 칸 · 상담 아님 · 남이 맡�
   fresh();
   const f = flow();
   const a = addApp();
-  assert.equal((await f.book({ appId: a.id, actorStaffId: 2, slotId: addSlot({ trainer_id: 9 }).id })).code, "not_my_slot");
-  assert.equal((await f.book({ appId: a.id, actorStaffId: 2, slotId: addSlot({ lesson_type: "personal" }).id })).code, "not_consult_slot");
-  assert.equal((await f.book({ appId: a.id, actorStaffId: 2, slotId: addSlot({ slot_start: new Date(clock + HOUR).toISOString() }).id })).code,
+  assert.equal((await f.book({ appId: a.id, actorStaffId: 8, slotId: addSlot({ trainer_id: 9 }).id })).code, "not_my_slot");
+  assert.equal((await f.book({ appId: a.id, actorStaffId: 8, slotId: addSlot({ lesson_type: "personal" }).id })).code, "not_consult_slot");
+  assert.equal((await f.book({ appId: a.id, actorStaffId: 8, slotId: addSlot({ slot_start: new Date(clock + HOUR).toISOString() }).id })).code,
     "booking_closed");
   assert.equal(appRow(a.id).status, "claimed", "마감으로 못 넣어도 맡기는 남는다");
   assert.equal((await f.book({ appId: a.id, actorStaffId: 9, slotId: addSlot({ trainer_id: 9 }).id })).code, "taken");
-  assert.equal((await f.book({ appId: a.id, actorStaffId: 2, slotId: addSlot().id })).ok, true);
-  assert.equal((await f.book({ appId: a.id, actorStaffId: 2, slotId: addSlot().id })).code, "already_booked");
+  assert.equal((await f.book({ appId: a.id, actorStaffId: 8, slotId: addSlot().id })).ok, true);
+  assert.equal((await f.book({ appId: a.id, actorStaffId: 8, slotId: addSlot().id })).code, "already_booked");
   // 칸이 취소된 booked 신청은 다시 넣는다
   db.slot_bookings.find((b) => b.id === appRow(a.id).booking_id).status = "cancelled";
-  const again = await f.book({ appId: a.id, actorStaffId: 2, slotId: addSlot().id });
+  const again = await f.book({ appId: a.id, actorStaffId: 8, slotId: addSlot().id });
   assert.equal(again.ok, true);
   assert.equal(appRow(a.id).booking_id, again.bookingId);
 
@@ -588,7 +588,7 @@ test("레벨 테스트 칸 넣기 — 남의 칸 · 상담 아님 · 남이 맡�
     bank: () => ({ name: "x", account: "", holder: "y" }), levelTestWon: async () => 20000, now: () => clock, log: () => {}, logError: () => {} });
   const b = addApp({ discord_id: "900000000000000094" });
   const before = sent.length;
-  const out = await noBank.book({ appId: b.id, actorStaffId: 2, slotId: addSlot().id });
+  const out = await noBank.book({ appId: b.id, actorStaffId: 8, slotId: addSlot().id });
   assert.equal(out.ok, true);
   assert.equal(out.dmSent, false);
   assert.ok(!sent.slice(before).some((m) => m.to === "900000000000000094"), "빈 계좌로 DM 을 보내지 않는다");
@@ -601,7 +601,7 @@ test("마침 → tested · 입금 전 마침이면 [입금 확인] 이 남고 �
   const a = addApp({ age: 20 });
   await f.onSubmitted({ ...a });
   const slot = addSlot();
-  const { bookingId } = await f.book({ appId: a.id, actorStaffId: 2, slotId: slot.id });
+  const { bookingId } = await f.book({ appId: a.id, actorStaffId: 8, slotId: slot.id });
   assert.equal(await f.markTested(bookingId), 1);
   assert.equal(appRow(a.id).status, "tested");
   assert.equal(await f.markTested(bookingId), 0, "두 번째는 바꿀 게 없다");
@@ -623,22 +623,22 @@ test("마침 → tested · 입금 전 마침이면 [입금 확인] 이 남고 �
 test("등록 — 마침 전 막음 · 미성년은 보호자 확인 뒤 · active · 담당 · 레벨 · 등록 DM", async () => {
   fresh();
   const f = flow();
-  const a = addApp({ status: "booked", assigned_trainer_id: 2 });
-  assert.equal((await f.enroll({ appId: a.id, actorStaffId: 2, level: "beginner" })).code, "not_tested");
+  const a = addApp({ status: "booked", assigned_trainer_id: 8 });
+  assert.equal((await f.enroll({ appId: a.id, actorStaffId: 8, level: "beginner" })).code, "not_tested");
   appRow(a.id).status = "tested";
   assert.equal((await f.enroll({ appId: a.id, actorStaffId: 9, level: "beginner" })).code, "not_assignee");
-  assert.equal((await f.enroll({ appId: a.id, actorStaffId: 2, level: "beginner" })).code, "owner_check_needed");
+  assert.equal((await f.enroll({ appId: a.id, actorStaffId: 8, level: "beginner" })).code, "owner_check_needed");
   assert.equal((await f.guardianVerify({ appId: a.id, actorDiscordId: OWNER })).ok, true);
   assert.equal(appRow(a.id).guardian_verified_by, "staff:4");
   assert.equal((await f.guardianVerify({ appId: a.id, actorDiscordId: OWNER })).code, "already");
-  assert.equal((await f.enroll({ appId: a.id, actorStaffId: 2 })).code, "level_required", "마침 때 레벨을 안 골랐으면 필수");
-  const out = await f.enroll({ appId: a.id, actorStaffId: 2, level: "beginner" });
+  assert.equal((await f.enroll({ appId: a.id, actorStaffId: 8 })).code, "level_required", "마침 때 레벨을 안 골랐으면 필수");
+  const out = await f.enroll({ appId: a.id, actorStaffId: 8, level: "beginner" });
   assert.deepEqual(out, { ok: true, studentId: 71, dmSent: true });
   const stu = db.students.find((x) => x.id === 71);
-  assert.deepEqual([stu.status, stu.trainer_id, stu.level, stu.level_set_by], ["active", 2, "beginner", "staff:2"]);
+  assert.deepEqual([stu.status, stu.trainer_id, stu.level, stu.level_set_by], ["active", 8, "beginner", "staff:8"]);
   assert.equal(appRow(a.id).status, "enrolled");
   assert.equal(sentTo(APPLICANT).at(-1).payload.content, dmEnrolled({ name: "가짜신청", trainer: "트레이너A", appUrl: "https://app.example.test" }));
-  assert.equal((await f.enroll({ appId: a.id, actorStaffId: 2, level: "beginner" })).code, "already_enrolled");
+  assert.equal((await f.enroll({ appId: a.id, actorStaffId: 8, level: "beginner" })).code, "already_enrolled");
   // 레벨을 마침 때 골랐으면(명부 level) 생략할 수 있다 · 원장은 남의 신청도 등록한다
   db.students.push({ id: 73, name: "가짜둘", status: "prospect", merged_into: null, level: "advanced", trainer_id: null });
   const b = addApp({ discord_id: "900000000000000093", student_id: 73, real_name: "가짜둘", age: 25, status: "tested", assigned_trainer_id: 9 });

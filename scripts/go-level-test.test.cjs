@@ -11,8 +11,8 @@ const NOW = KST("2026-11-02T12:00:00");
 const iso = (s) => new Date(KST(s)).toISOString();
 
 test("고를 수 있는 칸 — consult · open · 90분 · 활동 진행자 · 예약 없음 · 5시간 뒤 ~ 14일", () => {
-  const act = new Set([2, 4, 5]);
-  const base = { lesson_type: "consult", status: "open", duration_min: 90, trainer_id: 2, slot_start: iso("2026-11-03T18:00:00") };
+  const act = new Set([8, 4, 5]);
+  const base = { lesson_type: "consult", status: "open", duration_min: 90, trainer_id: 8, slot_start: iso("2026-11-03T18:00:00") };
   assert.equal(lt.pickable(base, NOW, act), true);
   assert.equal(lt.pickable({ ...base, duration_min: 60 }, NOW, act), false);
   assert.equal(lt.pickable({ ...base, lesson_type: "personal" }, NOW, act), false);
@@ -42,8 +42,8 @@ test("입금자 이름 · 진행자 DM(손님 이름 없음) · 통장 짝 이�
 // ── 라우트 — 가짜 DB ──
 function harness() {
   const db = {
-    staff: [{ id: 2, name: "트레이너A", role: "trainer", discord_id: "1001", active: true }, { id: 4, name: "원장", role: "owner", discord_id: "1004", active: true }],
-    trainer_slots: [{ id: 50, trainer_id: 2, slot_start: iso("2026-11-04T18:00:00"), lesson_type: "consult", status: "open", duration_min: 90 }],
+    staff: [{ id: 8, name: "트레이너A", role: "trainer", discord_id: "1001", active: true }, { id: 4, name: "원장", role: "owner", discord_id: "1004", active: true }],
+    trainer_slots: [{ id: 50, trainer_id: 8, slot_start: iso("2026-11-04T18:00:00"), lesson_type: "consult", status: "open", duration_min: 90 }],
     go_applications: [{ id: 7, email: "a@example.com", display_name: "홍길동", contact: "gamer", v: "hm1", lt_state: null, is_test: false }],
     students: [], consults: [], payment_requests: [], slot_bookings: [],
   };
@@ -98,6 +98,12 @@ function harness() {
   return { db, dms, cards, api, call, tick: (ms) => { t += ms; }, setFee: (v) => { feeVal = v; } };
 }
 
+test("듣던 분만 받는 트레이너의 레벨 테스트 칸은 목록에 없다(§9.91)", async () => {
+  const h = harness();
+  h.db.staff[0].id = 2; h.db.trainer_slots[0].trainer_id = 2;
+  assert.deepEqual((await h.call("GET /api/go/slots", { auth: false })).body.slots, []);
+});
+
 test("흐름 — 칸 목록 → 고르기(명부 · 상담 · 예약) → 입금했어요(요청 대기 · 진행자 DM · 승인 카드) → 승인 → 확정", async () => {
   const h = harness();
   const list = await h.call("GET /api/go/slots", { auth: false });
@@ -116,7 +122,7 @@ test("흐름 — 칸 목록 → 고르기(명부 · 상담 · 예약) → 입금
   const c = h.db.consults[0];
   assert.equal(c.booking_id, h.db.slot_bookings[0].id, "상담은 예약과 이어짐(트레이너 완료가 이 행을 채움)");
   assert.equal((await h.call("GET /api/go/slots", { auth: false })).body.slots.length, 0, "잡힌 칸은 목록에서 빠짐");
-  assert.equal(c.consult_type, "level_test"); assert.equal(c.handler_id, 2); assert.equal(c.paid_status, "unpaid"); assert.equal(c.status, "scheduled"); assert.equal(c.duration_min, 90);
+  assert.equal(c.consult_type, "level_test"); assert.equal(c.handler_id, 8); assert.equal(c.paid_status, "unpaid"); assert.equal(c.status, "scheduled"); assert.equal(c.duration_min, 90);
   assert.equal((await h.call("POST /api/go/book", { body: { slotKey: key, payMethod: "transfer" } })).body.error, "already_booked");
 
   assert.equal((await h.call("POST /api/go/paid", { body: {} })).body.error, "depositor_required");
@@ -124,7 +130,7 @@ test("흐름 — 칸 목록 → 고르기(명부 · 상담 · 예약) → 입금
   assert.equal(p.body.state, "claimed");
   assert.equal(h.db.payment_requests.length, 1);
   const q = h.db.payment_requests[0];
-  assert.equal(q.status, "pending"); assert.equal(q.kind, "상담"); assert.equal(q.amount, 20000); assert.equal(q.requested_by, "go:7"); assert.equal(q.trainer_id, 2);
+  assert.equal(q.status, "pending"); assert.equal(q.kind, "상담"); assert.equal(q.amount, 20000); assert.equal(q.requested_by, "go:7"); assert.equal(q.trainer_id, 8);
   assert.equal(h.dms.length, 1); assert.equal(h.dms[0].id, "1001"); assert.match(h.dms[0].text, /가확정/);
   assert.ok(!h.dms[0].text.includes("홍길동"), "진행자 DM 에 손님 이름 없음");
   assert.deepEqual(h.cards, [q.id]);

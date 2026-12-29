@@ -38,7 +38,8 @@ test("일정 — 날짜 · 시각만 · 7일 안 · 최소 2개 · 60분 이상 
   const w = (date, from, to) => ({ date, from, to });
   assert.deepEqual(L.parseV2(body({ availWindows: [w("2026-11-10", "20:00", "22:00")] }), NOW), { error: "invalid_avail" }, "1개");
   assert.deepEqual(L.parseV2(body({ availWindows: [w("2026-11-10", "20:00", "22:00"), w("2026-11-16", "20:00", "22:00")] }), NOW), { error: "invalid_avail" }, "7일 밖");
-  assert.equal(L.parseV2(body({ availWindows: [w("2026-11-10", "20:00", "22:00"), w("2026-11-15", "20:00", "22:00")] }), NOW).ok, true, "6일 뒤까지");
+  assert.equal(L.parseV2(body({ availWindows: [w("2026-11-10", "20:00", "22:00"), w("2026-11-15", "21:00", "22:30")] }), NOW).ok, true, "6일 뒤까지");
+  assert.deepEqual(L.parseV2(body({ availWindows: [w("2026-11-10", "20:00", "22:00"), w("2026-11-15", "20:00", "22:00")] }), NOW), { error: "blocked_time" }, "일요일 18~21시(§9.91.2)");
   assert.deepEqual(L.parseV2(body({ availWindows: [w("2026-11-09", "20:00", "22:00"), w("2026-11-10", "20:00", "22:00")] }), NOW), { error: "invalid_avail" }, "오늘 지난 시각");
   assert.equal(L.parseV2(body({ availWindows: [w("2026-11-09", "21:00", "22:30"), w("2026-11-10", "20:00", "22:00")] }), NOW).ok, true, "오늘 남은 시각");
   assert.deepEqual(L.parseV2(body({ availWindows: [w("2026-11-10", "20:00", "20:30"), w("2026-11-11", "20:00", "22:00")] }), NOW), { error: "invalid_avail" }, "60분 미만");

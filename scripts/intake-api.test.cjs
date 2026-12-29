@@ -172,7 +172,7 @@ const kst = (ms) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
 const DAY = 86400_000;
 
 const STAFF = [
-  { id: 2, name: "트레이너A", role: "trainer", active: true },
+  { id: 8, name: "트레이너A", role: "trainer", active: true },
   { id: 3, name: "스태프", role: "staff", active: true },
   { id: 4, name: "원장", role: "owner", active: true },
   { id: 6, name: "퇴사", role: "trainer", active: false },
@@ -205,7 +205,7 @@ test("본문 검사 — 14세 미만은 다른 칸보다 먼저 under_14", () =>
 });
 
 test("본문 검사 — discordId 같은 모르는 키 · 개인정보 동의 · 닉 · 칩 값", () => {
-  const deps = { parseIgnInput, readTrainer: (s) => (s === "ok" ? 2 : null) };
+  const deps = { parseIgnInput, readTrainer: (s) => (s === "ok" ? 8 : null) };
   assert.equal(parseApplication(good({ discordId: "x" }), deps).code, "invalid_body");
   assert.equal(parseApplication(good({ privacyAgreed: false }), deps).code, "privacy_required");
   assert.equal(parseApplication(good({ privacyVersion: "old" }), deps).code, "privacy_required");
@@ -220,7 +220,7 @@ test("본문 검사 — discordId 같은 모르는 키 · 개인정보 동의 ·
   assert.equal(ok.ok, true);
   assert.deepEqual(ok.v.slots, ["weekday_evening"]);
   assert.equal(ok.v.ev, "ORDER10");
-  assert.equal(ok.v.trainer, 2);
+  assert.equal(ok.v.trainer, 8);
   assert.deepEqual(ok.v.utm, { source: "yt" });
   assert.equal(parseApplication(good({ ev: "!!" }), deps).v.ev, null);   // 모양이 틀린 코드는 비우고 받는다
 });
@@ -251,7 +251,7 @@ test("GET /api/applications/options — 활성 트레이너 · 원장만 · 레�
   db = freshDb();
   const r = await call("/api/applications/options");
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json.trainers, [{ id: T(2), name: "트레이너A" }, { id: T(4), name: "원장" }]);
+  assert.deepEqual(r.json.trainers, [{ id: T(8), name: "트레이너A" }, { id: T(4), name: "원장" }]);
   assert.equal(r.json.levelTestWon, 20000);
   assert.equal(r.json.privacyVersion, PRIVACY_VERSION);
   assert.equal(r.json.minAge, 14);
@@ -289,7 +289,7 @@ test("POST — 새 사람: prospect 명부 + 신청 · 디스코드 id 는 토�
   db = freshDb(); writes.length = 0; pubgCalls.length = 0;
   const tok = signJWT({ sub: "fake-new", name: "디코이름", gj: "joined" });
   const r = await call("/api/applications", { method: "POST", token: tok,
-    body: good({ trainer: T(2), ev: "order10", tier: "silver", slots: ["weekend_evening"], concern: "자기장 운영" }) });
+    body: good({ trainer: T(8), ev: "order10", tier: "silver", slots: ["weekend_evening"], concern: "자기장 운영" }) });
   assert.equal(r.status, 201);
   assert.equal(r.json.status, "new");
   assert.equal(r.json.eventApplied, true);
@@ -304,7 +304,7 @@ test("POST — 새 사람: prospect 명부 + 신청 · 디스코드 id 는 토�
   assert.equal(row.display_name, "디코이름");
   assert.equal(row.guild_join, "joined");
   assert.equal(row.real_name, "신청자");
-  assert.equal(row.preferred_trainer_id, 2);
+  assert.equal(row.preferred_trainer_id, 8);
   assert.equal(row.event_code, "ORDER10");
   assert.equal(row.tier, "silver");
   assert.equal(row.tier_checked, "gold");
@@ -380,7 +380,7 @@ test("GET /api/applications/me — 없음 → 열림(담당 · 레벨 테스트 
   const row = db.intake_applications[0];
   db.trainer_slots.push({ id: 70, slot_start: "2026-10-08T11:00:00Z" });
   db.slot_bookings.push({ id: 80, slot_id: 70, status: "booked" });
-  Object.assign(row, { status: "booked", assigned_trainer_id: 2, booking_id: 80 });
+  Object.assign(row, { status: "booked", assigned_trainer_id: 8, booking_id: 80 });
   const open = await call("/api/applications/me", { token: tok });
   assert.equal(open.json.state, "open");
   assert.equal(open.json.application.status, "booked");

@@ -569,7 +569,7 @@ test("§9.45.7 DM 문안 — 후보 줄 + 버튼 안내 · 짝(matched) 문안�
 
 // 가짜 DB(PostgREST 필터 흉내: eq · in · gte · is.null · neq) + 가짜 §18d 트리거(판수 승인 → payments · 등록 행) — 추론 끝까지
 function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "owner1" } = {}) {
-  const db = { bank_alerts: [], payment_requests: [], intake_applications: [], consults: [], students: [], student_aliases: [], staff: [{ id: 4, name: "무리", role: "owner", active: true }, { id: 5, name: "현태", role: "trainer", active: true }], payments: [], lesson_enrollments: [], ...tables };
+  const db = { bank_alerts: [], payment_requests: [], intake_applications: [], consults: [], students: [], student_aliases: [], lesson_sessions: [], staff: [{ id: 4, name: "무리", role: "owner", active: true }, { id: 5, name: "현태", role: "trainer", active: true }], payments: [], lesson_enrollments: [], ...tables };
   const dms = [];
   const ids = {};
   const nextId = (t) => (ids[t] = (ids[t] || 100) + 1);
@@ -791,13 +791,13 @@ test("§9.45.7 48시간 짝이 있으면 종전 그대로 — 후보 · 버튼 �
   assert.match(h2.dms[0].text, /짝 없는 입금 · 140,000원 · 홍길동/);
 });
 
-test("Item #261 새 수강생 판수 입금(banknew) — 최근 상담 utm_content · trainer_id · intake preferred_trainer_id 로 트레이너 자동 연결 (원장 오귀속 방지 · 직강은 원장 유지)", async () => {
+test("Item #261 새 수강생 판수 입금(banknew) — 최근 상담 utm_content · trainer_id · intake preferred_trainer_id 로 트레이너 자동 연결 (새로 안 받거나 듣던 분만 받는 트레이너면 원장 §9.91 · 직강은 원장 유지)", async () => {
   assert.equal(m.trainerNameFromUtm("hyuntae"), "현태");
   assert.equal(m.trainerNameFromUtm(" JUNGU "), "준구");
   assert.equal(m.trainerNameFromUtm("unknown"), null);
   assert.equal(m.trainerNameFromUtm(null), null);
 
-  // ① 사이트 트레이너 페이지(utm_content: hyuntae) 상담 뒤 55,000원(10P) 입금 → banknew 가 무리(4)로 넘기지 않고 담당을 비운다(§9.90)
+  // ① 사이트 트레이너 페이지(utm_content: hyuntae) 상담 뒤 55,000원(10P) 입금 → 명부에도 없던 새 분이라 원장(4)이 맡는다(§9.91)
   let h = e2e7({
     tables: {
       staff: [
@@ -813,9 +813,9 @@ test("Item #261 새 수강생 판수 입금(banknew) — 최근 상담 utm_conte
   const c = await h.click(`banknew:${alertId}:p10`);
   assert.match(c.content, /✅ 반영했어요/);
   assert.deepEqual([h.db.students[0].trainer_id ?? null, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name, h.db.lesson_enrollments[0].trainer_id],
-    [null, null, "미배정", null], "새로 받지 않는 트레이너 링크 — 담당을 비운다(§9.90)");
+    [4, 4, "무리", 4], "새로 받지 않는 트레이너 링크로 온 새 분 — 원장(§9.91)");
 
-  // ② 상담에 trainer_id 가 직접 지정돼 있으면 utm 보다 우선
+  // ② 상담에 trainer_id 가 직접 지정돼 있으면 utm 보다 우선 — 듣던 분만 받는 준구면 새 분은 원장, 새 신청을 받는 사람이면 그대로
   h = e2e7({
     tables: {
       staff: [
@@ -828,7 +828,16 @@ test("Item #261 새 수강생 판수 입금(banknew) — 최근 상담 utm_conte
   });
   await h.send("55,000원 입금\n이영희 → 내 토스뱅크 개인사업자 통장");
   await h.click(`banknew:${h.db.bank_alerts[0].id}:p10`);
-  assert.deepEqual([h.db.students[0].trainer_id, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name], [2, 2, "준구"]);
+  assert.deepEqual([h.db.students[0].trainer_id, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name], [4, 4, "무리"]);
+  h = e2e7({
+    tables: {
+      staff: [{ id: 4, name: "무리", role: "owner", active: true }, { id: 5, name: "현태", role: "trainer", active: true }, { id: 8, name: "새트레이너", role: "trainer", active: true }],
+      consults: [{ id: 65, student_name: "이영희", kind: "consult", fee: 0, paid_status: "unpaid", source: "site", trainer_id: 8, utm_content: "hyuntae", created_at: agoD(1) }],
+    },
+  });
+  await h.send("55,000원 입금\n이영희 → 내 토스뱅크 개인사업자 통장");
+  await h.click(`banknew:${h.db.bank_alerts[0].id}:p10`);
+  assert.deepEqual([h.db.students[0].trainer_id, h.db.payment_requests[0].trainer_id], [8, 8]);
 
   // ③ 상담은 없고 intake_applications.preferred_trainer_id 만 있는 경우
   h = e2e7({
@@ -838,7 +847,7 @@ test("Item #261 새 수강생 판수 입금(banknew) — 최근 상담 utm_conte
   });
   await h.send("55,000원 입금\n박민수 → 내 토스뱅크 개인사업자 통장");
   await h.click(`banknew:${h.db.bank_alerts[0].id}:p10`);
-  assert.deepEqual([h.db.students[0].trainer_id ?? null, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name], [null, null, "미배정"]);
+  assert.deepEqual([h.db.students[0].trainer_id ?? null, h.db.payment_requests[0].trainer_id, h.db.payment_requests[0].trainer_name], [4, 4, "무리"]);
 
   // ④ 직강 상품(direct8 · kind='강의')은 consults.utm_content='hyuntae' 여도 여전히 원장(무리 #4)
   h = e2e7({

@@ -145,17 +145,19 @@ test("통장 ② 대기 중 신청에 닫힌 사람이 적혀 있음(담당은 �
   await pick.tick();
   assert.deepEqual([db.payment_requests[0].trainer_id, db.lesson_enrollments[0].trainer_id, db.students[0].trainer_id, dms.length], [null, null, 2, 1]);
 });
-test("통장 ③ 담당은 비었지만 신청할 때 닫힌 사람을 고름 — 링크 · 상담 담당 · 레벨 테스트 희망 셋 다 비운다 · 원장으로 넘기지 않는다", async () => {
+test("통장 ③ 담당은 비었지만 신청할 때 닫힌 사람을 고름 — 링크 · 상담 담당 · 레벨 테스트 희망 배운 자취가 있으면 셋 다 비운다 · 처음 온 분은 원장(§9.91)", async () => {
   const day = new Date(Date.now() - 86400_000).toISOString();
   for (const extra of [
     { consults: [{ id: 81, student_name: "가짜33", kind: "consult", trainer_id: null, utm_content: "hyuntae", created_at: day }] },
     { consults: [{ id: 82, student_name: "가짜33", kind: "consult", trainer_id: 5, utm_content: null, created_at: day }] },
     { intake_applications: [{ id: 83, student_id: 33, real_name: "가짜33", preferred_trainer_id: 5, created_at: day }] },
   ]) {
-    reset({ students: [stu(33, null)], ...extra });
-    const a = alertRow(45000, "가짜33");
-    await bankPress(`bankok:${a.id}:33:lesson10`);
-    assert.deepEqual([db.payment_requests[0]?.trainer_id, db.lesson_enrollments[0]?.trainer_id], [null, null], Object.keys(extra)[0]);
+    for (const [past, want] of [[[{ id: 900, student_id: 33, trainer_id: 5, played_at: "2026-10-01" }], null], [[], 4]]) {
+      reset({ students: [stu(33, null)], lesson_sessions: past, ...extra });
+      const a = alertRow(45000, "가짜33");
+      await bankPress(`bankok:${a.id}:33:lesson10`);
+      assert.deepEqual([db.payment_requests[0]?.trainer_id, db.lesson_enrollments[0]?.trainer_id], [want, want], `${Object.keys(extra)[0]} · ${past.length}`);
+    }
   }
 });
 test("통장 — 다른 트레이너 담당은 그대로 · 직강 입금은 원장", async () => {
@@ -174,7 +176,7 @@ test("앱 — 담당이 닫힌 사람 · 그쪽 포인트만 모자람 · 직접
   assert.deepEqual([db.payment_requests[0].trainer_id, db.payment_requests[0].trainer_name], [null, "미배정"]);
   assert.equal(trainerDms.some((d) => d.id === "t5"), false);
 
-  reset({ students: [stu(42, 2)] });
+  reset({ students: [stu(42, 2)], lesson_sessions: [{ id: 901, student_id: 42, trainer_id: 5, played_at: "2026-10-01" }] });
   rpcOut.portal_remaining_by_trainer = [{ trainerId: 2, remaining: 3 }, { trainerId: 5, remaining: -4 }];
   assert.equal((await buy(42)).status, 200);
   assert.equal(db.payment_requests[0].trainer_id, null, "담당이 2번이어도 마지막에 정해진 사람이 5번이면 비운다");
@@ -182,7 +184,7 @@ test("앱 — 담당이 닫힌 사람 · 그쪽 포인트만 모자람 · 직접
   reset({ students: [stu(43, null)] });
   const r = await buy(43, { trainerId: T(5) });
   assert.equal(r.status, 200, JSON.stringify(r.json));
-  assert.equal(db.payment_requests[0].trainer_id, null);
+  assert.equal(db.payment_requests[0].trainer_id, 4, "처음 온 분이 닫힌 사람을 골랐으면 원장(§9.91)");
 });
 test("앱 — 다른 트레이너는 그대로 간다 · 결제 화면에 닫힌 사람을 담당으로 안 보낸다", async () => {
   reset({ students: [stu(44, 2), stu(45, 5)] });
@@ -261,7 +263,7 @@ const slotAt = new Date(Math.floor(Date.now() / 1800_000) * 1800_000 + 2 * 86400
 const slot = (id, trainer_id, o = {}) => ({ id, trainer_id, slot_start: slotAt, lesson_type: "personal", capacity: 1, status: "open", duration_min: 30, course_level: null, created_at: slotAt, ...o });
 const book = (sid, slotId) => call("student", sid, "/bookings", "POST", { slotId: portal.opaqueId("slot", slotId), durationMin: 60 });
 test("예약 — 담당이 빈 포인트만 있으면 「포인트 부족」이 아니라 담당을 정하는 중 · 진짜 부족이면 종전 답", async () => {
-  reset({ students: [stu(61, null), stu(62, 2)], trainer_slots: [slot(700, 2)], lesson_enrollments: [{ id: 95, student_id: 61, trainer_id: null, games_total: 10, status: "active" }, { id: 96, student_id: 62, trainer_id: 2, games_total: 1, status: "active" }] });
+  reset({ students: [stu(61, null), stu(62, 2)], trainer_slots: [slot(700, 4)], lesson_enrollments: [{ id: 95, student_id: 61, trainer_id: null, games_total: 10, status: "active" }, { id: 96, student_id: 62, trainer_id: 2, games_total: 1, status: "active" }] });
   rpcOut.book_slot = { error: "insufficient_games" };
   const r = await book(61, 700);
   assert.deepEqual([r.status, r.json.error.code, r.json.error.message], [409, "trainer_pending", "담당 선생님을 정하는 중이에요. 이무리 님께 문의해 주세요"]);
@@ -288,8 +290,8 @@ test("사이트 신청 알림 — 옛 링크 · 직접 적은 이름이면 담�
   }
   assert.deepEqual([closed.applyNotice({ trainer: "준구" }), closed.applyNotice({}), closed.applyNotice(null)], [[], [], []]);
 });
-test("레벨 테스트 신청 카드 — 닫힌 사람을 골랐으면 다른 트레이너에게 가고 원장 카드에 표시가 붙는다", () => {
+test("레벨 테스트 신청 카드 — 닫힌 사람 · 듣던 분만 받는 사람을 골랐으면 원장과 새 신청을 받는 트레이너에게 간다", () => {
   const ic = require("../intake-cards.cjs");
-  const to = (p) => ic.recipientsFor({ preferred_trainer_id: p }, STAFF, "t4").map((r) => r.staffId);
-  assert.deepEqual([to(5), to(null), to(2)], [[4, 2], [4, 2], [4, 2]]);
+  const to = (p) => ic.recipientsFor({ preferred_trainer_id: p }, [...STAFF, { id: 8, name: "새트레이너", role: "trainer", active: true, discord_id: "t8" }], "t4").map((r) => r.staffId);
+  assert.deepEqual([to(5), to(null), to(2), to(8)], [[4, 8], [4, 8], [4, 8], [4, 8]]);
 });
