@@ -32,6 +32,20 @@ test("셋 다 원장만 — 로그인 안 했으면 401 · 원장이 아니면 4
     for (const [who, status] of [[null, 401], [false, 403]]) { const r = await ask(m, p, b, { who, rpc: { ok: true } }); assert.deepEqual([r.status, r.rpc.length], [status, 0], p); }
 });
 
+test("새로 산 시간권이 있나 — 있으면 true · 표가 없으면 false · 못 읽었으면 503 · 원장만", async () => {
+  const go = async (rows, who = { id: "9" }) => {
+    const app = express(), seen = [];
+    mountPassOwner(app, { reqOwner: () => who, limit: () => (_q, _s, n) => n(), sbInsert: async () => {}, sbRpc: async () => {}, sbSelect: async (t, q) => { seen.push([t, q]); if (rows instanceof Error) throw rows; return rows; } });
+    const srv = app.listen(0); await new Promise((r) => srv.once("listening", r));
+    try { const r = await fetch(`http://127.0.0.1:${srv.address().port}/api/owner/course-passes/any`); return [r.status, await r.json(), seen]; } finally { srv.close(); srv.closeAllConnections?.(); }
+  };
+  assert.deepEqual(await go([{ course_id: 1 }]), [200, { any: true }, [["course_terms", "select=course_id&origin=eq.pass&limit=1"]]]);
+  assert.deepEqual((await go([])).slice(0, 2), [200, { any: false }]);
+  assert.deepEqual((await go(err({ status: 404, body: '{"code":"PGRST205"}' }))).slice(0, 2), [200, { any: false }]);
+  const [down] = await quiet(() => go(err({ status: 500 }))); assert.deepEqual(down.slice(0, 2), [503, { error: "unavailable" }]);
+  for (const [who, status] of [[null, 401], [false, 403]]) { const r = await go([{ course_id: 1 }], who); assert.deepEqual([r[0], r[2].length], [status, 0]); }
+});
+
 test("경고 목록 — 살아 있는 경고만 센다 · 세 번째에 묶인 앞의 경고는 세 번째부터 되돌린다 · 이미 되돌린 것은 못 누른다", async () => {
   const r = await ask("GET", "course-strikes?studentId=10");
   assert.equal(r.status, 200, JSON.stringify(r.json));

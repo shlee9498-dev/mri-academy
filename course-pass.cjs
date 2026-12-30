@@ -112,4 +112,4 @@ function coursePass({ sbSelect, sbRpc }) {
   return { cancelInfos, cancelInfo, recordAttendance, correctAttendance, cancelAttendance, terms: (ids) => loadTerms(sbSelect, ids) };
 }
 
-module.exports = { coursePass, loadTerms, minutesOf, minutesOut, minutesOk, hourlyOf, isEnded, refundPreview, INFO_KEYS, WARN_MAX, kstToday };
+module.exports = { coursePass, loadTerms, missingObject, minutesOf, minutesOut, minutesOk, hourlyOf, isEnded, refundPreview, INFO_KEYS, WARN_MAX, kstToday };
