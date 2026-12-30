@@ -1499,9 +1499,10 @@ module.exports = function mountBookingApi(app, deps) {
   // POST /course-attendance — 칸 없이 직강 출석(원장 「수업 기록하기」 · §59 · 계약 §9.21)
   //   body { courseLevel?, heldOn, present: [studentId…] (1~12), startTime?: "HH:MM", durationMin?: 30~180(기본 180), sameDayOk? }
   //   courseLevel 을 안 주면 반 없이(§59e) — 수강생마다 진행 중인 반 수업 강의에서 1회가 빠진다.
+  //   minutes?: [{ studentId, minutes }] — 시간으로 산 분만(칸 출석과 같다). 최대는 durationMin 과 남은 시간 가운데 작은 쪽
   //   같은 날 · 같은 반(또는 반 없음끼리) · 같은 시작 시각이면 같은 회차에 더한다(늦게 온 사람). 날짜는 오늘부터 31일 전까지.
   app.post(`${TRAINER}/course-attendance`, rateLimit("trainerAttend", 30, 60_000),
-    bodyOnly(["courseLevel", "heldOn", "present", "startTime", "durationMin", "sameDayOk"]), requireTrainer,
+    bodyOnly(["courseLevel", "heldOn", "present", "startTime", "durationMin", "sameDayOk", "minutes"]), requireTrainer,
     wrap(async (req, res) => {
       if (req.staff.role !== "owner") return fail(res, 403, "owner_only");
       const b = req.body || {};
@@ -1510,6 +1511,8 @@ module.exports = function mountBookingApi(app, deps) {
       const today = kstDate(new Date().toISOString());
       const back = kstDate(new Date(Date.now() - ATTEND_BACK_DAYS * 86400_000).toISOString());
       if (levelKr === undefined || !present) return fail(res, 400, "invalid_body");
+      const minutes = readMinutes(b.minutes, present);
+      if (minutes === null) return fail(res, 400, "invalid_minutes");
       if (!isRealDate(b.heldOn)) return fail(res, 400, "invalid_body");
       if (b.heldOn > today) return fail(res, 400, "future_date");
       if (b.heldOn < back) return fail(res, 400, "invalid_body");
@@ -1525,7 +1528,7 @@ module.exports = function mountBookingApi(app, deps) {
         p_held_on: b.heldOn, p_level: levelKr, p_start_time: b.startTime ?? null,
         p_duration_min: b.durationMin ?? COURSE_SPAN_DEFAULT, p_actor: `staff:${req.staff.id}`,
         p_same_day_ok: b.sameDayOk === true, p_mark_absent: false,
-      });
+      }, minutes);
       if (out?.error === "students_rejected") return rejectFail(res, out.rejected);
       if (out?.error) return rpcFail(res, out.error);
       sendTrainer(res, await attendOut(out));

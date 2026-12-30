@@ -48,7 +48,7 @@
 | 트레이너 앱 | `POST /bookings/:id/no-show` 응답의 `deductMinutes`: 실제로 빠진 분(안 빠지면 null) |
 | 유비서 | DB 함수 `course_cancel_info` |
 
-`POST /bookings/:id/cancel`(트레이너)은 우리 사정으로 보고 아무것도 빼지 않는다. 새 규칙 예약을 수강생 사정으로 취소할 때만 `late: "student"`를 보내면 그 시각의 규칙대로 되고, 응답에 `warningNo`와 `deductMinutes`가 온다.
+`POST /bookings/:id/cancel`(트레이너)은 우리 사정으로 보고 아무것도 빼지 않는다. 새 규칙 예약을 수강생 사정으로 취소할 때만 `late: "student"`를 보내면 그 시각의 규칙대로 되고, 응답에 `warningNo`와 `deductMinutes`가 온다. 시작 전이면 `ifNow`가 무엇이든 받는다. `free`면 둘 다 null이고 아무것도 안 빠진다. 시작한 뒤에는 409 `already_started`다.
 
 개인레슨을 잡을 때 이미 잡아 둔 개인레슨까지 빼고 3시간이 안 되면 409 `hours_short`다. 여럿이 듣는 직강은 남은 시간이 조금이어도 잡힌다.
 
@@ -65,7 +65,7 @@
 - `POST /slots/:id/attendance` 본문에 `minutes: [{ "studentId", "minutes": 60의 배수 }]`을 더 보낸다. 안 보낸 분은 처음 값으로 빠진다. 최대를 넘으면 400이고 아무것도 쓰지 않는다
 - `hourly`는 `GET /course-classes?slotId=`의 `students[].courses[]`에 온다. 이미 시작했거나 지난 칸도 온다(취소된 칸만 뺀다)
 - `POST /bookings/:id/complete`도 처음 값으로 빠진다. 고르려면 본문에 `minutes`(60의 배수)를 보낸다. 개인레슨은 늘 3시간이다
-- 칸 없이 기록하는 `POST /course-attendance`는 `durationMin`(안 보내면 180)과 남은 시간 가운데 작은 쪽이 빠진다. 1시간이 안 되는 자투리는 버리고 적어도 1시간이다
+- 칸 없이 기록하는 `POST /course-attendance`도 같은 `minutes`를 받는다. 최대는 `durationMin`(안 보내면 180)과 남은 시간 가운데 작은 쪽이다. 1시간이 안 되는 자투리는 버리고 적어도 1시간이다. 안 보낸 분은 최대와 3시간 가운데 작은 쪽이 빠진다. 옛 회차 분을 `minutes`에 넣으면 400 `invalid_minutes`이고 아무것도 쓰지 않는다
 - 위 두 곳의 응답에 실제로 빠진 분이 `deductMinutes`로 온다. 시간으로 산 분일 때만
 - `unitsLeft`는 지금처럼 회차(1회 = 3시간)다. 시간으로 산 분에게는 `unitsLeft`가 오는 곳마다 `minutesLeft`와 `minutesTotal`(60의 배수)이 더 온다
 - 옛 직강 회차와 개인레슨에는 `hourly`가 없고 지금처럼 늘 1회(3시간)다
