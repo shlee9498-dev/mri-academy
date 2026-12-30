@@ -211,3 +211,13 @@ test("캘린더 키 읽기 — JSON 통째 · base64 한 줄 · \\n 글자 줄�
   assert.equal(g.readSa(""), null);
   assert.throws(() => g.readSa("not-json"));
 });
+
+test("§9.93 입금 뒤 신청 — 입금 전에는 일정이 적혀 있어도 카드 · 30분 전 · 캘린더에 안 나온다 · 입금되면 나온다", async () => {
+  const row = base({ registered_by: "site_deposit_first", scheduled_at: "2026-11-03T06:20:00Z" }), events = [];
+  const h = harness([row], { calendar: { upsert: async (_id, ev) => { events.push(ev); return "ev1"; } } });
+  await h.cards.tick();
+  assert.deepEqual([h.sent.length, h.dms.length, events.length], [0, 0, 0]);
+  row.paid_status = "paid";
+  await h.cards.tick();
+  assert.equal(h.sent.length, 1);
+});
