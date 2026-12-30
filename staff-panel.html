@@ -920,7 +920,7 @@ const RF_ERR={ invalid_query:"명부 번호와 날짜를 확인해 주세요", o
 const rfHours=(n)=>`${Number(Number(n).toFixed(2))}시간`;       // 서버 값 그대로 · 2.5999… 처럼 보이는 것만 다듬는다
 function refundBox(){
   return `<section class="ops"><h2 class="ops-h">환불 미리 보기</h2>
-    <div class="muted" style="font-size:11px;margin-bottom:9px">보기만 하는 칸이에요. 눌러도 환불되거나 저장되지 않아요. 날짜를 비우면 오늘로 봐요.</div>
+    <div class="muted" style="font-size:11px;margin-bottom:9px">금액을 봐도 환불되지 않아요. 날짜를 비우면 오늘로 봐요.</div>
     <div class="srow" style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center">
       <input id="rf_sid" type="number" min="1" inputmode="numeric" placeholder="명부 번호" aria-label="환불을 볼 명부 번호" style="width:100px">
       <input id="rf_on" type="date" aria-label="환불하는 날" style="width:auto">
