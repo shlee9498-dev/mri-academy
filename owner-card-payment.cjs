@@ -1,12 +1,13 @@
 "use strict";
-// ═══════════════ 원장이 이무리 개인레슨 카드 결제를 손으로 올리기 (계약 trainer-portal-api §9.92) ═══════════════
+// ═══════════════ 원장이 전에 팔던 이무리 개인레슨 카드 결제를 손으로 올리기 (계약 trainer-portal-api §9.92) ═══════════════
+//   1월 1일까지 결제한 레슨 회차만 받는다. 그 뒤에 결제한 것은 회차 상품이 아니라서 400 invalid_date 로 멈춘다(직강 시간권을 회차로 넣지 않게).
 //   그로블 알림을 확인하지 못했거나(비밀값이 없음) 읽지 못했을 때 쓴다. 웹훅이 만드는 것과 같은 신청 한 줄을 넣고 같은 승인 카드를 보낸다.
 //   여기서는 회차가 들어가지 않는다 — 승인을 눌러야 들어간다. payment_requests 한 표에만 쓴다.
 //   주문번호가 같으면 한 번만 들어간다(uq_payreq_groble_order) — 나중에 진짜 알림이 와도 두 번 들어가지 않는다.
 const R = require("./lesson-rules.js");
 const { checkPaidOn } = require("./owner-periods.cjs");
 const { dayUnknown } = require("./payreq-paid-on.cjs");
-const { GROBLE_LESSONS } = require("./groble-webhook.cjs");
+const { OLD_CARD_LESSONS, LESSON_STOP } = require("./course-hours.cjs");
 
 const ORDER_NO = /^[A-Za-z0-9_-]{4,100}$/;
 const QUANTITY_MAX = 5;
@@ -15,7 +16,7 @@ const KEYS = new Set(["studentId", "games", "quantity", "amount", "orderNo", "pa
 
 function parseCardPayment(body, today) {
   const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
-  const item = GROBLE_LESSONS.find((l) => l.games === b.games);
+  const item = OLD_CARD_LESSONS.find((l) => l.games === b.games);
   const quantity = b.quantity === undefined ? 1 : b.quantity;
   const orderNo = typeof b.orderNo === "string" ? b.orderNo.trim() : "";
   if (Object.keys(b).some((k) => !KEYS.has(k)) || !item || !Number.isInteger(b.studentId) || b.studentId < 1
@@ -24,6 +25,7 @@ function parseCardPayment(body, today) {
   if (!Number.isInteger(amount) || amount < 1 || amount > full) throw stop(400, "invalid_amount");
   const wrong = checkPaidOn(b.paidOn, today);
   if (wrong) throw stop(400, wrong);
+  if (b.paidOn >= LESSON_STOP) throw stop(400, "invalid_date");
   return { studentId: b.studentId, games: item.games * quantity, unit: item.games, quantity, amount, orderNo, paidOn: b.paidOn };
 }
 

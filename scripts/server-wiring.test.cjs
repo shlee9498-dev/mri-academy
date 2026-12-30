@@ -10,7 +10,7 @@ const INJECT = new Set(("now log logError logger sleep today fetch fetchImpl env
 // 수업 · 회차 · 돈 — 여기 있는 모듈은 하나하나 본다. 값 = 안 넘겨도 되는 것과 까닭
 const MONEY = { "lesson-record.cjs": {}, "booking-api.cjs": {}, "trainer-lessons.cjs": {}, "trainer-automation.cjs": {}, "auto-complete.cjs": {}, "student-portal.cjs": {}, "trainer-portal.cjs": {},
   "jarvis-lessons.cjs": {}, "slot-sync.cjs": {}, "owner-periods.cjs": {}, "owner-grants.cjs": {}, "owner-card-payment.cjs": {}, "payment-received.cjs": { loadProducts: "없으면 가격표에서 읽는다" },
-  "ledger-reconcile.cjs": {}, "games-short.cjs": {}, "groble-webhook.cjs": {}, "bank-match.cjs": {}, "consult-record.cjs": {}, "lesson-wish.cjs": {}, "trainer-pick.cjs": {}, "toss-confirm.cjs": {} };
+  "ledger-reconcile.cjs": {}, "games-short.cjs": {}, "groble-webhook.cjs": { passCards: "직강 시간권 카드 결제를 신청으로 올리는 스위치. 승인하면 시간이 들어가는 길이 생긴 뒤에 켠다. 그 전에는 원장에게 DM 만 간다" }, "bank-match.cjs": {}, "consult-record.cjs": {}, "lesson-wish.cjs": {}, "trainer-pick.cjs": {}, "toss-confirm.cjs": {} };
 
 test("수업 · 회차 · 돈 모듈 — 쓰는 것을 운영이 모두 넘긴다", () => {
   const list = mounts();

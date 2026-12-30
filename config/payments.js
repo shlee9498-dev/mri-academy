@@ -38,11 +38,35 @@
  * 2027-01-02 레슨 수강권 새 가격(오너 결정) — 10회 55,000 · 20회 105,000 · 30회 150,000 · 100회 480,000.
  * 종전 21회 · 33회 · 99회(lesson21 · lesson33 · lesson99)는 팔지 않는다. 이미 산 회차는 그대로고, 지난 신청 이름은 PAST_LESSONS 가 알려 준다.
  * 옛 가격으로 들어온 돈은 DEPOSIT_PRODUCTS 의 옛 가격 줄과 통장에 들어온 시각(2026-12-31 까지)으로 가른다(계약 §9.92).
+ *
+ * 2027-01-02 레슨 수강권을 새로 팔지 않는다. 직강 시간권은 1월 9일부터 스위치로 판다(오너 결정 2026-12-30).
+ *   시간 · 값 · 판매 스위치는 사이트와 같은 파일 hour-pass.js 한 곳이다. 이미 신청한 레슨의 늦은 입금(DEPOSIT_PRODUCTS)과 산 회차 쓰는 길은 그대로다.
  */
-export const PRODUCT_KEYS = /** @type {const} */ ([
-  "lesson10", "lesson20", "lesson30", "lesson100",
+import HOUR_PASS from "../hour-pass.js";
+
+/**
+ * 직강 시간권 → 상품. 값과 시간은 hour-pass.js PASSES 에서만 바꾼다(won = 방송에 나갈 수 있는 값 · offAir = 안 나가는 값).
+ *   값이나 시간이 비어 있으면(null) 그 줄은 어디에도 안 보이고, 입금 금액으로도 맞추지 않는다.
+ *   스위치(SALE_OPEN)가 꺼져 있으면 목록이 비어서 가격표 · 챗봇 · 입금 후보 어디에도 안 나온다.
+ *   direct8 · direct16 키는 이미 나간 원장 DM 버튼(banknew:…:direct8)이 쓰고 있어 이름을 바꾸지 않는다(24시간 = 8회 · 48시간 = 16회).
+ */
+const PASS_KEYS = { 8: "directSmall", 24: "direct8", 48: "direct16" };
+/** 시간과 값이 다 정해진 것만 상품으로 만든다 — [{ key, hours, won, onAir, label }] · 방송에 나가는 값이 먼저. */
+export function livePasses(table, open = true) {
+  if (!open) return Object.freeze([]);
+  const ok = (n) => Number.isInteger(n) && n > 0;
+  const keyOf = (p) => PASS_KEYS[p.hours] || `direct${p.hours}h`;
+  const rows = (onAir) => table.map((p) => ({ key: onAir ? keyOf(p) : `${keyOf(p)}Off`, hours: p.hours, won: onAir ? p.won : p.offAir, onAir }))
+    .filter((p) => ok(p.hours) && ok(p.won))
+    .map((p) => Object.freeze({ ...p, label: `이무리 직강 ${p.hours}시간${onAir ? "" : "(방송 안 나감)"}` }));
+  return Object.freeze([...rows(true), ...rows(false)]);
+}
+export const HOUR_PASSES = livePasses(HOUR_PASS.PASSES, HOUR_PASS.SALE_OPEN === true);
+const perPass = (fn) => Object.fromEntries(HOUR_PASSES.map((p) => [p.key, fn(p)]));
+
+export const PRODUCT_KEYS = Object.freeze([
   "levelTest",
-  "direct8",
+  ...HOUR_PASSES.map((p) => p.key),
   "weekend", "weekendDirect", "weekendTrial", "combo",
 ]);
 
@@ -63,14 +87,9 @@ export const PRODUCT_KEYS = /** @type {const} */ ([
  * GROBLE_LINKS는 개정과 무관하게 그대로 둔다.
  */
 export const PRICES = {
-  lesson10: 55000,
-  lesson20: 105000,
-  lesson30: 150000,
-  lesson100: 480000,   // 계좌이체만(카드 상품 없음)
-
   levelTest: 20000,
 
-  direct8: 290000,   // 원장 직강 8회 · 단계 구분 없음(2026-10-19 · 종전 250,000 · 270,000 · 290,000 + 세트 3종 폐지)
+  ...perPass((p) => p.won),   // 직강 시간권 — 판매 스위치가 켜졌을 때만
 
   weekend: 199000,        // 주말 자유반 월 199,000원 (2026-12-13 인하 · q_1797181)
   weekendDirect: 149000,  // 주말 자유반 직강생가 월 149,000원 (이무리 직강 수강생 전용가 · 확인 후 적용)
@@ -89,15 +108,9 @@ export const PRICES = {
  * (링크 URL은 유지). 즉 인상 시 이 표는 바뀌지 않는다.
  */
 export const GROBLE_LINKS = {
-  // 레슨 카드 상품 주소는 index.html 가격 카드에 있고 스위치(data-lesson-card)로 켠다 · 앱은 env GROBLE_LINK_LESSON10/20/30 — 여기는 비워 둔다
-  lesson10: "",
-  lesson20: "",
-  lesson30: "",
-  lesson100: "",
-
   levelTest: "",
 
-  direct8: "",
+  ...perPass(() => ""),   // 직강 시간권 — 카드 단추는 사이트 hour-pass.js 의 card
 
   weekend: "https://groble.im/products/6ufTWn",       // 주말 자유반 (옵션: 1개월 199,000 / 직강생 149,000 / 체험 1일 39,000 · 2026-12-13)
   weekendDirect: "https://groble.im/products/6ufTWn", // 주말 자유반 같은 상품 · 옵션 선택
@@ -105,19 +118,11 @@ export const GROBLE_LINKS = {
   combo: "https://groble.im/products/Phptqp",         // 통합반 (429,000 · 2026-12-13)
 };
 
-/** 수강권 유효기간(개월) — 무리 결정 대기(null = 표시 보류). 확정 시 숫자 1곳만 채운다. */
-export const VOUCHER_VALIDITY_MONTHS = null;
-
 /** 표시용 상품명. 화면 문구가 트랙마다 갈리지 않도록 여기서 한 번만 정한다. */
 export const PRODUCT_LABELS = {
-  lesson10: "레슨 10회 수강권",
-  lesson20: "레슨 20회 수강권",
-  lesson30: "레슨 30회 수강권",
-  lesson100: "레슨 100회 수강권",
-
   levelTest: "레벨 테스트",
 
-  direct8: "원장 직강 8회",
+  ...perPass((p) => p.label),
 
   weekend: "주말 자유반 (월)",
   weekendDirect: "주말 자유반 직강생가 (월)",
@@ -125,7 +130,15 @@ export const PRODUCT_LABELS = {
   combo: "통합반 (지정 8회 + 주말 자유반 4주)",
 };
 
-/** 이제 팔지 않는 레슨 수강권 — 지난 신청의 이름표(앱 결제 내역 · 원장 카드)와 옛 가격 입금 알아보기에만 쓴다. */
+/** 2027-01-02 부터 새로 팔지 않는 레슨 수강권 — 이미 신청한 분의 늦은 입금과 신청 이름표에만 쓴다. */
+export const STOPPED_LESSONS = Object.freeze([
+  Object.freeze({ key: "lesson10",  label: "레슨 10회 수강권",  amount: 55000,  games: 10 }),
+  Object.freeze({ key: "lesson20",  label: "레슨 20회 수강권",  amount: 105000, games: 20 }),
+  Object.freeze({ key: "lesson30",  label: "레슨 30회 수강권",  amount: 150000, games: 30 }),
+  Object.freeze({ key: "lesson100", label: "레슨 100회 수강권", amount: 480000, games: 100 }),
+]);
+
+/** 그 전에 팔던 레슨 수강권 — 지난 신청의 이름표(앱 결제 내역 · 원장 카드)와 옛 가격 입금 알아보기에만 쓴다. */
 export const PAST_LESSONS = Object.freeze([
   Object.freeze({ key: "lesson10", label: "레슨 10회 수강권", amount: 45000, games: 10 }),
   Object.freeze({ key: "lesson21", label: "레슨 21회 수강권", amount: 90000, games: 21 }),
@@ -154,7 +167,11 @@ export const WEEKEND_FREE_DESC = "토 · 일 13~18시 언제든 들어와서 경
  *   · 단위 표기는 **레슨 = P(포인트) · 이무리 직강 = 회**(오너 정정 12/2). 12/1 P 상품표(계약 §9.82.2 · 오너 OK 11/27) —
  *     10P 55,000 · 20P 105,000 · 30P 150,000(회원가 135,000) · 100P 480,000(회원가 432,000). games = P 수(§9.82.1 「1판 = 1P」 · 저장 칸은 그대로).
  *   · 옛 레슨 가격(10 · 21 · 33P = 45,000 · 90,000 · 140,000)은 2026-12-31 까지 통장에 들어온 돈만 저절로 넣는다(oldPrice: true · §9.92) — 그 뒤거나 시각을 못 읽으면 원장에게 묻는다. 99P 420,000 도 같다.
- *   · 이무리 직강 — 현행은 8회 290,000 단일가(2026-10-19 오너 결정 · 종전 심화 8회 가격) · 16회 550,000(사이트 11/27).
+ *   · 레슨 수강권은 2027-01-02 부터 새로 팔지 않지만 **이미 신청한 분의 늦은 입금**은 STOPPED_LESSONS 금액으로 계속 알아본다.
+ *   · 이무리 직강 — 판매 스위치가 꺼져 있는 동안은 종전 8회 290,000 · 16회 550,000 을 알아본다(OLD_DIRECT). 켜지면 시간권(HOUR_PASSES)이다.
+ *     꺼져 있어도 멈춘 레슨과 값이 같은 시간권(150,000)은 후보로 넣는다(ASK_FIRST). 그래야 신청 없는 150,000 이 30P 로 저절로 들어가지 않고 원장에게 묻는다.
+ *     두 금액은 다른 상품과 같아 언제나 후보 둘로만 적힌다(버튼 없음 · 원장이 고른다):
+ *     8시간 99,000 = 배린이반 1달 · 8시간(방송 안 나감) 150,000 = 30P. 앱에서 신청해 둔 레슨 150,000 은 신청과 짝이 맞아 그대로 이어진다.
  *     종전 초급 250,000 · 중급 270,000 과 옛 세트(입문 280,000 · 도약 340,000 · 마스터 405,000 · §18d 가 분해하는 금액과 같다)는
  *     판매 종료지만 **옛 계약 · 합의 건이 그 금액으로 들어올 수 있어** 「옛 가격」 후보로만 알아본다(단정하지 않는다).
  *   · 통합반(429,000) · 주말 자유반(199,000 / 직강생 149,000 / 체험 39,000 · 2026-12-13 인하 · §9.86.7) · 배린이반(99,000 · §9.87)은 금액만 알아본다.
@@ -162,20 +179,21 @@ export const WEEKEND_FREE_DESC = "토 · 일 13~18시 언제든 들어와서 경
  * ⚠️ 같은 금액이 두 상품에 걸리면 bank-match 는 **둘 다 후보로 적고 버튼을 달지 않는다**(틀린 상품으로 단정 금지 · 오너 정정 12/2).
  *    옛 가격 · 직강 · 세트 금액은 합의된 예외(예: 레슨 금액을 직강 회차로 전환)가 있을 수 있으니 DM 은 언제나 「후보」로 적고 「직접 처리」 길을 남긴다.
  */
+const OLD_DIRECT = [{ key: "direct8", label: "이무리 직강 8회", won: 290000 }, { key: "direct16", label: "이무리 직강 16회", won: 550000 }];
+const ASK_FIRST = HOUR_PASSES.length ? [] : livePasses(HOUR_PASS.PASSES).filter((p) => STOPPED_LESSONS.some((l) => l.amount === p.won));
 export const DEPOSIT_PRODUCTS = Object.freeze([
-  Object.freeze({ key: "p10",   label: "10P",          amount: PRICES.lesson10,  kind: "판수", games: 10 }),
-  Object.freeze({ key: "p20",   label: "20P",          amount: PRICES.lesson20, kind: "판수", games: 20 }),
-  Object.freeze({ key: "p30",   label: "30P",          amount: PRICES.lesson30, kind: "판수", games: 30 }),
+  Object.freeze({ key: "p10",   label: "10P",          amount: STOPPED_LESSONS[0].amount, kind: "판수", games: 10 }),
+  Object.freeze({ key: "p20",   label: "20P",          amount: STOPPED_LESSONS[1].amount, kind: "판수", games: 20 }),
+  Object.freeze({ key: "p30",   label: "30P",          amount: STOPPED_LESSONS[2].amount, kind: "판수", games: 30 }),
   Object.freeze({ key: "p30m",  label: "30P 회원가",    amount: 135000, kind: "판수", games: 30 }),
-  Object.freeze({ key: "p100",  label: "100P",         amount: PRICES.lesson100, kind: "판수", games: 100 }),
+  Object.freeze({ key: "p100",  label: "100P",         amount: STOPPED_LESSONS[3].amount, kind: "판수", games: 100 }),
   Object.freeze({ key: "p100m", label: "100P 회원가",   amount: 432000, kind: "판수", games: 100 }),
   Object.freeze({ key: "lesson10", label: "10P(옛 가격)", amount: 45000, kind: "판수", games: 10, legacyUntil: "2026-12-31", oldPrice: true }),
   Object.freeze({ key: "lesson21", label: "21P(옛 가격)", amount: 90000, kind: "판수", games: 21, legacyUntil: "2026-12-31", oldPrice: true }),
   Object.freeze({ key: "lesson33", label: "33P(옛 가격)", amount: 140000, kind: "판수", games: 33, legacyUntil: "2026-12-31", oldPrice: true }),
   Object.freeze({ key: "lesson99", label: "99P(옛 가격 · 판매 종료)", amount: 420000, kind: "판수", games: 99, legacyUntil: "2026-11-30", oldPrice: true }),
   Object.freeze({ key: "levelTest", label: "레벨 테스트", amount: PRICES.levelTest, kind: "상담", games: 0 }),
-  Object.freeze({ key: "direct8",  label: "이무리 직강 8회(심화 · 현 단일가)", amount: PRICES.direct8, kind: "강의", games: 0 }),
-  Object.freeze({ key: "direct16", label: "이무리 직강 16회", amount: 550000, kind: "강의", games: 0 }),
+  ...(HOUR_PASSES.length ? HOUR_PASSES : [...OLD_DIRECT, ...ASK_FIRST]).map((p) => Object.freeze({ key: p.key, label: p.label, amount: p.won, kind: "강의", games: 0 })),
   Object.freeze({ key: "directBasic8", label: "이무리 직강 초급 8회(옛 가격)", amount: 250000, kind: "강의", games: 0, legacyUntil: "2026-10-18" }),
   Object.freeze({ key: "directMid8",   label: "이무리 직강 중급 8회(옛 가격)", amount: 270000, kind: "강의", games: 0, legacyUntil: "2026-10-18" }),
   Object.freeze({ key: "setBasic", label: "옛 세트 입문(직강 초급 8회 + 10P)",  amount: 280000, kind: "세트", games: 10, legacyUntil: "2026-10-18" }),

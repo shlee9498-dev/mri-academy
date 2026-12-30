@@ -1,6 +1,7 @@
 // node --test scripts/owner-periods.test.cjs — 원장이 보는 이용 기간(계약 §9.91.8)
 //   진짜 라우트를 가짜 DB 위에 띄운다. 픽스처 값은 전부 가짜다.
 "use strict";
+require("../lesson-rules.js").NEW_FOR_LESSONS = true;   // 1월 9일 새 규칙 셈을 본다 — 운영은 꺼져 있다(레슨 회차를 새로 안 판다 · scripts/lesson-old-rule.test.cjs)
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");

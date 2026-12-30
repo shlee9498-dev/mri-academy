@@ -2,6 +2,7 @@
 //   voucher-rules.cjs · group-lessons.cjs · lesson-record.cjs 를 진짜로 돌리고 DB 만 가짜다(§42 함수는 SQL 과 같은 순서로 흉내 낸다).
 //   픽스처 값은 전부 가짜다(실제 이름 · id 금지).
 "use strict";
+require("../lesson-rules.js").NEW_FOR_LESSONS = true;   // 1월 9일 새 규칙 셈을 본다 — 운영은 꺼져 있다(레슨 회차를 새로 안 판다 · scripts/lesson-old-rule.test.cjs)
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const V = require("../voucher-rules.cjs");

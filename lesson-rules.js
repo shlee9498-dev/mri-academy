@@ -3,6 +3,8 @@
 //   가르는 값은 **결제하거나 입금한 날(한국 날짜)** 하나다. 등록한 날 · 시각은 보지 않는다.
 //   기준일 전 결제: 그룹 레슨 한 판에 1회(길이별 최대까지) · 이용 기간 없음 · 레벨 테스트 없이 시작
 //   기준일부터 결제: 그룹 레슨 길이별 회차 · 결제일부터 6개월 · 처음 사는 분은 레벨 테스트 먼저
+//   ⚠️ 2026-12-30 오너: 레슨 회차를 1월 2일부터 새로 팔지 않는다. 남은 것은 전에 산 회차와 무료로 드린 회차뿐이라 언제 넣어도 **전 규칙**이다
+//      — 그래서 아래 NEW_FOR_LESSONS 가 false 다. 레슨 회차를 다시 팔게 되면 true 로 바꾼다(그러면 기준일부터 결제분에 새 규칙이 붙는다).
 (function (root, make) {
   var api = make();
   if (typeof module === "object" && module.exports) module.exports = api; else root.LESSON_RULES = api;
@@ -31,8 +33,10 @@
   function groupText(unit, sep) { return GROUP_P.map(function (g) { return g.min / 60 + "시간 " + g.games + (unit || UNIT); }).join(sep || " · "); }
   var DATE = /^\d{4}-\d{2}-\d{2}$/;
   function kstToday(ms) { return new Date((ms === undefined ? Date.now() : ms) + 9 * 3600000).toISOString().slice(0, 10); }
-  // 결제한 날이 새 규칙인가 — 날짜를 모르면 아니다(전에 산 것으로 친다)
-  function isNewRule(paidOn) { return typeof paidOn === "string" && DATE.test(paidOn) && paidOn >= NEW_RULES_FROM; }
+  // 레슨 회차에 새 규칙을 쓰는가 — api.NEW_FOR_LESSONS 하나(맨 위 설명). 새 규칙 계산을 보는 시험만 true 로 켠다
+  function isNewRule(paidOn) { return api.NEW_FOR_LESSONS && after(paidOn); }
+  // 그 날이 기준일부터인가 — 날짜를 모르면 아니다
+  function after(paidOn) { return typeof paidOn === "string" && DATE.test(paidOn) && paidOn >= NEW_RULES_FROM; }
   function md(ymd) { return Number(ymd.slice(5, 7)) + "월 " + Number(ymd.slice(8, 10)) + "일"; }
   function dayBefore(ymd) { return new Date(Date.parse(ymd + "T00:00:00Z") - 86400000).toISOString().slice(0, 10); }
   // n달 뒤 같은 날 · 그달에 그날이 없으면 그달 마지막 날(8월 31일 → 2월 28일 · 29일)
@@ -45,10 +49,11 @@
   function endsOn(paidOn) { return isNewRule(paidOn) ? addMonths(paidOn, VALID_MONTHS) : null; }
   // 화면에서 [data-rule-old](1월 8일까지 결제분 글)를 기준일부터 숨긴다 — 다시 올리지 않아도 바뀐다
   function hideOld(doc, ms) {
-    var over = isNewRule(kstToday(ms));
+    var over = after(kstToday(ms));
     Array.prototype.forEach.call(doc.querySelectorAll("[data-rule-old]"), function (el) { el.hidden = over; });
   }
-  return { NEW_RULES_FROM: NEW_RULES_FROM, VALID_MONTHS: VALID_MONTHS, GROUP_P: GROUP_P, PERSONAL_P: PERSONAL_P, PERSONAL_USE: PERSONAL_USE, UNIT_NOTE: UNIT_NOTE, UNIT: UNIT, groupText: groupText, groupGames: groupGames, kstToday: kstToday, isNewRule: isNewRule,
+  var api = { NEW_FOR_LESSONS: false, NEW_RULES_FROM: NEW_RULES_FROM, VALID_MONTHS: VALID_MONTHS, GROUP_P: GROUP_P, PERSONAL_P: PERSONAL_P, PERSONAL_USE: PERSONAL_USE, UNIT_NOTE: UNIT_NOTE, UNIT: UNIT, groupText: groupText, groupGames: groupGames, kstToday: kstToday, isNewRule: isNewRule,
     addMonths: addMonths, endsOn: endsOn, hideOld: hideOld, md: md, dayBefore: dayBefore,
     LAST_OLD_DAY: dayBefore(NEW_RULES_FROM), FROM_TEXT: md(NEW_RULES_FROM) + " 결제분부터" };
+  return api;
 });
