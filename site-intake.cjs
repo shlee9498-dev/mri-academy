@@ -51,6 +51,14 @@ function depositLine(r, a) {
 function nudgeLine(r, n) {
   return `⏰ #${r.id} ${TYPE(r)} ${n === 1 ? "30분" : "1시간"} 지났어 — 아직 일정 없음${r.discord_handle ? ` · 디코 ${one(r.discord_handle, 40)}` : ""}${r.paid_status === "paid" ? " · 입금 확인됨" : ""}`;
 }
+// 디스코드 신청 카드(server.js /api/apply) — 입금 전이면 제목과 첫 칸에 크게 적는다. 입금이 확인된 신청은 받은 카드 그대로.
+//   row = 저장된 consults 한 줄. 저장에 실패해 null 이면 입금을 확인하지 못한 것이라 입금 전으로 본다.
+const UNPAID_TITLE = "⏳ 입금 확인 전 · 새 신청";
+const UNPAID_NOTE = "입금 확인 전이에요. 돈이 확인되면 시간을 잡아 주세요";
+function applyCard(embed, row, name) {
+  if (row && (row.paid_status === "paid" || row.payment_id != null)) return embed;
+  return { ...embed, title: `${UNPAID_TITLE} — ${name}`, fields: [{ name: "입금 상태", value: UNPAID_NOTE, inline: false }, ...embed.fields] };
+}
 // 다음에 보낼 것 — { kind: "new" | "deposit" | "nudge", n? } | null
 function nextAction(r, card, alert, now) {
   if (r.intake_state === "awaiting_deposit" && r.linked_consult_id == null && !r.registered_by) {
@@ -144,4 +152,4 @@ function createSiteIntake(deps) {
   return { tick, onMemberJoin };
 }
 
-module.exports = { SINCE, isFresh, TYPE, NUDGE_MS, WELCOME_DM_ON, welcomeOn, WELCOME_TEXT, handleKey, newLine, depositLine, nudgeLine, nextAction, matchMember, createSiteIntake };
+module.exports = { SINCE, isFresh, TYPE, NUDGE_MS, WELCOME_DM_ON, welcomeOn, WELCOME_TEXT, handleKey, newLine, depositLine, nudgeLine, applyCard, UNPAID_TITLE, UNPAID_NOTE, nextAction, matchMember, createSiteIntake };

@@ -446,3 +446,50 @@ test("킬내기 앱 토큰(표지 aud)은 신청 창구에서 로그인 안 한 
   assert.equal((await call("/api/applications", { method: "POST", token: tok, body: good() })).json.error.code, "login_required");
   assert.equal((await call("/api/applications/me", { token: tok })).status, 401);
 });
+
+// 사이트 신청 → 디스코드 신청 카드. 진짜 server.js 를 가짜 DB · 가짜 웹훅으로 띄워 신청 한 건을 끝까지 보낸다
+// (카드 만드는 줄의 실행 오류는 문법 검사로 안 잡힌다). 픽스처는 가짜다.
+test("사이트 신청 카드 — 입금 전이면 「입금 확인 전」 · 저장된 신청이 입금 확인이면 지금 제목 그대로", async () => {
+  const http = require("node:http"), path = require("node:path"), { spawn } = require("node:child_process");
+  const cards = [];
+  let paid = "unpaid";
+  const fake = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => { body += d; }).on("end", () => {
+      const send = (v) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
+      if (req.url.startsWith("/hook")) { cards.push(JSON.parse(body).embeds[0]); return send({ id: "1", channel_id: "2" }); }
+      if (req.method === "POST" && req.url.startsWith("/rest/v1/consults")) return send([{ ...JSON.parse(body), id: 501, paid_status: paid, payment_id: null }]);
+      send([]);
+    });
+  });
+  const listen = (srv) => new Promise((ok) => srv.listen(0, "127.0.0.1", () => ok(srv.address().port)));
+  const fakePort = await listen(fake);
+  const probe = http.createServer(); const port = await listen(probe); await new Promise((ok) => probe.close(ok));
+  const { PATH, SystemRoot, TEMP, TMPDIR } = process.env;                                      // 운영 열쇠는 넘기지 않는다
+  const env = Object.fromEntries(Object.entries({ PATH, SystemRoot, TEMP, TMPDIR, PORT: String(port), SUPABASE_URL: `http://127.0.0.1:${fakePort}`,
+    SUPABASE_SERVICE_ROLE_KEY: "test", DISCORD_APPLY_WEBHOOK: `http://127.0.0.1:${fakePort}/hook` }).filter(([, v]) => v));
+  const srv = spawn(process.execPath, [path.join(__dirname, "..", "server.js")], { env, stdio: "ignore" });
+  try {
+    const url = `http://127.0.0.1:${port}`;
+    let up = false;
+    for (let i = 0; i < 120 && !up; i++) { up = await fetch(url).then((r) => r.ok, () => false); if (!up) await new Promise((ok) => setTimeout(ok, 250)); }
+    assert.ok(up, "서버가 켜진다");
+    const day = (n) => new Date(Date.now() + 9 * 3600_000 + n * 86400_000).toISOString().slice(0, 10);
+    const apply = async () => {
+      const r = await fetch(`${url}/api/apply`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+        name: "홍길동", applyType: "레벨 테스트", source: "유튜브", platform: "steam", nickname: "Gildong_PUBG", focus: "운영", statsConsent: "동의",
+        discord: "gildong_01", playSlots: ["mon:evening"], availWindows: [1, 2].map((n) => ({ date: day(n), from: "13:00", to: "15:00" })) }) });
+      assert.equal(r.status, 200, await r.text());
+      return cards.at(-1);
+    };
+    const before = await apply();
+    assert.equal(before.title, "⏳ 입금 확인 전 · 새 신청 — 홍길동");
+    assert.equal(before.fields[0].value, "입금 확인 전이에요. 돈이 확인되면 시간을 잡아 주세요");
+    assert.equal(before.fields[1].name, "신청 구분");
+    paid = "paid";
+    const after = await apply();
+    assert.equal(after.title, "📥 새 수강 신청 — 홍길동");
+    assert.equal(after.fields[0].name, "신청 구분");
+    assert.equal(cards.length, 2);
+  } finally { srv.kill(); fake.closeAllConnections(); fake.close(); }
+});
