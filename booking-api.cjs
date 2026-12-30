@@ -54,6 +54,7 @@ const kstDate = (iso) => new Date(Date.parse(iso) + 9 * 3600_000).toISOString().
 const courseProgress = require("./course-progress.cjs");
 const { COURSE_LEVEL_BY_KEY, COURSE_KEY_BY_LEVEL, pickCourse, CLASS_LEVELS } = courseProgress;
 const { voidRef, voidState, isLessonRow } = require("./ops-status.cjs");   // 수업 기록 취소(§9.29) 판정 한 벌
+const { PASS_FROM } = require("./course-hours.cjs");
 const { coursePass, minutesOut, minutesOk, hourlyOf } = require("./course-pass.cjs");      // 시간으로 산 분 · 취소 규칙(DB 가 정한다 · docs/course-cancel-info.md)
 const COURSE_SPAN = Object.freeze([...GROUP_LENGTHS, 240, 300, 360, 420, 480]);      // 직강 칸은 8시간까지 — 4시간부터는 DB(§127)가 준비돼야 열린다
 const COURSE_SPAN_DEFAULT = 180;     // 원장 강의 기본 길이(3시간)
@@ -227,7 +228,13 @@ module.exports = function mountBookingApi(app, deps) {
     return text ? res.status(STATUS[out.error]).json({ error: { code: out.error, message: text } }) : rpcFail(res, out.error);
   };
   // 전에 산 회차로 1시간만 듣고 가는 분 — 출석을 적는 원장이 알아보게 하는 한 줄이다. 저절로 바꾸지 않는다(2026-12-30 오너)
-  const OLD_UNIT_NOTE = "전에 산 회차라 1시간만 들어도 1회가 빠져요. 시간으로 바꾸면 1시간만 빠져요";
+  //   1시간 칸은 같은 날 세 시간까지 1회로 묶인다(DB course_day_bundle_ · 정원 2명 이상, 1시간 이하 칸). 그보다 긴 칸은 묶이지 않는다
+  //   회차를 시간으로 바꾸는 규칙은 1월 9일에 시행하는 약관에만 있다. 그 전에는 바꾸라는 말을 하지 않는다
+  const OLD_UNIT_NOTE = "전에 산 회차라 1시간만 들어도 1회가 빠져요";
+  const OLD_UNIT_NOTE_CONVERT = `${OLD_UNIT_NOTE}. 시간으로 바꾸면 1시간만 빠져요`;
+  const OLD_UNIT_NOTE_HOUR = "전에 산 회차는 1시간 칸을 같은 날 세 시간까지 들어도 1회예요. 네 번째 시간부터 1회가 더 빠져요";
+  const oldUnitNote = (durationMin) => (Number(durationMin) <= 60 ? OLD_UNIT_NOTE_HOUR
+    : kstDate(new Date(Date.now()).toISOString()) >= PASS_FROM ? OLD_UNIT_NOTE_CONVERT : OLD_UNIT_NOTE);
   // 시간으로 산 분의 남은 분 — 전에 산 회차는 빈 객체({}). 회차(unitsLeft)는 어디서나 그대로 보낸다
   const minutesFor = async (courseId, unitsLeft) => (courseId == null ? {} : minutesOut((await pass.terms([courseId]))?.get(Number(courseId)), unitsOf(unitsLeft)));
   const deducted = (r) => (r?.deductMinutes == null ? {} : { deductMinutes: Number(r.deductMinutes) });
@@ -1623,8 +1630,8 @@ module.exports = function mountBookingApi(app, deps) {
         const hourly = x.minutesTotal == null ? null : hourlyOf({}, x.unitsLeft, { durationMin: forSlot.duration_min, capacity: Number(forSlot.capacity) });
         if (hourly) x.hourly = hourly;
         if (infos[i]) x.cancelInfo = infos[i].info;
-        // 취소 규칙을 받았다 = DB 가 준비돼 시간으로 바꿀 수 있다. 그 전에는 못 바꾸므로 말하지 않는다
-        if (infos[i] && x.minutesTotal == null && Number(forSlot.capacity) !== 1) x.unitNote = OLD_UNIT_NOTE;
+        // 취소 규칙을 받았다 = DB 가 준비돼 1시간 칸을 묶어 센다. 그 전에는 말하지 않는다
+        if (infos[i] && x.minutesTotal == null && Number(forSlot.capacity) !== 1) x.unitNote = oldUnitNote(forSlot.duration_min);
       });
     }
     for (const x of rows) { delete x._id; delete x._sid; }

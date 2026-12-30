@@ -66,7 +66,7 @@ function parseQuery(q) {
   return { cols, limit, filters };
 }
 
-function createHarness({ events = [], nowMs = NOW, calendar = undefined, env = {}, seed = {} } = {}) {
+function createHarness({ events = [], nowMs = NOW, calendar = undefined, env = {}, seed = {}, dmOk = () => true } = {}) {
   let nextId = 500;
   const db = {
     staff: [{ id: 1, name: "원장가짜", role: "owner", active: true, discord_id: "900000000000000001" }],
@@ -227,7 +227,12 @@ function createHarness({ events = [], nowMs = NOW, calendar = undefined, env = {
   const stateGet = async (k) => db.ops_state[k] ?? null;
   const stateSet = async (k, v) => { writes.stateSet.push({ k, v }); db.ops_state[k] = JSON.parse(JSON.stringify(v)); };
 
+  const dms = [];
+  const ownerDM = async (m) => { if (!dmOk()) return false; dms.push(m); return true; };
+  const clock = { now: nowMs };
+
   const engine = createCalendarCourseSync({
+    ownerDM,
     sbSelect,
     sbInsert,
     sbPatch,
@@ -235,7 +240,7 @@ function createHarness({ events = [], nowMs = NOW, calendar = undefined, env = {
     calendar: calObj,
     stateGet,
     stateSet,
-    now: () => nowMs,
+    now: () => clock.now,
     env: () => envObj,
     log: { log() {}, warn() {}, error() {} },
   });
@@ -258,7 +263,7 @@ function createHarness({ events = [], nowMs = NOW, calendar = undefined, env = {
     engine,
   };
 
-  return { db, writes, calCalls, engine, deps };
+  return { db, writes, calCalls, engine, deps, dms, clock };
 }
 
 // ── 가짜 Express 라우터(외부 의존성 없이 mountCalendarCourseSync 검증) ──
@@ -664,4 +669,114 @@ test("findMatchingSession — 같은 날 ±90분 밖 회차는 별도 회차로 
   assert.equal(findMatchingSession(sessions, 13 * 60, "ev_other"), null);
   // 시간이 멀어도 cal:ev_special 태그가 일치하면 id 2 재사용
   assert.equal(findMatchingSession(sessions, 20 * 60, "ev_special")?.id, 2);
+});
+
+// ═══════════════ 1시간 칸(정원 2명 이상) — 자동으로 적지 않고 원장에게 남긴다 ═══════════════
+const EV = (id, who, from, to) => ({ id, summary: `이무리 직강 ${who}`, startAt: ISO(`2026-12-09T${from}:00`), endAt: ISO(`2026-12-09T${to}:00`), allDay: false, status: "confirmed" });
+const SLOT = (id, at, min, capacity = 3, status = "open") => ({ id, trainer_id: 1, slot_start: ISO(`2026-12-09T${at}:00`), duration_min: min, capacity, lesson_type: "course", status, course_level: null });
+const HOURS = [SLOT(711, "11:00", 60), SLOT(712, "12:00", 60), SLOT(713, "13:00", 60), SLOT(714, "14:00", 60)];
+const wrote = (h) => [h.writes.rpc.length, h.writes.insert.length, h.writes.patch.length];
+// 원장이 앱에서 그 칸에 적은 출석(같은 날 1시간 칸 세 개까지 1회라 뒤 칸은 0회)
+const byOwner = (h, slotId, courseId, units) => {
+  const id = 9000 + h.db.course_sessions.length;
+  h.db.course_sessions.push({ id, held_on: "2026-12-09", start_time: "11:00", duration_min: 60, kind: "group", label: null, status: "done", source: "panel", slot_id: slotId, trainer_id: 1, memo: null });
+  h.db.course_attendance.push({ id: id + 500, session_id: id, course_id: courseId, units, units_auto: units, status: "done" });
+};
+
+test("1시간 칸 네 개를 이어 들은 날 — 일정이 칸마다 있든 하나로 있든 아무것도 안 적고, 마지막 칸이 끝난 뒤 하루치를 한 통으로 알린다", async () => {
+  for (const events of [
+    [EV("h1", "김가짜", "11:00", "12:00"), EV("h2", "김가짜", "12:00", "13:00"), EV("h3", "김가짜", "13:00", "14:00"), EV("h4", "김가짜", "14:00", "15:00")],
+    [EV("h_all", "김가짜", "11:00", "15:00")],
+  ]) {
+    const h = createHarness({ events, seed: { trainer_slots: HOURS.map((s) => ({ ...s })) } });
+    h.clock.now = T("2026-12-09T13:30:00");                                            // 아직 뒤 칸이 남았다
+    await h.engine.sync();
+    assert.deepEqual([wrote(h), h.dms.length], [[0, 0, 0], 0], "뒤 칸이 끝나기 전에는 알리지도 않는다");
+    h.clock.now = T("2026-12-09T15:11:00");
+    const r = await h.engine.sync();
+    assert.deepEqual([r.recordedAttendance, r.createdSessions, r.leftForOwner, r.ownerNotices, wrote(h)], [0, 0, events.length, 1, [0, 0, 0]]);
+    assert.match(h.dms[0], /12월 9일 11:00, 12:00, 13:00, 14:00/);
+    assert.ok(!h.dms[0].includes("김가짜"), "이름은 적지 않는다");
+    await h.engine.sync();
+    await h.engine.sync();
+    assert.equal(h.dms.length, 1, "같은 날을 두 번 알리지 않는다");
+  }
+});
+
+test("원장이 1시간 칸마다 이미 적은 날 — 두 번 적지 않고 알리지도 않는다(이력을 지우고 다시 돌려도)", async () => {
+  const h = createHarness({ events: [EV("h_all", "김가짜", "11:00", "15:00"), EV("h2", "박테스트", "12:00", "13:00")], seed: { trainer_slots: HOURS.map((s) => ({ ...s })) } });
+  [[711, 1], [712, 0], [713, 0], [714, 1]].forEach(([s, u]) => byOwner(h, s, 201, u));
+  byOwner(h, 712, 202, 1);                                                              // 한 칸만 듣고 간 사람
+  const before = JSON.stringify(h.db.course_attendance);
+  await h.engine.sync();
+  h.db.ops_state = {};
+  await h.engine.sync();
+  assert.deepEqual([JSON.stringify(h.db.course_attendance) === before, wrote(h), h.dms], [true, [0, 0, 0], []]);
+});
+
+test("1시간 칸 가운데 일부만 적힌 날 — 적힌 것은 그대로 두고 빈 칸만 알린다 · 일정에 있는데 한 칸도 안 적힌 사람이 있으면 그 칸들을 알린다", async () => {
+  const some = createHarness({ events: [EV("h_all", "김가짜", "11:00", "15:00")], seed: { trainer_slots: HOURS.map((s) => ({ ...s })) } });
+  [711, 712, 713].forEach((s, i) => byOwner(some, s, 201, i ? 0 : 1));
+  await some.engine.sync();
+  assert.deepEqual([wrote(some), some.db.course_attendance.length, some.dms.length], [[0, 0, 0], 3, 1]);
+  assert.match(some.dms[0], /12월 9일 14:00\*\*/);
+  const other = createHarness({ events: [EV("h1", "박테스트", "11:00", "12:00")], seed: { trainer_slots: HOURS.map((s) => ({ ...s })) } });
+  byOwner(other, 711, 201, 1);
+  await other.engine.sync();
+  assert.deepEqual([wrote(other), other.dms.length], [[0, 0, 0], 1]);
+});
+
+test("알림을 못 보냈으면 다음 차례에 다시 · 미리 보기(dryRun)는 알리지 않는다", async () => {
+  let up = false;
+  const h = createHarness({ dmOk: () => up, events: [EV("h1", "김가짜", "11:00", "12:00")], seed: { trainer_slots: HOURS.map((s) => ({ ...s })) } });
+  const dry = await h.engine.sync({ dryRun: true });
+  assert.deepEqual([dry.leftForOwner, dry.plannedAttendance, h.dms.length, h.writes.stateSet.length], [1, 0, 0, 0]);
+  await h.engine.sync();
+  assert.equal(h.dms.length, 0);
+  up = true;
+  await h.engine.sync();
+  await h.engine.sync();
+  assert.deepEqual([h.dms.length, wrote(h)], [1, [0, 0, 0]]);
+});
+
+test("3시간 칸 날은 전과 똑같다 — 그 칸으로 한 번 적고 칸을 닫는다 · 같은 날 저녁에 1시간 칸이 열려 있어도 같다", async () => {
+  const run = async (more) => {
+    const h = createHarness({ events: [EV("m3", "김가짜", "07:00", "10:00")], seed: { trainer_slots: [SLOT(700, "07:00", 180), ...more] } });
+    const r = await h.engine.sync();
+    await h.engine.sync();
+    h.db.ops_state = {};
+    await h.engine.sync();                                                              // 이력이 없어도 두 번 안 적는다
+    return { r, h };
+  };
+  for (const more of [[], [SLOT(721, "17:00", 60), SLOT(722, "18:00", 60)]]) {
+    const { r, h } = await run(more);
+    assert.deepEqual([r.createdSessions, r.recordedAttendance, r.skipped, "leftForOwner" in r], [1, 1, 0, false]);
+    assert.deepEqual(h.writes.rpc.map((x) => x.args), [{ p_trainer_id: 1, p_slot_id: 700, p_present: [101], p_held_on: "2026-12-09", p_level: null, p_start_time: null,
+      p_duration_min: null, p_actor: "jarvis:calendar-sync", p_same_day_ok: false, p_mark_absent: false }]);
+    assert.deepEqual([h.db.course_attendance.map((a) => a.units), h.db.trainer_slots[0].status, h.dms], [[1], "closed", []]);
+  }
+});
+
+test("정원 1명인 1시간 칸(개인레슨)은 묶이는 칸이 아니라 전처럼 적는다", async () => {
+  const h = createHarness({ events: [EV("solo", "김가짜", "11:00", "12:00")], seed: { trainer_slots: [SLOT(730, "11:00", 60, 1)] } });
+  const r = await h.engine.sync();
+  assert.deepEqual([r.recordedAttendance, h.writes.rpc[0].args.p_slot_id, h.dms.length], [1, 730, 0]);
+});
+
+test("3시간 수업인데 같은 날 1시간 칸에만 적힌 사람 — 이미 적은 것으로 넘기지 않고 원장에게 남긴다 · 같이 들은 다른 사람은 그대로 적힌다", async () => {
+  const h = createHarness({ events: [EV("m3", "김가짜, 박테스트", "07:00", "10:00")], seed: { trainer_slots: [SLOT(700, "07:00", 180), ...HOURS.map((s) => ({ ...s }))] } });
+  byOwner(h, 711, 201, 1);
+  const r = await h.engine.sync();
+  assert.deepEqual([r.recordedAttendance, h.writes.rpc.map((x) => x.args.p_present), h.dms.length], [1, [[102]], 1]);
+  assert.match(h.dms[0], /12월 9일 07:00/);
+  await h.engine.sync();
+  assert.deepEqual([h.writes.rpc.length, h.dms.length], [1, 1]);
+});
+
+test("직강 칸을 못 읽으면 아무것도 안 적고 다음 차례에 다시 본다", async () => {
+  const h = createHarness({ events: [EV("m3", "김가짜", "07:00", "10:00")], seed: { trainer_slots: null } });
+  const r = await h.engine.sync();
+  assert.deepEqual([r.recordedAttendance, r.details[0].reason, wrote(h)], [0, "slots_unavailable", [0, 0, 0]]);
+  h.db.trainer_slots = [SLOT(700, "07:00", 180)];
+  assert.equal((await h.engine.sync()).recordedAttendance, 1);
 });

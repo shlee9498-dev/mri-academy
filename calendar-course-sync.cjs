@@ -16,6 +16,9 @@
 //     4) 정산 잠긴 달(period_locks)은 건너뜀 · 테스트 계정 제외 · 캘린더/DB 키 없거나 kill-switch 시 안전한 no-op
 //     5) 반 수업(초급반 · 중급반 · 심화반)은 앱 정본 RPC(record_course_attendance · p_same_day_ok=false) 호출,
 //        개인강의 · 기타 직강은 course_sessions + course_attendance(unique session_id, course_id)로 멱등 기록
+//     6) 1시간 칸(정원 2명 이상, 1시간 이하) 수업은 자동으로 적지 않는다. 일정만 보고는 누가 몇 칸을 들었는지 알 수 없고,
+//        칸마다 적어야 「같은 날 세 시간까지 1회」가 맞게 세어진다. 그날 1시간 칸이 모두 끝난 뒤 안 적힌 것이 있으면 원장에게 DM 한 통을 보낸다.
+//        3시간 칸 수업과 칸 없는 수업은 전과 똑같이 적는다
 //   DDL 없음 · 새 env 없음(기존 GOOGLE_CALENDAR_ID · GOOGLE_CALENDAR_SA · OWNER_API_KEY 재사용 ·
 //   선택 kill-switch: CALENDAR_COURSE_SYNC_DISABLED=1 또는 ops_state 'calendar_course_sync:config' { enabled: false })
 // ═════════════════════════════════════════════════════════════════════════════════════════════
@@ -384,6 +387,43 @@ function isAlreadyAttended({ studentId, courseId, heldOn, matchedSessionId, done
   return false;
 }
 
+// ── 1시간 칸 ── DB 가 「같은 날 세 시간까지 1회」로 묶는 칸과 같은 조건이다(course_day_bundle_: 정원 2명 이상 · 1시간 이하)
+const isHourSlot = (s) => Boolean(s) && Number(s.capacity) > 1 && Number(s.duration_min) > 0 && Number(s.duration_min) <= 60;
+const slotEndOf = (s) => Date.parse(s.slot_start) + Number(s.duration_min || 0) * 60_000;
+
+// 같은 날 시작 시각이 ±90분 이내인 가장 가까운 직강 칸
+function nearestSlot(slots, heldOn, startMs) {
+  let slot = null;
+  let bestDiff = Infinity;
+  for (const s of slots || []) {
+    const sMs = Date.parse(s.slot_start);
+    if (!Number.isFinite(sMs) || kstDate(sMs) !== heldOn) continue;
+    const diffMin = Math.abs(sMs - startMs) / 60_000;
+    if (diffMin <= DEDUP_TIME_TOLERANCE_MIN && diffMin < bestDiff) {
+      slot = s;
+      bestDiff = diffMin;
+    }
+  }
+  return slot;
+}
+
+// 이 일정이 1시간 칸 수업이면 그 칸들, 아니면 빈 배열 — 시간이 겹치는 1시간 칸, 없으면 전 방식으로 이어질 칸이 1시간 칸일 때 그 칸
+function hourSlotsOf(slots, { heldOn, startMs, endMs, existingSession }) {
+  const over = (slots || []).filter((s) => isHourSlot(s) && Date.parse(s.slot_start) < endMs && startMs < slotEndOf(s));
+  if (over.length) return over;
+  const linked = existingSession
+    ? (existingSession.slot_id == null ? null : (slots || []).find((s) => Number(s.id) === Number(existingSession.slot_id)))
+    : nearestSlot(slots, heldOn, startMs);
+  return isHourSlot(linked) ? [linked] : [];
+}
+
+function hourSlotText(heldOn, times) {
+  const [, m, d] = String(heldOn).split("-").map(Number);
+  return `**직강 출석을 적어줘: ${m}월 ${d}일 ${[...new Set(times)].sort().join(", ")}**\n`
+    + "· 1시간 칸이 있는 날이라 자동으로 적지 않았어\n"
+    + "· 트레이너 앱에서 칸마다 온 사람을 골라 적어줘. 전에 산 회차는 같은 날 1시간 칸 세 개까지 1회야";
+}
+
 function pruneProcessedEvents(map, nowMs) {
   const out = {};
   if (!map || typeof map !== "object") return out;
@@ -404,6 +444,7 @@ function createCalendarCourseSync(deps) {
   const now = typeof deps.now === "function" ? deps.now : () => Date.now();
   const env = typeof deps.env === "function" ? deps.env : () => process.env;
   const log = deps.log || console;
+  const ownerDM = typeof deps.ownerDM === "function" ? deps.ownerDM : async () => false;      // 보냈으면 true
   const supabaseReady = typeof deps.supabaseReady === "function"
     ? deps.supabaseReady
     : () => Boolean(env().SUPABASE_URL && env().SUPABASE_SERVICE_ROLE_KEY);
@@ -610,10 +651,10 @@ function createCalendarCourseSync(deps) {
       ),
       sbSelect(
         "trainer_slots",
-        `select=id,trainer_id,slot_start,duration_min,lesson_type,status,course_level`
+        `select=id,trainer_id,slot_start,duration_min,capacity,lesson_type,status,course_level`
         + `&trainer_id=eq.${owner.id}&lesson_type=eq.course&status=neq.cancelled`
         + `&slot_start=gte.${encodeURIComponent(slotRangeFrom)}&slot_start=lte.${encodeURIComponent(slotRangeTo)}`,
-      ).catch(() => []),
+      ).catch((e) => { log.error?.("calendar_sync_slots", e?.status || e?.message); return null; }),
     ]);
 
     const sessionsById = new Map();
@@ -639,9 +680,10 @@ function createCalendarCourseSync(deps) {
     let recordedAttendance = 0;
     let plannedSessions = 0;
     let plannedAttendance = 0;
+    const leftForOwner = [];                 // 1시간 칸 때문에 안 적은 일정 — { eventId, heldOn, times, sessionId }
 
     for (const item of candidates) {
-      const { ev, startMs, heldOn, startTime, endTime, startMin, durationMin, detectedLevel, matches } = item;
+      const { ev, startMs, endMs, heldOn, startTime, endTime, startMin, durationMin, detectedLevel, matches } = item;
       const eventId = ev.id ? String(ev.id).trim() : null;
 
       // 5a) 정산 잠긴 달 차단
@@ -662,6 +704,38 @@ function createCalendarCourseSync(deps) {
       // 5c) 기존 회차 · 출석 중복 확인
       const dateSessions = sessionsByDate.get(heldOn) || [];
       const existingSession = findMatchingSession(dateSessions, startMin, eventId);
+
+      // 5c-1) 칸을 못 읽었으면 1시간 칸 수업인지 알 수 없다 — 아무것도 안 적고 다음 차례(10분 뒤)에 다시 본다
+      if (ownerCourseSlots === null) {
+        skipped++;
+        details.push({ eventId, heldOn, action: "skipped", reason: "slots_unavailable" });
+        continue;
+      }
+      // 5c-2) 1시간 칸 수업 — 적지 않는다. 아무도 안 적힌 칸이 있거나 일정에 있는 사람이 한 칸도 안 적혔으면 원장에게 남긴다.
+      //       한 칸만 듣고 간 사람이 있어도 칸이 다 적혀 있으면 원장이 본 것이라 더 묻지 않는다
+      const attendedOn = (m, sessionFilter) => doneAttendance.some((a) => {
+        const ses = sessionsById.get(Number(a.session_id));
+        return a.status === "done" && ses && ses.status !== "cancelled" && ses.held_on === heldOn
+          && (Number(a.course_id) === Number(m.courseId) || Number(courseStudentMap.get(Number(a.course_id))) === Number(m.studentId))
+          && sessionFilter(ses);
+      });
+      const hourSlots = hourSlotsOf(ownerCourseSlots, { heldOn, startMs, endMs, existingSession });
+      const leave = { eventId, heldOn, times: [startTime], sessionId: existingSession?.id ?? null };
+      const slotDone = (s) => doneAttendance.some((a) => a.status === "done" && Number(sessionsById.get(Number(a.session_id))?.slot_id) === Number(s.id));
+      const missing = matches.some((m) => !attendedOn(m, (ses) => hourSlots.some((s) => Number(ses.slot_id) === Number(s.id))));
+      const blank = hourSlots.filter((s) => missing || !slotDone(s));
+      if (blank.length) {
+        skipped++;
+        leftForOwner.push({ ...leave, times: blank.map((s) => kstHHMM(Date.parse(s.slot_start))) });
+        details.push({ eventId, heldOn, action: "left_for_owner", reason: "hour_slots", sessionId: leave.sessionId });
+        continue;
+      }
+      // 5c-3) 1시간 칸 수업은 아닌데 같은 날 1시간 칸에만 적힌 사람 — 이 수업은 안 적힌 것이라 조용히 넘기지 않고 원장에게 남긴다
+      const hourIds = new Set(ownerCourseSlots.filter(isHourSlot).map((s) => Number(s.id)));
+      const inHour = (ses) => ses.slot_id != null && hourIds.has(Number(ses.slot_id));
+      const leftHere = !hourSlots.length && matches.some((m) => attendedOn(m, inHour) && !attendedOn(m, (ses) => !inHour(ses)));
+      if (leftHere) leftForOwner.push(leave);
+
       const pending = [];
       for (const m of matches) {
         const dup = isAlreadyAttended({
@@ -678,7 +752,7 @@ function createCalendarCourseSync(deps) {
 
       if (!pending.length) {
         skipped++;
-        if (eventId && !nextProcessed[eventId]) {
+        if (eventId && !nextProcessed[eventId] && !leftHere) {
           nextProcessed[eventId] = { at: new Date(nowMs).toISOString(), heldOn, sessionId: existingSession?.id ?? null, status: "already_attended" };
           stateDirty = true;
         }
@@ -711,21 +785,9 @@ function createCalendarCourseSync(deps) {
 
       if (classMatches.length) {
         // 기존 직강 슬롯(±90분 이내) 찾기
-        let slot = null;
-        if (existingSession?.slot_id != null) {
-          slot = (ownerCourseSlots || []).find((s) => Number(s.id) === Number(existingSession.slot_id)) || { id: existingSession.slot_id, status: "closed" };
-        } else {
-          let bestDiff = Infinity;
-          for (const s of ownerCourseSlots || []) {
-            const sMs = Date.parse(s.slot_start);
-            if (!Number.isFinite(sMs) || kstDate(sMs) !== heldOn) continue;
-            const diffMin = Math.abs(sMs - startMs) / 60_000;
-            if (diffMin <= DEDUP_TIME_TOLERANCE_MIN && diffMin < bestDiff) {
-              slot = s;
-              bestDiff = diffMin;
-            }
-          }
-        }
+        const slot = existingSession?.slot_id != null
+          ? ownerCourseSlots.find((s) => Number(s.id) === Number(existingSession.slot_id)) || { id: existingSession.slot_id, status: "closed" }
+          : nearestSlot(ownerCourseSlots, heldOn, startMs);
 
         const reusePanelGroup = !slot && existingSession && existingSession.slot_id == null
           && existingSession.source === "panel" && existingSession.kind === "group";
@@ -897,7 +959,7 @@ function createCalendarCourseSync(deps) {
         }).catch((e) => log.error?.("calendar_sync_audit", e?.status || e?.message));
       }
 
-      if (eventId) {
+      if (eventId && !leftHere) {
         nextProcessed[eventId] = {
           at: new Date(nowMs).toISOString(),
           heldOn,
@@ -917,6 +979,22 @@ function createCalendarCourseSync(deps) {
       });
     }
 
+    // 6) 1시간 칸 — 그날 1시간 칸이 모두 끝난 뒤에 하루치를 한 통으로 알린다. 못 보냈으면 이력을 안 남겨 다음 차례에 다시 보낸다
+    let ownerNotices = 0;
+    for (const heldOn of dryRun ? [] : [...new Set(leftForOwner.map((x) => x.heldOn))]) {
+      const lastEnd = Math.max(0, ...ownerCourseSlots.filter((s) => isHourSlot(s) && kstDate(Date.parse(s.slot_start)) === heldOn).map(slotEndOf));
+      if (lastEnd > cutoffEndMs) continue;
+      const mine = leftForOwner.filter((x) => x.heldOn === heldOn);
+      const ok = await Promise.resolve(ownerDM(hourSlotText(heldOn, mine.flatMap((x) => x.times)))).catch(() => false);
+      if (!ok) continue;
+      ownerNotices++;
+      for (const x of mine) {
+        if (!x.eventId) continue;
+        nextProcessed[x.eventId] = { at: new Date(nowMs).toISOString(), heldOn, sessionId: x.sessionId, status: "left_for_owner" };
+        stateDirty = true;
+      }
+    }
+
     if (!dryRun && stateDirty) {
       await stateSet(STATE_KEY, {
         processedEvents: nextProcessed,
@@ -933,6 +1011,7 @@ function createCalendarCourseSync(deps) {
       recordedAttendance,
       skipped,
       unmatchedEvents,
+      ...(leftForOwner.length ? { leftForOwner: leftForOwner.length, ownerNotices } : {}),
       ...(dryRun ? { plannedSessions, plannedAttendance } : {}),
       details,
     };
@@ -943,11 +1022,11 @@ function createCalendarCourseSync(deps) {
   async function tick() {
     try {
       const r = await sync({ dryRun: false, source: "tick" });
-      if (r.createdSessions > 0 || r.recordedAttendance > 0 || r.unmatchedEvents.length > 0) {
+      if (r.createdSessions > 0 || r.recordedAttendance > 0 || r.unmatchedEvents.length > 0 || r.ownerNotices > 0) {
         log.log?.(
           `[calendar-course-sync] scanned=${r.scanned} matched=${r.matched}`
           + ` created=${r.createdSessions} recorded=${r.recordedAttendance}`
-          + ` skipped=${r.skipped} unmatched=${r.unmatchedEvents.length}`,
+          + ` skipped=${r.skipped} unmatched=${r.unmatchedEvents.length} left=${r.leftForOwner || 0}`,
         );
       }
       return r;

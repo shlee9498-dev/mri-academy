@@ -9470,6 +9470,7 @@ const calendarCourseSync = calendarCourseSyncMod.mountCalendarCourseSync(app, {
   sbSelect, sbInsert, sbPatch, sbRpc, limit, getUser, reqOwner,
   stateGet: (k) => opsStateGet(k), stateSet: (k, v) => opsStateSet(k, v),
   calendar: googleCalendar,
+  ownerDM: (m) => discordDM(process.env.MRI_OWNER_ID, m),            // 1시간 칸 수업은 자동으로 안 적고 원장에게 알린다
 });
 if (googleCalendar && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY && !calendarCourseSyncMod.isDisabledByEnv()) {
   setInterval(() => {
