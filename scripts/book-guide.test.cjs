@@ -29,7 +29,7 @@ test("수강생 글에 답글 한 번 — 앱 예약 탭 · 링크 · 창구 · 
   assert.equal(await g.onMessage(m), true);
   assert.equal(m.replies.length, 1);
   const c = m.replies[0].content;
-  assert.match(c, /앱 「예약」 탭/); assert.match(c, /https:\/\/app\.mriacademy\.gg\/booking/); assert.match(c, /담당 트레이너/);
+  assert.match(c, /앱 「예약」 탭/); assert.match(c, /https:\/\/app\.mriacademy\.gg\/booking/); assert.match(c, /이무리 원장님/);
   assert.doesNotMatch(c, /고정 메시지/);          // 고정 글이 없으면 그 줄 없음
   assert.doesNotMatch(c, /!/);
   assert.deepEqual(m.replies[0].allowedMentions, { parse: [], repliedUser: true });

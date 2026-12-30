@@ -153,7 +153,7 @@ test("버튼 — 본인만 · 막혔어요는 원장 + 담당 트레이너 DM ·
   await h.a.handle(itx("someone", "agd:stuck:2:1"));
   assert.equal(replies.pop(), "이 버튼은 본인만 누를 수 있어요");
   await h.a.handle(itx("d2", "agd:stuck:2:1"));
-  assert.match(replies.pop(), /담당 트레이너에게 알렸어요/);
+  assert.match(replies.pop(), /이무리 원장님께 알렸어요/);
   assert.deepEqual(h.sent.map(([d]) => d).sort(), ["own", "tr5"]);
   assert.match(h.sent[0][1], /#2 · 1단계/);
   await h.a.handle(itx("d2", "agd:stop:2:1"));

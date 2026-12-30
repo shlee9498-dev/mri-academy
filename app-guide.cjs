@@ -55,8 +55,8 @@ function guideMessage({ sid, stage, copy }) {
 
 const TEXT = Object.freeze({
   done: "좋아요! 다음 단계가 있으면 내일 다시 알려 드릴게요",
-  stuck: "담당 트레이너에게 알렸어요, 곧 디스코드로 연락이 갈 거예요 💬",
-  stop: "앱 안내 DM을 껐어요, 다시 받고 싶으면 담당 트레이너에게 말해 주세요",
+  stuck: "이무리 원장님께 알렸어요, 곧 디스코드로 연락이 갈 거예요 💬",
+  stop: "앱 안내 DM을 껐어요, 다시 받고 싶으면 이무리 원장님께 말해 주세요",
   staff: (sid, stage) => `🧭 앱 길잡이 · #${sid} · ${stage}단계(${STAGE_LABEL[stage] || "?"})에서 막혔어요 — 디스코드로 연락해 주세요`,
 });
 

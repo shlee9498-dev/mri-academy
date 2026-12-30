@@ -21,7 +21,7 @@ const normName = (s) => String(s || "").toLowerCase().replace(/[\s​_.\-·]/g, 
 // 신청자에게 가는 DM — 문구는 종전 그대로(수강생 쪽 흐름은 이 절에서 바꾸지 않는다).
 const APPROVED_DM = "연결됐어요! 🎉 앱에서 다시 로그인하면 남은 수업 회차와 수업 기록이 바로 보여요 🔓";
 const REJECTED_DM = "그 이름으로는 수강생 기록을 못 찾았어요. 등록할 때 쓴 이름으로 `/연결신청`을 다시 해주시겠어요?\n"
-  + "막히면 담당 트레이너에게 편하게 물어보세요 💬";
+  + "막히면 이무리 원장님께 편하게 물어보세요 💬";
 
 // 트레이너가 이 신청을 맡을 수 있나 — 입력 이름 → 명부(합치지 않은 전체 · 연결 · 종료 포함) 정확 일치 한 명 → 자기 담당 · 진행 중.
 // 반환 { ok:true, student } | { ok:false, code } — code = name_not_found · name_ambiguous · not_assigned · not_live

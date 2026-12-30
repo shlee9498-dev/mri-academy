@@ -1876,7 +1876,7 @@ module.exports = function mountBookingApi(app, deps) {
       ? [`수업 시간이 바뀌었어요 — ${was} → ${kstShort(o.newStart)} · 진행 ${course ? "원장님" : staff.name}`]
       : [`수업이 취소됐어요 — ${was}`, course ? "직강 남은 회차는 그대로예요" : "예약으로 잡아 둔 수업 회차는 돌아왔어요"];
     if (o.lateCharged) lines.push(`시작 3시간 안 ${lateWord}${lateWord === "취소" ? "라" : "이라"} 약관대로 3회가 차감됐어요`);
-    lines.push("궁금한 건 담당 트레이너에게 물어보세요");
+    lines.push("궁금한 건 이무리 원장님께 물어보세요");
     await discordDM(stu?.discord_id, lines.join("\n"));
     if (stu?.trainer_id && stu.trainer_id !== staff.id) {
       const [own] = await sbSelect("staff", `select=discord_id&id=eq.${stu.trainer_id}`);
