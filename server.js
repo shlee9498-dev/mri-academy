@@ -5999,6 +5999,7 @@ app.post("/api/apply", async (req, res) => {
     //     보내므로, DDL 실행 전 배포에서도 기본 컬럼으로 저장이 시작된다(전량 유실 방지).
     //   · 전화번호는 여기까지만 온다. 수강생 포털 API 응답에는 어떤 경로로도 넣지 않는다.
     let savedConsultId = null;   // §9.57 첫 연락 DM 이 쓴다
+    let savedConsult = null;     // 저장된 한 줄 — 신청 카드가 입금 전인지 본다
     let depositorCode = null;    // v2 입금자명(§9.64.3)
     // 입금 뒤 신청(§9.93) — 스위치가 켜져 있으면 입금이 확인될 때까지 카드 · 원장 글을 붙잡아 둔다. held = 실제로 그렇게 저장된 신청
     const holdWanted = v2 && await depositFirst.wants(b.applyType);
@@ -6057,10 +6058,10 @@ app.post("/api/apply", async (req, res) => {
           if (upd.tier_note) upd.tier_note = levelTestIntakeMod.joinTierNote(prev.tier_note, upd.tier_note);   // 앞 신청의 티어 메모는 지우지 않는다
           upd.memo = [prev.memo, `재신청 합침 ${new Date(Date.now() + 9 * 3600_000).toISOString().slice(5, 16).replace("T", " ")} KST`, row.memo].filter(Boolean).join(" | ").slice(0, 1000);
           const got = await sbPatch("consults", `id=eq.${prev.id}&intake_state=eq.awaiting_deposit&paid_status=eq.unpaid`, upd).catch(() => null);
-          if (Array.isArray(got) && got.length) { merged = prev; savedConsultId = prev.id; depositorCode = prev.depositor_name || null; }
+          if (Array.isArray(got) && got.length) { merged = prev; savedConsult = got[0]; savedConsultId = prev.id; depositorCode = prev.depositor_name || null; }
         }
       }
-      if (!merged) savedConsultId = (await sbInsert("consults", row))?.id || null;
+      if (!merged) { savedConsult = (await sbInsert("consults", row)) || null; savedConsultId = savedConsult?.id || null; }
       held = !!savedConsultId && levelTestIntakeMod.isHeld(merged || row);    // 앞 신청에 합쳤으면 앞 신청의 방식을 따른다
       // v2 입금자명 = 이름 + 신청 번호 끝 두 자리(§9.64.3 · 오너 11/9 「번호 붙이기」) — 통장 짝 찾기가 이 이름부터 본다
       if (v2p && savedConsultId && !merged && has("depositor_name")) {
@@ -6090,7 +6091,7 @@ app.post("/api/apply", async (req, res) => {
     const wr = held ? null : await fetch(WEBHOOK + (WEBHOOK.includes("?") ? "&" : "?") + "wait=true", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ username: "수강신청봇", embeds: [embed] }),
+      body: JSON.stringify({ username: "수강신청봇", embeds: [require("./site-intake.cjs").applyCard(embed, savedConsult, clip(b.name, 30))] }),
     });
     if (wr && !wr.ok) {
       console.error("webhook_error", wr.status);

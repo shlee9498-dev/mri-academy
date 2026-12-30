@@ -2405,6 +2405,8 @@ test("§9.93 레벨 테스트비 입금 — 짝이 없거나 이름만 맞으면
   assert.match((await run([c()], "홍길동")).text, /단추$/); assert.deepEqual(calls.splice(0), [148]);
   const auto = await run([c()], "홍길동48");
   assert.match(auto.text, /입금 완료로 바꿨어요/); assert.deepEqual(calls.splice(0), []);
+  const free = c({ charge_type: "free" }), gift = await run([free], "홍길동48");      // 돈을 안 받기로 한 신청은 번호와 이름이 맞는 돈이 와도 그대로다
+  assert.doesNotMatch(gift.text, /입금 완료로 바꿨어요/); assert.equal(free.paid_status, "unpaid"); assert.deepEqual(calls.splice(0), [0]);
   await run([], "홍길동", [{ id: 7, status: "pending", student_name: "홍길동", kind: "상담", amount: 20000, created_at: ago(3) }]);
   assert.deepEqual(calls, []);
 });

@@ -5,7 +5,7 @@ const { isClosedId, isClosedUtm, isLessonKind, clearedTrainer, UNASSIGNED_NAME }
 const { dayUnknown, dayOf, fixPaidOn, ruleText } = require("./payreq-paid-on.cjs");
 const { payDay } = require("./voucher-rules.cjs");
 const { NEW_RULES_FROM } = require("./lesson-rules.js");
-const { HELD_BY } = require("./level-test-intake.cjs");
+const { HELD_BY, isFree } = require("./level-test-intake.cjs");
 // ═══════════════ 입금 알림 → 열린 신청 짝 찾기 · 오너 DM (계약 §9.45 · docs/bank-alerts.md §9 · 지휘 10/28) ═══════════════
 // 통장 알림(bank_alerts 한 줄)이 「입금 · 금액 읽음」이면 열린 신청 셋 중에서 짝 후보를 찾아 오너에게 DM 한 통을 보낸다.
 // ⚠️ payments 행 · 결제 신청 승인은 서버가 혼자 만들지 않는다(통장 1줄 = payments 1행은 지금처럼 회계 대조 · 오너가 지킨다).
@@ -693,17 +693,17 @@ function createBankMatch(deps) {
         ? safe(sbSelect("intake_applications", `select=id,real_name,display_name,created_at&status=in.(booked,tested)&deposit_confirmed_at=is.null&created_at=gte.${since}&limit=20`), "intake")
         : Promise.resolve([]),
       // /go 상담(registered_by go)은 결제 요청(대기)이 같은 손님 짝으로 이미 있다 — 같은 사람이 두 후보로 잡히면 「multiple」이 된다(§9.49)
-      safe(sbSelect("consults", `select=id,student_name,kind,fee,created_at,depositor_name&paid_status=eq.unpaid&fee=eq.${amt}&created_at=gte.${since}&or=(registered_by.is.null,registered_by.neq.go)&limit=20`), "consults"),
+      safe(sbSelect("consults", `select=id,student_name,kind,fee,created_at,depositor_name,charge_type&paid_status=eq.unpaid&fee=eq.${amt}&created_at=gte.${since}&or=(registered_by.is.null,registered_by.neq.go)&limit=20`), "consults"),
     ]);
     // 사이트 신청서(/api/apply)로 들어온 레벨 테스트는 금액 칸이 비어 있다(fee 0) — 레벨 테스트비와 같은 입금이면 후보에 넣는다(§9.55 · 오너 11/3 「입금주셨으니 가장 우선」)
     const site = levelFee === amt && amt > 0
-      ? await safe(sbSelect("consults", `select=id,student_name,kind,fee,created_at,depositor_name&paid_status=eq.unpaid&fee=eq.0&source=eq.site&or=(registered_by.is.null,registered_by.eq.${HELD_BY})&kind=eq.consult&created_at=gte.${since}&limit=20`), "consults(site)")
+      ? await safe(sbSelect("consults", `select=id,student_name,kind,fee,created_at,depositor_name,charge_type&paid_status=eq.unpaid&fee=eq.0&source=eq.site&or=(registered_by.is.null,registered_by.eq.${HELD_BY})&kind=eq.consult&created_at=gte.${since}&limit=20`), "consults(site)")
       : [];
     for (const r of site) if (!co.some((x) => x.id === r.id)) co.push(r);
     return [
       ...(await freeRequests(pr, alert)).map((r) => ({ kind: "payment_request", id: r.id, name: depositorName(r), amount: r.amount, games: r.games, created_at: r.created_at, product: r.kind || null, student_id: r.student_id || null })),
       ...ia.map((r) => ({ kind: "intake", id: r.id, name: r.display_name ? `${r.real_name || ""}(${r.display_name})` : r.real_name, amount: amt, created_at: r.created_at, product: "레벨 테스트" })),
-      ...co.map((r) => ({ kind: "consult", id: r.id, name: r.student_name, amount: Number(r.fee) || amt, created_at: r.created_at, product: Number(r.fee) ? (r.kind || "상담") : "사이트 레벨 테스트 신청",
+      ...co.filter((r) => !isFree(r)).map((r) => ({ kind: "consult", id: r.id, name: r.student_name, amount: Number(r.fee) || amt, created_at: r.created_at, product: Number(r.fee) ? (r.kind || "상담") : "사이트 레벨 테스트 신청",
         ...(r.depositor_name ? { code: consultCode(r.id) } : {}) })),
     ];
   }

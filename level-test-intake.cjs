@@ -50,6 +50,8 @@ const CONTACT = Object.freeze({ discordInvite: "https://mriacademy.gg/discord", 
 const HELD_BY = "site_deposit_first";
 const isHeld = (r) => !!r && r.registered_by === HELD_BY;
 const isHeldUnpaid = (r) => isHeld(r) && r.paid_status !== "paid";
+// 돈을 안 받기로 한 신청(charge_type free) — 미입금으로 남지만 입금을 기다리는 신청이 아니다(목록 · 단추 · 통장 짝 · 이틀 알림에서 뺀다)
+const isFree = (r) => !!r && r.charge_type === "free";
 
 // 30분 안 같은 사람의 「입금 대기」 신청(§9.66.5) — 게임 닉 · 디코 아이디는 대소문자 무시 · 플랫폼 같음 · 사이트 접수 · 미입금
 const DUP_MS = 30 * 60_000;
@@ -162,7 +164,7 @@ function createLevelTestIntake(deps) {
   // 기한이 지난 신청을 원장에게 한 번만 알린다(오너 결정 12/30 · 취소하지 않는다). 밀린 것이 여럿이면 한 통으로 묶는다
   async function askOwner() {
     if (!deps.ownerDiscordId) return 0;
-    const due = await all("id,game_nick,platform", `${UNPAID}&deposit_due_at=lte.${encodeURIComponent(iso())}`);
+    const due = (await all("id,game_nick,platform,charge_type", `${UNPAID}&deposit_due_at=lte.${encodeURIComponent(iso())}`)).filter((r) => !isFree(r));
     const marks = new Map();
     for (let i = 0; i < due.length; i += PAGE)
       for (const c of await deps.sbSelect("consult_cards", `select=consult_id,deposit_reminded_at&consult_id=in.(${due.slice(i, i + PAGE).map((r) => r.id).join(",")})&deposit_reminded_at=not.is.null&limit=${PAGE}`)) marks.set(Number(c.consult_id), c.deposit_reminded_at);
@@ -220,4 +222,4 @@ function createLevelTestIntake(deps) {
   return { tick };
 }
 
-module.exports = { HELD_BY, isHeld, isHeldUnpaid, askState, SENDING_BACK, DUP_MS, findRecentDuplicate, CONTACT, ERROR_TEXT, validDiscord, DUE_MS, TIERS, tierOf, joinTierNote, BLOCKS, isV2, parseV2, windowsText, playText, confirmedLine, unpaidText, createLevelTestIntake };
+module.exports = { HELD_BY, isHeld, isHeldUnpaid, isFree, askState, SENDING_BACK, DUP_MS, findRecentDuplicate, CONTACT, ERROR_TEXT, validDiscord, DUE_MS, TIERS, tierOf, joinTierNote, BLOCKS, isV2, parseV2, windowsText, playText, confirmedLine, unpaidText, createLevelTestIntake };

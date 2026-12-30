@@ -10,7 +10,7 @@
 //   켜기 전에 들어온 신청에는 표시가 없어서 옛 방식 그대로 끝난다.
 // ⚠️ 결제 기록(payments)은 만들지 않는다(회계 대조 그대로). 로그에는 신청 번호만 적는다.
 const LT = require("./level-test-intake.cjs");
-const { HELD_BY, isHeld, askState, SENDING_BACK } = LT;
+const { HELD_BY, isHeld, isFree, askState, SENDING_BACK } = LT;
 
 const SWITCH_KEY = "level_test:deposit_first", LIST_KEY = "level_test:waiting_list", LIST_SENT_KEY = "level_test:waiting_list:sent";
 const cardKey = (id) => `level_test:card:${Number(id)}`;          // 입금 전에 붙잡아 둔 신청 카드
@@ -22,7 +22,7 @@ const LIST_HOURS = [13, 18];                                       // KST 13시�
 const LIST_DAYS = 7;                                               // 신청한 날부터 7일 뒤까지 목록에 넣는다(한국 날짜). 그 뒤에도 신청 기록과 통장 글 단추는 그대로다
 const PAGE = 50, ATTACH_MAX = 25, LIST_MAX = 20;                    // 25 = 디스코드 글 하나에 달 수 있는 단추 수
 const OPEN = "paid_status=eq.unpaid&status=in.(pending,confirmed,scheduled)&done_at=is.null";
-const WAIT_COLS = "id,game_nick,platform,depositor_name,created_at,registered_by";
+const WAIT_COLS = "id,game_nick,platform,depositor_name,created_at,registered_by,charge_type";
 const FULL_COLS = "id,student_name,phone,status,paid_status,intake_state,registered_by,created_at,discord_handle,game_nick,platform,best_tier,tier_note,avg_damage,damage_basis,play_slots,avail_windows,focus,memo";
 
 const enc = encodeURIComponent;
@@ -176,7 +176,7 @@ function createDepositFirst(deps) {
   }
 
   // ── 기다리는 신청 ── 켜기 전에 들어온 입금 전 신청도 같이 보여 준다(누르면 옛 방식대로 끝난다). 주말반 · 통합반은 kind 가 달라 안 들어온다
-  const waiting = (order, where = "") => sbSelect("consults", `select=${WAIT_COLS}&source=eq.site&kind=eq.consult&intake_state=eq.awaiting_deposit&${OPEN}${where}&order=id.${order}&limit=200`);
+  const waiting = (order, where = "") => sbSelect("consults", `select=${WAIT_COLS}&source=eq.site&kind=eq.consult&intake_state=eq.awaiting_deposit&${OPEN}${where}&order=id.${order}&limit=200`).then((l) => l.filter((r) => !isFree(r)));
 
   // 통장 글(bank-match.cjs)에 기다리는 신청 단추를 단다 — 저절로 짝을 짓지 않는다. 꺼져 있거나 해당 없으면 받은 그대로
   //   pick = 이름만 맞아 이어 둔 상담 번호(맨 앞에 보인다) · 없으면 null
@@ -199,6 +199,7 @@ function createDepositFirst(deps) {
   const readAlert = async (id) => (await sbSelect("bank_alerts", `select=id,amount,direction,counterparty,occurred_at,posted_at,received_at,match_status,match_kind,match_ref&id=eq.${Number(id)}&limit=1`))[0] || null;
   // 바꿔도 되는 신청인가 — 안 되면 까닭
   const blocked = (r) => (!r || r.source !== "site" || r.kind !== "consult" ? "그 신청을 찾지 못했어요"
+    : isFree(r) ? `돈을 안 받기로 한 신청이라 바꾸지 않았어요 · #${r.id}`
     : r.paid_status === "paid" ? `이미 입금 확인된 신청이에요 · #${r.id}`
       : r.paid_status !== "unpaid" || r.intake_state !== "awaiting_deposit" || r.done_at || !["pending", "confirmed", "scheduled"].includes(r.status) ? `취소됐거나 끝난 신청이라 바꾸지 않았어요 · #${r.id}` : null);
   // 이 입금을 이 신청에 써도 되는가 — 다른 신청에 이미 쓴 돈이면 까닭

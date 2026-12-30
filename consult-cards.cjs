@@ -75,6 +75,8 @@ function depositLine(r, cand) {
     const t = kst(Date.parse(cand.occurred_at || cand.posted_at || ""));
     return `입금 확인 후보 · 통장 ${t.mo}/${t.d} ${hm(t)} ${Number(cand.amount).toLocaleString("ko-KR")}원 · 회계 대조 전`;
   }
+  // 사이트 신청은 금액 칸이 0 으로 저장된다(신청 먼저 · 입금 나중) — 무료로 정한 상담이 아니면 돈을 아직 못 받은 것이다
+  if (r.charge_type !== "free" && !Number(r.fee) && r.source === "site" && typeOf(r) === "level_test") return "입금 확인 전";
   if (r.charge_type === "free" || !Number(r.fee)) return "무료";
   return `입금 전 · ${Number(r.fee).toLocaleString("ko-KR")}원`;
 }

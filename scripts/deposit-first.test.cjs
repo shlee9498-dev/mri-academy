@@ -24,7 +24,7 @@ function fake({ consults = [], alerts = [], on = true, list, at = NOW } = {}) {
   const db = { consults: consults.map((r) => ({ ...r })), consult_cards: [], bank_alerts: alerts.map((r) => ({ ...r })), ops_state: [] };
   const st = { at, dms: [], posts: [], logs: [], dmOk: true, postOk: true, hook: {} };
   const setKey = (key, value) => { const r = db.ops_state.find((x) => x.key === key); if (r) r.value = value; else db.ops_state.push({ key, value }); };
-  if (on !== undefined) setKey(D.SWITCH_KEY, { on });
+  if (on !== null) setKey(D.SWITCH_KEY, { on });
   if (list !== undefined) setKey(D.LIST_KEY, { on: list });
   const dec = decodeURIComponent;
   const conds = (q) => q.split("&").filter((x) => !/^(select|order|limit)=/.test(x)).map((x) => { const i = x.indexOf("="); return [x.slice(0, i), dec(x.slice(i + 1))]; });
@@ -56,7 +56,7 @@ const click = (h, customId, userId = OWNER) => h.d.onButton({ customId, userId }
 
 // ═══ 스위치 · 범위 ═══
 test("스위치 — 행이 없거나 못 읽거나 꺼져 있으면 옛 방식 · 켜져 있어도 「레벨 테스트」만", async () => {
-  assert.equal(await fake({ on: undefined }).d.wants("레벨 테스트"), false);
+  assert.equal(await fake({ on: null }).d.wants("레벨 테스트"), false);
   assert.equal(await fake({ on: false }).d.wants("레벨 테스트"), false);
   const bad = fake(); bad.st.hook.get = () => { throw new Error("db"); };
   assert.equal(await bad.d.wants("레벨 테스트"), false);
@@ -321,6 +321,20 @@ test("목록 DM — 서버가 둘이어도 한 통 · 못 보냈으면 다시", 
   const f = fake({ consults: [row()] });
   f.st.dmOk = false; await f.d.tick(); f.st.dmOk = true; await f.d.tick(); await f.d.tick();
   assert.equal(f.st.dms.length, 1);
+});
+test("돈을 안 받기로 한 신청 — 목록과 통장 글 단추에 안 나오고 전에 나간 단추를 눌러도 안 바뀐다", async () => {
+  const free = { charge_type: "free", free_reason: "service" };
+  const h = fake({ consults: [row(), row({ id: 502, ...free }), row({ id: 503, registered_by: "session", intake_state: null, ...free })] });
+  const before = JSON.stringify(h.db.consults.slice(1));
+  await h.d.tick();
+  assert.match(h.st.dms[0].text, /1건 있어\n· 신청 #501 /);
+  const ids = (l) => l.flatMap((r) => r.components).map((b) => b.custom_id);
+  assert.deepEqual(ids(h.st.dms[0].components), ["ltpaid:ask:501:0"]);
+  assert.deepEqual(ids((await h.d.attach({ alert: alertRow(), text: "x", components: [] })).components), ["ltpaid:ask:501:9001"]);
+  assert.match((await click(h, "ltpaid:ask:502:0")).asked.content, /안 받기로 한 신청/);
+  assert.match((await click(h, "ltpaid:yes:502:0")).content, /안 받기로 한 신청/);
+  assert.equal(JSON.stringify(h.db.consults.slice(1)), before);
+  const only = fake({ consults: [row({ ...free })] }); await only.d.tick(); assert.equal(only.st.dms.length, 0, "무료 신청만 있으면 목록을 보내지 않는다");
 });
 
 // ═══ 이어 붙인 곳(글로 확인) ═══
