@@ -14,6 +14,8 @@ const NEXT = TERMS.slice(TERMS.indexOf('id="terms-next"'), TERMS.indexOf("</deta
 
 // 표를 바꾼 판을 하나 더 읽는다 — 비워 둔 값이 어디에도 안 보이는지 본다
 const withPasses = (rows) => withSource((s) => s.replace(/var PASSES = \[[\s\S]*?\];/, "var PASSES = " + JSON.stringify(rows) + ";"));
+const OPEN = withSource((s) => s.replace("var SALE_OPEN = false;", "var SALE_OPEN = true;"));
+const PAGES = read("site-files.txt").split("\n").map((l) => l.trim()).filter((l) => l.endsWith(".html"));
 function withSource(change) {
   const box = { module: { exports: {} } }, src = change(SRC);
   assert.notEqual(src, SRC, "바꿀 줄을 찾지 못했다");
@@ -34,7 +36,7 @@ test("시간과 값 — 오너가 정한 표 그대로", () => {
   assert.equal(H.fromText(), "8시간 99,000원부터");
   assert.equal(H.listText(), "8시간 99,000원, 24시간 290,000원, 48시간 550,000원");
   assert.equal(H.offAirText(), "8시간 150,000원, 24시간 440,000원, 48시간 830,000원");
-  assert.deepEqual(H.PASSES.map(H.personalText), ["개인레슨만 하면 2번이고 2시간이 남아요", "개인레슨만 하면 8번이에요", "개인레슨만 하면 16번이에요"]);
+  assert.deepEqual(H.PASSES.map(H.personalText), ["개인레슨 2번을 받고 남는 2시간은 직강에 써요", "개인레슨만 하면 8번이에요", "개인레슨만 하면 16번이에요"]);
 });
 
 test("서버 표와 같다 — 시간 · 값 · 개인레슨 글 · 이용 기간", async (t) => {
@@ -68,38 +70,82 @@ test("개인레슨 글은 오너가 정한 글자 그대로 — 첫 화면 · �
   }
 });
 
-test("가격 옆 조건 — 방송 값 · 들은 만큼 · 이용 기간 · 시간 단위 환불을 모두 적는다", () => {
+test("가격 옆 조건 — 방송 값 · 들은 만큼 · 이용 기간 · 환불을 모두 적는다", () => {
   const t = H.terms().join(" ");
-  for (const w of ["방송과 유튜브", "들은 만큼만 빠져요", "결제한 날부터 6개월", "남은 시간만큼", "위약금은 없어요"]) assert.ok(t.includes(w), w);
+  for (const w of ["방송과 유튜브", "들은 만큼만 빠져요", "결제한 날부터 6개월", "30일 전과 7일 전에 유비서", ...H.REFUND_TEXT]) assert.ok(t.includes(w), w);
+  assert.doesNotMatch(t, /위약금은 없어요|수수료/);
+});
+
+test("새 환불 규칙 — 7일 안 전부, 그 뒤 10%, 0원 아래로는 안 내려간다", () => {
+  assert.equal(H.refundWon(290000, 24, 0, 7), 290000);
+  assert.equal(H.refundWon(290000, 24, 6, 7), 217500);
+  assert.equal(H.refundWon(290000, 24, 6, 8), 188500);
+  assert.equal(H.refundWon(99000, 8, 6, 8), 14850);
+  assert.equal(H.refundWon(99000, 8, 8, 8), 0);
+  assert.equal(H.refundExample(), "보기: 24시간을 290,000원에 사서 6시간을 쓰고 7일이 지났으면 290,000 - 72,500 - 29,000 = 188,500원을 돌려드려요");
+  for (const [n, h] of [["첫 화면", INDEX], ["공지", NOTICE]]) assert.ok(h.includes(`data-hp="refundex">${H.refundExample()}<`), n);
+  const law = text(NEXT);
+  for (const w of ["결제한 날부터 7일 이내: 쓰지 않은 시간의 값 전액 · 위약금 없음", "결제 금액 − 쓴 시간의 값 − 결제 금액의 10%(위약금)", "계산한 금액이 0원보다 작으면 0원으로 합니다", "카드 결제와 계좌이체의 기준이 같고", "이용 기간이 끝나면 남은 시간은 환불하지 않습니다", "회사가 수업을 그만두게 되면 이용 기간 안에 남은 시간의 값을 10%를 빼지 않고 전액 환불합니다", "끝나기 30일 전과 7일 전에"]) assert.ok(law.includes(w), w);
+});
+
+test("새 규칙은 1월 9일부터 새로 산 시간권만 — 전에 산 분의 위약금 없음은 그대로이고, 뺀 말은 어디에도 없다", () => {
+  const law = text(NEXT);
+  assert.ok(law.includes("2027년 1월 9일부터 새로 결제한 시간권에는 오른쪽 칸을, 그 밖의 회차와 시간에는 왼쪽 칸을 적용합니다"));
+  assert.ok(law.includes("그 전에 결제한 회차, 무료로 드린 회차, 그 회차를 바꾼 시간, 결제한 날을 알 수 없는 회차에는 전과 같이 위약금, 이용 기간의 추가, 경고, 직강 불참 차감이 없습니다"));
+  assert.match(NEXT, /<td>레슨 수강권\(전에 결제한 회차\)<\/td><td><b>남은 회차 × 회당 단가 · 위약금 없음/);
+  assert.ok(NOTICE.includes("남은 회차 × 회당 단가로 돌려드리고 위약금은 없어요"));
+  assert.ok(INDEX.slice(INDEX.indexOf('id="oldPass"')).includes("위약금은 없"));
+  for (const f of PAGES) {
+    const h = f === "terms.html" ? NOTICE + NEXT : read(f);
+    assert.doesNotMatch(h, /24,750|카드 수수료|1월 2일(부터| 전에) (결제|사는)|2027년 1월 2일부터 결제|남은 시간 × 1시간 값/, f);
+    assert.doesNotMatch(h, /1월 9일 결제분|레벨 ?테스트 먼저/, f + " 옛 1월 9일 규칙");
+  }
+});
+
+test("판매 스위치 하나 — 꺼 두면 신청 단추와 카드 단추가 없고 「1월 9일부터 신청할 수 있어요」만 보인다", () => {
+  assert.equal(H.SALE_OPEN, false, "1월 9일 전에는 꺼 둔다");
+  assert.equal(H.SALE_WAIT, "1월 9일부터 신청할 수 있어요");
+  assert.doesNotMatch(SRC, /new Date|Date\.now/, "날짜로 저절로 켜지지 않는다");
+  const run = (h) => { const d = fakeDoc([["data-hp-cards"], ["data-hp", "applyhow"], ["data-hp", "salewait"]]), root = {}; d.documentElement = { setAttribute: (k, v) => { root[k] = v; } }; h.fill(d); return { d, root }; };
+  const off = run(H), on = run(OPEN);
+  assert.deepEqual([off.root["data-hour-sale"], on.root["data-hour-sale"]], ["off", "on"]);
+  assert.equal(off.d.els[1].textContent, H.SALE_WAIT);
+  assert.equal(on.d.els[1].textContent, "디스코드로 신청해요");
+  assert.doesNotMatch(off.d.els[0].textContent, /결제하기/);
+  // 화면 — 스크립트를 못 읽어도 닫힌 채다
+  for (const [n, h] of [["첫 화면", INDEX], ["신청서", APPLY]]) {
+    assert.ok(h.includes('html:not([data-hour-sale="on"]) .sale-on{display:none') , n + " 닫는 규칙");
+    assert.ok(h.includes(`data-hp="salewait">${H.SALE_WAIT}<`), n + " 기다리는 글");
+  }
 });
 
 test("취소할 수 있는 때 — 결제한 날로 나눈 표가 공지와 새 약관에 똑같이 있다", () => {
   assert.deepEqual(Object.values(H.CANCEL).map((c) => [c.before, c.after]), [["시작 1시간 전까지", "시작 3시간 전까지"], ["시작 3시간 전까지", "전날 밤 9시 정각까지"], ["시작 3시간 전까지", "시작 3시간 전까지"]]);
   for (const [n, h] of [["공지", NOTICE], ["새 약관", NEXT]]) for (const c of Object.values(H.CANCEL)) assert.ok(text(h).includes(`${c.name} ${c.before} ${c.after}`), `${n} ${c.name}`);
-  assert.ok(text(NEXT).includes("2027년 1월 2일 전에 결제한 이용자에게는 왼쪽 칸을 적용합니다"));
-  assert.ok(text(NOTICE).includes("1월 2일 전에 결제한 분은 왼쪽 칸이에요"));
+  assert.ok(text(NOTICE).includes("오른쪽 칸은 1월 9일부터 시간권을 새로 산 분만이에요"));
   for (const w of ["결제한 날을 알 수 없으면 왼쪽 칸", "전에 결제한 직강 회차로 개인레슨을 예약한 경우에도 왼쪽 칸"]) assert.ok(text(NEXT).includes(w), w);
   // 새로 사는 분에게는 새 규칙만, 전에 산 분에게는 전 규칙만 보인다
   const now = H.CANCEL_TEXT.join(" ");
-  assert.ok(now.includes("전날 밤 9시 정각까지") && now.includes("직강은 시작 3시간 전까지") && !now.includes("1시간 전까지"));
-  assert.ok(now.includes("예약하면 취소해도 돌려받을 수 없어요") && now.includes("우리 쪽 사정으로 취소하면 언제든 모두 돌려드려요"));
+  assert.ok(now.includes("전날 밤 9시 정각까지") && now.includes("직강은 시작 3시간 전까지") && !now.includes("개인레슨은 시작 3시간 전까지") && !now.includes("직강은 시작 1시간 전까지"));
+  assert.ok(now.includes("예약하면 취소해도 돌려받을 수 없어요") && now.includes("우리 쪽 사정으로 취소하면 언제든 모두 돌려드리고 경고도 없어요"));
+  assert.ok(NOTICE.includes("늦게 취소하면 많아도 1시간 48분까지만 빠져요") && text(NEXT).includes("1시간 48분을 넘겨 차감하지 않습니다"));
   assert.ok(INDEX.slice(INDEX.indexOf('id="oldPass"')).includes(`data-hp="cancelbefore">${H.CANCEL_BEFORE_TEXT}<`));
 });
 
 test("통합반의 직강 8회와 전에 산 분의 불참 — 공지 · 새 약관 · 신청 화면에 적는다", () => {
-  assert.equal(H.COMBO_CANCEL_TEXT, "통합반에 든 직강 8회는 시작 1시간 전까지 취소하면 안 빠져요");
+  assert.equal(H.COMBO_CANCEL_TEXT, "통합반에 든 직강 8회는 시작 1시간 전까지 취소하면 안 빠져요. 경고도 없고, 안 오셔도 안 빠져요");
   for (const [n, h] of [["공지", NOTICE], ["신청", APPLY]]) assert.ok(h.includes(`data-hp="combo">${H.COMBO_CANCEL_TEXT}<`), n);
   assert.ok(NOTICE.includes(`data-hp="noshowbefore">${H.NOSHOW_BEFORE_TEXT}<`));
   assert.ok(text(NEXT).includes("통합반에 포함된 직강 8회는 결제한 날과 관계없이 시작 1시간 전까지 취소하면 차감하지 않습니다"));
-  assert.ok(text(NEXT).includes("직강을 예약하고 참여하지 않아도 회차를 차감하지 않습니다. 회차를 시간으로 바꾼 뒤에도 같습니다"));
+  assert.ok(text(NEXT).includes("직강을 예약하고 참여하지 않아도 회차를 차감하지 않으며 경고도 기록하지 않습니다. 회차를 시간으로 바꾼 뒤에도 같습니다"));
 });
 
-test("직강을 늦게 취소하거나 안 온 때 — 비어 있으면 안 보이고, 채우면 네 곳에 나온다", () => {
-  const slot = [["data-hp-cancel"], ["data-hp", "teamlatelaw"]], show = (h) => { const d = fakeDoc(slot); d.els[1].hidden = true; h.fill(d); return d.els; };
-  assert.ok(NEXT.includes('<li data-hp="teamlatelaw" hidden></li>'));
-  if (!H.TEAM_LATE.text) { const [list, law] = show(H); assert.deepEqual([list.kids.length, law.hidden], [4, true]); }
-  const [list, law] = show(withSource((s) => s.replace(/var TEAM_LATE = .*;/, 'var TEAM_LATE = { text: "가짜 규칙이에요", law: "가짜 규칙입니다." };')));
-  assert.deepEqual([list.kids.length, list.kids[3].textContent, law.hidden, law.textContent], [5, "가짜 규칙이에요", false, "가짜 규칙입니다."]);
+test("직강을 늦게 취소하거나 안 온 때 — 경고 3번이면 1시간, 1시간도 안 남으면 바로 1시간", () => {
+  assert.ok(NEXT.includes(`<li data-hp="teamlatelaw">${H.TEAM_LATE.law}</li>`), "약관에 글자 그대로 적혀 있다");
+  for (const w of ["경고 1번", "경고가 3번이 되면 1시간이 빠지고", "바로 1시간이 빠져요"]) assert.ok(H.CANCEL_TEXT.join(" ").includes(w), w);
+  const d = fakeDoc([["data-hp-cancel"]]); H.fill(d);
+  assert.deepEqual(d.els[0].kids.map((k) => k.textContent), [...H.CANCEL_TEXT]);
+  assert.equal(H.CANCEL_TEXT.length, 6);
 });
 
 test("안 나가는 값 숨기기 — 한 곳을 끄면 값이 모두 빠지고 물어보라는 글만 남는다", () => {
@@ -121,14 +167,18 @@ test("조건은 직강에만 — 전에 산 분의 예외도 적는다", () => {
 
 test("카드 단추 — 그로블 상품 셋이 새 시간권 카드에만 붙고, 처음 값은 꺼짐이고, 동의해야 넘어간다", () => {
   assert.deepEqual(H.PASSES.map((p) => [p.hours, p.card]), [[8, "gD3mTv"], [24, "9tTaRh"], [48, "fKprge"]]);
+  const shut = fakeDoc([["data-hp-cards"]]); H.fill(shut);
+  assert.doesNotMatch(shut.els[0].textContent, /결제하기/, "꺼 두면 단추를 만들지 않는다");
   const doc = fakeDoc([["data-hp-cards"]]);
-  H.fill(doc);
-  const links = doc.els[0].kids.map((c) => c.kids.at(-1).kids[0]);
+  OPEN.fill(doc);
+  const links = doc.els[0].kids.map((c) => c.kids.at(-1).kids[1]);
   assert.deepEqual(links.map((a) => [a.textContent, a.href]), [["8시간 카드로 결제하기", "https://groble.im/products/gD3mTv"], ["24시간 카드로 결제하기", "https://groble.im/products/9tTaRh"], ["48시간 카드로 결제하기", "https://groble.im/products/fKprge"]]);
-  assert.ok(doc.els[0].kids.every((c) => c.kids.at(-1).className.includes("card-buy")));
+  assert.ok(doc.els[0].kids.every((c) => c.kids.at(-1).className.includes("sale-on")));
+  // 값이 보이는 칸마다 할 일이 있다 — 팔기 전에는 기다리는 글, 판 뒤에는 고른 시간이 들어간 디스코드 신청
+  assert.deepEqual(shut.els[0].kids.map((c) => c.kids.at(-1).textContent), [H.SALE_WAIT, H.SALE_WAIT, H.SALE_WAIT]);
+  assert.deepEqual(doc.els[0].kids.map((c) => { const b = c.kids.at(-1).kids[0]; return [b.textContent, b.a["data-discord-apply"], b.a["data-hours"]]; }), [["디스코드로 신청하기", "직강", "8"], ["디스코드로 신청하기", "직강", "24"], ["디스코드로 신청하기", "직강", "48"]]);
   for (const p of read("site-files.txt").split("\n").map((l) => l.trim()).filter((l) => l.endsWith(".html"))) for (const x of H.PASSES) assert.ok(!read(p).includes(x.card), `${p} 에 상품 주소를 따로 적지 않는다`);
-  assert.match(INDEX, /<main id="top"[^>]*data-lesson-card="off"/);
-  assert.ok(INDEX.includes('main:not([data-lesson-card="on"]) .card-buy{display:none}'));
+  assert.doesNotMatch(INDEX, /data-lesson-card/, "스위치는 하나뿐이다");
   // 동의 칸 — 체크하지 않으면 막고, 체크하면 그대로 간다
   const i = INDEX.indexOf('document.addEventListener("click", function (e) {\n  var a = e.target.closest'), code = INDEX.slice(i, INDEX.indexOf("\n});", i) + 4);
   let on; const wrap = { classList: { add() { wrap.need = true; } } }, box = { checked: false, closest: () => wrap, focus() { box.focused = true; } };
@@ -142,5 +192,5 @@ test("카드 단추 — 그로블 상품 셋이 새 시간권 카드에만 붙�
 
 test("이 파일이 사이트에 실리고, 값을 적는 화면이 모두 읽는다", () => {
   assert.ok(read("site-files.txt").split("\n").includes("hour-pass.js"));
-  for (const p of ["index.html", "apply.html", "terms.html", "scan.html", "yubi-test.html"]) assert.match(read(p), /<script src="\/?hour-pass\.js"><\/script>/, p);
+  for (const p of ["index.html", "apply.html", "terms.html", "scan.html", "yubi-test.html", "lesson-schedule.html"]) assert.match(read(p), /<script src="\/?hour-pass\.js"><\/script>/, p);
 });

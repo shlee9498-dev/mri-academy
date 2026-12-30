@@ -179,7 +179,7 @@ function loadValidityFn(html) {
 test("수강권 표기 · 쓰는 규칙 · 환불 규정 · 충전/포인트 흔적 0건 · 유효기간 보류 슬롯", () => {
   const RULE = "그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회";
   const REFUND = "남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불";
-  const HOUR_REFUND = "남은 시간 × 1시간 값 · 위약금 없음 · 처음 결제한 수단으로 환불";
+  const HOUR_REFUND = "결제 금액 − 쓴 시간의 값 − 결제 금액의 10%(위약금)";
   const terms = read("terms.html");
   assert.ok(terms.includes("회원 간 양도 및 현금화가 불가"), "약관 제6조의2 양도·현금화 불가");
   assert.ok(terms.includes("온라인 1:1·그룹 교육 수강권"), "약관 제6조의2 온라인 교육 수강권 명시");

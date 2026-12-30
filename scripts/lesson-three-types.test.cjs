@@ -15,9 +15,9 @@ const between = (s, a, b) => { const i = s.indexOf(a); assert.ok(i >= 0, a); con
 
 test("메인 첫 화면(예전 글)과 신청 화면에 세 가지 수업 소개가 있다", () => {
   const hero = between(read("index.html"), '<ul class="kinds"', "</ul>");
-  const apply = between(read("apply.html"), '<ul class="kinds"', "</ul>");
+  const apply = between(read("apply.html"), '<ul class="kinds"', "\n        </ul>");
   for (const w of ["<b>레벨테스트</b>", "<b>개인레슨</b>", "<b>스쿼드 강의</b>", LINES[1]]) assert.ok(hero.includes(w), w);
-  for (const l of ["<b>레벨테스트</b>", "<b>개인레슨, 이무리 직강</b>", "<b>스쿼드 강의</b>", LINES[0], "팀으로 같이 뛰면서 배워요. 주말 자유반과 통합반은 여기서 신청하고", "이 신청서로는 살 수 없고 디스코드로 신청해요"]) assert.ok(apply.includes(l), l);
+  for (const l of ["<b>레벨테스트</b>", "<b>개인레슨, 이무리 직강</b>", "<b>스쿼드 강의</b>", LINES[0], "팀으로 같이 뛰면서 배워요. 주말 자유반과 통합반은 여기서 신청하고", "이 신청서로는 살 수 없어요"]) assert.ok(apply.includes(l), l);
   assert.doesNotMatch(hero, /\d원|₩|1:1/);
   assert.match(read("apply.html"), /<h1>레벨테스트, 개인레슨, 스쿼드 강의 신청<\/h1>/);
 });
@@ -35,7 +35,7 @@ test("메인 첫 화면 제목 · FAQ — 레벨테스트로 붙여 쓰고, 개�
   assert.match(index, /<h1 id="plainH">배그 실력, 레벨테스트부터 같이 봐요<\/h1>/);
   const text = index.replace(/<\/?b>/g, "");
   assert.ok(text.includes("세 가지 중에 고르시면 돼요. ① 실력 진단부터 받고 싶으면 레벨테스트(20,000원 · 단품)로 다시보기 2개 이상과 초탄 · 습관을 60~90분 진단받아요"));
-  assert.ok(text.includes("이무리 원장과 둘이 배우고 싶으면 개인레슨이에요. 누구나 살 수 있고 디스코드로 신청해요"));
+  assert.ok(text.includes("이무리 원장과 둘이 배우고 싶으면 개인레슨이에요. 누구나 살 수 있어요. <span data-hp=\"applyhow\">1월 9일부터 신청할 수 있어요</span>"));
   assert.ok(!text.includes("처음 사는 분은 레벨테스트를 먼저 받아요"));
   assert.ok(text.includes("직강 신청 기준은 최근 2시즌"));
   assert.doesNotMatch(index, /레벨 테스트 신청/);

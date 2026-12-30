@@ -55,6 +55,9 @@ form,.steps{display:grid;gap:16px}
 .pass-sub{font-size:15px;font-weight:700;color:var(--ink)}
 .pass-terms:empty{display:none}
 .kinds .pass-go{display:flex;align-items:center;justify-content:center;min-height:52px;padding:0 18px;border-radius:14px;background:#fff;color:var(--pri);border:1.5px solid var(--lav-2);font-size:15.5px;text-decoration:none}
+html:not([data-hour-sale="on"]) .sale-on{display:none!important}
+html[data-hour-sale="on"] .sale-wait{display:none}
+.pass-wait{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:14px;background:#fff;font-size:15.5px;font-weight:700;color:var(--ink)}
 .kinds .pass-go:hover{border-color:var(--pri)}
 /* 고른 수업의 안내 — 나머지는 접어 둔다 */
 .rules{margin-top:20px;display:grid;gap:12px}
@@ -280,16 +283,17 @@ form,.steps{display:grid;gap:16px}
             <label><input type="radio" name="applyType" value="레벨 테스트" checked>레벨테스트 (20,000원 · 단품)</label>
           </div></li>
           <!-- 개인레슨과 직강은 시간권으로 듣고 신청은 디스코드로만 받는다. 시간 · 값 · 기간 · 문장은 hour-pass.js 한 곳 -->
-          <li id="hourPass"><b>개인레슨, 이무리 직강</b><span>이무리 원장 시간권으로 들어요. 이 신청서로는 살 수 없고 디스코드로 신청해요</span>
+          <li id="hourPass"><b>개인레슨, 이무리 직강</b><span>이무리 원장 시간권으로 들어요. 이 신청서로는 살 수 없어요</span>
           <div class="pass">
             <ul class="pass-rows" data-hp-rows><li>시간권 값은 디스코드에서 알려 드려요</li></ul>
+            <p class="pass-wait sale-wait" data-hp="salewait">1월 9일부터 신청할 수 있어요</p>
+            <div class="sale-on" data-discord-host><a class="pass-go" data-discord-apply="직강" data-where="apply_form" aria-expanded="false" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드로 신청하기</a></div>
             <p class="pass-must" data-hp="personal">개인레슨은 혼자 집중해서 봐 드리는 수업이라 1회에 3시간이 빠져요. 수업은 보통 1시간이고, 덜 풀린 문제가 있으면 1시간 반까지 봐 드려요</p>
             <ul class="pass-terms" data-hp-terms></ul>
             <p class="pass-sub">시간권 예약을 취소할 때</p>
             <ul class="pass-terms" data-hp-cancel></ul>
-            <a class="pass-go" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드로 신청하기</a>
           </div></li>
-          <li><b>스쿼드 강의</b><span>팀으로 같이 뛰면서 배워요. 주말 자유반과 통합반은 여기서 신청하고, 친구끼리 신청하는 팀 수업은 <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드로 문의</a>해요</span>
+          <li><b>스쿼드 강의</b><span>팀으로 같이 뛰면서 배워요. 주말 자유반과 통합반은 여기서 신청하고, 친구끼리 신청하는 팀 수업은 <a data-discord-apply="팀 수업" data-where="apply_team" aria-expanded="false" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드로 신청하기</a>해 주세요</span>
           <div class="opts">
             <label><input type="radio" name="applyType" value="주말 자유반">주말 자유반 (월 · 199,000원)</label>
             <label><input type="radio" name="applyType" value="주말 자유반 직강생가">주말 자유반 직강생가 (월 · 149,000원)</label>
@@ -458,7 +462,7 @@ form,.steps{display:grid;gap:16px}
           <!-- 7일 환불 — 오너 OK 11/9(「넣기」) · 문장은 계약 §9.61.5 확정본 그대로(#673 · 새로 짓지 않음 · 토스 심사 대상) -->
           <p data-for="test">신청 뒤 7일 안에 일정을 맞추지 못하면 20,000원을 전액 환불해요</p>
           <p data-for="weekend">주말 자유반은 시작 후 남은 주말 수 비례 환불 · 통합반은 정가 비(290,000 : 199,000)로 나눠 각각 비례 환불해요</p>
-          <p data-for="weekend" data-hp="combo">통합반에 든 직강 8회는 시작 1시간 전까지 취소하면 안 빠져요</p>
+          <p data-for="weekend" data-hp="combo">통합반에 든 직강 8회는 시작 1시간 전까지 취소하면 안 빠져요. 경고도 없고, 안 오셔도 안 빠져요</p>
           <p data-for="">모두 온라인 교육 상품이라 양도와 현금화는 되지 않아요. 정해진 상품으로만 신청할 수 있어요(임의 금액 입력 불가). 레벨 테스트(단품)는 예약한 날 진행해요</p>
           <p data-for="">전에 산 레슨 수강권과 직강은 남은 회차 × 회당 단가로 환불해요. 위약금은 없고 처음 결제한 수단으로 돌려드려요</p>
         </div>
@@ -599,6 +603,7 @@ form,.steps{display:grid;gap:16px}
 </div></footer>
 
 <script src="hour-pass.js"></script>
+<script src="discord-apply.js"></script>
 <script>
 const API_BASE = "https://mri-academy-production.up.railway.app";
 const form = document.getElementById("form");

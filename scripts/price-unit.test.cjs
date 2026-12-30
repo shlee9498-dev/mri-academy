@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const R = require("../lesson-rules.js");
+const H = require("../hour-pass.js");
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8").replace(/\r/g, "");
 const PAGES = read("site-files.txt").split("\n").map((l) => l.trim()).filter((l) => l.endsWith(".html"));
 const noCode = (h) => h.replace(/<!--[\s\S]*?-->/g, " ").replace(/^\s*\/\/.*$/gm, "");
@@ -15,7 +16,7 @@ const PRICE = /(?:10|20|30|100)\s*회[^\n]{0,80}?(?:55,000|105,000|150,000|480,0
 test("새로 파는 회차 상품이 어느 화면에도 없다 — 약관의 지난 가격 글만 남는다", () => {
   assert.deepEqual(PAGES.filter((p) => PRICE.test(noCode(read(p)).replace(/<[^>]+>/g, " "))), ["terms.html"]);
   for (const p of PAGES.filter((p) => p !== "terms.html")) {
-    const h = noCode(read(p));
+    const h = noCode(read(p)).replace(H.COMBO_CANCEL_TEXT, "");   // 통합반에 든 직강 8회의 취소 규칙은 그대로 적는다
     assert.doesNotMatch(h, /직강 ?(?:8|16)회|레슨 바로 시작|1월 9일(?:부터| 결제분부터)[^\n<]{0,20}그룹/, p);
     assert.doesNotMatch(h, /[?&](?:amp;)?track=\d+p/i, p + " 예전 결제 주소");
   }

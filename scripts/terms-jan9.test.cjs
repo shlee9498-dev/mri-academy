@@ -24,7 +24,7 @@ test("시행일 — 공지 · 두 약관의 날짜가 모두 lesson-rules.js 와
   assert.ok(NEXT.includes(`2027년 ${FROM}부터 시행하는 약관`));
   assert.ok(NEXT.includes(`시행 2027년 ${FROM}`));
   const days = [...new Set(text(NEXT).match(/2027년 \d+월 \d+일/g))].sort();
-  assert.deepEqual(days, ["2027년 1월 2일", `2027년 ${LAST}`, `2027년 ${FROM}`].sort());
+  assert.deepEqual(days, ["2027년 1월 2일", `2027년 ${FROM}`].sort());
 });
 
 test("시행 7일 전 공지(제3조) — 공지한 날과 시행일 사이가 7일 이상", () => {
@@ -43,18 +43,18 @@ test("전에 산 회차의 차감 — 공지와 새 약관이 서버 표와 같�
   assert.ok(text(NEXT).includes(`개인레슨은 1회에 ${H.PERSONAL_HOURS}시간을 차감합니다`));
 });
 
-test("정해진 글 — 전에 산 분 · 1월 8일까지 사는 분 · 환불 · 문의처", () => {
+test("정해진 글 — 전에 산 분 · 1월 2일~8일 · 환불 · 문의처", () => {
   assert.ok(text(NOTICE).includes("이미 결제하신 분은 낸 만큼 그대로 받으세요. 남은 회차는 한 분씩 확인해서 알려 드려요"));
   for (const w of ["본인이 좋다고 한 다음에만", "그 전에는 회차 그대로 써요", "환불을 고를 수도 있어요", "직강 회차는 첫 수업일부터 3개월 그대로예요", "시간으로 바꾼 뒤에는 둘 다 기간을 두지 않아요"]) assert.ok(text(NOTICE).includes(w), w);
   for (const w of ["이용자가 고른 뒤에만 시간으로 바꿉니다", "바꾸는 대신 제7조에 따른 환불을 고를 수 있습니다", "바꾼 시간에는 이용 기간을 두지 않습니다"]) assert.ok(text(NEXT).includes(w), w);
-  // 새 약관이 시작되기 전에 사는 분 — 결제하기 전에 조건을 보고 동의한다
-  assert.ok(text(NOTICE).includes("동의하신 다음에만 결제를 받아요"));
-  assert.ok(text(NEXT).includes("2027년 1월 8일까지 시간권을 결제하는 분에게는 회사가 결제 전에 제6조의2와 제7조의 시간권 조건을 알리고 동의를 받으며"));
-  assert.ok(text(NEXT).includes("남은 시간 × 1시간 값 · 위약금 없음"));
+  // 시간권은 새 약관이 시작되는 날부터 판다 — 그 전에 사는 분이 없어 따로 받는 동의도 없다
+  assert.ok(text(NOTICE).includes("1월 2일부터 8일까지는 새로 살 수 있는 레슨이 없어요"));
+  assert.ok(text(NEXT).includes(`시간권은 2027년 ${FROM}부터 판매합니다`));
+  assert.doesNotMatch(text(NOTICE) + text(NEXT), /8일까지 시간권을 결제하는 분|8일 사이에 시간권을 사는 분/);
   for (const s of [NOTICE, NEXT]) { assert.ok(s.includes("관전형 포함")); for (const w of ["배린이반", "주말 자유반", "통합반"]) assert.ok(s.includes(w), w); }
   assert.doesNotMatch(text(NOTICE) + text(NEXT), /5회(?:를|는|가)? ?=? ?3시간|처음 (?:사는|결제하는) 분은/);
   assert.ok(!/010-\d{4}-\d{4}/.test(NOTICE) && /href="https:\/\/discord\.gg\/[A-Za-z0-9]+"/.test(NOTICE));
-  assert.ok(NEXT.includes("고객센터 또는 디스코드로 알리고"));
+  assert.ok(NEXT.includes("고객센터 또는 디스코드로 사정을 알리면"));
   assert.ok(NEXT.includes("고객센터: 010-5264-9498"), "사업자 정보의 번호는 그대로");
 });
 
