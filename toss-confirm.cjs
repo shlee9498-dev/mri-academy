@@ -8,6 +8,8 @@
 //      바꾸는 것은 paid_status 하나(입금 전 · 취소 아닌 신청만) — 「신청 완료」 전환 · 원장 DM 은 level-test-intake 1분 틱이 그대로 한다.
 // ⚠️ 시크릿 키는 Railway 환경변수(TOSS_SECRET_KEY)에만. 프론트 · 깃허브 · 로그에 남기지 않는다.
 
+const { LESSON_STOP } = require("./course-hours.cjs");
+
 // 정본 상품표 — apply.html consultFee() 와 이름 · 금액이 같아야 한다(scripts/toss-pg-review.test.cjs 가 대조).
 //   30회 · 100회 의 두 번째 금액 = 이무리 유튜브 멤버십 첫 결제 10% 할인(index.html 가격표 · 1회 한정).
 //   until = 1월 8일까지 결제창에 뜨는 이름(「첫날 진단 포함」). 1월 9일 0시(KST)부터 화면이 name 을 쓴다 — 날짜는 lesson-rules.js 한 곳.
@@ -26,6 +28,17 @@ const PRODUCTS = Object.freeze([
 ]);
 const ALLOWED_AMOUNTS = Object.freeze([...new Set(PRODUCTS.flatMap((p) => p.amounts))]);
 const TEST_LABEL = "[PG 심사 테스트 결제 — 실제 입금 아님]";
+
+// 레슨 수강권은 2027-01-02 부터 새로 팔지 않는다(오너 2026-12-30). 그 전에 연 결제창에서 늦게 결제한 것만 받는다.
+//   주문번호의 상품 키와 창을 연 시각으로 가른다 — 토스에 승인 요청을 하기 전에 막아서 돈이 빠져나가지 않는다.
+//   키가 없는 주문은 이 표시가 생기기 전에 열린 창이라 그대로 둔다.
+const STOPPED = Object.freeze(["lesson10", "lesson20", "lesson30", "lesson100"]);
+const STOP_MS = Date.parse(`${LESSON_STOP}T00:00:00+09:00`);
+function stoppedOrder(orderId) {
+  if (!STOPPED.includes(productKeyFromOrderId(orderId))) return false;
+  const m = /-P[A-Za-z]+\d*-(\d{13})-/.exec(String(orderId));
+  return !(m && Number(m[1]) < STOP_MS);
+}
 
 const isTestKey = (secret) => String(secret || "").startsWith("test_");
 const allowedAmount = (n) => Number.isInteger(n) && ALLOWED_AMOUNTS.includes(n);
@@ -96,6 +109,7 @@ function createTossConfirm(deps) {
       if (!PAYMENT_KEY_RE.test(paymentKey) || !ORDER_ID_RE.test(orderId)) return res.status(400).json({ error: "invalid_params" });
       // ① 정본에 없는 금액 — 토스에 승인 요청 자체를 하지 않는다
       if (!allowedAmount(amount)) return res.status(400).json({ error: "invalid_amount" });
+      if (stoppedOrder(orderId)) return res.status(400).json({ error: "product_stopped" });
       const E = env();
       const secret = E.TOSS_SECRET_KEY;
       if (!secret) return res.status(503).json({ error: "no_toss_secret_key" });
@@ -145,4 +159,4 @@ function createTossConfirm(deps) {
   };
 }
 
-module.exports = { PRODUCTS, ALLOWED_AMOUNTS, TEST_LABEL, isTestKey, allowedAmount, matchProduct, productKeyFromOrderId, consultNoFromOrderId, alertText, createTossConfirm };
+module.exports = { PRODUCTS, stoppedOrder, ALLOWED_AMOUNTS, TEST_LABEL, isTestKey, allowedAmount, matchProduct, productKeyFromOrderId, consultNoFromOrderId, alertText, createTossConfirm };

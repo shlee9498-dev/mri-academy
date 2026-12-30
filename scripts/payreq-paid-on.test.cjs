@@ -1,5 +1,6 @@
 // node --test scripts/payreq-paid-on.test.cjs — 결제한 날을 신청에서 받고 승인 단계에서 고치기(계약 §9.91.8). 값은 전부 가짜다.
 "use strict";
+require("../lesson-rules.js").NEW_FOR_LESSONS = true;   // 1월 9일 새 규칙 셈을 본다 — 운영은 꺼져 있다(레슨 회차를 새로 안 판다 · scripts/lesson-old-rule.test.cjs)
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { parsePayreqBody } = require("../payreq-intake.cjs");

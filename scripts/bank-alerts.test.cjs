@@ -1,6 +1,7 @@
 "use strict";
 // node --test scripts/bank-alerts.test.cjs — 통장 입출금 알림 받기(docs/bank-alerts.md · §69)
 //   픽스처는 전부 가짜다(이름 「홍길동」 · 계좌 모양 숫자 · 금액). 실제 알림 글 · 계좌 번호 · 이름을 넣지 않는다.
+require("../lesson-rules.js").NEW_FOR_LESSONS = true;   // 1월 9일 새 규칙 셈을 본다 — 운영은 꺼져 있다(레슨 회차를 새로 안 판다 · scripts/lesson-old-rule.test.cjs)
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const b = require("../bank-alerts.cjs");
@@ -840,8 +841,13 @@ test("§9.92 옛 가격 입금 — 12월 31일 23:59 까지 통장에 들어온 
     assert.equal(h.db.payment_requests.length, 0);
     assert.match(h.dms[0].text, /통장에 들어온 시각을 못 읽어서/);
   }
-  // 새 가격 금액은 시각과 관계없이 저절로
-  for (const t of [null, "2027-01-01T00:00:00+09:00"]) assert.equal((await run(t, { amount: 150000 })).db.payments[0].games, 30);
+  // 새 가격 금액은 시각과 관계없이 저절로 · 150,000 은 직강 8시간(방송 안 나감)과 값이 같아 신청이 없으면 묻는다
+  for (const t of [null, "2027-01-01T00:00:00+09:00"]) {
+    assert.equal((await run(t, { amount: 105000 })).db.payments[0].games, 20);
+    h = await run(t, { amount: 150000 });
+    assert.deepEqual([h.db.payments.length, h.db.payment_requests.length], [0, 0]);
+    assert.match(h.dms[0].text, /30P \/ 이무리 직강 8시간\(방송 안 나감\)/);
+  }
   // 옛 가격으로 신청해 둔 분 — 신청은 그대로 짝이 되고 1월부터면 한 줄이 붙는다. 승인하면 신청에 적힌 옛 회차가 들어간다
   const req = (created_at) => ({ payment_requests: [{ id: 41, status: "pending", student_id: 99, student_name: "홍길동", kind: "판수", games: 33, amount: 140000, paid_on: "2026-12-31", pay_channel: "transfer", hold_note: null, created_at }] });
   h = await run("2026-12-31T23:59:00+09:00", { tables: req("2026-12-31T14:50:00Z") });
@@ -1221,7 +1227,10 @@ test("§9.45.8 열네 가지 — 신청과 입금이 어긋나도 포인트는 �
     ["신청 없이 새 가격 55,000", [], [55000], 10, "auto"],
     ["신청 110,000 · 입금 110,000", [reqRow(41, 110000, 20)], [110000], 0, "matched"],
     ["신청 없이 110,000(가격표에 없음)", [], [110000], 0, "ask"],
-    ["옛 가격 신청 140,000 · 150,000 입금", [reqRow(41, 140000, 33)], [150000], 0, "conflict"],
+    ["옛 가격 신청 90,000 · 105,000 입금", [reqRow(41, 90000, 21)], [105000], 0, "conflict"],
+    ["옛 가격 신청 140,000 · 150,000 입금(직강 8시간과 값이 같다)", [reqRow(41, 140000, 33)], [150000], 0, "ask"],
+    ["신청 150,000 · 입금 150,000", [reqRow(41, 150000, 30)], [150000], 0, "matched"],
+    ["신청 없이 150,000(직강 8시간과 값이 같다)", [], [150000], 0, "ask"],
     ["신청 45,000 · 입금 45,000", [reqRow(41, 45000, 10)], [45000], 0, "matched"],
     ["50시간 지난 신청 45,000 · 입금 45,000", [reqRow(41, 45000, 10, { created_at: new Date(JAN - 50 * 3600_000).toISOString() })], [45000], 0, "button"],
     ["신청 90,000 · 입금자 이름이 다름", [reqRow(41, 90000, 20)], [90000], 0, "ask", "박영수"],
@@ -1912,7 +1921,7 @@ test("§9.45.8 둘째 나중 3 1분 안의 똑같은 알림 — 저장하지 않
 
 // ═══ §9.45.8 셋째 — 먼저 승인한 신청의 돈이 신청과 다른 금액으로 이틀을 넘겨 늦게 알려짐 ═══
 test("§9.45.8 셋째 신청 45,000 을 승인한 뒤 55,000 알림이 늦게 옴 — 14일 안이면 묻고 저절로 넣지 않는다 · 15일이면 따로 낸 돈으로 본다", async () => {
-  for (const [ask, got] of [[45000, 55000], [55000, 45000], [140000, 150000]]) for (const [hours, asks] of [[1, true], [47, true], [49, true], [3 * 24, true], [13 * 24, true], [15 * 24, false]]) {
+  for (const [ask, got] of [[45000, 55000], [55000, 45000], [90000, 105000]]) for (const [hours, asks] of [[1, true], [47, true], [49, true], [3 * 24, true], [13 * 24, true], [15 * 24, false]]) {
     const h = guard7([reqRow(41, ask, 10)]), what = `${ask} 신청 · ${got} 입금 · ${hours}시간 뒤`;
     assert.equal((await h.card(41)).approved, true, what);
     h.tick(hours * HR); await h.send(dep(got));

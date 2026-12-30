@@ -11,6 +11,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = "fake-key";
 process.env.SESSION_SECRET = "test-session-secret";
 process.env.RAILWAY_PORTAL_SHARED_SECRET = "test-portal-secret";
 
+require("./lesson-sale.cjs");   // 앱이 레슨을 팔던 때의 목록으로 신청 길을 본다
 const closed = require("../closed-trainers.cjs");
 const pickMod = require("../trainer-pick.cjs");
 const bm = require("../bank-match.cjs");

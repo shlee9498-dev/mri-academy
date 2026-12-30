@@ -89,7 +89,7 @@ function mountOwnerPeriods(app, deps) {
       packs: enr.map((e, i) => {
         const p = packs[i], sid = Number(e.student_id);
         const noTest = !p.old && first.get(sid) === Number(e.id) && !Number(stu.get(sid)?.carry_games || 0) && !other.has(sid);
-        return { enrollmentId: Number(e.id), ...who(e), games: Number(e.games_total), registeredOn: kstDate(e.created_at), ...(kstDate(e.created_at) < R.NEW_RULES_FROM ? { early: true } : {}), ...view(p, today), ...(noTest ? { check: NO_TEST } : {}) };
+        return { enrollmentId: Number(e.id), ...who(e), games: Number(e.games_total), registeredOn: kstDate(e.created_at), ...(!R.NEW_FOR_LESSONS || kstDate(e.created_at) < R.NEW_RULES_FROM ? { early: true } : {}), ...view(p, today), ...(noTest ? { check: NO_TEST } : {}) };
       }),
       lengthless: lengthless.map((s) => ({ lessonId: Number(s.id), ...who(s), playedAt: s.played_at, points: Number(s.games), gamesPlayed: meta.get(Number(s.id))?.matches ?? null })),
     };

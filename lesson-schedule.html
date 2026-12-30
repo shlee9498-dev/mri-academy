@@ -90,11 +90,13 @@ main{padding-bottom:20px}
 
 <div class="applybar">
   <div class="in">
-    <div class="txt"><b>레벨테스트</b>는 신청서로, <b>원장 시간권</b>은 디스코드로 신청해요</div>
+    <div class="txt"><b>레벨테스트</b>는 신청서로 신청해요. <b>원장 시간권</b>은 <span data-hp="applyhow">1월 9일부터 신청할 수 있어요</span></div>
     <a href="apply.html">수강 신청</a>
   </div>
 </div>
 
+<script src="hour-pass.js"></script>
+<script>if (window.HOUR_PASS) HOUR_PASS.fill(document);</script>
 <script type="module">
 const API = "https://mri-academy-production.up.railway.app";
 const DOW = ["일","월","화","수","목","금","토"];

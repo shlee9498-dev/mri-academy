@@ -83,8 +83,8 @@ test("새 첫 화면 끄기 — 값 하나로 예전 글이 나오고, 신청 �
   assert.ok(!/\[data-first[^{]*\.go\b[^{]*\{[^}]*none/.test(INDEX));
 });
 
-test("카드 단추 — 옛 레슨 카드와 단추가 없고, 시간권 카드 단추는 처음 값이 꺼짐이다", () => {
-  assert.equal(attr("lesson-card"), "off");
+test("카드 단추 — 옛 레슨 카드와 단추가 없고, 시간권 판매는 처음 값이 꺼짐이다", () => {
+  assert.equal(HOUR_PASS.SALE_OPEN, false);
   assert.doesNotMatch(INDEX, /레슨 \d+회 수강권<\/b>|class="card-unit"/);
   assert.doesNotMatch(INDEX, /groble\.im\/products\/(?:gD3mTv|9tTaRh|fKprge)/, "상품 주소는 hour-pass.js 한 곳");
   assert.deepEqual(HOUR_PASS.PASSES.map((p) => [p.hours, p.won, p.card]), [[8, 99000, "gD3mTv"], [24, 290000, "9tTaRh"], [48, 550000, "fKprge"]]);

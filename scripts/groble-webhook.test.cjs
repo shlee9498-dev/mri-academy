@@ -4,6 +4,7 @@
 "use strict";
 
 const test = require("node:test");
+const HP = require("../hour-pass.js");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -648,6 +649,7 @@ function createPayreqHarness({
   fillImpl = null,
   dm = true,
   channel = true,
+  passCards = true,
 } = {}) {
   let at = NOW;
   const dms = [];
@@ -729,6 +731,7 @@ function createPayreqHarness({
     stateSet: async (k, v) => { opsState[k] = v; },
     createPayreq,
     payreqCard,
+    passCards,
     fetch: async (_u, o) => { posts.push(JSON.parse(o.body).content); return { ok: sw.channel, status: sw.channel ? 200 : 500 }; },
     env: () => ({ OWNER_API_KEY: OWNER_KEY, GROBLE_ALERT_WEBHOOK_URL: "https://discord.example/alert", ...env }),
     now: () => at,
@@ -740,23 +743,24 @@ function createPayreqHarness({
 }
 
 // 공식 문서 모양의 알림(전부 가짜 값)
-const official = ({ type = "payment.completed", id = "evt_1", order = "20261230ABC1", title = "이무리 개인레슨 30회 (6시간)", contentId = "9001", unit = 150000, quantity = 1, final = unit * quantity, name = "홍길동", refund, cancel, at = "2026-12-23T01:10:00+09:00" } = {}) => ({
+const official = ({ type = "payment.completed", id = "evt_1", order = "20261230ABC1", title = "이무리 직강 48시간", contentId = "9001", unit = 550000, quantity = 1, final = unit * quantity, name = "홍길동", refund, cancel, at = "2026-12-23T01:10:00+09:00" } = {}) => ({
   id, type, occurredAt: "2026-12-23T01:10:05+09:00",
   data: { object: { merchantUid: order, buyer: { displayName: name, email: "buyer@example.com", phoneNumber: "010-1234-5678" }, content: { id: contentId, title },
     options: [{ name: title, quantity, unitDiscountedPrice: unit }], pricing: { finalAmount: final }, payment: { purchasedAt: at }, ...(refund ? { refund } : {}), ...(cancel ? { cancelRequest: cancel } : {}) } },
 });
 
 // official() 과 내용이 같은 신청 줄
-const SAME = { status: "pending", pay_channel: "groble", kind: "판수", games: 30, quantity: 1, amount: 150000, paid_on: "2026-12-23", trainer_id: 1, trainer_name: "이무리", student_id: 101, deposit_ref: "20261230ABC1" };
+const SAME = { status: "pending", pay_channel: "groble", kind: "강의", games: null, quantity: 1, amount: 550000, paid_on: "2026-12-23", trainer_id: 1, trainer_name: "이무리", student_id: 101, deposit_ref: "20261230ABC1", memo: "이무리 직강 48시간" };
 
-test("세 상품의 값이 가격표 · 판매 주소와 같다", async () => {
-  const { PRICES } = await import("../config/payments.js");
-  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
-  for (const l of mod.GROBLE_LESSONS) {
-    assert.equal(PRICES[`lesson${l.games}`], l.won);
-    assert.ok(html.includes(`groble.im/products/${l.id}`), `${l.games}회 판매 주소`);
+test("세 상품은 hour-pass.js 한 곳에서 온다 — 상품 번호와 이름이 같은 시간권을 가리킨다", () => {
+  assert.deepEqual(HP.PASSES.map((p) => [p.card, p.hours, p.won]), [["gD3mTv", 8, 99000], ["9tTaRh", 24, 290000], ["fKprge", 48, 550000]]);
+  for (const p of HP.PASSES) {
+    const n = { productName: `이무리 직강 ${p.hours}시간`, contentId: "9001", amount: p.won };
+    assert.deepEqual(mod.passOf(n), { hours: p.hours, quantity: 1 }, "이름만 맞음");
+    assert.deepEqual(mod.passOf({ ...n, productName: "직강", contentId: p.card }), { hours: p.hours, quantity: 1 }, "번호만 맞음");
+    assert.deepEqual(mod.passOf({ ...n, contentId: HP.PASSES.find((x) => x !== p).card }), { reason: "mismatch" }, "번호와 이름이 다르다");
   }
-  assert.equal(mod.GROBLE_LESSONS.length, 3);
+  assert.equal(mod.GROBLE_LESSONS, undefined);
 });
 
 test("서명 — 맞으면 받고 · 틀림 · 5분 지남 · 본문 바뀜은 401 · 비밀값을 바꾼 뒤 이전 값 서명도 받는다", async () => {
@@ -790,14 +794,14 @@ test("비밀값이 없으면 — 토큰이 맞아도 승인 카드를 만들지 
   assert.equal((await h2.send(official())).body.payreqCreated, true);
 });
 
-test("이무리 개인레슨 결제 — 신청 1건 · 담당은 이무리 · 결제한 날은 그로블 결제 시각 · 본표 쓰기 0건", async () => {
+test("직강 시간권 결제 — 신청 1건 · 담당은 이무리 · 결제한 날은 그로블 결제 시각 · 본표 쓰기 0건", async () => {
   const h = createPayreqHarness();
   const r = await h.send(official());
   assert.equal(r.statusCode, 200);
   assert.equal(r.body.payreqCreated, true);
   assert.deepEqual(h.touchedWriteTables, ["payment_requests"], "오직 payment_requests 만 기록해야 함");
   const pr = h.createdPayreqs[0];
-  assert.deepEqual([pr.status, pr.pay_channel, pr.kind, pr.games, pr.quantity, pr.amount], ["pending", "groble", "판수", 30, 1, 150000]);
+  assert.deepEqual([pr.status, pr.pay_channel, pr.kind, pr.games, pr.quantity, pr.amount], ["pending", "groble", "강의", null, 1, 550000]);
   assert.deepEqual([pr.student_id, pr.student_name, pr.trainer_id, pr.trainer_name], [101, "홍길동", 1, "이무리"], "예전 담당(5)이 아니라 이무리");
   assert.deepEqual([pr.deposit_ref, pr.paid_on, pr.requested_by], ["20261230ABC1", "2026-12-23", "groble:webhook"]);
   assert.ok(!/결제일 안 적음/.test(pr.memo));
@@ -815,34 +819,45 @@ test("1월 8일 밤에 결제하고 알림이 9일에 와도 8일 결제다 · �
   delete none.data.object.payment; delete none.occurredAt;
   await h.send(none);
   assert.match(h.createdPayreqs[2].memo, /결제일 안 적음/);
-  assert.match(require("../payreq-paid-on.cjs").ruleLine(h.createdPayreqs[2]), /모름/);
 });
 
 test("동명이인은 비워 두고 승인할 때 고른다 · 수량 2개 · 쿠폰으로 깎인 값", async () => {
   const h = createPayreqHarness();
-  await h.send(official({ name: "김동명", title: "이무리 개인레슨 10회 (2시간)", unit: 55000, quantity: 2 }));
-  await h.send(official({ order: "C-1000", id: "evt_c1", title: "이무리 개인레슨 20회 (4시간)", unit: 105000, final: 95000 }));
+  await h.send(official({ name: "김동명", title: "이무리 직강 8시간", unit: 99000, quantity: 2 }));
+  await h.send(official({ order: "C-1000", id: "evt_c1", title: "이무리 직강 24시간", unit: 290000, final: 270000 }));
   const [two, coupon] = h.createdPayreqs;
-  assert.deepEqual([two.student_id, two.games, two.quantity, two.amount], [null, 20, 2, 110000]);
-  assert.deepEqual([coupon.games, coupon.amount], [20, 95000], "회차는 산 만큼 · 금액은 실제로 낸 돈");
+  assert.deepEqual([two.student_id, two.games, two.quantity, two.amount], [null, null, 2, 198000]);
+  assert.deepEqual([mod.passInMemo(two.memo).hours, mod.passInMemo(coupon.memo).hours, coupon.amount], [8, 24, 270000], "시간은 산 만큼 · 금액은 실제로 낸 돈");
 });
 
-test("상품 이름 — 새 이름과 전 이름(10P)을 같은 상품으로 받는다 · 상품 번호가 달라도 이름으로 안다", async () => {
-  for (const l of mod.GROBLE_LESSONS) for (const title of [`이무리 개인레슨 ${l.games}회 (${l.hours}시간)`, `이무리 개인레슨 ${l.games}회`, `이무리 개인레슨 ${l.games}P`]) {
-    const h = createPayreqHarness();
-    await h.send(official({ title, unit: l.won }));
-    assert.deepEqual(h.createdPayreqs.map((r) => [r.games, r.amount, r.quantity]), [[l.games, l.won, 1]], title);
-    assert.equal(l.hours, l.games / 5);
+test("전에 팔던 레슨 회차 이름이면 상품 번호가 맞아도 신청을 만들지 않는다 — 10 · 20 · 30회로 절대 들어가지 않는다", async () => {
+  for (const passCards of [true, false]) for (const [i, g, won] of [[0, 10, 55000], [1, 20, 105000], [2, 30, 150000]])
+    for (const title of [`이무리 개인레슨 ${g}회 (${g / 5}시간)`, `이무리 개인레슨 ${g}회`, `이무리 개인레슨 ${g}P`]) for (const unit of [won, HP.PASSES[i].won]) {
+      const h = createPayreqHarness({ passCards });
+      assert.equal((await h.send(official({ title, unit, contentId: HP.PASSES[i].card }))).statusCode, 200);
+      assert.equal(h.createdPayreqs.length + h.cardCalls.length, 0, title);
+      assert.match(h.dms[0], /이제 안 파는 레슨 회차 상품이야\. 회차는 넣지 않았어/);
+    }
+});
+
+test("시간이 저절로 들어가는 길이 준비되기 전 — 시간권을 사도 승인 카드 없이 손으로 넣으라고 알린다", async () => {
+  for (const p of HP.PASSES) for (const [title, contentId] of [[`이무리 직강 ${p.hours}시간`, "9001"], ["직강", p.card]]) {
+    const h = createPayreqHarness({ passCards: false });
+    assert.equal((await h.send(official({ title, contentId, unit: p.won }))).statusCode, 200);
+    assert.equal(h.createdPayreqs.length + h.cardCalls.length, 0);
+    assert.match(h.dms[0], new RegExp(`직강 시간권 ${p.hours}시간이야\\. 아직 시간이 저절로 들어가지 않으니 손으로 넣어줘`));
+    assert.match(h.dms[0], /「카드 결제 넣기」는 옛 레슨 회차가 들어가는 곳이라/);
   }
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8"), /passCards/);
 });
 
 test("P 상품이 아니거나 값이 가격표와 다르면 카드 없이 무엇이 팔렸는지만 알린다", async () => {
   const h = createPayreqHarness();
-  for (const [i, x] of [{ title: "1:1 정밀 레벨 테스트", unit: 20000 }, { title: "주말 자유반", unit: 199000 }, { title: "정규 레슨 30P" }, { unit: 140000 }, { quantity: 6 }, { title: "이무리 개인레슨 15회 (3시간)" }, { title: "이무리 개인레슨 30회 (4시간)" }].entries())
+  for (const [i, x] of [{ title: "1:1 정밀 레벨 테스트", unit: 20000 }, { title: "주말 자유반", unit: 199000 }, { title: "정규 레슨 30P" }, { unit: 830000 }, { quantity: 6 }, { title: "이무리 직강 15시간" }, { title: "이무리 직강 8시간" }].entries())
     assert.equal((await h.send(official({ order: `N-100${i}`, id: `evt_n${i}`, ...x }))).statusCode, 200);
   assert.equal(h.createdPayreqs.length + h.cardCalls.length, 0);
   assert.equal(h.dms.length, 7);
-  assert.match(h.dms[6], /가격이나 수량이 가격표와 달라서/, "회차와 시간이 안 맞는 이름");
+  assert.match(h.dms[6], /가격이나 수량이 가격표와 달라서/, "이름은 8시간인데 값은 48시간");
   assert.match(h.dms[0], /그로블에서 팔렸어: 1:1 정밀 레벨 테스트[\s\S]*회차가 들어가는 상품이 아니라서/);
   assert.match(h.dms[3], /가격이나 수량이 가격표와 달라서/);
   assert.match(h.dms[4], /가격이나 수량이 가격표와 달라서/);
@@ -899,11 +914,12 @@ test("비밀값이 16자보다 짧으면 없는 것과 같다 — 카드 0장 ·
 
 test("같은 주문번호 신청과 그로블 내용이 다르면 승인을 멈추고 무엇이 다른지 알린다 · DM 을 못 보냈으면 503(1-2)", async () => {
   const cases = [
-    [{ games: 10, amount: 55000 }, /회차: 신청 10회 \/ 그로블 30회[\s\S]*금액: 신청 55,000원 \/ 그로블 150,000원/],
+    [{ kind: "판수", games: 10, amount: 55000 }, /상품: 신청 레슨 10회 \/ 그로블 직강 48시간[\s\S]*금액: 신청 55,000원 \/ 그로블 550,000원/],
     [{ paid_on: "2026-12-20" }, /결제한 날: 신청 2026-12-20 \/ 그로블 2026-12-23/],
     [{ trainer_id: 5, trainer_name: "가짜트레이너" }, /담당: 신청 가짜트레이너 \/ 그로블 이무리/],
     [{ trainer_id: null, trainer_name: null }, /담당: 신청 없음 \/ 그로블 이무리/],
-    [{ games: 30, amount: 150000, paid_on: "2026-12-20", requested_by: "groble:owner" }, /결제한 날/],
+    [{ quantity: 2 }, /상품: 신청 직강 48시간 × 2 \/ 그로블 직강 48시간/],
+    [{ paid_on: "2026-12-20", requested_by: "groble:owner" }, /결제한 날/],
   ];
   for (const [x, want] of cases) {
     const h = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", ...x }], dm: false });
@@ -917,20 +933,20 @@ test("같은 주문번호 신청과 그로블 내용이 다르면 승인을 멈�
     assert.match(h.posts.at(-1), /#5 과 내용이 달라/);
   }
   // 이미 승인된 뒤 — 멈추지 못하니 알리기만 한다
-  const late = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", games: 10, status: "approved" }] });
+  const late = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", kind: "판수", games: 10, status: "approved" }] });
   assert.equal((await late.send(official())).statusCode, 200);
   assert.deepEqual([late.holds.length, late.dms.length], [0, 1]);
   assert.match(late.dms[0], /이미 승인된 신청이라 멈추지 못했어/);
   // 멈추려는 순간에 승인됐다 — 승인된 것으로 알린다 · 그 순간 반려됐다 — 503, 다시 오면 새 신청을 만든다
-  const mid = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", games: 10 }], holdImpl: async (_id, rows) => { rows[0].status = "approved"; } });
+  const mid = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", kind: "판수", games: 10 }], holdImpl: async (_id, rows) => { rows[0].status = "approved"; } });
   assert.equal((await mid.send(official())).statusCode, 200);
   assert.match(mid.dms[0], /이미 승인된 신청이라/);
-  const no = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", games: 10 }], holdImpl: async (_id, rows) => { rows[0].status = "rejected"; } });
+  const no = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", kind: "판수", games: 10 }], holdImpl: async (_id, rows) => { rows[0].status = "rejected"; } });
   assert.equal((await no.send(official())).statusCode, 503);
   assert.equal((await no.send(official())).body.payreqCreated, true);
   // 멈추기가 실패하면 503 이지만 원장에게는 바로 알린다 · 다시 오면 멈춘다
   let down = true;
-  const bad = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", games: 10 }], holdImpl: async () => { if (down) throw new Error("db"); } });
+  const bad = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, requested_by: "app:101", kind: "판수", games: 10 }], holdImpl: async () => { if (down) throw new Error("db"); } });
   assert.equal((await bad.send(official())).statusCode, 503);
   assert.match(bad.dms[0], /신청 #5과 그로블 내용이 달라/);
   assert.doesNotMatch(bad.dms[0], /승인을 멈춰 뒀어/);
@@ -940,11 +956,11 @@ test("같은 주문번호 신청과 그로블 내용이 다르면 승인을 멈�
 });
 
 test("결제한 날을 모르던 앱 신청 — 알림이 오면 그 날로 채우고 멈추지 않는다 · 다른 것이 다르면 채우고 멈춘다", async () => {
-  const unknown = { ...SAME, id: 5, requested_by: "app:101", paid_on: "2026-12-30", memo: "앱 카드 결제 신청 · 결제일 안 적음" };
+  const unknown = { ...SAME, id: 5, requested_by: "app:101", paid_on: "2026-12-30", memo: "앱 카드 결제 신청 · 결제일 안 적음 · 이무리 직강 48시간" };
   const h = createPayreqHarness({ paymentRequests: [{ ...unknown }] });
   assert.equal((await h.send(official())).statusCode, 200);
-  assert.deepEqual([h.paymentRequests[0].paid_on, h.paymentRequests[0].memo, h.holds.length, h.dms.length], ["2026-12-23", "앱 카드 결제 신청", 0, 0]);
-  const other = createPayreqHarness({ paymentRequests: [{ ...unknown, games: 10, amount: 55000 }] });
+  assert.deepEqual([h.paymentRequests[0].paid_on, h.paymentRequests[0].memo, h.holds.length, h.dms.length], ["2026-12-23", "앱 카드 결제 신청 · 이무리 직강 48시간", 0, 0]);
+  const other = createPayreqHarness({ paymentRequests: [{ ...unknown, kind: "판수", games: 10, amount: 55000 }] });
   await other.send(official());
   assert.deepEqual([other.paymentRequests[0].paid_on, other.holds.length], ["2026-12-23", 1]);
   assert.ok(!/결제한 날/.test(other.dms[0]));
@@ -969,7 +985,7 @@ test("원장에게 실제로 닿았을 때만 200 — 읽지 못한 알림 · �
   u.sw.channel = true;
   assert.equal((await u.send(noAmount)).statusCode, 200, "채널 글이 닿았다");
   // 승인된 주문의 환불 — DM 이 실패하면 채널 글에 신청 번호와 승인됨이 있다. 둘 다 실패면 503 이고 다시 오면 DM 이 간다
-  const refund = official({ type: "payment.refunded", id: "evt_r", refund: { amount: 150000, refundedAt: "2026-12-24T10:00:00+09:00" } });
+  const refund = official({ type: "payment.refunded", id: "evt_r", refund: { amount: 550000, refundedAt: "2026-12-24T10:00:00+09:00" } });
   const r = createPayreqHarness({ paymentRequests: [{ ...SAME, id: 5, status: "approved", requested_by: "groble:webhook" }], dm: false, channel: false });
   assert.equal((await r.send(refund)).statusCode, 503);
   r.sw.channel = true;
@@ -1038,11 +1054,11 @@ test("카드가 나간 결제에는 「수동 반영」을 적지 않는다 · �
   assert.match(h.posts[1], /수동 반영/);
   await h.send(official());
   const logs = JSON.stringify(h.logs);
-  for (const x of ["150000", "150,000", "20261230ABC1", "G-1", "199000"]) assert.ok(!logs.includes(x), x);
+  for (const x of ["550000", "550,000", "20261230ABC1", "G-1", "199000"]) assert.ok(!logs.includes(x), x);
 });
 
 test("환불이 온 대기 신청은 승인을 멈춘다 · 취소 요청만 온 것은 멈추지 않고 카드에 적는다 · 확인 안 된 알림은 못 멈춘다", async () => {
-  const refund = { type: "payment.refunded", id: "evt_r", refund: { amount: 150000, refundedAt: "2026-12-24T10:00:00+09:00" } };
+  const refund = { type: "payment.refunded", id: "evt_r", refund: { amount: 550000, refundedAt: "2026-12-24T10:00:00+09:00" } };
   const h = createPayreqHarness();
   await h.send(official());
   await h.send(official(refund));
@@ -1068,12 +1084,12 @@ test("처리 기록을 읽는 동안 온 알림도 다 읽을 때까지 기다�
   assert.deepEqual(h.createdPayreqs.map((r) => r.deposit_ref), ["Z-1"]);
 });
 
-test("낸 돈이 정가보다 크면 사람이 본다 · 비슷한 이름은 레슨 같다고 적는다", async () => {
+test("낸 돈이 정가보다 크면 사람이 본다 · 비슷한 이름은 시간권 같다고 적는다", async () => {
   const h = createPayreqHarness();
-  await h.send(official({ final: 200000 }));
+  await h.send(official({ final: 600000 }));
   assert.match(h.dms[0], /가격이나 수량이 가격표와 달라서/);
-  await h.send(official({ order: "V-1", id: "evt_v", title: "이무리 개인레슨 10회 특가", unit: 50000 }));
-  assert.match(h.dms[1], /이무리 개인레슨 같은데 모르는 상품 이름이라/);
+  await h.send(official({ order: "V-1", id: "evt_v", title: "이무리 직강 8시간 특가", unit: 90000 }));
+  assert.match(h.dms[1], /직강 시간권 같은데 모르는 상품 이름이라/);
   assert.equal(h.createdPayreqs.length, 0);
 });
 
@@ -1081,7 +1097,7 @@ test("승인 카드에 덧붙는 확인할 것 — 별명으로 찾은 사람 ·
   const row = { ...SAME, id: 5, requested_by: "groble:webhook", deposit_ref: "ABCD-1234" };
   const q = []; const sel = (rows) => async (_t, s) => { q.push(s); return rows; };
   assert.deepEqual(await mod.cardNotes(sel([row]), row), ["그로블 별명으로 찾은 사람이라 다를 수 있어"], "자기 자신은 빼고 본다");
-  assert.match(q[0], /pay_channel=eq\.groble&status=in\.\(pending,approved\)&amount=eq\.150000&order=id\.desc/);
+  assert.match(q[0], /pay_channel=eq\.groble&status=in\.\(pending,approved\)&amount=eq\.550000&order=id\.desc/);
   const app = { ...SAME, id: 4, requested_by: "app:101", deposit_ref: "abcd-1234" };
   assert.match((await mod.cardNotes(sel([app]), row))[1], /비슷한 신청 #4이 있어/);
   assert.match((await mod.cardNotes(sel([row]), app))[0], /비슷한 신청 #5이 있어/);
@@ -1089,10 +1105,10 @@ test("승인 카드에 덧붙는 확인할 것 — 별명으로 찾은 사람 ·
   // 결제한 날이 이틀 넘게 다르면 다른 결제 · 어느 한쪽이라도 모르면 날짜와 관계없이 알린다
   assert.equal((await mod.cardNotes(sel([{ ...app, paid_on: "2026-12-25" }]), row)).length, 1);
   assert.equal((await mod.cardNotes(sel([{ ...app, paid_on: "2026-12-24" }]), row)).length, 2);
-  const late = { ...app, paid_on: "2026-12-30", memo: "앱 카드 결제 신청 · 결제일 안 적음" };
+  const late = { ...app, paid_on: "2026-12-30", memo: "앱 카드 결제 신청 · 결제일 안 적음 · 이무리 직강 48시간" };
   assert.match((await mod.cardNotes(sel([late]), row))[1], /비슷한 신청 #4이 있어/);
   assert.match((await mod.cardNotes(sel([row]), late))[0], /비슷한 신청 #5이 있어/);
-  assert.match((await mod.cardNotes(sel([]), { ...row, amount: 100 }))[1], /정가는 150,000원인데 더 적게 냈어/);
+  assert.match((await mod.cardNotes(sel([]), { ...row, amount: 100 }))[1], /정가는 550,000원인데 더 적게 냈어/);
   assert.match(fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8"), /groble-webhook\.cjs"\)\.cardNotes\(sbSelect, req\)\.catch/);
 });
 
@@ -1129,7 +1145,7 @@ test("취소 · 환불은 조용히 넘기지 않는다 — 이미 승인된 신
   assert.match(h.dms[1], /환불이 끝났어\(일부 금액\)[\s\S]*50,000원/);
   assert.match(h.dms[2], /100,000원/);
   assert.equal(h.createdPayreqs.length, 1);
-  for (const refund of [{ amount: 150000, refundedAt: "2026-12-26T10:00:00+09:00" }, { amount: 150000 }]) {
+  for (const refund of [{ amount: 550000, refundedAt: "2026-12-26T10:00:00+09:00" }, { amount: 550000 }]) {
     const first = createPayreqHarness();
     await first.send(official({ type: "payment.refunded", id: "evt_9", refund }));
     await first.send(official());

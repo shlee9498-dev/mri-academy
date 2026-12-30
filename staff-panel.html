@@ -788,12 +788,12 @@ function renderPeriods(){
     body = group("확인할 것",need.map(row))
       + group("길이를 안 적은 그룹 레슨",LP.lengthless.map(l=>`<div class="srow"><b>${esc(l.studentName||"이름 없음")}</b> <span class="muted">#${l.studentId}</span> · ${esc(l.playedAt)} · ${esc(l.trainerName||"담당 없음")} · ${l.points}회 씀<div class="muted" style="font-size:11px">트레이너 앱의 수업 고치기에서 길이를 적으면 회차가 다시 계산돼요</div></div>`))
       + group("나머지",rest.map(row))
-      + (early.length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">1월 8일까지 등록된 수강권 ${early.length}건</summary>
-        <div class="muted" style="font-size:11px;margin:6px 0">이용 기간이 없는 수강권이에요. 실제로 결제한 날이 1월 9일부터라면 결제한 날을 고쳐 주세요.</div>${early.map(row).join("")}</details>`:"");
-    if(!body) body='<div class="muted">1월 9일부터 등록된 수강권이 아직 없어요.</div>';
+      + (early.length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">이용 기간이 없는 레슨 회차 ${early.length}건</summary>
+        <div class="muted" style="font-size:11px;margin:6px 0">결제한 날을 몰라도 그대로 두면 돼요. 언제 넣었든 기간은 붙지 않아요.</div>${early.map(row).join("")}</details>`:"");
+    if(!body) body='<div class="muted">레슨 회차가 아직 없어요.</div>';
   }
   w.innerHTML=`<section class="ops"><h2 class="ops-h">수강권 이용 기간</h2>
-    <div class="muted" style="font-size:11px;margin-bottom:9px">1월 9일부터 결제한 수강권은 결제일부터 6개월 동안 써요. 결제일을 모르면 기간 없이 두고 여기에 보여요.</div>
+    <div class="muted" style="font-size:11px;margin-bottom:9px">레슨 회차에는 이용 기간이 없어요. 무료로 드린 회차와 직강 시간으로 바꾼 회차도 같아요. 1월 9일부터 새로 산 직강 시간권만 결제한 날부터 6개월이고 여기에는 나오지 않아요.</div>
     <div>${body}</div></section>`;
 }
 async function loadPeriods(){
