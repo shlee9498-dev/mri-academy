@@ -33,5 +33,35 @@ function mountPassRefund(app, { sbSelect, reqOwner, limit, today = () => kstToda
       res.json({ studentId: sid, on, passes });
     } catch (e) { console.error("[refund-preview]", e?.status || e?.message); res.status(503).json({ error: "unavailable" }); }
   });
+
+  // 이 시간권에 돌려드린 돈의 기록 — 원장이 「환불했어」를 누르기 전에 본다. 고르는 범위는 DB course_refund_ 와 같다
+  //   그로블은 일부 환불마다의 금액을 보낼 때도, 그때까지의 합을 보낼 때도 있어서 여기서 더하지 않고 하나씩 준다
+  app.get("/api/owner/course-passes/:courseId/refunds", limit("owner_pass_refunds", 60, 60_000), async (req, res) => {
+    const who = reqOwner(req);
+    if (who === null) return res.status(401).json({ error: "login_required" });
+    if (who === false) return res.status(403).json({ error: "owner_only" });
+    if (!/^[1-9]\d{0,14}$/.test(req.params.courseId)) return res.status(400).json({ error: "invalid_query" });
+    const cid = Number(req.params.courseId), order = (v) => String(v || "").trim().replace(/^groble:/, "") || null, back = (p) => p.kind === "refund" || p.amount < 0;
+    try {
+      const [[t], [c]] = await Promise.all([
+        sbSelect("course_terms", `select=hours,paid_on,paid_won,payreq_id,order_no&course_id=eq.${cid}&origin=eq.pass`), sbSelect("courses", `select=id,student_id&id=eq.${cid}`)]);
+      if (!t || !c) return res.status(404).json({ error: "not_found" });
+      const cols = "select=id,kind,amount,paid_at,deposit_ref&voided_at=is.null", marks = "select=id,day,won";
+      const [own, loose, byReq, byOrder] = await Promise.all([
+        sbSelect("payments", `${cols}&course_id=eq.${cid}`),
+        sbSelect("payments", `${cols}&student_id=eq.${Number(c.student_id)}&course_id=is.null&lesson_enrollment_id=is.null`),
+        t.payreq_id == null ? [] : sbSelect("course_refund_marks", `${marks}&payreq_id=eq.${Number(t.payreq_id)}`),
+        t.order_no ? sbSelect("course_refund_marks", `${marks}&order_no=eq.${encodeURIComponent(t.order_no)}`) : []]);
+      const paidRefs = new Set(own.filter((p) => p.amount > 0 && p.kind !== "refund").map((p) => order(p.deposit_ref)).filter(Boolean));
+      const row = (p, from) => ({ day: String(p.paid_at).slice(0, 10), won: Math.abs(Number(p.amount)), from });
+      const refunds = [...new Map([...byReq, ...byOrder].map((m) => [Number(m.id), m])).values()].map((m) => ({ day: m.day, won: m.won == null ? null : Number(m.won), from: "groble" }))
+        .concat(own.filter(back).map((p) => row(p, "payment")));
+      for (const p of loose.filter(back)) {
+        if (paidRefs.has(order(p.deposit_ref))) refunds.push(row(p, "payment"));
+        else if ((p.kind === "refund" || ["course", "adjust"].includes(p.kind)) && String(p.paid_at).slice(0, 10) >= t.paid_on) refunds.push(row(p, "unlinked"));
+      }
+      res.json({ courseId: cid, hours: Number(t.hours), paidWon: Number(t.paid_won), refunds: refunds.sort((a, b) => a.day.localeCompare(b.day)) });
+    } catch (e) { console.error("[pass-refunds]", e?.status || e?.message); res.status(503).json({ error: "unavailable" }); }
+  });
 }
 module.exports = { mountPassRefund };

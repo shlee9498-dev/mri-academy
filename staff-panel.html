@@ -946,16 +946,27 @@ function refundRow(p){
 function refundAnswer(p){
   const id=Number(p.courseId);
   return `<div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--line);font-size:12px"><b>일부만 환불했다면 골라 주세요</b>
-    <div class="muted" style="margin:3px 0 7px">「환불했어」를 누르면 새 예약이 멈춰요. 여기서 돈을 보내지는 않아요. 나중에 모두 돌려드렸으면 여기서 「환불했어」를 다시 눌러 주세요.</div>
+    <div class="muted" style="margin:3px 0 7px">「환불했어」를 누르면 새 예약이 멈추고, 「계속 쓰셔」로 되돌릴 수 없는 때가 있어요. 여기서 돈을 보내지는 않아요. 나중에 모두 돌려드렸으면 여기서 「환불했어」를 다시 눌러 주세요.</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px 8px"><button type="button" class="btn sm" onclick="answerRefund(${id},'refunded',this)">환불했어</button>
       <button type="button" class="btn sm" onclick="answerRefund(${id},'kept',this)">계속 쓰셔</button></div></div>`;
 }
+// 「환불했어」는 돌려드린 금액을 보고 한 번 더 답해야 간다. 금액을 못 읽으면 보내지 않는다
+const RF_FROM={ groble:"그로블 알림", payment:"결제 기록", unlinked:"어느 결제인지 안 적힘" };
+function refundAsk(r){
+  const rows=r.refunds.map(x=>`· ${atDay(x.day)} ${x.won==null?"금액 모름":won(x.won)+"원"} (${RF_FROM[x.from]})`);
+  return `직강 ${r.hours}시간 · 낸 돈 ${won(r.paidWon)}원\n\n${rows.length?"돌려드린 금액\n"+rows.join("\n"):"돌려드린 기록이 없어요. 통장과 그로블을 먼저 봐 주세요"}\n\n「환불했어」로 적을까요?\n새 예약이 멈춰요. 모두 돌려드린 기록이 있으면 「계속 쓰셔」로 되돌릴 수 없어요.`;
+}
 async function answerRefund(id,answer,btn){
   btn.disabled=true;
+  if(answer==="refunded"){
+    let r; try{ r=await api(`/api/owner/course-passes/${id}/refunds`); }
+    catch(e){ toast(RF_ERR[e.message]||(e.message==="not_found"?"그 시간권을 찾지 못했어요":"돌려드린 금액을 못 읽었어요. 잠시 뒤 다시 눌러 주세요"),true); btn.disabled=false; return; }
+    if(!confirm(refundAsk(r))){ btn.disabled=false; return; }
+  }
   try{
     const r=await api(`/api/owner/course-passes/${id}/refund-answer`,"POST",{answer});
     if(answer==="refunded") toast("환불했다고 적었어요. 새 예약이 멈춰요");
-    else if(r.state==="refunded") toast("결제 기록이 모두 무효라 계속 쓸 수 없어요. 결제 기록을 먼저 봐 주세요",true);
+    else if(r.state==="refunded") toast("모두 돌려드린 기록이 있어서 계속 쓰는 것으로 바꿀 수 없어요. 결제 기록을 먼저 봐 주세요",true);
     else toast("계속 쓴다고 적었어요. 예약도 그대로 돼요");
   }catch(e){ toast(RF_ERR[e.message]||(e.message==="not_found"?"그 시간권을 찾지 못했어요":"적혔는지 확인하지 못했어요. 다시 눌러 주세요"),true); }
   btn.disabled=false;

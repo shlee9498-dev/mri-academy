@@ -13,13 +13,13 @@ const won = (n) => Number(n || 0).toLocaleString("ko-KR");
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 function panel(hourPass, reply = async () => ({ ok: true, requestId: 1, cardSent: true })) {
-  const els = {}, calls = [], toasts = [];
+  const els = {}, calls = [], toasts = [], asks = [];
   const el = (id) => (els[id] ||= { _v: "", get value() { return this._v; }, set value(x) { this._v = String(x); }, innerHTML: "", textContent: "", checked: false, disabled: false, focus() {}, insertAdjacentHTML(_w, h) { this.innerHTML += h; } });      // 진짜 입력 칸처럼 글자로 바꿔 담는다
-  const fn = new Function("window", "document", "api", "toast", "won", "esc",
+  const fn = new Function("window", "document", "api", "toast", "won", "esc", "confirm",
     `${block}\nreturn { renderCardPay, cpWon, sendCardPay, loadRefund, refundRow, loadStrikes, voidStrike, attendRow, openCancel, closeCancel, cancelWord, cancelAttend, answerRefund, loadPassTools };`)(
-    { HOUR_PASS: hourPass }, { getElementById: el }, async (p, m, b) => { calls.push([p, m, b]); return reply(p, m, b); }, (t, bad) => toasts.push([t, !!bad]), won, esc);
+    { HOUR_PASS: hourPass }, { getElementById: el }, async (p, m, b) => { calls.push([p, m, b]); return reply(p, m, b); }, (t, bad) => toasts.push([t, !!bad]), won, esc, (t) => { asks.push(t); return reply.yes !== false; });
   fn.renderCardPay();
-  return { ...fn, el, calls, toasts, page: el("cardwrap").innerHTML, set: (o) => { for (const [k, v] of Object.entries(o)) el(k).value = v; } };
+  return { ...fn, el, calls, toasts, asks, page: el("cardwrap").innerHTML, set: (o) => { for (const [k, v] of Object.entries(o)) el(k).value = v; } };
 }
 const ON = { ...HP, SALE_OPEN: true }, OFF = { ...HP, SALE_OPEN: false };
 const options = (page) => [...page.slice(0, page.indexOf("</select>")).matchAll(/<option value="([^"]+)">([^<]+)/g)].map((m) => m.slice(1));
@@ -231,20 +231,27 @@ test("출석 취소 — 못 하면 까닭을 알려 주고, 경고를 못 읽어
   for (const [code, want] of [["already_cancelled", /이미 취소한/], ["bulk_row", /한 줄로 옮긴/], ["not_found", /찾지 못했어요/], ["HTTP 500", /확인하지 못했어요/]]) { err = code; await p.cancelAttend(31, {}); assert.match(p.toasts.at(-1)[0], want); }
 });
 
-test("일부 환불에 답하기 — 새로 산 시간권에만 있고, 「계속 쓰셔」 뒤에도 「환불했어」로 바꿀 수 있다", async () => {
-  let state = "refunded";
-  const p = panel(ON, async () => { if (state === "x") throw new Error("not_found"); return { ok: true, courseId: 1, state }; });
-  assert.match(p.refundRow(pass("2027-01-17", 6)), /answerRefund\(1,'refunded',this\).*[\s\S]*answerRefund\(1,'kept',this\)/);
-  assert.match(text(p.refundRow(pass("2027-01-17", 6))), /나중에 모두 돌려드렸으면 여기서 「환불했어」를 다시 눌러 주세요\. 환불했어 계속 쓰셔$/);
-  assert.match(p.refundRow({ courseId: 1, rule: "unknown", hours: 8, usedHours: 0, leftHours: 8, paidWon: null }), /answerRefund\(1,'refunded'/, "금액을 셈하지 못해도 답은 할 수 있다");
-  assert.doesNotMatch(p.refundRow({ rule: "old", hours: 8, usedHours: 2, leftHours: 6, fromGames: 8, paidWon: null }), /answerRefund/);
-  await p.answerRefund(1, "refunded", {});
-  assert.deepEqual([p.calls[0], p.toasts[0]], [["/api/owner/course-passes/1/refund-answer", "POST", { answer: "refunded" }], ["환불했다고 적었어요. 새 예약이 멈춰요", false]]);
-  await p.answerRefund(1, "kept", {}); assert.match(p.toasts[1][0], /모두 무효라/);
-  state = null; await p.answerRefund(1, "kept", {}); assert.match(p.toasts[2][0], /계속 쓴다고 적었어요/);
-  const btn = {}; state = "refunded"; await p.answerRefund(1, "refunded", btn);
-  assert.deepEqual([p.calls.at(-1)[2], btn.disabled, p.toasts.pop()[1]], [{ answer: "refunded" }, false, false]);
-  state = "x"; await p.answerRefund(1, "kept", {}); assert.match(p.toasts[3][0], /찾지 못했어요/);
+test("일부 환불에 답하기 — 새로 산 시간권에만 있고, 「환불했어」는 돌려드린 금액을 보고 한 번 더 답해야 간다", async () => {
+  const shown = panel(ON), unknown = { courseId: 1, rule: "unknown", hours: 8, usedHours: 0, leftHours: 8, paidWon: null };
+  assert.match(text(shown.refundRow(pass("2027-01-17", 6))), /「계속 쓰셔」로 되돌릴 수 없는 때가 있어요\. .*나중에 모두 돌려드렸으면 여기서 「환불했어」를 다시 눌러 주세요\. 환불했어 계속 쓰셔$/);
+  for (const r of [pass("2027-01-17", 6), unknown]) assert.match(shown.refundRow(r), /answerRefund\(1,'refunded',this\)[\s\S]*answerRefund\(1,'kept',this\)/);
+  assert.doesNotMatch(shown.refundRow({ rule: "old", hours: 8, usedHours: 2, leftHours: 6, fromGames: 8, paidWon: null }), /answerRefund/);
+
+  let state = "refunded", list = [{ day: "2027-01-20", won: 50000, from: "groble" }, { day: "2027-01-22", won: null, from: "groble" }, { day: "2027-01-25", won: 30000, from: "unlinked" }], fail = "";
+  const reply = async (path, m) => { if (fail) throw new Error(fail); return m === "POST" ? { ok: true, courseId: 1, state } : { courseId: 1, hours: 24, paidWon: 290000, refunds: list }; };
+  const p = panel(ON, reply), btn = {};
+  reply.yes = false; await p.answerRefund(1, "refunded", btn);
+  assert.deepEqual(p.calls, [["/api/owner/course-passes/1/refunds", undefined, undefined]], "아니라고 하면 안 보낸다"); assert.equal(btn.disabled, false);
+  assert.match(p.asks[0], /직강 24시간 · 낸 돈 290,000원\n\n돌려드린 금액\n· 1월 20일 50,000원 \(그로블 알림\)\n· 1월 22일 금액 모름 \(그로블 알림\)\n· 1월 25일 30,000원 \(어느 결제인지 안 적힘\)\n\n「환불했어」로 적을까요\?/);
+  reply.yes = true; list = []; await p.answerRefund(1, "refunded", btn);
+  assert.match(p.asks[1], /돌려드린 기록이 없어요\. 통장과 그로블을 먼저/);
+  assert.deepEqual([p.calls.at(-1), p.toasts.at(-1)], [["/api/owner/course-passes/1/refund-answer", "POST", { answer: "refunded" }], ["환불했다고 적었어요. 새 예약이 멈춰요", false]]);
+  await p.answerRefund(1, "kept", btn); assert.match(p.toasts.at(-1)[0], /모두 돌려드린 기록이 있어서/);
+  state = null; await p.answerRefund(1, "kept", btn); assert.match(p.toasts.at(-1)[0], /계속 쓴다고 적었어요/); assert.equal(p.asks.length, 2, "「계속 쓰셔」는 묻지 않는다");
+  await p.answerRefund(1, "refunded", btn); assert.deepEqual(p.calls.at(-1)[2], { answer: "refunded" }, "「계속 쓰셔」 뒤에도 바꿀 수 있다");
+  const n = p.calls.length; fail = "unavailable"; await p.answerRefund(1, "refunded", btn);
+  assert.deepEqual([p.calls.length, p.asks.length, btn.disabled], [n + 1, 3, false], "금액을 못 읽으면 묻지도 보내지도 않는다"); assert.match(p.toasts.at(-1)[0], /못 읽었어요/);
+  fail = "not_found"; await p.answerRefund(1, "kept", btn); assert.match(p.toasts.at(-1)[0], /찾지 못했어요/);
 });
 
 test("출석과 경고 화면이 읽는 이름이 서버가 보내는 이름과 같다", () => {

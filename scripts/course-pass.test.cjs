@@ -67,6 +67,29 @@ test("환불 미리 보기 화면 자료 — 새로 산 시간권만 금액 · �
   assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "pass-refund.cjs"), "utf8"), /sbInsert|sbPatch|sbRpc|app\.(post|put|delete)/);
 });
 
+test("돌려드린 금액 보기 — 이 시간권의 환불만, 더하지 않고 하나씩 · 못 읽으면 503 · 원장만", async () => {
+  const go = async ({ id = 1, who = { id: "9" }, term = { hours: 24, paid_on: "2027-01-09", paid_won: 290000, payreq_id: 70, order_no: "FAKE-1" }, fail } = {}) => {
+    const app = express(), seen = [];
+    mountPassRefund(app, { reqOwner: () => who, limit: () => (_q, _s, n) => n(), sbSelect: async (t, q) => {
+      seen.push(t); if (t === fail) throw Object.assign(new Error("down"), { status: 500 });
+      if (t === "course_terms") return term ? [term] : [];
+      if (t === "courses") return [{ id: 1, student_id: 101 }];
+      if (t === "course_refund_marks") return /payreq_id=eq\.70/.test(q) ? [{ id: 1, day: "2027-01-20", won: 50000 }, { id: 2, day: "2027-01-22", won: null }] : /order_no=eq\.FAKE-1/.test(q) ? [{ id: 1, day: "2027-01-20", won: 50000 }] : assert.fail(q);
+      if (/&course_id=eq\.1$/.test(q)) return [{ id: 1, kind: "course", amount: 290000, paid_at: "2027-01-09", deposit_ref: "groble:FAKE-1" }, { id: 2, kind: "refund", amount: -10000, paid_at: "2027-01-21", deposit_ref: null }];
+      assert.match(q, /student_id=eq\.101&course_id=is\.null&lesson_enrollment_id=is\.null/); assert.match(q, /voided_at=is\.null/);
+      return [{ id: 3, kind: "refund", amount: -20000, paid_at: "2027-01-23", deposit_ref: "FAKE-1" }, { id: 4, kind: "refund", amount: 30000, paid_at: "2027-01-25", deposit_ref: null }, { id: 5, kind: "refund", amount: -7000, paid_at: "2027-01-02", deposit_ref: null }, { id: 6, kind: "lesson", amount: -5000, paid_at: "2027-01-26", deposit_ref: null }, { id: 7, kind: "course", amount: 99000, paid_at: "2027-01-27", deposit_ref: null }];
+    } });
+    const srv = app.listen(0); await new Promise((r) => srv.once("listening", r));
+    try { const r = await fetch(`http://127.0.0.1:${srv.address().port}/api/owner/course-passes/${id}/refunds`); return { status: r.status, json: await r.json(), seen }; } finally { srv.close(); srv.closeAllConnections?.(); }
+  };
+  assert.deepEqual((await go()).json, { courseId: 1, hours: 24, paidWon: 290000, refunds: [
+    { day: "2027-01-20", won: 50000, from: "groble" }, { day: "2027-01-21", won: 10000, from: "payment" }, { day: "2027-01-22", won: null, from: "groble" }, { day: "2027-01-23", won: 20000, from: "payment" }, { day: "2027-01-25", won: 30000, from: "unlinked" }] });
+  assert.deepEqual([(await go({ id: 0 })).status, (await go({ term: null })).status], [400, 404]);
+  for (const [who, status] of [[null, 401], [false, 403]]) { const r = await go({ who }); assert.deepEqual([r.status, r.seen.length], [status, 0]); }
+  const keep = console.error; console.error = () => {};
+  try { for (const fail of ["payments", "course_refund_marks", "course_terms"]) assert.equal((await go({ fail })).status, 503, fail); } finally { console.error = keep; }
+});
+
 test("아침 잔여 알림 — 시간으로 산 직강은 시간으로 적는다", () => {
   const row = (o) => ({ axis: "lec", id: 1, name: "가짜", course_id: 5, remain: 1.67, used: 6.33, total: 8, ...o });
   assert.match(remainDigest([row({ hourly: true })], {}).text, /가짜 #1: 잔여 5시간 \(수강 19시간 \/ 24시간\)/);
