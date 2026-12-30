@@ -487,6 +487,10 @@ footer{background:var(--foot);margin-top:40px;padding-block:28px 40px;font-size:
 .fl a{display:inline-flex;align-items:center;min-height:40px;font-weight:700;color:var(--ink)}
 footer details{margin-bottom:10px}
 footer summary{cursor:pointer;min-height:40px;display:inline-flex;align-items:center;font-weight:700;color:var(--pri)}
+.rule-news{margin:0 0 16px}
+.rule-news a{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 16px;min-height:52px;padding:12px 18px;border-radius:14px;background:var(--lav);color:var(--ink);font-size:15px;line-height:1.5}
+.rule-news span{color:var(--pri-dk);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.rule-news a:focus-visible{outline:2.5px solid var(--pri);outline-offset:2px}
 .legal{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
 .legal a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:#fff;font-weight:800;color:var(--ink);border:1.5px solid var(--line)}
 .refund{background:#fff;border-radius:16px;padding:12px 14px;margin-bottom:14px;color:var(--ink)}
@@ -732,6 +736,7 @@ html.vr-lock{overflow:hidden}
 
 <!-- 5 가격 — 오너 OK 11/27 · #715 · 계약 §9.82 그대로(11/27 결제분부터 · 총무 11/27 「12/1 예약 취소 → 오늘 반영」 · 토스 심사 대상) · 원장 직강 = 오너 OK 11/27(8회 29만 · 16회 55만 · 세트는 화면에서 내림) + 2026-12-13 오너 OK 「낮춰서 많이」(주말 자유반 199k · 직강생 149k · 체험 39k · 통합반 429k · q_1797181). 숫자 · 조건을 다듬지 않는다 -->
 <section id="plans" style="padding-top:8px" aria-label="가격"><div class="wrap">
+<p class="rule-news"><a href="terms.html#notice"><b>1월 9일 결제분부터 레슨 이용 규칙이 바뀌어요</b><span>무엇이 바뀌는지 보기</span></a></p>
 <div class="ptabs" role="tablist" aria-label="가격 종류"><button type="button" role="tab" id="tabLesson" aria-controls="lesson" aria-selected="true" data-tab="lesson">트레이너 레슨</button><button type="button" role="tab" id="tabDirect" aria-controls="direct" aria-selected="false" data-tab="direct" tabindex="-1">이무리 직강</button></div>
 <div class="tpanel" id="lesson" role="tabpanel" aria-labelledby="tabLesson">
 <div class="bgn" id="beginner">

@@ -312,7 +312,26 @@ tbody td:first-child {
   color: var(--mute);
 }
 
+/* 공지 · 약관 두 벌 */
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.doc-title { margin: 0; padding: 0; border: 0; font-size: 28px; font-weight: 800; line-height: 1.3; letter-spacing: -0.03em; }
+.notice { margin-bottom: 20px; }
+.notice > .upd { margin-bottom: 18px; }
+.notice h3 { margin: 28px 0 10px; font-size: 17px; font-weight: 700; line-height: 1.4; color: var(--ink); }
+.cmp td:nth-child(3) { color: var(--ink); font-weight: 600; }
+.notice-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 20px; }
+.tl { display: inline-flex; align-items: center; min-height: 44px; font-size: 14.5px; font-weight: 700; color: var(--pri-dk); text-decoration: underline; text-underline-offset: 4px; }
+.ver { margin-top: 14px; scroll-margin-top: 76px; }
+.ver > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 52px; padding: 12px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); font-weight: 700; font-size: 15.5px; line-height: 1.45; cursor: pointer; }
+.ver > summary:hover { border-color: var(--pri); }
+.ver > summary:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px; }
+.ver[open] > summary { margin-bottom: 12px; }
+.st { padding: 2px 10px; border-radius: 999px; background: var(--pri-soft); color: var(--pri-dk); font-size: 13px; font-weight: 700; }
+#notice { scroll-margin-top: 76px; }
+
 @media (max-width: 640px) {
+  .doc-title { font-size: 23px; }
+  .cmp td[data-th]::before { content: attr(data-th); display: block; margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--mute); }
   .wrap { padding: 18px 14px 56px; }
   .doc { padding: 26px 20px; border-radius: 20px; }
   h1 { font-size: 25px; }
@@ -357,6 +376,49 @@ tbody td:first-child {
 </header>
 
 <main class="wrap">
+  <!-- 공지와 약관은 이 파일 하나로 따로 올릴 수 있다. 시행일은 lesson-rules.js 와 같아야 한다(scripts/terms-jan9.test.cjs) -->
+  <section class="doc notice" id="notice" aria-labelledby="noticeH">
+      <h2 class="doc-title" id="noticeH">1월 9일 결제분부터 레슨 이용 규칙이 바뀌어요</h2>
+      <p class="upd">공지한 날 2027년 1월 2일 · 시행일 2027년 1월 9일</p>
+      <p>1월 8일까지 결제한 회차에는 이용 기간이 생기지 않고, 그룹 레슨도 한 판에 1회씩 빠져요. 바뀌는 규칙은 1월 9일부터 결제한 회차에만 적용돼요.</p>
+      <div class="table-wrap">
+        <table class="cmp">
+          <thead><tr><th><span class="vh">항목</span></th><th>1월 8일까지 결제</th><th>1월 9일부터 결제</th></tr></thead>
+          <tbody>
+            <tr><td>그룹 레슨</td><td data-th="1월 8일까지 결제">한 판에 1회(관전형 포함), 2시간 5회 · 3시간 7회 · 4시간 9회까지만</td><td data-th="1월 9일부터 결제">2시간 5회 · 3시간 7회 · 4시간 9회</td></tr>
+            <tr><td>이용 기간</td><td data-th="1월 8일까지 결제">없음</td><td data-th="1월 9일부터 결제">결제일부터 6개월</td></tr>
+            <tr><td>레벨 테스트</td><td data-th="1월 8일까지 결제">받지 않고 시작할 수 있어요</td><td data-th="1월 9일부터 결제">처음 사는 분은 레벨 테스트(20,000원) 먼저</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="per-use">1회는 수업 한 번이 아니라, 수업 시간에 따라 빠지는 단위예요. 개인레슨은 그대로예요. <b>개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</b></p>
+      <h3>바꾸는 이유</h3>
+      <ul>
+        <li>그룹 레슨은 그날 몇 판을 했는지에 따라 빠지는 회차가 달랐어요. 수업 시간만 보고 몇 회가 빠지는지 알 수 있게 바꿔요</li>
+        <li>레슨 수강권을 언제까지 쓸 수 있는지 분명하게 정해요</li>
+        <li>처음 배우는 분은 지금 실력부터 보고 무엇을 먼저 할지 정한 다음 시작해요</li>
+      </ul>
+      <h3>이용 기간 6개월은 이렇게 써요</h3>
+      <ul>
+        <li>결제한 날부터 6개월 뒤 같은 날까지 쓸 수 있어요. 1월 9일에 결제하면 7월 9일까지예요</li>
+        <li>사정이 있으면 끝나기 전에 말해 주세요. 끝나는 날을 미룰 수 있어요</li>
+        <li>기간이 끝나면 새 수업은 잡을 수 없어요. 이미 잡은 수업은 그대로 해요</li>
+        <li>남은 회차는 자동으로 없어지지 않아요. 지금과 같은 기준으로 환불해요(남은 회차 × 회당 단가, 위약금 없음)</li>
+        <li>끝나는 날은 1월 9일부터 수강생 앱에서 볼 수 있고, 한 달 전과 일주일 전에 알려 드려요</li>
+      </ul>
+      <h3>알아 두면 좋은 것</h3>
+      <ul>
+        <li>결제한 날은 카드로 결제한 날 또는 계좌에 입금한 날(한국 날짜)이에요. 확인이 늦어져 나중에 등록돼도 입금한 날로 봐요</li>
+        <li>1월 8일까지 결제한 회차와 그 뒤에 결제한 회차가 함께 있으면 먼저 결제한 회차부터 써요</li>
+        <li>레슨, 직강, 배린이반, 주말 자유반, 레벨 테스트 가운데 하나라도 받은 적이 있으면 처음 사는 분이 아니에요. 레벨 테스트 없이 이어서 살 수 있어요</li>
+        <li>옛 가격(10회 45,000원 등)은 12월 31일까지 입금한 분까지예요. 앱 화면에 옛 가격이 남아 있어도 1월 1일부터는 새 가격이에요</li>
+      </ul>
+      <p>궁금한 점은 MRI ACADEMY 디스코드로 물어봐 주세요</p>
+      <div class="notice-links"><a class="back" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드로 물어보기</a><a class="tl" href="#terms-now">1월 8일까지 시행하는 약관</a><a class="tl" href="#terms-next">1월 9일부터 시행하는 약관</a></div>
+  </section>
+
+  <details class="ver" id="terms-now" open>
+    <summary>2027년 1월 8일까지 시행하는 약관<span class="st" data-st="now" hidden></span></summary>
   <article class="doc">
     <div class="doc-head">
       <h1>이용약관</h1>
@@ -465,11 +527,148 @@ tbody td:first-child {
       고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
     </div>
   </article>
+  </details>
+
+  <details class="ver" id="terms-next">
+    <summary>2027년 1월 9일부터 시행하는 약관<span class="st" data-st="next" hidden></span></summary>
+  <article class="doc">
+    <div class="doc-head">
+      <h2 class="doc-title">이용약관</h2>
+      <p class="upd">최초 시행 2026년 6월 1일 · 개정 2027년 1월 2일 · 시행 2027년 1월 9일 · MRI ACADEMY(무리아카데미)</p>
+    </div>
+
+    <h2>제1조 (목적)</h2>
+    <p>본 약관은 무리아카데미(이하 "회사")가 운영하는 MRI ACADEMY 웹사이트 및 배틀그라운드(PUBG) 코칭 서비스(이하 "서비스")의 이용과 관련하여 회사와 이용자 간의 권리·의무 및 책임사항을 규정함을 목적으로 합니다.</p>
+
+    <h2>제2조 (용어의 정의)</h2>
+    <ul>
+      <li><b>레슨</b>: MRI 아카데미 강사가 진행하는 레슨 수강권(수업 회차 단위 패키지) 기준의 온라인 실전 교육 과정. 회차는 제6조의2에 정한 규칙으로 차감됩니다.</li>
+      <li><b>강의</b>: 클랜장 '이무리'가 직접 진행하는 시간(3시간 집중) 기준의 전략 심화 과정. 레벨 테스트에 합격했거나 레슨을 마친 분이 들을 수 있습니다.</li>
+      <li><b>레벨 테스트</b>: 서비스 신청 전 진행되는 유료 사전 진단.</li>
+    </ul>
+
+    <h2>제3조 (약관의 명시와 개정)</h2>
+    <p>회사는 본 약관을 이용자가 쉽게 확인할 수 있도록 웹사이트에 게시합니다. 회사는 관련 법령을 위배하지 않는 범위에서 약관을 개정할 수 있으며, 개정 시 적용일자 및 개정 사유를 명시하여 시행일 7일 전부터 공지합니다.</p>
+
+    <h2>제4조 (서비스의 제공)</h2>
+    <p>회사는 다음의 서비스를 제공합니다: 레슨(트레이너 레슨 수강권), 강의(이무리 직강 회차제 · 1회 3시간), 레벨 테스트(사전 진단). 서비스 내용·가격은 웹사이트에 게시된 바에 따릅니다.</p>
+
+    <h2>제5조 (이용계약의 성립)</h2>
+    <p>이용계약은 이용자가 신청서를 작성·제출하고, 레벨 테스트(부칙 6에 따라 받아야 하는 분만) 및 결제를 완료한 뒤 회사가 이를 확인함으로써 성립합니다.</p>
+
+    <h2>제5조의2 (미성년자의 이용계약)</h2>
+    <p>이용자가 만 19세 미만인 경우, 이용계약은 법정대리인(보호자)의 동의를 받아 성립합니다. 회사는 보호자 동의서를 통해 동의를 확인하며, 동의가 확인되지 않으면 수업을 시작하지 않습니다. 법정대리인의 동의 없이 체결된 이용계약은 이용자 본인 또는 법정대리인이 취소할 수 있습니다.</p>
+    <p>만 14세 미만인 이용자의 개인정보는 개인정보보호법에 따라 법정대리인의 동의를 받아 수집·이용하며, 회사는 동의 확인을 위해 보호자에게 연락할 수 있습니다.</p>
+    <p>보호자가 동의를 철회한 경우 회사는 그 이후의 수업 진행을 보호자와 협의하며, 환불이 필요한 경우 제7조(환불 규정)를 따릅니다.</p>
+
+    <h2>제6조 (결제)</h2>
+    <p>이용요금은 웹사이트에 고지된 결제 수단을 통해 납부합니다.</p>
+
+    <h2>제6조의2 (레슨 수강권의 성격 · 이용 규칙 및 유의사항)</h2>
+    <ol>
+      <li>트레이너 레슨 수강권(수업 회차 단위 패키지)은 비환금성 <b>온라인 1:1·그룹 교육 수강권</b>이며, 웹사이트에 정해진 고정 상품 버튼으로만 구매할 수 있습니다(임의 금액 입력 불가).</li>
+      <li>레슨 수강권 쓰는 규칙은 <b>그룹 레슨 2시간 = 5회 · 3시간 = 7회 · 4시간 = 9회</b>, <b>개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회</b>이며, 남은 수업 회차는 수강생 앱에서 확인할 수 있습니다.</li>
+      <li>2027년 1월 9일 전에 결제한 회차는 <b>그룹 레슨(관전형 포함) 1판 = 1회</b>로 차감하며, 한 수업에 2시간 5회, 3시간 7회, 4시간 9회를 넘지 않습니다. 개인 레슨은 위와 같습니다.</li>
+      <li>2027년 1월 9일부터 결제한 레슨 수강권의 이용 기간은 <b>결제일부터 6개월</b>입니다. 카드 결제와 계좌이체가 같습니다. 6개월 뒤 같은 날까지 쓸 수 있고, 그달에 같은 날이 없으면 그달 마지막 날까지 쓸 수 있습니다. <b>2027년 1월 9일 전에 결제한 레슨 수강권에는 이용 기간이 없습니다.</b></li>
+      <li>무료로 드린 회차는 드린 날을 결제일로 봅니다. 수업 문제로 돌려드린 회차는 원래 결제일을 따릅니다.</li>
+      <li>사정이 있으면 이용 기간이 끝나기 전에 고객센터 또는 디스코드로 알리고 끝나는 날을 미룰 수 있습니다.</li>
+      <li>이용 기간이 끝나면 새 수업을 예약할 수 없습니다. 이미 예약한 수업은 그대로 진행합니다. <b>남은 회차는 자동으로 없어지지 않으며, 제7조와 같은 기준으로 환불합니다.</b></li>
+      <li>이용 기간이 끝나는 날은 수강생 앱에 표시하고, 끝나기 한 달 전과 일주일 전에 알려 드립니다.</li>
+      <li>원장 직강 8회는 첫 수업일부터 3개월 동안 이용할 수 있습니다.</li>
+      <li>구매한 레슨 수강권은 <b>회원 간 양도 및 현금화가 불가</b>합니다.</li>
+      <li>레슨 수강권 구매 이후 취소 및 환불은 제7조에 따라 미사용 분에 대하여 <b>남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불</b>합니다(부분 취소 포함).</li>
+    </ol>
+
+    <h2>제7조 (환불 규정)</h2>
+    <p>회사는 방문판매 등에 관한 법률(계속거래) 및 전자상거래 등에서의 소비자보호에 관한 법률에 따라 다음 기준으로 환불합니다. 환불에 위약금은 없습니다.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>구분</th><th>환불 금액</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>수강 시작 전</td><td>전액 환불</td></tr>
+          <tr><td>레슨(수강권)</td><td><b>남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불</b><br>회당 단가 = 그 수강권의 결제 금액 ÷ 결제한 회차(할인을 받았으면 실제로 낸 금액 기준)<br>무료로 제공된 회차가 있으면 먼저 쓴 것으로 보고, 환불은 결제한 회차 중 남은 만큼만 계산합니다<br>회원 할인을 받은 결제는 실제로 낸 금액으로 단가를 계산합니다<br>이용 기간이 끝난 뒤 남은 회차도 같은 기준으로 환불합니다</td></tr>
+          <tr><td>강의(이무리 직강)</td><td>남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불<br>회당 단가 = 결제 금액 ÷ 결제 회차</td></tr>
+          <tr><td>주말 자유반 · 통합반</td><td>주말 자유반(월 199,000원 · 직강생 149,000원 · 체험 39,000원 등록 시 차감): 시작 전 전액 환불, 시작 후 남은 주말 수 비례 환불 · 위약금 없음<br>통합반(429,000원 · 지정 8회 + 주말 자유반 4주): 지정 8회분과 주말 자유반 4주분을 정가 비(290,000 : 199,000)로 나눠 각각 남은 회차 · 남은 주말 수 비례 환불 · 위약금 없음</td></tr>
+          <tr><td>배린이반</td><td>배린이반(월 이용권 · 결제일로부터 4주)은 시작 전 전액 환불, 시작 후 남은 주만큼 비례 환불해요 · 위약금 없음</td></tr>
+          <tr><td>레벨 테스트</td><td>예약한 테스트 시작 3시간 전까지 취소하면 전액 환불<br>그 뒤 취소와 불참(노쇼) 및 진행 완료 건은 환불하지 않음<br>단품 유료 진단으로, 이후 레슨·강의 등록 시 수강료에서 차감되지 않음<br>2027년 1월 9일부터 레슨 수강권을 처음 결제하는 분은 레벨 테스트를 먼저 받습니다(부칙 6)</td></tr>
+          <tr><td>미성년 수강생의 보호자가 동의를 철회한 경우</td><td>미사용 회차 전액 환불</td></tr>
+        </tbody>
+      </table>
+      <p class="table-note">※ 핵·버그 등 정상 진행이 불가했던 게임(판)은 회사 판단에 따라 무효 처리되어 수강 횟수에 산입되지 않습니다. 환불 신청은 고객센터를 통해 접수합니다.</p>
+    </div>
+    <p class="refund-summary"><b>환불은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불합니다(부분 취소 포함).</b></p>
+
+    <h2>제7조의2 (담당 트레이너의 변경·중단 시 처리)</h2>
+    <p>담당 트레이너의 군 입대 등 부득이한 사유로 레슨·강의의 정상 진행이 어려운 경우, 회사는 수강생에게 사전 통지하고 수강생의 선택에 따라 남은 수업 회차를 다음 중 하나로 처리합니다.</p>
+    <div class="box">
+      <ol>
+        <li>다른 트레이너에게 <b>인계</b>하여 동일 과정 계속 진행</li>
+        <li>이무리 직강 강의 등 <b>동급 과정으로 전환</b></li>
+        <li>남은 수업 회차에 대한 <b>환불</b> (제7조 기준 적용)</li>
+      </ol>
+    </div>
+    <p>전환·인계 시 남은 수업 회차와 단가는 기존 결제 기준으로 정산하며, 이미 정상 제공된 수업 회차를 초과하여 수강생에게 불리하게 처리되지 않습니다.</p>
+
+    <h2>제8조 (이용자의 의무)</h2>
+    <ul>
+      <li>이용자는 신청 시 정확한 정보를 제공해야 합니다.</li>
+      <li>이용자는 교육 콘텐츠를 무단 복제·배포·재판매할 수 없습니다.</li>
+      <li>타인의 권리를 침해하거나 서비스 운영을 방해하는 행위를 해서는 안 됩니다.</li>
+    </ul>
+
+    <h2>제9조 (회사의 의무)</h2>
+    <p>회사는 관련 법령을 준수하며, 이용자의 개인정보를 개인정보처리방침에 따라 보호합니다. 회사는 지속적이고 안정적인 서비스 제공을 위해 노력합니다.</p>
+
+    <h2>제10조 (면책 및 분쟁 해결)</h2>
+    <p>천재지변, 게임사(크래프톤)의 서비스 변경·점검 등 회사의 통제를 벗어난 사유로 인한 서비스 제공 불가에 대해 회사는 책임을 지지 않습니다. 본 약관과 관련한 분쟁은 대한민국 법률을 준거법으로 하며, 분쟁 발생 시 회사 소재지를 관할하는 법원을 관할법원으로 합니다.</p>
+
+    <h2>부칙</h2>
+    <div class="addendum">
+      <p>1. 이 약관은 2026년 11월 2일부터 시행합니다.</p>
+      <p>2. 2026년 11월 2일 이전에 세트 상품을 결제하신 분의 환불은 레슨분과 강의분을 나눠 제7조 기준으로 계산합니다. 레슨분은 같은 회차 레슨 정가, 강의분은 세트 금액에서 레슨분을 뺀 금액입니다.</p>
+      <p>3. 제6조의2는 2026년 11월 2일 이후 결제분부터 적용합니다.</p>
+      <p>4. 제7조의 레슨 수강권 기준과 레벨 테스트비 운영 기준은 2026년 11월 27일 이후 결제분부터 적용합니다. 그 전에 결제한 레슨 수강권은 같은 회차로 이어 쓰며, 환불은 결제 당시 기준(남은 회차 × 회당 단가)으로 계산합니다.</p>
+      <p>5. 2026년 11월 30일 이전에 레슨을 1건 이상 결제한 수강생은 2026년 12월 31일까지 기존 가격(레슨 10회 수강권 45,000원 · 21회 90,000원 · 33회 140,000원)으로 1회 재결제할 수 있으며, 결제한 회차는 그대로 남은 수업 회차에 반영됩니다.</p>
+      <p>6. 2026년 12월 1일 이후 신청분부터 레벨 테스트(20,000원)는 단품 유료 진단으로 운영합니다(수강료 차감·진행 후 환불 없음). 2027년 1월 8일까지 레슨 수강권을 결제한 분은 레벨 테스트 없이 1회차 첫날 수업에서 진단과 코칭을 함께 시작할 수 있습니다. 2027년 1월 9일부터 처음 결제하는 분은 레벨 테스트를 먼저 받습니다. 레슨, 강의, 배린이반, 주말 자유반, 레벨 테스트 가운데 하나라도 받은 적이 있는 분은 처음 결제하는 분으로 보지 않습니다. (2026년 11월 27일~30일 기존 레벨 테스트 결제분은 종전 48시간 차감 조건을 유지합니다.)</p>
+      <p>7. 2026년 12월 13일 개정은 레슨 수강권의 비환금성 온라인 교육 수강권 성격, 쓰는 규칙(그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회), 회원 간 양도·현금화 불가 및 원결제수단 환불 원칙(남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불)을 명확히 한 것으로, 게시 즉시 시행합니다.</p>
+      <p>8. 2026년 12월 13일 개정 주말 자유반(월 199,000원 · 직강생 149,000원 · 체험 39,000원 등록 시 차감) 및 통합반(429,000원) 가격과 환불 기준은 신규 신청분부터 적용되며, 개정 이전 결제 건에는 소급 적용하지 않고 기존 결제 금액 기준으로 이용 및 환불합니다.</p>
+      <p>9. 2027년 1월 9일 개정은 2027년 1월 2일에 공지하고 2027년 1월 9일부터 시행합니다. 그룹 레슨에서 몇 회가 빠지는지 수업 시간만 보고 알 수 있게 하고, 레슨 수강권을 언제까지 쓸 수 있는지 분명히 하고, 처음 배우는 분의 실력을 먼저 확인한 뒤 수업을 시작하기 위한 개정입니다.</p>
+      <p>10. 제6조의2의 시간별 그룹 레슨 차감과 이용 기간은 2027년 1월 9일 결제분부터 적용합니다. 결제일은 회사가 등록한 날이 아니라 카드로 결제한 날 또는 계좌에 입금한 날(한국 날짜)입니다. 2027년 1월 9일 전에 결제한 회차가 남아 있으면 그 회차부터 쓰며, 그 회차가 한 회라도 남아 있는 동안의 그룹 레슨(관전형 포함)은 1판 = 1회 규칙으로 차감합니다.</p>
+    </div>
+
+    <div class="biz-box">
+      <b>사업자 정보</b>
+      상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+      통신판매업신고번호: 2026-화도수동-0325<br>
+      사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+      고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
+    </div>
+  </article>
+  </details>
 
   <div class="back-wrap"><a class="back" href="index.html">← MRI ACADEMY 홈으로</a></div>
   <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
 </main>
 
+<script src="lesson-rules.js"></script>
+<script>
+// 시행 중인 약관을 펴 둔다 — 한국 날짜로 1월 9일 0시에 저절로 바뀐다. 이 스크립트가 안 돌아도 제목의 날짜는 맞다.
+(function(){
+  var R = window.LESSON_RULES, now = document.getElementById("terms-now"), next = document.getElementById("terms-next");
+  if (R) {
+    var started = R.kstToday() >= R.NEW_RULES_FROM;
+    now.open = !started; next.open = started;
+    var a = now.querySelector(".st"), b = next.querySelector(".st");
+    a.textContent = started ? "지난 약관" : "시행 중"; b.textContent = started ? "시행 중" : R.md(R.NEW_RULES_FROM) + " 시행 예정";
+    a.hidden = b.hidden = false;
+  }
+  function show(){ var el = /^#terms-(now|next)$/.test(location.hash) && document.querySelector(location.hash); if (el) { el.open = true; el.scrollIntoView(); } }
+  document.querySelectorAll(".tl").forEach(function(l){ l.addEventListener("click", function(){ document.querySelector(l.getAttribute("href")).open = true; }); });
+  addEventListener("hashchange", show); show();
+})();
+</script>
 <script>
 // 수강권 유효기간(개월) — 무리 결정 대기(null = 표시 보류). 확정 시 숫자 1곳만 채우면 「구매일부터 N개월」 자동 노출
 const VOUCHER_VALIDITY_MONTHS = null;
