@@ -1,6 +1,7 @@
 "use strict";
 const { DAY_UNKNOWN, dayUnknown, knownMemo } = require("./payreq-paid-on.cjs");
 const CH = require("./course-hours.cjs");
+const { refundPlace } = require("./pass-payment.cjs");
 const paidGuard = require("./consult-paid-guard.cjs");   // 그로블 상담 결제 → 상담 신청 짝 후보(Item 687)
 // ═══════════════ 그로블(Groble) 실시간 결제 웹훅 수신 (Item #144) ═══════════════
 //   POST /api/webhooks/groble        — 그로블 공식 웹훅(일반결제 완료/취소요청/취소완료, 정기결제 완료/실패/취소/해지 + 테스트 발송)
@@ -281,6 +282,7 @@ function normalizeOfficial(body, nowMs) {
     lines,
     amount: event === "payment_cancelled" && refundWon != null ? refundWon : paidWon,
     partialRefund: refund.partialRefund === true,
+    refundWon,
     // 같은 주문의 부분 환불이 여러 번 올 수 있다 — 환불(요청) 시각까지 넣어야 두 번째 환불이 「중복」으로 버려지지 않는다
     stepAt: cleanText(refund.refundedAt || cancel.requestedAt, 40),
     status: null,
@@ -564,7 +566,10 @@ function ownerNoticeText(record) {
     else if (p?.held) lines.push(`· 결제 신청 #${p.id} 는 아직 승인 전이라 승인을 멈춰 뒀어. 그 카드에서 반려를 눌러줘`);
     else if (p?.status === "pending") lines.push(`· 결제 신청 #${p.id} 가 아직 승인 전이야. 환불할 거면 그 카드에서 반려를 눌러줘`);
     if (p?.passRefund === "marked") lines.push("· 직강 시간권이라 새 예약은 막았고 이용 기간 알림에서도 뺐어. 이미 잡힌 예약은 그대로니까 필요하면 취소해줘");
-    if (p?.passRefund === "ask") lines.push("· 직강 시간권인데 일부만 환불된 거라 남은 시간은 그대로 쓸 수 있게 뒀어. 이제 안 쓰는 거면 환불로 바꿔줘");
+    if (p?.passRefund === "ask") lines.push("· 직강 시간권인데 일부만 환불된 거라 남은 시간은 그대로 쓸 수 있게 뒀어", `· 답하는 곳: ${refundPlace(p.studentId)} 시간권마다 단추가 나와. 이제 안 쓰면 「환불했어」, 계속 쓰면 「계속 쓰셔」를 눌러줘`);
+    if (p?.passRefund === "blocked") lines.push("· 직강 시간은 아직 안 들어갔어. 이제 「확인했어, 그대로 넣기」를 눌러도 안 들어가게 막아 뒀어");
+    if (p?.passRefund === "ask_wait") lines.push("· 직강 시간은 아직 안 들어갔어. 일부만 환불된 거라 넣을 수는 있고, 넣으면 계속 쓰는지 다시 물어볼게");
+    if (p?.passRefund === "failed") lines.push("· 환불 표시를 못 했어요. 직접 눌러 주세요", ...(p.status === "approved" ? [`· 누르는 곳: ${refundPlace(p.studentId)} 「환불했어」 단추가 나와`] : []));
   }
   return maskLines(lines);
 }
@@ -928,7 +933,8 @@ function createGrobleWebhook(deps = {}) {
 
   // 취소 · 환불 알림에 붙일 「이 주문으로 만든 신청」 — 못 읽으면 "unknown"(모른다고 적는다)
   //   환불이 끝났고 아직 승인 전이면 승인을 멈춰 둔다(보낸 곳을 확인한 알림만). 못 멈췄으면 그대로 두고 DM 이 반려하라고 적는다
-  async function linkedPayreqOf(record) {
+  //   시간권이면 환불을 DB 에 적는다. 승인 전이나 시간이 아직 안 들어간 신청도 적어서, 나중에 눌러도 환불한 돈으로 시간이 안 들어간다
+  async function linkedPayreqOf(record, key = null) {
     if (!record.orderId) return null;
     try {
       const row = await findPayreq(record.orderId, depositRefOf(record.orderId));
@@ -938,11 +944,15 @@ function createGrobleWebhook(deps = {}) {
         try { now = await holdNow(row, row.deposit_ref, record.partialRefund ? "그로블에서 일부 환불된 결제야" : "그로블에서 환불된 결제야"); }
         catch (e) { log.warn?.("[groble-webhook] payreq_hold_failed", e?.status || e?.message || "error"); }
       }
-      if (record.verified && record.event === "payment_cancelled" && row.status === "approved" && passRefunded) {
-        try { now.passRefund = await passRefunded(row.id, new Date(nowOf() + 9 * 3600_000).toISOString().slice(0, 10), record.partialRefund === true) ? (record.partialRefund ? "ask" : "marked") : null; }
+      if (record.verified && record.event === "payment_cancelled" && passRefunded) {
+        try {
+          const at = await passRefunded(row.id, new Date(nowOf() + 9 * 3600_000).toISOString().slice(0, 10), record.partialRefund === true, { won: record.refundWon, key });
+          if (at === "in") now.passRefund = record.partialRefund ? "ask" : "marked";
+          else if (at === "wait" && now.status === "approved") now.passRefund = record.partialRefund ? "ask_wait" : "blocked";
+        }
         catch (e) { log.warn?.("[groble-webhook] pass_refund_failed", e?.status || e?.message || "error"); now.passRefund = "failed"; }
       }
-      return { id: row.id, ...now };
+      return { id: row.id, studentId: row.student_id ?? null, ...now };
     } catch (e) {
       log.warn?.("[groble-webhook] payreq_lookup_failed", e?.status || e?.message || "error");
       return "unknown";
@@ -1068,6 +1078,7 @@ function createGrobleWebhook(deps = {}) {
       optionName: norm.optionName,
       amount: norm.amount,
       partialRefund: !!norm.partialRefund,
+      refundWon: norm.refundWon ?? null,
       status: norm.status,
       paidAt: norm.paidAt,
       studentMatch: await lookupStudentReadOnly(norm),
@@ -1100,7 +1111,7 @@ function createGrobleWebhook(deps = {}) {
         if (dm !== "sent" || payreq.notHeld) done = false;                          // 다르다는 것은 DM 으로 닿고 승인도 멈춰야 끝이다
       }
     } else if (!norm.isTest) {
-      if (!paid) record.linkedPayreq = await linkedPayreqOf(record);
+      if (!paid) record.linkedPayreq = await linkedPayreqOf(record, dedupeKey);
       dm = await sendDM(ownerNoticeText(record), verified ? {} : { kind: "unverified", budget: 10 });
       // 환불됐는데 승인을 못 멈췄거나 신청을 못 읽었으면 끝이 아니다 — 503 으로 다시 받는다
       const p = record.linkedPayreq;

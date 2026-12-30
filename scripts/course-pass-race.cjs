@@ -151,6 +151,13 @@ const PROD = `create table if not exists period_locks(period text primary key, l
       const more = []; for (let i = 0; i < 6; i++) more.push([APPLY24, [await request(await student(), { amount: 290000 })]]);
       assert.equal(count(await rush(more), "deposit_used"), 6); assert.deepEqual([await got(x), await got(y)], [[1, 1, 1], [0, 0, 0]]);
     });
+    await T("환불 알림과 시간 넣기가 같은 순간에 와도 환불한 돈으로 산 시간은 못 쓴다", async () => {
+      const MARK = "select to_jsonb(course_refund_mark($1, '2027-01-12', false)) r", state = (sid) => one("select course_refund_(t.course_id) from course_terms t join courses c on c.id = t.course_id where c.student_id = $1", [sid]);
+      const x = await student(), id = await request(x), [ra, rb] = await overlap([APPLY, [id]], [MARK, [id]]);
+      assert.deepEqual([ra.ok, rb, await state(x)], [true, "in", "refunded"], JSON.stringify([ra, rb]));
+      const y = await student(), id2 = await request(y), [rc, rd] = await overlap([MARK, [id2]], [APPLY, [id2]]);
+      assert.deepEqual([rc, rd.error, await got(y)], ["wait", "refunded", [0, 0, 0]], JSON.stringify([rc, rd]));
+    });
     const NEW = "insert into payment_requests(status, student_name, student_id, trainer_id, trainer_name, kind, amount, paid_on, requested_by, pay_channel, deposit_ref) values ('pending', '가짜', $1, $2, '원장', '강의', 99000, '2027-01-10', 'groble', 'groble', $3) returning id";
     await T("그로블 알림이 같은 주문으로 같이 두 번 와도 신청은 하나", async () => {
       const x = await student(); const [ra, rb] = await overlap([NEW, [x, owner, "R1"]], [NEW, [x, owner, "R1"]]);

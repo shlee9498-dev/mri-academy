@@ -10378,8 +10378,9 @@ REQUIRED_SCHEMA.payment_requests =
 // 없어도 감시 크론(runPayreqUnreflected)이 memo 표식·자연키로 판정하므로 선택 등급이다(부팅 warn 만).
 // DDL 실행 후 채워지면 판정 1순위가 되고, #13·#15 같은 "금액이 다른 대응 행"도 연결로 해소된다.
 SCHEMA_OPTIONAL.payment_requests = [...(SCHEMA_OPTIONAL.payment_requests || []), "payment_id", "lesson_enrollment_id"];
-// 직강 시간권(2027-01-09) — 표가 없으면 전과 똑같이 움직인다. 판매 스위치를 켜기 전에 넷 다 OK 여야 한다(실행을 확인하면 필수로 올린다)
-SCHEMA_OPTIONAL.course_terms = ["ends_on", "refunded_on", "refund_check_on", "bank_alert_id", "from_kind"];
+// 직강 시간권(2027-01-09) — 표가 없으면 전과 똑같이 움직인다. 판매 스위치를 켜기 전에 다섯 다 OK 여야 한다(실행을 확인하면 필수로 올린다)
+SCHEMA_OPTIONAL.course_terms = ["ends_on", "refunded_on", "refund_kept_at", "bank_alert_id", "from_kind"];
+SCHEMA_OPTIONAL.course_refund_marks = ["order_no"];
 SCHEMA_OPTIONAL.course_notices = ["sent_at"];
 SCHEMA_OPTIONAL.course_strikes = ["units"];
 SCHEMA_OPTIONAL.pass_agreements = ["terms_text"];
