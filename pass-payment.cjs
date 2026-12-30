@@ -9,8 +9,12 @@ const { dayOf, dayUnknown } = require("./payreq-paid-on.cjs");
 const { ensureStudentActiveOnPayment } = require("./student-reactivate.cjs");
 
 const RETRY = "payreq_pass:";
-const RETRY_RE = /^payreq_pass:(\d+)$/;
-// 다시 누르면 될 수 있는 것(true)과 손으로 봐야 하는 것(false)
+const FORCE = "payreq_pass_ok:";            // 원장이 확인했으니 그대로 넣기
+const RETRY_RE = /^payreq_pass(?:_ok)?:(\d+)(?::[a-z,]+)?$/;
+const OK_KINDS = ["price", "deposit", "order"];
+// 버튼에 적힌 「원장이 확인한 것」 — 확인한 것만 넘어간다. 금액을 확인했다고 입금까지 넘어가지 않는다
+const okOf = (customId) => { const m = /^payreq_pass_ok:\d+:([a-z,]+)$/.exec(String(customId || "")); return m ? m[1].split(",").filter((k) => OK_KINDS.includes(k)) : []; };
+// 다시 누르면 될 수 있는 것(true) · 원장이 확인하고 누르면 되는 것("price" · "deposit" · "order") · 손으로 봐야 하는 것(false)
 const WHY = {
   not_ready: ["시간권 표가 아직 DB 에 없음", true],
   failed: ["DB 답을 못 받음", true],
@@ -23,18 +27,24 @@ const WHY = {
   future_date: ["결제한 날이 아직 오지 않은 날", false],
   payment_linked: ["이미 결제 기록에 이어진 신청", false],
   order_used: ["같은 주문번호로 이미 들어간 시간이 있음", false],
+  order_needed: ["그로블 주문번호가 없는 신청", "order"],
+  price_mismatch: ["낸 금액이 값표와 다름", "price"],
+  deposit_used: ["그 입금으로 이미 들어간 시간권이 있을 수 있음", "deposit"],
+  deposit_unclear: ["같은 금액의 입금이 여럿이라 어느 것인지 모름", "deposit"],
 };
 const missingFn = (e) => e?.status === 404 || /PGRST202|42883|42P01/.test(String(e?.body || e?.message || ""));
 
 function passPayment({ sbSelect, sbPatch, sbRpc, log = console }) {
   // 반환 null(시간권이 아니거나 1월 9일 전 결제) · { ok:true, hours, paidOn, endsOn, courseId, paymentId, repeated, line } · { ok:false, code, hours, retry, line }
-  async function apply(requestId, actor) {
+  //   ok = 원장이 눈으로 확인한 것(「확인했어, 그대로 넣기」 · okOf). 같은 신청과 같은 주문번호는 그래도 한 번만 들어간다
+  async function apply(requestId, actor, { ok = [] } = {}) {
     const id = Number(requestId);
     let pass = null;
     const no = (code) => {
       const [why, retry] = WHY[code] || [`DB 가 막음(${code})`, true];
       log.warn?.(`[pass-payment] payreq#${id} ${code}`);
-      return { ok: false, code, hours: pass?.hours ?? null, retry, line: `직강 ${pass ? `${pass.hours}시간` : "시간"}은 아직 안 들어갔음 · ${why}${retry ? "" : " · 손으로 확인 필요"}` };
+      return { ok: false, code, hours: pass?.hours ?? null, retry: retry === true, ...(typeof retry === "string" ? { force: [...new Set([...ok, retry])] } : {}),
+        line: `직강 ${pass ? `${pass.hours}시간` : "시간"}은 아직 안 들어갔음 · ${why}${typeof retry === "string" ? " · 돈이 맞게 들어왔는지 보고 아래 버튼을 눌러줘" : retry ? "" : " · 손으로 확인 필요"}` };
     };
     let q, day;
     try {
@@ -49,7 +59,7 @@ function passPayment({ sbSelect, sbPatch, sbRpc, log = console }) {
     if (!day) return no("day_unknown");
     if (day < CH.PASS_FROM) return null;                       // 1월 9일 전에 결제한 직강 회차 — 전처럼 손으로 넣는다
     let out;
-    try { out = await sbRpc("course_pass_apply", { p_payreq_id: id, p_hours: pass.hours, p_paid_on: day, p_off_air: pass.offAir, p_level: null, p_actor: String(actor || "payreq") }); }
+    try { out = await sbRpc("course_pass_apply", { p_payreq_id: id, p_hours: pass.hours, p_paid_on: day, p_off_air: pass.offAir, p_level: null, p_actor: String(actor || "payreq"), ...(ok.length ? { p_owner_ok: ok.join(",") } : {}) }); }
     catch (e) {
       if (missingFn(e)) return no("not_ready");
       log.error?.("pass_payment_apply", id, e?.status || e?.message);
@@ -60,21 +70,23 @@ function passPayment({ sbSelect, sbPatch, sbRpc, log = console }) {
     const endsOn = out.endsOn || CH.passEndsOn(day);
     log.log?.(`[pass-payment] payreq#${id} course#${out.courseId}${out.repeated ? " repeated" : ""}`);
     return { ok: true, hours: pass.hours, paidOn: day, endsOn, courseId: Number(out.courseId), paymentId: out.paymentId ? Number(out.paymentId) : null, repeated: out.repeated === true,
-      line: `직강 ${pass.hours}시간 ${out.repeated ? "이미 들어가 있음" : "들어감"} · 강의 #${out.courseId} · ${endsOn}까지` };
+      line: `직강 ${pass.hours}시간 ${out.repeated ? "이미 들어가 있음" : "들어감"} · 강의 #${out.courseId} · ${endsOn}까지${out.deposit === "none" ? " · 이어진 입금 기록이 없으니 통장을 한 번 봐줘" : ""}` };
   }
-  // 그로블이 환불을 알려 온 신청이 시간권이면 환불한 날을 적는다. 이용 기간 알림 대상에서만 빠지고 강의와 결제 기록은 그대로다. 반환: 시간권이었나
-  async function markRefunded(requestId, day) {
-    try { const rows = await sbPatch("course_terms", `payreq_id=eq.${Number(requestId)}&origin=eq.pass`, { refunded_on: day }); return Array.isArray(rows) ? rows.length > 0 : !!rows; }
-    catch (e) { if (missingFn(e) || /PGRST20[45]/.test(String(e?.body || ""))) return false; throw e; }
+  // 그로블이 환불을 알려 온 신청이 시간권이면 적어 둔다. 강의와 결제 기록은 그대로다. 반환: 시간권이었나
+  //   전액 = 새 예약과 이용 기간 알림이 멈춘다 · 일부(partial) = 그대로 쓰고 원장에게 묻기만 한다(DB course_refund_mark)
+  async function markRefunded(requestId, day, partial = false) {
+    try { return (await sbRpc("course_refund_mark", { p_payreq_id: Number(requestId), p_day: day, p_partial: partial === true })) === true; }
+    catch (e) { if (missingFn(e)) return false; throw e; }
   }
   return { apply, markRefunded };
 }
-// 「시간 다시 넣기」 버튼 — 다시 눌러서 될 수 있을 때만
-const retryRow = (requestId, r) => (r && !r.ok && r.retry ? [{ type: 1, components: [{ type: 2, style: 1, label: "시간 다시 넣기", custom_id: `${RETRY}${Number(requestId)}` }] }] : []);
+// 「시간 다시 넣기」 버튼 — 다시 눌러서 될 수 있을 때만. 금액이나 입금을 원장이 확인해야 하는 때는 「확인했어, 그대로 넣기」
+const retryRow = (requestId, r) => (r && !r.ok && (r.retry || r.force)
+  ? [{ type: 1, components: [{ type: 2, style: 1, label: r.force ? "확인했어, 그대로 넣기" : "시간 다시 넣기", custom_id: r.force ? `${FORCE}${Number(requestId)}:${r.force.join(",")}` : `${RETRY}${Number(requestId)}` }] }] : []);
 // 앱에서 신청한 수강생에게 가는 글
 const studentText = (r) => {
   const [y, m, d] = r.endsOn.split("-").map(Number);
   return `입금을 확인했어요. 직강 ${r.hours}시간이 들어갔어요. ${y}년 ${m}월 ${d}일까지 쓸 수 있어요.`;
 };
 
-module.exports = { passPayment, retryRow, studentText, RETRY_RE };
+module.exports = { passPayment, retryRow, studentText, RETRY_RE, okOf };

@@ -106,7 +106,7 @@ async function sbSelect(table, query) {
     return base;
   });
 }
-const NEW_FN = new Set(["course_cancel_infos", "record_course_hours", "correct_course_hours"]);
+const NEW_FN = new Set(["course_cancel_infos", "record_course_hours", "correct_course_hours", "cancel_course_hours"]);
 let nextRowId = 5000;
 const deps = {
   sbSelect,

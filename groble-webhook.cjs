@@ -563,7 +563,8 @@ function ownerNoticeText(record) {
     else if (p?.status === "approved") lines.push(`· 이 주문은 결제 신청 #${p.id} 로 이미 승인됐어. 회차와 결제 기록은 그대로니까 직접 정리해줘`);
     else if (p?.held) lines.push(`· 결제 신청 #${p.id} 는 아직 승인 전이라 승인을 멈춰 뒀어. 그 카드에서 반려를 눌러줘`);
     else if (p?.status === "pending") lines.push(`· 결제 신청 #${p.id} 가 아직 승인 전이야. 환불할 거면 그 카드에서 반려를 눌러줘`);
-    if (p?.passRefund === "marked") lines.push("· 직강 시간권이라 이용 기간 알림에서는 뺐어. 남은 시간으로 예약은 아직 돼");
+    if (p?.passRefund === "marked") lines.push("· 직강 시간권이라 새 예약은 막았고 이용 기간 알림에서도 뺐어. 이미 잡힌 예약은 그대로니까 필요하면 취소해줘");
+    if (p?.passRefund === "ask") lines.push("· 직강 시간권인데 일부만 환불된 거라 남은 시간은 그대로 쓸 수 있게 뒀어. 이제 안 쓰는 거면 환불로 바꿔줘");
   }
   return maskLines(lines);
 }
@@ -938,7 +939,7 @@ function createGrobleWebhook(deps = {}) {
         catch (e) { log.warn?.("[groble-webhook] payreq_hold_failed", e?.status || e?.message || "error"); }
       }
       if (record.verified && record.event === "payment_cancelled" && row.status === "approved" && passRefunded) {
-        try { now.passRefund = await passRefunded(row.id, new Date(nowOf() + 9 * 3600_000).toISOString().slice(0, 10)) ? "marked" : null; }
+        try { now.passRefund = await passRefunded(row.id, new Date(nowOf() + 9 * 3600_000).toISOString().slice(0, 10), record.partialRefund === true) ? (record.partialRefund ? "ask" : "marked") : null; }
         catch (e) { log.warn?.("[groble-webhook] pass_refund_failed", e?.status || e?.message || "error"); now.passRefund = "failed"; }
       }
       return { id: row.id, ...now };

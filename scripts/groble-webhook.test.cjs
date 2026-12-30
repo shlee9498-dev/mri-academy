@@ -1132,9 +1132,9 @@ test("저장을 못 하면 503 · 다시 오면 그때 들어간다 · 카드만
   assert.deepEqual([c.createdPayreqs.length, c.cardCalls.length], [1, 2]);
 });
 
-test("환불한 시간권은 이용 기간 알림에서 저절로 빠진다 — 승인된 신청만 · 취소 요청은 아님 · 못 적으면 다시 받는다", async () => {
+test("환불한 시간권 — 전액이면 새 예약과 이용 기간 알림이 멈추고, 일부면 그대로 두고 원장에게 묻는다 · 승인된 신청만 · 취소 요청은 아님 · 못 적으면 다시 받는다", async () => {
   const marked = []; let fail = false;
-  const h = createPayreqHarness({ passRefunded: async (id, day) => { if (fail) throw new Error("db_down"); marked.push([id, day]); return true; } });
+  const h = createPayreqHarness({ passRefunded: async (id, day, partial) => { if (fail) throw new Error("db_down"); marked.push([id, day, partial]); return true; } });
   await h.send(official());
   await h.send(official({ type: "payment.cancel_requested", id: "evt_r1", cancel: { requestedAt: "2026-12-24T10:00:00+09:00" } }));
   h.paymentRequests[0].status = "approved";
@@ -1146,9 +1146,13 @@ test("환불한 시간권은 이용 기간 알림에서 저절로 빠진다 — 
   fail = false;
   assert.equal((await h.send(refund)).statusCode, 200);
   assert.equal(marked.length, 1);
-  assert.equal(marked[0][0], 700);
+  assert.deepEqual([marked[0][0], marked[0][2]], [700, true]);
   assert.match(marked[0][1], /^\d{4}-\d{2}-\d{2}$/);
-  assert.match(h.dms.at(-1), /이용 기간 알림에서는 뺐어/);
+  assert.match(h.dms.at(-1), /일부만 환불된 거라 남은 시간은 그대로 쓸 수 있게 뒀어/);
+  assert.doesNotMatch(h.dms.at(-1), /새 예약은 막았고/);
+  assert.equal((await h.send(official({ type: "payment.refunded", id: "evt_r4", refund: { amount: 550000, refundedAt: "2026-12-26T10:00:00+09:00" } }))).statusCode, 200);
+  assert.deepEqual([marked.length, marked[1][0], marked[1][2]], [2, 700, false]);
+  assert.match(h.dms.at(-1), /새 예약은 막았고 이용 기간 알림에서도 뺐어/);
 });
 
 test("취소 · 환불은 조용히 넘기지 않는다 — 이미 승인된 신청 번호 · 일부 환불 두 번 · 취소가 먼저 온 주문", async () => {

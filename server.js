@@ -4216,7 +4216,7 @@ if (process.env.DISCORD_TOKEN) {
     if (!isPayreqOwner(itx)) return itx.reply({ content: "오너 전용 버튼이야.", ephemeral: true });
     const reqId = Number(m[1]);
     await itx.deferUpdate().catch(() => {});
-    const r = await passPay.apply(reqId, itx.user.id);
+    const r = await passPay.apply(reqId, itx.user.id, { ok: passPayMod.okOf(itx.customId) });      // 「확인했어, 그대로 넣기」면 버튼에 적힌 것만 원장이 확인한 것이다
     const keep = (itx.message?.components || []).filter((row) => !(row.components || []).some((c) => passPayMod.RETRY_RE.test(String(c.customId || ""))));
     const text = String(itx.message?.content || "").split("\n↻ ")[0].slice(0, 1800);
     return itx.editReply({ content: `${text}\n↻ ${r ? r.line : "시간권 신청이 아니야."}`, components: [...passPayMod.retryRow(reqId, r), ...keep] })
@@ -9108,6 +9108,8 @@ require("./owner-staff-dm.cjs").mountOwnerStaffDm(app, {
 require("./owner-periods.cjs").mountOwnerPeriods(app, { reqOwner, sbSelect, sbInsert, limit });
 // ── 원장이 회차 넣기(계약 §9.91.9) — 「무료로 드림」 · 「수업 문제로 돌려드림」 을 고르고 넣는다. 디스코드 승인 카드도 같은 함수를 쓴다 ──
 require("./pass-refund.cjs").mountPassRefund(app, { sbSelect, reqOwner, limit });         // 시간권 환불 미리 보기(원장 · 셈만 한다)
+require("./pass-owner.cjs").mountPassOwner(app, { sbSelect, sbInsert, sbRpc, reqOwner, limit });   // 시간권 경고 되돌리기 · 일부 환불에 답하기(원장)
+const passNotices = require("./pass-owner.cjs").passNotices({ sbSelect, sbPatch, sbRpc, ownerDM: (m) => discordDM(process.env.MRI_OWNER_ID, m) });
 require("./pass-consent.cjs").mountPassConsent(app, { sbSelect, sbInsert });             // 시간권 결제 전 동의(판매 스위치가 꺼져 있으면 받지 않는다)
 // 카드 결제를 원장이 손으로 올리기(§9.92) — 그로블 알림을 확인 못 했을 때. 웹훅과 같은 신청 한 줄 · 같은 승인 카드
 require("./owner-card-payment.cjs").mountOwnerCardPayment(app, { reqOwner, sbSelect, limit, createPayreq: (row) => sbInsert("payment_requests", row),
@@ -9493,7 +9495,7 @@ require("./groble-webhook.cjs").mountGrobleWebhook(app, {
   passCards: true,               // 시간권 카드 결제 → 승인 카드. 승인하면 산 시간이 들어간다(pass-payment.cjs)
   payreqCard: (r, o) => (payreqPortalCard ? payreqPortalCard(r, o) : Promise.resolve(false)),
   holdPayreq: holdGroblePayreq,
-  passRefunded: passPay.markRefunded,      // 환불한 시간권은 이용 기간 알림에서 뺀다
+  passRefunded: passPay.markRefunded,      // 전액 환불이면 새 예약과 이용 기간 알림이 멈추고, 일부 환불이면 원장에게 묻는다
   fillPaidOn: fillGroblePaidOn,
   ownerDM: (m) => discordDM(process.env.MRI_OWNER_ID, m),
   fetch: (...a) => fetch(...a),
@@ -10371,8 +10373,9 @@ REQUIRED_SCHEMA.payment_requests =
 // 없어도 감시 크론(runPayreqUnreflected)이 memo 표식·자연키로 판정하므로 선택 등급이다(부팅 warn 만).
 // DDL 실행 후 채워지면 판정 1순위가 되고, #13·#15 같은 "금액이 다른 대응 행"도 연결로 해소된다.
 SCHEMA_OPTIONAL.payment_requests = [...(SCHEMA_OPTIONAL.payment_requests || []), "payment_id", "lesson_enrollment_id"];
-// 직강 시간권(2027-01-09) — 표가 없으면 전과 똑같이 움직인다. 판매 스위치를 켜기 전에 셋 다 OK 여야 한다(실행을 확인하면 필수로 올린다)
-SCHEMA_OPTIONAL.course_terms = ["ends_on", "refunded_on"];
+// 직강 시간권(2027-01-09) — 표가 없으면 전과 똑같이 움직인다. 판매 스위치를 켜기 전에 넷 다 OK 여야 한다(실행을 확인하면 필수로 올린다)
+SCHEMA_OPTIONAL.course_terms = ["ends_on", "refunded_on", "refund_check_on", "bank_alert_id", "from_kind"];
+SCHEMA_OPTIONAL.course_notices = ["sent_at"];
 SCHEMA_OPTIONAL.course_strikes = ["units"];
 SCHEMA_OPTIONAL.pass_agreements = ["terms_text"];
 
@@ -10957,6 +10960,8 @@ async function cronTick() {
   if (botClient) await consultBoard.remindThinking().catch((e) => console.error("consult_thinking", e?.status || "", e?.message));
   // 담당이 빈 입금(§9.90) — 매 틱. 없으면 읽기 한 번으로 끝난다. 봇이 있을 때만(없으면 보내지도 못한다).
   if (botClient) await trainerPick.tick().catch((e) => console.error("trainer_pick", e?.status || e?.message));
+  // 직강 시간권에서 원장이 알아야 할 일(출석에서 다 못 뺌 · 환불했는데 잡힌 예약) — 매 틱. 없으면 부르기 한 번으로 끝난다.
+  if (botClient) await passNotices.tick().catch((e) => console.error("pass_notices", e?.status || e?.message));
   // 오너 승인 카드 다시 띄우기(ops_state 'payreq:resend') — 매 틱. 목록이 비어 있으면 읽기 한 번으로 끝난다.
   await runPayreqResend().catch((e) => console.error("payreq_resend", e?.message));
   // 통장 입금알림(bank_alerts) 48시간 무수신 Dead-Man's Switch(Item #680) — 매 틱. 같은 끊김엔 24h 에 한 번.

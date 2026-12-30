@@ -197,7 +197,7 @@ module.exports = function mountBookingApi(app, deps) {
     // 그룹 레슨 「완료」(§9.91.5) — 셋 다 아무것도 쓰지 않았다
     pair_not_found: 409, preview_changed: 409, same_day_unclear: 409, not_ended: 409,
     // 시간으로 산 분(§127) — 잡아 둔 예약을 빼면 남은 시간이 모자람 · 고른 시간이 60의 배수가 아니거나 최대를 넘음(아무것도 쓰지 않았다)
-    hours_short: 409, invalid_minutes: 400,
+    hours_short: 409, invalid_minutes: 400, pass_refunded: 409,
     period_ended: 409,                                    // 남은 P 의 이용 기간이 수업 날보다 먼저 끝난다(§9.91.5)
     // 그룹 「완료」에 판수가 없다(§42). 예약은 닫히지 않았다 — 앱이 판수 입력칸을 띄우고 다시 보낸다.
     // invalid_body 와 코드를 가른다: 이건 「고쳐서 다시」가 정답인 상태라 화면이 할 일이 다르다.
@@ -218,6 +218,7 @@ module.exports = function mountBookingApi(app, deps) {
   // 직강 예약이 막힌 까닭 — 코드만으로는 모르는 둘에 한 줄을 같이 싣는다
   const COURSE_TEXT = {
     hours_short: "남은 시간만큼 이미 예약했어요. 다른 예약을 취소하면 잡을 수 있어요",
+    pass_refunded: "환불한 시간권이라 새로 잡을 수 없어요. 이미 잡은 예약은 그대로예요",
     period_ended: "이용 기간이 끝난 뒤의 수업은 잡을 수 없어요. 사정을 말해 주시면 기간을 미뤄 드려요",
   };
   const SOLO_SHORT = "개인레슨은 1회에 3시간이 빠져요. 이미 잡아 둔 예약을 빼면 남은 시간이 3시간이 안 돼요";
@@ -1824,28 +1825,30 @@ module.exports = function mountBookingApi(app, deps) {
 
   // POST /course-attendance/:id/cancel — 회차 정정 「출석 취소」(원장만 · 사유 필수 · §59d · 계약 §9.22.2)
   //   :id = 직강 이력(GET /students/:id courseHistory[].attendance[].attendanceKey). 행은 지우지 않고 cancelled + 사유 —
-  //   회차가 1 돌아온다. 칸 출석이면 그 칸 예약이 결석(no_show)으로 바뀐다. 이관 묶음 행(units > 1)은 409 bulk_row.
-  app.post(`${TRAINER}/course-attendance/:id/cancel`, rateLimit("trainerAttend", 30, 60_000), bodyOnly(["reason"]),
+  //   회차가 1 돌아온다. 칸 출석이면 그 칸 예약이 결석(no_show)으로 바뀐다.
+  //   시간으로 산 분도 기본은 안 빠진다(우리 사정). 정말 안 온 것이면 noShow: true 를 보낸다 — 불참 규칙대로 빠지고 deductMinutes 로 알려 준다. 이관 묶음 행(units > 1)은 409 bulk_row.
+  app.post(`${TRAINER}/course-attendance/:id/cancel`, rateLimit("trainerAttend", 30, 60_000), bodyOnly(["reason", "noShow"]),
     requireTrainer, wrap(async (req, res) => {
       if (req.staff.role !== "owner") return fail(res, 403, "owner_only");
-      const attId = readOpaqueId("course_attendance", req.params.id);
-      if (attId == null) return fail(res, 400, "invalid_body");
+      const attId = readOpaqueId("course_attendance", req.params.id), noShow = req.body?.noShow;
+      if (attId == null || (noShow !== undefined && typeof noShow !== "boolean")) return fail(res, 400, "invalid_body");
       const reason = readReason(req.body?.reason);
       if (reason === undefined) return fail(res, 400, "invalid_body");
       if (reason === null) return fail(res, 400, "reason_required");
-      const out = await sbRpc("cancel_course_attendance", {
+      const out = await pass.cancelAttendance({
         p_trainer_id: req.staff.id, p_attendance_id: attId, p_reason: reason, p_actor: `staff:${req.staff.id}`,
-      });
+      }, noShow);
       if (out?.error) return rpcFail(res, out.error);
       await audit(req.staff, "course.attendance.cancel", `course_attendance:${attId}`,
-        { studentId: out.studentId, courseId: out.courseId, heldOn: out.heldOn, reason, unitsLeft: unitsOf(out.unitsLeft) });
+        { studentId: out.studentId, courseId: out.courseId, heldOn: out.heldOn, reason, unitsLeft: unitsOf(out.unitsLeft), ...(noShow ? { noShow: true } : {}) });
+      const left = await minutesFor(out.courseId, out.unitsLeft);
       sendTrainer(res, {
         cancelled: true,
         attendanceKey: opaqueId("course_attendance", attId),
         courseKey: out.courseId == null ? null : opaqueId("course", out.courseId),
         studentKey: out.studentId == null ? null : opaqueId("student", out.studentId),
         heldOn: out.heldOn ?? null,
-        unitsLeft: unitsOf(out.unitsLeft), ...await minutesFor(out.courseId, out.unitsLeft),
+        unitsLeft: unitsOf(out.unitsLeft), ...left, ...(left.minutesTotal == null ? {} : deducted(out)),
       });
     }));
 

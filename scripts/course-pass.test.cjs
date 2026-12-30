@@ -73,7 +73,16 @@ test("아침 잔여 알림 — 시간으로 산 직강은 시간으로 적는다
   assert.match(remainDigest([row({ remain: 1, used: 7 })], {}).text, /잔여 1회 \(수강 7\/8\)/);
 });
 
-test("운영에 붙어 있다 — 동의 기록 · 환불 미리 보기 · 새 표 세 개는 없어도 켜진다", () => {
+test("운영에 붙어 있다 — 동의 기록 · 환불 미리 보기 · 원장이 고치는 길과 알림 · 새 표 네 개는 없어도 켜진다", () => {
   const src = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
-  for (const re of [/mountPassConsent\(app, \{ sbSelect, sbInsert \}\)/, /mountPassRefund\(app, \{ sbSelect, reqOwner, limit \}\)/, /SCHEMA_OPTIONAL\.course_terms = /, /SCHEMA_OPTIONAL\.course_strikes = /, /SCHEMA_OPTIONAL\.pass_agreements = /]) assert.match(src, re);
+  for (const re of [/mountPassConsent\(app, \{ sbSelect, sbInsert \}\)/, /mountPassRefund\(app, \{ sbSelect, reqOwner, limit \}\)/, /mountPassOwner\(app, \{ sbSelect, sbInsert, sbRpc, reqOwner, limit \}\)/, /if \(botClient\) await passNotices\.tick\(\)/, /SCHEMA_OPTIONAL\.course_terms = /, /SCHEMA_OPTIONAL\.course_notices = /, /SCHEMA_OPTIONAL\.course_strikes = /, /SCHEMA_OPTIONAL\.pass_agreements = /]) assert.match(src, re);
+});
+
+test("DB 에 적힌 값표가 hour-pass.js 와 같다 — 한쪽만 고치면 승인이 막힌다", () => {
+  const { PASSES } = require("../hour-pass.js");
+  const sql = fs.readFileSync(path.join(__dirname, "..", "supabase_admin_panel.sql"), "utf8");
+  const body = sql.slice(sql.lastIndexOf("function public.course_pass_price_(")).split("$$")[1];
+  assert.ok(body, "course_pass_price_ 를 못 찾음");
+  for (const p of PASSES) for (const won of [p.won, p.offAir]) assert.ok(new RegExp(`\\b${won}\\b`).test(body), `${p.hours}시간 ${won}`);
+  assert.deepEqual([...body.matchAll(/\b\d{5,6}\b/g)].map(Number).sort((a, b) => a - b), PASSES.flatMap((p) => [p.won, p.offAir]).sort((a, b) => a - b));
 });

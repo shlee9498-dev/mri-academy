@@ -66,7 +66,7 @@ const PROD = `create table if not exists period_locks(period text primary key, l
     const student = () => one("insert into students(name) values ($1) returning id", [`가짜${++n}`]);
     let hour = 0;       // 한 트레이너의 칸은 시작 시각이 겹치면 안 돼서 두 시간씩 뒤로 민다
     const slot = (cap = 6, dur = 60) => one("insert into trainer_slots(trainer_id, slot_start, lesson_type, capacity, status, duration_min) values ($1, timestamptz '2027-01-25 00:00+09' + make_interval(hours => $2), 'course', $3, 'open', $4) returning id", [owner, hour += 2, cap, dur]);
-    const request = (sid, o = {}) => one(`insert into payment_requests(status, student_name, student_id, trainer_id, trainer_name, kind, amount, paid_on, requested_by, pay_channel, deposit_ref) values ($1, '가짜', $2, $3, '원장', '강의', 99000, '2027-01-10', 't', $4, $5) returning id`, [o.status || "approved", sid, owner, o.ref ? "groble" : "transfer", o.ref || null]);
+    const request = (sid, o = {}) => one(`insert into payment_requests(status, student_name, student_id, trainer_id, trainer_name, kind, amount, paid_on, requested_by, pay_channel, deposit_ref) values ($1, '가짜', $2, $3, '원장', '강의', $6, '2027-01-10', 't', $4, $5) returning id`, [o.status || "approved", sid, owner, o.ref ? "groble" : "transfer", o.ref || null, o.amount || 99000]);
     // 산 시간을 넣고, 남은 시간이 left 분이 되게 맞춘다
     const pass = async (sid, left = 480) => { const r = await one("select course_pass_apply($1, 8)", [await request(sid)]); assert.ok(r.ok, JSON.stringify(r)); if (left < 480) await q("update courses set confirmed_units = course_units_add_(0, $2) where id = $1", [r.courseId, 480 - left]); return r.courseId; };
     const BOOK = "select book_course_slot($1, $2, null, null) r", CANCEL = "select cancel_booking($1, $2) r";
@@ -142,6 +142,14 @@ const PROD = `create table if not exists period_locks(period text primary key, l
       assert.ok(ra.ok && rb.ok && rb.repeated); assert.equal(rb.courseId, ra.courseId); assert.deepEqual(await got(x), [1, 1, 1]);
       const y = await student(), id2 = await request(y), r = await rush(Array.from({ length: 12 }, () => [APPLY, [id2]]));
       assert.equal(r.filter((v) => v.ok && !v.repeated).length, 1); assert.equal(count(r, "ok"), 12); assert.deepEqual(await got(y), [1, 1, 1]);
+    });
+    await T("입금은 하나인데 신청 둘을 같이 승인하면 한 신청만 시간이 들어간다", async () => {
+      const APPLY24 = "select course_pass_apply($1, 24) r", x = await student(), y = await student();
+      await q("insert into bank_alerts(account_key, direction, amount, parse_status, dedupe_key, occurred_at) values ('toss', 'in', 290000, 'ok', repeat('b', 64), timestamptz '2027-01-10 12:00+09')");
+      const [ra, rb] = await overlap([APPLY24, [await request(x, { amount: 290000 })]], [APPLY24, [await request(y, { amount: 290000 })]]);
+      assert.deepEqual([ra.ok, ra.deposit, rb.error], [true, "linked", "deposit_used"], JSON.stringify([ra, rb]));
+      const more = []; for (let i = 0; i < 6; i++) more.push([APPLY24, [await request(await student(), { amount: 290000 })]]);
+      assert.equal(count(await rush(more), "deposit_used"), 6); assert.deepEqual([await got(x), await got(y)], [[1, 1, 1], [0, 0, 0]]);
     });
     const NEW = "insert into payment_requests(status, student_name, student_id, trainer_id, trainer_name, kind, amount, paid_on, requested_by, pay_channel, deposit_ref) values ('pending', '가짜', $1, $2, '원장', '강의', 99000, '2027-01-10', 'groble', 'groble', $3) returning id";
     await T("그로블 알림이 같은 주문으로 같이 두 번 와도 신청은 하나", async () => {
