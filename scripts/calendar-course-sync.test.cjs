@@ -825,6 +825,38 @@ test("일정 하나가 1시간 칸과 긴 칸을 함께 덮으면 긴 칸 출석
   }
 });
 
+test("일정이 1시간 칸보다 1시간 이상 길면 칸 없는 시간도 원장에게 한 줄로 알린다 — 조금 길거나 그 시간이 따로 적혀 있으면 조용하다", async () => {
+  // [1시간 칸, 일정 시작, 끝, 1시간 칸에 적혔나, 그 시간이 칸 없이 적혔나, 알릴 시각, 칸 없는 시각]
+  for (const [slot, from, to, done, apart, want, gap] of [
+    ["16:00", "14:00", "17:00", true, false, "14:00", "14:00"], ["14:00", "14:00", "17:00", true, false, "15:00", "15:00"],
+    ["16:00", "14:00", "17:00", false, false, "14:00, 16:00", "14:00"], ["16:00", "14:00", "17:00", true, true, null],
+    ["16:00", "16:00", "17:30", true, false, null], ["16:00", "15:30", "17:00", false, false, "16:00", null],
+  ]) {
+    const h = createHarness({ events: [EV("one", "김가짜", from, to)], seed: { trainer_slots: [SLOT(740, slot, 60)] } }), name = [slot, from, to, done, apart].join(" ");
+    if (done) byOwner(h, 740, 201, 1);
+    if (apart) {
+      h.db.course_sessions.push({ id: 9100, held_on: "2026-12-09", start_time: "14:00", duration_min: 120, kind: "group", label: "초급반", status: "done", source: "panel", slot_id: null, trainer_id: 1, memo: null });
+      h.db.course_attendance.push({ id: 9600, session_id: 9100, course_id: 201, units: 1, units_auto: 1, status: "done" });
+    }
+    await h.engine.sync();
+    await h.engine.sync();
+    assert.deepEqual([wrote(h), h.dms.length], [[0, 0, 0], want ? 1 : 0], name);
+    if (!want) continue;
+    assert.ok(h.dms[0].includes(`12월 9일 ${want}**`), name);
+    if (gap) assert.ok(h.dms[0].includes(`· 12월 9일 ${gap}에는 열린 칸이 없어`), name); else assert.doesNotMatch(h.dms[0], /열린 칸이 없어/, name);
+  }
+});
+
+test("1시간 칸이 없는 날도 일정이 덮는 칸에 적는다 — 90분 차이로 붙은 앞 칸의 회차에도, 시작이 더 가까운 뒤 칸에도 적지 않는다", async () => {
+  const next = createHarness({ events: [EV("b", "박테스트", "15:30", "17:00")], seed: { trainer_slots: [SLOT(751, "14:00", 90), SLOT(752, "15:30", 90)] } });
+  byOwner(next, 751, 201, 1);
+  await next.engine.sync();
+  assert.deepEqual([sent(next), next.dms.length], [[[752, [102]]], 0]);
+  const late = createHarness({ events: [EV("a", "김가짜", "15:20", "16:50")], seed: { trainer_slots: [SLOT(753, "14:00", 150), SLOT(754, "16:30", 90)] } });
+  await late.engine.sync();
+  assert.deepEqual([sent(late), late.dms.length], [[[753, [101]]], 0]);
+});
+
 test("긴 수업 일정을 10분 일찍 적어 앞 1시간 칸에 살짝 걸쳐도 긴 칸 수업으로 본다", async () => {
   const h = nearDay(NEAR[0], [EV("long", "김가짜, 박테스트", "13:50", "17:00")]);
   byOwner(h, 740, 201, 1);

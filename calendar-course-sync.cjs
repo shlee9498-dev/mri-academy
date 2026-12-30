@@ -421,20 +421,36 @@ function coverOf(slots, startMs, endMs) {
   return (main.length ? main : over).map((x) => x.s);
 }
 
+// 일정 안에서 어느 칸에도 안 걸리는 1시간 이상의 틈이 시작하는 시각들
+function gapsOf(slots, startMs, endMs) {
+  const gaps = [];
+  let from = startMs;
+  for (const s of [...(slots || []), { slot_start: new Date(endMs).toISOString() }].sort((a, b) => Date.parse(a.slot_start) - Date.parse(b.slot_start))) {
+    const at = Math.min(Date.parse(s.slot_start), endMs);
+    if (at - from >= 60 * 60_000) gaps.push(from);
+    from = Math.max(from, slotEndOf(s));
+  }
+  return gaps;
+}
+
 // 칸마다 제 날짜로 적는다 — 밤 12시를 넘는 수업은 뒤 칸이 다음 날이다
-function hourSlotText(startsMs) {
+function whenText(startsMs) {
   const byDay = new Map();
   for (const ms of [...new Set(startsMs)].sort((a, b) => a - b)) {
     const day = kstDate(ms);
     byDay.set(day, [...(byDay.get(day) || []), kstHHMM(ms)]);
   }
-  const when = [...byDay].map(([day, times]) => {
+  return [...byDay].map(([day, times]) => {
     const [, m, d] = day.split("-").map(Number);
     return `${m}월 ${d}일 ${times.join(", ")}`;
   }).join(", ");
-  return `**직강 출석을 적어줘: ${when}**\n`
+}
+
+function hourSlotText(startsMs, gapsMs = []) {
+  return `**직강 출석을 적어줘: ${whenText([...startsMs, ...gapsMs])}**\n`
     + "· 1시간 칸이 있는 날이라 자동으로 적지 않았어\n"
-    + "· 트레이너 앱에서 칸마다 온 사람을 골라 적어줘. 전에 산 회차는 같은 날 1시간 칸 세 개까지 1회야";
+    + "· 트레이너 앱에서 칸마다 온 사람을 골라 적어줘. 전에 산 회차는 같은 날 1시간 칸 세 개까지 1회야"
+    + (gapsMs.length ? `\n· ${whenText(gapsMs)}에는 열린 칸이 없어. 수업을 했으면 그 시간도 적어줘` : "");
 }
 
 function pruneProcessedEvents(map, nowMs) {
@@ -701,7 +717,7 @@ function createCalendarCourseSync(deps) {
     let recordedAttendance = 0;
     let plannedSessions = 0;
     let plannedAttendance = 0;
-    const leftForOwner = [];                 // 1시간 칸 때문에 안 적은 일정 — { eventId, heldOn, starts(칸 시작 ms), sessionId }
+    const leftForOwner = [];                 // 1시간 칸 때문에 안 적은 일정 — { eventId, heldOn, starts(칸 시작 ms), gaps(칸 없는 시간의 시작 ms), sessionId }
     const longSlots = (ownerCourseSlots || []).filter((s) => !isHourSlot(s));
     const slotById = new Map((ownerCourseSlots || []).map((s) => [Number(s.id), s]));
 
@@ -751,16 +767,20 @@ function createCalendarCourseSync(deps) {
 
       // 5c-2) 1시간 칸을 덮는 일정 — 적지 않는다. 아무도 안 적힌 1시간 칸이 있거나, 일정에 있는 사람이 덮은 칸 어디에도 안 적혔으면 원장에게 남긴다.
       //       한 칸만 듣고 간 사람이 있어도 1시간 칸이 다 적혀 있으면 원장이 본 것이라 더 묻지 않는다.
-      //       함께 덮은 긴 칸은 따로 1회라, 일정에 있는 사람이 그 칸에 안 적혔으면 그 칸도 남긴다
+      //       함께 덮은 긴 칸은 따로 1회라, 일정에 있는 사람이 그 칸에 안 적혔으면 그 칸도 남긴다.
+      //       일정에 칸 없는 시간이 1시간 이상 있으면 그 시각도 남긴다(그날 다른 회차에 모두 적혀 있으면 원장이 본 것이다)
+      const inHour = (ses) => ses.slot_id != null && isHourSlot(slotById.get(Number(ses.slot_id)));
       const hourCover = cover.filter(isHourSlot);
       if (hourCover.length) {
         const at = (s) => (ses) => Number(ses.slot_id) === Number(s.id);
         const slotDone = (s) => doneAttendance.some((a) => a.status === "done" && Number(sessionsById.get(Number(a.session_id))?.slot_id) === Number(s.id));
         const missing = matches.some((m) => !cover.some((s) => attended(m, at(s))));
         const blank = cover.filter((s) => (isHourSlot(s) ? missing || !slotDone(s) : matches.some((m) => !attended(m, at(s)))));
+        const apart = (ses) => ses.held_on === heldOn && !inHour(ses) && !coverIds.has(Number(ses.slot_id));
+        const gaps = matches.every((m) => attended(m, apart)) ? [] : gapsOf(ownerCourseSlots, startMs, endMs);
         skipped++;
-        if (blank.length) {
-          leftForOwner.push({ ...leave, starts: blank.map((s) => Date.parse(s.slot_start)) });
+        if (blank.length || gaps.length) {
+          leftForOwner.push({ ...leave, starts: blank.map((s) => Date.parse(s.slot_start)), gaps });
           details.push({ eventId, heldOn, action: "left_for_owner", reason: "hour_slots", sessionId: leave.sessionId });
           continue;
         }
@@ -773,7 +793,6 @@ function createCalendarCourseSync(deps) {
       }
 
       // 5c-3) 1시간 칸을 덮지 않는 일정
-      const inHour = (ses) => ses.slot_id != null && isHourSlot(slotById.get(Number(ses.slot_id)));
       const onDay = (m, hour) => attended(m, (ses) => ses.held_on === heldOn && inHour(ses) === hour);
       //   덮는 칸도 이어질 회차도 없는 짧은 일정이 1시간 칸 가까이에 있으면 어느 수업인지 알 수 없다 — 적지 않고 원장에게 남긴다
       const unclear = !cover.length && !existingSession && endMs - startMs <= DEDUP_TIME_TOLERANCE_MIN * 60_000
@@ -1037,7 +1056,7 @@ function createCalendarCourseSync(deps) {
       const lastEnd = Math.max(0, ...ownerCourseSlots.filter((s) => isHourSlot(s) && kstDate(Date.parse(s.slot_start)) === heldOn).map(slotEndOf));
       if (lastEnd > cutoffEndMs) continue;
       const mine = leftForOwner.filter((x) => x.heldOn === heldOn);
-      const ok = await Promise.resolve(ownerDM(hourSlotText(mine.flatMap((x) => x.starts)))).catch(() => false);
+      const ok = await Promise.resolve(ownerDM(hourSlotText(mine.flatMap((x) => x.starts), mine.flatMap((x) => x.gaps || [])))).catch(() => false);
       if (!ok) continue;
       ownerNotices++;
       for (const x of mine) {
