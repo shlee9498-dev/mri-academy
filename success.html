@@ -13,113 +13,90 @@
 <meta property="og:title" content="수강생 성장 기록 — 배틀그라운드 강의 후기 | MRI ACADEMY">
 <meta property="og:description" content="dak.gg 전적으로 검증하는 실제 성장 기록. 평딜 200 플래 → 평딜 300 마스터.">
 <meta property="og:url" content="https://mriacademy.gg/success.html">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
+<link rel="stylesheet" href="site-look.css">
 <style>
-:root{--bg:#FBF6EF;--surface-1:#FFFFFF;--surface-2:#F4ECE1;--line:#E6DACB;--ink:#1A1714;--ink-body:#544A41;--ink-dim:#5A5047;--gold:#A4551C;--gold-deep:#8A4516;--display:'Saira Condensed','Pretendard Variable',sans-serif}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased}
-a{color:var(--gold)}
-:focus-visible{outline:1px solid var(--gold);outline-offset:2px}
-.wrap{max-width:760px;margin:0 auto;padding:48px 18px 90px}
-.kick{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-.kick::before{content:"";width:14px;height:3px;background:var(--gold)}
-h1{font-size:clamp(26px,5.5vw,36px);font-weight:800;letter-spacing:-.02em;margin:10px 0 10px}
-.sub{color:var(--ink-body);font-size:16px;margin-bottom:30px}
-.trust{border:1px solid var(--line);border-top:2px solid var(--gold);background:var(--surface-1);padding:16px 18px;margin-bottom:34px;font-size:15px;color:var(--ink-body)}
-.trust b{color:var(--gold)}
-.case{border:1px solid var(--line);background:var(--surface-1);padding:26px 22px;margin-bottom:22px}
-.case-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.case-head .nick{font-size:20px;font-weight:800}
-.badge{font-family:var(--display);font-size:12.5px;font-weight:700;letter-spacing:.06em;padding:3px 11px;border:1px solid var(--line);color:var(--ink-body)}
-.grow{display:flex;align-items:stretch;gap:0;background:var(--bg);border:1px solid var(--line);margin-bottom:18px}
-.grow .col{flex:1;padding:16px 12px;text-align:center}
-.grow .col.after{border-left:1px solid var(--line)}
-.grow .lbl{font-family:var(--display);font-size:12px;font-weight:700;letter-spacing:.12em;color:var(--ink-dim);text-transform:uppercase;margin-bottom:6px}
-.grow .after .lbl{color:var(--gold)}
-.grow .tier{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
-.grow .after .tier{color:var(--gold)}
-.grow .dmg{font-size:14px;color:var(--ink-body);margin-top:3px;font-variant-numeric:tabular-nums}
-.grow .arrow{display:flex;align-items:center;color:var(--gold);font-size:22px;font-weight:800;padding:0 4px}
-.shot{width:100%;border:1px solid var(--line);margin:6px 0 14px;display:block;max-width:100%}
-.cap{font-size:13px;font-weight:700;color:var(--ink-dim);text-align:center;margin:-8px 0 16px}
-.case p{color:var(--ink-body);font-size:15px;margin-bottom:12px}
-.case b{color:var(--ink)}
-.quote{border:1px solid var(--line);background:var(--bg);padding:13px 16px;font-size:15px;color:var(--ink-body);margin:14px 0;font-style:normal}
-.quote::before{content:"\201C";font-family:var(--display);font-weight:800;color:var(--gold);font-size:20px;margin-right:6px}
-.quote b{color:var(--gold)}
-.soon{border:1px dashed var(--line);padding:30px 20px;text-align:center;color:var(--ink-body);font-size:15px;margin-bottom:22px}
-.cta{border-top:2px solid var(--gold);border-bottom:1px solid var(--line);padding:26px 20px;text-align:center;margin-top:36px}
-.cta h3{font-size:19px;font-weight:800;margin-bottom:6px}
-.cta p{color:var(--ink-body);font-size:15px;margin-bottom:16px}
-.btn{display:inline-block;background:var(--gold);color:#fff;text-decoration:none;font-weight:800;padding:13px 26px;font-size:15px;min-height:44px}
-.back{display:inline-block;margin-top:28px;color:var(--gold);text-decoration:none;font-size:15px;font-weight:700}
-/* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
-:root{color-scheme:light}
-h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
-.krafton-footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:12px;line-height:1.6;color:var(--ink-dim)}
+.rule{padding:18px 20px;border-radius:18px;background:var(--lav);font-size:15.5px;margin-bottom:22px}
+.rule b,.case p b{color:var(--ink)}
+.case{margin-bottom:18px}
+.case-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.case-head h2{margin-right:4px}
+.badge{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border-radius:999px;background:#F2F4F6;font-size:13.5px;font-weight:700;color:var(--sub)}
+.grow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin-bottom:22px}
+.grow .col{padding:18px 12px;border-radius:18px;background:var(--bg);text-align:center;height:100%}
+.grow .after{background:var(--lav)}
+.grow .lbl{font-size:13.5px;font-weight:700;color:var(--mute)}
+.grow .tier{margin-top:4px;font-size:20px;font-weight:800;line-height:1.3;color:var(--ink);letter-spacing:-.02em}
+.grow .tier small{display:block;font-size:13.5px;font-weight:700;color:var(--sub);letter-spacing:0}
+.grow .dmg{margin-top:4px;font-size:15px;font-variant-numeric:tabular-nums}
+.grow .after .lbl,.grow .after .tier,.grow .arrow{color:var(--pri-dk)}
+.grow .arrow{font-size:20px;font-weight:800}
+.shots{display:grid;gap:16px;margin:0 0 22px}
+.shots figure{margin:0}
+.shots .shot-img{margin-top:0}
+.shots figcaption{margin-top:8px;font-size:14px;color:var(--mute)}
+.case p{font-size:16.5px;line-height:1.75;margin-bottom:14px}
+.quote{margin:20px 0;padding:20px;border-radius:18px;background:var(--lav);color:var(--ink);font-size:17px;font-weight:600;line-height:1.7}
+.case .fine{margin:0;font-size:15px;color:var(--mute)}
+.soon{padding:22px 20px;text-align:center;font-size:15.5px;color:var(--mute)}
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
 </head>
 <body>
-<div class="wrap">
-  <div class="kick">MRI ACADEMY · Growth Records</div>
-  <h1>수강생 성장 기록</h1>
-  <p class="sub">말로 하는 후기가 아니라, <b style="color:var(--gold)">전적으로 증명되는 기록</b>만 올립니다.</p>
+<header class="site-top"><div class="wrap">
+<a class="site-logo" href="index.html"><img src="img/brand/mri_badge_hex.webp" alt="" width="36" height="36">MRI ACADEMY</a>
+<nav class="site-nav" aria-label="주 메뉴"><a href="index.html#lead">가르치는 사람</a><a href="index.html#plans">가격</a><a href="settings.html">설정집</a><a href="index.html#faq">자주 묻는 질문</a><a class="on" href="index.html">첫 화면</a></nav>
+</div></header>
+<main class="wrap narrow">
+  <div class="page-head"><h1>수강생 성장 기록</h1>
+  <p>말로 하는 후기 대신 전적으로 확인되는 기록만 올려요</p></div>
 
-  <div class="trust">
-    <b>기록 원칙</b> — 모든 수치는 dak.gg 공개 전적 기준이며 시즌별로 확인 가능합니다. 닉네임·전적 공개는 본인 동의를 받은 사례만 게시합니다. 과장·연출 없음.
-  </div>
+  <p class="rule"><b>기록 원칙</b><br>모든 수치는 dak.gg 공개 전적 기준이고 시즌별로 확인할 수 있어요. 닉네임과 전적은 본인이 동의한 사례만 올려요</p>
 
-  <!-- CASE 01 · 덕덕 -->
-  <div class="case">
-    <div class="case-head">
-      <span class="nick">덕덕 님</span>
-      <span class="badge">강의 2회 수강</span>
-      <span class="badge">시즌 36 → 40</span>
-    </div>
+  <!-- CASE 01 -->
+  <article class="panel case">
+    <div class="case-head"><h2>덕덕 님</h2><span class="badge">강의 2회 수강</span><span class="badge">시즌 36 → 40</span></div>
 
     <div class="grow">
-      <div class="col">
-        <div class="lbl">Before · 시즌36</div>
-        <div class="tier">플래티넘 1</div>
-        <div class="dmg">평균 딜량 221</div>
-      </div>
-      <div class="arrow">→</div>
-      <div class="col after">
-        <div class="lbl">After · 시즌40</div>
-        <div class="tier">마스터 <span style="font-size:12px;color:var(--dim)">(3,404 RP)</span></div>
-        <div class="dmg">평균 딜량 315.8</div>
-      </div>
+      <div class="col"><div class="lbl">수강 전 시즌 36</div><div class="tier">플래티넘 1</div><div class="dmg">평균 딜량 221</div></div>
+      <div class="arrow" aria-hidden="true">→</div>
+      <div class="col after"><div class="lbl">수강 후 시즌 40</div><div class="tier">마스터 <small>3,404 RP</small></div><div class="dmg">평균 딜량 315.8</div></div>
     </div>
 
-    <img class="shot" src="dkdk-before.png" alt="덕덕님 수강 전 dak.gg 전적 — 시즌36 플래티넘1 평균딜량 221" loading="lazy">
-    <p class="cap">수강 전 시즌36 전적 (dak.gg · 닉네임 공개 동의)</p>
+    <div class="shots">
+      <figure><img class="shot-img" src="dkdk-before.png" alt="덕덕님 수강 전 dak.gg 전적, 시즌36 플래티넘1 평균딜량 221" loading="lazy">
+      <figcaption>수강 전 시즌 36 전적 (dak.gg, 닉네임 공개 동의)</figcaption></figure>
+      <figure><img class="shot-img" src="dkdk-after.png" alt="덕덕님 수강 후 인게임 전적, 시즌40 마스터 3404RP 평균 피해량 315.8" loading="lazy">
+      <figcaption>수강 후 시즌 40 전적, 마스터 3,404 RP에 평균 피해량 315.8 (인게임 전적 화면)</figcaption></figure>
+    </div>
 
-    <img class="shot" src="dkdk-after.png" alt="덕덕님 수강 후 인게임 전적 — 시즌40 마스터 3404RP 평균 피해량 315.8" loading="lazy">
-    <p class="cap">수강 후 시즌40 전적 — 마스터 3,404 RP · 평균 피해량 315.8 (인게임 전적 화면)</p>
+    <p>첫 강의 전, 덕덕님은 <b>"배그는 정답이 없는 게임인데 강의가 의미 있을까"</b> 반신반의였다고 해요. 첫 강의에서는 화려한 기술보다 지형, 차량, 팀 템포, 서클 운영 같은 <b>기본과 "죽지 않는 방법"</b>을 다뤘어요.</p>
+    <p>그 뒤 금전적 사정으로 강의를 바로 이어 가지 못했지만, 배운 개념을 근거 삼아 혼자 실전과 리플레이 복기로 다듬었고 <b>강의 없이도 크리스탈(평딜 250)까지</b> 올랐어요. 준비가 됐다고 느꼈을 때 교전 집중으로 두 번째 강의를 들었고, 현재 <b>마스터 티어(3,404 RP)에 평균 딜량 315</b>를 유지하고 있어요.</p>
 
-    <p>첫 강의 전, 덕덕님은 <b>"배그는 정답이 없는 게임인데 강의가 의미 있을까"</b> 반신반의였다고 합니다. 첫 강의에서는 화려한 기술이 아니라 지형·차량·팀 템포·서클 운영 같은 <b>기본과 "죽지 않는 방법"</b>을 다뤘습니다.</p>
-    <p>이후 금전적 사정으로 강의를 바로 이어가지 못했지만 — 배운 개념을 근거 삼아 혼자 실전과 리플레이 복기로 다듬었고, <b>강의 없이도 크리스탈(평딜 250)까지</b> 올랐습니다. 준비가 됐다고 느꼈을 때 교전 집중으로 두 번째 강의를 수강했고, 현재 <b>마스터 티어(3,404 RP) · 평균 딜량 315</b>를 유지하고 있습니다.</p>
+    <blockquote class="quote">"강의를 들을수록 근거들이 제 자아에 들어오면서 저를 믿게 되고, 오더가 없어도 먼저 움직이게 됐습니다. 금전적으로 여유롭진 않지만, 저는 아깝지 않습니다."</blockquote>
 
-    <div class="quote">"강의를 들을수록 근거들이 제 자아에 들어오면서 저를 믿게 되고, 오더가 없어도 먼저 움직이게 됐습니다. <b>금전적으로 여유롭진 않지만, 저는 아깝지 않습니다.</b>"</div>
+    <p class="fine">저희가 파는 건 "정답"이 아니라 판단의 근거예요. 그래서 강의가 끝나도 실력이 남아요</p>
+  </article>
 
-    <p style="font-size:13px;color:var(--faint)">저희가 파는 건 "정답"이 아니라 판단의 근거입니다. 그래서 강의가 끝나도 실력이 남습니다.</p>
-  </div>
+  <p class="soon">다음 성장 기록을 정리하고 있어요. 시즌 전적이 쌓이면 동의를 받아 차례로 올려요</p>
 
-  <div class="soon">
-    다음 성장 기록 정리 중.<br>수강생의 시즌 전적이 쌓이는 대로, 동의를 받아 순차 공개합니다.
-  </div>
-
-  <div class="cta">
-    <h3>다음 기록은 내 전적</h3>
+  <section class="panel end-cta">
+    <h2>다음 기록은 내 전적</h2>
     <p>레벨 테스트에서 다시보기 2개 이상을 60~90분 동안 보고, 뭐부터 고칠지 순서를 잡아요</p>
-    <a class="btn" href="apply.html">레벨테스트 신청 →</a>
+    <a class="btn" href="apply.html">레벨테스트 신청</a>
+  </section>
+</main>
+<footer class="site-foot"><div class="wrap">
+  <div class="links"><a href="index.html">첫 화면</a><a href="index.html#plans">가격</a><a href="gmi-progress.html">성장 기록</a><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a><a href="https://open.kakao.com/o/sAUU6OGf" target="_blank" rel="noopener">카카오</a></div>
+  <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
+  <!-- 사업자 정보 — index.html bizinfo 정본과 같은 글(토스 상점관리자 회사·MID 정보 원문 · 오너 12/4 승인) -->
+  <div class="bizinfo" id="bizinfo">
+    상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+    통신판매업신고번호: 2026-화도수동-0325<br>
+    사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+    고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
   </div>
-
-  <div style="text-align:center"><a class="back" href="index.html">← MRI ACADEMY 홈</a></div>
-  <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
-</div>
+  <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+</div></footer>
 </body>
 </html>

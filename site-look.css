@@ -50,6 +50,22 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.line:hover{background:var(--lav)}
 .text-link{color:var(--pri);font-weight:700;text-decoration:underline;text-underline-offset:4px}
 
+/* 설명 화면 — 번호 카드 · 사진 · 끝 안내 */
+.step-card{margin-bottom:14px}
+.step-card .step-h{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.step-card h2{font-size:20px}
+.step-num{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:var(--lav);color:var(--pri-dk);font-size:17px;font-weight:800}
+.step-card p,.note-card p{font-size:16px;line-height:1.75}
+.step-card b,.note-card b{color:var(--ink)}
+.step-tag{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:999px;background:var(--butter);color:#7A4B00;font-size:13px;font-weight:700;white-space:nowrap}
+.note-card{margin-top:22px;padding:24px 20px;border-radius:var(--r);background:var(--lav)}
+.note-card h2{font-size:20px;margin-bottom:10px}
+.note-card p+p{margin-top:16px}
+.shot-img{width:100%;height:auto;margin-top:16px;border-radius:14px;border:1px solid var(--line)}
+.end-cta{margin-top:22px;text-align:center}
+.end-cta p{margin:8px 0 20px}
+.end-cta .btn{max-width:360px;margin:0 auto}
+
 /* 맨 아래 — 사업자 표기는 기존 글자 그대로(토스 심사 대상) */
 .site-foot{background:var(--foot);margin-top:56px;padding-block:28px 40px;font-size:13.5px;color:var(--sub)}
 .site-foot .links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-bottom:10px}
