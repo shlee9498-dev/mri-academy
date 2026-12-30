@@ -16,9 +16,10 @@
 //     4) 정산 잠긴 달(period_locks)은 건너뜀 · 테스트 계정 제외 · 캘린더/DB 키 없거나 kill-switch 시 안전한 no-op
 //     5) 반 수업(초급반 · 중급반 · 심화반)은 앱 정본 RPC(record_course_attendance · p_same_day_ok=false) 호출,
 //        개인강의 · 기타 직강은 course_sessions + course_attendance(unique session_id, course_id)로 멱등 기록
-//     6) 1시간 칸(정원 2명 이상, 1시간 이하) 수업은 자동으로 적지 않는다. 일정만 보고는 누가 몇 칸을 들었는지 알 수 없고,
+//     6) 1시간 칸(정원 2명 이상, 1시간 이하)과 시간이 겹치는 일정은 자동으로 적지 않는다. 일정만 보고는 누가 몇 칸을 들었는지 알 수 없고,
 //        칸마다 적어야 「같은 날 세 시간까지 1회」가 맞게 세어진다. 그날 1시간 칸이 모두 끝난 뒤 안 적힌 것이 있으면 원장에게 DM 한 통을 보낸다.
-//        3시간 칸 수업과 칸 없는 수업은 전과 똑같이 적는다
+//        일정 하나가 1시간 칸과 긴 칸을 함께 덮으면 긴 칸 출석도 따로 본다. 겹치지 않는 1시간 칸의 기록은 다른 수업으로 본다.
+//        3시간 칸 수업과 칸 없는 긴 수업은 전과 똑같이 적는다
 //   DDL 없음 · 새 env 없음(기존 GOOGLE_CALENDAR_ID · GOOGLE_CALENDAR_SA · OWNER_API_KEY 재사용 ·
 //   선택 kill-switch: CALENDAR_COURSE_SYNC_DISABLED=1 또는 ops_state 'calendar_course_sync:config' { enabled: false })
 // ═════════════════════════════════════════════════════════════════════════════════════════════
@@ -407,19 +408,31 @@ function nearestSlot(slots, heldOn, startMs) {
   return slot;
 }
 
-// 이 일정이 1시간 칸 수업이면 그 칸들, 아니면 빈 배열 — 시간이 겹치는 1시간 칸, 없으면 전 방식으로 이어질 칸이 1시간 칸일 때 그 칸
-function hourSlotsOf(slots, { heldOn, startMs, endMs, existingSession }) {
-  const over = (slots || []).filter((s) => isHourSlot(s) && Date.parse(s.slot_start) < endMs && startMs < slotEndOf(s));
-  if (over.length) return over;
-  const linked = existingSession
-    ? (existingSession.slot_id == null ? null : (slots || []).find((s) => Number(s.id) === Number(existingSession.slot_id)))
-    : nearestSlot(slots, heldOn, startMs);
-  return isHourSlot(linked) ? [linked] : [];
+// 이 일정과 시간이 겹치는 칸들. 일정이나 칸의 절반 넘게 겹치는 것이 있으면 그것만 본다
+// (긴 수업 일정을 10분 일찍 적어 두어 앞 칸에 살짝 걸친 것은 그 칸 수업이 아니다)
+function coverOf(slots, startMs, endMs) {
+  const over = (slots || [])
+    .map((s) => {
+      const from = Date.parse(s.slot_start), to = slotEndOf(s);
+      return { s, len: to - from, both: Math.min(endMs, to) - Math.max(startMs, from) };
+    })
+    .filter((x) => x.both > 0);
+  const main = over.filter((x) => x.both * 2 >= Math.min(endMs - startMs, x.len));
+  return (main.length ? main : over).map((x) => x.s);
 }
 
-function hourSlotText(heldOn, times) {
-  const [, m, d] = String(heldOn).split("-").map(Number);
-  return `**직강 출석을 적어줘: ${m}월 ${d}일 ${[...new Set(times)].sort().join(", ")}**\n`
+// 칸마다 제 날짜로 적는다 — 밤 12시를 넘는 수업은 뒤 칸이 다음 날이다
+function hourSlotText(startsMs) {
+  const byDay = new Map();
+  for (const ms of [...new Set(startsMs)].sort((a, b) => a - b)) {
+    const day = kstDate(ms);
+    byDay.set(day, [...(byDay.get(day) || []), kstHHMM(ms)]);
+  }
+  const when = [...byDay].map(([day, times]) => {
+    const [, m, d] = day.split("-").map(Number);
+    return `${m}월 ${d}일 ${times.join(", ")}`;
+  }).join(", ");
+  return `**직강 출석을 적어줘: ${when}**\n`
     + "· 1시간 칸이 있는 날이라 자동으로 적지 않았어\n"
     + "· 트레이너 앱에서 칸마다 온 사람을 골라 적어줘. 전에 산 회차는 같은 날 1시간 칸 세 개까지 1회야";
 }
@@ -448,6 +461,9 @@ function createCalendarCourseSync(deps) {
   const supabaseReady = typeof deps.supabaseReady === "function"
     ? deps.supabaseReady
     : () => Boolean(env().SUPABASE_URL && env().SUPABASE_SERVICE_ROLE_KEY);
+
+  // 원장에게 이미 알린 일정. 처리 이력을 저장하지 못해도 10분마다 또 알리지 않게 서버가 켜져 있는 동안 기억한다
+  let told = {};
 
   // 동시 실행 방지 직렬화 큐(자동 틱 + 수동 호출 겹침 차단)
   let queue = Promise.resolve();
@@ -518,6 +534,8 @@ function createCalendarCourseSync(deps) {
 
     const lockedPeriods = new Set((lockRows || []).map((r) => r.period));
     const prevProcessed = pruneProcessedEvents(rawState?.processedEvents, nowMs);
+    told = pruneProcessedEvents(told, nowMs);
+    for (const [id, v] of Object.entries(told)) if (!prevProcessed[id]) prevProcessed[id] = v;
     const nextProcessed = { ...prevProcessed };
     let stateDirty = JSON.stringify(prevProcessed) !== JSON.stringify(rawState?.processedEvents || {});
 
@@ -642,12 +660,15 @@ function createCalendarCourseSync(deps) {
     const maxDate = sortedDates[sortedDates.length - 1];
     const slotRangeFrom = new Date(Date.parse(`${minDate}T00:00:00+09:00`) - 2 * 3600_000).toISOString();
     const slotRangeTo = new Date(Date.parse(`${maxDate}T23:59:59+09:00`) + 2 * 3600_000).toISOString();
+    // 회차는 하루씩 더 읽는다 — 밤 12시를 넘는 수업의 뒤 칸은 다음 날 회차로 적힌다. 같은 날 판정은 아래에서 held_on 으로 따로 한다
+    const sesFrom = kstDate(Date.parse(`${minDate}T12:00:00+09:00`) - 86400_000);
+    const sesTo = kstDate(Date.parse(`${maxDate}T12:00:00+09:00`) + 86400_000);
 
     const [existingSessions, ownerCourseSlots] = await Promise.all([
       sbSelect(
         "course_sessions",
         `select=id,held_on,start_time,end_time,duration_min,kind,label,status,source,memo,slot_id,trainer_id`
-        + `&held_on=gte.${encodeURIComponent(minDate)}&held_on=lte.${encodeURIComponent(maxDate)}&status=neq.cancelled`,
+        + `&held_on=gte.${encodeURIComponent(sesFrom)}&held_on=lte.${encodeURIComponent(sesTo)}&status=neq.cancelled`,
       ),
       sbSelect(
         "trainer_slots",
@@ -680,7 +701,9 @@ function createCalendarCourseSync(deps) {
     let recordedAttendance = 0;
     let plannedSessions = 0;
     let plannedAttendance = 0;
-    const leftForOwner = [];                 // 1시간 칸 때문에 안 적은 일정 — { eventId, heldOn, times, sessionId }
+    const leftForOwner = [];                 // 1시간 칸 때문에 안 적은 일정 — { eventId, heldOn, starts(칸 시작 ms), sessionId }
+    const longSlots = (ownerCourseSlots || []).filter((s) => !isHourSlot(s));
+    const slotById = new Map((ownerCourseSlots || []).map((s) => [Number(s.id), s]));
 
     for (const item of candidates) {
       const { ev, startMs, endMs, heldOn, startTime, endTime, startMin, durationMin, detectedLevel, matches } = item;
@@ -701,39 +724,68 @@ function createCalendarCourseSync(deps) {
         continue;
       }
 
-      // 5c) 기존 회차 · 출석 중복 확인
-      const dateSessions = sessionsByDate.get(heldOn) || [];
-      const existingSession = findMatchingSession(dateSessions, startMin, eventId);
-
       // 5c-1) 칸을 못 읽었으면 1시간 칸 수업인지 알 수 없다 — 아무것도 안 적고 다음 차례(10분 뒤)에 다시 본다
       if (ownerCourseSlots === null) {
         skipped++;
         details.push({ eventId, heldOn, action: "skipped", reason: "slots_unavailable" });
         continue;
       }
-      // 5c-2) 1시간 칸 수업 — 적지 않는다. 아무도 안 적힌 칸이 있거나 일정에 있는 사람이 한 칸도 안 적혔으면 원장에게 남긴다.
-      //       한 칸만 듣고 간 사람이 있어도 칸이 다 적혀 있으면 원장이 본 것이라 더 묻지 않는다
-      const attendedOn = (m, sessionFilter) => doneAttendance.some((a) => {
+
+      // 5c) 이 일정과 겹치는 칸을 먼저 고르고, 겹치지 않는 칸에 적힌 회차는 시작이 90분 안이어도 같은 수업으로 잡지 않는다.
+      //     1시간 칸은 늘 그렇고, 다른 칸은 이 일정이 덮는 칸이 따로 있을 때만 그렇다
+      const cover = coverOf(ownerCourseSlots, startMs, endMs);
+      const coverIds = new Set(cover.map((s) => Number(s.id)));
+      const elsewhere = (ses) => {
+        const s = ses.slot_id == null ? null : slotById.get(Number(ses.slot_id));
+        return Boolean(s) && !coverIds.has(Number(s.id)) && (cover.length > 0 || isHourSlot(s));
+      };
+      const existingSession = findMatchingSession((sessionsByDate.get(heldOn) || []).filter((ses) => !elsewhere(ses)), startMin, eventId);
+      const own = nearestSlot(cover, heldOn, startMs);                      // 원장에게는 일정에 적힌 시각보다 칸의 시각으로 알린다
+      const leave = { eventId, heldOn, starts: [own ? Date.parse(own.slot_start) : startMs], sessionId: existingSession?.id ?? null };
+      const attended = (m, sessionFilter) => doneAttendance.some((a) => {
         const ses = sessionsById.get(Number(a.session_id));
-        return a.status === "done" && ses && ses.status !== "cancelled" && ses.held_on === heldOn
+        return a.status === "done" && ses && ses.status !== "cancelled"
           && (Number(a.course_id) === Number(m.courseId) || Number(courseStudentMap.get(Number(a.course_id))) === Number(m.studentId))
           && sessionFilter(ses);
       });
-      const hourSlots = hourSlotsOf(ownerCourseSlots, { heldOn, startMs, endMs, existingSession });
-      const leave = { eventId, heldOn, times: [startTime], sessionId: existingSession?.id ?? null };
-      const slotDone = (s) => doneAttendance.some((a) => a.status === "done" && Number(sessionsById.get(Number(a.session_id))?.slot_id) === Number(s.id));
-      const missing = matches.some((m) => !attendedOn(m, (ses) => hourSlots.some((s) => Number(ses.slot_id) === Number(s.id))));
-      const blank = hourSlots.filter((s) => missing || !slotDone(s));
-      if (blank.length) {
+
+      // 5c-2) 1시간 칸을 덮는 일정 — 적지 않는다. 아무도 안 적힌 1시간 칸이 있거나, 일정에 있는 사람이 덮은 칸 어디에도 안 적혔으면 원장에게 남긴다.
+      //       한 칸만 듣고 간 사람이 있어도 1시간 칸이 다 적혀 있으면 원장이 본 것이라 더 묻지 않는다.
+      //       함께 덮은 긴 칸은 따로 1회라, 일정에 있는 사람이 그 칸에 안 적혔으면 그 칸도 남긴다
+      const hourCover = cover.filter(isHourSlot);
+      if (hourCover.length) {
+        const at = (s) => (ses) => Number(ses.slot_id) === Number(s.id);
+        const slotDone = (s) => doneAttendance.some((a) => a.status === "done" && Number(sessionsById.get(Number(a.session_id))?.slot_id) === Number(s.id));
+        const missing = matches.some((m) => !cover.some((s) => attended(m, at(s))));
+        const blank = cover.filter((s) => (isHourSlot(s) ? missing || !slotDone(s) : matches.some((m) => !attended(m, at(s)))));
         skipped++;
-        leftForOwner.push({ ...leave, times: blank.map((s) => kstHHMM(Date.parse(s.slot_start))) });
-        details.push({ eventId, heldOn, action: "left_for_owner", reason: "hour_slots", sessionId: leave.sessionId });
+        if (blank.length) {
+          leftForOwner.push({ ...leave, starts: blank.map((s) => Date.parse(s.slot_start)) });
+          details.push({ eventId, heldOn, action: "left_for_owner", reason: "hour_slots", sessionId: leave.sessionId });
+          continue;
+        }
+        if (eventId) {
+          nextProcessed[eventId] = { at: new Date(nowMs).toISOString(), heldOn, sessionId: leave.sessionId, status: "already_attended" };
+          stateDirty = true;
+        }
+        details.push({ eventId, heldOn, action: "skipped", reason: "already_recorded", sessionId: leave.sessionId });
         continue;
       }
-      // 5c-3) 1시간 칸 수업은 아닌데 같은 날 1시간 칸에만 적힌 사람 — 이 수업은 안 적힌 것이라 조용히 넘기지 않고 원장에게 남긴다
-      const hourIds = new Set(ownerCourseSlots.filter(isHourSlot).map((s) => Number(s.id)));
-      const inHour = (ses) => ses.slot_id != null && hourIds.has(Number(ses.slot_id));
-      const leftHere = !hourSlots.length && matches.some((m) => attendedOn(m, inHour) && !attendedOn(m, (ses) => !inHour(ses)));
+
+      // 5c-3) 1시간 칸을 덮지 않는 일정
+      const inHour = (ses) => ses.slot_id != null && isHourSlot(slotById.get(Number(ses.slot_id)));
+      const onDay = (m, hour) => attended(m, (ses) => ses.held_on === heldOn && inHour(ses) === hour);
+      //   덮는 칸도 이어질 회차도 없는 짧은 일정이 1시간 칸 가까이에 있으면 어느 수업인지 알 수 없다 — 적지 않고 원장에게 남긴다
+      const unclear = !cover.length && !existingSession && endMs - startMs <= DEDUP_TIME_TOLERANCE_MIN * 60_000
+        && isHourSlot(nearestSlot(ownerCourseSlots, heldOn, startMs));
+      if (unclear && matches.some((m) => !onDay(m, false))) {
+        skipped++;
+        leftForOwner.push(leave);
+        details.push({ eventId, heldOn, action: "left_for_owner", reason: "near_hour_slot", sessionId: null });
+        continue;
+      }
+      //   같은 날 1시간 칸에만 적힌 사람 — 이 수업은 안 적힌 것이라 조용히 넘기지 않고 원장에게 남긴다
+      const leftHere = matches.some((m) => onDay(m, true) && !onDay(m, false));
       if (leftHere) leftForOwner.push(leave);
 
       const pending = [];
@@ -784,10 +836,10 @@ function createCalendarCourseSync(deps) {
       const recordedCourseIds = [];
 
       if (classMatches.length) {
-        // 기존 직강 슬롯(±90분 이내) 찾기
+        // 이어질 칸: 기존 회차의 칸, 없으면 이 일정이 덮는 칸, 그것도 없으면 ±90분 이내의 칸(1시간 칸은 고르지 않는다)
         const slot = existingSession?.slot_id != null
           ? ownerCourseSlots.find((s) => Number(s.id) === Number(existingSession.slot_id)) || { id: existingSession.slot_id, status: "closed" }
-          : nearestSlot(ownerCourseSlots, heldOn, startMs);
+          : own || nearestSlot(longSlots, heldOn, startMs);
 
         const reusePanelGroup = !slot && existingSession && existingSession.slot_id == null
           && existingSession.source === "panel" && existingSession.kind === "group";
@@ -985,12 +1037,12 @@ function createCalendarCourseSync(deps) {
       const lastEnd = Math.max(0, ...ownerCourseSlots.filter((s) => isHourSlot(s) && kstDate(Date.parse(s.slot_start)) === heldOn).map(slotEndOf));
       if (lastEnd > cutoffEndMs) continue;
       const mine = leftForOwner.filter((x) => x.heldOn === heldOn);
-      const ok = await Promise.resolve(ownerDM(hourSlotText(heldOn, mine.flatMap((x) => x.times)))).catch(() => false);
+      const ok = await Promise.resolve(ownerDM(hourSlotText(mine.flatMap((x) => x.starts)))).catch(() => false);
       if (!ok) continue;
       ownerNotices++;
       for (const x of mine) {
         if (!x.eventId) continue;
-        nextProcessed[x.eventId] = { at: new Date(nowMs).toISOString(), heldOn, sessionId: x.sessionId, status: "left_for_owner" };
+        nextProcessed[x.eventId] = told[x.eventId] = { at: new Date(nowMs).toISOString(), heldOn, sessionId: x.sessionId, status: "left_for_owner" };
         stateDirty = true;
       }
     }
