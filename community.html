@@ -9,101 +9,80 @@
 <meta name="description" content="MRI ACADEMY 수강생들의 실제 후기와 레슨 성장 동향. 디스코드 로그인 후 작성·답글이 가능합니다.">
 <meta property="og:title" content="수강생 후기 · 레슨 동향 — MRI ACADEMY">
 <meta property="og:description" content="검증된 수강생 후기와 성장 기록.">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site-look.css">
 <style>
-:root{--bg:#FBF6EF;--surface-1:#FFFFFF;--surface-2:#F4ECE1;--line:#E6DACB;--ink:#1A1714;--ink-body:#544A41;--ink-dim:#5A5047;--gold:#A4551C;--gold-deep:#8A4516;--danger:#9A3B12;--display:'Saira Condensed','Pretendard Variable',sans-serif;--body:'Pretendard Variable',sans-serif}
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.6;-webkit-font-smoothing:antialiased}
-a{color:var(--gold);text-decoration:none}a:hover{text-decoration:underline}
-:focus-visible{outline:1px solid var(--gold);outline-offset:2px}
-.wrap{max-width:720px;margin:0 auto;padding:0 18px 70px}
-.top{padding:48px 0 24px;border-bottom:1px solid var(--line);margin-bottom:20px}
-.kick{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-.kick::before{content:"";width:14px;height:3px;background:var(--gold)}
-h1{font-size:clamp(26px,6vw,36px);font-weight:800;margin:10px 0 8px;line-height:1.15}
-.sub{color:var(--ink-body);font-size:16px}
-.authbar{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);background:var(--surface-1);padding:14px 16px;margin-bottom:18px;flex-wrap:wrap}
-.authbar .who{font-size:15px;color:var(--ink-body)}
-.authbar .who b{color:var(--gold)}
-.btn{border:none;padding:11px 18px;font-weight:800;font-size:14px;cursor:pointer;font-family:var(--body);transition:opacity .18s ease-out;min-height:44px}
-.btn:hover{opacity:.88}
-.btn-disc{background:#5865F2;color:#fff}
-.btn-ghost{background:transparent;color:var(--ink-body);border:1px solid var(--line)}
-.btn-gold{background:var(--gold);color:#fff}
-.tabs{display:flex;gap:8px;margin-bottom:18px}
-.tab{flex:1;background:transparent;border:1px solid var(--line);padding:12px;font-weight:800;font-size:14px;cursor:pointer;text-align:center;color:var(--ink-body);min-height:44px}
-.tab.on{border-color:var(--gold);color:var(--gold)}
-.composer{border:1px solid var(--line);background:var(--surface-1);padding:16px;margin-bottom:18px}
+.authbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;padding:16px 20px;border-radius:18px;background:var(--lav)}
+.authbar .who b{color:var(--ink)}
+.authbar .btn,.replyform .btn{min-height:46px;padding:0 18px;border-radius:13px;font-size:15px;box-shadow:none}
+.btn-ghost{background:#fff;color:var(--ink)}
+.btn-ghost:hover{background:var(--bg);color:var(--ink)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
+.tab{min-height:50px;border:1.5px solid var(--line-2);border-radius:14px;background:#fff;color:var(--sub);font-weight:700;cursor:pointer}
+.tab.on{border-color:var(--pri);background:var(--lav);color:var(--pri-dk)}
+.composer{margin-bottom:18px}
 .composer.locked{opacity:.55;pointer-events:none}
-.composer label{display:block;font-size:14px;font-weight:700;margin-bottom:6px;color:var(--ink-dim)}
-.composer input,.composer textarea,.composer select{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:10px 12px;font-family:var(--body);font-size:16px;margin-bottom:12px}
-.composer textarea{resize:vertical;min-height:70px}
-.stars{display:flex;gap:4px;margin-bottom:12px}
-.stars span{font-size:24px;cursor:pointer;color:var(--ink-dim);line-height:1.4}
-.stars span.act{color:var(--gold)}
-.lockmsg{font-size:14px;color:var(--ink-body);text-align:center;padding:6px}
-.list{display:flex;flex-direction:column;gap:12px}
-.item{border:1px solid var(--line);background:var(--surface-1);padding:16px}
-.ihead{display:flex;align-items:center;gap:8px;margin-bottom:7px;flex-wrap:wrap}
-.iname{font-weight:800;font-size:15px}
-.istar{color:var(--gold);font-size:13px;letter-spacing:1px}
-.itrainer{font-size:12px;font-weight:700;color:var(--ink);border:1px solid var(--line);padding:2px 8px}
-.idate{font-family:var(--display);font-weight:700;font-size:12.5px;letter-spacing:.06em;color:var(--ink-dim);margin-left:auto;font-variant-numeric:tabular-nums}
-.ititle{font-weight:800;font-size:16px;margin-bottom:4px}
-.ibody{font-size:15px;color:var(--ink-body);white-space:pre-wrap;word-break:break-word}
-.iacts{display:flex;gap:12px;margin-top:10px;align-items:center}
-.linkbtn{background:none;border:none;color:var(--ink-dim);font-size:14px;cursor:pointer;font-family:var(--body);font-weight:700;padding:4px 0;min-height:28px}
-.linkbtn:hover{color:var(--gold)}
-.del{color:var(--danger)}
-.replies{margin-top:12px;border-top:1px solid var(--line);padding-top:12px;display:none}
+.composer label,.composer .lbl{display:block;margin-bottom:8px;font-size:15px;font-weight:700;color:var(--ink)}
+.composer input,.composer textarea,.replyform input{width:100%;min-height:52px;padding:13px 16px;border:1.5px solid var(--line-2);border-radius:14px;background:#fff;color:var(--ink);font-size:16px}
+.composer input,.composer textarea{margin-bottom:18px}
+.composer textarea{min-height:110px;resize:vertical;line-height:1.6;display:block}
+.composer :is(input,textarea):focus,.replyform input:focus{outline:2.5px solid var(--pri);outline-offset:1px;border-color:var(--pri)}
+.composer .btn{width:100%}
+.stars{display:flex;gap:2px;margin:0 0 14px -8px}
+.stars button{width:44px;height:44px;border:0;background:none;font-size:28px;line-height:1;color:var(--line-2);cursor:pointer}
+.stars .act,.istar{color:#B45309}
+.list{display:grid;gap:12px}
+.item,.empty{padding:20px;border:1px solid var(--line);border-radius:18px;background:#fff}
+.empty{text-align:center;color:var(--mute)}
+.ihead,.rhead{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;margin-bottom:8px}
+.iname,.rname,.ititle{font-weight:800;color:var(--ink)}
+.istar{font-size:15px;letter-spacing:1px}
+.itrainer,.staff{padding:1px 10px;border-radius:999px;background:#F2F4F6;font-size:13.5px;font-weight:700}
+.staff{background:var(--lav);color:var(--pri-dk)}
+.idate,.rdate{margin-left:auto;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.ititle{margin-bottom:4px;font-size:17px}
+.ibody,.rbody{white-space:pre-wrap;overflow-wrap:anywhere}
+.iacts{display:flex;gap:4px;margin:8px 0 -8px -10px}
+.linkbtn{min-height:44px;padding:0 10px;border:0;background:none;font-size:15px;font-weight:700;color:var(--mute);cursor:pointer}
+.linkbtn:hover{color:var(--pri-dk)}
+.linkbtn.del{color:var(--bad)}
+.replies{display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .replies.open{display:block}
-.reply{padding:8px 0;border-bottom:1px solid var(--line)}
-.reply:last-of-type{border-bottom:none}
-.rhead{display:flex;align-items:center;gap:6px;margin-bottom:2px}
-.rname{font-weight:700;font-size:14px}
-.staff{font-size:11px;color:#fff;background:var(--gold);padding:1px 6px;font-weight:800}
-.rdate{font-family:var(--display);font-weight:700;font-size:12px;color:var(--ink-dim);margin-left:auto;font-variant-numeric:tabular-nums}
-.rbody{font-size:14.5px;color:var(--ink-body);white-space:pre-wrap;word-break:break-word}
-.replyform{display:flex;gap:7px;margin-top:10px}
-.replyform input{flex:1;background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:9px 11px;font-family:var(--body);font-size:16px}
-.empty{text-align:center;color:var(--ink-body);font-size:15px;padding:30px;border:1px dashed var(--line)}
-.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--surface-2);border:1px solid var(--line);color:var(--ink);padding:12px 20px;font-size:14px;opacity:0;transition:opacity .25s ease-out;pointer-events:none;z-index:50}
+.reply{padding-bottom:14px}
+.replyform{display:flex;gap:8px;margin-top:6px}
+.replyform input{flex:1;min-width:0;min-height:46px;padding:0 14px}
+.lockmsg{font-size:15px;color:var(--mute)}
+.toast{position:fixed;bottom:24px;left:50%;z-index:50;max-width:calc(100vw - 36px);padding:14px 20px;border-radius:14px;background:var(--ink);color:#fff;font-size:15px;opacity:0;transform:translateX(-50%);transition:opacity .25s ease-out;pointer-events:none}
 .toast.show{opacity:1}
-.back{display:inline-block;margin-top:24px;font-weight:700;font-size:15px}
-/* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
-:root{color-scheme:light}
-h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
-.krafton-footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:12px;line-height:1.6;color:var(--ink-dim)}
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
 </head>
 <body>
-<div class="wrap">
-  <div class="top">
-    <div class="kick">Community</div>
-    <h1>수강생 후기 · 레슨 동향</h1>
-    <p class="sub">실제 수강생이 남긴 후기와 성장 기록입니다. 작성·답글은 <b style="color:var(--gold)">디스코드 로그인</b> 후 가능합니다.</p>
-  </div>
+<header class="site-top"><div class="wrap">
+<a class="site-logo" href="index.html"><img src="img/brand/mri_badge_hex.webp" alt="" width="36" height="36">MRI ACADEMY</a>
+<nav class="site-nav" aria-label="주 메뉴"><a href="index.html#lead">가르치는 사람</a><a href="index.html#plans">가격</a><a href="settings.html">설정집</a><a href="index.html#faq">자주 묻는 질문</a><a class="on" href="index.html">첫 화면</a></nav>
+</div></header>
+<main class="wrap narrow">
+  <div class="page-head"><h1>수강생 후기와 레슨 동향</h1>
+  <p>수강생이 직접 남긴 후기와 성장 기록이에요. 글과 답글은 디스코드로 로그인한 뒤에 쓸 수 있어요</p></div>
 
   <div class="authbar" id="authbar"><span class="who">로그인 상태 확인 중…</span></div>
 
   <div class="tabs">
-    <div class="tab on" id="tab-reviews" onclick="switchTab('reviews')">후기</div>
-    <div class="tab" id="tab-progress" onclick="switchTab('progress')">레슨 동향</div>
+    <button type="button" class="tab on" id="tab-reviews" aria-pressed="true" onclick="switchTab('reviews')">후기</button>
+    <button type="button" class="tab" id="tab-progress" aria-pressed="false" onclick="switchTab('progress')">레슨 동향</button>
   </div>
 
   <!-- 후기 -->
   <div id="view-reviews">
     <div class="composer locked" id="rv-composer">
-      <label>별점</label>
-      <div class="stars" id="rv-stars">
-        <span data-v="1">★</span><span data-v="2">★</span><span data-v="3">★</span><span data-v="4">★</span><span data-v="5">★</span>
+      <div class="lbl" id="starLbl">별점</div>
+      <div class="stars" id="rv-stars" role="group" aria-labelledby="starLbl">
+        <button type="button" data-v="1" aria-label="별 1개">★</button><button type="button" data-v="2" aria-label="별 2개">★</button><button type="button" data-v="3" aria-label="별 3개">★</button><button type="button" data-v="4" aria-label="별 4개">★</button><button type="button" data-v="5" aria-label="별 5개">★</button>
       </div>
-      <label>후기 내용</label>
-      <textarea id="rv-content" placeholder="레슨 경험을 자유롭게 남겨주세요 (5자 이상)"></textarea>
-      <button class="btn btn-gold" style="width:100%" onclick="submitReview()">후기 등록</button>
+      <label for="rv-content">후기 내용</label>
+      <textarea id="rv-content" placeholder="레슨 경험을 자유롭게 남겨 주세요 (5자 이상)"></textarea>
+      <button class="btn btn-gold" onclick="submitReview()">후기 등록</button>
     </div>
     <div class="list" id="rv-list"><div class="empty">불러오는 중…</div></div>
   </div>
@@ -111,19 +90,29 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
   <!-- 동향 -->
   <div id="view-progress" style="display:none">
     <div class="composer locked" id="pg-composer">
-      <label>제목 (선택)</label>
-      <input id="pg-title" placeholder="예: 5월 3주차 — 운영 판단 교정 후">
-      <label>내용</label>
-      <textarea id="pg-content" placeholder="이번 주 무엇을 배웠고 어떻게 달라졌는지 기록해보세요 (5자 이상)"></textarea>
-      <button class="btn btn-gold" style="width:100%" onclick="submitProgress()">동향 등록</button>
+      <label for="pg-title">제목 (선택)</label>
+      <input id="pg-title" placeholder="예: 5월 3주차, 운영 판단을 고친 뒤">
+      <label for="pg-content">내용</label>
+      <textarea id="pg-content" placeholder="이번 주 무엇을 배웠고 어떻게 달라졌는지 적어 보세요 (5자 이상)"></textarea>
+      <button class="btn btn-gold" onclick="submitProgress()">동향 등록</button>
     </div>
     <div class="list" id="pg-list"><div class="empty">불러오는 중…</div></div>
   </div>
 
-  <div style="text-align:center"><a class="back" href="index.html">← MRI ACADEMY 홈</a></div>
-  <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
-</div>
-<div class="toast" id="toast"></div>
+</main>
+<footer class="site-foot"><div class="wrap">
+  <div class="links"><a href="index.html">첫 화면</a><a href="index.html#plans">가격</a><a href="gmi-progress.html">성장 기록</a><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a><a href="https://open.kakao.com/o/sAUU6OGf" target="_blank" rel="noopener">카카오</a></div>
+  <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
+  <!-- 사업자 정보 — index.html bizinfo 정본과 같은 글(토스 상점관리자 회사·MID 정보 원문 · 오너 12/4 승인) -->
+  <div class="bizinfo" id="bizinfo">
+    상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+    통신판매업신고번호: 2026-화도수동-0325<br>
+    사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+    고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
+  </div>
+  <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+</div></footer>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 const API = "https://mri-academy-production.up.railway.app";
@@ -147,13 +136,13 @@ function fmtDate(iso){ try{ const d=new Date(iso); return `${d.getFullYear()}.${
 // ── 로그인 상태 ──
 async function checkAuth(){
   const bar = document.getElementById("authbar");
-  if (!token()) { ME=null; renderAuthedUI(); bar.innerHTML = `<span class="who">로그인하면 후기·동향을 작성할 수 있어요</span><button class="btn btn-disc" onclick="login()">디스코드로 로그인</button>`; return; }
+  if (!token()) { ME=null; renderAuthedUI(); bar.innerHTML = `<span class="who">로그인하면 후기와 동향을 쓸 수 있어요</span><button class="btn btn-disc" onclick="login()">디스코드로 로그인</button>`; return; }
   try {
     const r = await fetch(`${API}/api/auth/me`, { headers: authHeaders() });
     if (!r.ok) throw 0;
     ME = await r.json();
     bar.innerHTML = `<span class="who"><b>${esc(ME.name)}</b>${ME.isStaff?' · 운영진':''} 님</span><button class="btn btn-ghost" onclick="logout()">로그아웃</button>`;
-  } catch { localStorage.removeItem("mri_token"); ME=null; bar.innerHTML = `<span class="who">세션이 만료됐어요</span><button class="btn btn-disc" onclick="login()">디스코드로 다시 로그인</button>`; }
+  } catch { localStorage.removeItem("mri_token"); ME=null; bar.innerHTML = `<span class="who">로그인이 풀렸어요</span><button class="btn btn-disc" onclick="login()">디스코드로 다시 로그인</button>`; }
   renderAuthedUI();
 }
 function renderAuthedUI(){
@@ -162,13 +151,14 @@ function renderAuthedUI(){
   document.getElementById("pg-composer").classList.toggle("locked", locked);
 }
 function login(){ location.href = `${API}/api/auth/login?return=${encodeURIComponent(location.href.split("#")[0])}`; }
-function logout(){ localStorage.removeItem("mri_token"); checkAuth(); toast("로그아웃됐습니다"); }
+function logout(){ localStorage.removeItem("mri_token"); checkAuth(); toast("로그아웃했어요"); }
 
 // ── 탭 ──
 function switchTab(t){
   const rv = t==="reviews";
   document.getElementById("tab-reviews").classList.toggle("on", rv);
   document.getElementById("tab-progress").classList.toggle("on", !rv);
+  document.getElementById("tab-reviews").setAttribute("aria-pressed", rv); document.getElementById("tab-progress").setAttribute("aria-pressed", !rv);
   document.getElementById("view-reviews").style.display = rv?"block":"none";
   document.getElementById("view-progress").style.display = rv?"none":"block";
 }
@@ -177,7 +167,7 @@ function switchTab(t){
 document.getElementById("rv-stars").addEventListener("click", (e)=>{
   if (e.target.dataset.v){ RATING = +e.target.dataset.v; paintStars(); }
 });
-function paintStars(){ document.querySelectorAll("#rv-stars span").forEach(s=>s.classList.toggle("act", +s.dataset.v <= RATING)); }
+function paintStars(){ document.querySelectorAll("#rv-stars button").forEach(s=>{ s.classList.toggle("act", +s.dataset.v <= RATING); s.setAttribute("aria-pressed", +s.dataset.v === RATING); }); }
 paintStars();
 
 // ── 후기 ──
@@ -185,10 +175,10 @@ async function loadReviews(){
   const el = document.getElementById("rv-list");
   try {
     const rows = await (await fetch(`${API}/api/reviews`, { headers: authHeaders() })).json();
-    if (!rows.length) { el.innerHTML = `<div class="empty">아직 후기가 없습니다. 첫 후기를 남겨주세요!</div>`; return; }
+    if (!rows.length) { el.innerHTML = `<div class="empty">아직 후기가 없어요. 첫 후기를 남겨 주세요</div>`; return; }
     RV_MAP = {}; rows.forEach(r => { RV_MAP[r.id] = r; });
     el.innerHTML = rows.map(r => itemReview(r)).join("");
-  } catch { el.innerHTML = `<div class="empty">후기를 불러오지 못했습니다.</div>`; }
+  } catch { el.innerHTML = `<div class="empty">후기를 불러오지 못했어요. 잠시 후 새로고침해 주세요</div>`; }
 }
 function itemReview(r){
   const stars = "★".repeat(r.rating||0) + "☆".repeat(5-(r.rating||0));
@@ -202,7 +192,7 @@ function itemReview(r){
   </div>`;
 }
 async function submitReview(){
-  if (!ME) return toast("로그인이 필요합니다");
+  if (!ME) return toast("먼저 로그인해 주세요");
   const content = document.getElementById("rv-content").value.trim();
   if (content.length<5) return toast("내용을 5자 이상 입력해 주세요");
   const trainer = "";   // 고를 사람이 없어 칸을 없앴다 · 지난 후기의 이름은 그대로 보이고 고쳐도 남는다
@@ -210,7 +200,7 @@ async function submitReview(){
     const r = await fetch(`${API}/api/reviews`, { method:"POST", headers:{...authHeaders(),"Content-Type":"application/json"}, body:JSON.stringify({content,rating:RATING,trainer}) });
     if (!r.ok) throw new Error((await r.json()).error||"오류");
     document.getElementById("rv-content").value=""; RATING=5; paintStars();
-    toast("후기가 등록됐습니다!"); loadReviews();
+    toast("후기를 올렸어요"); loadReviews();
   } catch(e){ toast(e.message); }
 }
 
@@ -219,10 +209,10 @@ async function loadProgress(){
   const el = document.getElementById("pg-list");
   try {
     const rows = await (await fetch(`${API}/api/progress`, { headers: authHeaders() })).json();
-    if (!rows.length) { el.innerHTML = `<div class="empty">아직 작성된 레슨 동향이 없습니다.</div>`; return; }
+    if (!rows.length) { el.innerHTML = `<div class="empty">아직 레슨 동향이 없어요</div>`; return; }
     PG_MAP = {}; rows.forEach(r => { PG_MAP[r.id] = r; });
     el.innerHTML = rows.map(r => itemProgress(r)).join("");
-  } catch { el.innerHTML = `<div class="empty">불러오지 못했습니다.</div>`; }
+  } catch { el.innerHTML = `<div class="empty">레슨 동향을 불러오지 못했어요. 잠시 후 새로고침해 주세요</div>`; }
 }
 function itemProgress(r){
   const own = ME && (ME.isStaff || r.own);
@@ -236,7 +226,7 @@ function itemProgress(r){
   </div>`;
 }
 async function submitProgress(){
-  if (!ME) return toast("로그인이 필요합니다");
+  if (!ME) return toast("먼저 로그인해 주세요");
   const content = document.getElementById("pg-content").value.trim();
   if (content.length<5) return toast("내용을 5자 이상 입력해 주세요");
   const title = document.getElementById("pg-title").value;
@@ -244,7 +234,7 @@ async function submitProgress(){
     const r = await fetch(`${API}/api/progress`, { method:"POST", headers:{...authHeaders(),"Content-Type":"application/json"}, body:JSON.stringify({content,title}) });
     if (!r.ok) throw new Error((await r.json()).error||"오류");
     document.getElementById("pg-content").value=""; document.getElementById("pg-title").value="";
-    toast("레슨 동향이 등록됐습니다!"); loadProgress();
+    toast("레슨 동향을 올렸어요"); loadProgress();
   } catch(e){ toast(e.message); }
 }
 
@@ -262,15 +252,15 @@ async function loadReplies(pt, pid){
     rows.forEach(r => { RP_MAP[r.id] = r; });
     const list = rows.map(r=>{
       const own = ME && (ME.isStaff || r.own);
-      const acts = own ? `<button class="linkbtn" style="font-size:11px" onclick="editItem('reply',${r.id})">수정</button><button class="linkbtn del" style="font-size:11px" onclick="deleteItem('reply',${r.id})">삭제</button>` : "";
+      const acts = own ? `<button class="linkbtn" onclick="editItem('reply',${r.id})">수정</button><button class="linkbtn del" onclick="deleteItem('reply',${r.id})">삭제</button>` : "";
       return `<div class="reply"><div class="rhead"><span class="rname">${esc(r.discord_name)}</span>${r.is_staff?'<span class="staff">트레이너</span>':''}<span class="rdate">${fmtDate(r.created_at)}</span></div><div class="rbody">${esc(r.content)}</div>${acts}</div>`;
-    }).join("") || `<div class="rbody" style="padding:4px 0">첫 답글을 남겨보세요.</div>`;
+    }).join("") || `<div class="rbody" style="padding:4px 0">첫 답글을 남겨 보세요</div>`;
     const form = ME ? `<div class="replyform"><input id="rin-${pt}-${pid}" placeholder="답글 입력" onkeydown="if(event.key==='Enter')sendReply('${pt}',${pid})"><button class="btn btn-gold" onclick="sendReply('${pt}',${pid})">등록</button></div>` : `<div class="lockmsg">답글은 로그인 후 작성할 수 있어요</div>`;
     box.innerHTML = list + form;
-  } catch { box.innerHTML = `<div class="rbody">답글을 불러오지 못했습니다.</div>`; }
+  } catch { box.innerHTML = `<div class="rbody">답글을 불러오지 못했어요</div>`; }
 }
 async function sendReply(pt, pid){
-  if (!ME) return toast("로그인이 필요합니다");
+  if (!ME) return toast("먼저 로그인해 주세요");
   const inp = document.getElementById(`rin-${pt}-${pid}`);
   const content = inp.value.trim();
   if (!content) return;
@@ -283,11 +273,11 @@ async function sendReply(pt, pid){
 
 // ── 운영진 숨김 ──
 async function hide(type, id){
-  if (!confirm("이 항목을 숨길까요? (목록에서 사라집니다)")) return;
+  if (!confirm("이 항목을 숨길까요? 목록에서 사라져요")) return;
   try {
     const r = await fetch(`${API}/api/moderate`, { method:"POST", headers:{...authHeaders(),"Content-Type":"application/json"}, body:JSON.stringify({type,id}) });
     if (!r.ok) throw new Error("권한 없음");
-    toast("숨김 처리됐습니다"); loadReviews(); loadProgress();
+    toast("숨겼어요"); loadReviews(); loadProgress();
   } catch(e){ toast(e.message); }
 }
 
@@ -304,17 +294,17 @@ async function editItem(type, id){
   if (type==="review" && cur) { body.rating = cur.rating; body.trainer = cur.trainer; }
   try {
     const r = await fetch(`${API}/api/${EP[type]}/${id}`, { method:"PATCH", headers:{...authHeaders(),"Content-Type":"application/json"}, body:JSON.stringify(body) });
-    if (!r.ok) throw new Error((await r.json()).error || "수정 권한이 없습니다");
-    toast("수정됐습니다"); reloadAfter(type, cur);
+    if (!r.ok) throw new Error((await r.json()).error || "고칠 권한이 없어요");
+    toast("고쳤어요"); reloadAfter(type, cur);
   } catch(e){ toast(e.message); }
 }
 async function deleteItem(type, id){
-  if (!confirm("정말 삭제할까요? 되돌릴 수 없습니다.")) return;
+  if (!confirm("정말 지울까요? 되돌릴 수 없어요")) return;
   const cur = rowOf(type, id);
   try {
     const r = await fetch(`${API}/api/${EP[type]}/${id}`, { method:"DELETE", headers: authHeaders() });
-    if (!r.ok) throw new Error((await r.json()).error || "삭제 권한이 없습니다");
-    toast("삭제됐습니다"); reloadAfter(type, cur);
+    if (!r.ok) throw new Error((await r.json()).error || "지울 권한이 없어요");
+    toast("지웠어요"); reloadAfter(type, cur);
   } catch(e){ toast(e.message); }
 }
 

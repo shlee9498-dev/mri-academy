@@ -14,77 +14,45 @@
 <meta property="og:url" content="https://mriacademy.gg/feedback.html" />
 <meta property="og:image" content="https://mriacademy.gg/og-banner.png" />
 <meta name="twitter:card" content="summary_large_image" />
-<link rel="preconnect" href="https://cdn.jsdelivr.net" />
-<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site-look.css">
 <style>
-:root{
-  --bg:#FBF6EF; --bg-card:#FFFFFF; --bg-elev:#F4ECE1;
-  --ink:#1A1714; --ink-dim:#5A5047; --ink-faint:#776B60;
-  --gold:#A4551C; --gold-soft:rgba(194,97,28,.42); --gold-deep:#8A4516;
-  --green:#0F7A55; --blue:#1F6FA8; --red:#9A3B12; --line:#E6DACB;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{
-  background:var(--bg); color:var(--ink);
-  font-family:"Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif;
-  line-height:1.6; min-height:100vh; position:relative; overflow-x:hidden;
-}
-body::before{
-  content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
-  background:
-    radial-gradient(900px 500px at 50% -10%, rgba(194,97,28,.10), transparent 70%);
-}
-.wrap{position:relative; z-index:1; max-width:1080px; margin:0 auto; padding:48px 20px 80px}
-.top{text-align:center; margin-bottom:14px}
-.kick{
-  font-size:.82rem; letter-spacing:.22em; color:var(--gold);
-  font-weight:700; text-transform:uppercase; margin-bottom:10px;
-}
-h1{font-size:clamp(1.9rem,5vw,2.9rem); font-weight:800; letter-spacing:-.02em; line-height:1.15}
-h1 .em{color:var(--gold)}
-.sub{color:var(--ink-dim); margin-top:14px; font-size:1rem; max-width:600px; margin-left:auto; margin-right:auto}
-.go{
-  display:inline-block; margin-top:22px; padding:11px 22px; border-radius:999px;
-  border:1px solid var(--line); background:var(--bg-card); color:var(--ink);
-  text-decoration:none; font-size:.92rem; font-weight:600;
-}
-.go:hover{border-color:var(--gold-soft)}
-.stats{display:none; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin:26px 0 4px}
-.stat{background:var(--bg-card); border:1px solid var(--line); border-radius:12px; padding:14px 12px; text-align:center}
-.stat .v{font-family:"Archivo Black",sans-serif; font-size:1.3rem; color:var(--gold)}
-.stat .k{font-size:.74rem; color:var(--ink-faint); margin-top:4px}
-.stats-note{display:none; text-align:center; font-size:.72rem; color:var(--ink-faint); margin-bottom:18px}
-.back{display:inline-block; margin-top:40px; color:var(--ink-dim); text-decoration:none; font-size:.9rem}
-.back:hover{color:var(--gold)}
-footer{text-align:center; color:var(--ink-faint); font-size:.78rem; margin-top:48px}
-/* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
-:root{color-scheme:light}
-h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
-footer .krafton-notice{margin-top:6px;font-size:12px;line-height:1.6;color:var(--ink-dim)}
+.nums{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.nums>div{padding:22px 16px;border:1px solid var(--line);border-radius:18px;background:#fff;text-align:center}
+.nums .v{font-size:32px;font-weight:800;line-height:1.2;color:var(--pri-dk);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.nums .k{margin-top:4px;font-size:15px}
+
+.nums{display:none;margin-top:28px}
+.stats-note{display:none;margin-top:12px;font-size:15px;color:var(--mute)}
+.page-head .btn{max-width:280px;margin-top:22px}
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
 </head>
 <body>
-<div class="wrap">
-  <div class="top">
-    <div class="kick">REAL COACHING FEEDBACK</div>
-    <h1>수강생 <span class="em">성장 기록</span></h1>
-    <p class="sub">트레이너가 남긴 코칭 기록은 이름을 가려서 코칭 기록 페이지에 모아 뒀어요</p>
-    <a class="go" href="./lesson-feedback.html">코칭 기록 보기</a>
+<header class="site-top"><div class="wrap">
+<a class="site-logo" href="index.html"><img src="img/brand/mri_badge_hex.webp" alt="" width="36" height="36">MRI ACADEMY</a>
+<nav class="site-nav" aria-label="주 메뉴"><a href="index.html#lead">가르치는 사람</a><a href="index.html#plans">가격</a><a href="settings.html">설정집</a><a href="index.html#faq">자주 묻는 질문</a><a class="on" href="index.html">첫 화면</a></nav>
+</div></header>
+<main class="wrap narrow">
+  <div class="page-head"><h1>수강생 성장 기록</h1>
+  <p>트레이너가 남긴 코칭 기록은 이름을 가려서 코칭 기록 페이지에 모아 뒀어요</p>
+  <a class="btn" href="./lesson-feedback.html">코칭 기록 보기</a></div>
+
+  <div class="nums" id="stats"></div>
+  <p class="stats-note" id="statsNote">PUBG 공식 전적 API로 확인한 수치예요. 시작 시즌과 현재 시즌을 비교했어요</p>
+</main>
+<footer class="site-foot"><div class="wrap">
+  <div class="links"><a href="index.html">첫 화면</a><a href="index.html#plans">가격</a><a href="gmi-progress.html">성장 기록</a><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a><a href="https://open.kakao.com/o/sAUU6OGf" target="_blank" rel="noopener">카카오</a></div>
+  <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
+  <!-- 사업자 정보 — index.html bizinfo 정본과 같은 글(토스 상점관리자 회사·MID 정보 원문 · 오너 12/4 승인) -->
+  <div class="bizinfo" id="bizinfo">
+    상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+    통신판매업신고번호: 2026-화도수동-0325<br>
+    사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+    고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
   </div>
-
-  <div class="stats" id="stats"></div>
-  <div class="stats-note" id="statsNote">📊 PUBG 공식 전적 API로 검증된 수치 (시작 시즌 → 현재 시즌 비교)</div>
-
-  <div style="text-align:center">
-    <a class="back" href="./index.html">← MRI ACADEMY 홈으로</a>
-  </div>
-
-  <footer>© 2026 MRI ACADEMY. 무단 복제·도용 금지<p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p></footer>
-</div>
+  <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+</div></footer>
 
 <script>
 const API_BASE = "https://mri-academy-production.up.railway.app";
@@ -103,7 +71,7 @@ async function loadStats(){
     ];
     if (s.avgRpGain != null && s.avgRpGain > 0) items.push(["+" + s.avgRpGain, "평균 점수 상승"]);
     document.getElementById("stats").innerHTML = items.map(function(it){
-      return '<div class="stat"><div class="v">'+it[0]+'</div><div class="k">'+it[1]+'</div></div>';
+      return '<div><div class="v">'+it[0]+'</div><div class="k">'+it[1]+'</div></div>';
     }).join("");
     document.getElementById("stats").style.display = "grid";
     document.getElementById("statsNote").style.display = "block";

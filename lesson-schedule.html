@@ -11,129 +11,87 @@
 <meta property="og:title" content="레슨 일정 · MRI ACADEMY">
 <meta property="og:description" content="주간 레슨·직강 일정 — 모집중 자리 확인.">
 <meta property="og:url" content="https://mriacademy.gg/lesson-schedule.html">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site-look.css">
 <style>
-/* ── MRI 디자인 시스템 v1 · A "OLED Premium" ── */
-:root{
-  --bg:#FBF6EF; --surface-1:#FFFFFF; --surface-2:#F4ECE1;
-  --ink:#1A1714; --ink-dim:#5A5047; --ink-faint:#776B60;
-  --gold:#A4551C; --gold-deep:#8A4516; --gold-soft:rgba(194,97,28,.42);
-  --line:#E6DACB;
-  --display:'Saira Condensed','Pretendard Variable',sans-serif;      /* 영문·숫자 */
-  --body:'Pretendard Variable',Pretendard,-apple-system,system-ui,sans-serif; /* 한글 */
-}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.6;-webkit-font-smoothing:antialiased;min-height:100vh}
-.wrap{max-width:720px;margin:0 auto;padding:44px 18px 120px}
-
-/* 헤더 */
-.top{margin-bottom:26px}
-.kick{font-family:var(--display);color:var(--gold);font-size:12px;font-weight:600;letter-spacing:.18em;text-transform:uppercase}
-h1{font-size:clamp(26px,6vw,34px);font-weight:800;letter-spacing:-.02em;margin:8px 0 8px}
-.lead{color:var(--ink-dim);font-size:14px;max-width:46ch}
-
-/* 탭 (2층) */
-.tabs{display:flex;flex-direction:column;gap:9px;margin:22px 0 6px}
-.tabrow{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
-.tabrow .lbl{font-family:var(--display);font-size:10.5px;font-weight:600;letter-spacing:.1em;color:var(--ink-faint);text-transform:uppercase;width:44px;flex:0 0 auto}
-.tab{font-family:var(--body);font-weight:700;font-size:13px;padding:8px 15px;border-radius:8px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink-dim);cursor:pointer;transition:.15s}
-.tab:hover{border-color:var(--gold-soft);color:var(--ink)}
-.tab[aria-selected="true"]{background:rgba(194,97,28,.1);border-color:var(--gold-soft);color:var(--gold)}
-.range{font-family:var(--display);color:var(--ink-faint);font-size:12.5px;font-weight:500;margin:12px 0 22px}
-
-/* 요일 그룹 */
-.day{margin-bottom:26px}
-.day-h{display:flex;align-items:baseline;gap:10px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
-.day-h .dow{font-family:var(--display);font-size:15px;font-weight:700;color:var(--ink)}
-.day-h .date{font-family:var(--display);font-size:12px;font-weight:500;color:var(--ink-faint)}
-.day-h .today{font-family:var(--display);font-size:10px;font-weight:700;color:var(--gold);border:1px solid var(--gold-soft);border-radius:99px;padding:1px 8px;margin-left:auto}
-
-/* 카드 */
-.card{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;transition:border-color .15s,transform .15s}
-.card:hover{border-color:#DCCFBF}
-.card.recruit{border-color:var(--gold-soft)}
-.c1{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-.time{font-family:var(--display);font-size:16px;font-weight:700;letter-spacing:.01em}
-.chip{font-size:11px;font-weight:700;border-radius:99px;padding:3px 10px;border:1px solid var(--line);background:var(--surface-1);color:var(--ink-dim)}
-.c2{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;color:var(--ink-dim);font-size:13px}
-.c2 .trainer{color:var(--ink);font-weight:700}
-.c2 .seats{font-family:var(--display);font-weight:600;color:var(--ink-dim)}
-.title{color:var(--ink-faint);font-size:12.5px;margin-top:6px}
-.c2 .seats.full{color:var(--ink-faint)}
-/* 참가 문의 — 보조 스타일(테두리만). 글로우는 모집중 뱃지 하나로 유지한다. */
-.ask{margin-left:auto;font-size:12px;font-weight:700;color:var(--ink);border:1px solid var(--line);
-     border-radius:8px;padding:6px 12px;text-decoration:none;white-space:nowrap;transition:border-color .15s,color .15s}
-.ask:hover{border-color:var(--gold-soft);color:var(--gold)}
-
-/* 모집중 뱃지 — 이 페이지의 유일한 골드 글로우 */
-.recruiting{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;color:#fff;background:var(--gold);border-radius:99px;padding:3px 10px}
-@media (prefers-reduced-motion: no-preference){
-  /* 글로우는 가장 임박한 1건에만 — 모집중이 여러 개여도 한 화면 1개 원칙(DESIGN.md)을 지킨다.
-     자동 판정으로 전환하면서 뱃지 개수가 늘어나 이 제한이 필요해졌다. */
-  .recruiting.lead{animation:glowpulse 2.6s ease-in-out infinite}
-}
-@keyframes glowpulse{
-  0%,100%{box-shadow:0 0 0 0 rgba(194,97,28,.0)}
-  50%{box-shadow:0 0 14px 1px rgba(194,97,28,.45)} /* impeccable-disable-line dark-glow -- 디자인 계약: 골드 글로우 한 화면 1개 = 모집중 뱃지 */
-}
-
-/* 빈 주 상태 */
-.empty{background:var(--surface-1);border:1px dashed var(--line);border-radius:14px;padding:44px 22px;text-align:center}
-.empty .em{font-size:30px;margin-bottom:12px;opacity:.6}
-.empty p{color:var(--ink-dim);font-size:14px;line-height:1.7;margin-bottom:18px}
-.empty .cta{display:inline-block;font-weight:800;font-size:14px;color:#fff;background:linear-gradient(135deg,var(--gold),var(--gold-deep));border-radius:9px;padding:12px 22px;text-decoration:none}
-
-.note{color:var(--ink-faint);font-size:12px;line-height:1.7;margin-top:26px;text-align:center}
-.back{display:inline-block;margin-top:14px;color:var(--gold);text-decoration:none;font-weight:700;font-size:13.5px}
-
-/* 하단 고정 신청 바 */
-.applybar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(251,246,239,.94);backdrop-filter:saturate(140%) blur(8px);border-top:1px solid var(--line)}
-.applybar .in{max-width:720px;margin:0 auto;padding:12px 18px calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px}
-.applybar .txt{flex:1;min-width:0;font-size:13px;color:var(--ink-dim)}
+main{padding-bottom:20px}
+.tabs{display:grid;gap:10px}
+.tabrow{display:flex;gap:8px;flex-wrap:wrap}
+.tab{min-height:44px;padding:0 18px;border:1.5px solid var(--line-2);border-radius:13px;background:#fff;color:var(--sub);font-size:15px;font-weight:700;cursor:pointer}
+.tab:hover{border-color:var(--pri)}
+.tab[aria-selected="true"]{border-color:var(--pri);background:var(--lav);color:var(--pri-dk)}
+.range{margin:18px 0 22px;font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}
+.day{margin-bottom:28px}
+.day-h{display:flex;align-items:baseline;gap:8px;margin-bottom:12px}
+.day-h .dow{font-size:19px;font-weight:800;color:var(--ink)}
+.day-h .date{color:var(--mute)}
+.day-h .today{margin-left:auto;padding:2px 12px;border-radius:999px;background:var(--ink);color:#fff;font-size:13px;font-weight:700}
+.card{padding:18px 20px;margin-bottom:10px;border:1px solid var(--line);border-radius:18px;background:#fff}
+.card.recruit{border-color:var(--lav-2)}
+.c1,.c2{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap}
+.c2{margin-top:8px}
+.time{font-size:19px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.chip,.recruiting{display:inline-flex;align-items:center;min-height:28px;padding:0 11px;border-radius:999px;background:#F2F4F6;font-size:13.5px;font-weight:700}
+.recruiting{background:var(--mint);color:var(--mint-dk)}
+.c2 .trainer{font-weight:700;color:var(--ink)}
+.c2 .full,.title{color:var(--mute)}
+.title{margin-top:6px;font-size:15px}
+.ask{display:inline-flex;align-items:center;min-height:44px;margin-left:auto;padding:0 16px;border-radius:12px;background:var(--lav);color:var(--pri-dk);font-size:15px;font-weight:700}
+.empty{text-align:center}
+.empty p{margin-bottom:20px}
+.empty .btn{max-width:320px;margin:0 auto}
+.note{margin-top:24px;font-size:15px;color:var(--mute)}
+.site-foot{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+.applybar{position:fixed;left:0;right:0;bottom:0;z-index:15;background:rgba(255,255,255,.96);border-top:1px solid var(--line)}
+.applybar .in{display:flex;align-items:center;gap:14px;max-width:760px;margin:0 auto;padding:10px 18px calc(10px + env(safe-area-inset-bottom))}
+.applybar .txt{flex:1;min-width:0;font-size:14.5px;line-height:1.45}
 .applybar .txt b{color:var(--ink)}
-.applybar a{flex:0 0 auto;font-weight:800;font-size:14px;color:#fff;background:linear-gradient(135deg,var(--gold),var(--gold-deep));border-radius:9px;padding:12px 20px;text-decoration:none;white-space:nowrap}
-/* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
-:root{color-scheme:light}
-h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
-.krafton-footer{margin-top:24px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:12px;line-height:1.6;color:var(--ink-dim)}
+.applybar a{display:flex;align-items:center;flex:none;min-height:48px;padding:0 20px;border-radius:14px;background:var(--pri);color:#fff;font-weight:700}
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
 </head>
 <body>
-<div class="wrap">
-  <div class="top">
-    <div class="kick">Weekly Schedule</div>
-    <h1>레슨 일정</h1>
-    <p class="lead">주간 레슨·직강 일정입니다. <b style="color:var(--gold)">모집중</b> 표시된 그룹은 빈 자리에 바로 합류할 수 있어요.</p>
+<header class="site-top"><div class="wrap">
+<a class="site-logo" href="index.html"><img src="img/brand/mri_badge_hex.webp" alt="" width="36" height="36">MRI ACADEMY</a>
+<nav class="site-nav" aria-label="주 메뉴"><a href="index.html#lead">가르치는 사람</a><a href="index.html#plans">가격</a><a href="settings.html">설정집</a><a href="index.html#faq">자주 묻는 질문</a><a class="on" href="index.html">첫 화면</a></nav>
+</div></header>
+<main class="wrap narrow">
+  <div class="page-head"><h1>레슨 일정</h1>
+    <p>주간 레슨과 직강 일정이에요. 모집중 표시가 있는 그룹은 빈 자리에 바로 들어올 수 있어요</p></div>
     <div class="tabs">
-      <div class="tabrow"><span class="lbl">구분</span>
+      <div class="tabrow" role="group" aria-label="수업 종류">
         <button class="tab" data-kind="lesson" aria-selected="true">레슨</button>
         <button class="tab" data-kind="direct" aria-selected="false">직강</button>
       </div>
-      <div class="tabrow"><span class="lbl">주간</span>
+      <div class="tabrow" role="group" aria-label="주">
         <button class="tab" data-week="0" aria-selected="true">이번 주</button>
         <button class="tab" data-week="1" aria-selected="false">다음 주</button>
         <button class="tab" data-week="2" aria-selected="false">다다음 주</button>
       </div>
     </div>
     <div class="range" id="range">불러오는 중…</div>
-  </div>
 
   <div id="list" aria-live="polite"></div>
 
-  <p class="note">일정 조율·문의는 디스코드/카카오로. 정원·시간은 레벨 테스트 때 안내해 드려요.<br>
-    <a class="back" href="/">← MRI ACADEMY 홈</a></p>
-  <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
-</div>
+  <p class="note">일정 조율과 문의는 디스코드나 카카오로 해요. 정원과 시간은 레벨 테스트 때 알려 드려요</p>
+</main>
+<footer class="site-foot"><div class="wrap">
+  <div class="links"><a href="index.html">첫 화면</a><a href="index.html#plans">가격</a><a href="gmi-progress.html">성장 기록</a><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a><a href="https://open.kakao.com/o/sAUU6OGf" target="_blank" rel="noopener">카카오</a></div>
+  <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
+  <!-- 사업자 정보 — index.html bizinfo 정본과 같은 글(토스 상점관리자 회사·MID 정보 원문 · 오너 12/4 승인) -->
+  <div class="bizinfo" id="bizinfo">
+    상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+    통신판매업신고번호: 2026-화도수동-0325<br>
+    사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+    고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
+  </div>
+  <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+</div></footer>
 
 <div class="applybar">
   <div class="in">
     <div class="txt"><b>레벨테스트</b>는 신청서로, <b>원장 시간권</b>은 디스코드로 신청해요</div>
-    <a href="apply.html">수강 신청 →</a>
+    <a href="apply.html">수강 신청</a>
   </div>
 </div>
 
@@ -181,10 +139,9 @@ function render(data){
     .sort((a,b)=> (a.event_date<b.event_date?-1:a.event_date>b.event_date?1:0) || (hhmm(a.start_time)<hhmm(b.start_time)?-1:1));
 
   if(!events.length){
-    list.innerHTML = `<div class="empty">
-      <div class="em">🗓️</div>
-      <p>이번 주 ${state.kind==="lesson"?"레슨":"직강"} 일정이 아직 없어요.<br>다른 주를 확인하거나, 레벨 테스트를 신청하면 맞는 자리로 안내해 드려요.</p>
-      <a class="cta" href="apply.html">레벨테스트 신청 →</a>
+    list.innerHTML = `<div class="empty panel">
+      <p>이번 주 ${state.kind==="lesson"?"레슨":"직강"} 일정이 아직 없어요.<br>다른 주를 확인하거나, 레벨 테스트를 신청하면 맞는 자리로 안내해 드려요</p>
+      <a class="btn" href="apply.html">레벨테스트 신청</a>
     </div>`;
     return;
   }
@@ -206,12 +163,12 @@ function render(data){
         <div class="c1">
           ${time?`<span class="time">${esc(time)}</span>`:""}
           ${fmtBadge(e.format)}
-          ${e.is_recruiting?`<span class="recruiting${lead?" lead":""}">● 모집중</span>`:""}
+          ${e.is_recruiting?`<span class="recruiting${lead?" lead":""}">모집중</span>`:""}
         </div>
         <div class="c2">
           ${e.trainer?`<span class="trainer">${esc(e.trainer)}</span>`:""}
           ${seats?`<span class="seats${seats.full?" full":""}">${esc(seats.t)}</span>`:""}
-          ${e.is_recruiting?`<a class="ask" href="${ASK_URL}" target="_blank" rel="noopener">참가 문의 →</a>`:""}
+          ${e.is_recruiting?`<a class="ask" href="${ASK_URL}" target="_blank" rel="noopener">참가 문의</a>`:""}
         </div>
         ${e.title?`<div class="title">${esc(e.title)}</div>`:""}
       </div>`;
@@ -232,7 +189,7 @@ async function load(){
     if(d.week){ const e=new Date(d.week.end+"T00:00:00Z"); e.setUTCDate(e.getUTCDate()-1); d.__endLabel = e.toISOString().slice(0,10).replace(/-/g,"."); }
     render(d);
   }catch(e){
-    $("#list").innerHTML = `<div class="empty"><div class="em">⚠️</div><p>일정을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</p><a class="cta" href="apply.html">레벨테스트 신청 →</a></div>`;
+    $("#list").innerHTML = `<div class="empty panel"><p>일정을 불러오지 못했어요. 잠시 후 새로고침해 주세요</p><a class="btn" href="apply.html">레벨테스트 신청</a></div>`;
     $("#range").textContent = "";
   }
 }

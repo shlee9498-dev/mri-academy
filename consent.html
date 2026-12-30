@@ -12,95 +12,74 @@
 <meta name="referrer" content="same-origin">
 <!-- 외부 의존은 Pretendard 하나뿐이다(관제탑 지시). 분석 스크립트도 넣지 않는다 —
      보호자 개인정보를 받는 화면이라 제3자 스크립트를 태우지 않는다. -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site-look.css">
 <style>
-:root{
-  --bg:#FBF6EF;--surface-1:#FFFFFF;--surface-2:#F4ECE1;
-  --ink:#1A1714;--ink-dim:#5A5047;--ink-faint:#776B60;
-  --gold:#A4551C;--line:#E6DACB;--bad:#9A3B12;
-  /* 본문은 Pretendard(한글 정본). 헤딩·버튼은 OS UI 산세리프로 대비를 만든다 —
-     디자인 시스템 v1 의 Space Grotesk 는 CDN 을 하나 더 늘리고, 이 화면은 보호자
-     개인정보를 받으므로 제3자(구글 폰트)로 IP 가 나가지 않게 한다. 새 네트워크 의존 0. */
-  --body:'Pretendard Variable','Pretendard',system-ui,-apple-system,sans-serif;
-  --display:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
-}
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.7;-webkit-text-size-adjust:100%}
-.wrap{max-width:640px;margin:0 auto;padding:36px 20px 72px}
-h1{font-family:var(--display);font-size:24px;font-weight:800;letter-spacing:-.02em}
-.lead{color:var(--ink-dim);font-size:14px;margin:10px 0 4px}
-.biz{color:var(--ink-faint);font-size:12px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
-h2{font-family:var(--display);font-size:15px;color:var(--gold);font-weight:800;letter-spacing:-.01em;margin:32px 0 4px}
-.why{color:var(--ink-faint);font-size:12.5px;margin-bottom:14px}
-label{display:block;font-size:13.5px;color:var(--ink);font-weight:700;margin:16px 0 6px}
-.req::after{content:" *";color:var(--gold)}
-input,select{
-  width:100%;background:var(--surface-1);color:var(--ink);border:1px solid var(--line);
-  border-radius:9px;padding:12px 13px;font-family:inherit;font-size:15px;line-height:1.4;
-}
-input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.hint{color:var(--ink-faint);font-size:12px;margin-top:6px}
-.age{margin-top:8px;font-size:12.5px;color:var(--ink-dim)}
-.agree{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:14px 15px;margin:10px 0}
-.agree label{display:flex;gap:11px;align-items:flex-start;margin:0;font-weight:600;font-size:14px;cursor:pointer}
-.agree input[type=checkbox]{width:19px;height:19px;flex:0 0 19px;margin-top:2px;accent-color:var(--gold)}
-.agree .why{margin:8px 0 0 30px}
-details{background:var(--surface-1);border:1px solid var(--line);border-radius:10px;padding:0 15px;margin:14px 0}
-summary{cursor:pointer;padding:13px 0;font-size:13.5px;font-weight:700;color:var(--ink)}
-details[open] summary{border-bottom:1px solid var(--line)}
-.terms{padding:12px 0 16px;font-size:12.5px;color:var(--ink-dim)}
-.terms p{margin-bottom:9px}
-.terms ul{padding-left:18px;margin-bottom:9px}
-button{
-  width:100%;margin-top:26px;padding:15px;border:0;border-radius:10px;
-  background:var(--gold);color:#fff;font-family:var(--display);font-size:16px;font-weight:800;cursor:pointer;
-}
-button[disabled]{opacity:.55;cursor:default}
-.msg{margin-top:16px;padding:13px 15px;border-radius:9px;font-size:13.5px;display:none}
-.msg.bad{display:block;background:rgba(154,59,18,.1);border:1px solid var(--bad);color:var(--bad)}
-.done{display:none;text-align:center;padding:44px 0}
-.done h2{font-family:var(--display);color:var(--gold);font-size:19px;margin-bottom:12px}
-.done p{color:var(--ink-dim);font-size:14px;margin-bottom:8px}
-a{color:var(--gold)}
-@media (max-width:420px){.wrap{padding:26px 16px 60px}h1{font-size:21px}}
-/* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 검은 바탕 없음.
-   제목 Wanted Sans 는 외부 CDN 이라 이 화면엔 붙이지 않는다(보호자 개인정보 화면 · 새 네트워크 의존 0 유지) */
-:root{color-scheme:light}
+#f h2{margin:0;font-size:20px}
+.panel{margin-bottom:16px}
+.why,.hint,.age{font-size:14.5px;color:var(--mute)}
+.panel>.why{margin-top:6px}
+.lead{margin-top:12px;font-size:16.5px}
+.fld-l{display:block;margin:20px 0 8px;font-size:15px;font-weight:700;color:var(--ink)}
+.req::after{content:" *";color:var(--bad)}
+#f input:not([type=checkbox]),#f select{width:100%;min-height:52px;padding:0 16px;border:1.5px solid var(--line-2);border-radius:14px;background:#fff;color:var(--ink);font-size:16px}
+#f input:focus,#f select:focus{outline:2.5px solid var(--pri);outline-offset:1px;border-color:var(--pri)}
+.hint,.age{margin-top:7px}
+.agree{padding:16px 0;border-top:1px solid var(--line)}
+.agree:first-of-type{margin-top:14px}
+.agree label{display:flex;gap:12px;align-items:flex-start;font-weight:700;color:var(--ink);cursor:pointer}
+.agree input{flex:none;width:20px;height:20px;margin:3px 0 0;accent-color:var(--pri)}
+.agree .why{margin:6px 0 0 32px}
+.agree a,.contact a{color:var(--pri);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+details{border-top:1px solid var(--line)}
+summary{padding:16px 0;font-weight:700;color:var(--ink);cursor:pointer}
+.terms{padding-bottom:4px;font-size:15px}
+.terms p,.terms ul{margin:0 0 10px}
+.terms ul{padding-left:20px}
+.terms b{color:var(--ink)}
+#submitBtn{width:100%}
+.msg{display:none;margin-top:14px;padding:16px 18px;border-radius:16px;font-size:15.5px}
+.msg.bad{display:block;background:var(--bad-bg);color:var(--bad)}
+.done{display:none;margin-top:36px;text-align:center}
+.done p{margin-top:10px}
+.done .btn{max-width:320px;margin:24px auto 0}
 </style>
 </head>
 <body>
-<div class="wrap">
+<header class="site-top"><div class="wrap">
+<a class="site-logo" href="index.html"><img src="img/brand/mri_badge_hex.webp" alt="" width="36" height="36">MRI ACADEMY</a>
+<nav class="site-nav" aria-label="주 메뉴"><a href="index.html#lead">가르치는 사람</a><a href="index.html#plans">가격</a><a href="settings.html">설정집</a><a href="index.html#faq">자주 묻는 질문</a><a class="on" href="index.html">첫 화면</a></nav>
+</div></header>
+<div class="wrap narrow">
 
   <main id="formView">
-    <h1>보호자 동의서</h1>
-    <p class="lead">미성년 수강생은 보호자 동의를 받은 뒤 수업을 시작해요. 3분이면 끝나요.</p>
-    <p class="biz">
-      무리아카데미 · 사업자등록번호 761-10-02908 · 통신판매업신고 2026-화도수동-0325<br>
-      이 동의서는 무리아카데미가 직접 받습니다. 궁금한 점은 담당 트레이너에게 물어보세요.
-    </p>
+    <div class="page-head"><h1>보호자 동의서</h1>
+    <p>미성년 수강생은 보호자 동의를 받은 뒤 수업을 시작해요. 3분이면 끝나요</p>
+    <p class="contact">이 동의서는 무리아카데미가 직접 받아요. 궁금한 점은 <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a>로 이무리 원장에게 물어보세요</p></div>
 
     <form id="f" novalidate>
-      <h2>수강생</h2>
-      <p class="why">생년월일은 보호자 동의가 필요한 나이인지 확인하려고 받아요.</p>
+      <div class="panel"><h2>수강생</h2>
+      <p class="why">생년월일은 보호자 동의가 필요한 나이인지 확인하려고 받아요</p>
 
-      <label class="req" for="student_name">수강생 이름</label>
+      <label class="fld-l req" for="student_name">수강생 이름</label>
       <input id="student_name" name="student_name" type="text" autocomplete="off" maxlength="40" required>
 
-      <label class="req" for="student_birth">수강생 생년월일</label>
+      <label class="fld-l req" for="student_birth">수강생 생년월일</label>
       <input id="student_birth" name="student_birth" type="date" required>
       <p class="age" id="ageNote"></p>
 
-      <label for="student_discord">수강생 디스코드 아이디</label>
+      <label class="fld-l" for="student_discord">수강생 디스코드 아이디</label>
       <input id="student_discord" name="student_discord" type="text" autocomplete="off" maxlength="60">
-      <p class="hint">모르면 비워 두셔도 돼요.</p>
+      <p class="hint">모르면 비워 두셔도 돼요</p>
 
-      <h2>보호자</h2>
-      <p class="why">연락처는 동의 확인과 수업 관련 안내에만 써요. 광고는 보내지 않아요.</p>
+      </div>
+      <div class="panel"><h2>보호자</h2>
+      <p class="why">연락처는 동의 확인과 수업 관련 안내에만 써요. 광고는 보내지 않아요</p>
 
-      <label class="req" for="guardian_name">보호자 성명</label>
+      <label class="fld-l req" for="guardian_name">보호자 성명</label>
       <input id="guardian_name" name="guardian_name" type="text" autocomplete="name" maxlength="40" required>
 
-      <label class="req" for="guardian_relation">수강생과의 관계</label>
+      <label class="fld-l req" for="guardian_relation">수강생과의 관계</label>
       <select id="guardian_relation" name="guardian_relation" required>
         <option value="">고르세요</option>
         <option value="부">부</option>
@@ -110,12 +89,13 @@ a{color:var(--gold)}
         <option value="기타">기타(법정대리인)</option>
       </select>
 
-      <label class="req" for="guardian_phone">보호자 연락처</label>
+      <label class="fld-l req" for="guardian_phone">보호자 연락처</label>
       <input id="guardian_phone" name="guardian_phone" type="tel" inputmode="tel"
              autocomplete="tel" maxlength="20" placeholder="010-0000-0000" required>
 
-      <h2>동의 항목</h2>
-      <p class="why">앞의 세 개는 수업을 시작하려면 필요해요. 마지막 하나는 선택이에요.</p>
+      </div>
+      <div class="panel"><h2>동의 항목</h2>
+      <p class="why">앞의 세 개는 수업을 시작하려면 필요해요. 마지막 하나는 선택이에요</p>
 
       <div class="agree">
         <label><input type="checkbox" id="agree_lesson" name="agree_lesson" required>
@@ -165,24 +145,38 @@ a{color:var(--gold)}
         </div>
       </details>
 
-      <h2>보호자 서명</h2>
-      <p class="why">위 내용을 확인한 보호자 본인이 성명을 적어 주세요.</p>
-      <label class="req" for="signed_name">보호자 성명(서명)</label>
+      </div>
+      <div class="panel"><h2>보호자 서명</h2>
+      <p class="why">위 내용을 확인한 보호자 본인이 성명을 적어 주세요</p>
+      <label class="fld-l req" for="signed_name">보호자 성명(서명)</label>
       <input id="signed_name" name="signed_name" type="text" autocomplete="off" maxlength="40" required>
 
-      <button type="submit" id="submitBtn">동의하고 제출하기</button>
+      </div>
+      <button class="btn" type="submit" id="submitBtn">동의하고 제출하기</button>
       <p class="msg" id="msg" role="status" aria-live="polite"></p>
     </form>
   </main>
 
-  <section class="done" id="doneView" aria-live="polite">
+  <section class="done panel" id="doneView" aria-live="polite">
     <h2>동의서를 받았어요!</h2>
-    <p>보호자 확인이 끝나면 담당 트레이너가 연락드려요.</p>
+    <p>보호자 확인이 끝나면 디스코드로 연락드려요</p>
     <p id="callNote"></p>
-    <p style="margin-top:20px"><a href="/">무리아카데미 홈으로</a></p>
+    <a class="btn line" href="/">첫 화면으로</a>
   </section>
 
 </div>
+<footer class="site-foot"><div class="wrap">
+  <div class="links"><a href="index.html">첫 화면</a><a href="index.html#plans">가격</a><a href="gmi-progress.html">성장 기록</a><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a><a href="https://open.kakao.com/o/sAUU6OGf" target="_blank" rel="noopener">카카오</a></div>
+  <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
+  <!-- 사업자 정보 — index.html bizinfo 정본과 같은 글(토스 상점관리자 회사·MID 정보 원문 · 오너 12/4 승인) -->
+  <div class="bizinfo" id="bizinfo">
+    상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+    통신판매업신고번호: 2026-화도수동-0325<br>
+    사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+    고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
+  </div>
+  <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+</div></footer>
 
 <script>
 const API = "https://mri-academy-production.up.railway.app";
@@ -270,7 +264,7 @@ f.addEventListener("submit", async (e) => {
     return fail("잠시 뒤에 다시 제출해 주세요. 요청이 너무 빠르게 들어왔어요.");
   if (!r.ok)
     return fail("제출이 안 됐어요. 입력한 내용은 그대로 있어요. 잠시 후 다시 해보시고, "
-      + "계속 안 되면 담당 트레이너에게 알려 주세요.");
+      + "계속 안 되면 디스코드로 알려 주세요.");
 
   document.getElementById("formView").style.display = "none";
   const dv = document.getElementById("doneView");

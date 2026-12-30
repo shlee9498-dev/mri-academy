@@ -5,69 +5,55 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>코칭 기록 · MRI ACADEMY</title>
 <meta name="description" content="MRI ACADEMY 코칭 기록 원장 — 트레이너가 남긴 세션별 코칭 내용을 익명으로 공개합니다.">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
+<link rel="stylesheet" href="site-look.css">
 <style>
-:root{--bg:#FBF6EF;--surface-1:#FFFFFF;--surface-2:#F4ECE1;--line:#E6DACB;--ink:#1A1714;--ink-body:#544A41;--ink-dim:#5A5047;--gold:#A4551C;--gold-deep:#8A4516;--display:'Saira Condensed','Pretendard Variable',sans-serif;--body:'Pretendard Variable',-apple-system,sans-serif}
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.6;-webkit-font-smoothing:antialiased}
-a{color:var(--gold);text-decoration:none}
-a:hover{text-decoration:underline}
-:focus-visible{outline:1px solid var(--gold);outline-offset:2px}
-.wrap{max-width:720px;margin:0 auto;padding:0 20px}
-header{padding:56px 0 30px;border-bottom:1px solid var(--line)}
-.brand{font-family:var(--display);font-size:15px;letter-spacing:.06em;text-transform:uppercase;font-weight:800}
-.brand .g{color:var(--gold)}
-.kicker{display:flex;align-items:center;gap:8px;margin:26px 0 10px;font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-.kicker::before{content:"";width:14px;height:3px;background:var(--gold)}
-h1{font-size:clamp(28px,7vw,40px);font-weight:800;line-height:1.12}
-.sub{color:var(--ink-body);font-size:16px;max-width:540px;margin-top:12px}
-.statbar{display:flex;gap:26px;padding:18px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
-.statbar[hidden]{display:none}
-.stat .n{font-family:var(--display);font-weight:800;font-size:24px;color:var(--gold)}
-.stat .l{font-size:14px;font-weight:700;color:var(--ink-dim)}
-.state{padding:30px 0;color:var(--ink-body);font-size:15px;border-bottom:1px solid var(--line)}
-.state b{color:var(--ink)}
-.feed{border-top:2px solid var(--gold);margin-top:26px}
-.rec{padding:18px 2px;border-bottom:1px solid var(--line)}
-.rec-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:8px}
-.rec .date{font-family:var(--display);font-weight:800;font-size:14px;letter-spacing:.06em;color:var(--gold);font-variant-numeric:tabular-nums}
-.rec .who{font-size:15px;font-weight:800}
-.rec .tr{font-size:14px;font-weight:700;color:var(--ink-dim)}
-.rec .body{font-size:15px;color:var(--ink-body);white-space:pre-line}
-.note{margin:30px 0 0;font-size:14px;color:var(--ink-body);line-height:1.7}
-.back{display:inline-block;margin:26px 0 24px;font-weight:700;font-size:15px}
-@media(prefers-reduced-motion:no-preference){
-  .fade{animation:fade .35s ease-out both}
-  @keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-}
-/* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
-:root{color-scheme:light}
-h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
-.krafton-footer{margin:0 0 48px;padding-top:16px;border-top:1px solid var(--line);font-size:12px;line-height:1.6;color:var(--ink-dim)}
+.nums{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.nums>div{padding:22px 16px;border:1px solid var(--line);border-radius:18px;background:#fff;text-align:center}
+.nums .v{font-size:32px;font-weight:800;line-height:1.2;color:var(--pri-dk);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.nums .k{margin-top:4px;font-size:15px}
+
+.nums{display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:20px}
+.nums>div{padding:18px 8px}
+.nums .v{font-size:26px}
+.rec{margin-bottom:12px}
+.rec-head{display:flex;align-items:baseline;gap:4px 12px;flex-wrap:wrap;margin-bottom:10px}
+.rec .who{font-size:17px;font-weight:800;color:var(--ink)}
+.rec .date,.rec .tr{font-size:14.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.rec .body{white-space:pre-line;overflow-wrap:anywhere}
+.note{margin-top:20px;font-size:15px;color:var(--mute)}
 </style><script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="brand"><span class="g">GmI</span> MRI ACADEMY</div>
-    <div class="kicker">Coaching Records</div>
-    <h1>코칭 기록</h1>
-    <p class="sub">트레이너가 세션마다 남기는 코칭 원장. 레슨생은 익명, 내용은 원문 그대로 공개합니다.</p>
-  </header>
-  <div class="statbar" id="statbar" hidden>
-    <div class="stat"><div class="n" id="stCount"></div><div class="l">공개 코칭 기록</div></div>
-    <div class="stat"><div class="n" id="stStudents"></div><div class="l">레슨생</div></div>
-    <div class="stat"><div class="n" id="stTrainers"></div><div class="l">트레이너</div></div>
+<header class="site-top"><div class="wrap">
+<a class="site-logo" href="index.html"><img src="img/brand/mri_badge_hex.webp" alt="" width="36" height="36">MRI ACADEMY</a>
+<nav class="site-nav" aria-label="주 메뉴"><a href="index.html#lead">가르치는 사람</a><a href="index.html#plans">가격</a><a href="settings.html">설정집</a><a href="index.html#faq">자주 묻는 질문</a><a class="on" href="index.html">첫 화면</a></nav>
+</div></header>
+<main class="wrap narrow">
+  <div class="page-head"><h1>코칭 기록</h1>
+  <p>트레이너가 수업마다 남기는 코칭 기록이에요. 레슨생 이름은 가리고 내용은 원문 그대로 보여요</p></div>
+  <div class="nums" id="statbar" hidden>
+    <div><div class="v" id="stCount"></div><div class="k">공개 기록</div></div>
+    <div><div class="v" id="stStudents"></div><div class="k">레슨생</div></div>
+    <div><div class="v" id="stTrainers"></div><div class="k">트레이너</div></div>
   </div>
   <div id="feed">
-    <div class="state" id="feedState"><b>기록 불러오는 중</b> — 최근 코칭 기록을 조회하고 있습니다. 잠시 후 이 자리에 표시됩니다.</div>
+    <div class="state panel" id="feedState">코칭 기록을 불러오고 있어요</div>
   </div>
-  <p class="note">※ 레슨생 표기는 서버에서 익명 처리한 별칭입니다(레슨생 A·B·…). 본문 속 이름도 서버가 자동 치환합니다. 트레이너는 활동명으로 표기합니다. 최근 50건 기준.</p>
-  <a class="back" href="index.html">← MRI ACADEMY 홈</a>
-  <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
-</div>
+  <p class="note">레슨생 이름은 서버에서 레슨생 A, B처럼 바꿔서 보여요. 본문 속 이름도 서버가 자동으로 바꿔요. 트레이너는 활동명으로 적고, 최근 50건까지 보여요</p>
+</main>
+<footer class="site-foot"><div class="wrap">
+  <div class="links"><a href="index.html">첫 화면</a><a href="index.html#plans">가격</a><a href="gmi-progress.html">성장 기록</a><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a><a href="https://open.kakao.com/o/sAUU6OGf" target="_blank" rel="noopener">카카오</a></div>
+  <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
+  <!-- 사업자 정보 — index.html bizinfo 정본과 같은 글(토스 상점관리자 회사·MID 정보 원문 · 오너 12/4 승인) -->
+  <div class="bizinfo" id="bizinfo">
+    상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+    통신판매업신고번호: 2026-화도수동-0325<br>
+    사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+    고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
+  </div>
+  <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+</div></footer>
 <script>
 (function(){
   var API="https://mri-academy-production.up.railway.app";
@@ -75,11 +61,11 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
   fetch(API+"/api/feedback-public").then(function(r){return r.json();}).then(function(d){
     var items=(d&&d.items)||[];
     if(!items.length){
-      document.getElementById("feedState").innerHTML="<b>기록 준비 중</b> — 공개 승인된 코칭 기록이 쌓이는 대로 이 자리에 표시됩니다.";
+      document.getElementById("feedState").innerHTML="공개해도 되는 기록을 모으고 있어요. 쌓이면 여기에 보여요";
       return;
     }
-    var html='<div class="feed">'+items.map(function(r,i){
-      return '<div class="rec fade" style="animation-delay:'+Math.min(i*30,400)+'ms">'
+    var html='<div class="feed">'+items.map(function(r){
+      return '<div class="rec panel">'
         +'<div class="rec-head"><span class="date">'+esc(r.date)+'</span>'
         +'<span class="who">'+esc(r.alias)+'</span>'
         +(r.trainer?'<span class="tr">담당 '+esc(r.trainer)+'</span>':'')
@@ -93,7 +79,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     document.getElementById("stTrainers").textContent=Object.keys(trainers).length+"명";
     document.getElementById("statbar").hidden=false;
   }).catch(function(){
-    document.getElementById("feedState").innerHTML="<b>기록 불러오는 중</b> — 서버 응답이 지연되고 있습니다. 잠시 후 새로고침으로 다시 확인할 수 있습니다.";
+    document.getElementById("feedState").innerHTML="기록을 불러오지 못했어요. 잠시 후 새로고침해 주세요";
   });
 })();
 </script>
