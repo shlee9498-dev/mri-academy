@@ -68,12 +68,12 @@ test("상담 챗봇은 1:1 문의를 개인레슨으로 알아듣는다", () => 
   assert.match(s, /손님이 「1:1」이나 「1:1 레슨」이라고 물으면 개인레슨으로 알아듣고/);
 });
 
-test("챗봇 — 레벨테스트가 먼저인지는 날짜로 갈라 말한다 · 수업 시간은 확정하지 않는다 · 새 신청은 원장", async () => {
+test("챗봇 — 시간권은 1월 9일부터라고 말한다 · 레벨테스트가 먼저인 분을 갈라 말한다 · 수업 시간은 확정하지 않는다 · 새 신청은 원장", async () => {
   const server = read("server.js");
   const priceBook = require("../price-book.cjs");
   const tpl = server.slice(server.indexOf("const SYSTEM_TEMPLATE"), server.indexOf("const priceBook = require"));
   const facts = priceBook.chatbotPriceFacts((await priceBook.loadPrices()).PRICES);
-  for (const w of ["2027년 1월 9일 결제분부터 레슨 수강권을 처음 사는 분은 레벨테스트를 먼저 받습니다", "1월 8일까지 결제하면 처음이어도 바로 시작합니다"]) assert.ok(facts.includes(w), w);
+  for (const w of ["「1월 9일부터 신청할 수 있어요」라고 답하고", "레슨 수강권(10회 · 20회 · 30회 · 100회)은 이제 새로 팔지 않습니다", "여럿이 듣는 직강 기준이 아직 안 되는 분이 먼저 받습니다. 개인레슨만 할 분은 안 받아도 됩니다"]) assert.ok(facts.includes(w), w);
   for (const w of ["여는 시간은 디스코드에서 알려 드립니다", "확정됐다고 말하지 마세요", "새로 신청하는 분은 이무리 원장이 맡습니다"]) assert.ok(tpl.includes(w), w);
   for (const s of [tpl, facts]) assert.doesNotMatch(s, /24시간 모든|테스트 없이 개인레슨으로 바로|서바이버 트레이너|21회|33회|99판|관전형/);
   // 스쿼드 강의를 원장 직강만 있는 것처럼 적지 않는다

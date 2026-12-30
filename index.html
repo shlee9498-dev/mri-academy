@@ -332,6 +332,7 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:66p
 /* 시간권 판매 스위치 — hour-pass.js 의 SALE_OPEN 한 줄. 켜기 전에는 신청 단추, 카드 단추, 동의 칸이 없고 「1월 9일부터」만 보인다 */
 html:not([data-hour-sale="on"]) .sale-on{display:none!important}
 html[data-hour-sale="on"] .sale-wait{display:none}
+.door .door-wait{color:var(--pri-dk);font-weight:700}
 .hp-wait{margin:0;display:flex;align-items:center;justify-content:center;min-height:52px;padding:0 20px;border-radius:14px;background:var(--lav);color:var(--ink);font-size:15.5px;font-weight:700}
 .pl .hp-wait{grid-column:1/-1;order:8;min-height:46px;font-size:14.5px;margin-top:6px}
 .pl .da{order:9}
@@ -547,7 +548,7 @@ html.vr-lock{overflow:hidden}
  .ask-box{gap:24px;margin-top:22px}.ask-out{padding:22px;display:grid;grid-template-columns:1.05fr 1fr;gap:0 26px;align-items:center}.ask-pic{display:block}.ask-box{grid-template-columns:1fr 2.1fr}.ask-out .nm{font-size:26px}.ask-out p{font-size:16px}.ask-out .btn{justify-self:start;min-width:0;width:100%}
  .kinds{margin-bottom:24px}.kinds li{grid-template-columns:104px 1fr;gap:12px}.kinds b{font-size:17px}.kinds span{font-size:15.5px}
  .price-top{grid-template-columns:1fr auto;align-items:end}
- .plans{grid-template-columns:repeat(4,1fr)}.plans.hp-plans{grid-template-columns:repeat(3,1fr)}.tp-out{grid-template-columns:1fr 1fr}
+ .plans{grid-template-columns:repeat(4,1fr)}.plans.hp-plans{grid-template-columns:repeat(3,1fr)}.plans.dplans{grid-template-columns:repeat(2,1fr)}.tp-out{grid-template-columns:1fr 1fr}
  .pl{grid-template-columns:1fr;gap:6px;padding:22px;align-content:start}
  .pl .p{font-size:48px}.pl .won{text-align:left;font-size:24px}
  .side{grid-template-columns:repeat(2,1fr)}
@@ -577,8 +578,8 @@ html.vr-lock{overflow:hidden}
 <p class="lead">셋 중에 골라요. 어려우면 레벨테스트부터 해요</p>
 <ul class="doors">
 <li><a class="door" href="apply.html?utm_source=site&amp;utm_medium=first_leveltest"><span class="pic"><video data-three muted loop playsinline preload="none" poster="img/three/leveltest.webp" width="960" height="540" aria-label="인사하는 유비서"><source src="img/three/leveltest.mp4" type="video/mp4"></video></span><span class="nm">레벨테스트</span><span class="won">20,000원</span><p>내 판 다시보기를 60~90분 같이 보면서 어디서 막혔는지 찾아요</p></a></li>
-<li><a class="door" href="#lesson" data-tab-open="lesson"><span class="pic"><span class="say"><span>왜 거기 서면 죽는지,<br>어디 서면 사는지<br>내 자리에서 짚어 줘요</span></span></span><span class="nm">개인레슨</span><span class="won" data-hp="from">시간권</span><p>이무리와 둘이 하면서 내 습관부터 고쳐요. 직강 조건이 아직 안 돼도 시작할 수 있어요</p><small>개인레슨은 1회에 3시간이 빠져요</small></a></li>
-<li><a class="door" href="#direct" data-tab-open="direct"><span class="pic"><video data-three muted loop playsinline preload="none" poster="img/three/squad.webp" width="960" height="540" aria-label="네 명이 한 줄로 움직이는 지도"><source src="img/three/squad.mp4" type="video/mp4"></video></span><span class="nm">스쿼드 강의</span><span class="won" data-hp="from">시간권</span><p>이무리와 같은 팀으로 경쟁전을 뛰며 배워요</p><small>직강은 들은 만큼만 빠져요. 주말 자유반과 통합반도 여기 있어요</small></a></li>
+<li><a class="door" href="#lesson" data-tab-open="lesson"><span class="pic"><span class="say"><span>왜 거기 서면 죽는지,<br>어디 서면 사는지<br>내 자리에서 짚어 줘요</span></span></span><span class="nm">개인레슨</span><span class="won" data-hp="from">시간권</span><p>이무리와 둘이 하면서 내 습관부터 고쳐요. 직강 조건이 아직 안 돼도 시작할 수 있어요</p><small>개인레슨은 1회에 3시간이 빠져요</small><small class="sale-wait door-wait">1월 9일부터 신청할 수 있어요</small></a></li>
+<li><a class="door" href="#direct" data-tab-open="direct"><span class="pic"><video data-three muted loop playsinline preload="none" poster="img/three/squad.webp" width="960" height="540" aria-label="네 명이 한 줄로 움직이는 지도"><source src="img/three/squad.mp4" type="video/mp4"></video></span><span class="nm">스쿼드 강의</span><span class="won" data-hp="from">시간권</span><p>이무리와 같은 팀으로 경쟁전을 뛰며 배워요</p><small>직강은 들은 만큼만 빠져요. 주말 자유반과 통합반도 여기 있어요</small><small class="sale-wait door-wait">직강은 1월 9일부터 신청할 수 있어요</small></a></li>
 </ul>
 <div class="tp" id="tierPick" aria-labelledby="tpH">
 <b class="tp-h" id="tpH">지금 내 티어는</b>
