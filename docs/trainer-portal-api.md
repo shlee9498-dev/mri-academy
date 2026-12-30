@@ -6786,6 +6786,7 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
   - 시간으로 산 강의가 없으면 `passes: []`. 못 읽으면 503.
 - **환불하면 새 예약과 이용 기간 알림이 멈춘다** — 그로블 전액 환불은 웹훅이 `course_terms.refunded_on` 을 적는다(`passPayment().markRefunded`). 손으로 넣는 환불은 `payments` 환불 줄에 `course_id` 를 적으면 된다. 이미 잡힌 예약은 지우지 않고 원장에게 DM 한 번으로 알린다(예약이 남아 있으면 7일 뒤 다시).
 - **일부 환불은 묻는다** — 그로블 일부 환불과 어느 강의인지 안 적힌 환불은 환불로 치지 않는다. 남은 시간은 그대로 쓰고 `course_pass_ending()` 이 `refundCheck: true` 를 준다. 원장의 답: `POST /api/owner/course-passes/:courseId/refund-answer` `{ answer: "refunded" | "kept" }` → `{ ok, courseId, state }`. `refunded` = 새 예약과 알림을 멈춘다 · `kept` = 계속 쓴다. 돈과 결제 기록은 안 바꾼다. 400 `invalid_body` / 404 `not_found`.
+- **새로 산 시간권이 있나** — `GET /api/owner/course-passes/any`(원장만) → `{ any }`. 판매 스위치를 꺼도 이미 산 분이 있으면 관리 화면에 환불 · 출석 · 경고 칸을 남긴다. 표가 없으면 `false`, 못 읽으면 503(화면은 이때도 칸을 보인다).
 - **경고 보기와 되돌리기**(원장만) — `GET /api/owner/course-strikes?studentId=` → `{ studentId, warnings: { count, max: 3 }, strikes: [ { bookingId, courseId, kind: "warning" | "late" | "no_show", minutes, warningNo, slotStart, personal, createdAt, voidedAt, voidReason, canVoid, thirdBookingId } ] }`(새것부터).
   - `POST /api/owner/course-strikes/:bookingId/void` `{ reason }`(2~200자) → `{ ok, bookingId, minutesBack, unitsLeft }`. 빠진 시간이 돌아온다. 세 번째 경고를 되돌리면 앞의 두 경고가 다시 살아난다.
   - 400 `reason_required` / 404 `not_found` / 409 `already_voided` · `void_third_first`(이미 세 번째로 묶인 앞의 경고 — `thirdBookingId` 를 먼저 되돌린다). `canVoid: false` 면 단추를 안 보인다.

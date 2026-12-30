@@ -4,6 +4,7 @@
 //   POST /api/owner/course-strikes/:bookingId/void { reason } 하나를 되돌린다. 빠진 시간이 돌아온다
 //   GET  /api/owner/course-attendance?studentId=…            직강 출석과 불참 목록(취소한 것도)
 //   POST /api/owner/course-attendance/:attendanceId/cancel { reason, noShow? } 출석 하나를 취소한다. 트레이너 앱의 「출석 취소」와 같은 DB 함수다
+//   GET  /api/owner/course-passes/any                         새로 산 시간권이 하나라도 있나 — 판매를 꺼도 관리 화면에 환불 · 출석 칸을 남길지 정한다
 //   POST /api/owner/course-passes/:courseId/refund-answer { answer: "refunded" | "kept" } 일부 환불에 답하기
 // 셈은 전부 DB 함수가 한다. 돈을 돌려주거나 결제 기록을 고치는 길은 없다. 원장만 쓴다. 로그에는 이름과 번호를 남기지 않는다.
 const { coursePass, minutesOf, minutesOut } = require("./course-pass.cjs");
@@ -104,6 +105,13 @@ function mountPassOwner(app, { sbSelect, sbInsert, sbRpc, reqOwner, limit }) {
     const t = (await pass.terms([out.courseId]))?.get(Number(out.courseId));
     res.json({ ok: true, attendanceId: aid, studentId: Number(out.studentId), courseId: Number(out.courseId), heldOn: out.heldOn ?? null, unitsLeft: out.unitsLeft == null ? null : Number(out.unitsLeft),
       ...minutesOut(t, out.unitsLeft), ...(t ? { deductMinutes: Number(out.deductMinutes || 0) } : {}) });
+  }));
+
+  app.get("/api/owner/course-passes/any", limit("owner_pass_any", 60, 60_000), route("pass-any", async (_req, res) => {
+    let rows;
+    try { rows = await sbSelect("course_terms", "select=course_id&origin=eq.pass&limit=1"); }
+    catch (e) { if (!missing(e)) throw e; rows = []; }          // 표가 아직 없으면 산 분도 없다
+    res.json({ any: rows.length > 0 });
   }));
 
   app.post("/api/owner/course-passes/:courseId/refund-answer", limit("owner_refund_answer", 30, 60_000), route("refund-answer", async (req, res, who) => {
