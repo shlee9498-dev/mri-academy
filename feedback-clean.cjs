@@ -4,6 +4,10 @@
 "use strict";
 const aiMask = require("./ai-mask.cjs");
 
+// 사이트 공개 — 수강생에게 공개 동의를 받는 자리가 생기기 전에는 닫아 둔다(2026-12-31). 닫혀 있으면 ✅ 를 눌러도 공개되지 않고,
+//   공개 목록(/api/feedback-public)도 빈 목록이다. 동의 자리가 생기면 이 값을 true 로 바꾼다.
+const PUBLISH_OPEN = false;
+
 const SYSTEM = `너는 배그 코칭학원의 강의 피드백을 '공개 홍보용'으로 다듬는 편집기다. 규칙:
 - 오탈자·띄어쓰기·줄바꿈을 자연스럽게 교정한다.
 - [[이름1]], [[연락처1]] 같은 표시는 글자 그대로 둔다. 풀어 쓰거나 바꾸거나 새로 만들지 않는다.
@@ -49,4 +53,4 @@ function createFeedbackCleaner({ sbSelect, key, fetchFn = (...a) => fetch(...a),
   };
 }
 
-module.exports = { createFeedbackCleaner, SYSTEM };
+module.exports = { createFeedbackCleaner, SYSTEM, PUBLISH_OPEN };

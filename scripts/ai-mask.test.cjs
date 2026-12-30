@@ -108,40 +108,39 @@ test("예약 한 줄 — 명단에 없는 이름 · 거부한 분 · 못 읽은 
 });
 
 // ── 1년 지우기 ──
-function purgeDb({ sessions = {}, courses = {} } = {}) {
+function purgeDb(rows) {
   const deleted = [], reads = [];
-  const rows = [
-    { id: 1, src_channel: "11", lesson_date: "2025-01-05", created_at: "2025-01-05T00:00:00Z", review_msg: "501" },
-    { id: 2, src_channel: "11", lesson_date: "2025-12-30", created_at: "2025-12-30T00:00:00Z", review_msg: null },
-    { id: 3, src_channel: "22", lesson_date: "2024-01-01", created_at: "2024-01-01T00:00:00Z", review_msg: null },
-  ];
-  const sbSelect = async (t, q) => {
-    reads.push(t);
-    if (t === "feedback") return rows;
-    if (t === "feedback_channel_map") return [{ src_channel: "11", student_id: 901 }];
-    if (t === "students") return /merged_into=eq/.test(q) ? [{ id: 905 }] : [{ id: 901, merged_into: null }];
-    if (t === "lesson_sessions") { assert.match(q, /in\.\(901,905\)/); return sessions.d ? [{ played_at: sessions.d }] : []; }
-    if (t === "courses") return courses.d ? [{ id: 70 }] : [];
-    if (t === "course_attendance") return [{ id: 1, course_sessions: { held_on: courses.d } }];
-    throw new Error(t);
-  };
-  return { deleted, reads, sbSelect, sbDelete: async (t, f) => { deleted.push(`${t}?${f}`); } };
+  return { deleted, reads, sbSelect: async (t, q) => { reads.push(t); const cut = decodeURIComponent(/created_at=lt\.([^&]+)/.exec(q)[1]); return rows.filter((r) => r.created_at < cut); },
+    sbDelete: async (t, f) => { deleted.push(`${t}?${f.split("&")[0]}`); } };
 }
+const ROWS = [
+  { id: 1, created_at: "2025-12-29T14:59:00.000Z", review_msg: "501" },      // 한국 12/29 23:59
+  { id: 2, created_at: "2025-12-29T15:01:00.000Z", review_msg: null },       // 한국 12/30 00:01
+  { id: 3, created_at: "2026-06-23T00:00:00.000Z", review_msg: null },
+];
 const at = (d) => () => Date.parse(`${d}T03:00:00Z`);
 test("1년 지우기 — 켜지 않으면 읽지도 지우지도 않는다 · dryrun 은 세기만", async () => {
   assert.deepEqual([undefined, "", "1", "DELETE", "dryrun", "delete"].map(modeOf), ["off", "off", "off", "off", "dryrun", "delete"]);
-  const d = purgeDb(), run = createFeedbackPurge({ ...d, now: at("2027-06-01"), log: quiet }).run;
+  const d = purgeDb(ROWS), run = createFeedbackPurge({ ...d, now: at("2027-06-01"), log: quiet }).run;
   await run(undefined); assert.deepEqual(d.reads, []);
-  const r = await run("dryrun"); assert.equal(r.due, 2); assert.equal(r.unknown, 1); assert.deepEqual(d.deleted, []);
+  assert.equal((await run("dryrun")).due, 2); assert.deepEqual(d.deleted, []);
 });
-test("1년 지우기 — 마지막 수업에서 1년이 지나야 지우고, 누구 채널인지 모르는 글은 남긴다", async () => {
-  assert.equal(cutoffOf(Date.parse("2026-12-30T15:30:00Z")), "2025-12-31", "한국 날짜로 센다");
-  const go = async (day, o, card) => { const d = purgeDb(o); await createFeedbackPurge({ ...d, now: at(day), log: quiet, ...(card ? { deleteCard: card } : {}) }).run("delete"); return d.deleted; };
-  assert.deepEqual(await go("2026-12-30"), [], "꼭 1년 되는 날은 아직");
+test("1년 지우기 — 적은 날(한국)에서 1년이 지난 글만 지운다", async () => {
+  assert.equal(cutoffOf(Date.parse("2026-12-30T15:30:00Z")), "2025-12-30T15:00:00.000Z", "한국 날짜로 센다");
+  const go = async (day, card) => { const d = purgeDb(ROWS); await createFeedbackPurge({ ...d, now: at(day), log: quiet, ...(card ? { deleteCard: card } : {}) }).run("delete"); return d.deleted; };
+  assert.deepEqual(await go("2026-12-29"), [], "꼭 1년 되는 날은 아직");
+  assert.deepEqual(await go("2026-12-30"), ["feedback?id=eq.1"]);
   assert.deepEqual(await go("2026-12-31"), ["feedback?id=eq.1", "feedback?id=eq.2"]);
-  assert.deepEqual(await go("2026-12-31", { sessions: { d: "2026-05-01" } }), [], "개인 수업이 더 늦다");
-  assert.deepEqual(await go("2026-12-31", { courses: { d: "2026-05-01" } }), [], "반 수업이 더 늦다");
-  assert.deepEqual(await go("2026-12-31", {}, async () => false), ["feedback?id=eq.2"], "카드를 못 지우면 그 글은 남겨 다음 날 다시");
+  assert.deepEqual(await go("2026-12-31", async () => false), ["feedback?id=eq.2"], "카드를 못 지우면 그 글은 남겨 다음 날 다시");
+});
+
+test("공개 — 동의받는 자리가 생기기 전에는 ✅ 를 눌러도 공개하지 않고 공개 목록도 비어 있다", () => {
+  assert.equal(require("../feedback-clean.cjs").PUBLISH_OPEN, false);
+  const s = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8").replace(/\r\n/g, "\n");
+  assert.equal(s.split("published: true").length, 2, "공개로 바꾸는 곳은 한 군데");
+  const lock = s.indexOf('emoji === "✅" && !FB_PUBLISH_OPEN');
+  assert.ok(lock > 0 && lock < s.indexOf("published: true"));
+  assert.match(s, /app\.get\("\/api\/feedback-public"[^\n]*\n  try \{\n    if \(!FB_PUBLISH_OPEN \|\|/);
 });
 
 test("서버 — /api/chat 은 닫혔고 피드백 글은 가리는 길로만 나간다 · 지우기는 env 가 있을 때만", () => {

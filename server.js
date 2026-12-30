@@ -351,7 +351,8 @@ function extractDate(s = "") {
   return null;
 }
 // 정제 · 이름 가리기 → feedback-clean.cjs(보내기 전에 수강생 이름 · 닉네임 · 연락처를 가린다 · 못 가렸으면 AI 를 부르지 않는다)
-const cleanFeedback = require("./feedback-clean.cjs").createFeedbackCleaner({ sbSelect, key: process.env.CLAUDE_KEY });
+const { createFeedbackCleaner, PUBLISH_OPEN: FB_PUBLISH_OPEN } = require("./feedback-clean.cjs");
+const cleanFeedback = createFeedbackCleaner({ sbSelect, key: process.env.CLAUDE_KEY });
 
 // ── 연타 방지: 유저·타입별 쿨다운 + 동일내용 중복 차단 (인메모리) ──
 const lastPost = new Map(); // `${type}:${uid}` -> { t, content }
@@ -4670,14 +4671,14 @@ if (process.env.DISCORD_TOKEN) {
             (done.byAi ? "" : "🖐 AI로 다듬지 않은 글 · 이름이 남아 있으면 ❌\n") +
             `· 트레이너 **${trainer}**  · 그룹 **${meta.grp}**  · 학생 **${alias}**  · 날짜 ${lessonDate}\n` +
             "────────────\n" + cleaned.slice(0, 1500) + "\n────────────\n" +
-            "✅ = 사이트 공개  ·  ❌ = 반려";
+            (FB_PUBLISH_OPEN ? "✅ = 사이트 공개  ·  ❌ = 반려" : "지금은 사이트에 올리지 않음(공개 동의받는 자리 준비 중)  ·  ❌ = 반려");
           stage = "send";
           const pm = await ch.send(preview);
           stage = "patch_review_msg";
           await sbPatch("feedback", `id=eq.${row.id}`, { review_msg: pm.id });
           stage = "react";
           // 여기서 실패해도 카드와 행은 이미 살아 있다 — 따로 잡아 단계만 남기고 넘어간다.
-          try { await pm.react("✅"); await pm.react("❌"); }
+          try { if (FB_PUBLISH_OPEN) await pm.react("✅"); await pm.react("❌"); }
           catch (e) { console.error(`fb_preview react 실패 ch=${FB_REVIEW_CH} msg=${pm.id} code=${e?.code}`, e?.message); }
           console.log(`[fb] 검수 카드 게시 feedback_id=${row.id} msg=${pm.id}`);
         } catch (e) {
@@ -4698,7 +4699,9 @@ if (process.env.DISCORD_TOKEN) {
         const rows = await sbSelect("feedback", `review_msg=eq.${reaction.message.id}&select=id`);
         if (!rows?.length) return;
         const id = rows[0].id;
-        if (emoji === "✅") {
+        if (emoji === "✅" && !FB_PUBLISH_OPEN) {
+          try { await reaction.message.reply("🔒 공개하지 않았습니다 — 수강생에게 공개 동의를 받는 자리가 아직 없습니다."); } catch {}
+        } else if (emoji === "✅") {
           await sbPatch("feedback", `id=eq.${id}`, { published: true, rejected: false });
           try { await reaction.message.reply("✅ 공개 완료 — 사이트에 노출됩니다."); } catch {}
         } else {
@@ -8406,7 +8409,7 @@ app.get("/api/progress-public", async (_req, res) => {
 // [공개] 코칭 기록 — feedback(published=true) 최신 50건, 완전 익명 + 본문 사전 필터
 app.get("/api/feedback-public", async (_req, res) => {
   try {
-    if (!process.env.SUPABASE_URL) return res.json({ updatedAt: null, items: [] });
+    if (!FB_PUBLISH_OPEN || !process.env.SUPABASE_URL) return res.json({ updatedAt: null, items: [] });
     if (PUB_CACHE.feed && Date.now() - PUB_CACHE.feedAt < PUB_TTL) return res.json(PUB_CACHE.feed);
     const rows = await sbSelect("feedback",
       "published=eq.true&select=trainer,student_alias,lesson_date,body,created_at" +
