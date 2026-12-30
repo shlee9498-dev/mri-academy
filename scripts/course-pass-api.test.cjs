@@ -129,6 +129,24 @@ test("수강생이 취소 — 실제로 된 경고와 빠진 분", async () => {
   assert.deepEqual([r.status, r.json.warningNo, r.json.deductMinutes], [200, 2, null], JSON.stringify(r.json));
 });
 
+test("원장이 출석을 취소 — 기본은 안 빠진다 · 안 온 것이면 불참 규칙대로 · 전에 산 회차에는 분이 안 붙는다 · 함수가 없으면 전 함수", async () => {
+  reset();
+  const go = (body) => owner(`/course-attendance/${O("course_attendance", 26)}/cancel`, { reason: "잘못 누름", ...body });
+  const out = (o) => ({ cancelled: true, attendanceId: 26, courseId: 1, studentId: 10, heldOn: today, unitsLeft: "2.67", deductMinutes: 0, ...o });
+  rpcOut.cancel_course_hours = out();
+  const ours = await go({});
+  assert.deepEqual([ours.status, ours.json.deductMinutes, ours.json.minutesLeft], [200, 0, 480], JSON.stringify(ours.json));
+  assert.equal(argsOf("cancel_course_hours")[0].p_no_show, false);
+  rpcOut.cancel_course_hours = out({ unitsLeft: "2.34", deductMinutes: 60 });
+  const absent = await go({ noShow: true });
+  assert.deepEqual([absent.json.deductMinutes, absent.json.minutesLeft, argsOf("cancel_course_hours")[1].p_no_show], [60, 420, true]);
+  for (const noShow of ["true", 1, null]) assert.deepEqual(err(await go({ noShow })), [400, "invalid_body"]);
+  assert.equal(argsOf("cancel_course_hours").length, 2);
+  rpcOut.cancel_course_hours = out({ courseId: 2, studentId: 11, unitsLeft: "4.00" });
+  assert.ok(!("deductMinutes" in (await go({})).json));
+  assert.equal(argsOf("cancel_course_attendance").length, 0);
+});
+
 test("새 함수가 아직 없으면 — 분을 보낸 출석은 아무것도 안 쓰고 400 · 안 보내면 전 함수로 적는다", async () => {
   reset();
   rpcOut.record_course_attendance = { sessionId: 70, heldOn: today, level: null, alreadyRecorded: [], noShow: [], recorded: [{ studentId: 11, courseId: 2, unitsLeft: "3.00" }] };
@@ -164,6 +182,9 @@ test("수강생 앱 — 예약 칸, 다음 수업, 예약 응답에 취소 값�
     said.push(r.json.error.message);
   }
   assert.ok(said[0] && said[1] && said[0] !== said[1], JSON.stringify(said));
+  rpcOut.book_course_slot = { error: "pass_refunded" };
+  const gone = await call("student", 10, "/bookings", "POST", { slotId: O("slot", 900) });
+  assert.deepEqual([...err(gone), /환불한 시간권/.test(gone.json.error.message)], [409, "pass_refunded", true]);
   // 규칙을 못 정하면 칸을 아예 안 보낸다
   reset({ slot_bookings: [bk] });
   assert.equal(found((await call("student", 10, "/summary")).json).length, 0);

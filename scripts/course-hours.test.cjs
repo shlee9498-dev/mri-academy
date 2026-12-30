@@ -48,3 +48,15 @@ test("판매 스위치 — 꺼져 있으면 파는 상품에 시간권이 없고
   assert.deepEqual(m.livePasses(HP.PASSES, false), []);
   assert.deepEqual(m.livePasses(HP.PASSES, true).map((p) => [p.key, p.hours, p.won]).slice(0, 1), [["directSmall", 8, 99000]]);
 });
+
+test("1월 2일부터 옛 신청 화면에서 온 레슨 신청은 받지 않는다 — 그 전 · 다른 신청은 그대로", () => {
+  const stop = Date.parse("2027-01-02T00:00:00+09:00");
+  const old = ["레슨 10회 수강권", "레슨 20회 수강권", "레슨 30회 수강권 (첫날 진단 포함)", "레슨 100회 수강권", "레슨 바로 시작 (10P)", " 레슨 10회 "];
+  for (const n of old) assert.deepEqual([H.stoppedApply(n, stop - 1), H.stoppedApply(n, stop)], [false, true], n);
+  for (const n of ["레벨 테스트", "주말 자유반", "주말 자유반 체험", "통합반", "레슨 문의", "이무리 직강 8시간", "", null, undefined]) assert.equal(H.stoppedApply(n, stop + 1), false, String(n));
+  assert.equal(H.STOPPED_TEXT, "지금은 새로 신청할 수 없는 상품이에요");
+  // 저장하고 알리기 전에 거른다
+  const srv = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "server.js"), "utf8");
+  const a = srv.indexOf('app.post("/api/apply"'), g = srv.indexOf("courseHours.stoppedApply(b.applyType)", a), s = srv.indexOf('sbInsert("consults"', a);
+  assert.ok(a > 0 && g > a && s > g, "신청을 저장하기 전에 본다");
+});

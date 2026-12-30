@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const CH = require("../course-hours.cjs");
-const { passPayment, retryRow, studentText, RETRY_RE } = require("../pass-payment.cjs");
+const { passPayment, retryRow, studentText, RETRY_RE, okOf } = require("../pass-payment.cjs");
 const { ruleLine, needDay, dayOf, splitText } = require("../payreq-paid-on.cjs");
 const { parseCardPayment } = require("../owner-card-payment.cjs");
 const { appliedLine } = require("../bank-match.cjs");
@@ -87,12 +87,31 @@ test("못 넣었을 때 — 까닭을 적고, 다시 누르면 될 수 있는 �
   for (const q of [Q({ paid_on: "2027-01-08" }), Q({ kind: "판수" }), Q({ memo: "통합반", amount: 429000 })]) { const w = world(q); assert.equal(await w.api.apply(7, "9"), null); assert.equal(w.calls.length, 0); }
 });
 
-test("환불한 시간권 — 그 신청으로 산 시간권에만 환불한 날을 적는다 · 표나 칸이 없으면 조용히 지나가고 다른 오류는 던진다", async () => {
-  const mark = async (out) => { const seen = []; const api = passPayment({ log: console, sbPatch: async (...a) => { seen.push(a); if (out instanceof Error) throw out; return out; } }); return [await api.markRefunded("7", "2027-02-01"), seen]; };
-  assert.deepEqual(await mark([{}]), [true, [["course_terms", "payreq_id=eq.7&origin=eq.pass", { refunded_on: "2027-02-01" }]]]);
-  assert.equal((await mark([]))[0], false);
+test("금액이나 입금이 안 맞으면 — 멈추고, 원장이 확인한 것만 넘어가는 버튼을 단다", async () => {
+  const idOf = (r) => retryRow(7, r)[0].components[0];
+  // 금액을 확인했어도 입금이 겹치면 다시 멈춘다. 두 번째 버튼에는 둘 다 적힌다
+  const a = await world(Q({ amount: 270000 }), { out: { error: "price_mismatch" } }).api.apply(7, "9");
+  assert.deepEqual([a.ok, a.retry, a.force, idOf(a).label, idOf(a).custom_id], [false, false, ["price"], "확인했어, 그대로 넣기", "payreq_pass_ok:7:price"]);
+  assert.match(a.line, /낸 금액이 값표와 다름 · 돈이 맞게 들어왔는지 보고/);
+  const w = world(Q({ amount: 270000 }), { out: { error: "deposit_used" } }), b = await w.api.apply(7, "9", { ok: okOf(idOf(a).custom_id) });
+  assert.equal(w.calls[0][1].p_owner_ok, "price");
+  assert.equal(idOf(b).custom_id, "payreq_pass_ok:7:price,deposit");
+  const c = world(Q({ amount: 270000 }), { out: { ok: true, courseId: 55, deposit: "none" } }), d = await c.api.apply(7, "9", { ok: okOf(idOf(b).custom_id) });
+  assert.equal(c.calls[0][1].p_owner_ok, "price,deposit");
+  assert.match(d.line, /24시간 들어감 · 강의 #55 · 2027-07-10까지 · 이어진 입금 기록이 없으니 통장을 한 번 봐줘/);
+  for (const [error, kind] of [["deposit_unclear", "deposit"], ["order_needed", "order"]]) assert.deepEqual((await world(Q(), { out: { error } }).api.apply(7, "9")).force, [kind]);
+  // 버튼 글자를 바꿔 보내도 정해 둔 셋만 읽는다 · 「시간 다시 넣기」는 아무것도 넘기지 않는다
+  assert.deepEqual([okOf("payreq_pass_ok:7:price,all"), okOf("payreq_pass:7"), okOf("payreq_pass_ok:7"), okOf(null)], [["price"], [], [], []]);
+  for (const id of ["payreq_pass:7", "payreq_pass_ok:7:price,deposit"]) assert.equal(RETRY_RE.exec(id)[1], "7");
+});
+
+test("환불한 시간권 — 신청 번호와 날, 일부인지를 DB 에 넘긴다 · 함수가 없으면 조용히 지나가고 다른 오류는 던진다", async () => {
+  const mark = async (out, ...more) => { const seen = []; const api = passPayment({ log: console, sbRpc: async (...a) => { seen.push(a); if (out instanceof Error) throw out; return out; } }); return [await api.markRefunded("7", "2027-02-01", ...more), seen]; };
+  assert.deepEqual(await mark(true), [true, [["course_refund_mark", { p_payreq_id: 7, p_day: "2027-02-01", p_partial: false }]]]);
+  assert.equal((await mark(true, true))[1][0][1].p_partial, true);
+  assert.equal((await mark(false))[0], false);
   const err = (o) => Object.assign(new Error("x"), o);
-  for (const body of ['{"code":"PGRST205"}', '{"code":"PGRST204"}']) assert.equal((await mark(err({ status: 400, body })))[0], false);
+  assert.equal((await mark(err({ status: 404, body: '{"code":"PGRST202"}' })))[0], false);
   await assert.rejects(mark(err({ status: 502, body: "" })));
 });
 
@@ -116,5 +135,6 @@ test("운영 — 승인 카드와 통장 글 버튼이 같은 함수를 부르�
   assert.equal(src.match(/passPay\.apply\(/g).length, 3);
   const at = src.indexOf("passed = await passPay.apply(");
   assert.ok(at > src.indexOf("patched = done.patched;") && at > src.indexOf("if (Array.isArray(patched) && !patched.length)"));
+  assert.match(src, /passPay\.apply\(reqId, itx\.user\.id, \{ ok: passPayMod\.okOf\(itx\.customId\) \}\)/);
   assert.match(src, /applyPass: \(requestId, by\) => passPay\.apply/);
 });

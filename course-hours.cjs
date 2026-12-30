@@ -58,6 +58,11 @@ function passOfRequest(q) {
 const OLD_CARD_LESSONS = Object.freeze([
   Object.freeze({ games: 10, won: 55000 }), Object.freeze({ games: 20, won: 105000 }), Object.freeze({ games: 30, won: 150000 }),
 ]);
+// 1월 2일부터 새로 받지 않는 레슨 신청 — 옛 신청 화면이 보내던 이름(「레슨 10회 수강권」 · 더 옛것 「레슨 바로 시작 (10P)」). 그 전에 열어 둔 화면에서 온 것을 서버가 거른다
+const LESSON_STOP_MS = Date.parse(`${LESSON_STOP}T00:00:00+09:00`);
+const STOPPED_TEXT = "지금은 새로 신청할 수 없는 상품이에요";
+const OLD_LESSON = /^레슨\s*(?:바로\s*시작\s*\(\s*)?(?:10|20|30|100)\s*(?:회|P)/i;
+const stoppedApply = (applyType, now = Date.now()) => now >= LESSON_STOP_MS && OLD_LESSON.test(String(applyType ?? "").trim());
 // 시간권을 마지막으로 쓸 수 있는 날 — 1월 9일 전에 결제했거나 날짜를 모르면 null
 function passEndsOn(paidOn) {
   return typeof paidOn === "string" && DATE.test(paidOn) && paidOn >= PASS_FROM ? R.addMonths(paidOn, PASS_MONTHS) : null;
@@ -67,5 +72,5 @@ function hoursFromGames(games) {
   return Number.isInteger(games) && games >= 0 ? Math.ceil((games * 3) / 5) : null;
 }
 
-module.exports = { HOURS_PER_UNIT, LESSON_STOP, PASS_FROM, OLD_CARD_LESSONS, passOpen, passByCard, passByName, passInMemo, passOfRequest, PASS_MONTHS, PERSONAL_UNITS, PERSONAL_SLOT_MIN, PERSONAL_TEXT,
+module.exports = { HOURS_PER_UNIT, LESSON_STOP, LESSON_STOP_MS, STOPPED_TEXT, stoppedApply, PASS_FROM, OLD_CARD_LESSONS, passOpen, passByCard, passByName, passInMemo, passOfRequest, PASS_MONTHS, PERSONAL_UNITS, PERSONAL_SLOT_MIN, PERSONAL_TEXT,
   unitsOf, hoursOf, hoursText, canPersonal, passEndsOn, hoursFromGames };

@@ -77,7 +77,7 @@ function refundPreview({ term, usedMinutes, on = kstToday(), byUs = false }) {
     feeWon: late ? Math.round(term.paidWon * HP.REFUND_FEE / 100) : 0, refundWon: left > 0 ? HP.refundWon(term.paidWon, term.hours, used, late ? days : 0) : 0 };
 }
 
-// DB 함수 부르기 — { cancelInfo, cancelInfos, recordAttendance, correctAttendance }
+// DB 함수 부르기 — { cancelInfo, cancelInfos, recordAttendance, correctAttendance, cancelAttendance }
 function coursePass({ sbSelect, sbRpc }) {
   // 새 함수가 있으면 새 것, 없으면(404) 전 함수. 다른 실패는 그대로 던진다
   async function rpcOr(name, args, fallback) {
@@ -107,7 +107,9 @@ function coursePass({ sbSelect, sbRpc }) {
     () => (minutes ? { error: "invalid_minutes" } : sbRpc("record_course_attendance", args)));
   const correctAttendance = (args, minutes) => rpcOr("correct_course_hours", { ...args, p_minutes: minutes ?? null },
     () => (minutes != null ? { error: "invalid_minutes" } : sbRpc("correct_course_attendance", args)));
-  return { cancelInfos, cancelInfo, recordAttendance, correctAttendance, terms: (ids) => loadTerms(sbSelect, ids) };
+  // 출석 취소 — 기본은 우리 사정이라 아무것도 안 빠진다. noShow 를 주면 불참 규칙대로 빠진다(시간으로 산 분만)
+  const cancelAttendance = (args, noShow) => rpcOr("cancel_course_hours", { ...args, p_no_show: noShow === true }, () => sbRpc("cancel_course_attendance", args));
+  return { cancelInfos, cancelInfo, recordAttendance, correctAttendance, cancelAttendance, terms: (ids) => loadTerms(sbSelect, ids) };
 }
 
 module.exports = { coursePass, loadTerms, minutesOf, minutesOut, minutesOk, hourlyOf, isEnded, refundPreview, INFO_KEYS, WARN_MAX, kstToday };

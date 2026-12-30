@@ -22,7 +22,7 @@ const { PERSONAL_LENGTHS, PERSONAL_DURATIONS, GROUP_LENGTHS, LEVEL_TEST_LENGTHS,
 const { computeAutoConfirmAt } = require("./trainer-automation.cjs");
 const { voucherRules } = require("./voucher-rules.cjs");
 const { groupLessons, zeroDay, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN } = require("./group-lessons.cjs");
-const { isClosedId, noticeTo, noticeFor } = require("./closed-trainers.cjs");
+const { isClosedId, noticeTo, noticeFor, noticeMiss, NO_OWNER } = require("./closed-trainers.cjs");
 const { isCurrentOnlyId, blockedLeadSlot, BLOCKED_TEXT } = require("./lesson-intake.cjs");   // 듣던 분만 받는 트레이너 · 원장 직강 시간(§9.91)
 const DURATION_MIN = PERSONAL_DURATIONS;
 const SLOT_MIN = 30;                 // 슬롯 단위. §23 trainer_slots 의 전개 간격과 같다.
@@ -197,7 +197,7 @@ module.exports = function mountBookingApi(app, deps) {
     // 그룹 레슨 「완료」(§9.91.5) — 셋 다 아무것도 쓰지 않았다
     pair_not_found: 409, preview_changed: 409, same_day_unclear: 409, not_ended: 409,
     // 시간으로 산 분(§127) — 잡아 둔 예약을 빼면 남은 시간이 모자람 · 고른 시간이 60의 배수가 아니거나 최대를 넘음(아무것도 쓰지 않았다)
-    hours_short: 409, invalid_minutes: 400,
+    hours_short: 409, invalid_minutes: 400, pass_refunded: 409,
     period_ended: 409,                                    // 남은 P 의 이용 기간이 수업 날보다 먼저 끝난다(§9.91.5)
     // 그룹 「완료」에 판수가 없다(§42). 예약은 닫히지 않았다 — 앱이 판수 입력칸을 띄우고 다시 보낸다.
     // invalid_body 와 코드를 가른다: 이건 「고쳐서 다시」가 정답인 상태라 화면이 할 일이 다르다.
@@ -218,6 +218,7 @@ module.exports = function mountBookingApi(app, deps) {
   // 직강 예약이 막힌 까닭 — 코드만으로는 모르는 둘에 한 줄을 같이 싣는다
   const COURSE_TEXT = {
     hours_short: "남은 시간만큼 이미 예약했어요. 다른 예약을 취소하면 잡을 수 있어요",
+    pass_refunded: "환불한 시간권이라 새로 잡을 수 없어요. 이미 잡은 예약은 그대로예요",
     period_ended: "이용 기간이 끝난 뒤의 수업은 잡을 수 없어요. 사정을 말해 주시면 기간을 미뤄 드려요",
   };
   const SOLO_SHORT = "개인레슨은 1회에 3시간이 빠져요. 이미 잡아 둔 예약을 빼면 남은 시간이 3시간이 안 돼요";
@@ -321,7 +322,7 @@ module.exports = function mountBookingApi(app, deps) {
   // ══════════════ 수강생 ══════════════
 
   // 담당이 빈 등록(승인은 끝났고 원장이 아직 안 고름 · §9.90)이 있는가 — 조회가 안 되면 종전 답(insufficient_games) 그대로
-  const TRAINER_PENDING_TEXT = "담당 선생님을 정하는 중이에요. 이무리 님께 문의해 주세요";
+  const TRAINER_PENDING_TEXT = "담당 선생님을 정하는 중이에요. 원장에게 문의해 주세요";
   async function hasUnassigned(sid) {
     try { return (await sbSelect("lesson_enrollments", `select=id&student_id=eq.${Number(sid)}&trainer_id=is.null&status=eq.active&limit=1`)).length > 0; }
     catch (e) { console.error("booking_unassigned", e?.status || e?.message); return false; }
@@ -1087,7 +1088,7 @@ module.exports = function mountBookingApi(app, deps) {
     try { return await vouchers.rulesFor(studentId, ids); }
     catch (e) { console.error("group_rule_read", e?.status || e?.message); return new Map(ids.map((id) => [id, null])); }
   }
-  const PERIOD_TEXT = "이용 기간이 끝나서 새 수업을 잡을 수 없어요. 고객센터에 말하면 끝나는 날을 미룰 수 있어요";
+  const PERIOD_TEXT = "이용 기간이 끝나서 새 수업을 잡을 수 없어요. 원장에게 말하면 끝나는 날을 미룰 수 있어요";
   // 예약하는 지금이 남은 P 의 이용 기간 안인가(§9.91.5 · 끝나는 날까지 잡으면 수업은 그 뒤여도 된다) — 이미 잡은 수업 · 레벨 테스트 · 직강은 보지 않는다. 읽기 실패는 막지 않는다(예약은 DB 함수가 판정).
   async function periodEnded(studentId, slot, durationMin) {
     if (!slot || !(slot.lesson_type === "personal" || GROUP_TYPES.has(slot.lesson_type)) || !slot.slot_start) return false;
@@ -1824,28 +1825,30 @@ module.exports = function mountBookingApi(app, deps) {
 
   // POST /course-attendance/:id/cancel — 회차 정정 「출석 취소」(원장만 · 사유 필수 · §59d · 계약 §9.22.2)
   //   :id = 직강 이력(GET /students/:id courseHistory[].attendance[].attendanceKey). 행은 지우지 않고 cancelled + 사유 —
-  //   회차가 1 돌아온다. 칸 출석이면 그 칸 예약이 결석(no_show)으로 바뀐다. 이관 묶음 행(units > 1)은 409 bulk_row.
-  app.post(`${TRAINER}/course-attendance/:id/cancel`, rateLimit("trainerAttend", 30, 60_000), bodyOnly(["reason"]),
+  //   회차가 1 돌아온다. 칸 출석이면 그 칸 예약이 결석(no_show)으로 바뀐다.
+  //   시간으로 산 분도 기본은 안 빠진다(우리 사정). 정말 안 온 것이면 noShow: true 를 보낸다 — 불참 규칙대로 빠지고 deductMinutes 로 알려 준다. 이관 묶음 행(units > 1)은 409 bulk_row.
+  app.post(`${TRAINER}/course-attendance/:id/cancel`, rateLimit("trainerAttend", 30, 60_000), bodyOnly(["reason", "noShow"]),
     requireTrainer, wrap(async (req, res) => {
       if (req.staff.role !== "owner") return fail(res, 403, "owner_only");
-      const attId = readOpaqueId("course_attendance", req.params.id);
-      if (attId == null) return fail(res, 400, "invalid_body");
+      const attId = readOpaqueId("course_attendance", req.params.id), noShow = req.body?.noShow;
+      if (attId == null || (noShow !== undefined && typeof noShow !== "boolean")) return fail(res, 400, "invalid_body");
       const reason = readReason(req.body?.reason);
       if (reason === undefined) return fail(res, 400, "invalid_body");
       if (reason === null) return fail(res, 400, "reason_required");
-      const out = await sbRpc("cancel_course_attendance", {
+      const out = await pass.cancelAttendance({
         p_trainer_id: req.staff.id, p_attendance_id: attId, p_reason: reason, p_actor: `staff:${req.staff.id}`,
-      });
+      }, noShow);
       if (out?.error) return rpcFail(res, out.error);
       await audit(req.staff, "course.attendance.cancel", `course_attendance:${attId}`,
-        { studentId: out.studentId, courseId: out.courseId, heldOn: out.heldOn, reason, unitsLeft: unitsOf(out.unitsLeft) });
+        { studentId: out.studentId, courseId: out.courseId, heldOn: out.heldOn, reason, unitsLeft: unitsOf(out.unitsLeft), ...(noShow ? { noShow: true } : {}) });
+      const left = await minutesFor(out.courseId, out.unitsLeft);
       sendTrainer(res, {
         cancelled: true,
         attendanceKey: opaqueId("course_attendance", attId),
         courseKey: out.courseId == null ? null : opaqueId("course", out.courseId),
         studentKey: out.studentId == null ? null : opaqueId("student", out.studentId),
         heldOn: out.heldOn ?? null,
-        unitsLeft: unitsOf(out.unitsLeft), ...await minutesFor(out.courseId, out.unitsLeft),
+        unitsLeft: unitsOf(out.unitsLeft), ...left, ...(left.minutesTotal == null ? {} : deducted(out)),
       });
     }));
 
@@ -1987,12 +1990,14 @@ module.exports = function mountBookingApi(app, deps) {
     lines.push("궁금한 건 이무리 원장님께 물어보세요");
     await discordDM(stu?.discord_id, lines.join("\n"));
     const ownerId = process.env.MRI_OWNER_ID;
-    const tellOwner = !!(o.lateWindow && staff.role !== "owner" && ownerId);
+    const lateByTrainer = !!(o.lateWindow && staff.role !== "owner"), tellOwner = lateByTrainer && !!ownerId;
+    if (lateByTrainer && !ownerId) noticeMiss("3시간 안 변경 · 취소 알림", NO_OWNER);
     if (stu?.trainer_id && stu.trainer_id !== staff.id) {
       const [own] = await sbSelect("staff", `select=id,discord_id&id=eq.${stu.trainer_id}`);
       const to = noticeTo(own);
-      // 바꾼 사람 자신에게는 안 보낸다 · 원장이 아래 글을 받을 때는 그 글 하나만
-      if (to && to !== String(staff.discord_id || "") && !(isClosedId(own.id) && (tellOwner || staff.role === "owner"))) await discordDM(to, o.kind === "move"
+      // 바꾼 사람 자신에게는 안 보낸다 · 원장이 아래 글을 받을 때는 그 글 하나만(원장이 담당이어도 · 대신 받는 몫이어도 같다)
+      const owners = !!ownerId && to === String(ownerId);
+      if (to && to !== String(staff.discord_id || "") && !(owners && (tellOwner || staff.role === "owner"))) await discordDM(to, o.kind === "move"
         ? `📅 담당 수강생 시간 변경 — ${was} → ${kstShort(o.newStart)} · ${stu.name || "?"} (진행 ${staff.name})`
         : `🚫 담당 수강생 예약 취소 — ${was} · ${stu.name || "?"} (진행 ${staff.name})`);
     }

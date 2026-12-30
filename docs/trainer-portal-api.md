@@ -2130,11 +2130,12 @@ PATCH /api/trainer-portal/bookings/:id
   그 회차에 이미 출석이 있으면 409 `already_recorded`.
 - `attendanceKey` = 이 출석 줄의 키 — 바로 「취소」에 쓴다.
 
-**출석 취소** — `POST /course-attendance/:attendanceKey/cancel` `{ "reason": "잘못 누름" }`
+**출석 취소** — `POST /course-attendance/:attendanceKey/cancel` `{ "reason": "잘못 누름", "noShow": false }`(`noShow` 는 안 보내도 된다)
 
 → 200 `{ "cancelled": true, "attendanceKey": "…", "courseKey": "…", "studentKey": "…", "heldOn": "2026-09-30", "unitsLeft": 6 }`
 
 - 지우지 않고 「취소」로 남긴다(사유와 함께) — **1회 돌아온다**. 칸 출석이면 그 칸 예약이 결석(`no_show`)으로 바뀐다.
+- 시간으로 산 분도 기본은 안 빠진다(우리 사정으로 본다). 정말 안 온 것이면 `noShow: true` 를 보낸다 — 불참 규칙대로 빠진다. 응답에 `deductMinutes`(안 빠지면 0)가 온다. 전에 산 회차와 칸 없이 적은 출석은 어느 쪽이든 안 빠진다. 참 · 거짓이 아니면 400 `invalid_body`.
 - 취소한 출석은 같은 회차에 다시 「출석 추가」하면 되살아난다(줄이 둘이 되지 않는다).
 - `:attendanceKey` = 직강생 상세 `courseHistory[].attendance[].attendanceKey`(9.22.5) 또는 위 정정 응답.
 - 409 `already_cancelled`(이미 취소) · 409 `bulk_row`(이관 묶음 줄 — 여러 회차를 한 줄로 옮겨 온 것이라 앱에서 못 바꾼다 · `cancellable:false`) · 404 `not_found`.
@@ -6581,14 +6582,14 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 - 승인 직후 한 번, 그 뒤 10분 점검. DM 이 실패하면 다음 점검에 다시, 보냈는데 안 고르면 하루에 한 번 다시. 보낸 시각은 ops_state `trainer_pick:sent`(새 칸 없음).
 
 ### 9.90.4 앱이 새로 받는 값
-- `POST /bookings` 409 `trainer_pending` + `message` 「담당 선생님을 정하는 중이에요. 이무리 님께 문의해 주세요」 — 종전 `insufficient_games` 중 담당이 빈 등록이 있는 사람만. 모르는 코드로 받아도 예약은 똑같이 안 된다.
+- `POST /bookings` 409 `trainer_pending` + `message` 「담당 선생님을 정하는 중이에요. 원장에게 문의해 주세요」 — 종전 `insufficient_games` 중 담당이 빈 등록이 있는 사람만. 모르는 코드로 받아도 예약은 똑같이 안 된다.
 - `GET /summary` `trainerPending: true` — 담당이 빈 등록이 있을 때만 온다.
 
 ### 9.90.5 시험
 - `scripts/closed-trainer.test.cjs` — 통장 · 앱 각각 세 갈래(담당 · 모자란 쪽 · 신청 때 고른 값), 버튼 한 번만 · 동시 누름 · DM 실패 재발송 · 재시작, 예약 문구, 칸.
 
 ### 9.90.6 알림 받는 사람 (2026-12-30)
-- 트레이너에게 저절로 가는 알림은 모두 `closed-trainers.cjs` `noticeTo(staff)` 가 받는 사람을 정한다. §9.90.1 목록에 있는 사람 몫은 원장(`MRI_OWNER_ID`)이 받고, 그 밖은 본인이 받는다. 원장 번호를 모르면 보내지 않는다.
+- 트레이너에게 저절로 가는 알림은 모두 `closed-trainers.cjs` `noticeTo(staff)` 가 받는 사람을 정한다. §9.90.1 목록에 있는 사람 몫은 원장(`MRI_OWNER_ID`)이 받고, 그 밖은 본인이 받는다. 원장 번호를 모르면 보내지 않는다. 보낼 번호가 비어 있으면(원장 번호 · 직원 디스코드 번호) 서버 기록에 `[notice] 못 보냄 · 무엇 · 까닭` 한 줄이 남는다(이름 없음 · 같은 까닭은 한 시간에 한 번).
 - 한 가지 일에 같은 사람에게는 한 통만 간다. 원장이 대신 받는 글에는 「진행 이름」이 붙는다(`noticeFor`).
 - 지나는 곳: 예약 접수 · 취소 · 변경, 남은 회차 모자람, 앱 안내문, 안 닫은 수업, 끝난 수업 벨, 주간 보류, 티어 승급, 상담 30분 전 · 아침 목록 · 고민 중 3일, 복기 받음 · 연결 바뀜. 끝난 수업 벨을 원장이 대신 받을 때는 「노쇼」 단추가 없다(칸의 트레이너만 할 수 있다).
 - 복기 `GET /reviews/recipients` 는 목록에 있는 사람을 빼고 원장을 넣는다. 그 사람이 기본이었으면 원장이 기본이다. 보낼 때 옛 목록의 값이 와도 원장이 받는다.
@@ -6749,6 +6750,10 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 | 입금 시각을 못 읽음 | 없음 | 넣지 않고 원장에게 DM. 확인 버튼은 그대로 |
 
 - 옛 가격 금액으로 넣은 신청(앱 · 카드)은 원장 승인 글에 「옛 가격이에요. 결제한 날이 12월 31일까지인지 봐 주세요」가 나온다. 승인을 막지는 않는다.
+**1월 2일부터 새로 팔지 않는 레슨 금액**(55,000 · 105,000 · 480,000 · 할인가 · `bank-match.cjs` `lessonStopNote`) — 2027-01-02 00:00(한국 시각)부터 들어왔는데 짝이 되는 신청이 없으면 저절로 넣지 않고 원장에게 DM. 확인 버튼은 그대로. 은행 시각을 못 읽으면 `posted_at` · `received_at` 차례로 본다. 신청이 있으면 종전대로 짝을 짓는다.
+
+**옛 화면에서 온 레슨 신청 · 결제** — 2027-01-02 부터 `POST /api/apply` 의 레슨 10 · 20 · 30 · 100회와 `POST /api/payments/confirm` 의 같은 상품은 400 `{ error: "product_stopped", message: "지금은 새로 신청할 수 없는 상품이에요" }`. 결제는 토스에 승인을 요청하기 전에 막는다. 그 전에 연 결제창이거나 그 전에 저장된 신청(`consults.created_at`)이면 받는다. 신청을 못 읽으면 503 `check_failed`.
+
 - 트레이너 앱 「입금 받음」은 새 가격만 고를 수 있다. 옛 가격으로 받은 돈은 원장이 위 버튼으로 넣는다.
 
 ### 9.92.1 그로블 카드 결제 알림 (`groble-webhook.cjs`)
@@ -6769,17 +6774,27 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 - 400 `invalid_body` · `invalid_amount` · `invalid_date` · `future_date` · `too_old` / 404 `student_not_found` / 409 `order_used`(이미 승인) · `order_diff`(대기 신청과 내용이 다름 — 앞의 카드를 다시 보낸다) · `order_diff_unsent`(다른데 그 카드도 못 보냄). 내용이 같은 대기 신청이면 누가 만들었든 카드만 다시 간다(`repeated`).
 - 시험: `scripts/groble-webhook.test.cjs` · `scripts/owner-card-payment.test.cjs`.
 
-### 9.92.3 직강 시간권 (2027-01-09부터 · `pass-payment.cjs` · `pass-consent.cjs` · `pass-refund.cjs` · DDL §127 · §128)
+### 9.92.3 직강 시간권 (2027-01-09부터 · `pass-payment.cjs` · `pass-consent.cjs` · `pass-refund.cjs` · `pass-owner.cjs` · DDL §127 · §128)
 취소 규칙과 앱이 받는 값은 `docs/course-cancel-info.md` 가 정본이다.
-- **승인하면 시간이 들어간다** — 카드 결제든 통장 입금이든 원장이 승인 단추를 누르면 산 시간이 강의로 들어가고 이용 기간(6개월)이 정해진다. 같은 신청은 한 번만 들어간다. 못 넣었으면 카드에 까닭과 「시간 다시 넣기」 단추가 남는다. 1월 9일 전 결제와 옛 강의는 전처럼 손으로 넣는다.
+- **승인하면 시간이 들어간다** — 카드 결제든 통장 입금이든 원장이 승인 단추를 누르면 산 시간이 강의로 들어가고 이용 기간(6개월)이 정해진다. 같은 신청은 한 번만 들어간다. 못 넣었으면 카드에 까닭과 「시간 다시 넣기」 단추가 남는다.
+- **입금 하나에 시간권 하나** — DB 가 막는다(`course_terms.bank_alert_id` · `order_no` 가 하나씩). 금액과 시간이 값표(`hour-pass.js` 와 `course_pass_price_`)와 달라도 안 들어간다. 이때는 「확인했어, 그대로 넣기」 단추가 남고, 원장이 누르면 단추에 적힌 것만 넘어간다(`price` 금액 · `deposit` 입금 · `order` 주문번호 없음). 쿠폰으로 덜 낸 결제도 이 단추를 눌러야 들어간다. 값을 바꿀 때는 `hour-pass.js` 와 `course_pass_price_` 를 같이 고친다.
+- 1월 9일 전 결제와 옛 강의는 전처럼 손으로 넣는다.
 - **결제 전 동의** — `POST /api/hour-pass/agree` `{ name, discord, hours, offAir, won, version, adult }`(로그인 없음 · 1분에 10번). 동의한 때와 그때 본 글 전문은 서버가 적는다. 409 `not_on_sale` · `version_mismatch` · `guardian_required` / 400 `invalid`(`field`) / 503 `unavailable`.
 - **환불 미리 보기** — `GET /api/owner/refund-preview?studentId=&on=YYYY-MM-DD`(원장만 · `on` 을 안 보내면 오늘). 셈만 하고 돈을 돌려주거나 적지 않는다.
   - `{ studentId, on, passes: [ … ] }`. 새 규칙이면 `{ courseId, status, rule: "new", paidOn, endsOn, days, paidWon, hours, usedHours, leftHours, within7Days, ended, usedWon, feeWon, refundWon, byUsWon }`. `byUsWon` 은 우리가 수업을 그만둘 때의 금액이다.
   - 전에 산 회차를 바꾼 시간이면 금액 없이 `{ courseId, status, rule: "old", hours, usedHours, leftHours, fromGames, paidWon }`. 전 환불 규칙으로 원장이 셈하고, 바꾸기 전보다 적게 돌려주지 않는다.
   - 시간으로 산 강의가 없으면 `passes: []`. 못 읽으면 503.
-- **환불하면 이용 기간 알림에서 저절로 빠진다** — 그로블 환불은 웹훅이 `course_terms.refunded_on` 을 적는다(`passPayment().markRefunded`). 손으로 넣는 환불은 `payments` 환불 줄에 `course_id` 를 적으면 된다. 어느 강의인지 안 적힌 환불이면 `course_pass_ending()` 이 `refundCheck: true` 를 준다. 강의 상태는 안 바꾸므로 남은 시간으로 예약은 된다.
-- **판매 켜기 전에** — §127, §128 을 실행하고 부팅 점검에서 `course_terms` · `course_strikes` · `pass_agreements` 가 모두 OK 인지 본다. 스위치는 `hour-pass.js` 의 `SALE_OPEN` 하나다.
-- 시험: `scripts/course-pass.test.cjs` · `course-pass-api.test.cjs` · `pass-payment.test.cjs` · `pass-consent.test.cjs`. 같은 순간에 겹치는 시험은 `scripts/course-pass-race.cjs` 를 손으로 돌린다(진짜 Postgres 17 을 이 컴퓨터에 잠깐 켠다 · 파일 맨 위에 쓰는 법).
+- **환불하면 새 예약과 이용 기간 알림이 멈춘다** — 그로블 전액 환불은 웹훅이 `course_terms.refunded_on` 을 적는다(`passPayment().markRefunded`). 손으로 넣는 환불은 `payments` 환불 줄에 `course_id` 를 적으면 된다. 이미 잡힌 예약은 지우지 않고 원장에게 DM 한 번으로 알린다(예약이 남아 있으면 7일 뒤 다시).
+- **일부 환불은 묻는다** — 그로블 일부 환불과 어느 강의인지 안 적힌 환불은 환불로 치지 않는다. 남은 시간은 그대로 쓰고 `course_pass_ending()` 이 `refundCheck: true` 를 준다. 원장의 답: `POST /api/owner/course-passes/:courseId/refund-answer` `{ answer: "refunded" | "kept" }` → `{ ok, courseId, state }`. `refunded` = 새 예약과 알림을 멈춘다 · `kept` = 계속 쓴다. 돈과 결제 기록은 안 바꾼다. 400 `invalid_body` / 404 `not_found`.
+- **경고 보기와 되돌리기**(원장만) — `GET /api/owner/course-strikes?studentId=` → `{ studentId, warnings: { count, max: 3 }, strikes: [ { bookingId, courseId, kind: "warning" | "late" | "no_show", minutes, warningNo, slotStart, personal, createdAt, voidedAt, voidReason, canVoid, thirdBookingId } ] }`(새것부터).
+  - `POST /api/owner/course-strikes/:bookingId/void` `{ reason }`(2~200자) → `{ ok, bookingId, minutesBack, unitsLeft }`. 빠진 시간이 돌아온다. 세 번째 경고를 되돌리면 앞의 두 경고가 다시 살아난다.
+  - 400 `reason_required` / 404 `not_found` / 409 `already_voided` · `void_third_first`(이미 세 번째로 묶인 앞의 경고 — `thirdBookingId` 를 먼저 되돌린다). `canVoid: false` 면 단추를 안 보인다.
+- **출석 목록과 출석 취소**(원장만 · 관리 화면) — `GET /api/owner/course-attendance?studentId=` → `{ studentId, items: [ { attendanceId, bookingId, courseId, courseLevel, heldOn, startTime, personal, kind: "attended" | "no_show", units, minutes, cancelled, cancelReason, canCancel, canNoShow } ] }`(새것부터). 불참 줄은 `attendanceId` 가 null 이고 `bookingId` 가 온다. `minutes` 는 시간으로 산 강의만 오고 옛 회차는 null 이라 `units` 를 보인다. 우리 사정으로 취소한 출석의 예약은 불참 줄로 안 보인다.
+  - `POST /api/owner/course-attendance/:attendanceId/cancel` `{ reason, noShow? }` → `{ ok, attendanceId, studentId, courseId, heldOn, unitsLeft }`, 시간으로 산 강의면 `minutesLeft` · `minutesTotal` · `deductMinutes`(안 빠지면 0)도 온다. 트레이너 앱의 「출석 취소」(§9.22.2)와 같은 함수다.
+  - 400 `reason_required` · `invalid_body` / 404 `not_found` / 409 `already_cancelled` · `bulk_row`.
+- **원장에게 가는 DM** — 출석에서 시간을 다 못 뺀 것과 환불했는데 잡힌 예약. DB 가 `course_notices` 에 쌓고 서버가 매 틱 한 건에 한 번 보낸다. 못 보내면 다음에 다시 보낸다.
+- **판매 켜기 전에** — §127, §128 을 실행하고 부팅 점검에서 `course_terms` · `course_strikes` · `course_notices` · `pass_agreements` 가 모두 OK 인지 본다. 스위치는 `hour-pass.js` 의 `SALE_OPEN` 하나다.
+- 시험: `scripts/course-pass.test.cjs` · `course-pass-api.test.cjs` · `pass-payment.test.cjs` · `pass-owner.test.cjs` · `pass-consent.test.cjs`. 같은 순간에 겹치는 시험은 `scripts/course-pass-race.cjs` 를 손으로 돌린다(진짜 Postgres 17 을 이 컴퓨터에 잠깐 켠다 · 파일 맨 위에 쓰는 법).
 
 - 시험: `scripts/bank-alerts.test.cjs`(앞뒤 1분 · 바로 그 시각) · `scripts/growth-price.test.cjs`(시각이 한 번만 적힘).
 

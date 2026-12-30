@@ -88,6 +88,7 @@ const inflowMod = require("./inflow.cjs");
 const morningDigest = require("./morning-digest.cjs");   // 아침 보고 2종 — 어제와 달라진 것만(11-11)
 const levelTestIntakeMod = require("./level-test-intake.cjs");
 const closedTrainers = require("./closed-trainers.cjs");   // 새로 받지 않는 트레이너(§9.90)
+const courseHours = require("./course-hours.cjs");          // 1월 2일부터 새로 받지 않는 레슨 신청
 const depositFirstMod = require("./deposit-first.cjs");   // 레벨 테스트 「입금 뒤 신청」(§9.93)
 const lessonIntake = require("./lesson-intake.cjs");       // 새 신청은 누구 앞으로 · 언제 못 받나(§9.91)
 const bankMatchMod = require("./bank-match.cjs");   // 입금자명 번호(§9.64.3)
@@ -3123,7 +3124,7 @@ if (process.env.DISCORD_TOKEN) {
   //   현금영수증(번호 **원문은 이 카드에만** · 10만원 이상인데 번호가 없으면 「자진발급 필요」) + 「현금영수증 발급함」 버튼.
   //   opts.note — 다시 띄운 카드 표시(runPayreqResend · 예: 「정정 뒤 다시 보냄」).
   payreqPortalCard = async (req, opts = {}) => {
-    if (!process.env.MRI_OWNER_ID) return false;
+    if (!process.env.MRI_OWNER_ID) return closedTrainers.noticeMiss("결제 신청 승인 글", closedTrainers.NO_OWNER);
     try {
       const owner = await client.users.fetch(process.env.MRI_OWNER_ID);
       const units = await payreqIntake.loadProducts();
@@ -3177,7 +3178,7 @@ if (process.env.DISCORD_TOKEN) {
     new ButtonBuilder().setCustomId(`adjreq_back:${id}`).setLabel("수업 문제로 돌려드림").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId(`adjreq_no:${id}`).setLabel("❌ 반려").setStyle(ButtonStyle.Danger));
   adjreqPortalCard = async (a) => {
-    if (!process.env.MRI_OWNER_ID) return false;
+    if (!process.env.MRI_OWNER_ID) return closedTrainers.noticeMiss("회차 고치기 승인 글", closedTrainers.NO_OWNER);
     try {
       const owner = await client.users.fetch(process.env.MRI_OWNER_ID);
       // 회차를 넣어 주는 요청이면 무엇인지 고르고 승인한다(§9.91.9) — 규칙과 이용 기간이 달라진다. 특정 수업 정정은 종전 그대로
@@ -3215,7 +3216,7 @@ if (process.env.DISCORD_TOKEN) {
     ];
   };
   reconcilePortalCard = async (b) => {
-    if (!process.env.MRI_OWNER_ID) return false;
+    if (!process.env.MRI_OWNER_ID) return closedTrainers.noticeMiss("회차 대조 글", closedTrainers.NO_OWNER);
     try {
       const owner = await client.users.fetch(process.env.MRI_OWNER_ID);
       await owner.send({ content: ledgerReconcile.cardText(b).slice(0, 1990), components: reconcileRows(b) });
@@ -4216,7 +4217,7 @@ if (process.env.DISCORD_TOKEN) {
     if (!isPayreqOwner(itx)) return itx.reply({ content: "오너 전용 버튼이야.", ephemeral: true });
     const reqId = Number(m[1]);
     await itx.deferUpdate().catch(() => {});
-    const r = await passPay.apply(reqId, itx.user.id);
+    const r = await passPay.apply(reqId, itx.user.id, { ok: passPayMod.okOf(itx.customId) });      // 「확인했어, 그대로 넣기」면 버튼에 적힌 것만 원장이 확인한 것이다
     const keep = (itx.message?.components || []).filter((row) => !(row.components || []).some((c) => passPayMod.RETRY_RE.test(String(c.customId || ""))));
     const text = String(itx.message?.content || "").split("\n↻ ")[0].slice(0, 1800);
     return itx.editReply({ content: `${text}\n↻ ${r ? r.line : "시간권 신청이 아니야."}`, components: [...passPayMod.retryRow(reqId, r), ...keep] })
@@ -5953,6 +5954,8 @@ app.post("/api/apply", async (req, res) => {
     if (rateLimited(ip)) return res.status(429).json({ error: "too_many_requests" });
 
     const b = req.body || {};
+    // 1월 2일 전에 열어 둔 화면에서 온 레슨 신청 — 새로 팔지 않으니 저장하기 전에 돌려보낸다(그 전에 받은 신청의 입금은 그대로)
+    if (courseHours.stoppedApply(b.applyType)) return res.status(400).json({ error: "product_stopped", message: courseHours.STOPPED_TEXT });
     // 레벨 테스트 신청 v2(계약 §9.64 · 입금 먼저 · 날짜 · 시각 일정) — 화면이 availWindows 를 보내면 v2, 아니면 옛 흐름 그대로
     const v2 = levelTestIntakeMod.isV2(b);
     const required = v2
@@ -6107,6 +6110,7 @@ app.post("/api/apply", async (req, res) => {
     if (held) await depositFirst.hold(savedConsultId, embed);
 
     // 원장에게 바로 한 통(§9.91) — 신청이 채널 글로만 가면 늦게 본다. 실명 · 연락처는 쓰지 않는다. 기다리지 않는다(신청 응답을 늦추지 않음).
+    if (!process.env.MRI_OWNER_ID && !held) closedTrainers.noticeMiss("새 신청 원장 알림", closedTrainers.NO_OWNER);
     if (process.env.MRI_OWNER_ID && !held) {
       Promise.resolve(discordDM(process.env.MRI_OWNER_ID, lessonIntake.ownerNotice({ id: savedConsultId, applyType: clip(b.applyType, 50), nick: clip(b.nickname, 40),
         windows: v2p ? levelTestIntakeMod.windowsText(v2p.fields.avail_windows) : "", returning: route.returning })))
@@ -8594,7 +8598,7 @@ app.get("/api/feedback", async (req, res) => {
 // env: TOSS_SECRET_KEY  (토스 개발자센터 > API 키 > 결제위젯 연동 키 > "시크릿 키")
 //      ※ 시크릿 키는 절대 프론트/깃허브에 노출 금지. Railway 환경변수에만 저장.
 //      DISCORD_APPLY_WEBHOOK (선택) — 결제 완료 시 운영진 채널 알림 재사용.
-app.post("/api/payments/confirm", require("./toss-confirm.cjs").createTossConfirm({ fetch: (...a) => fetch(...a), sbPatch }));
+app.post("/api/payments/confirm", require("./toss-confirm.cjs").createTossConfirm({ fetch: (...a) => fetch(...a), sbPatch, sbSelect }));
 // 주말 자유반 · 통합반 4종 그로블 카드 결제 링크 슬롯(env GROBLE_LINK_WEEKEND* · GROBLE_LINK_COMBO — https:// 만 공개 · 미설정 시 빈 객체)
 {
   const payreqIntake = require("./payreq-intake.cjs");
@@ -9108,6 +9112,8 @@ require("./owner-staff-dm.cjs").mountOwnerStaffDm(app, {
 require("./owner-periods.cjs").mountOwnerPeriods(app, { reqOwner, sbSelect, sbInsert, limit });
 // ── 원장이 회차 넣기(계약 §9.91.9) — 「무료로 드림」 · 「수업 문제로 돌려드림」 을 고르고 넣는다. 디스코드 승인 카드도 같은 함수를 쓴다 ──
 require("./pass-refund.cjs").mountPassRefund(app, { sbSelect, reqOwner, limit });         // 시간권 환불 미리 보기(원장 · 셈만 한다)
+require("./pass-owner.cjs").mountPassOwner(app, { sbSelect, sbInsert, sbRpc, reqOwner, limit });   // 시간권 경고 되돌리기 · 일부 환불에 답하기(원장)
+const passNotices = require("./pass-owner.cjs").passNotices({ sbSelect, sbPatch, sbRpc, ownerDM: (m) => discordDM(process.env.MRI_OWNER_ID, m) });
 require("./pass-consent.cjs").mountPassConsent(app, { sbSelect, sbInsert });             // 시간권 결제 전 동의(판매 스위치가 꺼져 있으면 받지 않는다)
 // 카드 결제를 원장이 손으로 올리기(§9.92) — 그로블 알림을 확인 못 했을 때. 웹훅과 같은 신청 한 줄 · 같은 승인 카드
 require("./owner-card-payment.cjs").mountOwnerCardPayment(app, { reqOwner, sbSelect, limit, createPayreq: (row) => sbInsert("payment_requests", row),
@@ -9493,7 +9499,7 @@ require("./groble-webhook.cjs").mountGrobleWebhook(app, {
   passCards: true,               // 시간권 카드 결제 → 승인 카드. 승인하면 산 시간이 들어간다(pass-payment.cjs)
   payreqCard: (r, o) => (payreqPortalCard ? payreqPortalCard(r, o) : Promise.resolve(false)),
   holdPayreq: holdGroblePayreq,
-  passRefunded: passPay.markRefunded,      // 환불한 시간권은 이용 기간 알림에서 뺀다
+  passRefunded: passPay.markRefunded,      // 전액 환불이면 새 예약과 이용 기간 알림이 멈추고, 일부 환불이면 원장에게 묻는다
   fillPaidOn: fillGroblePaidOn,
   ownerDM: (m) => discordDM(process.env.MRI_OWNER_ID, m),
   fetch: (...a) => fetch(...a),
@@ -9976,6 +9982,7 @@ async function discordDMDetail(discordId, msg) {
   }
 }
 async function ownerDM(msg) {
+  if (!process.env.MRI_OWNER_ID) closedTrainers.noticeMiss("원장 알림", closedTrainers.NO_OWNER);
   if (!botClient || !process.env.MRI_OWNER_ID) return;
   try { const o = await botClient.users.fetch(process.env.MRI_OWNER_ID); await o.send(msg); } catch (e) { console.error("owner_dm", e?.message); }
 }
@@ -10371,8 +10378,9 @@ REQUIRED_SCHEMA.payment_requests =
 // 없어도 감시 크론(runPayreqUnreflected)이 memo 표식·자연키로 판정하므로 선택 등급이다(부팅 warn 만).
 // DDL 실행 후 채워지면 판정 1순위가 되고, #13·#15 같은 "금액이 다른 대응 행"도 연결로 해소된다.
 SCHEMA_OPTIONAL.payment_requests = [...(SCHEMA_OPTIONAL.payment_requests || []), "payment_id", "lesson_enrollment_id"];
-// 직강 시간권(2027-01-09) — 표가 없으면 전과 똑같이 움직인다. 판매 스위치를 켜기 전에 셋 다 OK 여야 한다(실행을 확인하면 필수로 올린다)
-SCHEMA_OPTIONAL.course_terms = ["ends_on", "refunded_on"];
+// 직강 시간권(2027-01-09) — 표가 없으면 전과 똑같이 움직인다. 판매 스위치를 켜기 전에 넷 다 OK 여야 한다(실행을 확인하면 필수로 올린다)
+SCHEMA_OPTIONAL.course_terms = ["ends_on", "refunded_on", "refund_check_on", "bank_alert_id", "from_kind"];
+SCHEMA_OPTIONAL.course_notices = ["sent_at"];
 SCHEMA_OPTIONAL.course_strikes = ["units"];
 SCHEMA_OPTIONAL.pass_agreements = ["terms_text"];
 
@@ -10957,6 +10965,8 @@ async function cronTick() {
   if (botClient) await consultBoard.remindThinking().catch((e) => console.error("consult_thinking", e?.status || "", e?.message));
   // 담당이 빈 입금(§9.90) — 매 틱. 없으면 읽기 한 번으로 끝난다. 봇이 있을 때만(없으면 보내지도 못한다).
   if (botClient) await trainerPick.tick().catch((e) => console.error("trainer_pick", e?.status || e?.message));
+  // 직강 시간권에서 원장이 알아야 할 일(출석에서 다 못 뺌 · 환불했는데 잡힌 예약) — 매 틱. 없으면 부르기 한 번으로 끝난다.
+  if (botClient) await passNotices.tick().catch((e) => console.error("pass_notices", e?.status || e?.message));
   // 오너 승인 카드 다시 띄우기(ops_state 'payreq:resend') — 매 틱. 목록이 비어 있으면 읽기 한 번으로 끝난다.
   await runPayreqResend().catch((e) => console.error("payreq_resend", e?.message));
   // 통장 입금알림(bank_alerts) 48시간 무수신 Dead-Man's Switch(Item #680) — 매 틱. 같은 끊김엔 24h 에 한 번.
@@ -11028,6 +11038,7 @@ if (T2_ENABLED || DIRECT_STATUS_ENABLED) {
   console.log("[cron] 비활성 (T2_CRON=1 / DIRECT_STATUS=1 로 옵트인)");
 }
 
+if (!process.env.MRI_OWNER_ID) closedTrainers.noticeMiss("원장에게 가는 글 전부", closedTrainers.NO_OWNER);   // 비어 있으면 뜰 때 한 줄
 app.listen(PORT, () => console.log(`listening on ${PORT} · node ${process.version}`));   // 런타임 판본 확인(engines 22.x · 되돌리면 v18 로 찍힌다)
 
 // 스키마 자기점검 — 기동 1회. 봇 로그인(ownerDM용) 여유를 두고 실행.
