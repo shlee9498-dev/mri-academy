@@ -16,6 +16,19 @@ test("새 신청 한 줄 — 디코 · 닉 · 원하는 것 · 「연락처 있�
   assert.match(s.newLine(row({ kind: "direct_lecture", discord_handle: null, phone: null })), /직강 신청 · #40 · 디코 없음 .* 연락처 없음/);
 });
 
+test("신청 카드 — 입금 전이면 제목과 첫 칸에 「입금 확인 전」 · 입금이 확인되면 지금 카드 그대로", () => {
+  const embed = { title: "📥 새 수강 신청 — 홍길동", color: 1, fields: [{ name: "신청 구분", value: "레벨 테스트", inline: true }] };
+  for (const r of [row(), row({ intake_state: "awaiting_deposit" }), null]) {                   // null = 저장 실패(입금을 확인하지 못함)
+    const c = s.applyCard(embed, r, "홍길동");
+    assert.equal(c.title, "⏳ 입금 확인 전 · 새 신청 — 홍길동");
+    assert.equal(c.fields[0].value, "입금 확인 전이에요. 돈이 확인되면 시간을 잡아 주세요");
+    assert.deepEqual(c.fields.slice(1), embed.fields, "나머지 칸은 그대로");
+    assert.equal(c.color, 1);
+  }
+  for (const r of [row({ paid_status: "paid" }), row({ payment_id: 7 })]) assert.deepEqual(s.applyCard(embed, r, "홍길동"), embed);
+  assert.equal(embed.fields.length, 1, "받은 카드를 바꾸지 않는다");
+});
+
 test("다음 할 일 — 새 신청 → 입금 후보 → 30분 · 60분 재알림(일정 생기면 멈춤)", () => {
   assert.deepEqual(s.nextAction(row(), null, null, NOW), { kind: "new" });
   const c = { intake_notified_at: "x", intake_nudges: 0 };
