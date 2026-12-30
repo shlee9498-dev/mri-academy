@@ -13,7 +13,7 @@ const ALL = [8, 24, 48].flatMap((h) => [A.build(h, false), A.build(h, true)]);
 
 test("글의 지문 — 글이 바뀌면 VERSION 을 올리고 여기 지문도 같이 바꾼다", () => {
   const got = crypto.createHash("sha256").update(ALL.map((d) => d.text).join("\n\n")).digest("hex").slice(0, 16);
-  assert.deepEqual([A.VERSION, got], ["2027-01-09-1", "eff2e013f78367a4"], "글이 바뀌었다. pass-agree.js 의 VERSION 을 올리고 이 줄을 고친다");
+  assert.deepEqual([A.VERSION, got], ["2027-01-09-2", "ebd036d6ad4d1ee5"], "글이 바뀌었다. pass-agree.js 의 VERSION 을 올리고 이 줄을 고친다");
 });
 
 test("값은 hour-pass.js 와 같고, 안 파는 시간은 null", () => {
@@ -24,9 +24,11 @@ test("값은 hour-pass.js 와 같고, 안 파는 시간은 null", () => {
 
 test("보여 줄 것이 다 있고, 환불과 취소 글은 hour-pass.js 글자 그대로다", () => {
   for (const d of ALL) {
-    assert.deepEqual(d.sections.map((s) => s.h), ["판매자", "수업 내용", "값", "쓰는 기간", "예약을 취소할 때", "그만두고 환불받을 때", "분쟁이 생겼을 때", "약관"]);
+    assert.deepEqual(d.sections.map((s) => s.h), ["판매자", "수업 내용", "값", "쓰는 기간", "예약을 취소할 때", "그만두고 환불받을 때", "만 19세가 안 된 분", "분쟁이 생겼을 때", "약관"]);
     for (const t of [H.PERIOD_TEXT, H.PERSONAL_TEXT, ...H.CANCEL_TEXT, ...H.REFUND_TEXT]) assert.ok(d.text.includes(t), t);
     for (const s of d.sections) for (const l of s.lines) assert.ok(d.text.includes("- " + l), l);
+    assert.match(d.text, /그만둘 때는 이렇게 적어 보내면 돼요[^\n]*디스코드 아이디/, "그만둘 때 보낼 글");
+    assert.match(d.text, /보호자가 동의하지 않은 계약은 본인이나 보호자가 취소할 수 있어요/);
     assert.doesNotMatch(d.text, /수수료/);
   }
   assert.match(A.build(8, false).text, /방송과 유튜브에 나갈 수 있어요/);
@@ -36,7 +38,9 @@ test("보여 줄 것이 다 있고, 환불과 취소 글은 hour-pass.js 글자 
 
 test("판매자 정보와 분쟁 글은 이용약관에 있는 글자 그대로다", () => {
   const T = flat(read("terms.html"));
-  for (const l of [...A.SELLER, ...A.DISPUTE]) assert.ok(T.includes(l), l);
+  for (const l of A.SELLER) assert.ok(T.includes(l), l);
+  const ul = read("terms.html").match(/<ul class="dispute">([\s\S]*?)<\/ul>/)[1];   // 새 약관 제10조
+  assert.deepEqual([...ul.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1].trim()), A.DISPUTE);
 });
 
 // ── 화면 ── 필요한 만큼만 흉내 낸 문서에서 화면 스크립트를 그대로 돌린다

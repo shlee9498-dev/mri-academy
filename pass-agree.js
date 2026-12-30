@@ -6,7 +6,7 @@
   if (typeof module === "object" && module.exports) module.exports = make(require("./hour-pass.js")); else root.PASS_AGREE = make(root.HOUR_PASS);
 })(typeof self !== "undefined" ? self : this, function (H) {
   "use strict";
-  var VERSION = "2027-01-09-1";
+  var VERSION = "2027-01-09-2";
   var SELLER = [
     "상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908",
     "통신판매업신고번호: 2026-화도수동-0325",
@@ -15,8 +15,14 @@
   ];
   var DISPUTE = [
     "천재지변, 게임사(크래프톤)의 서비스 변경·점검 등 회사의 통제를 벗어난 사유로 인한 서비스 제공 불가에 대해 회사는 책임을 지지 않습니다.",
-    "본 약관과 관련한 분쟁은 대한민국 법률을 준거법으로 하며, 분쟁 발생 시 회사 소재지를 관할하는 법원을 관할법원으로 합니다.",
+    "불만이나 피해는 고객센터(010-5264-9498, shlee9498@gmail.com)나 디스코드로 알려 주시면 됩니다. 회사는 접수한 날부터 3영업일 안에 진행 상황을, 10영업일 안에 결과나 처리 방법을 알려 드립니다.",
+    "회사의 잘못으로 이용자에게 손해가 생기면 회사가 배상합니다. 배상 방법을 따로 정하지 않았으면 소비자분쟁해결기준을 따릅니다. 환불할 돈을 3영업일 이상 늦게 돌려드리면 법이 정한 지연배상금을 더해 드립니다.",
+    "이야기로 풀리지 않으면 1372 소비자상담센터(국번 없이 1372, www.ccn.go.kr)에서 상담을 받은 뒤 한국소비자원에 피해구제를 신청할 수 있습니다. 콘텐츠분쟁조정위원회(www.kcdrc.kr)에 조정을 신청할 수도 있습니다.",
+    "이 약관은 대한민국 법률을 따릅니다. 소송은 소송을 낼 때 이용자의 주소를 맡는 지방법원에서 하고, 주소가 없으면 지내는 곳을 맡는 지방법원에서 합니다.",
   ];
+  // 그만둘 때 보낼 글(방문판매법 30조 1항 6호) · 미성년자 취소 안내(같은 법 30조 4항)
+  var QUIT_FORM = "그만둘 때는 이렇게 적어 보내면 돼요: 이무리 원장 시간권을 그만둘게요 / 이름 / 디스코드 아이디 / 결제한 날 / 산 시간";
+  var MINOR_TEXT = "보호자 동의를 먼저 받아요. 보호자가 동의하지 않은 계약은 본인이나 보호자가 취소할 수 있어요";
   var TERMS_URL = "https://mriacademy.gg/terms.html#terms-next";
   function comma(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ","); }
   function pass(hours) { return H.onSale().filter(function (p) { return p.hours === Number(hours); })[0] || null; }
@@ -40,7 +46,8 @@
       { h: "예약을 취소할 때", lines: H.CANCEL_TEXT.slice() },
       { h: "그만두고 환불받을 때", lines: H.REFUND_TEXT.concat([
         "보기: 개인레슨 1번(" + used + "시간)을 받고 " + H.REFUND_DAYS + "일이 지났으면 " + comma(w) + " - " + comma(w / p.hours * used) + " - " + comma(w * H.REFUND_FEE / 100) + " = " + comma(H.refundWon(w, p.hours, used, H.REFUND_DAYS + 1)) + "원을 돌려드려요",
-        "환불은 고객센터로 신청하고, 처음 결제한 수단으로 돌려드려요"]) },
+        "환불은 고객센터로 신청하고, 처음 결제한 수단으로 돌려드려요", QUIT_FORM]) },
+      { h: "만 19세가 안 된 분", lines: [MINOR_TEXT] },
       { h: "분쟁이 생겼을 때", lines: DISPUTE.slice() },
       { h: "약관", lines: ["여기 없는 내용은 이용약관을 따라요 " + TERMS_URL] },
     ];
