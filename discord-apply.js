@@ -30,7 +30,7 @@
     ".da ol>li::before{content:counter(da);width:28px;height:28px;border-radius:50%;background:var(--pri,#6847E8);color:#fff;font-size:14px;font-weight:800;display:grid;place-items:center}" +
     ".da ol>li>*{grid-column:2;margin:0}.da ol>li>b{grid-column:2;grid-row:1;align-self:center;font-size:15.5px;color:var(--ink,#191F28)}" +
     ".da .da-m{padding:12px 14px;border-radius:12px;background:#fff;border:1.5px solid var(--lav-2,#DDD4FF);font-weight:600;color:var(--ink,#191F28);word-break:keep-all;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}" +
-    ".da .da-r{display:flex;flex-wrap:wrap;gap:8px}.da .da-r>*{flex:1 1 120px}" +
+    ".da .da-r{display:flex;flex-wrap:wrap;gap:8px}.da .da-r>*{flex:1 1 98px;box-sizing:border-box}.da .da-r>.da-1,.da .da-r>.da-b{padding:0 6px}" +
     ".da button,.da a.da-b{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 12px;border-radius:12px;border:1.5px solid var(--pri,#6847E8);background:#fff;color:var(--pri-dk,#4F32C8);font:700 15px var(--sans,sans-serif);text-decoration:none;cursor:pointer;margin:0;width:auto;box-shadow:none}" +
     ".da .da-1{background:var(--pri,#6847E8);color:#fff}.da .da-1:hover{background:var(--pri-dk,#4F32C8)}" +
     ".da .da-h{border:0;margin:0;padding:0;min-width:0;display:flex;flex-wrap:wrap;gap:8px}.da .da-h legend{padding:0 0 6px;font-size:14px;font-weight:600;color:var(--sub,#4E5968)}" +
@@ -65,27 +65,29 @@
     box.appendChild(el("p", "da-t", "이 순서대로 하면 돼요. 돈은 맨 나중이에요")); box.appendChild(list);
 
     var one = step("보낼 말 복사하기"), msg = el("p", "da-m"), did = el("p", "da-s");
+    // 화면에서는 닉네임 괄호가 줄에서 갈라지지 않게 붙여 보여 준다. 복사되는 말은 message() 그대로다
+    function show() { msg.textContent = message(name, hours).replace(/\( +\)/, function (g) { return g.replace(/ /g, "\u00a0"); }); }
     if (PRODUCTS[name].pass && !hours && all.length) {
       hours = all[0].hours;
       var pick = el("fieldset", "da-h"); pick.appendChild(el("legend", "", "몇 시간으로 할지 골라 주세요"));
       all.forEach(function (p) {
         var b = btn("", p.hours + "시간"); b.setAttribute("aria-pressed", String(p.hours === hours));
         b.addEventListener("click", function () {
-          hours = p.hours; msg.textContent = message(name, hours); reset();
+          hours = p.hours; show(); reset();
           Array.prototype.forEach.call(pick.querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
         });
         pick.appendChild(b);
       });
       one.appendChild(pick);
     }
-    msg.textContent = message(name, hours); one.appendChild(msg);
+    show(); one.appendChild(msg);
     var row = el("div", "da-r"), c = btn("da-1", "보낼 말 복사"), go = out("da-b", "디스코드 열기", INVITE);
     function reset() { c.textContent = "보낼 말 복사"; did.textContent = ""; }
     did.setAttribute("role", "status");
     c.addEventListener("click", function () {
-      copy(doc, msg.textContent).then(function (ok) {
+      copy(doc, message(name, hours)).then(function (ok) {
         c.textContent = ok ? "복사했어요" : "보낼 말 복사";
-        did.textContent = ok ? "이제 옆의 「디스코드 열기」를 눌러 주세요" : "복사가 안 됐어요. 위 글을 길게 눌러 복사해 주세요";
+        did.textContent = ok ? "이제 「디스코드 열기」를 눌러 주세요" : "복사가 안 됐어요. 위 글을 길게 눌러 복사해 주세요";
       });
     });
     go.addEventListener("click", function () { track(where); });

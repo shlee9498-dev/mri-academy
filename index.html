@@ -359,7 +359,7 @@ html[data-hour-sale="on"] .sale-wait{display:none}
 .pl .badge{grid-column:1/-1;justify-self:start;font-size:12px;font-weight:800;color:#fff;background:var(--pri);border-radius:999px;padding:4px 10px}
 .pl .mem{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--pri-dk);background:var(--lav);border-radius:10px;padding:7px 11px;line-height:1.45}
 .pl-acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.pl-pay{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:38px;padding:6px 12px;border-radius:10px;background:var(--pri);color:#fff;font-size:12.5px;font-weight:700;text-decoration:none;transition:background .15s}
+.pl-pay{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:6px 14px;border:0;border-radius:10px;background:var(--pri);color:#fff;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none;transition:background .15s}
 .pl-pay:hover{background:var(--pri-dk)}
 .pl-pay:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
 .pl-pay.sub{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
@@ -396,7 +396,7 @@ html[data-hour-sale="on"] .sale-wait{display:none}
 .btn.soft:hover{background:#E7DFFF}
 @media(max-width:440px){.cmp-price{text-align:left}.cmp-list li{flex-direction:column;gap:2px}.cmp-list span{text-align:left}}
 .again{margin:12px 0 0;font-size:14px;color:var(--sub)}
-.side{display:grid;gap:12px;margin-top:14px}
+.side{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:14px}
 .ptabs{display:inline-flex;gap:4px;background:var(--lav);border-radius:999px;padding:4px;margin-bottom:20px}
 .ptabs button{border:0;background:transparent;min-height:44px;padding:0 22px;border-radius:999px;font:700 15px var(--sans);color:var(--pri);cursor:pointer;transition:background .15s,color .15s,box-shadow .15s}
 .ptabs button[aria-selected="true"]{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(25,31,40,.08)}
@@ -431,6 +431,7 @@ html[data-hour-sale="on"] .sale-wait{display:none}
 .row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #F2F4F6;font-size:14.5px;color:var(--ink)}
 .row:last-of-type{border:0}
 .row b{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dside .row b{white-space:normal;text-align:right;word-break:keep-all}
 .box p{margin:6px 0 0;font-size:13.5px;color:var(--mute)}
 .pnotes{margin-top:16px;display:grid;gap:7px;font-size:13.5px;color:var(--sub);line-height:1.65}
 .pnotes p{margin:0}
