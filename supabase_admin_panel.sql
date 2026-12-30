@@ -9435,7 +9435,7 @@ NOTIFY pgrst, 'reload schema';
 -- ============================================================================
 
 -- ═══════════════════════════════════════════════════════════════════
--- §127 직강 시간권 ① 새로 더하는 것 — 2027-01-09 부터 새로 산 시간권(표 4개 · 함수 · slot_bookings 트리거 1개 · 더하기만)
+-- §127 직강 시간권 ① 새로 더하는 것 — 2027-01-09 부터 새로 산 시간권(표 5개 · 함수 · slot_bookings 트리거 1개 · 더하기만)
 --   course_terms 에 줄이 없는 강의에는 아무 일도 하지 않는다. 취소 규칙의 정본은 course_cancel_info 다(docs/course-cancel-info.md)
 -- ═══════════════════════════════════════════════════════════════════
 -- 강의 하나의 조건. 줄이 있으면 시간으로 세는 강의다.
@@ -9453,9 +9453,8 @@ create table if not exists public.course_terms (
   bank_alert_id bigint unique,                                         -- 이 시간권의 입금 기록(bank_alerts.id) — 입금 하나에 시간권 하나
   from_games   int  check (from_games is null or from_games > 0),      -- 바꾸기 전 회차 수
   from_kind    text check (from_kind in ('lesson','course')),          -- 무엇을 바꿨나: 레슨 회차 · 직강 회차(개인레슨 불참에서 빠지는 시간이 다르다)
-  refunded_on  date,                                                   -- 그로블이 전액 환불을 알려 온 날(또는 원장이 환불했다고 답한 날). 통장으로 돌려준 것은 payments 의 환불 줄로 안다(course_refund_)
-  refund_check_on date,                                                -- 그로블이 일부 환불을 알려 온 날. 원장이 답하기 전까지는 환불로 치지 않고 묻기만 한다
-  refund_kept_on  date,                                                -- 원장이 「계속 쓴다」고 답한 날
+  refunded_on  date,                                                   -- 원장이 「환불했다」고 답한 날. 그로블이 알려 온 환불은 course_refund_marks, 통장으로 돌려준 것은 payments 의 환불 줄로 안다(course_refund_)
+  refund_kept_at timestamptz,                                          -- 원장이 「계속 쓴다」고 답한 때. 이 뒤에 적힌 환불은 같은 날이라도 다시 묻는다
   memo         text,
   created_by   text,
   created_at   timestamptz not null default now(),
@@ -9465,6 +9464,21 @@ create table if not exists public.course_terms (
 );
 alter table public.course_terms enable row level security;             -- 정책 없음 = 서버만
 create index if not exists ix_course_terms_ends on public.course_terms (ends_on) where ends_on is not null;
+
+-- 그로블이 알려 온 환불. 신청과 주문번호로 적어서 시간이 아직 안 들어간 신청의 환불도 남는다(course_pass_apply 가 보고 막는다). 같은 알림은 한 줄이다
+create table if not exists public.course_refund_marks (
+  id           bigint generated always as identity primary key,
+  key          text not null unique,                                   -- 같은 알림이 두 번 와도 한 줄
+  payreq_id    bigint not null,                                        -- 결제 신청 번호
+  order_no     text,                                                   -- 그로블 주문번호
+  day          date not null,                                          -- 알림을 받은 날
+  partial      boolean not null,                                       -- 일부 환불인가
+  won          int check (won is null or won > 0),                     -- 돌려준 금액(모르면 비움)
+  created_at   timestamptz not null default now()
+);
+alter table public.course_refund_marks enable row level security;
+create index if not exists ix_course_refund_marks_payreq on public.course_refund_marks (payreq_id);
+create index if not exists ix_course_refund_marks_order on public.course_refund_marks (order_no) where order_no is not null;
 
 -- 늦은 취소와 불참의 기록. 예약 하나에 한 줄이라 같은 취소가 두 번 처리돼도 두 번 붙지 않는다. 경고는 사람마다 센다.
 create table if not exists public.course_strikes (
@@ -9517,7 +9531,7 @@ create table if not exists public.pass_agreements (
 );
 alter table public.pass_agreements enable row level security;
 create index if not exists ix_pass_agreements_at on public.pass_agreements (agreed_at desc);
-revoke all on public.course_terms, public.course_strikes, public.course_notices, public.pass_agreements from public, anon, authenticated;
+revoke all on public.course_terms, public.course_refund_marks, public.course_strikes, public.course_notices, public.pass_agreements from public, anon, authenticated;
 revoke all on public.pass_agreements from service_role;
 grant select, insert on public.pass_agreements to service_role;
 
@@ -9556,25 +9570,36 @@ begin
   update course_attendance a set units = u.units, units_auto = u.units from u where a.id = u.id and a.units <> u.units;
 end;
 $$;
+-- 그로블 주문번호 — 같은 주문이 「groble:번호」와 「번호」 두 모양으로 적힌다
+create or replace function public.course_order_(p_ref text) returns text
+language sql immutable set search_path = public as $$ select nullif(regexp_replace(btrim(coalesce(p_ref, '')), '^groble:', ''), '') $$;
+-- 그로블이 알려 온 환불(신청이나 주문번호로) — o_full 전액 · o_ask_at 마지막 일부 환불을 받은 때
+--   전액 = 전액 환불 알림이 왔거나, 일부 환불의 합이 낸 돈과 같거나, 알림 하나의 금액이 낸 돈 이상(그로블이 그때까지의 합을 보내는 때)
+create or replace function public.course_refund_notice_(p_payreq_id bigint, p_order_no text, p_won int, out o_full boolean, out o_ask_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select coalesce(bool_or(not m.partial) or max(m.won) >= p_won or sum(m.won) = p_won, false), max(m.created_at) filter (where m.partial)
+    from course_refund_marks m where m.payreq_id = p_payreq_id or m.order_no = p_order_no $$;
 -- 시간권을 환불했나 — 'refunded' 환불함 · 'unclear' 원장에게 물어야 함 · null 없음. 새로 산 시간권만 본다. 읽기만 한다(강의 상태는 안 바꾼다)
---   환불함 = 전액 환불 알림 · 이 강의의 결제 줄이 모두 무효 · 이 강의나 같은 주문번호에 이어진 환불 줄(kind refund 또는 음수)
---   물어야 함 = 그로블 일부 환불 알림에 원장이 아직 답하지 않음 · 어디에 쓴 환불인지 안 적힌 환불 줄
---   원장이 「계속 쓴다」고 답하면(refund_kept_on) 그날까지의 환불 줄은 다시 묻지 않는다(답하는 길: course_refund_answer)
+--   환불함(답한 것과 상관없이) = 그로블 전액 환불 · 이 강의의 결제 줄이 모두 무효 · 이 강의나 같은 주문번호에 이어진 환불 줄의 합이 낸 돈 이상
+--   환불함 = 원장이 환불했다고 답함 · 아직 답한 적이 없는데 이 강의나 같은 주문번호에 이어진 환불 줄(kind refund 또는 음수)이 있음
+--   물어야 함 = 답하지 않은 그로블 일부 환불 · 「계속 쓴다」고 답한 뒤에 또 적힌 환불(같은 날이라도) · 어디에 쓴 환불인지 안 적힌 환불 줄
 create or replace function public.course_refund_(p_course_id bigint) returns text
 language sql stable security definer set search_path = public as $$
   select case
-    when t.refunded_on is not null
+    when t.refunded_on is not null or n.o_full or l.won >= t.paid_won
       or (exists (select 1 from payments p where p.course_id = c.id and p.amount > 0) and not exists (select 1 from payments p where p.course_id = c.id and p.amount > 0 and p.voided_at is null))
       then 'refunded'
-    when t.refund_check_on is not null and t.refund_kept_on is null then 'unclear'
-    when exists (select 1 from payments p where p.course_id = c.id and p.voided_at is null and (p.kind = 'refund' or p.amount < 0) and p.paid_at > coalesce(t.refund_kept_on, date '2000-01-01'))
-      or exists (select 1 from payments p join payments o on o.course_id = c.id and o.amount > 0 and o.deposit_ref = p.deposit_ref
-                  where p.student_id = c.student_id and p.course_id is null and p.lesson_enrollment_id is null and p.voided_at is null and (p.kind = 'refund' or p.amount < 0)
-                    and p.paid_at > coalesce(t.refund_kept_on, date '2000-01-01'))
-      then (case when t.refund_kept_on is null then 'refunded' else 'unclear' end)      -- 「계속 쓴다」고 답한 뒤에 또 적힌 환불은 다시 묻는다
+    when n.o_ask_at > coalesce(t.refund_kept_at, '-infinity') then 'unclear'
+    when l.last_at > coalesce(t.refund_kept_at, '-infinity') then (case when t.refund_kept_at is null then 'refunded' else 'unclear' end)
     when exists (select 1 from payments p where p.student_id = c.student_id and p.course_id is null and p.lesson_enrollment_id is null and p.voided_at is null
-                    and (p.kind = 'refund' or (p.amount < 0 and p.kind in ('course','adjust'))) and p.paid_at >= t.paid_on and p.paid_at > coalesce(t.refund_kept_on, date '2000-01-01')) then 'unclear' end
-    from course_terms t join courses c on c.id = t.course_id where t.course_id = p_course_id and t.origin = 'pass' $$;
+                    and (p.kind = 'refund' or (p.amount < 0 and p.kind in ('course','adjust'))) and p.paid_at >= t.paid_on and p.created_at > coalesce(t.refund_kept_at, '-infinity')) then 'unclear' end
+    from course_terms t join courses c on c.id = t.course_id
+    cross join lateral course_refund_notice_(t.payreq_id, t.order_no, t.paid_won) n
+    cross join lateral (select sum(abs(p.amount)) as won, max(p.created_at) as last_at from payments p
+      where p.voided_at is null and (p.kind = 'refund' or p.amount < 0)
+        and (p.course_id = c.id or (p.student_id = c.student_id and p.course_id is null and p.lesson_enrollment_id is null
+             and course_order_(p.deposit_ref) in (select course_order_(o.deposit_ref) from payments o where o.course_id = c.id and o.amount > 0)))) l
+   where t.course_id = p_course_id and t.origin = 'pass' $$;
 -- 지금 쓸 수 있는 강의인가 — 남은 것이 있고, 시간권이면 이용 기간이 안 끝났고 환불하지 않았다
 create or replace function public.course_usable_(p_course_id bigint) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -9933,26 +9958,37 @@ language sql stable security definer set search_path = public as $$
      and t.ends_on - coalesce(p_today, (now() at time zone 'Asia/Seoul')::date) between 0 and 30
      and f.state is distinct from 'refunded' $$;
 
--- 그로블이 환불을 알려 왔다 — 일부 환불이면 환불로 치지 않고 원장에게 묻게만 한다. 반환: 시간권이었나
-create or replace function public.course_refund_mark(p_payreq_id bigint, p_day date, p_partial boolean) returns boolean
+-- 그로블이 환불을 알려 왔다 — 전액이면 시간권을 막고, 일부면 원장에게 묻게만 한다. 시간이 아직 안 들어간 신청도 적어 둔다
+--   반환: in 들어가 있는 시간권 · wait 아직 안 들어간 신청(전액이면 course_pass_apply 가 막는다) · null 시간권이 아님
+create or replace function public.course_refund_mark(p_payreq_id bigint, p_day date, p_partial boolean, p_won int default null, p_key text default null) returns text
 language plpgsql security definer set search_path = public as $$
+declare
+  r       payment_requests%rowtype;
+  v_order text;
+  v_in    boolean;
+  v_won   int := case when p_won > 0 then p_won end;
 begin
-  if p_partial then
-    update course_terms set refund_check_on = p_day, refund_kept_on = null, updated_at = now() where payreq_id = p_payreq_id and origin = 'pass';
-  else
-    update course_terms set refunded_on = p_day, updated_at = now() where payreq_id = p_payreq_id and origin = 'pass';
-  end if;
-  return found;
+  perform pg_advisory_xact_lock(9810, 1);      -- course_pass_apply 와 같은 자물쇠 — 넣는 중이면 끝난 뒤에 적는다
+  select * into r from payment_requests where id = p_payreq_id;
+  if not found then return null; end if;
+  if r.pay_channel = 'groble' then v_order := course_order_(r.deposit_ref); end if;
+  v_in := exists (select 1 from course_terms t where t.origin = 'pass' and (t.payreq_id = p_payreq_id or t.order_no = v_order));
+  if not v_in and (r.kind is distinct from '강의' or r.payment_id is not null or r.paid_on < date '2027-01-09') then return null; end if;
+  insert into course_refund_marks (key, payreq_id, order_no, day, partial, won)
+    values (coalesce(p_key, p_payreq_id || ':' || p_day || ':' || coalesce(p_partial, false) || ':' || coalesce(v_won::text, '')), p_payreq_id, v_order, p_day, coalesce(p_partial, false), v_won)
+    on conflict (key) do nothing;
+  return case when v_in then 'in' else 'wait' end;
 end;
 $$;
 -- 원장의 답 — refunded = 환불했다(새 예약과 이용 기간 알림이 멈춘다) · kept = 계속 쓴다(다시 예약이 되고 알림도 간다). 돈과 결제 기록은 건드리지 않는다
+--   낸 돈을 모두 돌려준 시간권은 kept 라고 답해도 refunded 그대로다(state 로 돌려준다)
 create or replace function public.course_refund_answer(p_course_id bigint, p_answer text) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare v_day date := (now() at time zone 'Asia/Seoul')::date;
 begin
   if p_answer is null or p_answer not in ('refunded','kept') then return jsonb_build_object('error','invalid_body'); end if;
   update course_terms set refunded_on = case when p_answer = 'refunded' then coalesce(refunded_on, v_day) end,
-         refund_kept_on = case when p_answer = 'kept' then v_day end, updated_at = now()
+         refund_kept_at = case when p_answer = 'kept' then now() end, updated_at = now()
    where course_id = p_course_id and origin = 'pass';
   if not found then return jsonb_build_object('error','not_found'); end if;
   return jsonb_build_object('ok', true, 'courseId', p_course_id, 'state', course_refund_(p_course_id));
@@ -10021,6 +10057,7 @@ declare
   v_fee    int;
   v_locked text;
   v_mark   text := 'payreq#' || p_payreq_id;
+  v_name   boolean := false;      -- 이름이 다른데 금액만 같아서 이어진 입금인가
 begin
   perform pg_advisory_xact_lock(9810, 1);      -- 시간권은 한 번에 하나씩 넣는다. 신청 두 개가 같은 순간에 승인돼도 입금 하나를 나눠 쓰지 못한다
   select * into r from payment_requests where id = p_payreq_id for update;
@@ -10032,6 +10069,13 @@ begin
   if r.payment_id is not null then return jsonb_build_object('error','payment_linked'); end if;           -- 손으로 넣은 결제에 이미 이어졌다
   if r.student_id is null then return jsonb_build_object('error','no_student'); end if;
   if p_hours is null or p_hours < 1 or p_hours > 480 or r.amount is null or r.amount < 1 then return jsonb_build_object('error','invalid_body'); end if;
+  -- 이미 전액 환불한 주문이면 넣지 않는다. 원장이 확인했다고 해도(p_owner_ok) 넘어가지 않는다
+  v_order := course_order_(r.deposit_ref);
+  if (select o_full from course_refund_notice_(p_payreq_id, case when r.pay_channel = 'groble' then v_order end, r.amount))
+     or (select sum(abs(p.amount)) from payments p where p.student_id = r.student_id and course_order_(p.deposit_ref) = v_order and p.course_id is null and p.lesson_enrollment_id is null
+           and p.voided_at is null and (p.kind = 'refund' or p.amount < 0)) >= r.amount then
+    return jsonb_build_object('error','refunded');
+  end if;
   v_day := coalesce(p_paid_on, r.paid_on);
   if v_day is null then return jsonb_build_object('error','paid_on_needed'); end if;
   if v_day < date '2027-01-09' then return jsonb_build_object('error','before_pass'); end if;      -- 새 규칙은 1월 9일부터 산 것만
@@ -10040,10 +10084,10 @@ begin
   v_n := greatest(coalesce((to_jsonb(r)->>'quantity')::int, 1), 1);
   if not 'price' = any(v_ok) and (p_hours % v_n <> 0 or r.amount is distinct from course_pass_price_(p_hours / v_n, coalesce(p_off_air, false)) * v_n) then return jsonb_build_object('error','price_mismatch'); end if;
   if r.pay_channel = 'groble' then
-    v_order := nullif(regexp_replace(btrim(coalesce(r.deposit_ref, '')), '^groble:', ''), '');      -- 같은 주문이 「groble:번호」와 「번호」 두 모양으로 적힌다
     if v_order is null and not 'order' = any(v_ok) then return jsonb_build_object('error','order_needed'); end if;
     if exists (select 1 from course_terms where order_no = v_order) then return jsonb_build_object('error','order_used'); end if;
   else
+    v_order := null;
     -- 통장 입금 — 이 신청에 이어진 입금 기록, 없으면 이 입금이 만든 신청(requested_by = bank:번호)
     select a.id into v_dep from bank_alerts a where a.match_kind = 'payment_request' and a.match_ref = p_payreq_id and a.direction is distinct from 'out' order by a.id limit 1;
     if v_dep is null and r.requested_by ~ '^bank:[0-9]{1,15}$' then
@@ -10056,7 +10100,10 @@ begin
        where a.direction = 'in' and a.amount = r.amount and a.match_kind is null and not exists (select 1 from course_terms t where t.bank_alert_id = a.id)
          and (coalesce(a.occurred_at, a.posted_at, a.received_at) at time zone 'Asia/Seoul')::date between v_day - 1 and v_day + 1;
       select a.id into v_dep from bank_alerts a where a.id = any(v_free) and regexp_replace(a.counterparty, '\s', '', 'g') = regexp_replace(r.student_name, '\s', '', 'g') order by a.id limit 1;
-      if v_dep is null and cardinality(v_free) = 1 then v_dep := v_free[1]; end if;
+      if v_dep is null and cardinality(v_free) = 1 then
+        v_dep := v_free[1];
+        v_name := exists (select 1 from bank_alerts a where a.id = v_dep and btrim(coalesce(a.counterparty, '')) <> '');
+      end if;
       if v_dep is null and not 'deposit' = any(v_ok) then return jsonb_build_object('error', case when v_free is null then 'deposit_used' else 'deposit_unclear' end); end if;
     end if;
     if exists (select 1 from course_terms t where t.bank_alert_id = v_dep) then
@@ -10095,7 +10142,9 @@ begin
             v_order, p_payreq_id, v_dep, p_actor);
   update payment_requests set payment_id = v_pid, paid_on = v_day where id = p_payreq_id;
   return jsonb_build_object('ok', true, 'courseId', v_cid, 'paymentId', v_pid, 'hours', p_hours, 'endsOn', (v_day + interval '6 months')::date,
-    'deposit', case when r.pay_channel = 'groble' or v_dep is not null then 'linked' else 'none' end);
+    'deposit', case when r.pay_channel = 'groble' or v_dep is not null then 'linked' else 'none' end,
+    'nameDiffers', v_name and v_dep is not null,            -- 입금자 이름이 신청한 사람과 다르다(이름은 돌려주지 않는다)
+    'refundCheck', course_refund_(v_cid) is not null);      -- 일부 환불이 적혀 있어 계속 쓰는지 물어야 한다
 end;
 $$;
 
@@ -10104,7 +10153,7 @@ declare f text;
 begin
   for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in
     ('course_minutes_','course_units_add_','course_used_','course_held_','course_day_bundle_','course_usable_','course_kst_','course_cancel_info','course_cancel_infos','course_strike_lock_','course_strike_apply_','course_strike_void',
-     'course_no_show_trg_','course_attendance_minutes_','record_course_hours','correct_course_hours','course_refund_','course_book_block_','course_book_pick_','course_no_show_minutes_','course_refund_mark','course_refund_answer','course_notices_due','cancel_course_hours','course_pass_price_',
+     'course_no_show_trg_','course_attendance_minutes_','record_course_hours','correct_course_hours','course_order_','course_refund_notice_','course_refund_','course_book_block_','course_book_pick_','course_no_show_minutes_','course_refund_mark','course_refund_answer','course_notices_due','cancel_course_hours','course_pass_price_',
      'course_pass_ending','course_pass_apply') loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
@@ -10114,6 +10163,7 @@ notify pgrst, 'reload schema';
 
 -- 확인(읽기만):
 --   select count(*) from public.course_terms;                                        -- 0
+--   select count(*) from public.course_refund_marks;                                 -- 0
 --   select count(*) from public.course_strikes;                                      -- 0
 --   select count(*) from public.course_notices;                                      -- 0
 --   select count(*) from public.pass_agreements;                                     -- 0

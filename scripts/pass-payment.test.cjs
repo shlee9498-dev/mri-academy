@@ -100,18 +100,25 @@ test("금액이나 입금이 안 맞으면 — 멈추고, 원장이 확인한 �
   assert.equal(c.calls[0][1].p_owner_ok, "price,deposit");
   assert.match(d.line, /24시간 들어감 · 강의 #55 · 2027-07-10까지 · 이어진 입금 기록이 없으니 통장을 한 번 봐줘/);
   for (const [error, kind] of [["deposit_unclear", "deposit"], ["order_needed", "order"]]) assert.deepEqual((await world(Q(), { out: { error } }).api.apply(7, "9")).force, [kind]);
+  // 전액 환불한 결제는 확인 버튼도 다시 넣기 버튼도 없다. 이미 확인한 것이 있어도 같다
+  for (const ok of [[], ["price", "deposit", "order"]]) { const r = await world(Q(), { out: { error: "refunded" } }).api.apply(7, "9", { ok }); assert.deepEqual([r.ok, r.code, r.retry, r.force, retryRow(7, r)], [false, "refunded", false, undefined, []]); assert.match(r.line, /이미 전액 환불한 결제라 넣지 않음/); }
+  // 이름이 다른데 금액만 같아서 이어진 입금 · 넣기 전에 일부 환불된 결제
+  const e = await world(Q(), { out: { ok: true, courseId: 55, deposit: "linked", nameDiffers: true, refundCheck: true } }).api.apply(7, "9");
+  assert.equal(e.line.split("\n")[1], "이름이 다름 · 입금한 분이 맞는지 통장을 한 번 봐줘");
+  assert.match(e.line.split("\n")[2], /^일부 환불된 결제야 · 관리 화면 도구 탭의 「환불 미리 보기」에 명부 번호\(\d+\)를 넣고 「환불 금액 보기」를 누르면 「환불했어」와 「계속 쓰셔」 단추가 나와$/);
   // 버튼 글자를 바꿔 보내도 정해 둔 셋만 읽는다 · 「시간 다시 넣기」는 아무것도 넘기지 않는다
   assert.deepEqual([okOf("payreq_pass_ok:7:price,all"), okOf("payreq_pass:7"), okOf("payreq_pass_ok:7"), okOf(null)], [["price"], [], [], []]);
   for (const id of ["payreq_pass:7", "payreq_pass_ok:7:price,deposit"]) assert.equal(RETRY_RE.exec(id)[1], "7");
 });
 
-test("환불한 시간권 — 신청 번호와 날, 일부인지를 DB 에 넘긴다 · 함수가 없으면 조용히 지나가고 다른 오류는 던진다", async () => {
+test("환불한 시간권 — 신청 번호와 날, 일부인지, 금액과 알림 열쇠를 DB 에 넘긴다 · 함수가 없으면 조용히 지나가고 다른 오류는 던진다", async () => {
   const mark = async (out, ...more) => { const seen = []; const api = passPayment({ log: console, sbRpc: async (...a) => { seen.push(a); if (out instanceof Error) throw out; return out; } }); return [await api.markRefunded("7", "2027-02-01", ...more), seen]; };
-  assert.deepEqual(await mark(true), [true, [["course_refund_mark", { p_payreq_id: 7, p_day: "2027-02-01", p_partial: false }]]]);
-  assert.equal((await mark(true, true))[1][0][1].p_partial, true);
-  assert.equal((await mark(false))[0], false);
+  assert.deepEqual(await mark("in"), ["in", [["course_refund_mark", { p_payreq_id: 7, p_day: "2027-02-01", p_partial: false, p_won: null, p_key: null }]]]);
+  const part = (await mark("wait", true, { won: 30000, key: "k1" }));
+  assert.deepEqual([part[0], part[1][0][1].p_partial, part[1][0][1].p_won, part[1][0][1].p_key], ["wait", true, 30000, "k1"]);
+  assert.equal((await mark(null))[0], null);
   const err = (o) => Object.assign(new Error("x"), o);
-  assert.equal((await mark(err({ status: 404, body: '{"code":"PGRST202"}' })))[0], false);
+  assert.equal((await mark(err({ status: 404, body: '{"code":"PGRST202"}' })))[0], null);
   await assert.rejects(mark(err({ status: 502, body: "" })));
 });
 

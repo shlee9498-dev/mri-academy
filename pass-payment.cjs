@@ -21,6 +21,7 @@ const WHY = {
   period_locked: ["정산을 마감한 달이라 막힘", true],
   not_approved: ["승인 상태가 아님", false],
   not_found: ["신청을 못 찾음", false],
+  refunded: ["이미 전액 환불한 결제라 넣지 않음", false],       // 확인 버튼을 달지 않는다
   no_student: ["명부에 이어지지 않은 신청", false],
   before_pass: ["1월 9일 전에 결제한 것이라 시간권이 아님", false],
   day_unknown: ["결제한 날을 모름", false],
@@ -32,6 +33,8 @@ const WHY = {
   deposit_used: ["그 입금으로 이미 들어간 시간권이 있을 수 있음", "deposit"],
   deposit_unclear: ["같은 금액의 입금이 여럿이라 어느 것인지 모름", "deposit"],
 };
+// 일부 환불에 답하는 자리 — 관리 화면에 보이는 말 그대로다. 명부 번호를 모르면 번호 없이
+const refundPlace = (studentId) => `관리 화면 도구 탭의 「환불 미리 보기」에 명부 번호${Number(studentId) > 0 ? `(${Number(studentId)})` : ""}를 넣고 「환불 금액 보기」를 누르면`;
 const missingFn = (e) => e?.status === 404 || /PGRST202|42883|42P01/.test(String(e?.body || e?.message || ""));
 
 function passPayment({ sbSelect, sbPatch, sbRpc, log = console }) {
@@ -70,13 +73,14 @@ function passPayment({ sbSelect, sbPatch, sbRpc, log = console }) {
     const endsOn = out.endsOn || CH.passEndsOn(day);
     log.log?.(`[pass-payment] payreq#${id} course#${out.courseId}${out.repeated ? " repeated" : ""}`);
     return { ok: true, hours: pass.hours, paidOn: day, endsOn, courseId: Number(out.courseId), paymentId: out.paymentId ? Number(out.paymentId) : null, repeated: out.repeated === true,
-      line: `직강 ${pass.hours}시간 ${out.repeated ? "이미 들어가 있음" : "들어감"} · 강의 #${out.courseId} · ${endsOn}까지${out.deposit === "none" ? " · 이어진 입금 기록이 없으니 통장을 한 번 봐줘" : ""}` };
+      line: `직강 ${pass.hours}시간 ${out.repeated ? "이미 들어가 있음" : "들어감"} · 강의 #${out.courseId} · ${endsOn}까지${out.deposit === "none" ? " · 이어진 입금 기록이 없으니 통장을 한 번 봐줘" : ""}${out.nameDiffers === true ? "\n이름이 다름 · 입금한 분이 맞는지 통장을 한 번 봐줘" : ""}${out.refundCheck === true ? `\n일부 환불된 결제야 · ${refundPlace(q.student_id)} 「환불했어」와 「계속 쓰셔」 단추가 나와` : ""}` };
   }
-  // 그로블이 환불을 알려 온 신청이 시간권이면 적어 둔다. 강의와 결제 기록은 그대로다. 반환: 시간권이었나
-  //   전액 = 새 예약과 이용 기간 알림이 멈춘다 · 일부(partial) = 그대로 쓰고 원장에게 묻기만 한다(DB course_refund_mark)
-  async function markRefunded(requestId, day, partial = false) {
-    try { return (await sbRpc("course_refund_mark", { p_payreq_id: Number(requestId), p_day: day, p_partial: partial === true })) === true; }
-    catch (e) { if (missingFn(e)) return false; throw e; }
+  // 그로블이 환불을 알려 온 신청이 시간권이면 적어 둔다. 강의와 결제 기록은 그대로다
+  //   반환: "in" 들어가 있는 시간권 · "wait" 시간이 아직 안 들어간 신청(전액이면 이제 안 들어간다) · null 시간권이 아니거나 함수가 아직 없음
+  //   전액 = 새 예약과 이용 기간 알림이 멈춘다 · 일부(partial) = 그대로 쓰고 원장에게 묻기만 한다(DB course_refund_mark). key 가 같은 알림은 한 번만 적힌다
+  async function markRefunded(requestId, day, partial = false, { won = null, key = null } = {}) {
+    try { return (await sbRpc("course_refund_mark", { p_payreq_id: Number(requestId), p_day: day, p_partial: partial === true, p_won: Number(won) > 0 ? Math.round(Number(won)) : null, p_key: key || null })) || null; }
+    catch (e) { if (missingFn(e)) return null; throw e; }
   }
   return { apply, markRefunded };
 }
@@ -89,4 +93,4 @@ const studentText = (r) => {
   return `입금을 확인했어요. 직강 ${r.hours}시간이 들어갔어요. ${y}년 ${m}월 ${d}일까지 쓸 수 있어요.`;
 };
 
-module.exports = { passPayment, retryRow, studentText, RETRY_RE, okOf };
+module.exports = { passPayment, refundPlace, retryRow, studentText, RETRY_RE, okOf };

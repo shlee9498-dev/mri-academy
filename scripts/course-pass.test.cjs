@@ -73,9 +73,29 @@ test("아침 잔여 알림 — 시간으로 산 직강은 시간으로 적는다
   assert.match(remainDigest([row({ remain: 1, used: 7 })], {}).text, /잔여 1회 \(수강 7\/8\)/);
 });
 
-test("운영에 붙어 있다 — 동의 기록 · 환불 미리 보기 · 원장이 고치는 길과 알림 · 새 표 네 개는 없어도 켜진다", () => {
+test("운영에 붙어 있다 — 동의 기록 · 환불 미리 보기 · 원장이 고치는 길과 알림 · 새 표 다섯은 없어도 켜진다", () => {
   const src = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
-  for (const re of [/mountPassConsent\(app, \{ sbSelect, sbInsert \}\)/, /mountPassRefund\(app, \{ sbSelect, reqOwner, limit \}\)/, /mountPassOwner\(app, \{ sbSelect, sbInsert, sbRpc, reqOwner, limit \}\)/, /if \(botClient\) await passNotices\.tick\(\)/, /SCHEMA_OPTIONAL\.course_terms = /, /SCHEMA_OPTIONAL\.course_notices = /, /SCHEMA_OPTIONAL\.course_strikes = /, /SCHEMA_OPTIONAL\.pass_agreements = /]) assert.match(src, re);
+  for (const re of [/mountPassConsent\(app, \{ sbSelect, sbInsert \}\)/, /mountPassRefund\(app, \{ sbSelect, reqOwner, limit \}\)/, /mountPassOwner\(app, \{ sbSelect, sbInsert, sbRpc, reqOwner, limit \}\)/, /if \(botClient\) await passNotices\.tick\(\)/, /SCHEMA_OPTIONAL\.course_terms = /, /SCHEMA_OPTIONAL\.course_refund_marks = /, /SCHEMA_OPTIONAL\.course_notices = /, /SCHEMA_OPTIONAL\.course_strikes = /, /SCHEMA_OPTIONAL\.pass_agreements = /]) assert.match(src, re);
+});
+
+test("판매 스위치가 꺼져 있어도 원장이 고치는 길은 열려 있다 — 환불 미리 보기 · 환불 답하기 · 출석 취소 · 경고 되돌리기", async () => {
+  const HP = require("../hour-pass.js"), was = HP.SALE_OPEN, { mountPassOwner } = require("../pass-owner.cjs");
+  try {
+    for (const open of [false, true]) {
+      HP.SALE_OPEN = open;
+      const app = express(), deps = { limit: () => (q, s, n) => n(), reqOwner: () => ({ id: "1", username: "owner" }), sbInsert: async (t, r) => r, sbRpc: async () => ({ ok: true, cancelled: true, courseId: 1, studentId: 101 }),
+        sbSelect: async (t) => (t === "staff" ? [{ id: 1, discord_id: "1" }] : []) };
+      app.use(express.json()); mountPassOwner(app, deps); mountPassRefund(app, deps);
+      const srv = app.listen(0); await new Promise((r) => srv.once("listening", r));
+      try {
+        for (const [m, p, b] of [["GET", "refund-preview?studentId=101"], ["GET", "course-strikes?studentId=101"], ["GET", "course-attendance?studentId=101"], ["POST", "course-passes/1/refund-answer", { answer: "kept" }], ["POST", "course-attendance/9/cancel", { reason: "잘못 적음" }], ["POST", "course-strikes/5/void", { reason: "우리 사정" }]]) {
+          const r = await fetch(`http://127.0.0.1:${srv.address().port}/api/owner/${p}`, { method: m, headers: { "content-type": "application/json" }, body: b && JSON.stringify(b) });
+          assert.equal(r.status, 200, `${open} ${p} ${await r.text()}`);
+        }
+      } finally { srv.close(); srv.closeAllConnections?.(); }
+    }
+  } finally { HP.SALE_OPEN = was; }
+  for (const f of ["pass-owner.cjs", "pass-refund.cjs"]) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", f), "utf8"), /SALE_OPEN|passOpen|not_on_sale/, f);
 });
 
 test("DB 에 적힌 값표가 hour-pass.js 와 같다 — 한쪽만 고치면 승인이 막힌다", () => {

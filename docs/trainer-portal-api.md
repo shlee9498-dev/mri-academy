@@ -6784,8 +6784,13 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
   - `{ studentId, on, passes: [ … ] }`. 새 규칙이면 `{ courseId, status, rule: "new", paidOn, endsOn, days, paidWon, hours, usedHours, leftHours, within7Days, ended, usedWon, feeWon, refundWon, byUsWon }`. `byUsWon` 은 우리가 수업을 그만둘 때의 금액이다.
   - 전에 산 회차를 바꾼 시간이면 금액 없이 `{ courseId, status, rule: "old", hours, usedHours, leftHours, fromGames, paidWon }`. 전 환불 규칙으로 원장이 셈하고, 바꾸기 전보다 적게 돌려주지 않는다.
   - 시간으로 산 강의가 없으면 `passes: []`. 못 읽으면 503.
-- **환불하면 새 예약과 이용 기간 알림이 멈춘다** — 그로블 전액 환불은 웹훅이 `course_terms.refunded_on` 을 적는다(`passPayment().markRefunded`). 손으로 넣는 환불은 `payments` 환불 줄에 `course_id` 를 적으면 된다. 이미 잡힌 예약은 지우지 않고 원장에게 DM 한 번으로 알린다(예약이 남아 있으면 7일 뒤 다시).
-- **일부 환불은 묻는다** — 그로블 일부 환불과 어느 강의인지 안 적힌 환불은 환불로 치지 않는다. 남은 시간은 그대로 쓰고 `course_pass_ending()` 이 `refundCheck: true` 를 준다. 원장의 답: `POST /api/owner/course-passes/:courseId/refund-answer` `{ answer: "refunded" | "kept" }` → `{ ok, courseId, state }`. `refunded` = 새 예약과 알림을 멈춘다 · `kept` = 계속 쓴다. 돈과 결제 기록은 안 바꾼다. 400 `invalid_body` / 404 `not_found`.
+- **환불하면 새 예약과 이용 기간 알림이 멈춘다** — 그로블 환불은 웹훅이 `course_refund_marks` 에 신청과 주문번호로 적는다(`passPayment().markRefunded` · 같은 알림은 한 줄). 손으로 넣는 환불은 `payments` 환불 줄에 `course_id` 를 적으면 된다. 이미 잡힌 예약은 지우지 않고 원장에게 DM 한 번으로 알린다(예약이 남아 있으면 7일 뒤 다시).
+- **환불한 돈으로는 시간이 안 들어간다** — 승인은 됐는데 시간이 아직 안 들어간 신청이 전액 환불되면 `course_pass_apply` 가 `refunded` 로 막는다. 「확인했어, 그대로 넣기」로도 못 넘어가고 단추도 안 달린다. 일부 환불이면 들어가고, 넣은 뒤에 계속 쓰는지 묻는다.
+- **낸 돈을 모두 돌려줬으면 답과 상관없이 환불이다** — 전액 환불 알림, 일부 환불의 합이 낸 돈과 같은 때, 이어진 `payments` 환불 줄의 합이 낸 돈 이상인 때. 이때는 `kept` 라고 답해도 `state: "refunded"` 가 온다. 합이 모자라면 답한 뒤에 적힌 환불마다 다시 묻는다(같은 날이라도).
+- **환불 표시를 못 했으면** DM 에 「환불 표시를 못 했어요. 직접 눌러 주세요」가 가고 그로블에서 다시 받는다.
+- **입금자 이름이 다르면** — 금액만 같아서 이어진 입금이면 원장 답에 「이름이 다름」 한 줄이 붙는다. 이름은 응답과 로그에 남기지 않는다.
+- **일부 환불은 묻는다** — 그로블 일부 환불과 어느 강의인지 안 적힌 환불은 환불로 치지 않는다. 남은 시간은 그대로 쓰고 `course_pass_ending()` 이 `refundCheck: true` 를 준다. 원장의 답: `POST /api/owner/course-passes/:courseId/refund-answer` `{ answer: "refunded" | "kept" }` → `{ ok, courseId, state }`. `refunded` = 새 예약과 알림을 멈춘다 · `kept` = 계속 쓴다. 돈과 결제 기록은 안 바꾼다. 400 `invalid_body` / 404 `not_found`. 화면은 관리 화면 도구 탭의 「환불 미리 보기」이고 DM 이 그 순서와 명부 번호를 적는다.
+- 환불 미리 보기 · 환불 답하기 · 출석 목록과 취소 · 경고 되돌리기는 판매 스위치가 꺼져 있어도 된다.
 - **경고 보기와 되돌리기**(원장만) — `GET /api/owner/course-strikes?studentId=` → `{ studentId, warnings: { count, max: 3 }, strikes: [ { bookingId, courseId, kind: "warning" | "late" | "no_show", minutes, warningNo, slotStart, personal, createdAt, voidedAt, voidReason, canVoid, thirdBookingId } ] }`(새것부터).
   - `POST /api/owner/course-strikes/:bookingId/void` `{ reason }`(2~200자) → `{ ok, bookingId, minutesBack, unitsLeft }`. 빠진 시간이 돌아온다. 세 번째 경고를 되돌리면 앞의 두 경고가 다시 살아난다.
   - 400 `reason_required` / 404 `not_found` / 409 `already_voided` · `void_third_first`(이미 세 번째로 묶인 앞의 경고 — `thirdBookingId` 를 먼저 되돌린다). `canVoid: false` 면 단추를 안 보인다.
@@ -6793,7 +6798,7 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
   - `POST /api/owner/course-attendance/:attendanceId/cancel` `{ reason, noShow? }` → `{ ok, attendanceId, studentId, courseId, heldOn, unitsLeft }`, 시간으로 산 강의면 `minutesLeft` · `minutesTotal` · `deductMinutes`(안 빠지면 0)도 온다. 트레이너 앱의 「출석 취소」(§9.22.2)와 같은 함수다.
   - 400 `reason_required` · `invalid_body` / 404 `not_found` / 409 `already_cancelled` · `bulk_row`.
 - **원장에게 가는 DM** — 출석에서 시간을 다 못 뺀 것과 환불했는데 잡힌 예약. DB 가 `course_notices` 에 쌓고 서버가 매 틱 한 건에 한 번 보낸다. 못 보내면 다음에 다시 보낸다.
-- **판매 켜기 전에** — §127, §128 을 실행하고 부팅 점검에서 `course_terms` · `course_strikes` · `course_notices` · `pass_agreements` 가 모두 OK 인지 본다. 스위치는 `hour-pass.js` 의 `SALE_OPEN` 하나다.
+- **판매 켜기 전에** — §127, §128 을 실행하고 부팅 점검에서 `course_terms` · `course_refund_marks` · `course_strikes` · `course_notices` · `pass_agreements` 가 모두 OK 인지 본다. 스위치는 `hour-pass.js` 의 `SALE_OPEN` 하나다.
 - 시험: `scripts/course-pass.test.cjs` · `course-pass-api.test.cjs` · `pass-payment.test.cjs` · `pass-owner.test.cjs` · `pass-consent.test.cjs`. 같은 순간에 겹치는 시험은 `scripts/course-pass-race.cjs` 를 손으로 돌린다(진짜 Postgres 17 을 이 컴퓨터에 잠깐 켠다 · 파일 맨 위에 쓰는 법).
 
 - 시험: `scripts/bank-alerts.test.cjs`(앞뒤 1분 · 바로 그 시각) · `scripts/growth-price.test.cjs`(시각이 한 번만 적힘).
