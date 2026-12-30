@@ -774,6 +774,25 @@ test("오너 목록 — active 직강이라도 예정 회차·최근 출석 없�
   assert.equal(by["카"].courses[0].remainingUnits, 8);
 });
 
+test("대시보드 — aiDecisions(「AI가 판단한 것」 · pending-review-auto): 7일 안 줄만 · 새것부터 · 이름 · 없으면 빈 목록", async () => {
+  db = dashDb();
+  const empty = await call(4, "/owner/dashboard?date=2025-01-08");
+  assert.equal(empty.status, 200);
+  assert.deepEqual(empty.json.aiDecisions, []);
+  const start = "2025-01-07T13:00:00.000Z";                                 // KST 1/7 22:00
+  db.ops_state = [{ key: "pending-review-auto", value: { log: [
+    { at: hoursFromNow(-200), kind: "done", bookingId: 1, sessionId: 600, trainerId: 2, studentId: 10, startAt: start },   // 7일 밖
+    { at: hoursFromNow(-30), kind: "done", bookingId: 2, sessionId: 601, trainerId: 2, studentId: 10, startAt: start },
+    { at: hoursFromNow(-2), kind: "cancelled", bookingId: 3, trainerId: 2, studentId: 13, startAt: start },
+  ] } }];
+  const r = await call(4, "/owner/dashboard?date=2025-01-08");
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.aiDecisions.map((a) => [a.kind, a.sessionId, a.trainer.trainerName, a.student.displayName]),
+    [["cancelled", null, "트레이너A", "라"], ["done", 601, "트레이너A", "가"]]);
+  assert.match(r.json.aiDecisions[1].line, /^가 1\/7 22:00 예약을 완료로 닫았어요 · 수업 기록 #601 확인$/);
+  assert.equal(r.json.aiDecisions[1].student.id, portal.opaqueId("student", 10));
+});
+
 // ════════ Item #680 — 유료 active enrollment 잔여 회차 명부 누락 방지 가드 ════════
 test("Item #680 가드 — done(90일 초과)·prospect(trainer_id=null) 수강생도 active 등록 잔여>0 이면 트레이너·오너 명부에 포함, 잔여<=0 done 은 미노출", async () => {
   db = rosterDb();

@@ -9433,3 +9433,41 @@ ALTER TABLE public.event_captain_reports ENABLE ROW LEVEL SECURITY;
 
 NOTIFY pgrst, 'reload schema';
 -- ============================================================================
+
+-- ============================================================
+-- §121  「완료 확인 필요」 자동 정리 — slot_bookings.cancel_by 에 'auto' 허용 (2026-12-20 · q_1797593600000 · 소관 MRIacademy)
+--   ⚠️ **미실행 · 오너 OK 대상(B 구간 3 — 제약 교체).** Draft PR 에 실려 있을 뿐 운영 DB 에 적용하지 않았다.
+--   왜: pending-review-auto.cjs C 갈래가 72시간 무응답 예약을 cancel_by = 'auto' 로 닫는다.
+--       §107 의 chk_slot_bookings_cancel_by 는 student · trainer · owner · system 만 받아 23514 로 막힌다.
+--   함수 하나를 더한다: slot_bookings_cancel_by_auto_ready() — 읽기 전용. 서버가 DM 을 보내기 전에 이 DDL 이 적용됐는지 묻는다
+--     (true 가 아니면 · 함수가 없으면 · 오류면 DM 을 안 보낸다). 제약 정의를 그때그때 읽으므로 되돌리면 저절로 false 가 된다.
+--   칸 · 표 · 판수 계산식 변경 없음 — 허용값 하나만 넓힌다(cancelled 는 선차감 합계 HELD_STATUSES 밖 · §9.77.1 과 같다).
+--   순서: 이 DDL → env PENDING_REVIEW_DM_SEND=1. 이 DDL 전에는 스위치를 켜도 DM · 자동 취소가 돌지 않는다.
+-- ============================================================
+-- 121-0) 실행 전 스냅샷:
+--   select pg_get_constraintdef(oid) from pg_constraint where conname = 'chk_slot_bookings_cancel_by';
+--   -- 기대: CHECK (((cancel_by IS NULL) OR (cancel_by = ANY (ARRAY['student'::text, 'trainer'::text, 'owner'::text, 'system'::text]))))
+--   select cancel_by, count(*) from public.slot_bookings group by 1;
+alter table public.slot_bookings drop constraint if exists chk_slot_bookings_cancel_by;
+alter table public.slot_bookings add constraint chk_slot_bookings_cancel_by
+  check (cancel_by is null or cancel_by in ('student','trainer','owner','system','auto'));
+-- cancel_by 를 거르는 제약이 하나 이상 있고 그 전부가 'auto' 를 받으면 true(없거나 모르면 false)
+create or replace function public.slot_bookings_cancel_by_auto_ready()
+returns boolean language sql stable set search_path = '' as $$
+  select coalesce(bool_and(pg_catalog.pg_get_constraintdef(c.oid) like '%''auto''%'), false)
+    from pg_catalog.pg_constraint c
+   where c.conrelid = 'public.slot_bookings'::regclass and c.contype = 'c'
+     and pg_catalog.pg_get_constraintdef(c.oid) like '%cancel_by%';
+$$;
+revoke all on function public.slot_bookings_cancel_by_auto_ready() from public, anon, authenticated;
+grant execute on function public.slot_bookings_cancel_by_auto_ready() to service_role;
+notify pgrst, 'reload schema';
+-- 121a) 검증: select pg_get_constraintdef(oid) from pg_constraint where conname = 'chk_slot_bookings_cancel_by';   -- 'auto' 포함
+--            select public.slot_bookings_cancel_by_auto_ready();   -- true
+-- 되돌리기(cancel_by = 'auto' 줄이 0 일 때만 · 있으면 먼저 'system' 으로 바꾸는 데이터 변경이 필요 = 오너 OK):
+--   alter table public.slot_bookings drop constraint if exists chk_slot_bookings_cancel_by;
+--   alter table public.slot_bookings add constraint chk_slot_bookings_cancel_by
+--     check (cancel_by is null or cancel_by in ('student','trainer','owner','system'));
+--   drop function if exists public.slot_bookings_cancel_by_auto_ready();   -- 남겨 둬도 된다(false 를 돌려준다)
+--   notify pgrst, 'reload schema';
+-- ============================================================
