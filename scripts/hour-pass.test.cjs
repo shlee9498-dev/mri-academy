@@ -13,9 +13,11 @@ const NOTICE = TERMS.slice(TERMS.indexOf('id="notice"'), TERMS.indexOf("</sectio
 const NEXT = TERMS.slice(TERMS.indexOf('id="terms-next"'), TERMS.indexOf("</details>", TERMS.indexOf('id="terms-next"')));
 
 // 표를 바꾼 판을 하나 더 읽는다 — 비워 둔 값이 어디에도 안 보이는지 본다
-function withPasses(rows) {
-  const box = { module: { exports: {} } };
-  vm.runInNewContext(SRC.replace(/var PASSES = \[[\s\S]*?\];/, "var PASSES = " + JSON.stringify(rows) + ";"), box);
+const withPasses = (rows) => withSource((s) => s.replace(/var PASSES = \[[\s\S]*?\];/, "var PASSES = " + JSON.stringify(rows) + ";"));
+function withSource(change) {
+  const box = { module: { exports: {} } }, src = change(SRC);
+  assert.notEqual(src, SRC, "바꿀 줄을 찾지 못했다");
+  vm.runInNewContext(src, box);
   return box.module.exports;
 }
 // fill 이 쓰는 만큼만 흉내 낸 화면
@@ -82,6 +84,33 @@ test("취소할 수 있는 때 — 결제한 날로 나눈 표가 공지와 새 
   assert.ok(now.includes("전날 밤 9시 정각까지") && now.includes("직강은 시작 3시간 전까지") && !now.includes("1시간 전까지"));
   assert.ok(now.includes("예약하면 취소해도 돌려받을 수 없어요") && now.includes("우리 쪽 사정으로 취소하면 언제든 모두 돌려드려요"));
   assert.ok(INDEX.slice(INDEX.indexOf('id="oldPass"')).includes(`data-hp="cancelbefore">${H.CANCEL_BEFORE_TEXT}<`));
+});
+
+test("통합반의 직강 8회와 전에 산 분의 불참 — 공지 · 새 약관 · 신청 화면에 적는다", () => {
+  assert.equal(H.COMBO_CANCEL_TEXT, "통합반에 든 직강 8회는 시작 1시간 전까지 취소하면 안 빠져요");
+  for (const [n, h] of [["공지", NOTICE], ["신청", APPLY]]) assert.ok(h.includes(`data-hp="combo">${H.COMBO_CANCEL_TEXT}<`), n);
+  assert.ok(NOTICE.includes(`data-hp="noshowbefore">${H.NOSHOW_BEFORE_TEXT}<`));
+  assert.ok(text(NEXT).includes("통합반에 포함된 직강 8회는 결제한 날과 관계없이 시작 1시간 전까지 취소하면 차감하지 않습니다"));
+  assert.ok(text(NEXT).includes("직강을 예약하고 참여하지 않아도 회차를 차감하지 않습니다. 회차를 시간으로 바꾼 뒤에도 같습니다"));
+});
+
+test("직강을 늦게 취소하거나 안 온 때 — 비어 있으면 안 보이고, 채우면 네 곳에 나온다", () => {
+  const slot = [["data-hp-cancel"], ["data-hp", "teamlatelaw"]], show = (h) => { const d = fakeDoc(slot); d.els[1].hidden = true; h.fill(d); return d.els; };
+  assert.ok(NEXT.includes('<li data-hp="teamlatelaw" hidden></li>'));
+  if (!H.TEAM_LATE.text) { const [list, law] = show(H); assert.deepEqual([list.kids.length, law.hidden], [4, true]); }
+  const [list, law] = show(withSource((s) => s.replace(/var TEAM_LATE = .*;/, 'var TEAM_LATE = { text: "가짜 규칙이에요", law: "가짜 규칙입니다." };')));
+  assert.deepEqual([list.kids.length, list.kids[3].textContent, law.hidden, law.textContent], [5, "가짜 규칙이에요", false, "가짜 규칙입니다."]);
+});
+
+test("안 나가는 값 숨기기 — 한 곳을 끄면 값이 모두 빠지고 물어보라는 글만 남는다", () => {
+  const h = withSource((s) => s.replace("var SHOW_OFF_AIR = " + H.SHOW_OFF_AIR, "var SHOW_OFF_AIR = false").concat("\n"));
+  assert.equal(h.OFF_AIR_ASK, "방송과 유튜브에 안 나가고 싶으면 값이 달라요. 결제하기 전에 디스코드로 말해 주세요");
+  const d = fakeDoc([["data-hp-cards"], ["data-hp-rows"], ["data-hp-terms"], ["data-hp", "offair"]]);
+  h.fill(d);
+  const all = d.els.map((e) => e.textContent).join(" ");
+  assert.doesNotMatch(all, /150,000|440,000|830,000/);
+  assert.ok(all.includes("99,000원") && all.includes(h.OFF_AIR_ASK));
+  for (const [n, p] of [["index", INDEX], ["apply", APPLY], ["terms", NOTICE + NEXT]]) assert.doesNotMatch(p, /440,000|830,000/, n + " 에 값을 따로 적지 않는다");
 });
 
 test("조건은 직강에만 — 전에 산 분의 예외도 적는다", () => {
