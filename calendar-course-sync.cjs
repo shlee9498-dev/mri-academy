@@ -23,6 +23,7 @@
 const crypto = require("node:crypto");
 const { isTestStudent } = require("./test-accounts.cjs");
 const { pickCourse, CLASS_LEVELS } = require("./course-progress.cjs");
+const { coursePass } = require("./course-pass.cjs");
 
 const ENDPOINT = "/api/jarvis/calendar-sync";
 const STATE_KEY = "calendar_course_sync:state";
@@ -396,6 +397,7 @@ function pruneProcessedEvents(map, nowMs) {
 // ═══════════════ 동기화 엔진 ═══════════════
 function createCalendarCourseSync(deps) {
   const { sbSelect, sbInsert, sbPatch, sbRpc } = deps;
+  const pass = coursePass({ sbSelect, sbRpc });
   const getCalendar = () => (typeof deps.calendar === "function" ? deps.calendar() : deps.calendar) || null;
   const stateGet = typeof deps.stateGet === "function" ? deps.stateGet : async () => null;
   const stateSet = typeof deps.stateSet === "function" ? deps.stateSet : async () => {};
@@ -753,7 +755,7 @@ function createCalendarCourseSync(deps) {
             p_mark_absent: false,
           };
 
-        const out = await sbRpc("record_course_attendance", rpcArgs);
+        const out = await pass.recordAttendance(rpcArgs);
         if (out?.error) {
           details.push({ eventId, heldOn, action: "error", reason: out.error, rejected: out.rejected || null });
           skipped++;

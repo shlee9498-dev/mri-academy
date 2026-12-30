@@ -52,6 +52,7 @@ const kstDate = (ms) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
 
 // 직강 회차(계약 §9.12)는 수강생 앱 §7.1 과 같은 함수 · 원장 대시보드(§9.13) 판정은 ops-status 한 벌(#385 ⓞ).
 const courseProgress = require("./course-progress.cjs");
+const { coursePass, refundPreview, WARN_MAX } = require("./course-pass.cjs");          // 시간으로 산 분 · 경고 · 환불 미리 보기
 const ops = require("./ops-status.cjs");
 // 테스트 계정 표(공개 지표와 같은 한 벌) — 명부 행에 isTest 로 싣는다(반장 요청 9/30 · 표시명 「테스트」 판정 대체).
 const { isTestStudent } = require("./test-accounts.cjs");
@@ -160,6 +161,7 @@ function scrubTrainer(value, path = "$") {
 
 module.exports = function mountTrainerPortal(app, deps) {
   const { sbSelect, sbInsert, sbUpsert, sbRpc, limit, getUser, portal } = deps;
+  const pass = coursePass({ sbSelect, sbRpc });
   // 레벨 · 종료(§9.16 · §9.17)가 쓴다. 없는 배포(시험 등)에서는 쓰기만 503 으로 떨어진다.
   const sbPatch = deps.sbPatch || (async () => { throw new Error("sbPatch_missing"); });
   const sbDelete = deps.sbDelete || (async () => { throw new Error("sbDelete_missing"); });
@@ -753,12 +755,19 @@ module.exports = function mountTrainerPortal(app, deps) {
   //   취소(환불 · 무효) 강의도 보인다(원장 화면이다). attendance = done 만 · 최근 날짜부터(종전 그대로) ·
   //   §59d 회차 정정으로 취소한 출석은 cancelledAttendance 로 따로 온다(attendance 를 합산하는 화면이 틀리지 않게).
   //   출석 행 memo 는 정정 표시('추가' · '보강')와 글자 그대로 같은지만 본다 — 값은 응답에 싣지 않는다(가드가 memo 어간을 막는다).
+  // 지금 쌓인 경고(사람마다) — 표가 아직 없거나 못 읽으면 null(칸을 안 보낸다)
+  async function warningCount(sid) {
+    try { return (await sbSelect("course_strikes", `select=id&student_id=eq.${sid}&kind=eq.warning&voided_at=is.null&cleared_by=is.null`)).length; }
+    catch (e) { if (e?.status !== 404) console.error("course_warnings", e?.status || e?.message); return null; }
+  }
   async function courseHistoryOf(sid) {
     const courses = await sbSelect("courses",
       `select=id,level,scheme,status,started_on,ended_on,units_total,confirmed_units,session_minutes&student_id=eq.${sid}&order=started_on.desc`);
     if (!courses.length) return [];
     const cids = courses.map((c) => c.id).join(",");
-    const [att, pays] = await Promise.all([
+    const [terms, warns, att, pays] = await Promise.all([
+      pass.terms(courses.map((c) => c.id)),
+      warningCount(sid),
       sbSelect("course_attendance",
         `select=id,course_id,units,status,memo,adjust_reason,course_sessions!inner(id,held_on,start_time,slot_id,status,source)`
         + `&course_id=in.(${cids})&status=in.(done,cancelled)`),
@@ -766,7 +775,7 @@ module.exports = function mountTrainerPortal(app, deps) {
       sbSelect("payments", `select=course_id,paid_at,kind,voided_at&course_id=in.(${cids})`).catch(() => []),
     ]);
     const done = att.filter((a) => a.status === "done");
-    const progress = courseProgress.summarizeCourses(courses.map((c) => ({ ...c, student_id: sid })), done, {}, true).get(sid) || [];
+    const progress = courseProgress.summarizeCourses(courses.map((c) => ({ ...c, student_id: sid })), done, {}, true, { terms }).get(sid) || [];
     const byRecent = (x, y) => String(y.on).localeCompare(String(x.on)) || String(y.startTime || "").localeCompare(String(x.startTime || ""));
     const rowOf = (a) => ({
       attendanceKey: opaqueId("course_attendance", a.id),
@@ -774,6 +783,15 @@ module.exports = function mountTrainerPortal(app, deps) {
       startTime: (a.course_sessions.start_time || "").slice(0, 5) || null,
       units: Number(a.units || 0),
     });
+    // 시간으로 산 강의에만 붙는 칸(docs/course-cancel-info.md) — 경고와 환불 미리 보기는 새 규칙(1월 9일부터 새로 산 시간권)만. 금액은 싣지 않는다
+    const hourKeys = (c, p) => {
+      const t = terms?.get(Number(c.id));
+      if (!t) return {};
+      const r = p.minutesLeft == null ? null : refundPreview({ term: t, usedMinutes: p.minutesTotal - p.minutesLeft });
+      return { minutesLeft: p.minutesLeft ?? null, minutesTotal: p.minutesTotal ?? null, endsOn: t.endsOn,
+        ...(t.newRule && warns != null ? { warnings: { count: warns, max: WARN_MAX } } : {}),
+        ...(r?.rule === "new" ? { refundPreview: { usedHours: r.usedHours, leftHours: r.leftHours, withPenalty: !r.ended && !r.withinDays, endsOn: r.endsOn } } : {}) };
+    };
     return courses.map((c, i) => {
       const live = att.filter((a) => a.course_id === c.id && a.course_sessions?.status !== "cancelled");
       const mine = live.filter((a) => a.status === "done")
@@ -784,7 +802,7 @@ module.exports = function mountTrainerPortal(app, deps) {
             fromSlot: a.course_sessions.slot_id != null,
             kind,                                                   // attend · add · makeup · import
             reason: kind === "add" || kind === "makeup" ? (a.adjust_reason || null) : null,
-            cancellable: Number(a.units || 0) <= 1,                 // 이관 묶음(units > 1)은 앱에서 취소하지 않는다(bulk_row)
+            cancellable: Number(a.units || 0) <= 1 || !!terms?.has(Number(c.id)),                 // 이관 묶음(units > 1)은 앱에서 취소하지 않는다(bulk_row)
           };
         })
         .sort(byRecent);
@@ -797,7 +815,8 @@ module.exports = function mountTrainerPortal(app, deps) {
         level: c.level, courseLevel: courseProgress.COURSE_KEY_BY_LEVEL[c.level] || null,
         scheme: c.scheme || null, status: c.status, startedOn: c.started_on, endedOn: c.ended_on || null,
         unitsTotal: p.unitsTotal ?? Number(c.units_total || 0), completedUnits: p.completedUnits ?? 0,
-        remainingUnits: p.remainingUnits ?? null, ownerConfirmedUnits: Number(c.confirmed_units || 0),
+        remainingUnits: p.remainingUnits ?? null, ownerConfirmedUnits: p.ownerConfirmedUnits ?? Number(c.confirmed_units || 0),
+        ...hourKeys(c, p),
         sessionMinutes: p.sessionMinutes ?? null,                       // 1회 길이(분) · 직강은 「회」 단위(§9.28)
         attendance: mine,
         cancelledAttendance: cancelled,

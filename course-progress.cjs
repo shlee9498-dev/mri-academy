@@ -24,6 +24,7 @@
 //   **글자 그대로 같은지만** 본다(attendanceKind). 이관 행의 긴 메모는 비교만 하고 버린다.
 // ============================================================
 "use strict";
+const coursePass = require("./course-pass.cjs");      // 시간으로 세는 강의(직강 시간권 · 바꾼 시간)의 조건
 
 // 이관 묶음 회차(시트 이관 · 사진 재집계) — 날짜가 실제 수업일이 아닐 수 있다. 「마지막 수업」 · 수업 고르기 목록에서 뺀다.
 const isImportSource = (source) => source === "sheet_import" || source === "photo_recount";
@@ -42,9 +43,10 @@ function attendanceKind(memo, source) {
 //   날짜 · 시작 시각 · 회차 id 순으로 더해 간다. 그 회차의 번호 = 거기까지의 합(반 회차는 1씩 · 0.5 회차면 소수 둘째 자리까지).
 //   rows = course_attendance(session_id, units, status) + course_sessions 임베드(held_on, start_time, status, source).
 //   → Map<회차 id, 번호> — 이관 묶음 · 취소 · 예정 회차는 들어 있지 않다.
-function unitNumbers(confirmedUnits, rows) {
+//   byCount = 시간으로 세는 강의(한 번에 1시간일 수도 3시간일 수도 있다) — 회차를 더하지 않고 몇 번째 수업인지 센다.
+function unitNumbers(confirmedUnits, rows, byCount = false) {
   const ok = (rows || []).filter((a) => a.status === "done" && a.course_sessions && a.course_sessions.status !== "cancelled");
-  let n = Number(confirmedUnits || 0)
+  let n = byCount ? 0 : Number(confirmedUnits || 0)
     + ok.filter((a) => isImportSource(a.course_sessions.source)).reduce((s, a) => s + Number(a.units || 0), 0);
   const out = new Map();
   const dated = ok.filter((a) => !isImportSource(a.course_sessions.source)).sort((x, y) =>
@@ -52,7 +54,7 @@ function unitNumbers(confirmedUnits, rows) {
     || String(x.course_sessions.start_time || "").localeCompare(String(y.course_sessions.start_time || ""))
     || Number(x.session_id) - Number(y.session_id));
   for (const a of dated) {
-    n += Number(a.units || 0);
+    n += byCount ? 1 : Number(a.units || 0);
     out.set(Number(a.session_id), Math.round(n * 100) / 100);
   }
   return out;
@@ -62,6 +64,8 @@ const HISTORY_MAX = 30;              // 수강생 앱 직강 카드 출석 이�
 // opts.history — 강의마다 attendance(출석 이력 · done · 취소 회차 제외 · 최근부터 HISTORY_MAX)를 붙인다.
 //   attendance 행에 course_sessions 임베드(held_on · start_time · source · status)와 memo 가 있어야 한다.
 // opts.withIds — 강의마다 내부 courseId 를 붙인다(부르는 쪽이 짝짓기에 쓰고 **응답 전에 뗀다** — 앱에는 내부 id 를 내리지 않는다).
+// opts.terms — 시간으로 세는 강의의 조건(course-pass.cjs loadTerms). 그 강의에만 minutesLeft · minutesTotal · endsOn 이 붙는다.
+//   늦은 취소와 불참으로 빠진 회차는 confirmed_units 에 들어 있다 — completedUnits 에는 들고 ownerConfirmedUnits(원장이 확인한 몫)에서는 뺀다.
 function summarizeCourses(courses, attendance, sessionsById, attOk, opts = {}) {
   const byCourse = {};
   for (const a of attendance) (byCourse[a.course_id] ||= []).push(a);
@@ -85,6 +89,7 @@ function summarizeCourses(courses, attendance, sessionsById, attOk, opts = {}) {
       };
     }
     const total = Number(c.units_total || 0);
+    const term = opts.terms?.get(Number(c.id)) || null;
     if (!out.has(c.student_id)) out.set(c.student_id, []);
     out.get(c.student_id).push({
       ...(opts.withIds ? { courseId: c.id } : {}),
@@ -93,8 +98,9 @@ function summarizeCourses(courses, attendance, sessionsById, attOk, opts = {}) {
       unitsTotal: total, completedUnits: completed,
       remainingUnits: total - completed,
       sessionMinutes: Number(c.session_minutes) > 0 ? Number(c.session_minutes) : null,   // 1회 길이(분) · §9.28
-      ownerConfirmedUnits: confirmed,                                   // completedUnits 중 날짜 없이 오너가 확인한 몫
+      ownerConfirmedUnits: term ? Math.max(0, Math.round((confirmed - term.deductedUnits) * 100) / 100) : confirmed,                                   // completedUnits 중 날짜 없이 오너가 확인한 몫
       attendanceKnown,
+      ...(term ? { ...coursePass.minutesOut(term, total - completed), endsOn: term.endsOn } : {}),
       nextSession,
       ...(opts.history ? { attendance: historyOf(mine) } : {}),
     });
@@ -135,6 +141,7 @@ async function loadCourseProgress(sbSelect, { studentIds, statuses, hideCancelle
   } catch { return new Map(); }
   if (!courses.length) return new Map();
 
+  const termsRead = coursePass.loadTerms(sbSelect, courses.map((c) => c.id));
   let att = [], attOk = false;
   try {
     att = await sbSelect("course_attendance",
@@ -155,7 +162,7 @@ async function loadCourseProgress(sbSelect, { studentIds, statuses, hideCancelle
       for (const r of ss) sessById[r.id] = r;
     } catch (e) { console.error("courses_sessions", e?.message); }
   }
-  return summarizeCourses(courses, att, sessById, attOk, { history: !!history, withIds: !!withIds });
+  return summarizeCourses(courses, att, sessById, attOk, { history: !!history, withIds: !!withIds, terms: await termsRead });
 }
 
 // ── 직강 출석 회차(복기 수업 고르기 · 원장 화면 「마지막 수업」 · §61 · 2026-10-01 어플 전달 「직강 · 원장 데이터 구멍」) ──
@@ -163,13 +170,13 @@ async function loadCourseProgress(sbSelect, { studentIds, statuses, hideCancelle
 //   courses = { id, student_id, level, confirmed_units, trainer_id } · att = course_attendance + course_sessions 임베드
 //   (held_on, start_time, status, source, trainer_id). 순수 함수(시험 대상).
 //   → [{ studentId, sessionId, courseId, heldOn, startTime, level, unitNo, trainerId }] — trainerId = 회차 트레이너 → 없으면 강의 담당.
-function attendedSessions(courses, att) {
+function attendedSessions(courses, att, terms) {
   const byCourse = {};
   for (const a of att || []) (byCourse[a.course_id] ||= []).push(a);
   const out = [];
   for (const c of courses || []) {
     const rows = byCourse[c.id] || [];
-    const nums = unitNumbers(c.confirmed_units, rows);
+    const nums = unitNumbers(c.confirmed_units, rows, !!terms?.has(Number(c.id)));
     for (const a of rows) {
       const s = a.course_sessions;
       if (a.status !== "done" || !s || s.status === "cancelled" || isImportSource(s.source)) continue;
@@ -204,7 +211,7 @@ async function loadAttendedSessions(sbSelect, studentIds) {
     const att = await sbSelect("course_attendance",
       "select=course_id,session_id,units,status,course_sessions(held_on,start_time,status,source,trainer_id)"
       + `&course_id=in.(${courses.map((c) => c.id).join(",")})`);
-    return attendedSessions(courses, att);
+    return attendedSessions(courses, att, await coursePass.loadTerms(sbSelect, courses.map((c) => c.id)));
   } catch (e) { console.error("course_attended", e?.message); return []; }
 }
 
@@ -214,14 +221,15 @@ async function loadUnitNumbers(sbSelect, courseIds) {
   const out = new Map();
   if (!ids.length) return out;
   try {
-    const [courses, att] = await Promise.all([
+    const [courses, att, terms] = await Promise.all([
       sbSelect("courses", `select=id,level,confirmed_units&id=in.(${ids.join(",")})`),
       sbSelect("course_attendance",
         `select=course_id,session_id,units,status,course_sessions(held_on,start_time,status,source)&course_id=in.(${ids.join(",")})`),
+      coursePass.loadTerms(sbSelect, ids),
     ]);
     const byCourse = {};
     for (const a of att) (byCourse[a.course_id] ||= []).push(a);
-    for (const c of courses) out.set(Number(c.id), { level: c.level, nums: unitNumbers(c.confirmed_units, byCourse[c.id] || []) });
+    for (const c of courses) out.set(Number(c.id), { level: c.level, nums: unitNumbers(c.confirmed_units, byCourse[c.id] || [], !!terms?.has(Number(c.id))) });
   } catch (e) { console.error("course_unit_numbers", e?.message); }
   return out;
 }
@@ -243,7 +251,8 @@ function pickCourse(list, levelKr) {
     && (levelKr ? c.level === levelKr : CLASS_LEVELS.includes(c.level)));
   if (!mine.length) return null;
   const byStart = (a, b) => String(a.startedOn).localeCompare(String(b.startedOn));
-  const open = mine.filter((c) => c.remainingUnits == null || Number(c.remainingUnits) > 0).sort(byStart);
+  const today = coursePass.kstToday();                                   // 이용 기간이 끝난 시간권은 뒤로 — DB course_usable_ 과 같다
+  const open = mine.filter((c) => (c.remainingUnits == null || Number(c.remainingUnits) > 0) && !(c.endsOn && c.endsOn < today)).sort(byStart);
   return open[0] || mine.sort(byStart).at(-1);
 }
 
