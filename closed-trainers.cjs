@@ -27,4 +27,16 @@ const clearedTrainer = ({ kind, trainer_id } = {}) => (isLessonKind(kind) && isC
 const applyNotice = (b) => (isClosedName(b && b.trainer) || isClosedUtm(b && b.utm_content)
   ? [{ name: "⚠️ 담당 정하기", value: "신청자가 고른 트레이너는 새 신청을 안 받아요. 담당을 정해 주세요", inline: false }] : []);
 
-module.exports = { applyNotice, CLOSED, isClosedId, isClosedName, isClosedUtm, openStaff, LESSON_KINDS, isLessonKind, UNASSIGNED_NAME, clearedTrainer };
+// ── 트레이너에게 저절로 가는 알림의 받는 사람 — 모두 여기를 지난다(§9.90.6) ──
+//   위 목록에 있는 사람 몫은 원장(MRI_OWNER_ID)이 받는다. 원장 번호를 모르면 null = 아무에게도 안 보낸다.
+//   바뀌는 것은 받는 사람뿐이다. 담당 · 진행 · 역할 · 지난 기록은 그대로다.
+//   staff 줄에는 id 와 discord_id 가 있어야 한다. 같은 일을 둘에게 알릴 때는 두 번호가 같은지 보고 한 번만 보낸다.
+const noticeTo = (staff, ownerId = process.env.MRI_OWNER_ID) => {
+  if (!staff) return null;
+  const to = isClosedId(staff.id) ? ownerId : staff.discord_id;
+  return to ? String(to) : null;
+};
+// 원장이 대신 받는 글에 붙일 이름 — 누구 수업인지 알아보게. 본인이 받으면 null
+const noticeFor = (staff) => (staff && isClosedId(staff.id) ? staff.name || null : null);
+
+module.exports = { applyNotice, noticeTo, noticeFor, CLOSED, isClosedId, isClosedName, isClosedUtm, openStaff, LESSON_KINDS, isLessonKind, UNASSIGNED_NAME, clearedTrainer };

@@ -16,7 +16,7 @@
 "use strict";
 
 const { TIERS, SLOTS, OPEN, levelTestWon: defaultLevelTestWon } = require("./intake-api.cjs");
-const { isClosedId } = require("./closed-trainers.cjs");
+const { isClosedId, isClosedName } = require("./closed-trainers.cjs");
 const { openForNew } = require("./lesson-intake.cjs");       // 듣던 분만 받는 트레이너(§9.91)
 
 const STATUS_KO = Object.freeze({
@@ -83,7 +83,7 @@ function dmEnrolled({ name, trainer, appUrl }) {
   return `${name}님, MRI ACADEMY 수강 등록이 끝났어요 🎉\n`
     + "신청할 때 쓴 디스코드로 앱에 로그인하면 수업 예약을 바로 할 수 있어요!\n"
     + (appUrl ? `${appUrl}\n` : "")
-    + `궁금한 건 ${trainer} 트레이너에게 편하게 물어보세요~`;
+    + (isClosedName(trainer) ? "궁금한 건 이무리 원장님께 편하게 물어보세요~" : `궁금한 건 ${trainer} 트레이너에게 편하게 물어보세요~`);
 }
 // 칸 취소 DM — 신청을 닫으면서 잡혀 있던 레벨 테스트를 취소했을 때. 취소 문구라 이모지 · 느낌표를 뺀다(ui-copy §2) · 세션 초안.
 function dmCancelled({ name, startsAt, paid }) {

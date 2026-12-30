@@ -17,6 +17,7 @@
 "use strict";
 
 const { GROUP_LENGTHS } = require("./lesson-lengths.cjs");
+const { isClosedId, noticeTo } = require("./closed-trainers.cjs");
 
 const TYPES = ["level_test", "clan", "general"];
 // consult_type 이 비어 있는 옛 행 — kind 로 읽는다. direct_lecture(봇 「강의」 로그)는 상담이 아니라 보드에서 뺀다.
@@ -862,8 +863,9 @@ module.exports = function mountConsultBoard(app, deps) {
         { thinking_reminded_at: nowIso() });
       if (!claimed?.length) continue;                             // 다른 점검이 먼저 잡았다
       const to = staff.get(Number(c.handoverId ?? c.trainerId ?? c.handlerId));
-      if (!to?.discord_id || to.active === false) { none++; continue; }
-      if (await discordDM(to.discord_id, thinkingText({ name: displayOf(c, students), card: c }))) sent++; else failed++;
+      const did = to && (to.active !== false || isClosedId(to.id)) ? noticeTo(to) : null;   // 받는 사람(§9.90.6)
+      if (!did) { none++; continue; }
+      if (await discordDM(did, thinkingText({ name: displayOf(c, students), card: c }))) sent++; else failed++;
     }
     if (sent || none || failed) console.log(`[consultBoard] 고민 중 3일 DM — 보냄 ${sent} · 받을 사람 없음 ${none} · 실패 ${failed}`);
     return { sent, none, failed };

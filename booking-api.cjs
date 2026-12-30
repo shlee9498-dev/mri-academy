@@ -22,7 +22,7 @@ const { PERSONAL_LENGTHS, PERSONAL_DURATIONS, GROUP_LENGTHS, LEVEL_TEST_LENGTHS,
 const { computeAutoConfirmAt } = require("./trainer-automation.cjs");
 const { voucherRules } = require("./voucher-rules.cjs");
 const { groupLessons, zeroDay, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN } = require("./group-lessons.cjs");
-const { isClosedId } = require("./closed-trainers.cjs");
+const { isClosedId, noticeTo, noticeFor } = require("./closed-trainers.cjs");
 const { isCurrentOnlyId, blockedLeadSlot, BLOCKED_TEXT } = require("./lesson-intake.cjs");   // 듣던 분만 받는 트레이너 · 원장 직강 시간(§9.91)
 const DURATION_MIN = PERSONAL_DURATIONS;
 const SLOT_MIN = 30;                 // 슬롯 단위. §23 trainer_slots 의 전개 간격과 같다.
@@ -1814,10 +1814,12 @@ module.exports = function mountBookingApi(app, deps) {
     // 「담당」→「진행」: 담당 밖 트레이너 예약이 생기면서 슬롯 주인이 담당이 아닐 수 있다.
     const held = heldLine(p.slot, gamesHeld);
     await discordDM(p.stu?.discord_id, `예약 완료! 🎉 ${when} · ${type} · 진행 ${p.tr?.name || "미배정"}\n${held}`);
-    await discordDM(p.tr?.discord_id, `📅 예약 접수 — ${when} · ${type} · ${p.stu?.name || "?"}`);
+    // 받는 사람은 closed-trainers 가 정한다(§9.90.6) · 진행과 담당이 같은 사람에게 모이면 한 통만
+    const to = noticeTo(p.tr), own = noticeTo(p.owner), by = noticeFor(p.tr);
+    await discordDM(to, `📅 예약 접수 — ${when} · ${type} · ${p.stu?.name || "?"}${by ? ` · 진행 ${by}` : ""}`);
     // 담당 밖 트레이너에게 잡힌 예약 — 담당에게도 한 통. 누가 진행하는지까지 적는다.
-    if (p.owner)
-      await discordDM(p.owner.discord_id,
+    if (own && own !== to)
+      await discordDM(own,
         `📅 담당 수강생 예약 — ${when} · ${type} · ${p.stu?.name || "?"} → 진행 ${p.tr?.name || "?"}`);
   }
 
@@ -1841,11 +1843,12 @@ module.exports = function mountBookingApi(app, deps) {
     const when = fmt(p.slot.slot_start);
     const back = restored > 0 ? ` · ${restored}회 복원` : "";
     await discordDM(p.stu?.discord_id, `🚫 예약 취소 — ${when}${back}`);
-    await discordDM(p.tr?.discord_id, `🚫 예약 취소 — ${when} · ${p.stu?.name || "?"}`);
+    const to = noticeTo(p.tr), own = noticeTo(p.owner), by = noticeFor(p.tr);
+    await discordDM(to, `🚫 예약 취소 — ${when} · ${p.stu?.name || "?"}${by ? ` · 진행 ${by}` : ""}`);
     // 접수 DM 을 받은 담당은 취소도 받아야 한다 — 아니면 담당 쪽엔 있지도 않은 예약이 남는다.
     // (오너 규격은 「예약 성공 시」만 명시했다. 접수·취소가 짝이라 같이 보낸다 — PR 에 별도 표기.)
-    if (p.owner)
-      await discordDM(p.owner.discord_id,
+    if (own && own !== to)
+      await discordDM(own,
         `🚫 담당 수강생 예약 취소 — ${when} · ${p.stu?.name || "?"} (진행 ${p.tr?.name || "?"})`);
   }
 
@@ -1878,14 +1881,17 @@ module.exports = function mountBookingApi(app, deps) {
     if (o.lateCharged) lines.push(`시작 3시간 안 ${lateWord}${lateWord === "취소" ? "라" : "이라"} 약관대로 3회가 차감됐어요`);
     lines.push("궁금한 건 이무리 원장님께 물어보세요");
     await discordDM(stu?.discord_id, lines.join("\n"));
+    const ownerId = process.env.MRI_OWNER_ID;
+    const tellOwner = !!(o.lateWindow && staff.role !== "owner" && ownerId);
     if (stu?.trainer_id && stu.trainer_id !== staff.id) {
-      const [own] = await sbSelect("staff", `select=discord_id&id=eq.${stu.trainer_id}`);
-      await discordDM(own?.discord_id, o.kind === "move"
+      const [own] = await sbSelect("staff", `select=id,discord_id&id=eq.${stu.trainer_id}`);
+      const to = noticeTo(own);
+      // 바꾼 사람 자신에게는 안 보낸다 · 원장이 아래 글을 받을 때는 그 글 하나만
+      if (to && to !== String(staff.discord_id || "") && !(isClosedId(own.id) && (tellOwner || staff.role === "owner"))) await discordDM(to, o.kind === "move"
         ? `📅 담당 수강생 시간 변경 — ${was} → ${kstShort(o.newStart)} · ${stu.name || "?"} (진행 ${staff.name})`
         : `🚫 담당 수강생 예약 취소 — ${was} · ${stu.name || "?"} (진행 ${staff.name})`);
     }
-    const ownerId = process.env.MRI_OWNER_ID;
-    if (o.lateWindow && staff.role !== "owner" && ownerId) {
+    if (tellOwner) {
       const why = o.late === "student" ? `수강생 사정(늦은 ${lateWord} 3회)` : "사전 합의(차감 없음)";
       const what = o.kind === "move" ? `${was} → ${kstShort(o.newStart)}` : `${was} 취소`;
       await discordDM(ownerId, `[트레이너봇] 3시간 안 ${lateWord} — ${staff.name} · #${o.studentId} · ${what} · ${why}`);

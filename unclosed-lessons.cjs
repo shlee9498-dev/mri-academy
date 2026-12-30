@@ -119,7 +119,7 @@ function trainerDmText(rows, nick = {}, nowMs = Date.now()) {
       const r = list[0]; const kind = KIND_KO[r.lessonType] || "수업";
       const group = list.length > 1 || (r.lessonType !== "personal" && r.lessonType !== "consult");
       const who = group ? `${kind} ${list.length}명` : `${nick[r.studentId] || "수강생"} · ${kind}`;
-      return `· ${who} · ${when(r.startAt)} · ${days(r.startAt)}일째`;
+      return `· ${who} · ${when(r.startAt)} · ${days(r.startAt)}일째${r.byName ? ` · 진행 ${r.byName}` : ""}`;
     });
   const more = bySlot.size - lines.length;
   return [
@@ -132,3 +132,17 @@ function trainerDmText(rows, nick = {}, nowMs = Date.now()) {
   ].join("\n");
 }
 module.exports.trainerDmText = trainerDmText;
+
+// 받는 사람마다 한 통 — Map(디스코드 번호 → 줄). 받는 사람은 closed-trainers 가 정한다(§9.90.6). 쉬는 트레이너 · 번호 없는 사람 몫은 빠진다.
+module.exports.byRecipient = function byRecipient(rows, staff, ownerId = process.env.MRI_OWNER_ID) {
+  const { isClosedId, noticeTo, noticeFor } = require("./closed-trainers.cjs");
+  const byId = new Map((staff || []).map((s) => [Number(s.id), s])), out = new Map();
+  for (const r of rows || []) {
+    const t = byId.get(Number(r.trainerId));
+    const to = t && (t.active !== false || isClosedId(t.id)) ? noticeTo(t, ownerId) : null;
+    if (!to) continue;
+    const by = noticeFor(t);
+    out.set(to, [...(out.get(to) || []), by ? { ...r, byName: by } : r]);
+  }
+  return out;
+};
