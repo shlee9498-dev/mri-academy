@@ -8,6 +8,7 @@
 // ⚠️ 연락처(phone)는 싣지 않는다. 본명 · 닉은 이 채널(트레이너 채널 · 오너 규칙)에서만 쓴다 — 로그에는 #번호만.
 const crypto = require("crypto");
 const { noticeTo } = require("./closed-trainers.cjs");
+const { isHeldUnpaid } = require("./level-test-intake.cjs");
 
 const CHANNEL_ID = "1570174065690550273";        // 「#상담일정-공유」 · MRI ACADEMY 서버 「트레이너 운영」(11/12 GmI 에서 이전 · trainer-bot CONSULT_CARD_CHANNEL_ID 와 같은 값)
 const MANUAL = "manual";                         // 표식 — 손으로 이미 올린 건(봇이 새로 안 올린다) · channel_msg_id 는 유일 칸이라 「manual:번호」 · calendar_event_id 는 「manual」
@@ -165,11 +166,12 @@ function createConsultCards(deps) {
   let running = false, warned = false;
 
   const COLS = "id,kind,consult_type,student_name,alias,game_nick,trainer_name,trainer_id,handler_id,status,scheduled_at,duration_min,"
-    + "source,inflow,utm_content,platform,playtime,focus,fee,charge_type,paid_status,payment_id,cancel_reason,channel_msg_id,write_up,updated_at";
+    + "source,inflow,utm_content,platform,playtime,focus,fee,charge_type,paid_status,payment_id,cancel_reason,channel_msg_id,write_up,updated_at,registered_by";
 
   async function load() {
     const since = new Date(now() - WINDOW_BACK_MS).toISOString();
-    const rows = await deps.sbSelect("consults", `select=${COLS}&scheduled_at=gte.${since}&kind=neq.direct_lecture&order=scheduled_at.asc&limit=200`);
+    const rows = (await deps.sbSelect("consults", `select=${COLS}&scheduled_at=gte.${since}&kind=neq.direct_lecture&order=scheduled_at.asc&limit=200`))
+      .filter((r) => !isHeldUnpaid(r));                           // 입금 전 신청은 카드 · 30분 전 · 아침 요약 · 캘린더에 안 나온다(§9.93)
     if (!rows.length) return { rows, cards: new Map(), staff: new Map(), deposits: new Map(), inbound: new Map() };
     const ids = rows.map((r) => r.id).join(",");
     const [cards, staff, alerts, inbounds] = await Promise.all([

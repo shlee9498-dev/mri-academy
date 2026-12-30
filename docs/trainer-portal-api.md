@@ -2377,6 +2377,7 @@ PATCH /api/trainer-portal/bookings/:id
 | 코드 | HTTP | 문구 제안 |
 |---|---|---|
 | `use_booking` | 409 | 레벨 테스트 칸에서 바꿔 주세요 |
+| `deposit_waiting` | 409 | 입금이 확인된 뒤에 시간을 잡을 수 있어요(§9.93) |
 | `use_application` | 409 | 신청 카드의 「닫기」로 정리해 주세요 |
 | `type_locked` | 409 | 레벨 테스트 칸 상담은 유형을 바꿀 수 없어요 |
 | `not_done` | 409 | 상담이 끝난 뒤에 정할 수 있어요 |
@@ -6768,3 +6769,33 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 - 시험: `scripts/groble-webhook.test.cjs` · `scripts/owner-card-payment.test.cjs`.
 
 - 시험: `scripts/bank-alerts.test.cjs`(앞뒤 1분 · 바로 그 시각) · `scripts/growth-price.test.cjs`(시각이 한 번만 적힘).
+
+## 9.93 레벨 테스트 「입금 뒤 신청」 (`deposit-first.cjs` · 2027-01)
+
+사이트 신청서(`/api/apply`)로 들어온 **레벨 테스트만**. 입금이 확인되기 전에는 신청으로 치지 않는다. 주말반 · 통합반 · 수강생 앱 · 영상 QR(/go)은 그대로다.
+
+**켜고 끄기** — `ops_state` 한 줄. 행이 없거나 못 읽으면 꺼짐(옛 방식). 배포만으로는 켜지지 않는다.
+| 키 | 값 | 뜻 |
+|---|---|---|
+| `level_test:deposit_first` | `{"on": true}` | 전체를 켠다. 하루 한 번 목록 DM 도 같이 켜진다 |
+| `level_test:waiting_list` | `{"on": false}` | 목록 DM 만 끈다 |
+
+```sql
+-- 켜기(끌 때는 true 를 false 로)
+insert into public.ops_state (key, value) values ('level_test:deposit_first', '{"on": true}')
+on conflict (key) do update set value = excluded.value, updated_at = now();
+```
+
+- **새 신청과 옛 신청** — 켜져 있을 때 저장된 신청만 `consults.registered_by = 'site_deposit_first'` 표시가 붙는다. 신청이 끝나면 비운다. 켜기 전에 들어온 신청에는 표시가 없어 옛 방식 그대로 끝난다. 새 칸이나 새 상태 값은 없다(DDL 없음).
+- **입금 전** — 신청 카드 · 원장 바로 DM · 「들어왔어」 글 · 상담 일정 카드 · 30분 전 알림 · 아침 요약 · 캘린더 · 유비서 브리핑에 안 나온다. 시간 잡기와 「끝남」은 409 `deposit_waiting`. 상담 보드에는 입금 대기(`deposit: "waiting"`)로 보인다. 이틀 뒤 통장 확인 DM(§9.64.9)과 손님 DM 스위치는 그대로다. 입금 전에 나가는 손님 DM 두 가지(맞춤 DM §9.57 · 서버 입장 환영 DM §9.55)는 「신청을 받았어요」 대신 「입금이 확인되면 신청이 끝나요」라고 적고, 편한 날짜를 묻는 대신 「날짜는 입금이 확인된 뒤에 같이 잡아요」라고 적는다. 입금이 확인된 뒤에 나가면 종전 글이다. 매출 시트 한 줄도 종전대로 신청 때 적힌다.
+- **입금 뒤** — 1분마다 도는 점검이 신청 카드 한 번과 원장 DM 한 번을 보내고 `intake_state = confirmed` 로 바꾼다. 통장에서 저절로 맞았든, 단추를 눌렀든, 토스 결제든 같은 길이다. 보내기가 실패하면 다음 점검에서 다시 보낸다. 한 번 표시는 `consult_cards.intake_notified_at`(카드) · `confirmed_dm_at`(DM).
+- **신청 응답** — `received` 가 「아직 신청 전이에요. 입금이 확인되면 신청이 끝나요」이고 `pendingDeposit: true` 가 붙는다. 화면은 이 값이 있을 때만 문구를 바꾼다.
+- **신청 단추 글** — `GET /api/apply/mode` → `{ "depositFirst": true | false }`(로그인 없음 · 서버가 30초 동안 같은 값을 쓴다). 화면은 `true` 이고 레벨 테스트를 골랐을 때만 「입금 안내 받기」로 적는다. 못 읽으면 종전 글이다.
+- **저장 실패** — 503 `{ error: "apply_save_failed", message }`. 오너에게 DM. DM 도 안 되면 신청 채널에 개인정보 없이 한 줄.
+- **「입금 확인」 단추** — 레벨 테스트비와 같은 입금이 짝이 없거나 여럿이거나 이름만 맞을 때, 그 통장 글에 기다리는 신청이 새것부터 붙는다(글 하나에 단추 25개까지 · 다른 단추가 있으면 그만큼 적게). 저절로 짝을 짓지 않는다. 오너만 누를 수 있고, 누르면 누구의 얼마인지 보여 준 뒤 한 번 더 묻는다. 켜기 전에 들어온 입금 전 신청도 같이 보인다. 입금 한 건은 신청 하나에만 쓴다. 결제 기록은 만들지 않는다(회계 대조 그대로).
+- **하루 한 번 목록 DM** — 기다리는 신청이 있는 날만, 13시부터 18시 사이에 한 통. 신청 단추 최대 20개. 신청한 날부터 7일 뒤(한국 날짜)까지 넣고, 그 마지막 날에는 줄 끝에 「내일부터 목록에서 빠져」를 붙인다. 목록에서 빠져도 신청 기록과 통장 글 단추는 그대로다.
+- **돈을 안 받기로 한 신청** — 결제 상태에는 무료 값이 없어 `paid_status` 는 `unpaid` 로 남는다. `charge_type = free` 면 목록 DM · 통장 글 단추 · 통장 짝맞추기 · 이틀 뒤 통장 확인 DM 에서 빠지고, 전에 나간 단추를 눌러도 바뀌지 않는다. 신청을 무료로 돌릴 때는 `charge_type = free` · `free_reason = service` · `intake_state = null` · `registered_by = session` 을 같이 적는다(데이터 변경이라 오너 확인 뒤). `registered_by` 가 `site_deposit_first` 로 남으면 시간을 잡을 수 없다. 이렇게 돌린 신청은 신청 카드가 따로 안 나간다.
+- **옛 방식으로 되돌리기** — 스위치를 끄면 붙잡아 둔 입금 전 신청의 카드가 1분 안에 나가고 옛 방식으로 바뀐다. **서버를 옛 버전으로 되돌릴 때는 먼저 스위치를 끄고 1~2분 기다린다.** 옛 서버는 이 표시를 몰라서 붙잡아 둔 신청의 카드를 보내지 않는다.
+- **켜기 전에 할 것** — 맞춤 DM(§9.57 · `intake_dm:on`)은 아래를 고칠 때까지 계속 꺼 둔다. 「입금 뒤 신청」을 켜는 데는 걸리지 않는다.
+  - 손님 답장이 신청 카드로 안 넘어온다. 맞춤 DM 은 신청 카드보다 먼저 나가서 `intake_dms.card_msg_id` · `card_channel_id` 가 비고, 입금 뒤 카드가 나가도 채워지지 않는다. 그래서 `relayIn` 이 `noCard` 로 끝나고 답장이 아무에게도 안 보인다. 카드를 보낸 뒤 글 번호를 그 줄에 적고, 카드가 나가기 전에 온 답장을 어디에 보일지 정해야 한다.
+- 시험: `scripts/deposit-first.test.cjs` 와 `intake-dm` · `bank-alerts` · `consult-board` · `consult-cards` · `slot-sync-routes` 의 §9.93.

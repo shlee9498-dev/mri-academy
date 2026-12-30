@@ -110,6 +110,12 @@ test("§9.64.9 이틀이 지난 미입금 신청 — 취소하지 않고 원장�
   assert.equal(JSON.stringify(h.db.consults), before, "신청 줄은 하나도 안 바뀐다");
 });
 
+test("§9.93 돈을 안 받기로 한 신청은 이틀이 지나도 통장을 묻지 않는다", async () => {
+  const h = fake({ consults: [{ id: 6, charge_type: "free", deposit_due_at: due(-HOUR) }, { id: 7, deposit_due_at: due(-HOUR) }] });
+  assert.deepEqual(await h.make().tick(), { confirmed: 0, asked: 1 });
+  assert.match(h.st.dms[0], /#7 /); assert.doesNotMatch(h.st.dms[0], /#6 /);
+});
+
 test("§9.64.9 서버 둘이 같은 때 돌아도 DM 은 한 번", async () => {
   const h = fake({ consults: [{ id: 5, deposit_due_at: due(-HOUR) }] });
   await Promise.all([h.make().tick(), h.make().tick()]);
