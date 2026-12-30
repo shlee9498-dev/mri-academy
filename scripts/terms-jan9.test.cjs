@@ -105,3 +105,47 @@ test("제6조의2 — 무료로 드린 회차와 돌려드린 회차에도 이�
   assert.equal(text(NEXT).split(line).length - 1, 1);
   assert.equal(text(NOW).includes(line), false);
 });
+
+// ── 개인정보처리방침: 유비서 · 사진 읽기 · 수업 피드백 안내(1월 2일 고지 · 1월 9일 시행) — 넣고 빼는 값은 privacy-switch.cjs
+const S = require("./privacy-switch.cjs");
+const PAGE = read("privacy.html");
+const ALL_SW = (v) => Object.fromEntries(Object.keys(S.ON).map((k) => [k, v]));
+// 값 하나가 넣는 글(켜면 있고 끄면 없다) · 끌 때만 있는 글
+const SW_TEXT = {
+  google: { on: ["Google LLC (googlekrsupport@google.com)", "Google 데이터센터가 있는 국가", "Google 55일"], off: [] },
+  aiOff: { on: ["[AI 답 끄기]"], off: ["유비서에게 글을 보내지 않고 운영진에게 직접 문의하셔도 됩니다"] },
+  eraseDm: { on: ["「내 기록을 지워 주세요」"], off: [] },
+  dmYear: { on: ["유비서 DM 대화와 질문 기록: 1년"], off: [] },
+  nameMask: { on: ["수강생 이름을 가린 뒤 전달됩니다", "닉네임은 가린 뒤 보냄"], off: ["이름을 가리지 않고 전달됩니다", "닉네임이 들어 있을 수 있음"] },
+};
+
+test("화면은 지금 값으로 만든 글과 같다 — 다르면 node scripts/privacy-switch.cjs", () => {
+  assert.equal(S.apply(PAGE), PAGE);
+  assert.deepEqual(Object.keys(SW_TEXT), Object.keys(S.ON));
+});
+
+test("값 하나씩 — 켜면 그 글만 들어가고 끄면 화면에서 사라진다", () => {
+  for (const [name, { on, off }] of Object.entries(SW_TEXT)) for (const base of [false, true]) {
+    const yes = S.apply(PAGE, { ...ALL_SW(base), [name]: true }), no = S.apply(PAGE, { ...ALL_SW(base), [name]: false });
+    for (const t of on) assert.ok(yes.includes(t) && !no.includes(t), `${name} · ${t}`);
+    for (const t of off) assert.ok(no.includes(t) && !yes.includes(t), `${name} 끔 · ${t}`);
+    for (const h of [yes, no]) for (const tag of ["table", "tr", "td", "ul", "li", "div", "p"]) {
+      assert.equal((h.match(new RegExp(`<${tag}[ >]`, "g")) || []).length, (h.match(new RegExp(`</${tag}>`, "g")) || []).length, `${name} <${tag}>`);
+    }
+    assert.equal(S.apply(yes), PAGE, "값을 되돌리면 지금 화면으로 돌아온다");
+  }
+});
+
+test("알린 날 1월 2일 · 시행 1월 9일(사이에 7일) — 새 칸마다 시행일이 붙는다", () => {
+  assert.equal(R.NEW_RULES_FROM, "2027-01-09");
+  assert.ok(PAGE.includes("2027년 1월 2일 고지 · 2027년 1월 9일 시행: 디스코드 상담방과 유비서 DM의 수집 항목·보관 기간·삭제 방법, AI 이용과 국외 이전 안내 추가"));
+  for (const t of ["상담 (디스코드 상담방)<br>", "유비서 (디스코드 DM, 방에서 부르기, 숙제)<br>", "사진 읽기와 화면코칭<br>", "수업 피드백<br>",
+    "수업 피드백 기록 ", "AI 답변과 국외 이전 ", "상담 기록 삭제 방법 "]) assert.ok(PAGE.includes(t + "(2027년 1월 9일부터)"), t);
+});
+
+test("화면코칭 — 사진 한 장과 측정 숫자가 서버로 간다고 적고, 밖으로 안 보낸다는 말은 없다", () => {
+  const h = read("live-coach.html");
+  assert.ok(h.includes("영상은 내 브라우저 안에서 계산해요. 한 세트가 끝날 때마다 화면을 잘라 만든 사진 한 장과 측정 숫자만 우리 서버로 보내고, 사진은 저장하지 않아요"));
+  assert.doesNotMatch(h, /밖으로 보내지 않|브라우저 안에서만/);
+  assert.match(h, /body: \{ epoch: state\.s\.epoch, cv: m\.cv, sheet: m\.sheet \}/);
+});
