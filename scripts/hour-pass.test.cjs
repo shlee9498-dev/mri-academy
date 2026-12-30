@@ -172,22 +172,16 @@ test("카드 단추 — 그로블 상품 셋이 새 시간권 카드에만 붙�
   const doc = fakeDoc([["data-hp-cards"]]);
   OPEN.fill(doc);
   const links = doc.els[0].kids.map((c) => c.kids.at(-1).kids[1]);
-  assert.deepEqual(links.map((a) => [a.textContent, a.href]), [["8시간 카드로 결제하기", "https://groble.im/products/gD3mTv"], ["24시간 카드로 결제하기", "https://groble.im/products/9tTaRh"], ["48시간 카드로 결제하기", "https://groble.im/products/fKprge"]]);
+  assert.deepEqual(links.map((a) => [a.textContent, a.href]), [["8시간 카드로 결제하기", "pass-agree.html?h=8"], ["24시간 카드로 결제하기", "pass-agree.html?h=24"], ["48시간 카드로 결제하기", "pass-agree.html?h=48"]]);
   assert.ok(doc.els[0].kids.every((c) => c.kids.at(-1).className.includes("sale-on")));
   // 값이 보이는 칸마다 할 일이 있다 — 팔기 전에는 기다리는 글, 판 뒤에는 고른 시간이 들어간 디스코드 신청
   assert.deepEqual(shut.els[0].kids.map((c) => c.kids.at(-1).textContent), [H.SALE_WAIT, H.SALE_WAIT, H.SALE_WAIT]);
   assert.deepEqual(doc.els[0].kids.map((c) => { const b = c.kids.at(-1).kids[0]; return [b.textContent, b.a["data-discord-apply"], b.a["data-hours"]]; }), [["디스코드로 신청하기", "직강", "8"], ["디스코드로 신청하기", "직강", "24"], ["디스코드로 신청하기", "직강", "48"]]);
   for (const p of read("site-files.txt").split("\n").map((l) => l.trim()).filter((l) => l.endsWith(".html"))) for (const x of H.PASSES) assert.ok(!read(p).includes(x.card), `${p} 에 상품 주소를 따로 적지 않는다`);
   assert.doesNotMatch(INDEX, /data-lesson-card/, "스위치는 하나뿐이다");
-  // 동의 칸 — 체크하지 않으면 막고, 체크하면 그대로 간다
-  const i = INDEX.indexOf('document.addEventListener("click", function (e) {\n  var a = e.target.closest'), code = INDEX.slice(i, INDEX.indexOf("\n});", i) + 4);
-  let on; const wrap = { classList: { add() { wrap.need = true; } } }, box = { checked: false, closest: () => wrap, focus() { box.focused = true; } };
-  vm.runInNewContext(code, { document: { addEventListener: (_t, f) => { on = f; }, getElementById: (id) => (assert.equal(id, "hpAgree"), box) } });
-  const click = (hit) => { let stopped = false; on({ target: { closest: () => (hit ? {} : null) }, preventDefault() { stopped = true; } }); return stopped; };
-  assert.deepEqual([click(true), wrap.need, box.focused], [true, true, true]);
-  assert.equal(click(false), false, "다른 곳을 누르면 막지 않는다");
-  box.checked = true;
-  assert.equal(click(true), false);
+  // 카드 단추는 결제 전 화면(pass-agree.html)을 거친다 — 동의를 받는 곳은 거기 하나뿐이다
+  assert.doesNotMatch(INDEX, /hpAgree/);
+  assert.match(INDEX, /<p class="bgn-note sale-on">카드로 결제할 분도 디스코드로 먼저 신청하고, 답장을 받은 다음에 결제해 주세요<\/p>/);
 });
 
 test("이 파일이 사이트에 실리고, 값을 적는 화면이 모두 읽는다", () => {

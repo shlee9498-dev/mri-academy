@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시간권 결제 전 확인 · MRI ACADEMY</title>
+<!-- 시간권을 사는 분만 여는 화면이라 검색에 내지 않는다(sitemap.xml 에도 없음). 이름과 디스코드 아이디를 받으므로 방문 기록 스크립트를 싣지 않는다. -->
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="same-origin">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site-look.css">
+<style>
+.panel{margin-bottom:16px}
+.panel h2:focus{outline:none}
+fieldset{margin:20px 0 0;padding:0;border:0;min-width:0}
+legend,.fld-l{display:block;padding:0;margin:0 0 8px;font-size:15px;font-weight:700;color:var(--ink)}
+.fld-l{margin-top:20px}
+.picks{display:grid;gap:8px}
+.picks.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pick{display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 14px;border:1.5px solid var(--line-2);border-radius:14px;background:#fff;color:var(--ink);font-weight:700;cursor:pointer}
+.pick input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--pri)}
+.pick:has(input:checked){border-color:var(--pri);background:var(--lav)}
+.pick:has(input:focus-visible){outline:2.5px solid var(--pri);outline-offset:2px}
+.sum{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin-top:20px;padding-top:18px;border-top:1px solid var(--line);color:var(--ink);font-weight:700}
+.sum strong{font-size:30px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.doc section{padding:18px 0;border-top:1px solid var(--line)}
+.doc section:first-child{margin-top:16px}
+.doc h3{font-size:16.5px}
+.doc ul{margin:8px 0 0;padding-left:18px}
+.doc li{margin-top:6px;font-size:15.5px;overflow-wrap:anywhere}
+.doc li::marker{color:var(--line-2)}
+.take{display:grid;gap:8px}
+@media (min-width:560px){.take{grid-template-columns:1fr 1fr}}
+.txt{width:100%;min-height:52px;padding:0 16px;border:1.5px solid var(--line-2);border-radius:14px;background:#fff;color:var(--ink);font-size:16px}
+.txt:focus{outline:2.5px solid var(--pri);outline-offset:1px;border-color:var(--pri)}
+.hint{margin-top:7px;font-size:14.5px;color:var(--mute)}
+.minor{margin-top:12px;padding:16px 18px;border-radius:16px;background:var(--lav);font-size:15.5px;color:var(--ink)}
+.minor .btn{margin-top:14px}
+.ok{display:flex;gap:12px;align-items:flex-start;margin:22px 0 18px;padding-top:20px;border-top:1px solid var(--line);font-weight:700;color:var(--ink);cursor:pointer}
+.ok input{flex:none;width:22px;height:22px;margin:2px 0 0;accent-color:var(--pri)}
+form .btn,#done .btn{width:100%}
+.msg{margin-top:14px;padding:16px 18px;border-radius:16px;font-size:15.5px;background:var(--bad-bg);color:var(--bad)}
+.msg a{font-weight:700;text-decoration:underline;text-underline-offset:4px}
+#done p{margin-top:10px}
+#done .btn{margin-top:18px}
+#done .take{margin-top:10px}
+#done .take .btn{margin-top:0}
+</style>
+</head>
+<body>
+<header class="site-top"><div class="wrap">
+<a class="site-logo" href="index.html"><img src="img/brand/mri_badge_hex.webp" alt="" width="36" height="36">MRI ACADEMY</a>
+<nav class="site-nav" aria-label="주 메뉴"><a href="index.html#lead">가르치는 사람</a><a href="index.html#plans">가격</a><a href="settings.html">설정집</a><a href="index.html#faq">자주 묻는 질문</a><a class="on" href="index.html">첫 화면</a></nav>
+</div></header>
+<div class="wrap narrow">
+<main>
+  <div class="page-head"><h1>시간권 결제 전 확인</h1>
+  <p id="wait">1월 9일부터 신청할 수 있어요</p>
+  <p id="lead" hidden>고른 시간권의 조건을 읽고 동의하면 결제 방법이 나와요</p></div>
+
+  <div id="open" hidden>
+    <form id="f" novalidate>
+      <div class="panel"><h2>시간 고르기</h2>
+        <fieldset><legend>몇 시간이 필요하세요?</legend><div class="picks three" id="hours"></div></fieldset>
+        <fieldset><legend>수업이 방송과 유튜브에 나가도 되나요?</legend><div class="picks">
+          <label class="pick"><input type="radio" name="off" value="0" checked>나가도 괜찮아요</label>
+          <label class="pick"><input type="radio" name="off" value="1">안 나가면 좋겠어요</label>
+        </div></fieldset>
+        <p class="sum" aria-live="polite"><span id="sumName"></span><strong id="sumWon"></strong></p>
+      </div>
+
+      <div class="panel"><h2>계약 내용</h2><div class="doc" id="doc"></div>
+        <div class="take"><button class="btn line" type="button" data-copy>글 복사하기</button><button class="btn line" type="button" data-save>파일로 저장하기</button></div>
+      </div>
+
+      <div class="panel"><h2>동의하기</h2>
+        <label class="fld-l" for="name">배우는 사람 이름</label>
+        <input class="txt" id="name" type="text" autocomplete="name" maxlength="40">
+        <label class="fld-l" for="discord">디스코드 아이디</label>
+        <input class="txt" id="discord" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60">
+        <p class="hint">디스코드로 신청할 때 쓴 아이디를 적어 주세요</p>
+        <fieldset><legend>나이</legend><div class="picks">
+          <label class="pick"><input type="radio" name="adult" value="1">만 19세 이상이에요</label>
+          <label class="pick"><input type="radio" name="adult" value="0">아직 만 19세가 안 됐어요</label>
+        </div></fieldset>
+        <div class="minor" id="minor" hidden><p>보호자 동의를 먼저 받아요. 보호자가 동의서를 낼 때 위에 적은 디스코드 아이디를 똑같이 적어야 확인할 수 있어요. 이미 냈으면 그대로 이어서 하세요</p>
+          <a class="btn line" href="consent.html" target="_blank" rel="noopener">보호자 동의서 열기</a></div>
+        <label class="ok"><input type="checkbox" id="ok"><span>위 계약 내용을 모두 읽었고 동의해요</span></label>
+        <button class="btn" type="submit" id="send">동의하고 결제 방법 보기</button>
+        <p class="msg" id="msg" role="alert" hidden></p>
+        <p class="hint">이름과 디스코드 아이디, 동의한 때와 그때 본 글을 계약 기록으로 남겨요. 보관 기간은 <a class="text-link" href="privacy.html" target="_blank" rel="noopener">개인정보처리방침</a>에 있어요</p>
+      </div>
+    </form>
+
+    <section class="panel" id="done" hidden><h2 tabindex="-1" id="doneH">동의한 내용을 남겼어요</h2>
+      <p id="doneWhat"></p>
+      <p id="doneHow"></p>
+      <a class="btn" id="card" target="_blank" rel="noopener" hidden>카드로 결제하기</a>
+      <a class="btn" id="disc" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener" hidden>디스코드 열기</a>
+      <p>아래에서 계약 내용을 받아 두세요</p>
+      <div class="take"><button class="btn line" type="button" data-copy>글 복사하기</button><button class="btn line" type="button" data-save>파일로 저장하기</button></div>
+    </section>
+  </div>
+</main>
+</div>
+<footer class="site-foot"><div class="wrap">
+  <div class="links"><a href="index.html">첫 화면</a><a href="index.html#plans">가격</a><a href="gmi-progress.html">성장 기록</a><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a><a href="https://open.kakao.com/o/sAUU6OGf" target="_blank" rel="noopener">카카오</a></div>
+  <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
+  <!-- 사업자 정보 — index.html bizinfo 정본과 같은 글(토스 상점관리자 회사·MID 정보 원문 · 오너 12/4 승인) -->
+  <div class="bizinfo" id="bizinfo">
+    상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+    통신판매업신고번호: 2026-화도수동-0325<br>
+    사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+    고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
+  </div>
+  <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+</div></footer>
+
+<script src="hour-pass.js"></script>
+<script src="pass-agree.js"></script>
+<script>
+(function () {
+  "use strict";
+  var API = "https://mri-academy-production.up.railway.app";
+  var H = window.HOUR_PASS, A = window.PASS_AGREE;
+  // 스위치가 꺼져 있거나 글 파일을 못 읽으면 기다리는 글만 남는다
+  if (!H || !A || !H.SALE_OPEN) return;
+  function $(id) { return document.getElementById(id); }
+  function el(tag, t) { var e = document.createElement(tag); if (t != null) e.textContent = t; return e; }
+  function comma(n) { return String(n).replace(/\B(?=(\d{3})+$)/g, ","); }
+  function picked(name) { var r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : null; }
+
+  var q = new URLSearchParams(location.search), want = A.pass(q.get("h")) ? Number(q.get("h")) : 24, now = null, agreed = null;
+  H.onSale().forEach(function (p) {
+    var l = el("label"), r = el("input"); l.className = "pick"; r.type = "radio"; r.name = "hours"; r.value = p.hours; r.checked = p.hours === want;
+    l.appendChild(r); l.appendChild(document.createTextNode(p.hours + "시간")); $("hours").appendChild(l);
+  });
+  if (q.get("off") === "1") document.querySelector('input[name="off"][value="1"]').checked = true;
+
+  // 고른 것이 바뀌면 글이 달라진다 — 앞에서 한 체크는 풀어서 바뀐 글을 다시 보게 한다
+  function paint() {
+    now = A.build(Number(picked("hours")), picked("off") === "1");
+    $("sumName").textContent = now ? "시간권 " + now.hours + "시간" : ""; $("sumWon").textContent = now ? comma(now.won) + "원" : "";
+    $("doc").textContent = ""; $("ok").checked = false; $("send").disabled = !now;
+    if (now) now.sections.forEach(function (s) {
+      var box = el("section"), ul = el("ul"); box.appendChild(el("h3", s.h));
+      s.lines.forEach(function (t) {
+        var li = el("li"), i = t.indexOf(A.TERMS_URL);
+        if (i < 0) li.textContent = t;
+        else { var a = el("a", "이용약관 보기"); a.className = "text-link"; a.href = "terms.html#terms-next"; a.target = "_blank"; a.rel = "noopener"; li.appendChild(document.createTextNode(t.slice(0, i))); li.appendChild(a); }
+        ul.appendChild(li);
+      });
+      box.appendChild(ul); $("doc").appendChild(box);
+    });
+  }
+  function fail(t, focus, link) {
+    var m = $("msg"); m.textContent = t; m.hidden = false;
+    if (link) { m.appendChild(document.createTextNode(" ")); m.appendChild(link); }
+    if (focus) focus.focus();
+  }
+  function whole() { return now.text + (agreed ? "\n동의한 때: " + agreed : ""); }
+  function flash(b, t) { var o = b.getAttribute("data-t") || b.textContent; b.setAttribute("data-t", o); b.textContent = t; setTimeout(function () { b.textContent = o; }, 2500); }
+
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-copy],[data-save]");
+    if (!b || !now) return;
+    if (b.hasAttribute("data-save")) {
+      var u = URL.createObjectURL(new Blob(["\ufeff" + whole()], { type: "text/plain;charset=utf-8" })), a = el("a");
+      a.href = u; a.download = "시간권_" + now.hours + "시간_계약내용.txt"; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+      return flash(b, "저장했어요");
+    }
+    var no = function () { flash(b, "복사가 안 됐어요. 파일로 저장해 주세요"); };
+    if (!navigator.clipboard) return no();
+    navigator.clipboard.writeText(whole()).then(function () { flash(b, "복사했어요"); }, no);
+  });
+  $("f").addEventListener("change", function (e) {
+    if (e.target.name === "hours" || e.target.name === "off") paint();
+    if (e.target.name === "adult") $("minor").hidden = picked("adult") !== "0";
+    $("msg").hidden = true;
+  });
+
+  function guardian() { var a = el("a", "보호자 동의서 열기"); a.href = "consent.html"; a.target = "_blank"; a.rel = "noopener"; return a; }
+  function reload() { var a = el("a", "새로 읽기"); a.href = "pass-agree.html?h=" + now.hours + (now.offAir ? "&off=1" : ""); return a; }
+  var FIELD = { name: "name", discord: "discord" };
+  $("f").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = $("name").value.trim(), discord = $("discord").value.trim(), adult = picked("adult"), send = $("send");
+    if (send.disabled || !now) return;
+    $("msg").hidden = true;
+    if (!name) return fail("이름을 적어 주세요", $("name"));
+    if (!discord) return fail("디스코드 아이디를 적어 주세요", $("discord"));
+    if (adult === null) return fail("나이를 골라 주세요", document.querySelector('input[name="adult"]'));
+    if (!$("ok").checked) return fail("계약 내용을 읽고 동의에 체크해 주세요", $("ok"));
+    var sent = now, back = function () { send.disabled = false; send.textContent = "동의하고 결제 방법 보기"; };
+    // 보내는 동안 고른 것을 바꾸면 남긴 글과 결제가 어긋난다 — 답이 올 때까지 잠근다
+    var lock = function (on) { Array.prototype.forEach.call(document.querySelectorAll("#f input"), function (i) { i.disabled = on; }); };
+    send.disabled = true; send.textContent = "남기는 중이에요"; lock(true);
+    var stop = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (stop) stop.abort(); }, 20000);
+    fetch(API + "/api/hour-pass/agree", { method: "POST", headers: { "Content-Type": "application/json" }, signal: stop ? stop.signal : undefined,
+      body: JSON.stringify({ name: name, discord: discord, hours: sent.hours, offAir: sent.offAir, won: sent.won, version: sent.version, adult: adult === "1" }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { s: r.status, j: j || {} }; }); })
+      .then(function (r) {
+        clearTimeout(timer); lock(false);
+        if (r.s === 200 && r.j.ok === true && r.j.id && r.j.agreedAt) return finish(sent, r.j.agreedAt);
+        back();
+        var er = r.j.error;
+        if (er === "guardian_required") { $("minor").hidden = false; return fail("보호자 동의서를 아직 못 찾았어요. 동의서에 적은 디스코드 아이디가 위와 같은지 확인해 주세요", null, guardian()); }
+        if (er === "version_mismatch") return fail("그사이 계약 내용이 바뀌었어요. 새로 읽고 다시 동의해 주세요", null, reload());
+        if (er === "not_on_sale") return fail("지금은 신청을 받지 않아요. 결제하지 말고 디스코드로 물어봐 주세요");
+        if (er === "invalid") return fail("적은 내용을 다시 확인해 주세요", FIELD[r.j.field] ? $(FIELD[r.j.field]) : null);
+        if (r.s === 429) return fail("잠깐 쉬었다가 1분 뒤에 다시 눌러 주세요");
+        fail("동의를 남기지 못했어요. 적은 내용은 그대로 있으니 잠시 뒤에 다시 눌러 주세요");
+      })
+      .catch(function () { clearTimeout(timer); lock(false); back(); fail("연결이 끊겨서 동의를 남기지 못했어요. 적은 내용은 그대로 있으니 다시 눌러 주세요"); });
+  });
+
+  function finish(d, at) {
+    var t = new Date(at), p = A.pass(d.hours);
+    agreed = isNaN(t) ? String(at) : t.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", dateStyle: "long", timeStyle: "short" });
+    $("doneWhat").textContent = "시간권 " + d.hours + "시간 " + comma(d.won) + "원, " + (d.offAir ? "방송과 유튜브에 안 나가는 수업이에요" : "방송과 유튜브에 나갈 수 있는 수업이에요");
+    // 카드 상품은 방송에 나가는 값만 있다
+    var card = !d.offAir && p && p.card;
+    $("doneHow").textContent = card ? "디스코드로 신청하고 답장을 받은 다음에 결제해 주세요. 계좌로 보낼 분은 답장에서 계좌를 알려 드려요" : "이 값은 계좌로만 받아요. 디스코드로 신청하면 답장에서 계좌를 알려 드려요";
+    if (card) { $("card").href = "https://groble.im/products/" + p.card; $("card").textContent = d.hours + "시간 카드로 결제하기"; $("card").hidden = false; }
+    else $("disc").hidden = false;
+    $("f").hidden = true; $("done").hidden = false; $("lead").hidden = true; $("doneH").focus(); window.scrollTo(0, 0);
+  }
+
+  $("wait").hidden = true; $("lead").hidden = false; $("open").hidden = false;
+  paint();
+})();
+</script>
+</body>
+</html>
