@@ -840,15 +840,14 @@ test("전에 팔던 레슨 회차 이름이면 상품 번호가 맞아도 신청
     }
 });
 
-test("시간이 저절로 들어가는 길이 준비되기 전 — 시간권을 사도 승인 카드 없이 손으로 넣으라고 알린다", async () => {
+test("시간권 승인 카드를 끄면 — 카드 없이 시간이 안 들어갔다고 알린다 · 운영은 켜져 있다", async () => {
   for (const p of HP.PASSES) for (const [title, contentId] of [[`이무리 직강 ${p.hours}시간`, "9001"], ["직강", p.card]]) {
     const h = createPayreqHarness({ passCards: false });
     assert.equal((await h.send(official({ title, contentId, unit: p.won }))).statusCode, 200);
     assert.equal(h.createdPayreqs.length + h.cardCalls.length, 0);
-    assert.match(h.dms[0], new RegExp(`직강 시간권 ${p.hours}시간이야\\. 아직 시간이 저절로 들어가지 않으니 손으로 넣어줘`));
-    assert.match(h.dms[0], /「카드 결제 넣기」는 옛 레슨 회차가 들어가는 곳이라/);
+    assert.match(h.dms[0], new RegExp(`직강 시간권 ${p.hours}시간이야\\. 승인 카드를 만들지 않아서 시간은 아직 안 들어갔어`));
   }
-  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8"), /passCards/);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8"), /passCards: true/);
 });
 
 test("P 상품이 아니거나 값이 가격표와 다르면 카드 없이 무엇이 팔렸는지만 알린다", async () => {

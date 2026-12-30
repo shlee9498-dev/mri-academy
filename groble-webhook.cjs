@@ -16,7 +16,7 @@ const paidGuard = require("./consult-paid-guard.cjs");   // 그로블 상담 결
 //       비밀값이 없으면 전부 「확인되지 않은 알림」이다 — 승인 카드를 만들지 않고 오너에게 알리기만 한다.
 //       그동안 GROBLE_WEBHOOK_TOKEN 이 있으면 토큰이 틀린 요청은 받지 않는다(주소에 붙어 다니는 값이라 맞아도 확인으로 치지 않는다).
 //     - 승인 카드는 직강 시간권 세 상품(hour-pass.js PASSES)만 만든다. 누가 사든 담당은 이무리다. 나머지는 「무엇이 팔렸다」 DM 만 보낸다.
-//       승인하면 산 시간이 들어가는 길이 준비됐을 때만(deps.passCards) 만들고, 그 전에는 시간권도 DM 만 보낸다.
+//       승인하면 산 시간이 들어간다(pass-payment.cjs). deps.passCards 를 끄면 시간권도 DM 만 보낸다.
 //       비밀값이 16자보다 짧으면 없는 것과 똑같이 다루고 오너에게 알린다. 켜졌는지 · 길이가 되는지만 시작 기록과 /recent 에 예 · 아니요로 보인다.
 //     - 저장(승인 카드가 될 신청 행)을 마치고 오너에게 실제로 닿은 다음에만 200 이다(승인 카드 · DM · 채널 글 중 하나). 못 했으면 503 — 그로블이 약 44시간 동안 7번 다시 보낸다.
 //     - 같은 주문번호 신청이 이미 있으면 회차 · 금액 · 결제한 날 · 담당을 견준다. 다르면 승인을 멈추고(hold_note) 오너에게 DM 한다.
@@ -460,10 +460,7 @@ function passOf(norm) {
   return { hours: item.hours, quantity };
 }
 // 신청 메모에서 시간권 알아보기(「… · 이무리 직강 24시간」) — 신청 표에는 시간 칸이 없다
-function passInMemo(memo) {
-  const m = /(?:^|· )(이무리\s*직강\s*\d{1,3}\s*시간)(?= · | × |$)/.exec(str(memo));
-  return m ? CH.passByName(m[1]) : null;
-}
+const passInMemo = CH.passInMemo;
 
 // 이 알림을 읽었다고 볼 수 있는가 — 결제 · 취소는 주문번호와 상품이 있어야 하고, 결제는 금액까지 있어야 한다
 function isReadable(norm) {
@@ -551,7 +548,7 @@ function ownerNoticeText(record) {
     else if (record.passReason === "old_lesson") lines.push("· 이제 안 파는 레슨 회차 상품이야. 회차는 넣지 않았어. 그로블에서 이 상품 판매를 껐는지 확인해줘", "· 1월 1일까지 결제한 거면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘. 그 뒤에 결제한 거면 산 분에게 먼저 물어봐줘");
     else if (record.passReason === "mismatch") lines.push("· 직강 시간권인데 가격이나 수량이 가격표와 달라서 승인 카드는 만들지 않았어. 그로블 판매 내역을 확인해줘");
     else if (record.passReason === "maybe") lines.push("· 직강 시간권 같은데 모르는 상품 이름이라 승인 카드는 만들지 않았어. 그로블 판매 내역을 확인해줘");
-    else if (record.pass) lines.push(`· 직강 시간권 ${record.pass.hours}시간${record.pass.quantity > 1 ? ` × ${record.pass.quantity}` : ""}이야. 아직 시간이 저절로 들어가지 않으니 손으로 넣어줘`, "· 「카드 결제 넣기」는 옛 레슨 회차가 들어가는 곳이라 이 결제에는 쓰면 안 돼");
+    else if (record.pass) lines.push(`· 직강 시간권 ${record.pass.hours}시간${record.pass.quantity > 1 ? ` × ${record.pass.quantity}` : ""}이야. 승인 카드를 만들지 않아서 시간은 아직 안 들어갔어`);
     else lines.push("· 회차가 들어가는 상품이 아니라서 승인 카드는 만들지 않았어");
     if (record.consultCandidates?.length) lines.push(`· 상담 신청 후보: ${record.consultCandidates.slice(0, 3).map((id) => `#${id}`).join(", ")}`);
   } else {

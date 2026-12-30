@@ -2,8 +2,9 @@
 const { ensureStudentActiveOnPayment, isEligibleKind } = require("./student-reactivate.cjs");
 const { loadTrace, settleTrainer } = require("./lesson-intake.cjs");
 const { isClosedId, isClosedUtm, isLessonKind, clearedTrainer, UNASSIGNED_NAME } = require("./closed-trainers.cjs");
-const { dayUnknown, dayOf, fixPaidOn, ruleText } = require("./payreq-paid-on.cjs");
-const { payDay } = require("./voucher-rules.cjs");
+const { dayUnknown, dayOf, fixPaidOn, ruleText, payDayOf, needDay } = require("./payreq-paid-on.cjs");
+const { passOfRequest } = require("./course-hours.cjs");
+const { retryRow } = require("./pass-payment.cjs");
 const { NEW_RULES_FROM } = require("./lesson-rules.js");
 const { HELD_BY, isFree } = require("./level-test-intake.cjs");
 // ═══════════════ 입금 알림 → 열린 신청 짝 찾기 · 오너 DM (계약 §9.45 · docs/bank-alerts.md §9 · 지휘 10/28) ═══════════════
@@ -416,7 +417,7 @@ function appliedLine(r) {
   if (!r || !r.ok) return "";
   const who = `${r.student.name} #${r.student.id}`;
   const what = prodLabel(r.product);
-  const ledger = r.paymentId ? `payments #${r.paymentId}${r.enrollmentId ? ` · 등록 #${r.enrollmentId}` : ""}`
+  const ledger = r.pass ? r.pass.line : r.paymentId ? `payments #${r.paymentId}${r.enrollmentId ? ` · 등록 #${r.enrollmentId}` : ""}`
     : (r.product.kind === "판수" || r.product.kind === "세트" ? "본표 연결은 일일 미반영 알림이 확인해요" : `${r.product.kind} 결제라 본표는 수동 편입이에요`);
   return `결제 신청 #${r.requestId} 승인 · ${who} · ${what}${r.created ? " · 예비 수강생 새로 등록" : ""}\n${ledger}${paidDayLine(r.paidDay)}`;
 }
@@ -425,7 +426,7 @@ function appliedLine(r) {
 function paidDayLine(d) {
   if (d === undefined) return "";
   if (!d || !d.day) return "\n결제한 날을 다시 읽지 못했어요. 관리 화면의 이용 기간에서 확인해 주세요";
-  return `\n결제한 날 ${d.day}${d.lesson ? ` · ${ruleText(d.day)}` : ""}${d.lesson && d.from === "alert_seen" && d.day === NEW_RULES_FROM ? "\n통장에 들어온 시각을 못 읽어서 알림이 온 날로 적었어요. 다르면 관리 화면의 이용 기간에서 고쳐 주세요" : ""}`;
+  return `\n결제한 날 ${d.day}${d.lesson ? ` · ${ruleText(d.day, d.pass)}` : ""}${d.lesson && d.from === "alert_seen" && d.day === NEW_RULES_FROM ? "\n통장에 들어온 시각을 못 읽어서 알림이 온 날로 적었어요. 다르면 관리 화면의 이용 기간에서 고쳐 주세요" : ""}`;
 }
 
 // 저절로 넣었는데 이름이 다른 같은 금액의 대기 신청이 있다 — 그 신청의 돈이었을 수 있다(두 번째 승인은 이름이 달라 묻지 않는다)
@@ -880,7 +881,7 @@ function createBankMatch(deps) {
 
     // ① 대기 결제 신청 승인(2 · 4순위) — 명부 번호가 없으면 이름 정확 일치 한 명으로 잇는다
     if (Number(requestId) > 0) {
-      const q = (await safe(sbSelect("payment_requests", `select=id,status,student_id,student_name,kind,amount,games,trainer_id,requested_by,pay_channel,hold_note,memo,paid_on&id=eq.${Number(requestId)}&limit=1`), "payment_requests(one)"))[0];
+      const q = (await safe(sbSelect("payment_requests", `select=id,status,student_id,student_name,kind,amount,games,trainer_id,requested_by,pay_channel,hold_note,memo,paid_on,quantity&id=eq.${Number(requestId)}&limit=1`), "payment_requests(one)"))[0];
       if (!q) return { ok: false, code: "no_request", why: "결제 신청을 못 찾았어요" };
       const own = q.requested_by === `bank:${alert.id}`;
       if (held && !(own && q.status === "pending")) return already;
@@ -888,6 +889,8 @@ function createBankMatch(deps) {
       if (Number(q.amount) !== Number(alert.amount)) return { ok: false, code: "amount_mismatch", why: "신청 금액과 입금 금액이 달라요. 직접 처리해 주세요" };
       const stop = requestStop(q);
       if (stop) return { ok: false, code: "stopped", why: stop };
+      const pass = passOfRequest(q);
+      if (pass && needDay(q)) return { ok: false, code: "stopped", why: "결제한 날을 아직 몰라요. 결제 신청 카드에서 결제한 날을 적고 승인해 주세요" };
       try { if ((await linkedTo([q.id], alert.id)).size) return { ok: false, code: "linked", why: `결제 신청 #${q.id} 에는 다른 입금이 이미 이어져 있어요` }; }
       catch (_) { return { ok: false, code: "read_failed", why: "입금 기록을 못 읽었어요" }; }
       let sid = Number(q.student_id) || 0;
@@ -906,10 +909,10 @@ function createBankMatch(deps) {
       // 입금 시각을 못 읽었고 신청한 날과 알림이 온 날의 규칙이 갈리면 원장이 고를 때까지 승인하지 않는다(§9.91.8) — 고른 날은 승인 화면과 같은 기록으로 남는다
       try {
         const d = await dayOf({ sbSelect }, q);
-        const split = d && d.from !== "owner" ? payDay(d.day, alert).split : null;
+        const split = d && d.from !== "owner" ? payDayOf(q, d.day, alert).split : null;
         // 고른 뒤 승인이 막혀 다른 날을 다시 고르면 마지막에 고른 날로 적는다 — 은행이 적은 시각이 있으면 고르는 버튼이 없었으니 그대로 둔다
         const again = d && d.from === "owner" && pickedDay && pickedDay !== d.day && !alert.occurred_at;
-        if (split && !split.includes(pickedDay)) return { ok: false, code: "pick_day", split, requestId: Number(q.id), why: "통장에 들어온 시각을 못 읽어서 결제한 날을 정하지 못했어요" };
+        if (split && !split.includes(pickedDay)) return { ok: false, code: "pick_day", split, pass, requestId: Number(q.id), why: "통장에 들어온 시각을 못 읽어서 결제한 날을 정하지 못했어요" };
         if (split || again) setDay = async () => {
           try {
             const set = await fixPaidOn({ sbSelect, sbInsert, sbPatch, today: kstDate(now()) }, q.id, pickedDay, { id: decidedBy, name: "owner" });
@@ -924,7 +927,9 @@ function createBankMatch(deps) {
         if (!rows || !rows.length) return { ok: false, code: "clear_failed", why: "담당 칸을 비우지 못했어요" };
         Object.assign(q, cleared);
       }
-      const product = prods.find((p) => Number(p.amount) === Number(q.amount)) || { key: null, label: q.kind, kind: q.kind, games: q.games || 0 };
+      // 금액이 같은 상품이 둘일 수 있다(150,000 = 레슨 30회 · 직강 8시간 방송 안 나감) — 신청에 적힌 종류가 먼저다
+      const same = prods.filter((p) => Number(p.amount) === Number(q.amount));
+      const product = (pass && { key: null, label: `이무리 직강 ${pass.hours}시간${pass.offAir ? "(방송 안 나감)" : ""}`, kind: q.kind, games: 0 }) || same.find((p) => p.kind === q.kind) || same[0] || { key: null, label: q.kind, kind: q.kind, games: q.games || 0 };
       return approve(alert, q.id, student, product, { decidedBy, nowIso, created: false, trainerId: q.trainer_id || null, fresh: own, setDay });
     }
 
@@ -1053,16 +1058,19 @@ function createBankMatch(deps) {
       // 예비 수강생은 강의·상담 승인도 정식(§9.41.4 와 같다)
       try { await sbPatch("students", `id=eq.${student.id}&status=eq.prospect`, { status: "active" }); } catch (_) {}
     }
-    let paymentId = null, enrollmentId = null, paidDay = null;
+    let paymentId = null, enrollmentId = null, paidDay = null, pass = null;
+    if (product.kind === "강의" && deps.applyPass) {          // 직강 시간권이면 산 시간을 넣는다 — 못 넣어도 승인은 그대로다
+      try { pass = await deps.applyPass(rid, decidedBy); } catch (e) { log.warn("[bank-match] pass", e && e.status ? e.status : "error"); }
+    }
     try {
-      const row = (await sbSelect("payment_requests", `select=id,kind,paid_on,memo,payment_id,lesson_enrollment_id&id=eq.${Number(requestId)}&limit=1`))[0] || {};
+      const row = (await sbSelect("payment_requests", `select=id,kind,amount,quantity,paid_on,memo,payment_id,lesson_enrollment_id&id=eq.${Number(requestId)}&limit=1`))[0] || {};
       paymentId = row.payment_id || null; enrollmentId = row.lesson_enrollment_id || null;
       const d = await dayOf({ sbSelect }, row);
-      paidDay = d ? { ...d, lesson: true } : row.paid_on && !dayUnknown(row) ? { day: String(row.paid_on).slice(0, 10), from: "request", lesson: false } : undefined;
+      paidDay = d ? { ...d, lesson: true, pass: passOfRequest(row) } : row.paid_on && !dayUnknown(row) ? { day: String(row.paid_on).slice(0, 10), from: "request", lesson: false } : undefined;
     } catch (_) {}
     log.log(`[bank-match] alert=${alert.id} apply payreq#${requestId} student#${student.id} pay=${paymentId || "-"} by=${decidedBy === "auto" ? "auto" : "owner"}`);
     if (deps.afterApprove) { try { await deps.afterApprove({ requestId: Number(requestId), studentId: student.id, trainerId: trainerId || null, requestedBy: `bank:${alert.id}`, kind: product.kind, games: product.games ?? null, created }); } catch (_) {} }
-    return { ok: true, requestId: Number(requestId), paymentId, enrollmentId, student: { id: student.id, name: student.name }, product, created, paidDay };
+    return { ok: true, requestId: Number(requestId), paymentId, enrollmentId, student: { id: student.id, name: student.name }, product, created, paidDay, ...(pass ? { pass } : {}) };
   }
 
   // 이어 둔 입금 줄을 놓는다 — 그 신청에 이어져 있을 때만
@@ -1147,10 +1155,10 @@ function createBankMatch(deps) {
       const a = (await safe(sbSelect("bank_alerts", `select=amount&id=eq.${alertId}&limit=1`), "bank_alerts(amount)"))[0] || {};
       return { content: `${m[5] ? "그 사이 신청이 바뀌었어요 · 다시 확인해 주세요" : "아직 넣지 않았어요 · 한 번 더 확인해 주세요"}\n${conflictLines(a.amount, r).join("\n")}`, components: conflictButtons(alertId, r), result: r };
     }
-    if (r && r.ok) return { content: `✅ 반영했어요\n${appliedLine(r)}`, components: [], result: r, ...(r.open ? { follow: r.open.slice(0, 3).map(openMessage) } : {}) };
+    if (r && r.ok) return { content: `✅ 반영했어요\n${appliedLine(r)}`, components: retryRow(r.requestId, r.pass), result: r, ...(r.open ? { follow: r.open.slice(0, 3).map(openMessage) } : {}) };
     const why = (r && r.why) || "반영하지 못했어요";
     // 날을 골라야 하면 그 글에서 바로 고르게 한다 — 누르면 그날로 적고 승인까지 이어진다. 「따로 들어온 돈」을 이미 확인했으면 그때 본 신청 목록(m[5])도 버튼에 싣는다
-    if (r && r.code === "pick_day") return { content: `→ ${why}. 통장에서 실제로 들어온 날을 골라 주세요\n${r.split.map((d) => `→ ${d} · ${ruleText(d)}`).join("\n")}`, result: r,
+    if (r && r.code === "pick_day") return { content: `→ ${why}. 통장에서 실제로 들어온 날을 골라 주세요\n${r.split.map((d) => `→ ${d} · ${ruleText(d, r.pass)}`).join("\n")}`, result: r,
       components: [{ type: 1, components: [...r.split.map((d) => ({ type: 2, style: 3, label: `${d} 에 들어왔어요`, custom_id: `bankreq:${alertId}:${r.requestId}:${d.replace(/-/g, "")}${m[5] ? `:${m[5]}` : ""}` })),
         { type: 2, style: 2, label: "다른 상품 · 직접 처리", custom_id: `bankno:${alertId}` }] }] };
     // 이 버튼으로는 더 할 수 없는데 입금은 남아 있을 수 있다 — 실제 상태를 읽어 보여 주고, 아직이면 고를 버튼을 다시 단다

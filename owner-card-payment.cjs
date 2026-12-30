@@ -1,22 +1,25 @@
 "use strict";
-// ═══════════════ 원장이 전에 팔던 이무리 개인레슨 카드 결제를 손으로 올리기 (계약 trainer-portal-api §9.92) ═══════════════
-//   1월 1일까지 결제한 레슨 회차만 받는다. 그 뒤에 결제한 것은 회차 상품이 아니라서 400 invalid_date 로 멈춘다(직강 시간권을 회차로 넣지 않게).
+// ═══════════════ 원장이 카드 결제를 손으로 올리기 (계약 trainer-portal-api §9.92) ═══════════════
+//   games = 전에 팔던 이무리 개인레슨(10 · 20 · 30회) — 1월 1일까지 결제한 것만. hours = 직강 시간권(8 · 24 · 48시간) — 1월 9일부터 결제한 것만.
+//   둘 가운데 하나만 보낸다. 날이 안 맞으면 400 invalid_date(시간권을 회차로 넣거나 회차를 시간으로 넣지 않게).
 //   그로블 알림을 확인하지 못했거나(비밀값이 없음) 읽지 못했을 때 쓴다. 웹훅이 만드는 것과 같은 신청 한 줄을 넣고 같은 승인 카드를 보낸다.
 //   여기서는 회차가 들어가지 않는다 — 승인을 눌러야 들어간다. payment_requests 한 표에만 쓴다.
 //   주문번호가 같으면 한 번만 들어간다(uq_payreq_groble_order) — 나중에 진짜 알림이 와도 두 번 들어가지 않는다.
 const R = require("./lesson-rules.js");
 const { checkPaidOn } = require("./owner-periods.cjs");
 const { dayUnknown } = require("./payreq-paid-on.cjs");
-const { OLD_CARD_LESSONS, LESSON_STOP } = require("./course-hours.cjs");
+const { OLD_CARD_LESSONS, LESSON_STOP, PASS_FROM, passOfRequest } = require("./course-hours.cjs");
+const { PASSES } = require("./hour-pass.js");
 
 const ORDER_NO = /^[A-Za-z0-9_-]{4,100}$/;
 const QUANTITY_MAX = 5;
 const stop = (status, code) => Object.assign(new Error(code), { stop: true, status, code });
-const KEYS = new Set(["studentId", "games", "quantity", "amount", "orderNo", "paidOn"]);
+const KEYS = new Set(["studentId", "games", "hours", "quantity", "amount", "orderNo", "paidOn"]);
 
 function parseCardPayment(body, today) {
   const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
-  const item = OLD_CARD_LESSONS.find((l) => l.games === b.games);
+  const isPass = b.hours !== undefined;
+  const item = isPass ? (b.games === undefined && PASSES.find((p) => p.hours === b.hours && p.won > 0)) : OLD_CARD_LESSONS.find((l) => l.games === b.games);
   const quantity = b.quantity === undefined ? 1 : b.quantity;
   const orderNo = typeof b.orderNo === "string" ? b.orderNo.trim() : "";
   if (Object.keys(b).some((k) => !KEYS.has(k)) || !item || !Number.isInteger(b.studentId) || b.studentId < 1
@@ -25,8 +28,9 @@ function parseCardPayment(body, today) {
   if (!Number.isInteger(amount) || amount < 1 || amount > full) throw stop(400, "invalid_amount");
   const wrong = checkPaidOn(b.paidOn, today);
   if (wrong) throw stop(400, wrong);
-  if (b.paidOn >= LESSON_STOP) throw stop(400, "invalid_date");
-  return { studentId: b.studentId, games: item.games * quantity, unit: item.games, quantity, amount, orderNo, paidOn: b.paidOn };
+  if (isPass ? b.paidOn < PASS_FROM : b.paidOn >= LESSON_STOP) throw stop(400, "invalid_date");
+  const what = isPass ? { kind: "강의", games: null, hours: item.hours * quantity, name: `이무리 직강 ${item.hours}시간` } : { kind: "판수", games: item.games * quantity, name: `이무리 개인레슨 ${item.games}회` };
+  return { studentId: b.studentId, ...what, quantity, amount, orderNo, paidOn: b.paidOn };
 }
 
 function mountOwnerCardPayment(app, { sbSelect, createPayreq, payreqCard, limit, reqOwner, today = () => R.kstToday() }) {
@@ -47,7 +51,7 @@ function mountOwnerCardPayment(app, { sbSelect, createPayreq, payreqCard, limit,
       //   적은 내용이 다르면 카드는 보내되 409 로 알린다. 원장이 그 카드를 반려하고 다시 올린다.
       const again = async (r) => {
         if (r.status !== "pending") throw stop(409, "order_used");
-        const same = r.kind === "판수" && Number(r.games) === p.games && Number(r.amount) === p.amount && (dayUnknown(r) || String(r.paid_on || "").slice(0, 10) === p.paidOn)      // 날을 모르는 신청은 승인할 때 적는다
+        const same = r.kind === p.kind && (p.hours ? passOfRequest(r)?.hours === p.hours : Number(r.games) === p.games) && Number(r.amount) === p.amount && (dayUnknown(r) || String(r.paid_on || "").slice(0, 10) === p.paidOn)      // 날을 모르는 신청은 승인할 때 적는다
           && (r.student_id == null || Number(r.student_id) === Number(stu.id));
         const cardSent = await card(r, "다시 보냄");
         if (!same) throw stop(409, cardSent ? "order_diff" : "order_diff_unsent");
@@ -59,8 +63,8 @@ function mountOwnerCardPayment(app, { sbSelect, createPayreq, payreqCard, limit,
       try {
         row = await createPayreq({
           status: "pending", pay_channel: "groble", student_id: stu.id, student_name: stu.name, trainer_id: lead.id, trainer_name: lead.name,
-          kind: "판수", games: p.games, quantity: p.quantity, amount: p.amount, paid_on: p.paidOn, deposit_ref: p.orderNo,
-          memo: `원장이 손으로 올림 · 이무리 개인레슨 ${p.unit}회${p.quantity > 1 ? ` × ${p.quantity}` : ""}`, requested_by: "groble:owner",
+          kind: p.kind, games: p.games, quantity: p.quantity, amount: p.amount, paid_on: p.paidOn, deposit_ref: p.orderNo,
+          memo: `원장이 손으로 올림 · ${p.name}${p.quantity > 1 ? ` × ${p.quantity}` : ""}`, requested_by: "groble:owner",
         });
       } catch (e) {
         if (e?.status === 409 || /23505/.test(String(e?.body || e?.message))) {

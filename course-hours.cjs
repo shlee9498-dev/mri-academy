@@ -37,6 +37,23 @@ function passByName(name) {
   const m = PASS_NAME.exec(String(name ?? "").trim());
   return (m && HP.PASSES.find((p) => p.hours === Number(m[1]))) || null;
 }
+// 신청 메모에서 시간권 알아보기(「… · 이무리 직강 24시간」) — 신청 표에는 시간 칸이 없다
+const MEMO_NAME = /(?:^|· )(이무리\s*직강\s*\d{1,3}\s*시간)(\(방송 안 나감\))?(?= · | × |$)/;
+function passInMemo(memo) { const m = MEMO_NAME.exec(String(memo ?? "")); return m ? passByName(m[1]) : null; }
+// 결제 신청 → { hours, offAir, quantity } · 시간권이 아니면 null. hours 는 수량을 곱한 값이다
+//   메모에 이름이 있으면 그 이름, 없으면(통장 입금 · 손으로 올린 신청) 금액이 가격표와 똑같을 때만. 이름보다 많이 냈는데 안 나가는 값도 아니면 사람이 본다
+//   전에 팔던 직강 8회 · 16회와 금액이 같다(290,000 · 550,000) — 가르는 것은 결제한 날이다(PASS_FROM 전이면 넣지 않는다)
+function passOfRequest(q) {
+  if (!q || q.kind !== "강의") return null;
+  const n = Number(q.quantity ?? 1), won = Number(q.amount);
+  if (!Number.isInteger(n) || n < 1 || !(won > 0)) return null;
+  const named = passInMemo(q.memo);
+  const p = named || HP.PASSES.find((x) => won === x.won * n || won === x.offAir * n);
+  if (!p) return null;
+  const offAir = won === p.offAir * n || (!!named && !!MEMO_NAME.exec(String(q.memo))[2]);
+  if (won > (offAir ? p.offAir : p.won) * n) return null;
+  return { hours: p.hours * n, offAir, quantity: n };
+}
 // 1월 2일 전에 카드로 팔던 레슨 회차 셋 — 새로 팔지 않는다. 그 전에 결제했는데 늦게 적는 것(관리 화면 「카드 결제 넣기」)과 대기 중인 옛 신청에만 쓴다
 const OLD_CARD_LESSONS = Object.freeze([
   Object.freeze({ games: 10, won: 55000 }), Object.freeze({ games: 20, won: 105000 }), Object.freeze({ games: 30, won: 150000 }),
@@ -50,5 +67,5 @@ function hoursFromGames(games) {
   return Number.isInteger(games) && games >= 0 ? Math.ceil((games * 3) / 5) : null;
 }
 
-module.exports = { HOURS_PER_UNIT, LESSON_STOP, PASS_FROM, OLD_CARD_LESSONS, passOpen, passByCard, passByName, PASS_MONTHS, PERSONAL_UNITS, PERSONAL_SLOT_MIN, PERSONAL_TEXT,
+module.exports = { HOURS_PER_UNIT, LESSON_STOP, PASS_FROM, OLD_CARD_LESSONS, passOpen, passByCard, passByName, passInMemo, passOfRequest, PASS_MONTHS, PERSONAL_UNITS, PERSONAL_SLOT_MIN, PERSONAL_TEXT,
   unitsOf, hoursOf, hoursText, canPersonal, passEndsOn, hoursFromGames };

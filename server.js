@@ -319,6 +319,9 @@ async function sbDelete(table, filter) {
 // 수업 기록 한 벌(2026-09-30 · 오너 지시 「/수업등록 과 같은 함수」) — 봇 /수업등록 과 트레이너 앱 「수업 기록하기」(계약 §9.9)가
 // 같은 함수로 판수를 남긴다. 부족 점검 훅은 아래 gamesShort(§45)를 부른다 — 부르는 때는 요청 처리 중이라 이미 만들어져 있다.
 const payreqPaidOn = require("./payreq-paid-on.cjs");   // 승인 단계의 「결제한 날」(§9.91.8)
+const passPayMod = require("./pass-payment.cjs");       // 직강 시간권 — 승인하면 산 시간이 들어간다
+const { passOfRequest } = require("./course-hours.cjs");
+const passPay = passPayMod.passPayment({ sbSelect, sbPatch, sbRpc });
 const { parseLessonDate } = require("./lesson-record.cjs");   // /수업등록 「날짜」 칸 해석
 const lessonRecorder = require("./lesson-record.cjs")({
   sbSelect, sbInsertMany, sbPatch, sbRpc, onGamesChanged: (ids) => gamesShort.check(ids),
@@ -3847,7 +3850,7 @@ if (process.env.DISCORD_TOKEN) {
     let day = null;
     try { day = await payreqPaidOn.dayOf({ sbSelect }, q); }
     catch (e) { console.error("payreq_day", e?.status || e?.message); return itx.reply({ content: `#${reqId} 결제한 날을 못 읽었어. 잠시 뒤 다시 눌러줘.`, ephemeral: true }); }
-    const pickDay = payreqPaidOn.splitText(day);
+    const pickDay = payreqPaidOn.splitText(day, q);
     const tail = [note, pickDay].filter(Boolean).map((x) => `\n${x}`).join("");
     const rows = (sid, first = []) => [...first, ...(pickDay ? [payreqDayRow(reqId, day.split)] : []), payreqButtons(reqId, pickDay ? null : sid)];
     await payreqIntake.loadProducts();                          // 옛 가격 줄이 가격표를 본다(한 번 읽으면 기억한다)
@@ -3884,7 +3887,9 @@ if (process.env.DISCORD_TOKEN) {
     catch (e) { console.error("payreq_fetch", e?.message); }
     if (!q) { await itx.update({ content: `#${reqId} 신청을 못 찾았어(DB 확인 필요).`, components: [] }); return null; }
     if (q.status !== "pending") {
-      await itx.update({ content: `#${reqId}은 이미 처리됐어(${q.status === "approved" ? "승인" : q.status === "rejected" ? "반려" : q.status}).`, components: [] });
+      // 승인은 됐는데 시간이 안 들어간 시간권이면 다시 넣을 길을 남긴다(승인 직후 서버가 꺼진 때)
+      const again = q.status === "approved" && !q.payment_id && passOfRequest(q);
+      await itx.update({ content: `#${reqId}은 이미 처리됐어(${q.status === "approved" ? "승인" : q.status === "rejected" ? "반려" : q.status}).${again ? " 그런데 산 시간이 아직 안 들어갔어." : ""}`, components: again ? passPayMod.retryRow(reqId, { ok: false, retry: true }) : [] });
       return null;
     }
     return q;
@@ -4032,8 +4037,11 @@ if (process.env.DISCORD_TOKEN) {
       if (await payreqLoadPending(itx, reqId)) await itx.reply({ content: `#${reqId} 상태를 못 바꿨어. 버튼을 다시 눌러줘(신청은 pending 그대로).`, ephemeral: true });
       return;
     }
+    let passed = null;                                          // 직강 시간권이면 넣은 결과(pass-payment.cjs) · 아니면 null
     if (approve) {
       console.log(`[payreq] approve #${reqId} → students.id=${target.id} (승인자 확정)`);
+      if (passOfRequest(q)) await itx.deferUpdate().catch(() => {});   // 시간까지 넣으면 3초를 넘길 수 있어 먼저 받았다고 답한다
+      passed = await passPay.apply(reqId, itx.user.id);         // 못 넣어도 승인은 그대로다 — 결과를 카드에 적고 다시 넣는 버튼을 단다
       emitPaymentConfirmed({ requestId: reqId, kind: q.kind, games: q.games, studentId: target.id, trainerId: q.trainer_id || null }).catch(() => {});   // Item 687 · 기본 OFF
       // 유료 레슨·세트 승인 시 done/paused/prospect 자동 active 전환 + trainer_id 빈칸 채움(Item #680)
       if (isEligibleKind(q.kind)) {
@@ -4065,13 +4073,13 @@ if (process.env.DISCORD_TOKEN) {
       const linked = row && Object.prototype.hasOwnProperty.call(row, "payment_id") ? row.payment_id : undefined;
       if (q.trainer_id == null) trainerPick.tick().catch((e) => console.error("trainer_pick", e?.status || e?.message));   // 담당 고르기 DM(§9.90)
       const autoKind = ["판수", "상담", "세트"].includes(q.kind);
-      const ledgerNote = linked
+      const ledgerNote = (passed ? `\n${passed.ok ? "⏱️" : "⚠️"} ${passed.line}` : "") + (passed && !passed.ok ? "" : linked
         ? `\n🧾 본표 반영: payments #${linked}${row.lesson_enrollment_id ? ` · 등록 #${row.lesson_enrollment_id}` : ""}`
         : (linked === undefined
             ? "\n⚠️ 본표 연결 상태 미확인(§18b 역참조 컬럼 미실행) — 일일 미반영 알림이 잡아."
             : (autoKind
                 ? "\n⚠️ 본표 미반영 — §18d 트리거 미실행이거나 기존 행 연결 실패. 일일 미반영 알림이 잡아."
-                : `\n📎 ${q.kind} 결제는 자동 편입 대상이 아니야 — 수동 편입(SQL) 필요. 일일 미반영 알림에 남아.`));
+                : `\n📎 ${q.kind} 결제는 자동 편입 대상이 아니야 — 수동 편입(SQL) 필요. 일일 미반영 알림에 남아.`)));
       // 원장 행에도 채널·수수료를 싣는다. 시트가 아직 정산 정본이라, 승인 화면에만 보이고
       // 복붙 행에 없으면 그로블 수수료가 원장에서 통째로 누락된다.
       const ch = q.pay_channel || "transfer";
@@ -4098,7 +4106,7 @@ if (process.env.DISCORD_TOKEN) {
       const crLine = payreqIntake.receiptOwnerLine(q);
       const crRows = crLine && !q.cash_receipt_issued_at ? [payreqReceiptRow(reqId)] : [];
       const units = await payreqIntake.loadProducts();
-      await itx.update({
+      await (itx.deferred ? (x) => itx.editReply(x) : (x) => itx.update(x))({
         content:
           `✅ **#${reqId} 승인** — ${q.student_name} · ${won(q.amount)}원 (${q.kind}${q.games ? ` ${payreqIntake.productText(q, units)}` : ""})`
           + ` · 명부 #${target.id} ${target.name}${target.name !== q.student_name ? `(신청명 ${q.student_name})` : ""}`
@@ -4109,7 +4117,7 @@ if (process.env.DISCORD_TOKEN) {
           + nickNote
           + `\n📋 결제_원장 기입 행(복붙):\n\`${ledger}\``
           + `\n⚠️ 기입 전 원장 ${Number(String(q.paid_on).slice(5, 7))}월 구간 중복키(입금일|이름|금액) 확인 · 판수 결제면 레슨로그 결제금액·판수도 갱신.`,
-        components: [...nickRows, ...crRows],
+        components: [...passPayMod.retryRow(reqId, passed), ...nickRows, ...crRows],
       });
     } else {
       await itx.update({ content: `❌ **#${reqId} 반려** — ${q.student_name} · ${Number(q.amount).toLocaleString("ko-KR")}원`, components: [] });
@@ -4131,6 +4139,8 @@ if (process.env.DISCORD_TOKEN) {
           msg = "입금 확인이 안 됐어요. 입금자명과 금액을 한 번만 봐 주세요. 막히면 이무리 원장님께 말해 주세요.";
         } else if (q.kind === "상담") {
           msg = "레벨 테스트 입금을 확인했어요.";
+        } else if (passed?.ok) {
+          msg = passPayMod.studentText(passed);
         } else {
           // 판수가 실제로 들어갔을 때만 그렇게 말한다(본표 연결 확인분). 아니면 사실만.
           const reflected = await sbSelect("payment_requests", `select=payment_id&id=eq.${reqId}&limit=1`)
@@ -4195,6 +4205,21 @@ if (process.env.DISCORD_TOKEN) {
       !(r.components || []).some((c) => String(c.customId || "").startsWith("payreq_cr:")));
     console.log(`[payreq] cash receipt issued #${reqId}`);
     return itx.update({ content: `${itx.message?.content || ""}\n· 현금영수증 발급함 ${stamp}`, components: keep });
+  });
+
+  // 「시간 다시 넣기」 — 승인은 됐는데 산 시간이 안 들어간 직강 시간권(pass-payment.cjs). 이미 들어갔으면 DB 가 그것을 돌려준다(두 번 안 들어간다)
+  client.on("interactionCreate", async (itx) => {
+    if (!itx.isButton()) return;
+    const m = passPayMod.RETRY_RE.exec(String(itx.customId || ""));
+    if (!m) return;
+    if (!isPayreqOwner(itx)) return itx.reply({ content: "오너 전용 버튼이야.", ephemeral: true });
+    const reqId = Number(m[1]);
+    await itx.deferUpdate().catch(() => {});
+    const r = await passPay.apply(reqId, itx.user.id);
+    const keep = (itx.message?.components || []).filter((row) => !(row.components || []).some((c) => passPayMod.RETRY_RE.test(String(c.customId || ""))));
+    const text = String(itx.message?.content || "").split("\n↻ ")[0].slice(0, 1800);
+    return itx.editReply({ content: `${text}\n↻ ${r ? r.line : "시간권 신청이 아니야."}`, components: [...passPayMod.retryRow(reqId, r), ...keep] })
+      .catch((e) => console.error("payreq_pass", reqId, e?.message));
   });
 
   // §28 — 승인된 결제 신청의 신고 닉으로 명부 빈칸 채우기(오너 버튼 · 빈칸만 · 덮어쓰기 없음 · admin_audit 기록).
@@ -7765,6 +7790,7 @@ const depositFirst = depositFirstMod.createDepositFirst({
 });
 const bankMatch = require("./bank-match.cjs").createBankMatch({
   levelTest: depositFirst,                                            // 레벨 테스트비와 같은 입금 글에 기다리는 신청 단추(§9.93)
+  applyPass: (requestId, by) => passPay.apply(requestId, by),            // 직강 시간권이면 산 시간을 넣는다(pass-payment.cjs)
   // 통장 짝 반영 승인 → 담당이 비었으면 고르기 DM(§9.90) · 유비서 결제 확인 안내(Item 687 · 기본 OFF)
   afterApprove: (info) => {
     if (info && info.trainerId == null) trainerPick.tick().catch((e) => console.error("trainer_pick", e?.status || e?.message));
@@ -9461,6 +9487,7 @@ require("./groble-webhook.cjs").mountGrobleWebhook(app, {
   stateGet: opsStateGetStrict,   // 읽기 실패를 「기록 없음」으로 보면 지난 중복 기록을 지운다
   stateSet: opsStateSetStrict,
   createPayreq: insertGroblePayreq,
+  passCards: true,               // 시간권 카드 결제 → 승인 카드. 승인하면 산 시간이 들어간다(pass-payment.cjs)
   payreqCard: (r, o) => (payreqPortalCard ? payreqPortalCard(r, o) : Promise.resolve(false)),
   holdPayreq: holdGroblePayreq,
   fillPaidOn: fillGroblePaidOn,

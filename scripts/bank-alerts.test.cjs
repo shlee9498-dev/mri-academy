@@ -647,7 +647,7 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
   const silent = { log: (x) => logs.push(String(x)), warn: (x) => logs.push(String(x)), error: (x) => logs.push(String(x)) };
   const lastSame = async (row) => (db.bank_alerts.filter((x) => x.account_key === row.account_key && x.direction === "in" && Number(x.amount) === Number(row.amount) && (x.counterparty || null) === (row.counterparty || null))
     .sort((x, y) => Date.parse(y.received_at) - Date.parse(x.received_at))[0]) || null;
-  const match = m.createBankMatch({ sbSelect, sbPatch, sbInsert, now: () => t, log: silent, levelTestFee: async () => 20000, products: async () => products,
+  const deps = {}, match = m.createBankMatch({ applyPass: (...x) => (deps.applyPass ? deps.applyPass(...x) : null), sbSelect, sbPatch, sbInsert, now: () => t, log: silent, levelTestFee: async () => 20000, products: async () => products,
     lowRemaining: async () => (db.students || []).filter((s) => s.status === "active" && Number.isFinite(s.remain)).map((s) => ({ id: s.id, name: s.name, remain: s.remain })),
     autoKnown: () => autoKnown, autoExclude: () => autoExclude,
     ready, stateGet: async (k) => state[k] || null, stateSet: async (k, v) => { state[k] = v; },
@@ -670,7 +670,7 @@ function e2e7({ tables = {}, autoKnown = false, autoExclude = [], ownerId = "own
   const points = () => db.lesson_enrollments.reduce((x, e) => x + Number(e.games_total || 0), 0);
   const last = () => dms[dms.length - 1];
   const buttons = (d = last()) => (d.components || []).flatMap((x) => x.components);
-  return { db, dms, logs, send, click, match, tick, card, points, last, buttons, sbSelect, sbInsert, sbPatch, state, clock: (ms) => { t = ms; }, today: () => new Date(t + 9 * 3600_000).toISOString().slice(0, 10) };
+  return { db, deps, dms, logs, send, click, match, tick, card, points, last, buttons, sbSelect, sbInsert, sbPatch, state, clock: (ms) => { t = ms; }, today: () => new Date(t + 9 * 3600_000).toISOString().slice(0, 10) };
 }
 const DEP33 = "140,000원 입금\n홍길동 → 내 토스뱅크 개인사업자 통장";   // 기존 수강생 레슨 금액 모양(가짜)
 const DEP8 = "290,000원 입금\n김철수 → 내 토스뱅크 개인사업자 통장";    // 명부에 없는 이름 · 직강 금액(가짜)
@@ -1817,13 +1817,14 @@ test("§9.45.8 무작위 순서에서 나온 것 — 먼저 승인한 신청의 
 });
 
 // server.js 의 실제 신청 카드 처리기(payreq_*)를 떼어 돌린다 — 디스코드 · DB 는 가짜
-function realCard(h, sbPatch = h.sbPatch) {
+function realCard(h, sbPatch = h.sbPatch, passRpc = async () => ({ error: "not_pass" })) {
   const src = require("fs").readFileSync(require("path").join(__dirname, "..", "server.js"), "utf8").replace(/\r\n/g, "\n");
   const a = src.indexOf("  const PAYREQ_MARK ="), z = src.indexOf("  // 현금영수증 「발급함」", a);
   assert.ok(a > 0 && z > a, "신청 카드 처리기 자리");
-  const handlers = [], told = [], PO = require("../payreq-paid-on.cjs");
+  const handlers = [], told = [], PO = require("../payreq-paid-on.cjs"), PP = require("../pass-payment.cjs");
   const deps = { client: { on: (_e, f) => handlers.push(f), users: { fetch: async () => ({ send: async (x) => { told.push(x); } }) } }, bankMatch: h.match, isPayreqOwner: () => true,
     process: { env: { MRI_OWNER_ID: "owner1", OWNER_DISCORD_IDS: "owner1" } }, console: { log() {}, warn() {}, error() {} }, discordDM: async (...x) => { told.push(x); },
+    passPayMod: PP, passOfRequest: require("../course-hours.cjs").passOfRequest, passPay: PP.passPayment({ sbSelect: h.sbSelect, sbPatch: h.sbPatch, sbRpc: passRpc, log: { log() {}, warn() {}, error() {} } }),
     emitPaymentConfirmed: async (x) => { told.push(x); }, isEligibleKind: () => false, sbPatch,
     closedTrainers: { clearedTrainer: () => ({}) }, trainerPick: { tick: async () => {} }, payreqPaidOn: { ...PO, fixPaidOn: (d, ...x) => PO.fixPaidOn({ ...d, today: h.today() }, ...x) }, payreqIntake: new Proxy({}, { get: () => () => "" }),
     won: (n) => String(n), staffNameMap: async () => ({}), sbRpc: async () => 0, compareIgn: () => "", NOT_MERGED: "", ensureStudentActiveOnPayment: async () => {}, hasRate: () => false, CHANNEL_LABEL: {}, channelLine: () => "", welcomeGuide: { run: async () => ({}) },
@@ -1837,12 +1838,41 @@ function realCard(h, sbPatch = h.sbPatch) {
   const press = async (customId) => {
     const said = [];
     const itx = { customId, isButton: () => true, isStringSelectMenu: () => false, isModalSubmit: () => false, isFromMessage: () => true, user: { id: "owner1" }, message: { content: screen.content },
-      reply: async (x) => { said.push(x.content); }, update: async (x) => { said.push(x.content); screen.content = x.content; screen.buttons = (x.components || []).flatMap((r) => r.components.map((b) => b.id)); }, followUp: async (x) => { said.push(x.content); } };
+      reply: async (x) => { said.push(x.content); }, update: async (x) => { said.push(x.content); screen.content = x.content; screen.buttons = (x.components || []).flatMap((r) => r.components.map((b) => b.id || b.custom_id)); },
+      deferUpdate: async () => { itx.deferred = true; }, editReply: async (x) => itx.update(x), followUp: async (x) => { said.push(x.content); } };
     await Promise.all(handlers.map((f) => f(itx)));
     return said;
   };
   return { press, told, screen };
 }
+test("직강 시간권 — 신청 카드와 통장 글 버튼 어느 쪽으로 승인해도 산 시간이 들어간다 · DB 가 준비 안 됐으면 다시 넣는 버튼", async () => {
+  const JAN = Date.parse("2027-01-10T12:00:00+09:00");
+  const world = (rows) => { const h = e2e7({ start: JAN, tables: { payment_requests: rows, students: [{ id: 99, name: "홍길동", status: "done", trainer_id: 4, merged_into: null }], payments: [], lesson_enrollments: [] } }); return h; };
+  const row = (o) => ({ id: 41, status: "pending", student_id: 99, student_name: "홍길동", kind: "강의", amount: 290000, quantity: 1, games: null, trainer_id: 4, trainer_name: "무리", pay_channel: "groble", paid_on: "2027-01-10", memo: "그로블 ORDER1 · 이무리 직강 24시간", requested_by: "groble:webhook", hold_note: null, payment_id: null, created_at: new Date(JAN - 3600_000).toISOString(), ...o });
+  const calls = [];
+  let ready = false;
+  const rpc = async (name, a) => { calls.push([name, a.p_payreq_id, a.p_hours, a.p_paid_on]); if (!ready) throw Object.assign(new Error("x"), { status: 404 }); return { ok: true, courseId: 55, paymentId: 66, endsOn: "2027-07-10" }; };
+  const h = world([row()]), card = realCard(h, h.sbPatch, rpc);
+  await card.press("payreq_ok:41");
+  assert.match(card.screen.content, /2027-01-10\*\* → 직강 시간권 24시간 · 새 규칙 · 2027-07-10까지/);
+  assert.equal(calls.length, 0, "승인하기 전에는 넣지 않는다");
+  await card.press("payreq_go:41:99");
+  assert.equal(h.db.payment_requests[0].status, "approved");
+  assert.match(card.screen.content, /직강 24시간은 아직 안 들어갔음 · 시간권 표가 아직 DB 에 없음/);
+  assert.deepEqual(card.screen.buttons, ["payreq_pass:41"]);
+  assert.match((await card.press("payreq_ok:41"))[0], /이미 처리됐어\(승인\)\. 그런데 산 시간이 아직 안 들어갔어/);
+  assert.deepEqual(card.screen.buttons, ["payreq_pass:41"]);
+  // 통장으로 들어온 돈 — 이름이 없어도 금액으로 안다
+  ready = true;
+  const b = world([row({ pay_channel: "transfer", memo: "신청", amount: 150000, requested_by: "owner1" })]);
+  const PP = require("../pass-payment.cjs").passPayment({ sbSelect: b.sbSelect, sbPatch: b.sbPatch, sbRpc: rpc, log: { log() {}, warn() {}, error() {} } });
+  b.deps.applyPass = (id, by) => PP.apply(id, by);
+  b.db.bank_alerts.push({ id: 7, direction: "in", amount: 150000, counterparty: "홍길동", account_key: "toss", occurred_at: "2027-01-10T11:50:00+09:00", received_at: "2027-01-10T11:51:00+09:00", match_status: "none", match_kind: null, match_ref: null });
+  const out = await b.click("bankreq:7:41");
+  assert.match(out.content, /^✅ 반영했어요[\s\S]*직강 8시간 들어감 · 강의 #55 · 2027-07-10까지[\s\S]*결제한 날 2027-01-10 · 직강 시간권 8시간\(방송 안 나감\) · 새 규칙/);
+  assert.deepEqual(calls.at(-1), ["course_pass_apply", 41, 8, "2027-01-10"]);
+  assert.equal(b.db.students[0].status, "active");
+});
 test("§9.45.8 둘째 나중 1 카드의 반려가 DM 의 승인보다 늦게 닿음 — 승인된 채로 두고 실제 상태대로 답한다 · 안내도 안 나간다", async () => {
   const h = guard7([reqRow(41, 55000, 10, { requested_by: "bank:7" })]);
   h.db.bank_alerts.push(alert7({ match_status: "matched", match_kind: "payment_request", match_ref: 41 }));

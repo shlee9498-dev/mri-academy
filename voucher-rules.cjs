@@ -24,12 +24,13 @@ const num = (v) => Number(v || 0);
 
 // 결제한 날 — 승인 화면(payreq-paid-on.cjs) · 통장 글 버튼(bank-match.cjs) · 이용 기간(packsOf)이 모두 이 함수로 정한다(§9.91.8).
 //   own = 신청에 적힌 날 · alert = 짝이 된 입금 알림. 기준은 실제 입금한 날이다.
+//   isNew = 그날 결제한 것이 새 규칙인가(레슨 회차는 R.isNewRule · 직강 시간권은 payreq-paid-on.cjs 가 넘긴다)
 //   은행이 적은 시각(occurred_at)을 읽었으면 그날. 못 읽었으면 알림이 온 날인데, 신청한 날과 규칙이 갈리면(1월 8일 · 9일) 정하지 않고 split 으로 돌려준다 — 원장이 고른다
-function payDay(own, alert) {
+function payDay(own, alert, isNew = R.isNewRule) {
   const seen = alert && (alert.occurred_at || alert.posted_at || alert.received_at);
   if (!seen) return { day: own || null, from: "request" };
   const day = kstDate(seen);
-  if (!alert.occurred_at && own && R.isNewRule(own) !== R.isNewRule(day)) return { day: null, from: "split", split: [own, day].sort() };
+  if (!alert.occurred_at && own && isNew(own) !== isNew(day)) return { day: null, from: "split", split: [own, day].sort() };
   return { day, from: alert.occurred_at ? "bank_alert" : "alert_seen" };
 }
 
