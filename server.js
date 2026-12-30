@@ -9111,7 +9111,7 @@ require("./owner-staff-dm.cjs").mountOwnerStaffDm(app, {
 // ── 원장이 보는 이용 기간(계약 §9.91.8) — 결제일 바로잡기 · 끝나는 날 미루기 · 길이 없이 적힌 그룹 수업 ──
 require("./owner-periods.cjs").mountOwnerPeriods(app, { reqOwner, sbSelect, sbInsert, limit });
 // ── 원장이 회차 넣기(계약 §9.91.9) — 「무료로 드림」 · 「수업 문제로 돌려드림」 을 고르고 넣는다. 디스코드 승인 카드도 같은 함수를 쓴다 ──
-require("./pass-refund.cjs").mountPassRefund(app, { sbSelect, reqOwner, limit });         // 시간권 환불 미리 보기(원장 · 셈만 한다)
+require("./pass-refund.cjs").mountPassRefund(app, { sbSelect, sbRpc, reqOwner, limit });         // 시간권 환불 미리 보기(원장 · 셈만 한다)
 require("./pass-owner.cjs").mountPassOwner(app, { sbSelect, sbInsert, sbRpc, reqOwner, limit });   // 시간권 경고 되돌리기 · 일부 환불에 답하기(원장)
 const passNotices = require("./pass-owner.cjs").passNotices({ sbSelect, sbPatch, sbRpc, ownerDM: (m) => discordDM(process.env.MRI_OWNER_ID, m) });
 require("./pass-consent.cjs").mountPassConsent(app, { sbSelect, sbInsert });             // 시간권 결제 전 동의(판매 스위치가 꺼져 있으면 받지 않는다)

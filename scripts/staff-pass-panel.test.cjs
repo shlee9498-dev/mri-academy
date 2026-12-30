@@ -16,7 +16,7 @@ function panel(hourPass, reply = async () => ({ ok: true, requestId: 1, cardSent
   const els = {}, calls = [], toasts = [], asks = [];
   const el = (id) => (els[id] ||= { _v: "", get value() { return this._v; }, set value(x) { this._v = String(x); }, innerHTML: "", textContent: "", checked: false, disabled: false, focus() {}, insertAdjacentHTML(_w, h) { this.innerHTML += h; } });      // 진짜 입력 칸처럼 글자로 바꿔 담는다
   const fn = new Function("window", "document", "api", "toast", "won", "esc", "confirm",
-    `${block}\nreturn { renderCardPay, cpWon, sendCardPay, loadRefund, refundRow, loadStrikes, voidStrike, attendRow, openCancel, closeCancel, cancelWord, cancelAttend, answerRefund, loadPassTools };`)(
+    `${block}\nreturn { renderCardPay, cpWon, sendCardPay, loadRefund, refundRow, loadStrikes, voidStrike, attendRow, openCancel, closeCancel, cancelWord, cancelAttend, answerRefund, loadPassTools, showRefund };`)(
     { HOUR_PASS: hourPass }, { getElementById: el }, async (p, m, b) => { calls.push([p, m, b]); return reply(p, m, b); }, (t, bad) => toasts.push([t, !!bad]), won, esc, (t) => { asks.push(t); return reply.yes !== false; });
   fn.renderCardPay();
   return { ...fn, el, calls, toasts, asks, page: el("cardwrap").innerHTML, set: (o) => { for (const [k, v] of Object.entries(o)) el(k).value = v; } };
@@ -87,7 +87,7 @@ const TERM = { newRule: true, paidWon: 290000, hours: 24, paidOn: "2027-01-09", 
 const pass = (on, usedHours, term = TERM) => {            // 서버 pass-refund.cjs 가 보내는 모양
   const r = refundPreview({ term, usedMinutes: usedHours * 60, on });
   return { courseId: 1, status: "active", rule: r.rule, paidOn: r.paidOn, endsOn: r.endsOn, days: r.days, paidWon: r.paidWon, hours: r.hours, usedHours: r.usedHours, leftHours: r.leftHours,
-    within7Days: !!r.withinDays, ended: r.ended, usedWon: r.usedWon, feeWon: r.feeWon, refundWon: r.refundWon, byUsWon: refundPreview({ term, usedMinutes: usedHours * 60, on, byUs: true }).refundWon };
+    within7Days: !!r.withinDays, ended: r.ended, usedWon: r.usedWon, feeWon: r.feeWon, refundWon: r.refundWon, byUsWon: refundPreview({ term, usedMinutes: usedHours * 60, on, byUs: true }).refundWon, refunds: [], refundState: null, refundedOn: null, keptOn: null };
 };
 
 test("7일 안 · 그 뒤 · 기간이 끝난 뒤", () => {
@@ -161,7 +161,7 @@ test("경고 되돌리기 — 서버가 준 대로 보이고, 까닭을 적고 �
   list = [];
   await p.voidStrike(13, {});
   assert.deepEqual(p.calls.slice(2), [["/api/owner/course-strikes/13/void", "POST", { reason: "우리 사정" }], ["/api/owner/course-attendance?studentId=12", undefined, undefined], ["/api/owner/course-strikes?studentId=12", undefined, undefined]]);
-  assert.deepEqual(p.toasts.at(-1), ["되돌렸어요. 1시간이 돌아왔어요", false]);
+  assert.deepEqual(p.toasts.at(-1), ["명부 번호 12 · 되돌렸어요. 1시간이 돌아왔어요", false]);
   assert.match(text(p.el("sk_out").innerHTML), /경고나 빠진 시간이 없어요/);
 });
 
@@ -199,25 +199,26 @@ test("출석 취소 — 돌아올 시간을 먼저 보여 주고, 「안 온 것
   await p.loadStrikes({});
   p.openCancel(31);
   assert.equal(p.calls.length, 2, "여는 것만으로는 아무것도 안 보낸다");
+  assert.match(p.el("at_f31").innerHTML, /되돌리는 단추는 없어요\. 잘못 취소했으면 같은 수업에 출석을 다시 적어 주세요/); assert.equal(p.el("at_h31").textContent, "");
   assert.match(p.el("at_f31").innerHTML, /type="checkbox" onchange/); assert.doesNotMatch(p.el("at_f31").innerHTML, /checked/);
-  assert.deepEqual([p.el("at_w31").textContent, p.el("at_g31").textContent], ["우리 사정으로 취소하면 3시간이 돌아와요", "우리 사정으로 취소"]);
+  assert.deepEqual([p.el("at_w31").textContent, p.el("at_g31").textContent], ["명부 번호 12 · 우리 사정으로 취소하면 3시간이 돌아와요", "우리 사정으로 취소"]);
   await p.cancelAttend(31, {});
   assert.deepEqual([p.calls.length, p.toasts.at(-1)], [2, ["까닭을 두 글자 이상 적어 주세요", true]]);
   p.set({ at_r31: " 잘못 적음 " });
   await p.cancelAttend(31, {});
   assert.deepEqual(p.calls[2], ["/api/owner/course-attendance/31/cancel", "POST", { reason: "잘못 적음", noShow: false }]);
-  assert.deepEqual([p.calls.length, p.toasts.at(-1)], [5, ["출석을 취소했어요. 남은 시간은 15시간이에요", false]], "보낸 뒤 두 목록을 다시 읽는다");
+  assert.deepEqual([p.calls.length, p.toasts.at(-1)], [5, ["명부 번호 12 · 출석을 취소했어요. 남은 시간은 15시간이에요", false]], "보낸 뒤 두 목록을 다시 읽는다");
   p.el("at_n31").checked = true; p.cancelWord(31);
-  assert.match(p.el("at_w31").textContent, /^3시간이 돌아와요\. 그다음 안 온 규칙대로 다시 빠져요/); assert.equal(p.el("at_g31").textContent, "안 온 것으로 바꾸기");
+  assert.match(p.el("at_w31").textContent, /^명부 번호 12 · 3시간이 돌아와요\. 예약이 있던 수업이면 안 온 규칙대로 다시 빠져요$/); assert.match(p.el("at_h31").textContent, /^예약 없이 적은 출석이면 빠지는 시간이 없고/); assert.equal(p.el("at_g31").textContent, "안 온 것으로 바꾸기");
   out = { ...out, deductMinutes: 180, minutesLeft: 720 };
   await p.cancelAttend(31, {});
-  assert.deepEqual([p.calls[5][2].noShow, p.toasts.at(-1)[0]], [true, "안 온 것으로 바꿨어요. 3시간이 빠졌어요. 남은 시간은 12시간이에요"]);
+  assert.deepEqual([p.calls[5][2].noShow, p.toasts.at(-1)[0]], [true, "명부 번호 12 · 안 온 것으로 바꿨어요. 3시간이 빠졌어요. 남은 시간은 12시간이에요"]);
   p.el("at_n32").checked = true;                                   // 고를 수 없는 줄은 남아 있던 값이 있어도 안 보낸다
   p.openCancel(32); p.set({ at_r32: "잘못 적음" });
-  assert.equal(p.el("at_w32").textContent, "우리 사정으로 취소하면 1회가 돌아와요"); assert.doesNotMatch(p.el("at_f32").innerHTML, /checkbox/);
+  assert.equal(p.el("at_w32").textContent, "명부 번호 12 · 우리 사정으로 취소하면 이 줄의 1회를 되돌려요"); assert.match(p.el("at_h32").textContent, /^같은 날 다른 시간도 들었으면 남은 회차가 그대로일 수 있어요/); assert.doesNotMatch(p.el("at_f32").innerHTML, /checkbox/);
   out = { ok: true, attendanceId: 32, unitsLeft: 3 };
   await p.cancelAttend(32, {});
-  assert.deepEqual([p.calls[8][2], p.toasts.at(-1)[0]], [{ reason: "잘못 적음", noShow: false }, "출석을 취소했어요. 남은 회차는 3회예요"]);
+  assert.deepEqual([p.calls[8][2], p.toasts.at(-1)[0]], [{ reason: "잘못 적음", noShow: false }, "명부 번호 12 · 출석을 취소했어요. 남은 회차는 3회예요"]);
   p.openCancel(31); p.closeCancel(31);
   assert.equal(p.el("at_f31").innerHTML, ""); assert.match(p.el("at_b31").innerHTML, /openCancel\(31\)/);
 });
@@ -234,24 +235,102 @@ test("출석 취소 — 못 하면 까닭을 알려 주고, 경고를 못 읽어
 test("일부 환불에 답하기 — 새로 산 시간권에만 있고, 「환불했어」는 돌려드린 금액을 보고 한 번 더 답해야 간다", async () => {
   const shown = panel(ON), unknown = { courseId: 1, rule: "unknown", hours: 8, usedHours: 0, leftHours: 8, paidWon: null };
   assert.match(text(shown.refundRow(pass("2027-01-17", 6))), /「계속 쓰셔」로 되돌릴 수 없는 때가 있어요\. .*나중에 모두 돌려드렸으면 여기서 「환불했어」를 다시 눌러 주세요\. 환불했어 계속 쓰셔$/);
-  for (const r of [pass("2027-01-17", 6), unknown]) assert.match(shown.refundRow(r), /answerRefund\(1,'refunded',this\)[\s\S]*answerRefund\(1,'kept',this\)/);
+  for (const r of [pass("2027-01-17", 6), unknown]) assert.match(shown.refundRow(r), /answerRefund\(1,'refunded'\)[\s\S]*answerRefund\(1,'kept'\)/);
   assert.doesNotMatch(shown.refundRow({ rule: "old", hours: 8, usedHours: 2, leftHours: 6, fromGames: 8, paidWon: null }), /answerRefund/);
 
   let state = "refunded", list = [{ day: "2027-01-20", won: 50000, from: "groble" }, { day: "2027-01-22", won: null, from: "groble" }, { day: "2027-01-25", won: 30000, from: "unlinked" }], fail = "";
-  const reply = async (path, m) => { if (fail) throw new Error(fail); return m === "POST" ? { ok: true, courseId: 1, state } : { courseId: 1, hours: 24, paidWon: 290000, refunds: list }; };
-  const p = panel(ON, reply), btn = {};
-  reply.yes = false; await p.answerRefund(1, "refunded", btn);
-  assert.deepEqual(p.calls, [["/api/owner/course-passes/1/refunds", undefined, undefined]], "아니라고 하면 안 보낸다"); assert.equal(btn.disabled, false);
-  assert.match(p.asks[0], /직강 24시간 · 낸 돈 290,000원\n\n돌려드린 금액\n· 1월 20일 50,000원 \(그로블 알림\)\n· 1월 22일 금액 모름 \(그로블 알림\)\n· 1월 25일 30,000원 \(어느 결제인지 안 적힘\)\n\n「환불했어」로 적을까요\?/);
-  reply.yes = true; list = []; await p.answerRefund(1, "refunded", btn);
-  assert.match(p.asks[1], /돌려드린 기록이 없어요\. 통장과 그로블을 먼저/);
-  assert.deepEqual([p.calls.at(-1), p.toasts.at(-1)], [["/api/owner/course-passes/1/refund-answer", "POST", { answer: "refunded" }], ["환불했다고 적었어요. 새 예약이 멈춰요", false]]);
-  await p.answerRefund(1, "kept", btn); assert.match(p.toasts.at(-1)[0], /모두 돌려드린 기록이 있어서/);
-  state = null; await p.answerRefund(1, "kept", btn); assert.match(p.toasts.at(-1)[0], /계속 쓴다고 적었어요/); assert.equal(p.asks.length, 2, "「계속 쓰셔」는 묻지 않는다");
-  await p.answerRefund(1, "refunded", btn); assert.deepEqual(p.calls.at(-1)[2], { answer: "refunded" }, "「계속 쓰셔」 뒤에도 바꿀 수 있다");
-  const n = p.calls.length; fail = "unavailable"; await p.answerRefund(1, "refunded", btn);
-  assert.deepEqual([p.calls.length, p.asks.length, btn.disabled], [n + 1, 3, false], "금액을 못 읽으면 묻지도 보내지도 않는다"); assert.match(p.toasts.at(-1)[0], /못 읽었어요/);
-  fail = "not_found"; await p.answerRefund(1, "kept", btn); assert.match(p.toasts.at(-1)[0], /찾지 못했어요/);
+  const reply = async (path, m) => { if (/preview/.test(path)) return { studentId: 12, on: "2027-01-17", passes: [{ ...pass("2027-01-17", 6), refundState: state }] }; if (fail) throw new Error(fail); return m === "POST" ? { ok: true, courseId: 1, state } : { courseId: 1, studentId: 12, hours: 24, paidWon: 290000, refunds: list }; };
+  const p = panel(ON, reply), sent = () => p.calls.filter((c) => c[1] === "POST").map((c) => c[2].answer), last = () => p.toasts.at(-1);
+  await p.answerRefund(1, "refunded"); assert.equal(p.calls.length, 0, "불러온 분이 없으면 아무것도 안 한다");
+  p.set({ rf_sid: "12", rf_on: "2027-01-17" }); await p.loadRefund({});
+  p.set({ rf_sid: "99" });                                        // 칸에 다른 번호를 적다 말아도 보던 분이다
+  reply.yes = false; await p.answerRefund(1, "refunded");
+  assert.deepEqual(p.calls.slice(1), [["/api/owner/course-passes/1/refunds", undefined, undefined]], "아니라고 하면 안 보낸다"); assert.equal(p.el("rf_y1").disabled, false);
+  assert.match(p.asks[0], /^명부 번호 12\n직강 24시간 · 낸 돈 290,000원\n\n돌려드린 금액\n· 1월 20일 50,000원 \(그로블 알림\)\n· 1월 22일 금액 모름 \(그로블 알림\)\n· 1월 25일 30,000원 \(어느 결제인지 안 적힘\)\n\n「환불했어」로 적을까요\?/);
+  await p.answerRefund(1, "kept"); assert.match(p.asks[1], /^명부 번호 12\n\n「계속 쓰셔」로 적을까요\?/); assert.deepEqual(sent(), []);
+  reply.yes = true; list = []; await p.answerRefund(1, "refunded");
+  assert.match(p.asks[2], /돌려드린 기록이 없어요\. 통장과 그로블을 먼저/);
+  assert.deepEqual([sent(), last()], [["refunded"], ["명부 번호 12 · 환불했다고 적었어요. 새 예약이 멈춰요", false]]);
+  assert.equal(p.calls.at(-1)[0], "/api/owner/refund-preview?studentId=12&on=2027-01-17", "적은 뒤 보던 분의 지금 상태를 다시 읽는다");
+  await p.answerRefund(1, "kept"); assert.match(last()[0], /^명부 번호 12 · 모두 돌려드린 기록이 있어서/);
+  state = null; await p.answerRefund(1, "kept"); assert.equal(last()[0], "명부 번호 12 · 계속 쓴다고 적었어요. 예약도 그대로 돼요");
+  await p.answerRefund(1, "refunded"); assert.equal(sent().at(-1), "refunded", "「계속 쓰셔」 뒤에도 바꿀 수 있다");
+  const n = [sent().length, p.asks.length]; fail = "unavailable"; await p.answerRefund(1, "refunded");
+  assert.deepEqual([[sent().length, p.asks.length], p.el("rf_y1").disabled], [n, false], "금액을 못 읽으면 묻지도 보내지도 않는다"); assert.match(last()[0], /^명부 번호 12 · .*못 읽었어요/);
+  fail = "not_found"; await p.answerRefund(1, "kept"); assert.match(last()[0], /^명부 번호 12 · .*찾지 못했어요/);
+});
+
+// 답을 붙잡아 두었다가 원할 때 돌려주는 가짜 서버
+const held = (when, answer) => { let go; const gate = new Promise((r) => { go = r; }); return { go, reply: async (path, m, b) => { if (when(path, m)) await gate; return answer(path, m, b); } }; };
+const refundReply = (path, m) => (/preview/.test(path) ? { studentId: Number(/studentId=(\d+)/.exec(path)[1]), on: "2027-01-17", passes: [{ ...pass("2027-01-17", 6), courseId: /=12/.test(path) ? 1 : 2 }] } : m === "POST" ? { ok: true, state: "refunded" } : { courseId: 1, studentId: 12, hours: 24, paidWon: 290000, refunds: [] });
+
+test("되풀이 막기 — 「환불했어」 답이 늦는 사이 다른 분을 불렀으면 창을 띄우지 않고 그만둔다", async () => {
+  const h = held((path) => /\/refunds$/.test(path), refundReply), p = panel(ON, h.reply);
+  p.set({ rf_sid: "12" }); await p.loadRefund({});
+  const slow = p.answerRefund(1, "refunded");
+  p.set({ rf_sid: "34" }); await p.loadRefund({});
+  h.go(); await slow;
+  assert.deepEqual([p.asks, p.calls.filter((c) => c[1] === "POST")], [[], []], "묻지도 보내지도 않는다");
+  assert.deepEqual(p.toasts, [["명부 번호 12 · 그 사이 다른 분을 불러서 그만뒀어요. 적은 것은 없어요", true]]);
+  assert.match(text(p.el("rf_out").innerHTML), /^명부 번호 34 /);
+  // 서버가 말한 번호가 보던 분과 달라도 그만둔다
+  const q = panel(ON, async (path, m) => (/\/refunds$/.test(path) ? { ...refundReply(path, m), studentId: 77 } : refundReply(path, m)));
+  q.set({ rf_sid: "12" }); await q.loadRefund({}); await q.answerRefund(1, "refunded");
+  assert.deepEqual([q.asks.length, q.calls.filter((c) => c[1] === "POST").length], [0, 0]); assert.match(q.toasts[0][0], /다른 분의 시간권/);
+});
+
+test("보내는 동안 두 단추를 함께 잠그고, 늦게 끝나도 보고 있는 다른 분의 화면은 안 건드린다", async () => {
+  const h = held((_p, m) => m === "POST", refundReply), p = panel(ON, h.reply);
+  p.set({ rf_sid: "12" }); await p.loadRefund({});
+  const slow = p.answerRefund(1, "kept");
+  assert.deepEqual([p.el("rf_y1").disabled, p.el("rf_k1").disabled], [true, true]);
+  await p.answerRefund(1, "refunded"); assert.equal(p.calls.length, 2, "겹쳐 눌러도 하나만 간다");
+  assert.equal(p.refundRow(pass("2027-01-17", 6)).match(/ disabled>/g).length, 2, "그 사이 다시 그려도 잠겨 있다");
+  p.set({ rf_sid: "34" }); await p.loadRefund({});
+  const n = p.calls.length; h.go(); await slow;
+  assert.equal(p.calls.length, n, "다른 분을 보고 있으면 다시 안 읽는다"); assert.match(p.toasts.at(-1)[0], /^명부 번호 12 · /);
+  assert.deepEqual([p.el("rf_y1").disabled, p.el("rf_k1").disabled], [false, false]); assert.doesNotMatch(p.refundRow(pass("2027-01-17", 6)), / disabled>/);
+});
+
+test("환불 미리 보기 — 앞사람의 답이 늦게 와도 지금 보는 분을 덮지 않는다", async () => {
+  const h = held((path) => /=12/.test(path), refundReply), p = panel(ON, h.reply);
+  p.set({ rf_sid: "12" }); const slow = p.loadRefund({});
+  p.set({ rf_sid: "34" }); await p.loadRefund({});
+  h.go(); await slow;
+  assert.match(text(p.el("rf_out").innerHTML), /^명부 번호 34 /);
+});
+
+test("이미 돌려드린 돈은 「돌려줄 돈」 옆에 따로 보이고, 빼지 않은 금액이라고 적는다", () => {
+  const { refundRow } = panel(ON), row = (o) => text(refundRow({ ...pass("2027-01-17", 6), ...o }));
+  const g = { day: "2027-01-12", won: 50000, from: "groble" };
+  assert.match(row({ refunds: [g] }), /돌려줄 돈 188,500원 이미 돌려드린 돈을 빼지 않은 금액이에요 이미 돌려드린 돈 1월 12일 50,000원 \(그로블 알림\) 결제한 지 .*217,500원이에요\. 이것도 빼지 않은 금액이에요/);
+  assert.match(row({ refunds: [g, { ...g, day: "2027-01-13", won: null }] }), /1월 13일 금액 모름 \(그로블 알림\) 그로블은 그때까지의 합으로 알릴 때도 있어요/);
+  assert.doesNotMatch(row({}), /이미 돌려드린|빼지 않은/);
+  assert.match(row({ rule: "unknown", refundWon: null, refunds: [g] }), /이미 돌려드린 돈 1월 12일 50,000원/);
+});
+
+test("카드에 지금 무엇으로 적혀 있는지 보인다", () => {
+  const { refundRow } = panel(ON);
+  for (const [o, want] of [[{}, "아직 고른 것이 없어요"], [{ refundState: "refunded", refundedOn: "2027-02-03" }, "지금은 「환불했어」로 적혀 있어요 (2월 3일)"], [{ refundState: "refunded", keptOn: "2027-02-04" }, "돌려드린 기록이 있어서 지금은 환불한 것으로 봐요"],
+    [{ keptOn: "2027-02-04" }, "지금은 「계속 쓰셔」로 적혀 있어요 (2월 4일)"], [{ refundState: "unclear" }, "환불 기록이 있는데 아직 안 골랐어요"], [{ refundState: "unclear", keptOn: "2027-02-04" }, "「계속 쓰셔」로 적은 뒤(2월 4일) 환불이 또 적혔어요. 다시 골라 주세요"]])
+    assert.ok(text(refundRow({ ...pass("2027-01-17", 6), ...o })).includes(want), want);
+});
+
+test("되풀이 막기 — 경고 되돌리기는 누구의 무엇인지 묻고, 앞사람 일이 늦게 끝나도 지금 적던 까닭을 지우지 않는다", async () => {
+  const answer = (path, m) => (m === "POST" ? { ok: true, minutesBack: 60, unitsLeft: 5, minutesLeft: 900, deductMinutes: 0 } : /attendance/.test(path) ? { studentId: 12, items: [seen()] } : { ...none, strikes: [strike({ bookingId: 13, warningNo: 3, minutes: 60 })] });
+  for (const run of [(p) => p.voidStrike(13, {}), (p) => p.cancelAttend(31, {})]) {
+    const h = held((_p, m) => m === "POST", answer), p = panel(ON, h.reply);
+    p.set({ sk_sid: "12", sk_r13: "가짜 까닭", at_r31: "가짜 까닭" }); await p.loadStrikes({});
+    const slow = run(p);
+    p.set({ sk_sid: "34" }); await p.loadStrikes({});
+    const n = p.calls.length; h.go(); await slow;
+    assert.equal(p.calls.length, n, "34번 화면을 다시 그리지 않는다"); assert.match(p.toasts.at(-1)[0], /^명부 번호 12 · /);
+  }
+  const no = async (...a) => answer(...a); no.yes = false;
+  const p = panel(ON, no); p.set({ sk_sid: "12", sk_r13: "가짜 까닭" }); await p.loadStrikes({});
+  assert.match(text(p.el("sk_out").innerHTML), /^명부 번호 12 · 지금 경고 0번/);
+  await p.voidStrike(13, {});
+  assert.deepEqual([p.asks[0], p.calls.length, p.el("sk_r13").value], ["명부 번호 12\n경고 3번째 · 1시간 빠짐 · 직강 1월 20일 오후 7:00\n\n이 기록을 되돌릴까요?", 2, "가짜 까닭"], "아니라고 하면 안 보내고 까닭은 남는다");
 });
 
 test("출석과 경고 화면이 읽는 이름이 서버가 보내는 이름과 같다", () => {

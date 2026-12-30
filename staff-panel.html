@@ -927,61 +927,89 @@ function refundBox(){
       <button type="button" class="btn sm" onclick="loadRefund(this)">환불 금액 보기</button></div>
     <div id="rf_out" aria-live="polite" style="margin-top:9px"></div></section>`;
 }
+// 지금 보고 있는 분과 날 — 칸에 다른 번호를 적다 말아도, 늦게 온 답이 있어도 이 번호로 가른다. seq 는 마지막에 부른 것만 그리려고 센다
+let RF={ sid:"", on:"", seq:0 };
+const RF_BUSY=new Set();                                // 답을 보내는 중인 시간권 — 두 단추를 함께 잠근다
+const RF_FROM={ groble:"그로블 알림", payment:"결제 기록", unlinked:"어느 결제인지 안 적힘" };
+const rfBack=(x)=>`${atDay(x.day)} ${x.won==null?"금액 모름":won(x.won)+"원"} (${RF_FROM[x.from]})`;
 function refundRow(p){
   const cell=(label,value,note)=>`<div><div class="muted" style="font-size:11px">${label}</div><b>${value}</b>${note?`<div class="muted" style="font-size:11px">${note}</div>`:""}</div>`;
   const grid=(cells)=>`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:9px 12px;margin-top:8px">${cells.join("")}</div>`;
   const time=(note)=>[cell("쓴 시간",rfHours(p.usedHours),note), cell("남은 시간",rfHours(p.leftHours))];
   const paid=p.paidWon==null?"낸 돈 모름":`낸 돈 ${won(p.paidWon)}원`;
+  // 이미 돌려드린 돈은 더하지도 빼지도 않고 그대로 보인다 — 그로블이 그때까지의 합으로 알릴 때가 있다
+  const past=p.refunds||[], sums=past.filter(x=>x.from==="groble").length>1;
+  const back=past.length?[`<div style="grid-column:1/-1"><div class="muted" style="font-size:11px">이미 돌려드린 돈</div>${past.map(x=>`<div style="font-size:13px;font-weight:700">${esc(rfBack(x))}</div>`).join("")}${sums?'<div class="muted" style="font-size:11px">그로블은 그때까지의 합으로 알릴 때도 있어요</div>':""}</div>`]:[];
   if(p.rule==="old") return `<div class="srow"><b>전에 산 회차를 바꾼 ${esc(p.hours)}시간</b> <span class="muted">${p.fromGames==null?"":`바꾸기 전 ${esc(p.fromGames)}회 · `}${paid}</span>${grid(time())}
     <div style="font-size:13px;margin-top:8px"><span class="badge warn">확인</span> 전 환불 규칙이라 금액이 안 나와요. 전 규칙으로 따로 셈해 주세요. 바꾸기 전보다 적게 돌려드리면 안 돼요</div></div>`;
-  if(p.rule!=="new"||p.refundWon==null) return `<div class="srow"><b>직강 ${esc(p.hours)}시간</b> <span class="muted">${paid}</span>${grid(time())}
+  if(p.rule!=="new"||p.refundWon==null) return `<div class="srow"><b>직강 ${esc(p.hours)}시간</b> <span class="muted">${paid}</span>${grid([...time(),...back])}
     <div style="font-size:13px;margin-top:8px"><span class="badge warn">확인</span> 금액을 셈하지 못했어요. 환불하는 날, 결제한 날, 낸 돈을 확인해 주세요</div>${refundAnswer(p)}</div>`;
   const H=window.HOUR_PASS, why=!H?"":p.ended?"이용 기간이 끝나서 돌려드릴 돈이 없어요":p.within7Days?`${H.REFUND_DAYS}일 안이라 안 쓴 시간 값을 전부 돌려드려요`:`${H.REFUND_DAYS}일이 지나서 결제 금액의 ${H.REFUND_FEE}%를 빼요`;
   return `<div class="srow"><b>직강 ${esc(p.hours)}시간</b> <span class="muted">${paid} · <span style="white-space:nowrap">결제 ${esc(p.paidOn)}</span> · <span style="white-space:nowrap">${esc(p.endsOn)}까지</span></span>
-    ${grid([...time(p.usedWon==null?"":`${won(p.usedWon)}원어치`), cell("빼는 돈",`${won(p.feeWon)}원`), cell("돌려줄 돈",`${won(p.refundWon)}원`)])}
+    ${grid([...time(p.usedWon==null?"":`${won(p.usedWon)}원어치`), cell("빼는 돈",`${won(p.feeWon)}원`), cell("돌려줄 돈",`${won(p.refundWon)}원`,back.length?"이미 돌려드린 돈을 빼지 않은 금액이에요":""), ...back])}
     <div class="muted" style="font-size:12px;margin-top:8px">${p.days===0?"결제한 날이에요":`결제한 지 ${esc(p.days)}일 됐어요`}. ${why}</div>
-    ${p.byUsWon==null?"":`<div class="muted" style="font-size:12px;margin-top:3px">우리 쪽 사정으로 그만두면 ${won(p.byUsWon)}원이에요</div>`}${refundAnswer(p)}</div>`;
+    ${p.byUsWon==null?"":`<div class="muted" style="font-size:12px;margin-top:3px">우리 쪽 사정으로 그만두면 ${won(p.byUsWon)}원이에요${back.length?". 이것도 빼지 않은 금액이에요":""}</div>`}${refundAnswer(p)}</div>`;
 }
 // 일부만 환불했을 때 이 시간권을 어떻게 할지 적는 곳. 돈은 보내지 않고, 잘못 눌렀으면 다른 쪽을 누르면 바뀐다
+const refundNow=(p)=>p.refundState==="refunded"?(p.refundedOn?`지금은 「환불했어」로 적혀 있어요 (${atDay(p.refundedOn)})`:"돌려드린 기록이 있어서 지금은 환불한 것으로 봐요")
+  :p.refundState==="unclear"?(p.keptOn?`「계속 쓰셔」로 적은 뒤(${atDay(p.keptOn)}) 환불이 또 적혔어요. 다시 골라 주세요`:"환불 기록이 있는데 아직 안 골랐어요")
+  :p.keptOn?`지금은 「계속 쓰셔」로 적혀 있어요 (${atDay(p.keptOn)})`:"아직 고른 것이 없어요";
 function refundAnswer(p){
-  const id=Number(p.courseId);
+  const id=Number(p.courseId), off=RF_BUSY.has(id)?" disabled":"";
   return `<div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--line);font-size:12px"><b>일부만 환불했다면 골라 주세요</b>
+    <div style="margin-top:3px;font-weight:700">${esc(refundNow(p))}</div>
     <div class="muted" style="margin:3px 0 7px">「환불했어」를 누르면 새 예약이 멈추고, 「계속 쓰셔」로 되돌릴 수 없는 때가 있어요. 여기서 돈을 보내지는 않아요. 나중에 모두 돌려드렸으면 여기서 「환불했어」를 다시 눌러 주세요.</div>
-    <div style="display:flex;flex-wrap:wrap;gap:6px 8px"><button type="button" class="btn sm" onclick="answerRefund(${id},'refunded',this)">환불했어</button>
-      <button type="button" class="btn sm" onclick="answerRefund(${id},'kept',this)">계속 쓰셔</button></div></div>`;
+    <div style="display:flex;flex-wrap:wrap;gap:6px 8px"><button type="button" class="btn sm" id="rf_y${id}" onclick="answerRefund(${id},'refunded')"${off}>환불했어</button>
+      <button type="button" class="btn sm" id="rf_k${id}" onclick="answerRefund(${id},'kept')"${off}>계속 쓰셔</button></div></div>`;
 }
-// 「환불했어」는 돌려드린 금액을 보고 한 번 더 답해야 간다. 금액을 못 읽으면 보내지 않는다
-const RF_FROM={ groble:"그로블 알림", payment:"결제 기록", unlinked:"어느 결제인지 안 적힘" };
-function refundAsk(r){
-  const rows=r.refunds.map(x=>`· ${atDay(x.day)} ${x.won==null?"금액 모름":won(x.won)+"원"} (${RF_FROM[x.from]})`);
-  return `직강 ${r.hours}시간 · 낸 돈 ${won(r.paidWon)}원\n\n${rows.length?"돌려드린 금액\n"+rows.join("\n"):"돌려드린 기록이 없어요. 통장과 그로블을 먼저 봐 주세요"}\n\n「환불했어」로 적을까요?\n새 예약이 멈춰요. 모두 돌려드린 기록이 있으면 「계속 쓰셔」로 되돌릴 수 없어요.`;
+// 둘 다 누구 것인지 보고 한 번 더 답해야 간다. 「환불했어」는 돌려드린 금액도 보이고, 금액을 못 읽으면 보내지 않는다
+function refundAsk(r,sid){
+  const rows=r.refunds.map(x=>`· ${rfBack(x)}`);
+  return `명부 번호 ${sid}\n직강 ${r.hours}시간 · 낸 돈 ${won(r.paidWon)}원\n\n${rows.length?"돌려드린 금액\n"+rows.join("\n"):"돌려드린 기록이 없어요. 통장과 그로블을 먼저 봐 주세요"}\n\n「환불했어」로 적을까요?\n새 예약이 멈춰요. 모두 돌려드린 기록이 있으면 「계속 쓰셔」로 되돌릴 수 없어요.`;
 }
-async function answerRefund(id,answer,btn){
-  btn.disabled=true;
-  if(answer==="refunded"){
-    let r; try{ r=await api(`/api/owner/course-passes/${id}/refunds`); }
-    catch(e){ toast(RF_ERR[e.message]||(e.message==="not_found"?"그 시간권을 찾지 못했어요":"돌려드린 금액을 못 읽었어요. 잠시 뒤 다시 눌러 주세요"),true); btn.disabled=false; return; }
-    if(!confirm(refundAsk(r))){ btn.disabled=false; return; }
-  }
+const keptAsk=(sid)=>`명부 번호 ${sid}\n\n「계속 쓰셔」로 적을까요?\n남은 시간을 그대로 쓰고 새 예약도 돼요.`;
+function rfLock(id,on){
+  RF_BUSY[on?"add":"delete"](id);
+  for(const k of ["y","k"]){ const b=document.getElementById(`rf_${k}${id}`); if(b) b.disabled=on; }
+}
+async function answerRefund(id,answer){
+  const sid=RF.sid, say=(t,bad)=>toast(`명부 번호 ${sid} · ${t}`,bad);         // 누른 때 보고 있던 분
+  if(!sid||RF_BUSY.has(id)) return;
+  rfLock(id,true);
+  let sent=false;
   try{
+    if(answer==="refunded"){
+      let r; try{ r=await api(`/api/owner/course-passes/${id}/refunds`); }
+      catch(e){ say(RF_ERR[e.message]||(e.message==="not_found"?"그 시간권을 찾지 못했어요":"돌려드린 금액을 못 읽었어요. 잠시 뒤 다시 눌러 주세요"),true); return; }
+      if(sid!==RF.sid){ say("그 사이 다른 분을 불러서 그만뒀어요. 적은 것은 없어요",true); return; }
+      if(Number(r.studentId)!==Number(sid)){ say("다른 분의 시간권이라 그만뒀어요. 환불 금액을 다시 불러 주세요",true); return; }
+      if(!confirm(refundAsk(r,sid))) return;
+    }else if(!confirm(keptAsk(sid))) return;
+    sent=true;
     const r=await api(`/api/owner/course-passes/${id}/refund-answer`,"POST",{answer});
-    if(answer==="refunded") toast("환불했다고 적었어요. 새 예약이 멈춰요");
-    else if(r.state==="refunded") toast("모두 돌려드린 기록이 있어서 계속 쓰는 것으로 바꿀 수 없어요. 결제 기록을 먼저 봐 주세요",true);
-    else toast("계속 쓴다고 적었어요. 예약도 그대로 돼요");
-  }catch(e){ toast(RF_ERR[e.message]||(e.message==="not_found"?"그 시간권을 찾지 못했어요":"적혔는지 확인하지 못했어요. 다시 눌러 주세요"),true); }
-  btn.disabled=false;
+    if(answer==="refunded") say("환불했다고 적었어요. 새 예약이 멈춰요");
+    else if(r.state==="refunded") say("모두 돌려드린 기록이 있어서 계속 쓰는 것으로 바꿀 수 없어요. 결제 기록을 먼저 봐 주세요",true);
+    else say("계속 쓴다고 적었어요. 예약도 그대로 돼요");
+  }catch(e){ say(RF_ERR[e.message]||(e.message==="not_found"?"그 시간권을 찾지 못했어요":"적혔는지 확인하지 못했어요. 카드에 적힌 지금 상태를 봐 주세요"),true); }
+  finally{ rfLock(id,false); }
+  if(sent&&sid===RF.sid) await showRefund();             // 지금 무엇으로 적혀 있는지 다시 읽는다. 다른 분을 보고 있으면 건드리지 않는다
 }
 async function loadRefund(btn){
-  const sid=document.getElementById("rf_sid").value.trim(), on=document.getElementById("rf_on").value, out=document.getElementById("rf_out");
-  out.innerHTML="";                                    // 앞에 본 분의 금액이 남아 있지 않게 먼저 지운다
-  if(!/^[1-9]\d*$/.test(sid)){ toast("명부 번호를 확인해 주세요",true); return; }
-  btn.disabled=true;
+  const sid=document.getElementById("rf_sid").value.trim(), ok=/^[1-9]\d*$/.test(sid);
+  RF={ sid:ok?sid:"", on:document.getElementById("rf_on").value, seq:RF.seq+1 };
+  document.getElementById("rf_out").innerHTML="";       // 앞에 본 분의 금액이 남아 있지 않게 먼저 지운다
+  if(!ok){ toast("명부 번호를 확인해 주세요",true); return; }
+  btn.disabled=true; await showRefund(); btn.disabled=false;
+}
+async function showRefund(){
+  const { sid, on }=RF, seq=++RF.seq;
+  let html;
   try{
     const r=await api(`/api/owner/refund-preview?studentId=${sid}${on?`&on=${encodeURIComponent(on)}`:""}`);
-    out.innerHTML=`<div style="font-weight:700;margin:0 0 6px">명부 번호 ${esc(r.studentId)} · ${esc(r.on)}에 환불하면</div>`
+    html=()=>`<div style="font-weight:700;margin:0 0 6px">명부 번호 ${esc(r.studentId)} · ${esc(r.on)}에 환불하면</div>`
       +(r.passes.length?`<div style="display:grid;gap:8px">${r.passes.map(refundRow).join("")}</div>`:'<div class="muted">이분에게는 시간권이 없어요</div>');
-  }catch(e){ out.innerHTML=`<div class="muted">${RF_ERR[e.message]||"환불 금액을 못 불러왔어요. 잠시 뒤 다시 눌러 주세요"}</div>`; }
-  btn.disabled=false;
+  }catch(e){ html=()=>`<div class="muted">${RF_ERR[e.message]||"환불 금액을 못 불러왔어요. 잠시 뒤 다시 눌러 주세요"}</div>`; }
+  if(seq===RF.seq) document.getElementById("rf_out").innerHTML=html();      // 그 사이 다시 불렀으면 늦게 온 답은 버린다
 }
 
 // ── 직강 출석과 경고(원장 · /api/owner/course-attendance · course-strikes · 계약 §9.92.3) — 무엇을 되돌릴 수 있고 얼마가 돌아오는지는 서버가 정한다. 여기서 셈하지 않는다
@@ -990,7 +1018,7 @@ const SK_ERR={ invalid_query:"명부 번호를 확인해 주세요", reason_requ
   not_found:"그 기록을 찾지 못했어요", owner_only:CP_ERR.owner_only, login_required:CP_ERR.login_required };
 const skDay=(iso)=>iso?new Date(iso).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",month:"long",day:"numeric",hour:"numeric",minute:"2-digit"}):"날짜 모름";
 let SK_SID="";                                         // 지금 보고 있는 분 — 칸에 다른 번호를 적다 말아도 보던 분을 다시 부른다
-let AT={};                                             // 화면에 떠 있는 출석 줄(출석 번호 → 서버가 준 줄)
+let AT={}, ST={};                                      // 화면에 떠 있는 출석 줄과 경고 줄(번호 → 서버가 준 줄)
 function strikeBox(){
   return `<section class="ops"><h2 class="ops-h">직강 출석과 경고</h2>
     <div class="muted" style="font-size:11px;margin-bottom:9px">잘못 적은 출석을 취소하거나 경고를 되돌려요. 까닭은 기록에 남아요.</div>
@@ -1017,6 +1045,8 @@ function openCancel(id){
   document.getElementById("at_b"+id).innerHTML="";
   document.getElementById("at_f"+id).innerHTML=`<div style="margin-top:9px;padding-top:9px;border-top:1px solid var(--line)">
     <div id="at_w${id}" aria-live="polite" style="font-size:13px;font-weight:700"></div>
+    <div id="at_h${id}" class="muted" style="font-size:12px;margin-top:3px"></div>
+    <div class="muted" style="font-size:12px;margin-top:3px">출석 취소를 되돌리는 단추는 없어요. 잘못 취소했으면 같은 수업에 출석을 다시 적어 주세요</div>
     ${a.canNoShow?`<label style="display:flex;gap:7px;align-items:center;min-height:36px;font-size:13px"><input id="at_n${id}" type="checkbox" onchange="cancelWord(${id})"> 수업에 안 온 것이에요</label>`:""}
     <div style="display:flex;flex-wrap:wrap;gap:6px 8px;margin-top:6px">
       <input id="at_r${id}" maxlength="200" autocomplete="off" placeholder="취소하는 까닭" aria-label="출석을 취소하는 까닭" style="flex:1;min-width:150px">
@@ -1027,8 +1057,10 @@ function openCancel(id){
 }
 const atNoShow=(id)=>!!(AT[id].canNoShow&&document.getElementById("at_n"+id).checked);
 function cancelWord(id){
-  const a=AT[id], miss=atNoShow(id), back=atNone(a)?"빠진 것이 없어서 돌아올 것도 없어요":`${atAmount(a)}${a.minutes==null?"가":"이"} 돌아와요`;
-  document.getElementById("at_w"+id).textContent=miss?`${back}. 그다음 안 온 규칙대로 다시 빠져요. 빠진 시간은 누른 뒤에 알려 드려요`:`우리 사정으로 취소하면 ${back}`;
+  // 회차로 산 강의는 같은 날 다른 칸과 묶어 세서, 이 줄을 취소해도 남은 회차가 그대로일 때가 있다
+  const a=AT[id], miss=atNoShow(id), old=a.minutes==null, back=atNone(a)?"빠진 것이 없어서 돌아올 것도 없어요":old?`이 줄의 ${atAmount(a)}를 되돌려요`:`${atAmount(a)}이 돌아와요`;
+  document.getElementById("at_w"+id).textContent=`명부 번호 ${SK_SID} · `+(miss?`${back}. 예약이 있던 수업이면 안 온 규칙대로 다시 빠져요`:`우리 사정으로 취소하면 ${back}`);
+  document.getElementById("at_h"+id).textContent=miss?"예약 없이 적은 출석이면 빠지는 시간이 없고 불참 기록도 안 남아요. 빠진 시간은 누른 뒤에 알려 드려요":old&&!atNone(a)?"같은 날 다른 시간도 들었으면 남은 회차가 그대로일 수 있어요. 남은 회차는 누른 뒤에 알려 드려요":"";
   document.getElementById("at_g"+id).textContent=miss?"안 온 것으로 바꾸기":"우리 사정으로 취소";
 }
 function closeCancel(id){
@@ -1036,22 +1068,23 @@ function closeCancel(id){
   document.getElementById("at_b"+id).innerHTML=`<button type="button" class="btn sm" onclick="openCancel(${id})">출석 취소</button>`;
 }
 async function cancelAttend(id,btn){
-  const reason=document.getElementById("at_r"+id).value.trim(), noShow=atNoShow(id);
+  const sid=SK_SID, say=(t,bad)=>toast(`명부 번호 ${sid} · ${t}`,bad), reason=document.getElementById("at_r"+id).value.trim(), noShow=atNoShow(id);
   if(reason.length<2){ toast(SK_ERR.reason_required,true); return; }
   btn.disabled=true;
   try{
     const r=await api(`/api/owner/course-attendance/${id}/cancel`,"POST",{reason,noShow});
     const left=r.minutesLeft!=null?`. 남은 시간은 ${rfHours(r.minutesLeft/60)}이에요`:r.unitsLeft!=null?`. 남은 회차는 ${Number(r.unitsLeft)}회예요`:"";
-    toast((!noShow?"출석을 취소했어요":r.deductMinutes>0?`안 온 것으로 바꿨어요. ${rfHours(r.deductMinutes/60)}이 빠졌어요`:"안 온 것으로 바꿨어요. 빠진 시간은 없어요")+left);
+    say((!noShow?"출석을 취소했어요":r.deductMinutes>0?`안 온 것으로 바꿨어요. ${rfHours(r.deductMinutes/60)}이 빠졌어요`:"안 온 것으로 바꿨어요. 빠진 시간은 없어요")+left);
   }catch(e){
-    toast(SK_ERR[e.message]||"취소됐는지 확인하지 못했어요. 아래 목록을 다시 봐 주세요",true);
+    say(SK_ERR[e.message]||"취소됐는지 확인하지 못했어요. 출석 목록을 다시 봐 주세요",true);
     if(e.message==="reason_required"){ btn.disabled=false; return; }             // 적던 까닭은 남긴다
   }
-  await showStrikes();
+  if(sid===SK_SID) await showStrikes();                  // 다른 분을 보고 있으면 거기 적던 까닭을 지우지 않는다
 }
+const strikeWhat=(s)=>s.kind==="warning"?`경고 ${s.warningNo==null?"":`${s.warningNo}번째`}`.trim():s.kind==="late"?"늦은 취소":"안 옴";
+const strikeLost=(s)=>s.minutes>0?` · ${rfHours(s.minutes/60)} 빠짐`:"";
 function strikeRow(s){
-  const id=Number(s.bookingId), lost=s.minutes>0?` · ${rfHours(s.minutes/60)} 빠짐`:"";
-  const what=s.kind==="warning"?`경고 ${s.warningNo==null?"":`${esc(s.warningNo)}번째`}`:s.kind==="late"?"늦은 취소":"안 옴";
+  const id=Number(s.bookingId), lost=strikeLost(s), what=esc(strikeWhat(s));
   const head=`<b>${what}${lost}</b> <span class="muted">${s.personal?"개인레슨":"직강"} · <span style="white-space:nowrap">${esc(skDay(s.slotStart))}</span></span>`;
   if(s.voidedAt) return `<div class="srow" style="opacity:.75">${head}<div class="muted" style="font-size:12px;margin-top:3px">되돌렸어요${s.voidReason?`. 까닭: ${esc(s.voidReason)}`:""}</div></div>`;
   if(!s.canVoid) return `<div class="srow">${head}<div class="muted" style="font-size:12px;margin-top:3px">세 번째 경고에서 시간이 이미 빠졌어요. 세 번째를 먼저 되돌리면 이것도 되돌릴 수 있어요</div></div>`;
@@ -1081,21 +1114,24 @@ async function showStrikes(){
       return title(`명부 번호 ${esc(r.studentId)} · 출석`)+(rows.length?list(rows.slice(0,8)):'<div class="muted">직강 출석이 없어요</div>')
         +(more.length?`<details style="margin-top:8px"><summary>전 출석 ${more.length}개 더 보기</summary><div style="margin-top:8px">${list(more)}</div></details>`:"");
     },"출석을 못 불러왔어요. 잠시 뒤 다시 눌러 주세요"),
-    put("sk_out","/api/owner/course-strikes",(r)=>title(`지금 경고 ${esc(r.warnings.count)}번`)
-      +(r.strikes.length?list(r.strikes.map(strikeRow)):'<div class="muted">경고나 빠진 시간이 없어요</div>'),"경고를 못 불러왔어요. 잠시 뒤 다시 눌러 주세요")]);
+    put("sk_out","/api/owner/course-strikes",(r)=>{
+      if(sid===SK_SID) ST=Object.fromEntries(r.strikes.map(s=>[s.bookingId,s]));
+      return title(`명부 번호 ${esc(sid)} · 지금 경고 ${esc(r.warnings.count)}번`)+(r.strikes.length?list(r.strikes.map(strikeRow)):'<div class="muted">경고나 빠진 시간이 없어요</div>'); },"경고를 못 불러왔어요. 잠시 뒤 다시 눌러 주세요")]);
 }
 async function voidStrike(id,btn){
-  const reason=document.getElementById("sk_r"+id).value.trim();
+  const sid=SK_SID, s=ST[id], say=(t,bad)=>toast(`명부 번호 ${sid} · ${t}`,bad), reason=document.getElementById("sk_r"+id).value.trim();
+  if(!s) return;
   if(reason.length<2){ toast(SK_ERR.reason_required,true); return; }
+  if(!confirm(`명부 번호 ${sid}\n${strikeWhat(s)}${strikeLost(s)} · ${s.personal?"개인레슨":"직강"} ${skDay(s.slotStart)}\n\n이 기록을 되돌릴까요?`)) return;       // 적던 까닭은 남는다
   btn.disabled=true;
   try{
     const r=await api(`/api/owner/course-strikes/${id}/void`,"POST",{reason});
-    toast(r.minutesBack>0?`되돌렸어요. ${rfHours(r.minutesBack/60)}이 돌아왔어요`:"경고를 되돌렸어요");
+    say(r.minutesBack>0?`되돌렸어요. ${rfHours(r.minutesBack/60)}이 돌아왔어요`:"경고를 되돌렸어요");
   }catch(e){
-    toast(SK_ERR[e.message]||"되돌려졌는지 확인하지 못했어요. 아래 목록을 다시 봐 주세요",true);
+    say(SK_ERR[e.message]||"되돌려졌는지 확인하지 못했어요. 경고 목록을 다시 봐 주세요",true);
     if(e.message==="reason_required"){ btn.disabled=false; return; }             // 적던 까닭은 남긴다
   }
-  await showStrikes();
+  if(sid===SK_SID) await showStrikes();
 }
 
 // ── 📊 전적 스냅샷 (Phase T1, owner 전용) — server 라우트는 읽기전용 게이트 밖이라 직접 호출 ──
