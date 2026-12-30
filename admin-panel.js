@@ -99,7 +99,7 @@ module.exports = function mountAdminPanel(app, deps) {
   //
   // ⚠️ 무효 행은 **모든 집계에서 아예 없는 것으로** 취급한다 — 금액과 판수 **양쪽**에서
   //    빠져야 판당 단가(금액/판수)가 유지된다. 금액만 빼면 단가가 내려가 지급률이 틀어진다.
-  //    (실측 근거: 이희훈 120,000/30판 → 무효 1건 제외 후 80,000/20판 = 4,000원 동일)
+  //    (실측 근거: 가짜O 120,000/30판 → 무효 1건 제외 후 80,000/20판 = 4,000원 동일)
   //
   // 목록 조회는 **필터하지 않는다.** 무효 행이 화면에서 사라지면 「왜 매출이 줄었나」를
   // 운영자가 추적할 수 없다. 목록은 표시하고, 집계만 뺀다.
@@ -585,7 +585,7 @@ module.exports = function mountAdminPanel(app, deps) {
       let computed = students.map((s) => computeStudent(s, payByStu[s.id] || [], sessByStu[s.id] || [], gradByTrainer));
 
       // ── 등록(enrollment) 기준 스코프 (C2) ─────────────────────────────
-      // 화면이 담당을 구분하지 못해 준구가 이미 등록된 판수를 중복 신청할 뻔한 사고(정희준)의 수정.
+      // 화면이 담당을 구분하지 못해 준구가 이미 등록된 판수를 중복 신청할 뻔한 사고(가짜U)의 수정.
       // 스코프 단위를 학생에서 등록으로 내린다 — 단 **조회 기준만** 바꾸고 산출은 건드리지 않는다.
       // 안전한 이유: computeTrainer가 내부에서 `x.trainer_id === st.id`로 다시 거르므로,
       // 여기서 목록을 넓혀도 트레이너 정산액은 종전과 바이트 단위로 같다. 그래서 스코프 필터는
@@ -609,7 +609,7 @@ module.exports = function mountAdminPanel(app, deps) {
       }
 
       // ── 로스터(C4) — 포함 기준을 "학생 담당"에서 "등록 담당 OR 세션 담당"으로 바꾼다 ──
-      // 주현성(60) 사고: students.trainer_id=현태 · 등록 #102도 현태인데 8/16 세션 6판은
+      // 가짜Q 사고: students.trainer_id=현태 · 등록 #102도 현태인데 8/16 세션 6판은
       // 준구가 진행했다. 준구 명의 등록이 없어 담당 필터에 안 걸렸고 준구 화면에서 학생이
       // 통째로 사라졌다. 사이트 FAQ가 "레슨생은 특정 트레이너에 묶이지 않는다·병행 가능"을
       // 명시하므로 정책이 맞고 필터가 틀렸다 — 세션 담당을 포함 기준에 더한다.
@@ -632,7 +632,7 @@ module.exports = function mountAdminPanel(app, deps) {
       } else {
         // degrade(뷰 부재·조회 실패만 이 분기로 온다): 등록 담당 ∪ 세션 담당 2경로 재구성.
         // 3번째 경로(students.trainer_id)는 로스터 정책이라 코드가 임의 복원하지 않는다 —
-        // 뷰가 죽으면 하홍진(72)·박지훈(76)형 학생이 화면에서 빠진다(step1 §2-2에 기록된
+        // 뷰가 죽으면 가명1·가명2형 학생이 화면에서 빠진다(step1 §2-2에 기록된
         // 한계 그대로다. 조용히 넓히는 것보다 기록된 좁힘이 낫다).
         // 빈 배열은 "행 0"과 "실패"를 못 가르지만(catch가 []로 눌렀다), 재학생이 있는 한
         // 뷰 행 0은 실패뿐이라 실무상 안전하다.
@@ -644,7 +644,7 @@ module.exports = function mountAdminPanel(app, deps) {
       for (const r of roster) rosterRowByKey[`${r.trainer_id}:${r.student_id}`] = r;
       // is_prospect = 등록도 세션도 없는 학생(미결제 대기). 뷰가 student 단위로 내므로
       // 어느 트레이너 행에서 읽어도 값이 같다. 관제탑 8/19 판정 2 — 이들을 담당 화면에서
-      // 지우지 않고 **배지로 구분**한다(하홍진 72·박지훈 76이 이 형태다).
+      // 지우지 않고 **배지로 구분**한다(가명1·가명2가 이 형태다).
       const prospectByStu = {};
       for (const r of roster) if (r.is_prospect != null) prospectByStu[r.student_id] = !!r.is_prospect;
 
@@ -658,7 +658,7 @@ module.exports = function mountAdminPanel(app, deps) {
         // 차감(진행판수)에는 개시잔액이 **반드시** 들어간다 — 그게 이관 시점까지의 진행분이다.
         usedByStu[s.student_id] = (usedByStu[s.student_id] || 0) + Number(s.games || 0);
         // 최근수업만 개시잔액을 뺀다. 그 행의 played_at은 수업일이 아니라 **이관일**(2026-07-19)이라
-        // 김해주·박성민·이희훈처럼 실세션이 없는 학생까지 "7/19에 수업함"으로 보인다.
+        // 가짜E·가짜F·가짜O처럼 실세션이 없는 학생까지 "7/19에 수업함"으로 보인다.
         // 판별은 created_by='seed' — 실측상 seed 54행이 전부 7/19이고 7/19에 비-seed 행은 0이라
         // 정확히 갈린다. 날짜+판수 휴리스틱은 못 쓴다(seed 최소 판수가 5라 소량 행을 놓친다).
         // created_by가 없는 축소 select로 떨어진 환경에서는 undefined라 종전대로 동작한다.
