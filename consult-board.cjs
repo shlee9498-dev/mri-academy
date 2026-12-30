@@ -17,6 +17,7 @@
 "use strict";
 
 const { GROUP_LENGTHS } = require("./lesson-lengths.cjs");
+const { isHeldUnpaid } = require("./level-test-intake.cjs");
 
 const TYPES = ["level_test", "clan", "general"];
 // consult_type 이 비어 있는 옛 행 — kind 로 읽는다. direct_lecture(봇 「강의」 로그)는 상담이 아니라 보드에서 뺀다.
@@ -94,6 +95,7 @@ function stageOf({ row, booking, app }) {
 function depositOf({ row, app, type }) {
   if (row?.paid_status === "refunded") return "refunded";
   if (row?.paid_status === "paid" || row?.payment_id != null || app?.deposit_confirmed_at) return "confirmed";
+  if (isHeldUnpaid(row)) return "waiting";                      // 입금 뒤 신청(§9.93)
   if (type !== "level_test" || row?.charge_type === "free") return "none";
   if (row && !app && row.charge_type == null && !Number(row.fee)) return "none";
   return "waiting";
@@ -651,6 +653,7 @@ module.exports = function mountConsultBoard(app, deps) {
       if (card.booking && slotKeys) return fail(res, 409, "use_booking");
       if (b.status !== undefined && card.stage === "done") return fail(res, 409, "already_done");
       if (b.status !== undefined && card.stage === "closed") return fail(res, 409, "closed");
+      if (at && isHeldUnpaid(card.row)) return fail(res, 409, "deposit_waiting");      // 입금 전에는 시간을 못 잡는다(§9.93)
       const patch = {};
       if (b.type !== undefined && !card.booking && !card.app && b.type !== card.type) {
         patch.consult_type = b.type;
@@ -697,6 +700,7 @@ module.exports = function mountConsultBoard(app, deps) {
       if (card.booking) return fail(res, 409, "use_booking");
       if (card.stage === "done") return fail(res, 409, "already_done");
       if (card.stage === "closed") return fail(res, 409, "closed");
+      if (isHeldUnpaid(card.row)) return fail(res, 409, "deposit_waiting");
       await patchRow(card.row, { status: "done", done_at: at, ...(card.row.handler_id == null ? { handler_id: req.staff.id } : {}) });
       await audit(req.staff, "consult.done", card.row.id, {});
       await sendCard(res, await reload(card), req.staff);

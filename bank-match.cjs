@@ -5,6 +5,7 @@ const { isClosedId, isClosedUtm, isLessonKind, clearedTrainer, UNASSIGNED_NAME }
 const { dayUnknown, dayOf, fixPaidOn, ruleText } = require("./payreq-paid-on.cjs");
 const { payDay } = require("./voucher-rules.cjs");
 const { NEW_RULES_FROM } = require("./lesson-rules.js");
+const { HELD_BY, isFree } = require("./level-test-intake.cjs");
 // ═══════════════ 입금 알림 → 열린 신청 짝 찾기 · 오너 DM (계약 §9.45 · docs/bank-alerts.md §9 · 지휘 10/28) ═══════════════
 // 통장 알림(bank_alerts 한 줄)이 「입금 · 금액 읽음」이면 열린 신청 셋 중에서 짝 후보를 찾아 오너에게 DM 한 통을 보낸다.
 // ⚠️ payments 행 · 결제 신청 승인은 서버가 혼자 만들지 않는다(통장 1줄 = payments 1행은 지금처럼 회계 대조 · 오너가 지킨다).
@@ -692,17 +693,17 @@ function createBankMatch(deps) {
         ? safe(sbSelect("intake_applications", `select=id,real_name,display_name,created_at&status=in.(booked,tested)&deposit_confirmed_at=is.null&created_at=gte.${since}&limit=20`), "intake")
         : Promise.resolve([]),
       // /go 상담(registered_by go)은 결제 요청(대기)이 같은 손님 짝으로 이미 있다 — 같은 사람이 두 후보로 잡히면 「multiple」이 된다(§9.49)
-      safe(sbSelect("consults", `select=id,student_name,kind,fee,created_at,depositor_name&paid_status=eq.unpaid&fee=eq.${amt}&created_at=gte.${since}&or=(registered_by.is.null,registered_by.neq.go)&limit=20`), "consults"),
+      safe(sbSelect("consults", `select=id,student_name,kind,fee,created_at,depositor_name,charge_type&paid_status=eq.unpaid&fee=eq.${amt}&created_at=gte.${since}&or=(registered_by.is.null,registered_by.neq.go)&limit=20`), "consults"),
     ]);
     // 사이트 신청서(/api/apply)로 들어온 레벨 테스트는 금액 칸이 비어 있다(fee 0) — 레벨 테스트비와 같은 입금이면 후보에 넣는다(§9.55 · 오너 11/3 「입금주셨으니 가장 우선」)
     const site = levelFee === amt && amt > 0
-      ? await safe(sbSelect("consults", `select=id,student_name,kind,fee,created_at,depositor_name&paid_status=eq.unpaid&fee=eq.0&source=eq.site&registered_by=is.null&kind=eq.consult&created_at=gte.${since}&limit=20`), "consults(site)")
+      ? await safe(sbSelect("consults", `select=id,student_name,kind,fee,created_at,depositor_name,charge_type&paid_status=eq.unpaid&fee=eq.0&source=eq.site&or=(registered_by.is.null,registered_by.eq.${HELD_BY})&kind=eq.consult&created_at=gte.${since}&limit=20`), "consults(site)")
       : [];
     for (const r of site) if (!co.some((x) => x.id === r.id)) co.push(r);
     return [
       ...(await freeRequests(pr, alert)).map((r) => ({ kind: "payment_request", id: r.id, name: depositorName(r), amount: r.amount, games: r.games, created_at: r.created_at, product: r.kind || null, student_id: r.student_id || null })),
       ...ia.map((r) => ({ kind: "intake", id: r.id, name: r.display_name ? `${r.real_name || ""}(${r.display_name})` : r.real_name, amount: amt, created_at: r.created_at, product: "레벨 테스트" })),
-      ...co.map((r) => ({ kind: "consult", id: r.id, name: r.student_name, amount: Number(r.fee) || amt, created_at: r.created_at, product: Number(r.fee) ? (r.kind || "상담") : "사이트 레벨 테스트 신청",
+      ...co.filter((r) => !isFree(r)).map((r) => ({ kind: "consult", id: r.id, name: r.student_name, amount: Number(r.fee) || amt, created_at: r.created_at, product: Number(r.fee) ? (r.kind || "상담") : "사이트 레벨 테스트 신청",
         ...(r.depositor_name ? { code: consultCode(r.id) } : {}) })),
     ];
   }
@@ -1070,11 +1071,14 @@ function createBankMatch(deps) {
     catch (_) { log.warn(`[bank-match] alert=${alertId} release failed`); return false; }
   }
 
+  // 레벨 테스트비와 같은 입금 글에 입금을 기다리는 신청 단추를 단다(§9.93 · deposit-first.cjs) — pick = 이어 둔 상담 번호 · 0 짝 없음 · -1 달지 않음
+  const waitingFor = async (alert, msg, pick) => (deps.levelTest && pick >= 0 ? deps.levelTest.attach({ alert, pick, ...msg }) : msg);
+
   // 이미 이어진 입금 줄의 실제 상태(§9.45.8) — 신청을 읽어서 말한다(읽기에 실패하면 던진다)
   //   done 들어감 · stuck 이 입금이 만든 신청이 승인 전에 멈춤 · waiting 짝 신청이 승인 전 · dropped 우리가 거둔 신청에 이어진 채 남음 · closed 반려 · paired 상담 등
   async function linkedState(row) {
     const n = Number(row.match_ref), what = `${KIND_LABEL[row.match_kind] || row.match_kind} #${n}`;
-    if (row.match_kind !== "payment_request") return { state: "paired", text: `${what} 와 짝이에요\n→ 신청 상태를 확인하고 진행해 주세요`, components: [] };
+    if (row.match_kind !== "payment_request") return { state: "paired", ...(await waitingFor(row, { text: `${what} 와 짝이에요\n→ 신청 상태를 확인하고 진행해 주세요`, components: [] }, row.match_kind === "consult" ? n : -1)) };
     const q = (await sbSelect("payment_requests", `select=id,status,requested_by,decided_by&id=eq.${n}&limit=1`))[0];
     if (!q) return { state: "closed", text: `이어진 ${what} 을 못 찾았어요\n→ 통장과 결제 기록을 보고 직접 처리해 주세요`, components: [] };
     if (q.status === "approved") return { state: "done", text: `이미 ${what} 로 처리됐어요`, components: [] };
@@ -1317,7 +1321,10 @@ function createBankMatch(deps) {
     }
     const components = d.spent ? conflictButtons(row.id, d.spent) : applied && applied.ok ? [] : buttonsFor(row, inf);
     const line = `[bank-match] id=${row.id} match=${d.status}${d.spent ? " spent" : ""}${d.pick ? ` ${d.pick.kind}#${d.pick.id}` : ""}${inf ? ` infer=t${inf.tier}/${inf.picks.length}${inf.ambiguous.length ? "/amb" : ""}` : ""}${auto ? ` auto=${auto}` : ""}`;
-    return { line, text: dmText(row, d, auto, inf, applied), components, result: { ...patch, auto, infer: inf ? { tier: inf.tier, picks: inf.picks.length, ambiguous: inf.ambiguous.length } : null, applied } };
+    // 이미 입금 확인됐거나(paid) 회차로 들어갔거나(known) 결제 신청 · 앱 신청의 돈이면 단추를 달지 않는다
+    const pick = auto === "paid" || auto === "known" || d.spent || (d.pick && d.pick.kind !== "consult") ? -1 : d.pick ? Number(d.pick.id) : 0;
+    const msg = await waitingFor(row, { text: dmText(row, d, auto, inf, applied), components }, pick);
+    return { line, ...msg, result: { ...patch, auto, infer: inf ? { tier: inf.tier, picks: inf.picks.length, ambiguous: inf.ambiguous.length } : null, applied } };
   }
 
   // ═══ 다시 알리기(§9.45.8 ⑤) — 원장이 못 본 입금을 찾아 DM 만 보낸다. 포인트 · 승인은 건드리지 않는다 ═══
