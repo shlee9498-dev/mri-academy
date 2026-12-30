@@ -649,7 +649,7 @@ function createPayreqHarness({
   fillImpl = null,
   dm = true,
   channel = true,
-  passCards = true,
+  passCards = true, passRefunded,
 } = {}) {
   let at = NOW;
   const dms = [];
@@ -731,7 +731,7 @@ function createPayreqHarness({
     stateSet: async (k, v) => { opsState[k] = v; },
     createPayreq,
     payreqCard,
-    passCards,
+    passCards, passRefunded,
     fetch: async (_u, o) => { posts.push(JSON.parse(o.body).content); return { ok: sw.channel, status: sw.channel ? 200 : 500 }; },
     env: () => ({ OWNER_API_KEY: OWNER_KEY, GROBLE_ALERT_WEBHOOK_URL: "https://discord.example/alert", ...env }),
     now: () => at,
@@ -1130,6 +1130,25 @@ test("저장을 못 하면 503 · 다시 오면 그때 들어간다 · 카드만
   sent = true;
   assert.equal((await c.send(official())).statusCode, 200);
   assert.deepEqual([c.createdPayreqs.length, c.cardCalls.length], [1, 2]);
+});
+
+test("환불한 시간권은 이용 기간 알림에서 저절로 빠진다 — 승인된 신청만 · 취소 요청은 아님 · 못 적으면 다시 받는다", async () => {
+  const marked = []; let fail = false;
+  const h = createPayreqHarness({ passRefunded: async (id, day) => { if (fail) throw new Error("db_down"); marked.push([id, day]); return true; } });
+  await h.send(official());
+  await h.send(official({ type: "payment.cancel_requested", id: "evt_r1", cancel: { requestedAt: "2026-12-24T10:00:00+09:00" } }));
+  h.paymentRequests[0].status = "approved";
+  await h.send(official({ type: "payment.cancel_requested", id: "evt_r2", cancel: { requestedAt: "2026-12-24T11:00:00+09:00" } }));
+  assert.equal(marked.length, 0);
+  fail = true;
+  const refund = official({ type: "payment.refunded", id: "evt_r3", refund: { amount: 50000, partialRefund: true, refundedAt: "2026-12-25T10:00:00+09:00" } });
+  assert.equal((await h.send(refund)).statusCode, 503);
+  fail = false;
+  assert.equal((await h.send(refund)).statusCode, 200);
+  assert.equal(marked.length, 1);
+  assert.equal(marked[0][0], 700);
+  assert.match(marked[0][1], /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(h.dms.at(-1), /이용 기간 알림에서는 뺐어/);
 });
 
 test("취소 · 환불은 조용히 넘기지 않는다 — 이미 승인된 신청 번호 · 일부 환불 두 번 · 취소가 먼저 온 주문", async () => {

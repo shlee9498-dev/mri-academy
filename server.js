@@ -9493,6 +9493,7 @@ require("./groble-webhook.cjs").mountGrobleWebhook(app, {
   passCards: true,               // 시간권 카드 결제 → 승인 카드. 승인하면 산 시간이 들어간다(pass-payment.cjs)
   payreqCard: (r, o) => (payreqPortalCard ? payreqPortalCard(r, o) : Promise.resolve(false)),
   holdPayreq: holdGroblePayreq,
+  passRefunded: passPay.markRefunded,      // 환불한 시간권은 이용 기간 알림에서 뺀다
   fillPaidOn: fillGroblePaidOn,
   ownerDM: (m) => discordDM(process.env.MRI_OWNER_ID, m),
   fetch: (...a) => fetch(...a),
@@ -10371,7 +10372,7 @@ REQUIRED_SCHEMA.payment_requests =
 // DDL 실행 후 채워지면 판정 1순위가 되고, #13·#15 같은 "금액이 다른 대응 행"도 연결로 해소된다.
 SCHEMA_OPTIONAL.payment_requests = [...(SCHEMA_OPTIONAL.payment_requests || []), "payment_id", "lesson_enrollment_id"];
 // 직강 시간권(2027-01-09) — 표가 없으면 전과 똑같이 움직인다. 판매 스위치를 켜기 전에 셋 다 OK 여야 한다(실행을 확인하면 필수로 올린다)
-SCHEMA_OPTIONAL.course_terms = ["ends_on"];
+SCHEMA_OPTIONAL.course_terms = ["ends_on", "refunded_on"];
 SCHEMA_OPTIONAL.course_strikes = ["units"];
 SCHEMA_OPTIONAL.pass_agreements = ["terms_text"];
 

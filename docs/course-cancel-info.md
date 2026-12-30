@@ -82,3 +82,5 @@
 - `book_course_slot`: 인자 그대로. 답에 `hours_short`가 더 생긴다
 - `cancel_booking`: 인자 그대로. 새 규칙이면 경고와 차감까지 한 번에 하고 `warningNo`, `deductMinutes`를 돌려준다. 같은 예약을 두 번 불러도 한 번만 된다
 - `course_pass_ending()`: 이용 기간이 30일이나 7일 남은 분. `studentId`, `courseId`, `endsOn`, `daysLeft`(30 또는 7), `hoursLeft`, `noticeKey`. 하루 걸러도 빠지지 않게 30은 30~8일, 7은 7~0일 남은 동안 나온다. 보냈는지는 봇이 `noticeKey`로 기억한다
+  - 환불한 시간권은 저절로 빠진다. 그로블이 환불을 알려 왔을 때, 그 강의나 같은 주문번호에 이은 환불 기록이 있을 때, 그 강의 결제가 모두 무효일 때다. 강의를 끝난 것으로 바꾸지 않아도 된다
+  - `refundCheck`가 true면 그분께 어느 강의인지 안 적힌 환불 기록이 있다. **수강생에게 보내지 말고** 원장에게 묻는다. 환불 줄에 `course_id`를 적으면 풀린다

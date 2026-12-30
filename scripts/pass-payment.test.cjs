@@ -87,6 +87,15 @@ test("못 넣었을 때 — 까닭을 적고, 다시 누르면 될 수 있는 �
   for (const q of [Q({ paid_on: "2027-01-08" }), Q({ kind: "판수" }), Q({ memo: "통합반", amount: 429000 })]) { const w = world(q); assert.equal(await w.api.apply(7, "9"), null); assert.equal(w.calls.length, 0); }
 });
 
+test("환불한 시간권 — 그 신청으로 산 시간권에만 환불한 날을 적는다 · 표나 칸이 없으면 조용히 지나가고 다른 오류는 던진다", async () => {
+  const mark = async (out) => { const seen = []; const api = passPayment({ log: console, sbPatch: async (...a) => { seen.push(a); if (out instanceof Error) throw out; return out; } }); return [await api.markRefunded("7", "2027-02-01"), seen]; };
+  assert.deepEqual(await mark([{}]), [true, [["course_terms", "payreq_id=eq.7&origin=eq.pass", { refunded_on: "2027-02-01" }]]]);
+  assert.equal((await mark([]))[0], false);
+  const err = (o) => Object.assign(new Error("x"), o);
+  for (const body of ['{"code":"PGRST205"}', '{"code":"PGRST204"}']) assert.equal((await mark(err({ status: 400, body })))[0], false);
+  await assert.rejects(mark(err({ status: 502, body: "" })));
+});
+
 test("통장 글 버튼의 결과 줄 — 시간이 들어갔는지 그대로 보인다", () => {
   const base = { ok: true, requestId: 7, student: { id: 101, name: "가짜이름" }, product: { kind: "강의", label: "이무리 직강 24시간" }, paymentId: 66 };
   assert.match(appliedLine({ ...base, pass: { ok: true, line: "직강 24시간 들어감 · 강의 #55 · 2027-07-10까지" } }), /\n직강 24시간 들어감 · 강의 #55/);

@@ -9451,6 +9451,7 @@ create table if not exists public.course_terms (
   order_no     text unique,                                            -- 그로블 주문번호
   payreq_id    bigint unique,                                          -- 결제 신청 번호 — 같은 신청으로 두 번 들어가지 않는다
   from_games   int  check (from_games is null or from_games > 0),      -- 바꾸기 전 회차 수
+  refunded_on  date,                                                   -- 그로블이 환불을 알려 온 날. 통장으로 돌려준 것은 payments 의 환불 줄로 안다(course_refund_)
   memo         text,
   created_by   text,
   created_at   timestamptz not null default now(),
@@ -9820,16 +9821,34 @@ begin
 end;
 $$;
 
+-- 시간권을 환불했나 — 'refunded' 환불함 · 'unclear' 어디에 쓴 환불인지 안 적힌 환불 줄이 있음 · null 없음. 읽기만 한다(강의 상태는 안 바꾼다)
+--   환불함 = 그로블 환불 알림 · 이 강의나 같은 주문번호에 이어진 환불 줄(kind refund 또는 음수) · 이 강의의 결제 줄이 모두 무효
+create or replace function public.course_refund_(p_course_id bigint) returns text
+language sql stable security definer set search_path = public as $$
+  select case
+    when t.refunded_on is not null
+      or exists (select 1 from payments p where p.course_id = c.id and p.voided_at is null and (p.kind = 'refund' or p.amount < 0))
+      or exists (select 1 from payments p join payments o on o.course_id = c.id and o.amount > 0 and o.deposit_ref = p.deposit_ref
+                  where p.student_id = c.student_id and p.course_id is null and p.lesson_enrollment_id is null and p.voided_at is null and (p.kind = 'refund' or p.amount < 0))
+      or (exists (select 1 from payments p where p.course_id = c.id and p.amount > 0) and not exists (select 1 from payments p where p.course_id = c.id and p.amount > 0 and p.voided_at is null))
+      then 'refunded'
+    when exists (select 1 from payments p where p.student_id = c.student_id and p.course_id is null and p.lesson_enrollment_id is null and p.voided_at is null
+                    and (p.kind = 'refund' or (p.amount < 0 and p.kind in ('course','adjust'))) and p.paid_at >= t.paid_on) then 'unclear' end
+    from course_terms t join courses c on c.id = t.course_id where t.course_id = p_course_id $$;
+
 -- 이용 기간이 곧 끝나는 분 — 유비서가 부른다. 30 은 30~8일, 7 은 7~0일 남은 동안 나온다. 보냈는지는 봇이 noticeKey 로 기억한다
+--   환불한 시간권은 저절로 빠진다. refundCheck 가 true 면 어디에 쓴 환불인지 모르는 줄이 있는 분이라 수강생에게 보내지 말고 원장에게 묻는다
 create or replace function public.course_pass_ending(p_today date default null)
 returns jsonb
 language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object('studentId', c.student_id, 'courseId', c.id, 'endsOn', t.ends_on, 'daysLeft', d.stage,
-           'hoursLeft', course_minutes_(course_units_left(c.id)) / 60, 'noticeKey', 'pass-end:' || c.id || ':' || t.ends_on || ':' || d.stage) order by t.ends_on, c.id), '[]'::jsonb)
+           'hoursLeft', course_minutes_(course_units_left(c.id)) / 60, 'refundCheck', f.state is not null, 'noticeKey', 'pass-end:' || c.id || ':' || t.ends_on || ':' || d.stage) order by t.ends_on, c.id), '[]'::jsonb)
     from course_terms t join courses c on c.id = t.course_id
     cross join lateral (select case when t.ends_on - coalesce(p_today, (now() at time zone 'Asia/Seoul')::date) <= 7 then 7 else 30 end as stage) d
+    cross join lateral (select course_refund_(c.id) as state) f
    where t.origin = 'pass' and c.status = 'active' and course_minutes_(course_units_left(c.id)) >= 60
-     and t.ends_on - coalesce(p_today, (now() at time zone 'Asia/Seoul')::date) between 0 and 30 $$;
+     and t.ends_on - coalesce(p_today, (now() at time zone 'Asia/Seoul')::date) between 0 and 30
+     and f.state is distinct from 'refunded' $$;
 
 -- ── 산 시간 넣기 ────────────────────────────────────────────────────────────────────────────────
 --   승인된 결제 신청(kind 강의) 하나로 강의 · 결제 · 조건을 한 번에 넣고 신청에 이어 준다. 같은 신청이나 같은 주문번호로는 한 번만 된다.
@@ -9896,7 +9915,7 @@ declare f text;
 begin
   for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in
     ('course_minutes_','course_units_add_','course_used_','course_held_','course_day_bundle_','course_usable_','course_kst_','course_cancel_info','course_cancel_infos','course_strike_lock_','course_strike_apply_','course_strike_void',
-     'course_no_show_trg_','course_attendance_minutes_','record_course_hours','correct_course_hours','course_pass_ending','course_pass_apply') loop
+     'course_no_show_trg_','course_attendance_minutes_','record_course_hours','correct_course_hours','course_refund_','course_pass_ending','course_pass_apply') loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
     execute format('grant execute on function %s to service_role', f);
   end loop;

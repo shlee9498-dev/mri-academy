@@ -563,6 +563,7 @@ function ownerNoticeText(record) {
     else if (p?.status === "approved") lines.push(`· 이 주문은 결제 신청 #${p.id} 로 이미 승인됐어. 회차와 결제 기록은 그대로니까 직접 정리해줘`);
     else if (p?.held) lines.push(`· 결제 신청 #${p.id} 는 아직 승인 전이라 승인을 멈춰 뒀어. 그 카드에서 반려를 눌러줘`);
     else if (p?.status === "pending") lines.push(`· 결제 신청 #${p.id} 가 아직 승인 전이야. 환불할 거면 그 카드에서 반려를 눌러줘`);
+    if (p?.passRefund === "marked") lines.push("· 직강 시간권이라 이용 기간 알림에서는 뺐어. 남은 시간으로 예약은 아직 돼");
   }
   return maskLines(lines);
 }
@@ -677,6 +678,7 @@ function buildOrcaPayload(record, summaryText) {
 //   stateSet(key, value)   — 선택, ops_state 쓰기(중복방지 DB 영속)
 //   passCards              — true 면 직강 시간권에 승인 카드를 만든다. 아니면 오너 DM 만
 //   createPayreq(row)      — payment_requests 단일 테이블 INSERT · payreqCard(row, opts) — 오너 승인 카드(보냈으면 true)
+//   passRefunded(id, day)  — 선택, 승인된 신청이 시간권이면 환불한 날을 적고 true. 이용 기간 알림에서만 빠진다
 //   holdPayreq(id, note)   — 대기 중 · 아직 안 멈춘 신청 한 줄의 hold_note 만 적는다. 바뀐 줄 목록을 돌려준다
 //   fillPaidOn(id, date, memo) — 결제한 날을 모르던 대기 신청 한 줄에 날을 채운다. 바뀐 줄 목록을 돌려준다
 //   ownerDM(text)          — 오너 DM(보냈으면 true) · req.rawBody — 서명 확인용 원본 바이트(server.js express.json verify)
@@ -703,6 +705,7 @@ function createGrobleWebhook(deps = {}) {
   const createPayreq = typeof deps.createPayreq === "function" ? deps.createPayreq : null;
   const payreqCard = typeof deps.payreqCard === "function" ? deps.payreqCard : null;
   const passCards = deps.passCards === true;                                      // 승인하면 산 시간이 들어가는 길이 준비됐는가
+  const passRefunded = typeof deps.passRefunded === "function" ? deps.passRefunded : null;
   const holdPayreq = typeof deps.holdPayreq === "function" ? deps.holdPayreq : null;
   const fillPaidOn = typeof deps.fillPaidOn === "function" ? deps.fillPaidOn : null;
   // 오너 DM — 보냈으면 true. 없으면(시험 · 봇 꺼짐) 채널 알림만 간다
@@ -934,6 +937,10 @@ function createGrobleWebhook(deps = {}) {
         try { now = await holdNow(row, row.deposit_ref, record.partialRefund ? "그로블에서 일부 환불된 결제야" : "그로블에서 환불된 결제야"); }
         catch (e) { log.warn?.("[groble-webhook] payreq_hold_failed", e?.status || e?.message || "error"); }
       }
+      if (record.verified && record.event === "payment_cancelled" && row.status === "approved" && passRefunded) {
+        try { now.passRefund = await passRefunded(row.id, new Date(nowOf() + 9 * 3600_000).toISOString().slice(0, 10)) ? "marked" : null; }
+        catch (e) { log.warn?.("[groble-webhook] pass_refund_failed", e?.status || e?.message || "error"); now.passRefund = "failed"; }
+      }
       return { id: row.id, ...now };
     } catch (e) {
       log.warn?.("[groble-webhook] payreq_lookup_failed", e?.status || e?.message || "error");
@@ -1096,7 +1103,7 @@ function createGrobleWebhook(deps = {}) {
       dm = await sendDM(ownerNoticeText(record), verified ? {} : { kind: "unverified", budget: 10 });
       // 환불됐는데 승인을 못 멈췄거나 신청을 못 읽었으면 끝이 아니다 — 503 으로 다시 받는다
       const p = record.linkedPayreq;
-      if (verified && record.event === "payment_cancelled" && (p === "unknown" || (p?.status === "pending" && !p.held))) done = false;
+      if (verified && record.event === "payment_cancelled" && (p === "unknown" || p?.passRefund === "failed" || (p?.status === "pending" && !p.held))) done = false;
     }
 
     const prev = dedupeKey ? channelDone.get(dedupeKey) : null;

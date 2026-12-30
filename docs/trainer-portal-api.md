@@ -6777,8 +6777,9 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
   - `{ studentId, on, passes: [ … ] }`. 새 규칙이면 `{ courseId, status, rule: "new", paidOn, endsOn, days, paidWon, hours, usedHours, leftHours, within7Days, ended, usedWon, feeWon, refundWon, byUsWon }`. `byUsWon` 은 우리가 수업을 그만둘 때의 금액이다.
   - 전에 산 회차를 바꾼 시간이면 금액 없이 `{ courseId, status, rule: "old", hours, usedHours, leftHours, fromGames, paidWon }`. 전 환불 규칙으로 원장이 셈하고, 바꾸기 전보다 적게 돌려주지 않는다.
   - 시간으로 산 강의가 없으면 `passes: []`. 못 읽으면 503.
+- **환불하면 이용 기간 알림에서 저절로 빠진다** — 그로블 환불은 웹훅이 `course_terms.refunded_on` 을 적는다(`passPayment().markRefunded`). 손으로 넣는 환불은 `payments` 환불 줄에 `course_id` 를 적으면 된다. 어느 강의인지 안 적힌 환불이면 `course_pass_ending()` 이 `refundCheck: true` 를 준다. 강의 상태는 안 바꾸므로 남은 시간으로 예약은 된다.
 - **판매 켜기 전에** — §127, §128 을 실행하고 부팅 점검에서 `course_terms` · `course_strikes` · `pass_agreements` 가 모두 OK 인지 본다. 스위치는 `hour-pass.js` 의 `SALE_OPEN` 하나다.
-- 시험: `scripts/course-pass.test.cjs` · `course-pass-api.test.cjs` · `pass-payment.test.cjs` · `pass-consent.test.cjs`.
+- 시험: `scripts/course-pass.test.cjs` · `course-pass-api.test.cjs` · `pass-payment.test.cjs` · `pass-consent.test.cjs`. 같은 순간에 겹치는 시험은 `scripts/course-pass-race.cjs` 를 손으로 돌린다(진짜 Postgres 17 을 이 컴퓨터에 잠깐 켠다 · 파일 맨 위에 쓰는 법).
 
 - 시험: `scripts/bank-alerts.test.cjs`(앞뒤 1분 · 바로 그 시각) · `scripts/growth-price.test.cjs`(시각이 한 번만 적힘).
 
