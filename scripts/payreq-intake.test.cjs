@@ -66,8 +66,7 @@ test("큰 묶음 — 한 번에 1개까지(quantityMax) · 카드 링크가 있�
   assert.equal(parse({ productKey: "lesson33", quantity: 5, depositorName: "가나다" }).won, 700000);   // 33판은 5개까지 그대로
   assert.equal(P.quantityMaxOf({ key: "lesson99", quantityMax: 1 }), 1);
   assert.equal(P.quantityMaxOf({ key: "lesson33" }), P.QUANTITY_MAX);
-  // 실제 상품 표(PORTAL_PRODUCTS · 새 가격 §9.92) — 100회만 1
-  assert.deepEqual(P.PORTAL_PRODUCTS.map((p) => [p.key, P.quantityMaxOf(p)]), [["lesson10", 5], ["lesson20", 5], ["lesson30", 5], ["lesson100", 1]]);
+  assert.deepEqual(P.PORTAL_PRODUCTS, [], "앱은 2027-01-02 부터 아무것도 팔지 않는다");
 });
 
 test("카드 링크 env — https:// 만 켠다 · 빈 값 · 형식 틀림은 이름만 알린다", () => {

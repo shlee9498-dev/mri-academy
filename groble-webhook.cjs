@@ -1,5 +1,6 @@
 "use strict";
 const { DAY_UNKNOWN, dayUnknown, knownMemo } = require("./payreq-paid-on.cjs");
+const CH = require("./course-hours.cjs");
 const paidGuard = require("./consult-paid-guard.cjs");   // 그로블 상담 결제 → 상담 신청 짝 후보(Item 687)
 // ═══════════════ 그로블(Groble) 실시간 결제 웹훅 수신 (Item #144) ═══════════════
 //   POST /api/webhooks/groble        — 그로블 공식 웹훅(일반결제 완료/취소요청/취소완료, 정기결제 완료/실패/취소/해지 + 테스트 발송)
@@ -14,7 +15,8 @@ const paidGuard = require("./consult-paid-guard.cjs");   // 그로블 상담 결
 //       timestamp ±5분을 확인한다. 틀리면 401 + 오너 DM.
 //       비밀값이 없으면 전부 「확인되지 않은 알림」이다 — 승인 카드를 만들지 않고 오너에게 알리기만 한다.
 //       그동안 GROBLE_WEBHOOK_TOKEN 이 있으면 토큰이 틀린 요청은 받지 않는다(주소에 붙어 다니는 값이라 맞아도 확인으로 치지 않는다).
-//     - 승인 카드는 이무리 개인레슨 세 상품(GROBLE_LESSONS)만 만든다. 누가 사든 담당은 이무리다. 나머지는 「무엇이 팔렸다」 DM 만 보낸다.
+//     - 승인 카드는 직강 시간권 세 상품(hour-pass.js PASSES)만 만든다. 누가 사든 담당은 이무리다. 나머지는 「무엇이 팔렸다」 DM 만 보낸다.
+//       승인하면 산 시간이 들어가는 길이 준비됐을 때만(deps.passCards) 만들고, 그 전에는 시간권도 DM 만 보낸다.
 //       비밀값이 16자보다 짧으면 없는 것과 똑같이 다루고 오너에게 알린다. 켜졌는지 · 길이가 되는지만 시작 기록과 /recent 에 예 · 아니요로 보인다.
 //     - 저장(승인 카드가 될 신청 행)을 마치고 오너에게 실제로 닿은 다음에만 200 이다(승인 카드 · DM · 채널 글 중 하나). 못 했으면 503 — 그로블이 약 44시간 동안 7번 다시 보낸다.
 //     - 같은 주문번호 신청이 이미 있으면 회차 · 금액 · 결제한 날 · 담당을 견준다. 다르면 승인을 멈추고(hold_note) 오너에게 DM 한다.
@@ -35,13 +37,7 @@ const UNREAD_MAX = 5;                  // 읽지 못한 알림은 최근 5건의
 const SECRET_MIN = 16;                 // 이보다 짧은 비밀값은 없는 것으로 본다(맞힐 수 있다)
 const SIGN_WINDOW_SEC = 300;           // 서명 시각 ±5분(공식 문서)
 const DM_WINDOW_MS = 10 * 60_000;      // 확인 안 된 요청이 오너 DM 을 도배하지 못하게 10분 단위로 센다
-// P 가 들어가는 카드 상품 — 이무리 개인레슨 세 개뿐이다(판매 주소의 상품 번호 · 가격은 config/payments.js PRICES 와 같다: 시험이 견준다).
-const GROBLE_LESSONS = Object.freeze([
-  Object.freeze({ id: "gD3mTv", games: 10, hours: 2, won: 55000 }),
-  Object.freeze({ id: "9tTaRh", games: 20, hours: 4, won: 105000 }),
-  Object.freeze({ id: "fKprge", games: 30, hours: 6, won: 150000 }),
-]);
-const LESSON_QUANTITY_MAX = 5;         // payment_requests.quantity 제약(1~5)과 같다
+const PASS_QUANTITY_MAX = 5;         // payment_requests.quantity 제약(1~5)과 같다
 const RECENT_MAX = 20;
 const SEEN_TTL_MS = 30 * 86400_000;   // 30일 중복 방지 보관
 const MAX_SEEN_MEMORY = 5000;
@@ -440,16 +436,15 @@ function inferPayreqProduct(productName, optionName) {
   return { kind: "기타", games: null };
 }
 
-// 이 결제가 이무리 개인레슨 세 상품인가 → { games, quantity } · 아니면 { reason }
-//   상품 번호가 같거나, 이름이 「이무리 개인레슨 10회 (2시간)」 꼴이어야 한다. 전 이름 「이무리 개인레슨 10P」도 받는다. 회차와 시간이 안 맞는 이름은 사람에게 넘긴다. 알림의 content.id 가 판매 주소의 번호와 같은 값인지는 공개 문서에 없어 둘 다 본다.
-//   낱개 값이 가격표와 다르면(가격이 바뀜 · 다른 선택지) 짐작하지 않고 사람에게 넘긴다. 쿠폰은 낱개 값이 그대로라 지나간다.
-function lessonOf(norm) {
+// 이 결제가 직강 시간권 세 상품인가 → { hours, quantity } · 아니면 { reason }
+//   상품 번호(hour-pass.js card)가 같거나 이름이 「이무리 직강 8시간」이어야 한다. 알림의 content.id 가 판매 주소의 번호와 같은 값인지는 공개 문서에 없어 둘 다 본다.
+//   ⚠️ 세 상품 번호는 1월 2일 전에 「이무리 개인레슨 10 · 20 · 30회」였다. 이름에 개인레슨이 있으면 번호가 맞아도 old_lesson 이고, 레슨 회차로는 절대 올리지 않는다.
+//   낱개 값이 가격표와 다르면(방송에 안 나가는 값 · 다른 선택지) 짐작하지 않고 사람에게 넘긴다. 쿠폰은 낱개 값이 그대로라 지나간다.
+function passOf(norm) {
   const title = str(norm.productName).trim();
-  const byId = norm.contentId ? GROBLE_LESSONS.find((l) => l.id === norm.contentId) : null;
-  const m = /^이무리\s*개인\s*레슨\s*(\d{1,3})\s*(?:P|회(?:\s*\((\d{1,2})\s*시간\))?)$/i.exec(title);
-  const byName = m ? GROBLE_LESSONS.find((l) => l.games === Number(m[1])) : null;
-  if (byName && m[2] && Number(m[2]) !== byName.hours) return { reason: "mismatch" };
-  if (!byId && !byName) return { reason: /이무리\s*개인\s*레슨/.test(title) ? "maybe" : "not_lesson" };
+  if (/이무리\s*개인\s*레슨/.test(title)) return { reason: "old_lesson" };
+  const byId = CH.passByCard(norm.contentId), byName = CH.passByName(title);
+  if (!byId && !byName) return { reason: /이무리\s*직강.*시간/.test(title) ? "maybe" : "not_pass" };
   if (byId && byName && byId !== byName) return { reason: "mismatch" };
   const item = byId || byName;
   let quantity;
@@ -460,9 +455,14 @@ function lessonOf(norm) {
   } else {
     quantity = Number(norm.amount) / item.won;
   }
-  if (!Number.isInteger(quantity) || quantity < 1 || quantity > LESSON_QUANTITY_MAX) return { reason: "mismatch" };
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > PASS_QUANTITY_MAX) return { reason: "mismatch" };
   if (!(Number(norm.amount) > 0) || Number(norm.amount) > item.won * quantity) return { reason: "mismatch" };     // 추가 상품이 섞였으면 사람이 본다
-  return { games: item.games * quantity, quantity };
+  return { hours: item.hours, quantity };
+}
+// 신청 메모에서 시간권 알아보기(「… · 이무리 직강 24시간」) — 신청 표에는 시간 칸이 없다
+function passInMemo(memo) {
+  const m = /(?:^|· )(이무리\s*직강\s*\d{1,3}\s*시간)(?= · | × |$)/.exec(str(memo));
+  return m ? CH.passByName(m[1]) : null;
 }
 
 // 이 알림을 읽었다고 볼 수 있는가 — 결제 · 취소는 주문번호와 상품이 있어야 하고, 결제는 금액까지 있어야 한다
@@ -508,7 +508,8 @@ function verifySignature({ secret, headers = {}, rawBody, nowMs }) {
 //   결제한 날은 알림에 결제 시각이 있을 때만 견준다. 웹훅이 만든 신청은 원장이 날을 고쳤을 수 있어 날을 빼고 본다.
 function diffOf(row, want, { paidAt }) {
   const out = [], games = (v) => (Number(v) > 0 ? `${Number(v)}회` : "없음");
-  if (row.kind !== want.kind || Number(row.games || 0) !== Number(want.games)) out.push({ what: "회차", was: games(row.games), now: games(want.games) });
+  const what = (r) => { const p = r.kind === "강의" ? passInMemo(r.memo) : null; return p ? `직강 ${p.hours}시간${Number(r.quantity) > 1 ? ` × ${Number(r.quantity)}` : ""}` : r.kind === "판수" ? `레슨 ${games(r.games)}` : str(r.kind) || "없음"; };
+  if (what(row) !== what(want)) out.push({ what: "상품", was: what(row), now: what(want) });
   if (Number(row.amount) !== Number(want.amount)) out.push({ what: "금액", was: formatWon(row.amount), now: formatWon(want.amount) });
   if (paidAt && row.requested_by !== "groble:webhook" && str(row.paid_on).slice(0, 10) !== want.paid_on) out.push({ what: "결제한 날", was: str(row.paid_on).slice(0, 10) || "없음", now: want.paid_on });
   if (Number(row.trainer_id || 0) !== Number(want.trainer_id)) out.push({ what: "담당", was: cleanText(row.trainer_name, 40) || "없음", now: want.trainer_name });
@@ -519,7 +520,7 @@ const diffLines = (diff) => diff.map((d) => `· ${d.what}: 신청 ${d.was} / 그
 function payreqDiffText({ id, status, diff, held, orderId }) {
   return maskLines([`**신청 #${id}과 그로블 내용이 달라**`, `· 그로블 주문번호: ${orderId}`, ...diffLines(diff),
     status === "approved" ? "· 이미 승인된 신청이라 멈추지 못했어. 회차와 결제 기록을 직접 정리해줘"
-      : `· ${held ? "승인을 멈춰 뒀어. " : ""}그 카드를 반려하고, 관리 화면 도구 탭의 「카드 결제 넣기」로 그로블 내용대로 다시 올려줘`]);
+      : `· ${held ? "승인을 멈춰 뒀어. " : ""}그 카드를 반려하고, 그로블 내용대로 다시 올려줘`]);
 }
 
 // 카드에 덧붙이는 확인할 것(server.js payreqPortalCard 가 부른다) — 읽기만 한다
@@ -527,7 +528,7 @@ async function cardNotes(sbSelect, row) {
   const out = [], by = str(row.requested_by), qty = Number(row.quantity || 1);
   const dayOf = (r) => (dayUnknown(r) ? NaN : Date.parse(`${str(r.paid_on).slice(0, 10)}T00:00:00Z`)), day = dayOf(row);
   if (by === "groble:webhook" && row.student_id) out.push("그로블 별명으로 찾은 사람이라 다를 수 있어");
-  const item = GROBLE_LESSONS.find((l) => l.games * qty === Number(row.games));
+  const item = row.kind === "강의" ? passInMemo(row.memo) : CH.OLD_CARD_LESSONS.find((l) => l.games * qty === Number(row.games));
   if (by.startsWith("groble:") && item && Number(row.amount) < item.won * qty) out.push(`정가는 ${formatWon(item.won * qty)}인데 더 적게 냈어. 쿠폰인지 확인해줘`);
   // 비슷한 신청 — 결제한 날이 하루 안이거나, 어느 한쪽이라도 결제한 날을 모르면 날짜와 관계없이
   const rows = await sbSelect("payment_requests", `select=id,student_id,deposit_ref,paid_on,memo&pay_channel=eq.groble&status=in.(pending,approved)&amount=eq.${Number(row.amount)}&order=id.desc&limit=100`);
@@ -546,9 +547,11 @@ function ownerNoticeText(record) {
   if (PAYREQ_ELIGIBLE_EVENTS.includes(record.event)) {
     lines.push(`**그로블에서 팔렸어: ${what}**`, ...facts);
     if (record.cancelledFirst) lines.push("· 이 주문은 취소 알림이 먼저 왔어. 그래서 승인 카드는 만들지 않았어");
-    else if (!record.verified) lines.push("· 보낸 곳을 확인하지 못한 알림이라 승인 카드는 만들지 않았어. 그로블 판매 내역을 확인하고, 이무리 개인레슨이면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘");
-    else if (record.lessonReason === "mismatch") lines.push("· 레슨 상품인데 가격이나 수량이 가격표와 달라서 승인 카드는 만들지 않았어. 확인하고 맞으면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘");
-    else if (record.lessonReason === "maybe") lines.push("· 이무리 개인레슨 같은데 모르는 상품 이름이라 승인 카드는 만들지 않았어. 확인하고 맞으면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘");
+    else if (!record.verified) lines.push("· 보낸 곳을 확인하지 못한 알림이라 승인 카드는 만들지 않았어. 그로블 판매 내역을 먼저 확인해줘");
+    else if (record.passReason === "old_lesson") lines.push("· 이제 안 파는 레슨 회차 상품이야. 회차는 넣지 않았어. 그로블에서 이 상품 판매를 껐는지 확인해줘", "· 1월 1일까지 결제한 거면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘. 그 뒤에 결제한 거면 산 분에게 먼저 물어봐줘");
+    else if (record.passReason === "mismatch") lines.push("· 직강 시간권인데 가격이나 수량이 가격표와 달라서 승인 카드는 만들지 않았어. 그로블 판매 내역을 확인해줘");
+    else if (record.passReason === "maybe") lines.push("· 직강 시간권 같은데 모르는 상품 이름이라 승인 카드는 만들지 않았어. 그로블 판매 내역을 확인해줘");
+    else if (record.pass) lines.push(`· 직강 시간권 ${record.pass.hours}시간${record.pass.quantity > 1 ? ` × ${record.pass.quantity}` : ""}이야. 아직 시간이 저절로 들어가지 않으니 손으로 넣어줘`, "· 「카드 결제 넣기」는 옛 레슨 회차가 들어가는 곳이라 이 결제에는 쓰면 안 돼");
     else lines.push("· 회차가 들어가는 상품이 아니라서 승인 카드는 만들지 않았어");
     if (record.consultCandidates?.length) lines.push(`· 상담 신청 후보: ${record.consultCandidates.slice(0, 3).map((id) => `#${id}`).join(", ")}`);
   } else {
@@ -568,15 +571,16 @@ function ownerNoticeText(record) {
 }
 
 // pending payment_requests INSERT 페이로드 구성 (전화번호·이메일·계좌 원문 절대 미포함)
-function buildPayreqRow(record, { depositRef, trainerId = null, trainerName = "미지정", lesson = null, nowMs = Date.now() } = {}) {
+function buildPayreqRow(record, { depositRef, trainerId = null, trainerName = "미지정", pass = null, nowMs = Date.now() } = {}) {
   const sm = record.studentMatch || {};
   const unique = sm.checked && sm.matched && sm.count === 1 && !sm.ambiguous && Array.isArray(sm.candidates) && sm.candidates[0]
     ? sm.candidates[0]
     : null;
-  const { kind, games } = lesson ? { kind: "판수", games: lesson.games } : inferPayreqProduct(record.productName, record.optionName);
+  const { kind, games } = pass ? { kind: "강의", games: null } : inferPayreqProduct(record.productName, record.optionName);
   const studentName = cleanText(lookupNameOf(record.buyerName) || record.buyerName, 80) || "그로블 구매자";
   // 결제 시각이 없으면 받은 날을 적고 표시한다 — 승인 단계가 「실제로 결제한 날인지 확인」을 보인다(payreq-paid-on.cjs)
-  const memoParts = [record.paidAt ? null : DAY_UNKNOWN, record.productName, record.optionName].filter(Boolean);
+  //   시간권은 가격표 이름으로 적는다 — 승인할 때 이 이름으로 산 시간을 안다(passInMemo)
+  const memoParts = [record.paidAt ? null : DAY_UNKNOWN, pass ? `이무리 직강 ${pass.hours}시간` : record.productName, record.optionName].filter(Boolean);
   return {
     status: "pending",
     pay_channel: "groble",
@@ -587,7 +591,7 @@ function buildPayreqRow(record, { depositRef, trainerId = null, trainerName = "�
     kind,
     amount: Number(record.amount),
     games: kind === "판수" && Number(games) > 0 ? Number(games) : null,
-    quantity: lesson ? lesson.quantity : 1,
+    quantity: pass ? pass.quantity : 1,
     paid_on: kstDateOf(record.paidAt || record.receivedAt, nowMs),
     deposit_ref: depositRef,
     memo: [`그로블 ${depositRef}`, cleanText(memoParts.join(" · "), 160)].filter(Boolean).join(" · ").slice(0, 200),
@@ -674,6 +678,7 @@ function buildOrcaPayload(record, summaryText) {
 //   isDbReady()            — 선택, Supabase 설정 여부
 //   stateGet(key)          — 선택, ops_state 읽기(중복방지 DB 영속)
 //   stateSet(key, value)   — 선택, ops_state 쓰기(중복방지 DB 영속)
+//   passCards              — true 면 직강 시간권에 승인 카드를 만든다. 아니면 오너 DM 만
 //   createPayreq(row)      — payment_requests 단일 테이블 INSERT · payreqCard(row, opts) — 오너 승인 카드(보냈으면 true)
 //   holdPayreq(id, note)   — 대기 중 · 아직 안 멈춘 신청 한 줄의 hold_note 만 적는다. 바뀐 줄 목록을 돌려준다
 //   fillPaidOn(id, date, memo) — 결제한 날을 모르던 대기 신청 한 줄에 날을 채운다. 바뀐 줄 목록을 돌려준다
@@ -700,6 +705,7 @@ function createGrobleWebhook(deps = {}) {
   // pending payment_requests 단일 테이블 전용 생성기 (payments/students/lesson_enrollments/courses 쓰기 절대 금지)
   const createPayreq = typeof deps.createPayreq === "function" ? deps.createPayreq : null;
   const payreqCard = typeof deps.payreqCard === "function" ? deps.payreqCard : null;
+  const passCards = deps.passCards === true;                                      // 승인하면 산 시간이 들어가는 길이 준비됐는가
   const holdPayreq = typeof deps.holdPayreq === "function" ? deps.holdPayreq : null;
   const fillPaidOn = typeof deps.fillPaidOn === "function" ? deps.fillPaidOn : null;
   // 오너 DM — 보냈으면 true. 없으면(시험 · 봇 꺼짐) 채널 알림만 간다
@@ -810,7 +816,7 @@ function createGrobleWebhook(deps = {}) {
     }
   }
 
-  // 이무리 개인레슨 세 상품의 결제 완료만 pending payment_requests 1건 생성 + 오너 승인 카드 발송.
+  // 직강 시간권 세 상품의 결제 완료만 pending payment_requests 1건 생성 + 오너 승인 카드 발송.
   // 절대 payments / students / lesson_enrollments / courses 를 쓰지 않는다. 저장에 실패하면 던진다 → 503 → 그로블이 다시 보낸다.
   // 그로블 「상담」 결제 → 열린 상담 신청 짝 후보(읽기만 · Item 687 · 상담 63 · 73 형태 누수 방지). 실패하면 빈 목록.
   async function lookupConsultCandidates(record, nowMs) {
@@ -885,16 +891,16 @@ function createGrobleWebhook(deps = {}) {
     return { created: false, id: existing.id ?? null, cardSent: mine ? await sendCard(existing, "다시 보냄", lines) : false, needCard: mine };
   }
 
-  async function createLessonPayreq(record, lesson, dedupeKey, nowMs) {
+  async function createPassPayreq(record, pass, dedupeKey, nowMs) {
     if (!createPayreq || !isDbReady()) throw new Error("db_unavailable");
     const depositRef = depositRefOf(record.orderId, dedupeKey);
     const lines = record.cancelAsked ? ["취소 요청이 결제 알림보다 먼저 왔어. 그로블 판매 내역을 확인해줘"] : [];
 
-    // 1) 담당은 산 사람의 예전 담당과 관계없이 이무리(원장)다 — 이 세 상품은 이무리 개인레슨이다. 지난 기록 · 예전 담당은 건드리지 않는다.
+    // 1) 담당은 산 사람의 예전 담당과 관계없이 이무리(원장)다 — 직강은 이무리 수업이다. 지난 기록 · 예전 담당은 건드리지 않는다.
     const lead = (await sbSelect("staff", "select=id,name&role=eq.owner&active=eq.true&order=id.asc&limit=1"))[0] || null;
     if (!lead) throw new Error("owner_staff_missing");
 
-    const payload = buildPayreqRow(record, { depositRef, trainerId: lead.id, trainerName: lead.name, lesson, nowMs });
+    const payload = buildPayreqRow(record, { depositRef, trainerId: lead.id, trainerName: lead.name, pass, nowMs });
 
     // 2) 이미 있는 신청이면 견주기만 한다
     const existing = await findPayreq(record.orderId, depositRef);
@@ -976,7 +982,7 @@ function createGrobleWebhook(deps = {}) {
         saved = true;
       } catch (e) { log.warn?.("[groble-webhook] unread_save_failed", e?.status || e?.message || "error"); }
     }
-    const text = "**그로블 알림이 왔는데 내용을 읽지 못했어**\n· 그로블 판매 내역에서 새 결제나 취소가 있는지 확인해줘\n· 이무리 개인레슨 결제면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘"
+    const text = "**그로블 알림이 왔는데 내용을 읽지 못했어**\n· 그로블 판매 내역에서 새 결제나 취소가 있는지 확인해줘"
       + (verified ? "" : "\n· 보낸 곳도 확인하지 못했어");
     const dm = await sendDM(text, verified ? {} : { kind: "unread", budget: 1 });
     const channel = dm === "sent" || dm === "limited" ? "skipped" : await postChannel(env, text);
@@ -1068,17 +1074,17 @@ function createGrobleWebhook(deps = {}) {
     record.consultCandidates = await lookupConsultCandidates(record, nowMs);
 
     const paid = !norm.isTest && PAYREQ_ELIGIBLE_EVENTS.includes(norm.eventCategory);
-    const lesson = paid ? lessonOf(norm) : null;
+    const seen = paid ? passOf(norm) : null, pass = seen?.hours ? seen : null;
+    if (seen?.reason) record.passReason = seen.reason; else if (pass) record.pass = pass;
     // 알림은 순서대로 온다는 보장이 없다 — 취소가 먼저 온 주문에 승인 카드를 만들지 않는다
-    record.cancelledFirst = !!(lesson?.games && norm.orderId
+    record.cancelledFirst = !!(pass && norm.orderId
       && [...seenMemory.keys()].some((k) => k.startsWith(`ord:${norm.orderId}:payment_cancelled`)));
-    record.cancelAsked = !!(lesson?.games && [...seenMemory.keys()].some((k) => k.startsWith(`ord:${norm.orderId}:payment_cancel_requested`)));
-    if (lesson?.reason) record.lessonReason = lesson.reason;
+    record.cancelAsked = !!(pass && [...seenMemory.keys()].some((k) => k.startsWith(`ord:${norm.orderId}:payment_cancel_requested`)));
 
     let done = true;
     let dm = "skipped";
-    if (lesson?.games && verified && !record.cancelledFirst) {
-      const payreq = await createLessonPayreq(record, lesson, dedupeKey, nowMs);   // 저장 실패는 던진다 → 503
+    if (pass && passCards && verified && !record.cancelledFirst) {
+      const payreq = await createPassPayreq(record, pass, dedupeKey, nowMs);   // 저장 실패는 던진다 → 503
       record.payreqCreated = payreq.created;
       record.payreqId = payreq.id;
       record.payreqCardSent = payreq.cardSent;
@@ -1255,7 +1261,6 @@ module.exports = {
   RECENT_ENDPOINT,
   STATE_KEY,
   UNREAD_KEY,
-  GROBLE_LESSONS,
   SECRET_MIN,
   cardNotes,
   orderIdOf,
@@ -1270,7 +1275,8 @@ module.exports = {
   parseTimestamp,
   classifyEvent,
   normalizePayload,
-  lessonOf,
+  passOf,
+  passInMemo,
   isReadable,
   keyPaths,
   verifySignature,

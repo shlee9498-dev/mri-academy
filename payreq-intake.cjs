@@ -59,23 +59,21 @@ const ORDER_NO = /^[A-Za-z0-9_-]{4,40}$/;
 // 앱에서 팔 수 있는 상품 — 승인 시 본표 편입이 **자동인 것**(판수)뿐이다(계약 §9.5).
 //   강의 · 세트 · 직강은 §18d 에서 수동이라 자동 입구를 열면 승인 뒤 아무 일도 안 일어난 것처럼 보인다.
 //   레벨 테스트(levelTest)는 뺐다(오너 2026-09-30 — 수강생 앱은 기존 수강생 전용 · 카드 결제는 신청 창구 쪽 · 결제 트랙 10/2).
-const PORTAL_PRODUCTS = Object.freeze([
-  Object.freeze({ key: "lesson10", kind: "판수", games: 10 }),
-  Object.freeze({ key: "lesson20", kind: "판수", games: 20 }),
-  Object.freeze({ key: "lesson30", kind: "판수", games: 30 }),
-  // 100회는 한 번에 1개까지(종전 99회와 같다 · 오너 결정 2026-10-02) · 계좌이체만
-  Object.freeze({ key: "lesson100", kind: "판수", games: 100, quantityMax: 1 }),
-]);
+//   2027-01-02 부터 비어 있다 — 레슨 수강권을 새로 팔지 않고(오너 2026-12-30), 직강 시간권은 승인해도 강의가 저절로 안 생겨 디스코드로만 받는다.
+//   빈 목록이면 GET /pay-info 는 products: [] 로 200, POST /payment-requests 는 400 이다. 이미 들어온 신청의 승인 · 이름표는 그대로다.
+const PORTAL_PRODUCTS = Object.freeze([]);
 // 상품별 수량 한도 — 상품에 quantityMax 가 없으면 공통 한도(QUANTITY_MAX).
 const quantityMaxOf = (p) => (Number.isInteger(p?.quantityMax) && p.quantityMax >= 1 ? p.quantityMax : QUANTITY_MAX);
 // ⚠️ 가격은 여기에 적지 않는다. `config/payments.js` 가 정본이고 **결제 트랙 소관**이라 읽기만 한다.
 //    ESM 이라 동적 import 로 한 번만 읽어 캐시한다(이 파일 · server.js 는 CJS). 못 읽으면 빈 목록(추측하지 않는다).
 let productsCache = null;
-let pastLessons = [];                            // 이제 안 파는 수강권 — 지난 신청의 이름표에만(config PAST_LESSONS)
+let stoppedLessons = [];                         // 2027-01-02 에 판매를 멈춘 수강권 — 이미 신청한 것의 이름표에만(config STOPPED_LESSONS)
+let pastLessons = [];                            // 그 전에 팔던 옛 가격 수강권 — 이름표와 「옛 가격」 줄(config PAST_LESSONS)
 async function loadProducts() {
   if (productsCache) return productsCache;
   try {
     const m = await import("./config/payments.js");
+    stoppedLessons = (m.STOPPED_LESSONS || []).map((p) => ({ ...p, kind: "판수" }));
     pastLessons = (m.PAST_LESSONS || []).map((p) => ({ ...p, kind: "판수" }));
     productsCache = PORTAL_PRODUCTS
       .filter((p) => Number.isInteger(m.PRICES?.[p.key]))
@@ -182,7 +180,7 @@ function methodOf(row) {
 // 수량 · 단가 이름표 — quantity 칸이 없던 행(옛 신청 · 오너 정정 #31)은 판수와 금액이 단가의 정수배인지로 푼다.
 function unitOf(row, products = []) {
   const games = Number(row?.games || 0), amount = Number(row?.amount || 0);
-  const same = [...products, ...pastLessons].filter((p) => p.kind === row?.kind);   // 새 상품을 먼저 본다
+  const same = [...products, ...stoppedLessons, ...pastLessons].filter((p) => p.kind === row?.kind);   // 새 상품을 먼저 본다
   const q0 = Number(row?.quantity);
   if (Number.isInteger(q0) && q0 >= 1) {
     const p = same.find((x) => x.games * q0 === games);

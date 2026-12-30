@@ -4,6 +4,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");
+const sale = require("./lesson-sale.cjs");   // 앱이 레슨을 팔던 때의 목록으로 신청 길을 본다. 운영 목록은 맨 아래 시험
 
 process.env.SUPABASE_URL = "http://fake.test";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "fake-key";
@@ -335,4 +336,19 @@ test("POST — deps.payreqCard 지연(1500ms)·reject 시 HTTP 응답 즉시(<50
     if (timer) clearTimeout(timer);
     process.off("unhandledRejection", onUnhandled);
   }
+});
+
+test("운영 목록 — 2027-01-02 부터 앱에는 파는 상품이 없다 · 신청은 400 · 나머지 결제 화면은 그대로 온다", async () => {
+  reset(); sale.selling(false);
+  try {
+    process.env.GROBLE_LINK_LESSON30 = "https://example.test/p/30";
+    const r = await call("GET", "/pay-info");
+    assert.deepEqual([r.status, r.json.products, r.json.quantityMax], [200, [], 5]);
+    for (const b of [{ productKey: "lesson10", depositorName: "가나다" }, { productKey: "lesson30", method: "card", orderNo: "G0001" }, { productKey: "directSmall", depositorName: "가나다" }])
+      assert.equal((await call("POST", "/payment-requests", b)).status, 400, b.productKey);
+    assert.deepEqual([st.inserts.length, st.cards.length, st.dms.length], [0, 0, 0]);
+    // 전에 신청한 것의 이름은 그대로 보인다
+    st.list = [{ id: 1, status: "approved", kind: "판수", amount: 105000, games: 20, quantity: 1, pay_channel: "transfer", paid_on: "2026-12-30", created_at: "2026-12-30T02:00:00Z" }];
+    assert.deepEqual((await call("GET", "/payment-requests")).json.requests.map((x) => x.label), ["레슨 20회 수강권"]);
+  } finally { sale.selling(true); delete process.env.GROBLE_LINK_LESSON30; }
 });

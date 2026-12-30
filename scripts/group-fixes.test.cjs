@@ -1,6 +1,7 @@
 // node --test scripts/group-fixes.test.cjs — 회차가 틀리게 빠지던 길을 막았는지(검토 보고서 2026-12-30 의 번호대로 · 계약 §9.91.5 · §9.91.9)
 //   진짜 규칙 · 기록 코드를 가짜 DB(group-world.cjs) 위에서 돌린다. 값은 전부 가짜다.
 "use strict";
+require("../lesson-rules.js").NEW_FOR_LESSONS = true;   // 1월 9일 새 규칙 셈을 본다 — 운영은 꺼져 있다(레슨 회차를 새로 안 판다 · scripts/lesson-old-rule.test.cjs)
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { world, kst, T, S } = require("./group-world.cjs");

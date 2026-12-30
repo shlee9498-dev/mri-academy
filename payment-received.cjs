@@ -15,12 +15,9 @@
 "use strict";
 
 // 트레이너가 고를 수 있는 상품 — 승인 시 §18d 가 자동으로 본표에 넣는 것만(판수 · 상담).
+//   레슨 수강권은 2027-01-02 부터 새로 팔지 않아 뺐다(오너 2026-12-30) — 이미 신청한 분의 늦은 입금은 입금 알림 카드나 /결제신청(판수)으로 넣는다.
 //   레벨 테스트는 payment_requests.kind 「상담」으로 간다(§18d 가 상담을 games 0 결제 행으로 넣는다 · 9/17 정본).
 const RECEIVED_PRODUCTS = Object.freeze([
-  Object.freeze({ key: "lesson10", kind: "판수", games: 10 }),
-  Object.freeze({ key: "lesson20", kind: "판수", games: 20 }),
-  Object.freeze({ key: "lesson30", kind: "판수", games: 30 }),
-  Object.freeze({ key: "lesson100", kind: "판수", games: 100 }),
   Object.freeze({ key: "levelTest", kind: "상담", games: 0 }),
 ]);
 const BODY_KEYS = Object.freeze(["studentId", "newStudent", "productKey", "paidOn", "confirmDuplicate"]);

@@ -86,6 +86,8 @@ test("첫 화면에서 공지로 가고, 규칙 파일이 사이트에 실린다
 });
 
 test("날짜 셈 — 1월 8일 · 9일 · 말일", () => {
+  assert.equal(R.isNewRule("2027-01-09"), false, "레슨 회차는 언제 넣어도 전 규칙이다(1월 2일부터 새로 안 판다)");
+  R.NEW_FOR_LESSONS = true;   // 날짜 셈 자체는 그대로 있다
   assert.equal(R.isNewRule("2027-01-08"), false);
   assert.equal(R.isNewRule("2027-01-09"), true);
   assert.equal(R.isNewRule(null), false);
@@ -95,6 +97,7 @@ test("날짜 셈 — 1월 8일 · 9일 · 말일", () => {
   assert.equal(R.endsOn("2028-08-31"), "2029-02-28");
   assert.equal(R.kstToday(Date.parse("2027-01-08T14:59:59Z")), "2027-01-08");
   assert.equal(R.kstToday(Date.parse("2027-01-08T15:00:00Z")), "2027-01-09");
+  R.NEW_FOR_LESSONS = false;
 });
 
 test("제6조의2 — 무료로 드린 회차와 돌려드린 회차에도 이용 기간이 없다 · 지금 약관에는 없는 줄", () => {

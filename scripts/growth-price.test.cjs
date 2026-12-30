@@ -43,26 +43,27 @@ test("티어 표기 — server.js tierLabel 과 같은 식(best RP 3,700 이상 
   assert.equal(tierLabel("Crystal", "3", 2100), "Crystal 3");
 });
 
-test("챗봇 가격 — 정본(config/payments.js)에서 만든다 · 옛 금액이 안 남는다 · 유효기간 보류 슬롯", async () => {
-  const { PRICES, VOUCHER_VALIDITY_MONTHS } = await priceBook.loadPrices();
-  assert.equal(VOUCHER_VALIDITY_MONTHS, null);
-  const t = priceBook.chatbotPriceFacts(PRICES, VOUCHER_VALIDITY_MONTHS);
-  for (const want of ["레슨 10회 수강권 55,000원", "20회 105,000원", "30회 150,000원", "100회 480,000원(100회는 계좌이체로만",
+test("챗봇 가격 — 정본(config/payments.js · hour-pass.js)에서 만든다 · 옛 금액이 안 남는다", async () => {
+  const HP = require("../hour-pass.js");
+  const { PRICES } = await priceBook.loadPrices();
+  const t = priceBook.chatbotPriceFacts(PRICES, { ...HP, SALE_OPEN: false });
+  for (const want of ["8시간 99,000원, 24시간 290,000원, 48시간 550,000원", "아직 팔지 않습니다", "「1월 9일부터 신청할 수 있어요」", "지금 신청이나 결제를 받는다고 말하지 마세요",
+    HP.PERSONAL_TEXT, HP.PERIOD_TEXT, ...[HP.CANCEL_TEXT, HP.CANCEL_BEFORE_TEXT].flat(), "이제 새로 팔지 않습니다",
     "개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 씁니다", "수업 시간에 따라 빠지는 단위입니다",
-    `1월 9일 결제분부터 ${require("../lesson-rules.js").groupText("", ", ")}입니다`, "1월 8일까지 결제한 회차는 1판에 1회",
-    "1월 9일 결제분부터 결제일부터 6개월이고, 1월 8일까지 결제한 회차에는 기간이 없습니다", "처음 사는 분은 레벨테스트를 먼저 받습니다",
-    "레벨 테스트: 20,000원 · 60~90분",
-    "원장 직강 8회: 290,000원(1회 3시간 × 8번 = 총 24시간)", "세트 상품은 없습니다",
+    "1판에 1회이고 2시간 5회, 3시간 7회, 4시간 9회를 넘지 않습니다", "무료로 받은 회차에는 이용 기간이 없습니다",
+    "레벨 테스트: 20,000원 · 60~90분", "세트 상품은 없습니다",
     "주말 자유반 월 199,000원(직강생 149,000원 · 체험 39,000원, 등록하면 차감)",
     "토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요",
     "통합반(지정 8회 + 주말 자유반 4주) 429,000원",
-    "VIP 룸(https://mriacademy.gg/#vip)", "최소 레슨 10회 수강권 55,000원"]) assert.ok(t.includes(want), want);
-  assert.ok(priceBook.chatbotPriceFacts(PRICES, 6).includes("구매일부터 6개월"), "유효기간 값 주입 시 구매일부터 N개월 표시");
+    "VIP 룸(https://mriacademy.gg/#vip)", "이무리 직강 8시간 99,000원"]) assert.ok(t.includes(want), want);
+  const open = priceBook.chatbotPriceFacts(PRICES, { ...HP, SALE_OPEN: true });
+  assert.ok(open.includes("8시간 99,000원, 24시간 290,000원, 48시간 550,000원") && !/아직 팔지 않습니다|1월 9일부터 신청/.test(open), "스위치를 켜면 아직 안 판다는 말이 사라진다");
+  for (const s of [t, open, priceBook.passRefundFacts()]) assert.ok(!/카드 수수료|24,750/.test(s), "오너가 쓰지 말라고 한 말");
   // 원장 1:1 · VIP DAY PASS 는 가격 미확정 · 판매 0건(2026-10-02 사이트 개편 · VIP 룸 #481) — 금액을 싣지 않는다
   // 직강 단계 가격 · 세트 가격은 2026-10-19 폐지(docs/direct-price-unify.md §4) — 숫자가 남으면 안 된다
   // 주말 자유반 구 가격(249,000 · 통합반 449,000) 및 시간 계산 문구(40시간 · 10시간 · 시간당) 금지 (2026-12-13)
   for (const gone of [/(?<![0-9,])50,000원/, /(?<![0-9,])70,000원/, /첫 체험/, /undefined|NaN/, /관전형|트레이너가/,
-                      /45,000원/, /(?<![0-9,])90,000원/, /140,000/, /420,000/, /21회|33회|99판/,
+                      /45,000원/, /(?<![0-9,])55,000원/, /105,000원/, /(?<!8시간 )150,000원/, /480,000원/, /(?<![0-9,])90,000원/, /140,000/, /420,000/, /21회|33회|99판/,
                       /250,000/, /270,000/, /280,000/, /340,000/, /405,000/, /초급 세트|중급 세트|심화 세트/,
                       /249,000/, /449,000/, /40시간/, /10시간/, /시간당/]) assert.equal(gone.test(t), false, String(gone));
   // server.js 안내문 본문에도 손으로 적은 옛 금액이 없어야 한다(가격 줄은 {{PRICE_FACTS}} 자리로만 들어간다)

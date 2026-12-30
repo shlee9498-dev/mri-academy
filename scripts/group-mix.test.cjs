@@ -2,6 +2,7 @@
 //   진짜 라우트를 돈다. 무엇을 누르든 그때마다 살아 있는 칸들의 판수와 길이를 합쳐 다시 센 값 = 실제로 빠진 합 이어야 한다.
 //   옛 규칙 · 새 규칙 · 섞인 분 · 1시간부터 4시간 칸 · 두 칸과 세 칸 · 저장 실패와 끊긴 답까지. MIX_RUNS · MIX_SEED 로 더 돌린다. 값은 전부 가짜다.
 "use strict";
+require("../lesson-rules.js").NEW_FOR_LESSONS = true;   // 1월 9일 새 규칙 셈을 본다 — 운영은 꺼져 있다(레슨 회차를 새로 안 판다 · scripts/lesson-old-rule.test.cjs)
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { up, closeAll, at, DAY, T, S } = require("./group-routes-world.cjs");

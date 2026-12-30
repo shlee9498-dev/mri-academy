@@ -2,6 +2,7 @@
 //   정해진 숫자 · 개인레슨은 따로 · 화면과 공지와 약관의 글 · 두 칸이 4시간 몫을 넘지 않는지 · 다른 숫자(홀수 포함)로 바꿔도 그룹 시험이 모두 맞는지.
 //   GROUP_SET=5,8,10 처럼 주면 그 숫자로만 셈 시험을 돌린다(맨 아래 시험이 스스로 그렇게 부른다).
 "use strict";
+require("../lesson-rules.js").NEW_FOR_LESSONS = true;   // 1월 9일 새 규칙 셈을 본다 — 운영은 꺼져 있다(레슨 회차를 새로 안 판다 · scripts/lesson-old-rule.test.cjs)
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
