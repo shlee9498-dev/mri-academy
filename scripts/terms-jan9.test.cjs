@@ -6,6 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const R = require("../lesson-rules.js");
+const H = require("../hour-pass.js");
 
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8").replace(/\r/g, "");
 const T = read("terms.html");
@@ -19,7 +20,6 @@ const FROM = R.md(R.NEW_RULES_FROM), LAST = R.md(R.LAST_OLD_DAY);
 test("시행일 — 공지 · 두 약관의 날짜가 모두 lesson-rules.js 와 같다", () => {
   assert.equal(R.NEW_RULES_FROM, "2027-01-09");
   assert.ok(NOTICE.includes(`시행일 2027년 ${FROM}`));
-  assert.ok(NOTICE.includes(`${LAST}까지 결제`) && NOTICE.includes(`${FROM}부터 결제`));
   assert.ok(NOW.includes(`2027년 ${LAST}까지 시행하는 약관`));
   assert.ok(NEXT.includes(`2027년 ${FROM}부터 시행하는 약관`));
   assert.ok(NEXT.includes(`시행 2027년 ${FROM}`));
@@ -33,27 +33,26 @@ test("시행 7일 전 공지(제3조) — 공지한 날과 시행일 사이가 7
   assert.ok(Date.parse(R.NEW_RULES_FROM) - day >= 7 * 86400_000);
 });
 
-test("그룹 레슨 P · 이용 기간 — 공지와 새 약관이 서버 표와 같다", () => {
-  const h = (g) => g.min / 60;
-  const p = R.groupText();
-  assert.ok(NOTICE.includes(R.UNIT_NOTE) && !/\dP\b/.test(text(T)));      // 사이트 · 앱 모두 「회」 하나로 적는다
-  assert.ok(NOTICE.includes(R.PERSONAL_USE), R.PERSONAL_USE);
+test("전에 산 회차의 차감 — 공지와 새 약관이 서버 표와 같고, 시간권의 이용 기간은 hour-pass.js 와 같다", () => {
+  assert.ok(!/\dP\b/.test(text(T)));      // 사이트 · 앱 모두 「회」 하나로 적는다
   assert.equal(R.PERSONAL_USE, `개인레슨 1시간에 ${R.PERSONAL_P[0].games}회, 1시간 30분에 ${R.PERSONAL_P[1].games}회, 2시간에 ${R.PERSONAL_P[2].games}회를 써요`);
-  assert.equal(NOTICE.split(p).length - 1, 2, "두 칸 모두 " + p);
-  assert.ok(NEXT.includes("그룹 레슨 " + R.GROUP_P.map((g) => `${h(g)}시간 = ${g.games}회`).join(" · ")));
-  assert.ok(NEXT.includes(R.GROUP_P.map((g) => `${h(g)}시간 ${g.games}회`).join(", ") + "를 넘지 않습니다"));
-  assert.ok(NOTICE.includes(`결제일부터 ${R.VALID_MONTHS}개월`) && NEXT.includes(`결제일부터 ${R.VALID_MONTHS}개월`));
-  assert.ok(NOTICE.includes(`${FROM}에 결제하면 ${R.md(R.endsOn(R.NEW_RULES_FROM))}까지`));
+  assert.ok(text(NOTICE).includes(`개인레슨 1시간 ${R.PERSONAL_P[0].games}회, 1시간 30분 ${R.PERSONAL_P[1].games}회, 2시간 ${R.PERSONAL_P[2].games}회`));
+  assert.ok(NOTICE.includes(R.groupText()));
+  assert.ok(NEXT.includes(R.groupText("", ", ") + "를 넘지 않습니다"));
+  assert.ok(text(NOTICE).includes(`결제한 날부터 ${H.MONTHS}개월`) && text(NEXT).includes(`결제일부터 ${H.MONTHS}개월`));
+  assert.ok(text(NEXT).includes(`개인레슨은 1회에 ${H.PERSONAL_HOURS}시간을 차감합니다`));
 });
 
-test("정해진 글 — 관전형 · 제5조 · 처음 사는 분 · 문의처", () => {
-  assert.ok(!/지금처럼 한 판/.test(T));
-  assert.ok(NOTICE.includes("관전형 포함"));
-  assert.equal(NEXT.split("그룹 레슨(관전형 포함)").length - 1, 2, "제6조의2 · 부칙 10");
-  assert.ok(NEXT.includes("레벨 테스트(부칙 6에 따라 받아야 하는 분만) 및 결제를 완료한 뒤"));
-  for (const s of [NOTICE, NEXT]) for (const w of ["배린이반", "주말 자유반"]) assert.ok(s.includes(w), w);
-  assert.ok(/배린이반, 주말 자유반, 레벨 테스트 가운데 하나라도 받은 적이/.test(NOTICE));
-  assert.ok(/배린이반, 주말 자유반, 레벨 테스트 가운데 하나라도 받은 적이/.test(NEXT));
+test("정해진 글 — 전에 산 분 · 1월 8일까지 사는 분 · 환불 · 문의처", () => {
+  assert.ok(text(NOTICE).includes("이미 결제하신 분은 낸 만큼 그대로 받으세요. 남은 회차는 한 분씩 확인해서 알려 드려요"));
+  for (const w of ["본인이 좋다고 한 다음에만", "그 전에는 회차 그대로 써요", "환불을 고를 수도 있어요", "시간으로 바꾼 뒤에도 기간을 두지 않아요"]) assert.ok(text(NOTICE).includes(w), w);
+  for (const w of ["이용자가 고른 뒤에만 시간으로 바꿉니다", "바꾸는 대신 제7조에 따른 환불을 고를 수 있습니다", "바꾼 시간에는 이용 기간을 두지 않습니다"]) assert.ok(text(NEXT).includes(w), w);
+  // 새 약관이 시작되기 전에 사는 분 — 결제하기 전에 조건을 보고 동의한다
+  assert.ok(text(NOTICE).includes("동의하신 다음에만 결제를 받아요"));
+  assert.ok(text(NEXT).includes("2027년 1월 8일까지 시간권을 결제하는 분에게는 회사가 결제 전에 제6조의2와 제7조의 시간권 조건을 알리고 동의를 받으며"));
+  assert.ok(text(NEXT).includes("남은 시간 × 1시간 값 · 위약금 없음"));
+  for (const s of [NOTICE, NEXT]) { assert.ok(s.includes("관전형 포함")); for (const w of ["배린이반", "주말 자유반", "통합반"]) assert.ok(s.includes(w), w); }
+  assert.doesNotMatch(text(NOTICE) + text(NEXT), /5회(?:를|는|가)? ?=? ?3시간|처음 (?:사는|결제하는) 분은/);
   assert.ok(!/010-\d{4}-\d{4}/.test(NOTICE) && /href="https:\/\/discord\.gg\/[A-Za-z0-9]+"/.test(NOTICE));
   assert.ok(NEXT.includes("고객센터 또는 디스코드로 알리고"));
   assert.ok(NEXT.includes("고객센터: 010-5264-9498"), "사업자 정보의 번호는 그대로");
@@ -98,8 +97,8 @@ test("날짜 셈 — 1월 8일 · 9일 · 말일", () => {
   assert.equal(R.kstToday(Date.parse("2027-01-08T15:00:00Z")), "2027-01-09");
 });
 
-test("제6조의2 — 무료로 드린 회차와 돌려드린 회차의 결제일 한 줄 · 지금 약관에는 없다", () => {
-  const line = "무료로 드린 회차는 드린 날을 결제일로 봅니다. 수업 문제로 돌려드린 회차는 원래 결제일을 따릅니다.";
+test("제6조의2 — 무료로 드린 회차와 돌려드린 회차에도 이용 기간이 없다 · 지금 약관에는 없는 줄", () => {
+  const line = "이 회차에는 이용 기간이 없습니다. 무료로 드린 회차와 수업 문제로 돌려드린 회차도 같습니다.";
   assert.equal(text(NEXT).split(line).length - 1, 1);
   assert.equal(text(NOW).includes(line), false);
 });

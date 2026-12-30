@@ -13,6 +13,7 @@ apply.html
 privacy.html
 terms.html
 lesson-rules.js
+hour-pass.js
 site-look.css
 consent.html
 payment-success.html

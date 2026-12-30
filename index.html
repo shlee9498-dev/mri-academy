@@ -62,25 +62,17 @@
     },
     {
       "@type": "Service",
-      "name": "PUBG 레슨",
+      "name": "이무리 원장 시간권",
       "serviceType": "게임 코칭",
       "provider": { "@id": "https://mriacademy.gg/#org" },
-      "description": "이무리 원장과 진행하는 레슨 수강권 기준 온라인 교육 과정. 2027년 1월 9일 결제분부터 처음 사는 경우 레벨테스트(20,000원 단품)를 먼저 받음.",
-      "offers": [
-        { "@type": "Offer", "name": "레슨 10회 수강권", "price": "55000", "priceCurrency": "KRW" },
-        { "@type": "Offer", "name": "레슨 20회 수강권", "price": "105000", "priceCurrency": "KRW" },
-        { "@type": "Offer", "name": "레슨 30회 수강권", "price": "150000", "priceCurrency": "KRW" },
-        { "@type": "Offer", "name": "레슨 100회 수강권", "price": "480000", "priceCurrency": "KRW" }
-      ]
+      "description": "이무리 원장의 개인레슨과 여럿이 듣는 직강에 쓰는 시간권. 개인레슨은 1회에 3시간, 직강은 들은 만큼 빠짐. 신청은 디스코드로 받음."
     },
     {
       "@type": "Course",
       "name": "이무리 클랜장 직강 강의",
       "provider": { "@id": "https://mriacademy.gg/#org" },
-      "description": "이무리 원장 직강 8회 · 16회. 신청 기준: 최근 2시즌 중 크리스탈 이상 · 평균 220딜 · 50판 이상, 또는 레벨테스트 합격. 주도권→우선순위→포지션→강제 4단계 커리큘럼.",
+      "description": "이무리 원장과 같은 팀으로 뛰는 경쟁전 수업. 직강은 시간권으로 들음. 직강 신청 기준: 최근 2시즌 중 크리스탈 이상 · 평균 220딜 · 50판 이상, 또는 레벨테스트 합격. 주도권→우선순위→포지션→강제 4단계 커리큘럼.",
       "offers": [
-        { "@type": "Offer", "name": "원장 직강 8회", "price": "290000", "priceCurrency": "KRW" },
-        { "@type": "Offer", "name": "원장 직강 16회", "price": "550000", "priceCurrency": "KRW" },
         { "@type": "Offer", "name": "주말 자유반 (월)", "price": "199000", "priceCurrency": "KRW" },
         { "@type": "Offer", "name": "통합반", "price": "429000", "priceCurrency": "KRW" }
       ],
@@ -274,7 +266,6 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:66p
 .door .won{font-weight:800;font-size:14.5px;color:var(--pri-dk);font-variant-numeric:tabular-nums}
 .door p{margin:8px 4px 0;font-size:14px;line-height:1.5;grid-column:1/-1}
 .door small{display:block;font-size:12.5px;color:var(--mute);margin:2px 4px 2px;grid-column:1/-1}
-.differ{margin:14px 0 0;font-size:14.5px;color:var(--ink);font-weight:600}
 .novice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin-top:14px;padding:12px 16px;border-radius:16px;background:var(--lav);color:var(--ink);font-weight:700;font-size:15px}
 .novice span{font-weight:800;color:var(--pri-dk);font-variant-numeric:tabular-nums}
 .vid-stop{appearance:none;border:0;background:none;padding:0;min-height:44px;font-size:13px;font-weight:600;color:var(--mute);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
@@ -309,25 +300,47 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:66p
 .clan-line a{color:var(--pri);font-weight:700}
 [data-first="ask"] .f-ask .ask-t{font-size:40px}
 [data-first="ask"] .f-three h1{font-size:28px}
-/* 개인레슨 · 그룹 레슨 받기 — <main data-personal · data-group> 을 closed 로 바꾸면 신청 버튼이 닫힘 글로 바뀐다(기본 open) */
+/* 개인레슨 받기 — <main data-personal> 을 closed 로 바꾸면 신청 버튼이 닫힘 글로 바뀐다(기본 open) */
 .closed-note{display:none}
-[data-personal="closed"] [data-open-if="personal"],[data-group="closed"] [data-open-if="group"]{display:none}
-[data-personal="closed"] [data-closed-if="personal"],[data-group="closed"] [data-closed-if="group"]{display:block}
+[data-personal="closed"] [data-open-if="personal"]{display:none}
+[data-personal="closed"] [data-closed-if="personal"]{display:block}
 /* 가격 — 승인 4건 정본 감성·구조 100% 유지 · 숫자·문구 불변 · 토스 심사 대상 */
 .price-top{display:grid;gap:14px;margin-bottom:16px}
 .rule{margin:0 0 16px;background:#FFFFFF;color:var(--ink);border:1.5px solid var(--line);border-radius:18px;padding:14px 18px;font-weight:700;font-size:14.5px}
 .rule b{color:var(--pri)}
 .rule span{display:block;font-weight:500;color:var(--sub);font-size:13.5px;margin-top:3px}
-.free-lt{margin:0 0 14px;background:var(--mint);border:1px solid #A7F3D0;border-radius:18px;padding:15px 18px;color:var(--ink);font-size:15px}
-.free-lt b{display:block;color:var(--mint-dk);font-size:16px;font-weight:800;margin-bottom:2px}
-.free-lt p{margin:4px 0 0}
-.per-use{word-break:keep-all}
-[data-rule-old][hidden]{display:none!important}
-.rule .unit-note{display:block;font-weight:800;font-size:16px;word-break:keep-all}
-.rule .per-use{color:var(--ink);font-weight:700;font-size:14.5px}
-/* 레슨 카드 버튼 스위치 — <main data-lesson-card> */
-main:not([data-lesson-card="on"]) .card-buy,main[data-lesson-card="on"] .card-off{display:none}
-.card-unit{flex:1 1 100%;font-size:13px;font-weight:700;color:var(--ink)}
+/* 티어 고르기 — 고르면 맞는 수업 두 개만 보인다 */
+.tp{margin-top:16px;padding:16px;border-radius:20px;background:var(--card);border:1.5px solid var(--line)}
+.tp-h{display:block;font-size:16px;color:var(--ink)}
+.tp-opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tp-opts button{flex:1 1 auto;min-height:46px;padding:0 14px;border:1.5px solid var(--line);border-radius:13px;background:#fff;color:var(--ink);font:700 15px var(--sans);cursor:pointer}
+.tp-opts button:hover{border-color:var(--pri)}
+.tp-opts button[aria-pressed="true"]{border-color:var(--pri);background:var(--lav);color:var(--pri-dk)}
+.tp-opts button:focus-visible,.tp-card:focus-visible{outline:2.5px solid var(--pri);outline-offset:2px}
+.tp-out{display:grid;gap:8px;margin-top:12px}
+.tp-out[hidden],.tp-card[hidden]{display:none}
+.tp-card{display:grid;gap:3px;align-content:start;padding:14px 16px;border-radius:16px;background:var(--bg);color:var(--sub);font-size:14.5px;line-height:1.5}
+.tp-card b{font-size:17px;font-weight:800;color:var(--ink)}
+.tp-card em{font-style:normal;font-weight:700;color:var(--pri-dk);font-size:14px}
+.tp-card:hover{background:var(--lav)}
+/* 시간권 — 가격 옆에 늘 보이는 글 */
+.hp-must{margin:14px 0 0;padding:16px 18px;border-radius:18px;background:var(--lav);color:var(--ink);font-size:15.5px;font-weight:700;line-height:1.65}
+.hp-terms{margin:12px 0 0;padding:0 0 0 20px;font-size:14.5px;line-height:1.75;color:var(--sub)}
+.hp-terms:empty{display:none}
+.hp-plans{margin-bottom:0}
+.hp-sub{margin:18px 0 0;font-family:inherit;font-size:15.5px;font-weight:700;color:var(--ink)}
+/* 시간권 카드 결제 스위치 — <main data-lesson-card>. 켜기 전에는 단추와 동의 칸이 보이지 않는다 */
+main:not([data-lesson-card="on"]) .card-buy{display:none}
+.hp-agree{margin-top:14px;padding:12px 16px;border:1.5px solid var(--line);border-radius:14px;background:var(--card)}
+.hp-agree label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;font-weight:700;color:var(--ink);cursor:pointer}
+.hp-agree input{width:22px;height:22px;flex:none;accent-color:var(--pri)}
+.hp-agree p{margin:2px 0 0;font-size:14px;line-height:1.6;color:var(--sub)}
+.hp-agree.need{border-color:var(--pri);background:var(--lav)}
+.old-buy{margin-top:18px;border:1.5px solid var(--line);border-radius:18px;background:var(--card);padding:4px 18px}
+.old-buy summary{display:flex;align-items:center;min-height:52px;font-weight:700;font-size:15px;color:var(--ink);cursor:pointer}
+.old-buy .in{padding-bottom:16px;display:grid;gap:8px;font-size:14px;line-height:1.7;color:var(--sub)}
+.old-buy p{margin:0}
+#lesson .bgn{margin:26px 0 0}
 .plans{display:grid;gap:12px}
 .pl{display:grid;grid-template-columns:auto 1fr auto;gap:4px 14px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:20px;padding:18px 20px;box-shadow:0 2px 10px rgba(25,31,40,.03)}
 .pl.first{border:2px solid var(--pri)}
@@ -340,7 +353,6 @@ main:not([data-lesson-card="on"]) .card-buy,main[data-lesson-card="on"] .card-of
 .pl .per em{font-style:normal;color:var(--mint-dk)}
 .pl .badge{grid-column:1/-1;justify-self:start;font-size:12px;font-weight:800;color:#fff;background:var(--pri);border-radius:999px;padding:4px 10px}
 .pl .mem{grid-column:1/-1;font-size:13px;font-weight:700;color:var(--pri-dk);background:var(--lav);border-radius:10px;padding:7px 11px;line-height:1.45}
-.pl .mem.off{background:var(--bg);color:var(--mute);font-weight:600;font-size:12.5px}
 .pl-acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .pl-pay{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:38px;padding:6px 12px;border-radius:10px;background:var(--pri);color:#fff;font-size:12.5px;font-weight:700;text-decoration:none;transition:background .15s}
 .pl-pay:hover{background:var(--pri-dk)}
@@ -352,13 +364,6 @@ main:not([data-lesson-card="on"]) .card-buy,main[data-lesson-card="on"] .card-of
 .pl-groble .btn.ghost.sm{width:100%}
 .pl-groble-note{font-size:12px;color:var(--mute);font-weight:500;line-height:1.45}
 @media(max-width:520px){.pl:not(.weekend){grid-template-columns:auto 1fr;gap:8px 14px}.pl:not(.weekend) .badge{order:0}.pl:not(.weekend) .p{order:1}.pl:not(.weekend) .won{order:2;white-space:nowrap}.pl:not(.weekend) .h{grid-column:1/-1;order:3}.pl:not(.weekend) .mem{order:4}.pl:not(.weekend) .per{order:5}.pl:not(.weekend) .pl-acts,.pl:not(.weekend) .pl-groble{order:6}.pl.weekend{grid-template-columns:auto 1fr;gap:8px 14px}.pl.weekend .p{order:1}.pl.weekend .won{order:2;white-space:nowrap}.pl.weekend .h{grid-column:1/-1;order:3}.pl.weekend .mem{order:4}.pl.weekend .pl-acts{order:5}.pl.weekend .pl-groble{order:6}}
-.mem-bar{margin:0 0 14px;background:var(--lav);border:1px solid var(--lav-2);border-radius:18px;padding:15px 18px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
-.mem-bar-txt{min-width:0;flex:1 1 260px}
-.mem-bar-txt b{display:block;color:var(--pri-dk);font-size:15.5px;font-weight:800;margin-bottom:2px}
-.mem-bar-txt span{display:block;font-size:13.5px;color:var(--ink);line-height:1.5}
-.mem-join{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 16px;border-radius:12px;background:var(--pri);color:#fff;font-weight:700;font-size:13.5px;white-space:nowrap;flex:none;transition:background .15s ease}
-.mem-join:hover{background:var(--pri-dk)}
-.mem-join:focus-visible{outline:2.5px solid var(--pri);outline-offset:2px}
 .cmp-wrap{margin:0 0 22px}
 .cmp-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;margin-bottom:12px}
 .cmp-head b{font-family:var(--disp);font-weight:800;font-size:20px;letter-spacing:-.02em;color:var(--ink)}
@@ -507,7 +512,7 @@ footer p{margin:10px 0 0}
 .vr-btn.sub{border:1px solid var(--line-2);color:var(--ink);background:var(--card)}
 .vr-sign{margin-top:auto;padding-top:56px;font-size:12px;color:var(--vr-mute);letter-spacing:.04em}
 html.vr-lock{overflow:hidden}
-@media (prefers-reduced-motion:reduce){.vroom[open]{animation:none}html{scroll-behavior:auto}.btn,.door,.ask-opt,.tr,.mem-join{transition:none}}
+@media (prefers-reduced-motion:reduce){.vroom[open]{animation:none}html{scroll-behavior:auto}.btn,.door,.ask-opt,.tr{transition:none}}
 @media (max-width:899px){.proof-head{padding:18px}.proof-body{padding:16px 18px 20px}.proof-avatar{width:64px;height:64px}.proof-seal{width:100%;justify-content:flex-start}.pt-pill:last-child{grid-column:1/-1}.logo-sub{display:none}.logo-sep{display:none}
  .vr-wrap{padding:76px 16px 72px}.vr-item{grid-template-columns:1fr}.vr-desc{grid-column:1}.vr-no{padding-top:0}}
 @media (max-width:640px){.proof-gallery{grid-template-columns:1fr}}
@@ -536,7 +541,7 @@ html.vr-lock{overflow:hidden}
  .ask-box{gap:24px;margin-top:22px}.ask-out{padding:22px;display:grid;grid-template-columns:1.05fr 1fr;gap:0 26px;align-items:center}.ask-pic{display:block}.ask-box{grid-template-columns:1fr 2.1fr}.ask-out .nm{font-size:26px}.ask-out p{font-size:16px}.ask-out .btn{justify-self:start;min-width:0;width:100%}
  .kinds{margin-bottom:24px}.kinds li{grid-template-columns:104px 1fr;gap:12px}.kinds b{font-size:17px}.kinds span{font-size:15.5px}
  .price-top{grid-template-columns:1fr auto;align-items:end}
- .plans{grid-template-columns:repeat(4,1fr)}
+ .plans{grid-template-columns:repeat(4,1fr)}.plans.hp-plans{grid-template-columns:repeat(3,1fr)}.tp-out{grid-template-columns:1fr 1fr}
  .pl{grid-template-columns:1fr;gap:6px;padding:22px;align-content:start}
  .pl .p{font-size:48px}.pl .won{text-align:left;font-size:24px}
  .side{grid-template-columns:repeat(2,1fr)}
@@ -557,19 +562,27 @@ html.vr-lock{overflow:hidden}
 </div></header>
 
 <!-- 새 첫 화면 스위치 — data-first="three"(수업 셋 먼저) · "ask"(너 어디서 자꾸 죽어? 먼저) · "off"(새 첫 화면만 끄기). 이 값 하나만 바꾼다
-     개인레슨 · 그룹 레슨 받기 — data-personal · data-group = "open" | "closed". 서버 lesson-intake.cjs 의 값과 같이 바꾼다
-     레슨 카드 결제 버튼 — data-lesson-card = "off"(처음 값 · 계좌이체만 안내) | "on"(10 · 20 · 30회에 카드 버튼). 카드 상품 판매를 켠 것을 확인한 뒤에만 on 으로 바꾼다 -->
-<main id="top" data-first="three" data-personal="open" data-group="open" data-lesson-card="off">
+     개인레슨 받기 — data-personal = "open" | "closed". 서버 lesson-intake.cjs 의 값과 같이 바꾼다
+     시간권 카드 결제 단추 — data-lesson-card = "off"(처음 값 · 디스코드로만 신청) | "on"(시간권 카드마다 단추). 카드 상품 판매를 켠 것을 확인한 뒤에만 on 으로 바꾼다 -->
+<main id="top" data-first="three" data-personal="open" data-lesson-card="off">
 <!-- 1 수업 셋 — 그림은 img/three/ 의 파일만 갈아 끼우면 바뀐다(같은 이름 · 1280x720 비율). 움직임을 줄인 화면과 못 트는 기기에는 poster 그림이 보인다. 개인레슨은 그림 없이 글(.say)로 채운다 -->
 <section class="first f-three" id="three" aria-labelledby="threeH"><div class="wrap">
 <h1 id="threeH">배그, 뭐부터 배울까요</h1>
 <p class="lead">셋 중에 골라요. 어려우면 레벨테스트부터 해요</p>
 <ul class="doors">
 <li><a class="door" href="apply.html?utm_source=site&amp;utm_medium=first_leveltest"><span class="pic"><video data-three muted loop playsinline preload="none" poster="img/three/leveltest.webp" width="960" height="540" aria-label="인사하는 유비서"><source src="img/three/leveltest.mp4" type="video/mp4"></video></span><span class="nm">레벨테스트</span><span class="won">20,000원</span><p>내 판 다시보기를 60~90분 같이 보면서 어디서 막혔는지 찾아요</p></a></li>
-<li><a class="door" href="#lesson" data-tab-open="lesson"><span class="pic"><span class="say"><span>왜 거기 서면 죽는지,<br>어디 서면 사는지<br>내 자리에서 짚어 줘요</span></span></span><span class="nm">개인레슨</span><span class="won">10회 55,000원부터</span><p>이무리 원장과 둘이 하면서 내 습관을 하나씩 고쳐요</p><small class="per-use">개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</small></a></li>
-<li><a class="door" href="#direct" data-tab-open="direct"><span class="pic"><video data-three muted loop playsinline preload="none" poster="img/three/squad.webp" width="960" height="540" aria-label="네 명이 한 줄로 움직이는 지도"><source src="img/three/squad.mp4" type="video/mp4"></video></span><span class="nm">스쿼드 강의</span><span class="won">직강 8회 290,000원</span><p>원장과 같은 팀으로 경쟁전을 돌리고, 그 판 안에서 바로 짚어 줘요</p><small>주말 자유반, 통합반, 그룹 레슨도 여기 있어요</small></a></li>
+<li><a class="door" href="#lesson" data-tab-open="lesson"><span class="pic"><span class="say"><span>왜 거기 서면 죽는지,<br>어디 서면 사는지<br>내 자리에서 짚어 줘요</span></span></span><span class="nm">개인레슨</span><span class="won" data-hp="from">시간권</span><p>이무리와 둘이 하면서 내 습관부터 고쳐요. 직강 조건이 아직 안 돼도 시작할 수 있어요</p><small>개인레슨은 1회에 3시간이 빠져요</small></a></li>
+<li><a class="door" href="#direct" data-tab-open="direct"><span class="pic"><video data-three muted loop playsinline preload="none" poster="img/three/squad.webp" width="960" height="540" aria-label="네 명이 한 줄로 움직이는 지도"><source src="img/three/squad.mp4" type="video/mp4"></video></span><span class="nm">스쿼드 강의</span><span class="won" data-hp="from">시간권</span><p>이무리와 같은 팀으로 경쟁전을 뛰며 배워요</p><small>직강은 들은 만큼만 빠져요. 주말 자유반과 통합반도 여기 있어요</small></a></li>
 </ul>
-<p class="differ">개인레슨은 이무리와 둘이서, 직강은 이무리와 같은 팀으로 경쟁전을 뛰며 배워요</p>
+<div class="tp" id="tierPick" aria-labelledby="tpH">
+<b class="tp-h" id="tpH">지금 내 티어는</b>
+<div class="tp-opts"><button type="button" data-tier="low" aria-pressed="false">골드, 플래티넘</button><button type="button" data-tier="mid" aria-pressed="false">크리스탈, 다이아</button><button type="button" data-tier="top" aria-pressed="false">마스터 이상</button></div>
+<div class="tp-out" id="tpOut" aria-live="polite" hidden>
+<a class="tp-card" data-for-tier="mid top" href="#direct" data-tab-open="direct"><b>이무리 직강</b><span>이무리와 같은 팀으로 경쟁전을 뛰며 배워요</span><em>평균 220딜, 50판 이상</em></a>
+<a class="tp-card" data-for-tier="low" href="#beginner" data-tab-open="lesson"><b>배린이반</b><span>경쟁전을 막 시작했으면 키 설정과 리플레이부터 같이 봐요</span><em>월 99,000원</em></a>
+<a class="tp-card" data-for-tier="low mid top" href="#lesson" data-tab-open="lesson"><b>개인레슨</b><span>이무리와 둘이 하면서 내 습관부터 고쳐요. 직강 조건이 아직 안 돼도 시작할 수 있어요</span><em>1회에 3시간이 빠져요</em></a>
+</div>
+</div>
 <a class="novice" href="#beginner" data-tab-open="lesson">경쟁전이 처음이면 배린이반부터<span>월 99,000원</span></a>
 <button type="button" class="vid-stop" id="vidStop" hidden>움직이는 그림 멈추기</button>
 </div></section>
@@ -713,54 +726,50 @@ html.vr-lock{overflow:hidden}
 
 <!-- 5 가격 — 오너 OK 11/27 · #715 · 계약 §9.82 그대로(11/27 결제분부터 · 총무 11/27 「12/1 예약 취소 → 오늘 반영」 · 토스 심사 대상) · 원장 직강 = 오너 OK 11/27(8회 29만 · 16회 55만 · 세트는 화면에서 내림) + 2026-12-13 오너 OK 「낮춰서 많이」(주말 자유반 199k · 직강생 149k · 체험 39k · 통합반 429k · q_1797181). 숫자 · 조건을 다듬지 않는다 -->
 <section id="plans" style="padding-top:8px" aria-label="가격"><div class="wrap">
-<p class="rule-news"><a href="terms.html#notice"><b>1월 9일 결제분부터 레슨 이용 규칙이 바뀌어요</b><span>무엇이 바뀌는지 보기</span></a></p>
-<div class="ptabs" role="tablist" aria-label="가격 종류"><button type="button" role="tab" id="tabLesson" aria-controls="lesson" aria-selected="true" data-tab="lesson">레슨 수강권</button><button type="button" role="tab" id="tabDirect" aria-controls="direct" aria-selected="false" data-tab="direct" tabindex="-1">이무리 직강</button></div>
+<p class="rule-news"><a href="terms.html#notice"><b>1월 2일부터 이무리 원장 수업을 시간으로 사요</b><span>무엇이 바뀌는지 보기</span></a></p>
+<div class="ptabs" role="tablist" aria-label="가격 종류"><button type="button" role="tab" id="tabLesson" aria-controls="lesson" aria-selected="true" data-tab="lesson">원장 시간권</button><button type="button" role="tab" id="tabDirect" aria-controls="direct" aria-selected="false" data-tab="direct" tabindex="-1">직강, 주말반</button></div>
 <div class="tpanel" id="lesson" role="tabpanel" aria-labelledby="tabLesson">
+<!-- 시간권 — 시간 · 값 · 이용 기간 · 문장은 hour-pass.js 한 곳. 개인레슨에는 조건을 적지 않는다. 조건은 직강에만 있다 -->
+<div class="price-top">
+<div><span class="eyebrow">개인레슨과 직강에 같이 써요</span><h2 class="sec-t" id="planH">이무리 원장 시간권</h2><p class="sec-s" style="margin:0">시간을 사 두고 개인레슨이나 직강에 골라 써요. 개인레슨은 누구나 살 수 있어요</p></div>
+</div>
+<div class="plans hp-plans" data-hp-cards><p class="again">시간권 값은 디스코드에서 알려 드려요</p></div>
+<p class="hp-must" data-hp="personal">개인레슨은 혼자 집중해서 봐 드리는 수업이라 1회에 3시간이 빠져요. 수업은 보통 1시간이고, 덜 풀린 문제가 있으면 1시간 반까지 봐 드려요</p>
+<ul class="hp-terms" data-hp-terms></ul>
+<h3 class="hp-sub">예약을 취소할 때</h3>
+<ul class="hp-terms" data-hp-cancel></ul>
+<div class="hp-agree card-buy"><label><input type="checkbox" id="hpAgree">위 조건과 취소할 때 규칙을 읽었고 동의해요</label><p id="hpAgreeMsg" role="status">카드로 결제하려면 먼저 체크해 주세요. 방송과 유튜브에 안 나가려면 카드 말고 디스코드로 신청해 주세요</p></div>
+<div class="tapply"><a class="btn" data-open-if="personal" data-discord-pos="hour_pass" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드로 신청하기</a><a class="btn ghost" href="apply.html?utm_source=site&amp;utm_medium=plans_leveltest">레벨테스트부터 볼래요</a></div>
+<p class="again">시간권은 디스코드로 신청해요. 위 조건을 보내 드리고 좋다고 하시면 계좌를 알려 드려요</p>
+<p class="fine closed-note" data-closed-if="personal">개인레슨은 지금 듣던 분들만 이어서 해요</p>
 <div class="bgn" id="beginner">
 <div class="bgn-top"><div><span class="eyebrow">이무리 원장 관리 · 월 구독</span><h3>배린이반</h3><p>경쟁전을 거의 안 해 봤거나 막 시작한 골드 ~ 플래티넘이라면 여기부터예요</p></div><div class="bgn-won"><b>월 99,000원</b><span>선착순 10명</span></div></div>
 <ol class="bgn-steps"><li><b>키 설정부터</b>감도 · 키 배치를 같이 맞춰요</li><li><b>리플레이 보기</b>내 판을 다시 보며 뭘 고칠지 찾아요</li><li><b>훈련법 숙제</b>그룹 채널과 개인 DM으로 원장이 숙제를 검사해요</li></ol>
 <p class="bgn-note">레벨 테스트 없이 바로 시작해요(첫 숙제가 테스트를 대신해요). 2달 들으면 GmI 클랜 테스트생 기회가 있어요</p>
-<p class="bgn-note">같이 게임하는 수업은 아니에요. 같이 게임하며 배우려면 아래 개인레슨으로 와요</p>
+<p class="bgn-note">같이 게임하는 수업은 아니에요. 같이 게임하며 배우려면 위의 개인레슨으로 와요</p>
 <div class="bgn-cta"><a class="btn" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">원장에게 신청</a>
 <p class="bgn-note">신청은 디스코드에서 받아요. 카드 결제만 가능하신 분은 아래 링크로</p>
 <a class="btn ghost sm" href="https://groble.im/products/saMB9R" target="_blank" rel="noopener">카드로 결제하기</a></div>
 </div>
-<div class="price-top">
-<div><span class="eyebrow">레슨 수강권 가격</span><h2 class="sec-t" id="planH">레슨 수강권, 10회 55,000원부터</h2><p class="sec-s" style="margin:0">이무리 원장과 둘이 하는 개인레슨과 그룹 레슨에 써요. 레슨 수강권은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이에요. 정해진 상품 버튼으로만 구매해요</p></div>
-</div>
-<div class="free-lt"><b>1월 9일 결제분부터 처음 사는 분은 레벨 테스트(20,000원) 먼저</b><p>레슨, 직강, 배린이반, 주말 자유반, 레벨 테스트 가운데 하나라도 받은 적이 있으면 레벨 테스트 없이 이어서 사요</p><p data-rule-old>1월 8일까지 결제하면 처음이어도 바로 시작해요. 첫 수업에서 진단과 코칭을 같이 해요</p></div>
-<div class="mem-bar" id="membershipDiscount">
-<div class="mem-bar-txt"><b>30회 수강권부터 멤버십 첫 결제 할인</b><span>이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 30회 · 100회 수강권 첫 결제 1회 10% 할인 · 10회 · 20회 할인 없음</span></div>
-<a class="mem-join" href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a>
-</div>
-<div class="rule"><b class="unit-note">1회는 수업 한 번이 아니라, 수업 시간에 따라 빠지는 단위예요</b><span class="per-use">개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</span><span>1월 9일 결제분부터 그룹 레슨은 2시간 5회, 3시간 7회, 4시간 9회를 써요</span><span data-rule-old>1월 8일까지 결제하면 그룹 레슨은 1판에 1회예요. 2시간 5회, 3시간 7회, 4시간 9회를 넘지 않아요</span></div>
-<div class="plans">
-<div class="pl first"><span class="badge">입문 추천</span><span class="p">10<small>회</small></span><span class="h"><b>레슨 10회 수강권</b>개인레슨 2시간</span><span class="won">55,000원</span><span class="mem off">멤버십 할인 없음 · 30회부터 적용</span><div class="per"><span>1회당</span><em>5,500원</em></div><div class="pl-acts card-buy"><span class="card-unit">10회</span><a class="pl-pay" href="https://groble.im/products/gD3mTv" target="_blank" rel="noopener" aria-label="레슨 10회 카드로 결제하기">카드로 결제하기</a></div><div class="pl-acts" data-open-if="personal"><a class="pl-pay sub" href="apply.html?track=10p&amp;utm_source=site&amp;utm_medium=price_10" aria-label="레슨 10회 원장에게 신청">원장에게 신청</a></div></div>
-<div class="pl"><span class="p">20<small>회</small></span><span class="h"><b>레슨 20회 수강권</b>개인레슨 4시간</span><span class="won">105,000원</span><span class="mem off">멤버십 할인 없음 · 30회부터 적용</span><div class="per"><span>1회당</span><em>5,250원</em></div><div class="pl-acts card-buy"><span class="card-unit">20회</span><a class="pl-pay" href="https://groble.im/products/9tTaRh" target="_blank" rel="noopener" aria-label="레슨 20회 카드로 결제하기">카드로 결제하기</a></div><div class="pl-acts" data-open-if="personal"><a class="pl-pay sub" href="apply.html?track=20p&amp;utm_source=site&amp;utm_medium=price_20" aria-label="레슨 20회 원장에게 신청">원장에게 신청</a></div></div>
-<div class="pl"><span class="p">30<small>회</small></span><span class="h"><b>레슨 30회 수강권</b>개인레슨 6시간</span><span class="won">150,000원</span><span class="mem">이무리 유튜브 멤버십 가입 시 첫 결제 135,000원</span><div class="per"><span>1회당</span><em>5,000원</em></div><div class="pl-acts card-buy"><span class="card-unit">30회</span><a class="pl-pay" href="https://groble.im/products/fKprge" target="_blank" rel="noopener" aria-label="레슨 30회 카드로 결제하기">카드로 결제하기</a></div><div class="pl-acts" data-open-if="personal"><a class="pl-pay sub" href="apply.html?track=30p&amp;utm_source=site&amp;utm_medium=price_30" aria-label="레슨 30회 원장에게 신청">원장에게 신청</a></div></div>
-<div class="pl"><span class="p">100<small>회</small></span><span class="h"><b>레슨 100회 수강권</b>개인레슨 20시간</span><span class="won">480,000원</span><span class="mem">이무리 유튜브 멤버십 가입 시 첫 결제 432,000원</span><div class="per"><span>1회당</span><em>4,800원</em></div><div class="pl-acts" data-open-if="personal"><a class="pl-pay sub" href="apply.html?track=100p&amp;utm_source=site&amp;utm_medium=price_100" aria-label="레슨 100회 원장에게 신청">원장에게 신청</a></div></div>
-</div>
-<p class="again card-off"><b>결제는 계좌이체</b>로 받아요. 신청하면 계좌와 입금자명을 알려 드려요</p>
-<p class="again card-buy"><b>100회 수강권과 멤버십 할인</b>은 계좌이체로만 받아요</p>
-<p class="again"><b>추가 구매</b>도 같은 가격이에요. 이미 듣고 있는 분은 수강생 앱에서 레슨 수강권을 바로 추가 구매해요</p>
 <div class="side">
-<div class="box"><h3>수강권 쓰는 규칙</h3><div class="row">개인레슨 1시간<b>5회</b></div><div class="row">개인레슨 1시간 30분<b>8회</b></div><div class="row">개인레슨 2시간<b>10회</b></div><div class="row">그룹 레슨 2시간<b>5회</b></div><div class="row">그룹 레슨 3시간<b>7회</b></div><div class="row">그룹 레슨 4시간<b>9회</b></div><p>그룹 레슨 횟수는 1월 9일 결제분부터예요. 1월 8일까지 결제한 회차는 1판에 1회씩 쓰고 위 횟수를 넘지 않아요</p><p>그룹 레슨은 수강생 3명과 이무리 원장이 같이 뛰어요</p></div>
 <div class="box"><h3>레벨테스트</h3><div class="row">다시보기 진단 60~90분<b>20,000원</b></div><p>단품 유료 진단(수강료 차감·진행 후 환불 없음) · 예약 3시간 전까지 취소하면 전액 환불</p></div>
 </div>
-<div class="pnotes">
-<p><b>이용 기간</b>은 1월 9일 결제분부터 결제일부터 6개월이에요. 1월 8일까지 결제한 회차에는 기간이 없어요</p>
-<p>핵이나 버그로 터진 게임은 무효로 처리해요</p>
-<p><b>30회 수강권부터 멤버십 첫 결제 할인</b> — 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30회(135,000원) · 100회(432,000원) 10% 할인이에요. 10회 · 20회 수강권은 멤버십 할인이 없고, 이미 회원 할인을 받았다면 다시 받을 수 없어요. 신청·상담 때 유튜브 멤버십 가입 화면을 보여 주면 돼요 (<a href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a>)</p>
-<p>기존 수강생은 이미 보유한 수강권을 같은 회차로 그대로 이어 써요</p>
-<p>환불은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불해요(부분 취소 포함 · 그 수강권에 실제로 낸 금액 기준). 강의도 남은 회차 × 회당 단가예요. 자세한 기준은 <a href="terms.html">이용약관 제7조</a>에 있어요</p>
-<!-- 서비스 제공 기간 — 유효기간은 VOUCHER_VALIDITY_MONTHS 상수(무리 결정 대기 · null = 표시 보류) -->
-<p><b>서비스 안내 및 유의사항</b> 레슨 수강권은 양도·현금화가 불가한 온라인 1:1·그룹 교육 수강권이에요. 미사용 분은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불돼요. <span data-voucher-validity="수강권 유효기간은 구매일부터 {N}개월이에요. " hidden></span>레벨 테스트(단품)는 예약한 날 진행해요 (<a href="terms.html">이용약관 제6조의2 · 제7조</a>)</p>
+<!-- 전에 산 분이 보는 글 — 지우지 않는다 -->
+<details class="old-buy" id="oldPass"><summary>전에 레슨 수강권을 산 분</summary><div class="in">
+<p><b>이미 결제하신 분은 낸 만큼 그대로 받으세요.</b> 남은 회차는 한 분씩 확인해서 알려 드려요. 시간으로 바꾸는 건 본인이 좋다고 한 다음에만 하고, 그 전에는 회차 그대로 써요. 환불도 고를 수 있어요</p>
+<p data-hp="cancelbefore">직강은 시작 1시간 전까지, 개인레슨은 시작 3시간 전까지 취소하면 안 빠져요. 시간으로 바꾼 뒤에도 그대로예요</p>
+<p class="unit-note">1회는 수업 한 번이 아니라, 수업 시간에 따라 빠지는 단위예요</p>
+<p class="per-use">개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</p>
+<p>그룹 레슨은 1판에 1회예요. 2시간 5회, 3시간 7회, 4시간 9회를 넘지 않아요</p>
+<p>전에 산 회차에는 이용 기간이 없어요. 시간으로 바꾼 뒤에도 기간을 두지 않아요</p>
+<p>환불은 남은 회차 × 회당 단가예요. 위약금은 없고 처음 결제한 수단으로 돌려드려요(부분 취소 포함 · 그 수강권에 실제로 낸 금액 기준)</p>
 <p>남은 수업 회차는 <a href="https://app.mriacademy.gg/" rel="noopener">수강생 앱</a>에서 언제든 볼 수 있어요</p>
+</div></details>
+<div class="pnotes">
+<p>핵이나 버그로 터진 게임은 무효로 처리해요</p>
+<p><b>서비스 안내</b> 시간권은 온라인 교육 상품이라 양도와 현금화가 되지 않아요. 레벨 테스트(단품)는 예약한 날 진행해요. 자세한 기준은 <a href="terms.html">이용약관 제6조의2 · 제7조</a>에 있어요</p>
 </div>
-<div class="tapply"><a class="btn" data-open-if="personal" href="apply.html?track=10p&amp;utm_source=site&amp;utm_medium=plans">원장에게 신청</a><a class="btn ghost" href="apply.html?utm_source=site&amp;utm_medium=plans_leveltest">레벨테스트부터 볼래요</a></div>
-<p class="fine closed-note" data-closed-if="personal">개인레슨은 지금 듣던 분들만 이어서 해요</p>
-<p class="fine closed-note" data-closed-if="group">그룹 레슨은 지금 듣던 분들만 이어서 해요</p>
-<a class="bridge link" href="#direct" data-tab-open="direct">크리스탈 · 평균 220딜 · 50판을 넘었거나 레벨 테스트를 합격했다면 이무리 직강 보기</a>
+<a class="bridge link" href="#direct" data-tab-open="direct">같은 팀으로 뛰는 직강 조건 보기</a>
 </div>
 <div class="tpanel" id="direct" role="tabpanel" aria-labelledby="tabDirect" hidden>
 <div class="price-top">
@@ -781,33 +790,31 @@ html.vr-lock{overflow:hidden}
 <div class="cmp-cta"><a class="btn sm ghost" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">원장에게 신청</a><a class="btn sm soft" href="https://groble.im/products/saMB9R" target="_blank" rel="noopener">카드로 결제하기</a></div>
 </article>
 <article class="cmp-card hi">
-<div class="cmp-top"><div><span class="eyebrow">원장 직접 오더 · 1회 3시간</span><h3>이무리 직강</h3></div><div class="cmp-price"><b>290,000원</b><span>8회 기준 · 16회 550,000원</span></div></div>
+<div class="cmp-top"><div><span class="eyebrow">원장 직접 오더</span><h3>이무리 직강</h3></div><div class="cmp-price"><b data-hp="from">시간권</b><span>들은 만큼만 빠져요</span></div></div>
 <p class="cmp-fit"><strong>이런 분께 맞아요</strong>최근 2시즌 크리스탈 · 평균 220딜 · 50판 이상(또는 레벨 테스트 합격), 원장과 같은 팀으로 경쟁전 오더를 배울 분</p>
 <ul class="cmp-list">
 <li><b>수업 방식</b><span>원장과 같은 팀 실전 경쟁전 · 실시간 피드백</span></li>
 <li><b>편성 · 시간</b><span>같은 실력대 3명<br>여는 시간은 디스코드에서 알려 드려요</span></li>
-<li><b>확장 구성</b><span>16회 550,000원 · 주말 자유반 · 통합반 선택</span></li>
+<li><b>같이 고르는 것</b><span>주말 자유반 · 통합반</span></li>
 </ul>
 <div class="cmp-cta"><a class="btn sm" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">원장에게 신청</a></div>
 </article>
 </div>
 </div>
-<div class="plans dplans">
-<div class="pl first"><span class="p">8<small>회</small></span><span class="h"><b>원장 직강 8회</b>1회 3시간</span><span class="won">290,000원</span></div>
-<div class="pl"><span class="p">16<small>회</small></span><span class="h"><b>원장 직강 16회</b>16회 과정</span><span class="won">550,000원</span></div>
+<p class="hp-must"><b data-hp="team">여럿이 듣는 직강은 들은 만큼만 빠져요</b>. 시간권 하나로 직강과 개인레슨을 같이 써요 <a href="#lesson" data-tab-open="lesson" style="color:var(--pri)">시간권 값 보기</a></p>
+<div class="plans dplans" style="margin-top:14px">
 <div class="pl weekend"><span class="badge">첫 달 6명 한정</span><span class="p">주말<small>반</small></span><span class="h"><b>주말 자유반</b>토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요</span><span class="won">월 199,000원</span><span class="mem">체험 39,000원(등록하면 차감) · 직강생 149,000원</span><div class="pl-acts"><a class="pl-pay" data-groble-slot="weekend" href="apply.html?pay=weekend&amp;utm_source=site&amp;utm_medium=direct_card">카드 결제</a><a class="pl-pay sub" data-groble-slot="weekendDirect" href="apply.html?pay=weekendDirect&amp;utm_source=site&amp;utm_medium=direct_card">직강생가 결제</a><a class="pl-pay sub" data-groble-slot="weekendTrial" href="apply.html?pay=weekendTrial&amp;utm_source=site&amp;utm_medium=direct_card">1일 체험 결제</a></div><div class="pl-groble"><a class="btn ghost sm" href="https://groble.im/products/6ufTWn" target="_blank" rel="noopener">카드로 결제하기</a><span class="pl-groble-note">옵션 선택 · 1개월 199,000원 / 직강생 149,000원 / 체험 1일 39,000원</span></div></div>
 <div class="pl"><span class="p">통합<small>반</small></span><span class="h"><b>통합반</b>지정 8회 + 주말 자유반 4주</span><span class="won">429,000원</span><div class="pl-acts"><a class="pl-pay" data-groble-slot="combo" href="apply.html?pay=combo&amp;utm_source=site&amp;utm_medium=direct_card">카드 결제</a></div><div class="pl-groble"><a class="btn ghost sm" href="https://groble.im/products/Phptqp" target="_blank" rel="noopener">카드로 결제하기</a></div></div>
 </div>
 <p class="again">주말 자유반은 실력대 상관없이 모두 같은 시간에 경쟁전으로 수업해요</p>
-<p class="again"><b>그룹 레슨</b>은 수강생 3명과 이무리 원장이 같이 뛰어요. 레슨 수강권으로 듣고, 1월 9일 결제분부터 2시간 5회, 3시간 7회, 4시간 9회를 써요 <a href="#lesson" data-tab-open="lesson" style="color:var(--pri);font-weight:700">수강권 가격 보기</a></p>
 <div class="side dside">
-<div class="box"><h3>신청 기준</h3><p style="color:var(--ink);font-size:14.5px">최근 2시즌 중 크리스탈 이상 · 평균 220딜 · 50판 이상, 또는 레벨 테스트 합격이면 신청할 수 있어요</p><a class="bridge link" href="#lesson" data-tab-open="lesson">아직 기준 전이라면 레벨테스트나 개인레슨부터</a></div>
-<div class="box"><h3>규칙</h3><div class="row">노쇼 2회<b>예약 우선순위가 내려가요</b></div><div class="row">환불<b>남은 회차 비례</b></div><div class="row">녹화<b>신청할 때 동의해요</b></div></div>
+<div class="box"><h3>신청 기준</h3><p style="color:var(--ink);font-size:14.5px">최근 2시즌 중 크리스탈 이상 · 평균 220딜 · 50판 이상, 또는 레벨 테스트 합격이면 신청할 수 있어요</p><p data-hp="before">1월 2일 전에 레슨을 산 분은 직강 조건이 안 돼도 여럿이 듣는 수업에 올 수 있어요. 실력이 비슷한 분끼리 묶어요</p><a class="bridge link" href="#lesson" data-tab-open="lesson">아직 기준 전이라면 레벨테스트나 개인레슨부터</a></div>
+<div class="box"><h3>규칙</h3><div class="row">노쇼 2회<b>예약 우선순위가 내려가요</b></div><div class="row">환불<b>남은 시간 비례</b></div><div class="row">녹화<b>신청할 때 동의해요</b></div></div>
 </div>
 <div class="dcta"><a class="btn" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">원장에게 신청</a><p class="fine">직강은 디스코드에서 신청을 받아요</p></div>
 <div class="pnotes">
-<p>예전에 세트(직강 + 레슨)를 산 분은 산 그대로 이용할 수 있어요</p>
-<p>환불은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불해요. 주말 자유반은 시작 후 남은 주말 수 비례 환불이며, 통합반은 지정 8회와 주말 자유반 4주를 정가 비(290,000 : 199,000)로 나눠 각각 비례 환불해요. 자세한 기준은 <a href="terms.html">이용약관 제7조</a>에 있어요</p>
+<p>전에 직강이나 세트(직강 + 레슨)를 산 분은 낸 만큼 그대로 받으세요. 남은 회차는 한 분씩 확인해서 알려 드려요</p>
+<p>시간권은 남은 시간만큼, 전에 산 직강은 남은 회차 × 회당 단가로 환불해요. 위약금은 없고 처음 결제한 수단으로 돌려드려요. 주말 자유반은 시작 후 남은 주말 수 비례 환불이며, 통합반은 지정 8회와 주말 자유반 4주를 정가 비(290,000 : 199,000)로 나눠 각각 비례 환불해요. 자세한 기준은 <a href="terms.html">이용약관 제7조</a>에 있어요</p>
 </div>
 <a class="vip-door link" href="#vip" data-vip-open>정해진 구성 말고 원장과 1:1로 맞추고 싶다면<span>VIP 룸</span></a>
 </div>
@@ -838,12 +845,13 @@ html.vr-lock{overflow:hidden}
 <h2 class="sec-t" id="faqH" style="margin-bottom:16px">처음 오면 이걸 많이 물어봐요</h2>
 <div class="faqwrap">
 <div class="faq">
-<details open><summary>처음인데 뭐부터 하면 돼요?</summary><div class="a">세 가지 중에 고르시면 돼요. ① 실력 진단부터 받고 싶으면 <b>레벨테스트(20,000원 · 단품)</b>로 다시보기 2개 이상과 초탄 · 습관을 60~90분 진단받아요. ② 이무리 원장과 둘이 배우고 싶으면 <b>개인레슨</b>을 신청하면 돼요. 1월 9일 결제분부터 처음 사는 분은 레벨테스트를 먼저 받아요. ③ 팀으로 같이 뛰면서 배우고 싶으면 <b>스쿼드 강의</b>를 디스코드로 문의해 주세요. <b>크리스탈 · 220딜 · 50판 전</b>이라면 개인레슨부터 권해요.</div></details>
-<details><summary>개인레슨이랑 스쿼드 강의는 뭐가 달라요?</summary><div class="a">개인레슨은 이무리와 둘이서, 직강은 이무리와 같은 팀으로 경쟁전을 뛰며 배워요. 개인레슨은 <b>레슨 수강권</b>으로 듣고, 스쿼드 강의에는 이무리 직강 8회 · 16회, 주말 자유반, 통합반, 그룹 레슨이 있어요. 그룹 레슨도 레슨 수강권으로 들어요. 직강 신청 기준은 최근 2시즌 중 크리스탈 이상 · 평균 220딜 · 50판 이상, 또는 레벨테스트 합격이에요.</div></details>
-<details><summary>수강권 회차는 어떻게 줄어요?</summary><div class="a">개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요. 그룹 레슨은 1월 9일 결제분부터 2시간 5회, 3시간 7회, 4시간 9회를 써요. 1월 8일까지 결제한 회차는 <b>그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회</b>이고, 그룹 레슨은 2시간 5회, 3시간 7회, 4시간 9회를 넘지 않아요. 남은 수업 회차는 수강생 앱에서 언제든 볼 수 있어요.</div></details>
-<details><summary>여러 명이 같이 들을 수 있나요?</summary><div class="a">네. <b>그룹 레슨</b>은 수강생 3명과 이무리 원장이 같이 뛰어요. 원장 강의도 같은 실력대 <b>3명</b>으로 편성돼요.</div></details>
+<details open><summary>처음인데 뭐부터 하면 돼요?</summary><div class="a">세 가지 중에 고르시면 돼요. ① 실력 진단부터 받고 싶으면 <b>레벨테스트(20,000원 · 단품)</b>로 다시보기 2개 이상과 초탄 · 습관을 60~90분 진단받아요. ② 이무리 원장과 둘이 배우고 싶으면 <b>개인레슨</b>이에요. 누구나 살 수 있고 디스코드로 신청해요. ③ 팀으로 같이 뛰면서 배우고 싶으면 <b>스쿼드 강의</b>를 디스코드로 문의해 주세요. <b>크리스탈 · 220딜 · 50판 전</b>이라면 개인레슨부터 권해요.</div></details>
+<details><summary>개인레슨이랑 스쿼드 강의는 뭐가 달라요?</summary><div class="a">개인레슨은 이무리와 둘이서, 직강은 이무리와 같은 팀으로 경쟁전을 뛰며 배워요. 둘 다 <b>원장 시간권</b>으로 들어요. 개인레슨은 1회에 3시간이 빠지고, 직강은 들은 만큼만 빠져요. 스쿼드 강의에는 주말 자유반과 통합반도 있어요. 직강 신청 기준은 최근 2시즌 중 크리스탈 이상 · 평균 220딜 · 50판 이상, 또는 레벨테스트 합격이에요.</div></details>
+<details><summary>시간권은 어떻게 줄어요?</summary><div class="a"><span data-hp="personal">개인레슨은 혼자 집중해서 봐 드리는 수업이라 1회에 3시간이 빠져요. 수업은 보통 1시간이고, 덜 풀린 문제가 있으면 1시간 반까지 봐 드려요</span>. 여럿이 듣는 직강은 들은 만큼만 빠져요. 결제한 날부터 <span data-hp="months">6개월</span> 동안 써요.</div></details>
+<details><summary>전에 산 회차는 어떻게 되나요?</summary><div class="a">낸 만큼 그대로 받으세요. 남은 회차는 한 분씩 확인해서 알려 드려요. 시간으로 바꾸는 건 본인이 좋다고 한 다음에만 하고, 그 전에는 회차 그대로 써요. 환불도 고를 수 있어요. 바꾼 시간에는 이용 기간을 두지 않아요.</div></details>
+<details><summary>여러 명이 같이 들을 수 있나요?</summary><div class="a">네. 직강은 같은 실력대 <b>3명</b>과 이무리 원장이 같이 뛰어요.</div></details>
 <details><summary>새벽이나 심야에도 수업이 돼요?</summary><div class="a">원하는 요일과 시간을 남겨 주시면 확인하고 알려 드려요. 새벽이나 심야도 남겨 주시면 돼요. 여는 시간은 디스코드에서 알려 드려요.</div></details>
-<details><summary>환불이 되나요?</summary><div class="a">수강 시작 전이면 전액 돌려드려요. 시작한 뒤에는 <b>남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불</b>해요(회당 단가 = 그 수강권에 실제로 낸 금액 ÷ 결제한 회차). 회원 할인으로 덜 낸 금액은 이 계산에 이미 들어가 있어요. 강의도 남은 회차 × 회당 단가예요. 레벨 테스트(20,000원 단품)는 예약 3시간 전까지 취소하면 전액 환불이고, 그 뒤 취소·불참·진행 완료 건은 환불 및 수강료 차감이 되지 않아요. 자세한 기준은 <a href="terms.html">이용약관 제7조</a>에 있어요.</div></details>
+<details><summary>환불이 되나요?</summary><div class="a">수강 시작 전이면 전액 돌려드려요. 시간권은 <b>남은 시간 × 1시간 값</b>을 돌려드려요(1시간 값 = 실제로 낸 금액 ÷ 산 시간). 전에 산 회차는 남은 회차 × 회당 단가예요. 둘 다 위약금이 없고 처음 결제한 수단으로 환불해요. 레벨 테스트(20,000원 단품)는 예약 3시간 전까지 취소하면 전액 환불이고, 그 뒤 취소·불참·진행 완료 건은 환불 및 수강료 차감이 되지 않아요. 자세한 기준은 <a href="terms.html">이용약관 제7조</a>에 있어요.</div></details>
 </div>
 <div class="ask">
 <div class="yb"><img src="img/yubiseo/yubi-v2-coach-main.webp" alt="유비서" width="64" height="64" loading="lazy"><p><b>유비서</b>여기 없는 건 MRI ACADEMY 디스코드에서 물어봐요</p></div>
@@ -868,8 +876,8 @@ html.vr-lock{overflow:hidden}
 </div>
 </details>
 <div class="legal"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
-<div class="refund"><b>환불 규정</b>수강 시작 전이면 전액 환불해요. 시작한 뒤에는 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불해요. 레벨 테스트(20,000원 단품)는 예약 3시간 전까지 취소하면 전액 환불이고, 진행 완료 건은 환불·수강료 차감이 되지 않아요. 그 밖의 기준은 이용약관 제7조를 따라요</div>
-<div class="refund"><b>서비스 안내</b>레슨 수강권은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이에요. <span data-voucher-validity="수강권 유효기간은 구매일부터 {N}개월이에요. " hidden></span>레벨 테스트(단품)는 예약한 날 진행해요</div>
+<div class="refund"><b>환불 규정</b>수강 시작 전이면 전액 환불해요. 시작한 뒤에는 시간권은 남은 시간 × 1시간 값, 전에 산 수강권은 남은 회차 × 회당 단가로 환불해요. 위약금은 없고 처음 결제한 수단으로 돌려드려요. 레벨 테스트(20,000원 단품)는 예약 3시간 전까지 취소하면 전액 환불이고, 진행 완료 건은 환불·수강료 차감이 되지 않아요. 그 밖의 기준은 이용약관 제7조를 따라요</div>
+<div class="refund"><b>서비스 안내</b>시간권은 양도·현금화 불가 온라인 1:1·그룹 교육 이용권이고, 결제한 날부터 <span data-hp="months">6개월</span> 동안 써요. 레벨 테스트(단품)는 예약한 날 진행해요</div>
 <div class="bizinfo">
 상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
 통신판매업신고번호: 2026-화도수동-0325<br>
@@ -881,7 +889,18 @@ html.vr-lock{overflow:hidden}
 </div></footer>
 
 
+<!-- 시간권 값 · 기간 · 문장 — 아래 화면 스크립트보다 먼저 싣는다 -->
+<script src="hour-pass.js"></script>
 <script>
+if (window.HOUR_PASS) HOUR_PASS.fill(document);
+// 카드로 결제하기 전에 조건과 취소 규칙에 동의했는지 본다 — 체크하지 않았으면 결제 화면으로 가지 않고 그 칸으로 데려간다
+document.addEventListener("click", function (e) {
+  var a = e.target.closest && e.target.closest("[data-hp-pay]"), box = document.getElementById("hpAgree");
+  if (!a || !box || box.checked) return;
+  e.preventDefault();
+  box.closest(".hp-agree").classList.add("need");
+  box.focus();
+});
 // 첫 화면 움직이는 그림 — 소리 없이 되풀이. 움직임을 줄인 화면이거나 못 트는 기기면 poster 그림이 그대로 남는다
 (function(){
   var vids = [].slice.call(document.querySelectorAll("video[data-three]")), stop = document.getElementById("vidStop");
@@ -905,10 +924,11 @@ html.vr-lock{overflow:hidden}
 })();
 // 너 어디서 자꾸 죽어? — 상황 → 수업 하나 · 까닭 한 줄. 가격 숫자는 아래 가격 칸과 같아야 한다(scripts/site-renewal.test.cjs 가 대조)
 (function(){
+  var HP = window.HOUR_PASS;
   var KIND = {
     leveltest: { name: "레벨테스트", won: "20,000원", go: "레벨테스트부터 볼래요", href: "apply.html?utm_source=site&utm_medium=ask" },
-    personal: { name: "개인레슨", won: "10회 55,000원부터", go: "원장에게 신청", href: "apply.html?track=10p&utm_source=site&utm_medium=ask", note: "개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요" },
-    squad: { name: "스쿼드 강의", won: "직강 8회 290,000원", go: "직강 보기", href: "#direct", note: "직강은 크리스탈, 평균 220딜, 50판부터예요. 아직이면 레벨테스트로 먼저 봐요" }
+    personal: { name: "개인레슨", won: HP ? HP.fromText() : "시간권", go: "시간권 보기", href: "#lesson", note: HP ? HP.PERSONAL_TEXT : "개인레슨은 1회에 3시간이 빠져요" },
+    squad: { name: "스쿼드 강의", won: HP ? HP.fromText() : "시간권", go: "직강 보기", href: "#direct", note: "직강은 크리스탈, 평균 220딜, 50판부터예요. 아직이면 레벨테스트로 먼저 봐요" }
   };
   // [수업, 까닭, 그림] — 그림이 없으면 그 수업의 그림을 쓴다
   var ASK = {
@@ -931,10 +951,21 @@ html.vr-lock{overflow:hidden}
       if (window.mriTrack) mriTrack("ask_pick", { pick: b.getAttribute("data-ask"), to: a[0] });
     });
   });
-  // 스쿼드를 권할 때 버튼은 가격 칸의 스쿼드 탭을 연다
-  $("askGo").addEventListener("click", function(){ if (this.getAttribute("href") === "#direct") document.getElementById("tabDirect").click(); });
+  // 개인레슨 · 스쿼드를 권할 때 버튼은 가격 칸의 그 탭을 연다
+  $("askGo").addEventListener("click", function(){ var h = this.getAttribute("href"); if (h === "#direct") $("tabDirect").click(); if (h === "#lesson") $("tabLesson").click(); });
+  // 티어 고르기 — 고른 티어에 맞는 수업만 보인다
+  var tiers = document.querySelectorAll("[data-tier]");
+  tiers.forEach(function(b){
+    b.addEventListener("click", function(){
+      var t = b.getAttribute("data-tier");
+      tiers.forEach(function(o){ o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+      document.querySelectorAll("[data-for-tier]").forEach(function(c){ c.hidden = c.getAttribute("data-for-tier").split(" ").indexOf(t) < 0; });
+      $("tpOut").hidden = false;
+      if (window.mriTrack) mriTrack("tier_pick", { tier: t });
+    });
+  });
 })();
-// 가격 탭 — 레슨 수강권 / 이무리 직강. 하나를 열면 다른 쪽 패널은 통째로 숨긴다. data-tab-open 링크는 해당 탭을 열고 가격 칸으로 간다. 
+// 가격 탭 — 원장 시간권 / 직강, 주말반. 하나를 열면 다른 쪽 패널은 통째로 숨긴다. data-tab-open 링크는 해당 탭을 열고 가격 칸으로 간다. 
 (function(){
   var tabs = document.querySelectorAll(".ptabs [data-tab]");
   function show(name){
@@ -1118,25 +1149,7 @@ html.vr-lock{overflow:hidden}
   });
 })();
 </script>
-<script src="lesson-rules.js"></script>
 <script>
-// 수강권 유효기간(개월) — 무리 결정 대기(null = 표시 보류). 확정 시 숫자 1곳만 채우면 「구매일부터 N개월」 자동 노출
-const VOUCHER_VALIDITY_MONTHS = null;
-function applyVoucherValidity(months){
-  document.querySelectorAll("[data-voucher-validity]").forEach(function(el){
-    if (Number.isInteger(months) && months > 0) {
-      var tpl = el.getAttribute("data-voucher-validity") || "구매일부터 {N}개월";
-      el.textContent = tpl.replace("{N}", String(months));
-      el.hidden = false;
-    } else {
-      el.textContent = "";
-      el.hidden = true;
-    }
-  });
-}
-applyVoucherValidity(VOUCHER_VALIDITY_MONTHS);
-// 1월 9일(한국 날짜)부터 예전 규칙 글을 저절로 내린다 — 날짜는 lesson-rules.js 한 곳
-if (window.LESSON_RULES) LESSON_RULES.hideOld(document);
 // 주말 자유반 · 통합반 그로블 카드 결제 링크 슬롯 — env(GROBLE_LINK_WEEKEND* · GROBLE_LINK_COMBO) 설정 시에만 보조 버튼 노출(https:// 만 허용)
 (function(){
   var slots = document.querySelectorAll("[data-groble-slot]");

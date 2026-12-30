@@ -1053,6 +1053,7 @@ footer {
   </div>
 </footer>
 
+<script src="hour-pass.js"></script>
 <script>
 (function () {
   "use strict";
@@ -1716,6 +1717,7 @@ footer {
 
     var recCode = rep.recommendedTrack ? rep.recommendedTrack.code : "TRACK_A_LEVELTEST_20K";
     var baseApply = "apply.html?diag=" + encodeURIComponent(state.diagToken);
+    var HP = window.HOUR_PASS || null; // 시간권 값과 문장은 hour-pass.js 한 곳
     var cards = [
       {
         rec: recCode === "TRACK_A_LEVELTEST_20K",
@@ -1730,20 +1732,20 @@ footer {
       {
         rec: recCode === "TRACK_B_DIRECT_START_10P",
         badge: "트랙 B · 이무리 원장 개인레슨",
-        title: "레슨 수강권 (10회~100회)",
-        price: "레슨 10회 수강권 55,000원~",
-        substrip: "20회 105,000원 · 30회 150,000원 · 100회 480,000원",
-        desc: "레슨 10회 수강권 55,000원 · 20회 105,000원 · 30회 150,000원 · 100회 480,000원. 1회는 수업 한 번이 아니라, 수업 시간에 따라 빠지는 단위예요. 개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요. 1월 9일 결제분부터 처음 사는 분은 트랙 A를 먼저 받아요.",
-        href: baseApply + "&track=10p",
-        cta: "초진 차트 자동 첨부해 트랙 B 신청하기"
+        title: "개인레슨",
+        price: (HP && HP.fromText()) || "값은 디스코드에서 안내",
+        substrip: HP ? HP.listText() : "이무리 원장 시간권",
+        desc: "이무리 원장 시간권으로 들어요. " + (HP ? HP.PERSONAL_TEXT : "개인레슨은 1회에 3시간이 빠져요") + ". 신청은 디스코드로 받아요.",
+        href: "index.html#lesson",
+        cta: "시간권 조건 보고 디스코드로 신청하기"
       },
       {
         rec: recCode === "DIRECTOR_LECTURE_8",
         badge: "크리스탈+ · 평딜 220+ · 50판+ 또는 테스트 합격",
-        title: "이무리 원장 직강 (8회 / 주말 자유반 · 통합반)",
-        price: "290,000원 / 월 199,000원",
+        title: "이무리 원장 직강, 주말 자유반, 통합반",
+        price: "직강 " + ((HP && HP.fromText()) || "시간권") + " / 주말 자유반 월 199,000원",
         substrip: "직강생가 149,000원 · 체험 39,000원(등록 시 차감) · 통합반 429,000원",
-        desc: "이무리 원장과 같은 스쿼드로 경쟁전에 들어가 주도권·우선순위·포지션·강제 4단계 오더를 그 판 안에서 즉시 교정받습니다.",
+        desc: "이무리 원장과 같은 스쿼드로 경쟁전에 들어가 주도권·우선순위·포지션·강제 4단계 오더를 그 판 안에서 즉시 교정받습니다. 여럿이 듣는 직강은 들은 만큼만 빠져요.",
         href: baseApply,
         cta: "초진 차트 들고 원장 직강 상담 신청"
       },

@@ -8,17 +8,16 @@ const path = require("node:path");
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8").replace(/\r\n/g, "\n");
 const LINES = [
   "내 판 다시보기로 어디서 막히는지 같이 찾아요",
-  "이무리 원장과 둘이 하면서 내 습관을 하나씩 고쳐요",
+  "이무리 원장과 둘이 하면서 내 습관을 하나씩 고쳐요",   // 상담 챗봇과 첫 화면(예전 글)
   "팀으로 같이 뛰면서 배워요. 이무리 원장이 직접 오더하는 직강도 있어요",
 ];
-const GROUP = "그룹 레슨은 레슨 수강권으로";
 const between = (s, a, b) => { const i = s.indexOf(a); assert.ok(i >= 0, a); const j = s.indexOf(b, i); assert.ok(j > i, b); return s.slice(i, j); };
 
 test("메인 첫 화면(예전 글)과 신청 화면에 세 가지 수업 소개가 있다", () => {
   const hero = between(read("index.html"), '<ul class="kinds"', "</ul>");
   const apply = between(read("apply.html"), '<ul class="kinds"', "</ul>");
-  for (const w of ["<b>레벨테스트</b>", "<b>개인레슨</b>", "<b>스쿼드 강의</b>", LINES[1]]) { assert.ok(hero.includes(w), w); assert.ok(apply.includes(w), w); }
-  for (const l of [LINES[0], "팀으로 같이 뛰면서 배워요. 주말 자유반과 통합반은 여기서 신청하고", GROUP]) assert.ok(apply.includes(l), l);
+  for (const w of ["<b>레벨테스트</b>", "<b>개인레슨</b>", "<b>스쿼드 강의</b>", LINES[1]]) assert.ok(hero.includes(w), w);
+  for (const l of ["<b>레벨테스트</b>", "<b>개인레슨, 이무리 직강</b>", "<b>스쿼드 강의</b>", LINES[0], "팀으로 같이 뛰면서 배워요. 주말 자유반과 통합반은 여기서 신청하고", "이 신청서로는 살 수 없고 디스코드로 신청해요"]) assert.ok(apply.includes(l), l);
   assert.doesNotMatch(hero, /\d원|₩|1:1/);
   assert.match(read("apply.html"), /<h1>레벨테스트, 개인레슨, 스쿼드 강의 신청<\/h1>/);
 });
@@ -30,13 +29,14 @@ test("검색 설명과 앱 안내는 1:1 을 앞세우지 않는다", () => {
   assert.doesNotMatch(read("lib/ig-comment-dm.cjs"), /1:1/);
 });
 
-test("메인 첫 화면 제목 · FAQ — 레벨테스트로 붙여 쓰고, 먼저 받는 기준은 1월 9일 결제분부터", () => {
+test("메인 첫 화면 제목 · FAQ — 레벨테스트로 붙여 쓰고, 개인레슨은 누구나 살 수 있고 조건은 직강에만", () => {
   const index = read("index.html");
   assert.match(index, /<h1 id="threeH">배그, 뭐부터 배울까요<\/h1>/);
   assert.match(index, /<h1 id="plainH">배그 실력, 레벨테스트부터 같이 봐요<\/h1>/);
   const text = index.replace(/<\/?b>/g, "");
   assert.ok(text.includes("세 가지 중에 고르시면 돼요. ① 실력 진단부터 받고 싶으면 레벨테스트(20,000원 · 단품)로 다시보기 2개 이상과 초탄 · 습관을 60~90분 진단받아요"));
-  assert.ok(text.includes("1월 9일 결제분부터 처음 사는 분은 레벨테스트를 먼저 받아요"));
+  assert.ok(text.includes("이무리 원장과 둘이 배우고 싶으면 개인레슨이에요. 누구나 살 수 있고 디스코드로 신청해요"));
+  assert.ok(!text.includes("처음 사는 분은 레벨테스트를 먼저 받아요"));
   assert.ok(text.includes("직강 신청 기준은 최근 2시즌"));
   assert.doesNotMatch(index, /레벨 테스트 신청/);
 });

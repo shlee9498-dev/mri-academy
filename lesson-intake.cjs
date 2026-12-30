@@ -4,7 +4,7 @@
 // ⚠️ 이미 있는 담당 · 예약 · 지난 수업 · 정산은 이 파일을 보지 않는다. 바꾸는 것은 새로 들어오는 것뿐이다.
 const { isClosedId, isClosedName, isClosedUtm } = require("./closed-trainers.cjs");
 
-// 받는지 — "open" | "closed". index.html <main data-personal data-group> 과 같은 값이어야 한다(scripts/site-renewal.test.cjs 가 견준다)
+// 받는지 — "open" | "closed". index.html <main data-personal> 은 여기 personal 과 같은 값이어야 한다(scripts/site-renewal.test.cjs 가 견준다)
 const INTAKE = Object.freeze({ personal: "open", group: "open" });
 const LEAD_NAME = "이무리";
 

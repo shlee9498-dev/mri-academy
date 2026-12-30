@@ -56,14 +56,10 @@ function loadConsultFee(globals = {}) {
   return (t) => JSON.parse(JSON.stringify(box.consultFee(t)));
 }
 
-test("신청서 9개 상품(기존 5종 + 주말 자유반·통합반 4종) = 결제위젯 금액 · 상품명(consultFee) · 임의 금액 결제칸 0건", () => {
+test("신청서 5개 상품(레벨 테스트 + 주말 자유반·통합반 4종) = 결제위젯 금액 · 상품명(consultFee) · 임의 금액 결제칸 0건", () => {
   const fee = loadConsultFee();
   const PRODUCTS = [
     ["레벨 테스트", 20000, "20,000원"],
-    ["레슨 10회 수강권", 55000, "55,000원"],
-    ["레슨 20회 수강권", 105000, "105,000원"],
-    ["레슨 30회 수강권", 150000, "150,000원"],
-    ["레슨 100회 수강권", 480000, "480,000원"],
     ["주말 자유반", 199000, "199,000원"],
     ["주말 자유반 직강생가", 149000, "149,000원"],
     ["주말 자유반 체험", 39000, "39,000원"],
@@ -100,9 +96,8 @@ test("신청서 9개 상품(기존 5종 + 주말 자유반·통합반 4종) = �
   for (const k of ['"weekend":', '"weekenddirect":', '"weekendtrial":', '"combo":']) {
     assert.ok(APPLY.includes(k), "결제 직행 ?pay= 매핑: " + k);
   }
-  // 구 ?pay=10p 등 딥링크 하위호환도 동일 금액·수강권 상품명으로 연결
-  assert.equal(fee("레슨 바로 시작 (10P)").name, "레슨 10회 수강권 (첫날 진단 포함)");
-  assert.equal(fee("레슨 바로 시작 (30P)").amount, 150000);
+  // 레슨 수강권과 시간권은 이 신청서에서 결제하지 않는다 — 시간권 값은 디스코드 신청 칸에만 보인다
+  assert.ok(!/lesson(?:10|20|30|100)|applyType" value="레슨/.test(APPLY), "레슨 결제 상품 없음");
   // 결제위젯에 정해진 상품 금액만 들어가며 임의 금액 결제칸이 없다
   assert.ok(/setAmount\(\{ currency: "KRW", value: fee\.amount \}\)/.test(APPLY), "setAmount");
   assert.ok(APPLY.includes("orderName: currentFee.name"), "orderName");
@@ -155,10 +150,11 @@ function visibleHtmlText(html) {
   return out.join("").replace(/\s+/g, " ");
 }
 
-test("카드 버튼 옆에 회차만 적고, 버튼이 그 회차 상품으로 간다", () => {
-  const index = read("index.html");
-  for (const [n, id] of Object.entries({ 10: "gD3mTv", 20: "9tTaRh", 30: "fKprge" }))
-    assert.ok(index.includes(`<span class="card-unit">${n}회</span><a class="pl-pay" href="https://groble.im/products/${id}"`), n + "회 카드 버튼");
+test("그로블 시간권 상품 셋은 새 시간권 카드에만 이어진다 — 화면 글에 옛 레슨 카드가 없다", () => {
+  const H = require("../hour-pass.js"), index = read("index.html");
+  assert.deepEqual(H.PASSES.map((p) => [p.hours, p.won, p.card]), [[8, 99000, "gD3mTv"], [24, 290000, "9tTaRh"], [48, 550000, "fKprge"]]);
+  for (const p of H.PASSES) assert.ok(!index.includes(p.card), p.card);
+  assert.ok(index.includes("data-hp-cards"));
 });
 
 function loadValidityFn(html) {
@@ -183,12 +179,13 @@ function loadValidityFn(html) {
 test("수강권 표기 · 쓰는 규칙 · 환불 규정 · 충전/포인트 흔적 0건 · 유효기간 보류 슬롯", () => {
   const RULE = "그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회";
   const REFUND = "남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불";
+  const HOUR_REFUND = "남은 시간 × 1시간 값 · 위약금 없음 · 처음 결제한 수단으로 환불";
   const terms = read("terms.html");
   assert.ok(terms.includes("회원 간 양도 및 현금화가 불가"), "약관 제6조의2 양도·현금화 불가");
   assert.ok(terms.includes("온라인 1:1·그룹 교육 수강권"), "약관 제6조의2 온라인 교육 수강권 명시");
   assert.ok(terms.includes("<h2>제7조 (환불 규정)</h2>"), "약관 제7조");
   assert.ok(terms.includes(RULE), "약관 쓰는 규칙");
-  assert.ok(terms.includes(REFUND), "약관 환불 문구");
+  assert.ok(terms.includes(REFUND) && terms.includes(HOUR_REFUND), "약관 환불 문구 — 전에 산 회차 · 시간권");
 
   // 결제/약관/영수증 전 페이지에서 충전·포인트·잔액·적립·P·하드코딩 6개월 흔적 0건
   const FORBIDDEN_COPY = /충전|포인트|잔액|적립|판수\s*충전|포인트\s*마켓|\b(?:10|20|30|100)P\b|1P당|남은\s*P|잔여\s*P|수강권\(P\)|결제일로부터\s*6개월|○개월/;
@@ -198,19 +195,16 @@ test("수강권 표기 · 쓰는 규칙 · 환불 규정 · 충전/포인트 흔
     assert.equal(m, null, `${p} 금지 문구 잔존: ${m && m[0]}`);
   }
 
-  for (const p of ["index.html", "apply.html", "terms.html"]) {
+  for (const p of ["index.html", "apply.html"]) {
     const html = read(p);
-    assert.ok(html.includes(REFUND), `${p} 환불 문구`);
-    assert.ok(html.includes("양도·현금화 불가") || html.includes("양도·현금화가 불가") || html.includes("양도 및 현금화가 불가"), `${p} 양도·현금화 불가`);
-    if (p !== "terms.html") {
-      assert.ok(html.includes("예약한 날 진행"), `${p} 레벨 테스트 진행일`);
-      assert.ok(html.includes("이용약관 제7조") || html.includes("제6조의2 · 제7조"), `${p} 제7조`);
-    }
-    if (p === "index.html") {
-      assert.ok(html.includes("그룹 · 관전형 레슨") && html.includes("1판 = 1회") && html.includes("개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회"), "index.html 쓰는 규칙");
-    } else {
-      assert.ok(html.includes(RULE), `${p} 쓰는 규칙`);
-    }
+    assert.ok(/남은 회차 × 회당 단가/.test(html) && /위약금은 없/.test(html) && html.includes("처음 결제한 수단으로 돌려드려요"), `${p} 전에 산 회차 환불`);
+    assert.ok(/양도와 현금화(?:는 되지|가 되지) 않아요/.test(html), `${p} 양도·현금화 불가`);
+    assert.ok(html.includes("예약한 날 진행"), `${p} 레벨 테스트 진행일`);
+    assert.ok(html.includes("이용약관 제7조") || html.includes("제6조의2 · 제7조"), `${p} 제7조`);
+    assert.ok(html.includes("data-hp-terms") && html.includes("data-hp-cancel"), `${p} 시간권 조건 · 취소 규칙`);
+  }
+  for (const p of ["terms.html"]) {
+    const html = read(p);
     // 유효기간 보류 슬롯: null → 숨김/빈 문자열, 6 주입 → 구매일부터 6개월 표시
     const runValidity = loadValidityFn(html);
     const hiddenSlots = runValidity(null);
@@ -259,20 +253,13 @@ function harness({ secret = "live_gsk_x", toss = {}, patchRows = [{ id: 1 }], su
 }
 const L30 = "레슨 30회 수강권 (첫날 진단 포함)";
 
-test("서버 정본 상품표 = apply.html consultFee 이름 · 금액(기존 5종 + 주말 자유반·통합반 4종)", () => {
+test("신청서의 상품은 모두 서버 정본 상품표에 같은 이름 · 금액으로 있다 · 레슨 수강권은 서버에만 남는다(늦은 결제 확인용)", () => {
   const fee = loadConsultFee();
-  const ALL_TYPES = [
-    "레벨 테스트", "레슨 10회 수강권", "레슨 20회 수강권", "레슨 30회 수강권", "레슨 100회 수강권",
-    "주말 자유반", "주말 자유반 직강생가", "주말 자유반 체험", "통합반",
-  ];
-  assert.equal(TC.PRODUCTS.length, ALL_TYPES.length, "서버 상품 수 9종");
-  for (const t of ALL_TYPES) {
+  for (const t of ["레벨 테스트", "주말 자유반", "주말 자유반 직강생가", "주말 자유반 체험", "통합반"]) {
     const f = fee(t);
     const p = TC.PRODUCTS.find((x) => x.key === f.key);
     assert.ok(p && (p.until || p.name) === f.name, "서버 상품표에 " + f.name);
-    assert.equal(p.amounts[0], f.amount, f.name + " 정가");
-    if (f.member) assert.deepEqual([...p.amounts], [f.amount, f.member], f.name + " 회원가");
-    else assert.equal(p.amounts.length, 1, f.name);
+    assert.deepEqual([...p.amounts], [f.amount], f.name + " 정가");
   }
   assert.deepEqual([...TC.ALLOWED_AMOUNTS].sort((a, b) => a - b), [20000, 39000, 55000, 105000, 135000, 149000, 150000, 199000, 429000, 432000, 480000]);
   // 상품 키 표시가 없던 때 열린 결제창 — 이름과 금액으로
@@ -280,16 +267,7 @@ test("서버 정본 상품표 = apply.html consultFee 이름 · 금액(기존 5�
   assert.ok(old(L30, 135000) && old("레슨 30회 수강권", 150000) && !old(L30, 20000) && !old("아무 상품", 20000));
 });
 
-test("결제 상품 이름 — 1월 8일까지 「(첫날 진단 포함)」 · 1월 9일 0시(KST)부터 빠진다 · 금액과 키는 그대로", () => {
-  const R = require("../lesson-rules.js");
-  const at = (iso) => loadConsultFee({ LESSON_RULES: { ...R, kstToday: () => R.kstToday(Date.parse(iso)) } });
-  const before = at("2027-01-08T23:59:59+09:00"), after = at("2027-01-09T00:00:00+09:00");
-  for (const [n, amount] of [[10, 55000], [20, 105000], [30, 150000], [100, 480000]]) {
-    const a = before(`레슨 ${n}회 수강권`), b = after(`레슨 ${n}회 수강권`);
-    assert.deepEqual([a.name, b.name], [`레슨 ${n}회 수강권 (첫날 진단 포함)`, `레슨 ${n}회 수강권`]);
-    assert.deepEqual([a.key, a.amount, b.key, b.amount], [`lesson${n}`, amount, `lesson${n}`, amount]);
-  }
-  for (const t of ["레벨 테스트", "주말 자유반", "통합반"]) assert.deepEqual(before(t), after(t), t);
+test("주문번호에 상품 키가 들어가고, 누를 때 이름을 다시 읽는다", () => {
   assert.ok(APPLY.indexOf("currentFee.name = consultFee(currentFee.applyType).name;") < APPLY.indexOf("orderName: currentFee.name"), "누를 때 이름을 다시 읽는다");
   assert.ok(APPLY.includes('"P" + currentFee.key + "-" + Date.now()'), "주문번호에 상품 키");
 });
@@ -437,8 +415,9 @@ test("payStep 맨 위 — 실제 수강생용 계좌이체 바로 접수(테스�
   const guard = APPLY.indexOf('id="testGuard"');
   const h2 = APPLY.indexOf("<h2>결제하기</h2>");
   assert.ok(ps > 0 && guard > ps && guard < h2, "결제창 제목보다 위");
-  assert.ok(APPLY.includes("실제 수강 접수는 아래 [계좌이체(무통장 입금)로 바로 접수]를 이용해 주세요</b> · 카드·간편결제는 PG 심사 연동 확인(테스트) 중입니다"), "안내 문구");
-  assert.ok(APPLY.includes('id="toDepositTop" type="button">계좌이체(무통장 입금)로 바로 접수</button>'), "버튼");
+  assert.ok(APPLY.includes("<b>수강료는 계좌이체로 보내 주세요</b><br>카드와 간편결제는 심사를 받고 있어서 아래 결제창으로는 돈이 나가지 않아요"), "안내 문구");
+  assert.ok(APPLY.includes('id="toDepositTop" type="button">입금 안내 보기</button>'), "버튼");
+  assert.ok(APPLY.includes('document.getElementById("payHint").hidden = isTestMode;'), "시험용 결제창에서는 「결제가 끝나면」 줄을 숨긴다");
   assert.ok(APPLY.includes('document.getElementById("testGuard").hidden = !isTestMode;'), "테스트 키일 때만");
   // 버튼 → 신청 재제출 없이 depositStep
   const i = APPLY.indexOf('getElementById("toDepositTop").addEventListener');
@@ -452,84 +431,55 @@ test("payStep 맨 위 — 실제 수강생용 계좌이체 바로 접수(테스�
   assert.ok(APPLY.includes('"/payment-success.html" + consultQ') && APPLY.includes('"/payment-fail.html" + consultQ'));
 });
 
-test("payment-success — isTest 면 테스트 결제라고 분명히 표시", () => {
+test("payment-success — isTest 면 끝난 것처럼 보이지 않고 보낼 곳을 알린다", () => {
   const html = read("payment-success.html");
   assert.ok(html.includes("if (d.isTest === true)"), "isTest 분기");
-  assert.ok(html.includes("PG 심사 테스트 결제 확인 완료 (실제 청구가 발생하지 않은 테스트 건입니다)"), "문구");
-  assert.ok(!html.includes('href="apply.html">신청 페이지로'), "실패 시 새 신청서로 보내지 않는다");
+  const t = html.slice(html.indexOf("if (d.isTest === true)"), html.indexOf("\n    }", html.indexOf("if (d.isTest === true)")));
+  for (const w of ['"doneIcon").hidden = true', '"doneTitle").textContent = "아직 결제되지 않았어요"', '"dAmountLabel").textContent = "신청 금액"', '"testNote").hidden = false']) assert.ok(t.includes(w), w);
+  const note = html.slice(html.indexOf('id="testNote" hidden'), html.indexOf('id="useNote"'));
+  for (const w of ["계좌이체로 보내 주세요", "1002-4781-4797", "입금이 확인되면 시간을 확정해 드려요"]) assert.ok(note.includes(w), w);
+  assert.ok(APPLY.includes("<b>입금이 확인되면 시간을 확정해 드려요</b>"), "신청이 끝난 화면");
+  const fail = html.slice(html.indexOf('id="failbox"'), html.indexOf("</main>"));
+  assert.ok(!fail.includes('href="apply.html"'), "실패 시 새 신청서로 보내지 않는다");
 });
 
-test("이무리 유튜브 멤버십 첫 결제 10% 할인 안내 — 30회 · 100회 수강권만 · 전 등급 · 가입 링크", () => {
-  const fee = loadConsultFee();
-  assert.equal(fee("레슨 30회 수강권").member, 135000);
-  assert.equal(fee("레슨 100회 수강권").member, 432000);
-  for (const t of ["레벨 테스트", "레슨 10회 수강권", "레슨 20회 수강권"]) assert.equal(fee(t).member, undefined, t);
-  const YT_JOIN = "https://www.youtube.com/@mriacademy-w6v/join";
-  assert.ok(APPLY.includes("이무리 유튜브 멤버십 가입 시 첫 결제 ${f.member.toLocaleString()}원(무독이들 · MRI회원 등 전 등급 · 1회 10% 할인)은 신청·상담 시 멤버십 가입 화면 확인 후 적용돼요(계좌이체로 할인 금액 입금 가능)"), "apply.html 통일 문구");
-  assert.ok(APPLY.includes("30회 수강권부터 멤버십 첫 결제 할인"), "apply.html 30회부터 안내");
-  assert.ok(APPLY.includes("10회 · 20회 할인 없음"), "apply.html 10회/20회 할인 없음 명시");
-  assert.ok(APPLY.includes(YT_JOIN), "apply.html 유튜브 멤버십 가입 링크");
-  assert.ok(!APPLY.includes("유튜브 MRI 회원") && !APPLY.includes("유튜브 MRI회원"), "apply.html 구 문구 제거");
-  for (const id of ["formMemberNote", "payMemberNote", "depMemberNote"]) {
-    assert.ok(APPLY.includes(`id="${id}" hidden`), id);
-    assert.ok(APPLY.includes(`setMemberNote("${id}"`), id + " 채움");
-  }
+test("레슨 수강권을 팔지 않으니 멤버십 할인 안내도 없다", () => {
+  for (const p of ["index.html", "apply.html"]) assert.doesNotMatch(visibleHtmlText(read(p)), /멤버십 (?:가입 시 )?첫 결제|10% 할인|135,000|432,000/, p);
 });
 
-test("index.html 레슨 수강권 멤버십 문구 통일 · 금액 불변 · 30회부터 구분 · 이무리 직강 비교 카드", () => {
+test("index.html 금액 · 배린이반과 이무리 직강 비교 카드 · 주말 자유반 · 통합반", () => {
   const INDEX = read("index.html");
-  const YT_JOIN = "https://www.youtube.com/@mriacademy-w6v/join";
-  // 금액 숫자 검증 (2026-12-13 주말 자유반 199,000 · 직강생 149,000 · 체험 39,000 · 통합반 429,000 인하 반영)
-  for (const price of ["55,000원", "105,000원", "150,000원", "135,000원", "480,000원", "432,000원", "99,000원", "290,000원", "550,000원", "199,000원", "149,000원", "39,000원", "429,000원", "20,000원"]) {
-    assert.ok(INDEX.includes(price), "금액 유지: " + price);
-  }
-  // 주말 자유반 · 통합반 구 가격 제거 및 신규 설명 문구(시간 계산 금지) 검증 (2026-12-13 · q_1797181)
+  for (const price of ["20,000원", "99,000원", "199,000원", "149,000원", "39,000원", "429,000원"]) assert.ok(INDEX.includes(price), "금액 유지: " + price);
   assert.ok(!INDEX.includes("249,000원") && !INDEX.includes('"249000"'), "구 주말 자유반 가격(249,000) 제거");
   assert.ok(!INDEX.includes("449,000원") && !INDEX.includes('"449000"'), "구 통합반 가격(449,000) 제거");
   assert.ok(!INDEX.includes("직강생 199,000원"), "구 직강생가(199,000) 제거");
   assert.ok(INDEX.includes('"price": "199000"') && INDEX.includes('"price": "429000"'), "JSON-LD 주말 자유반 199000 · 통합반 429000");
-  assert.ok(INDEX.includes("토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요"), "주말 자유반 신규 정본 설명 문구");
+  assert.ok(!/"price": "(?:55000|105000|150000|480000|290000|550000)"/.test(INDEX), "JSON-LD 에 옛 레슨 · 직강 값 없음");
+  assert.ok(INDEX.includes("토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요"), "주말 자유반 정본 설명 문구");
   assert.ok(INDEX.includes("체험 39,000원(등록하면 차감) · 직강생 149,000원"), "주말 자유반 체험 39,000 유지 · 직강생 149,000");
-  // 레슨 수강권 문구 통일 + 등급 + 링크 + 30회부터 명확 구분
-  assert.ok(INDEX.includes("이무리 유튜브 멤버십 가입 시 첫 결제 135,000원"), "30회 통일 문구");
-  assert.ok(INDEX.includes("이무리 유튜브 멤버십 가입 시 첫 결제 432,000원"), "100회 통일 문구");
-  assert.ok(INDEX.includes("30회 수강권부터 멤버십 첫 결제 할인"), "30회부터 할인 배너");
-  assert.ok(INDEX.includes("무독이들 · MRI회원 등 전 등급"), "등급 이름 명시");
-  assert.ok(INDEX.includes("멤버십 할인 없음 · 30회부터 적용"), "10회/20회 비할인 구분");
-  assert.ok(INDEX.includes(`href="${YT_JOIN}"`), "유튜브 멤버십 가입 링크");
-  assert.ok(!INDEX.includes("유튜브 MRI회원") && !INDEX.includes("유튜브 MRI 회원"), "구 문구 완전 제거");
 
-  // 이무리 직강 탭(#direct) 내 배린이반(99,000원) vs 이무리 직강(290,000원) 비교 카드 2장
   const directStart = INDEX.indexOf('id="direct"');
   const directEnd = INDEX.indexOf('id="records"');
   assert.ok(directStart > 0 && directEnd > directStart, "#direct 섹션 범위");
   const directHtml = INDEX.slice(directStart, directEnd);
   assert.ok(directHtml.includes('id="directCompare"'), "비교 섹션 존재");
   assert.ok(directHtml.includes("<h3>배린이반</h3>") && directHtml.includes("월 99,000원"), "비교 카드1: 배린이반 99,000원");
-  assert.ok(directHtml.includes("<h3>이무리 직강</h3>") && directHtml.includes("290,000원"), "비교 카드2: 이무리 직강 290,000원");
+  assert.ok(directHtml.includes('<h3>이무리 직강</h3></div><div class="cmp-price"><b data-hp="from">'), "비교 카드2: 이무리 직강 — 값은 hour-pass.js");
   assert.equal((directHtml.match(/class="cmp-card/g) || []).length, 2, "비교 카드 2장");
   assert.equal((directHtml.match(/class="cmp-fit"/g) || []).length, 2, "카드별 누구에게 맞는지 한 줄 설명 2건");
   assert.ok(directHtml.includes('href="https://discord.gg/szFa7teEJs"'), "디스코드 신청 CTA 유지");
   assert.ok(directHtml.includes('href="https://groble.im/products/saMB9R"'), "배린이반 그로블 카드 결제 CTA 유지");
-  // 주말 자유반 · 통합반 4종 카드 결제 버튼(토스 직행 + 그로블 슬롯 속성 + 배린이반 동일 모양 「카드로 결제하기」 그로블 버튼)
   for (const key of ["weekend", "weekendDirect", "weekendTrial", "combo"]) {
     assert.ok(directHtml.includes(`href="apply.html?pay=${key}&amp;utm_source=site&amp;utm_medium=direct_card"`), `#direct ${key} 카드결제 버튼`);
     assert.ok(directHtml.includes(`data-groble-slot="${key}"`), `#direct ${key} 그로블 슬롯`);
   }
   assert.ok(directHtml.includes('<a class="btn ghost sm" href="https://groble.im/products/6ufTWn" target="_blank" rel="noopener">카드로 결제하기</a>'), "#direct 주말 자유반 그로블 카드로 결제하기 버튼");
   assert.ok(directHtml.includes('<a class="btn ghost sm" href="https://groble.im/products/Phptqp" target="_blank" rel="noopener">카드로 결제하기</a>'), "#direct 통합반 그로블 카드로 결제하기 버튼");
-  for (const banned of ["월 40시간", "주 10시간", "시간당"]) {
-    assert.ok(!directHtml.includes(banned), "#direct 시간 계산 문구 금지: " + banned);
-  }
+  for (const banned of ["월 40시간", "주 10시간", "시간당"]) assert.ok(!directHtml.includes(banned), "#direct 시간 계산 문구 금지: " + banned);
 
-  // terms.html 제7조 · 부칙 주말 자유반 · 통합반 정합 검증
   const TERMS = read("terms.html");
-  for (const want of ["월 199,000원", "직강생 149,000원", "체험 39,000원", "통합반(429,000원", "290,000 : 199,000", "소급 적용하지 않고"]) {
-    assert.ok(TERMS.includes(want), "terms.html 주말 자유반·통합반 문구: " + want);
-  }
-  for (const banned of ["249,000", "449,000", "월 40시간", "주 10시간", "시간당"]) {
-    assert.ok(!TERMS.includes(banned), "terms.html 구 가격·시간 계산 문구 금지: " + banned);
-  }
+  for (const want of ["월 199,000원", "직강생 149,000원", "체험 39,000원", "통합반(429,000원", "290,000 : 199,000", "소급 적용하지 않고"]) assert.ok(TERMS.includes(want), "terms.html 주말 자유반·통합반 문구: " + want);
+  for (const banned of ["249,000", "449,000", "월 40시간", "주 10시간", "시간당"]) assert.ok(!TERMS.includes(banned), "terms.html 구 가격·시간 계산 문구 금지: " + banned);
 });
 
 test("payment-fail — 새 빈 신청서로 보내지 않는다(중복 방지) · 뒤로 가기 우선 · 이어서 진행 안내", () => {

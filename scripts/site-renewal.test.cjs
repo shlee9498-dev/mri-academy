@@ -6,6 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 const { INTAKE, BLOCKED } = require("../lesson-intake.cjs");
+const HOUR_PASS = require("../hour-pass.js");
 const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8").replace(/\r/g, "");
 const INDEX = read("index.html"), APPLY = read("apply.html");
 const PAGES = read("site-files.txt").split("\n").map((l) => l.trim()).filter((l) => l.endsWith(".html"));
@@ -13,8 +14,9 @@ const MAIN = INDEX.match(/^<main id="top"[^>]*>/m)[0];
 const attr = (n) => MAIN.match(new RegExp(`data-${n}="([^"]*)"`))?.[1];
 const won = (n) => n.toLocaleString("en-US") + "원";
 
-test("개인레슨 · 그룹 레슨을 받는지 — 첫 화면과 서버의 값이 같다", () => {
-  assert.deepEqual({ personal: attr("personal"), group: attr("group") }, { ...INTAKE });
+test("개인레슨을 받는지 — 첫 화면과 서버의 값이 같다", () => {
+  assert.equal(attr("personal"), INTAKE.personal);
+  assert.equal(attr("group"), undefined, "그룹 레슨은 새로 팔지 않아 첫 화면에 스위치가 없다");
   assert.ok(["three", "ask", "off"].includes(attr("first")));
 });
 
@@ -25,15 +27,15 @@ function askBox(personal) {
   const ids = {}, $ = (id) => (ids[id] ||= el());
   $("top").a["data-personal"] = personal;
   const opts = [...INDEX.matchAll(/class="ask-opt" data-ask="(\w+)"/g)].map((m) => { const e = el(); e.a["data-ask"] = m[1]; return e; });
-  vm.runInNewContext(INDEX.slice(start, end), { document: { querySelectorAll: () => opts, getElementById: $ }, window: {} });
-  return { opts, $ };
+  const tiers = [...INDEX.matchAll(/data-tier="(\w+)"/g)].map((m) => { const e = el(); e.a["data-tier"] = m[1]; return e; });
+  const cards = [...INDEX.matchAll(/data-for-tier="([^"]+)"/g)].map((m) => { const e = el(); e.a["data-for-tier"] = m[1]; return e; });
+  const pick = (q) => (q.startsWith(".ask-opt") ? opts : q === "[data-tier]" ? tiers : q === "[data-for-tier]" ? cards : assert.fail(q));
+  vm.runInNewContext(INDEX.slice(start, end), { document: { querySelectorAll: pick, getElementById: $ }, window: { HOUR_PASS } });
+  return { opts, $, tiers, cards };
 }
 test("「너 어디서 자꾸 죽어?」 — 다섯 가지 모두 수업 하나 · 까닭 · 갈 곳이 나오고 가격이 정본과 같다", async () => {
-  const { PRICES, DEPOSIT_PRODUCTS } = await import("../config/payments.js");
-  const p10 = DEPOSIT_PRODUCTS.find((p) => !p.old && p.kind === "레슨" && p.games === 10 && p.amount === 55000) || DEPOSIT_PRODUCTS.find((p) => p.amount === 55000);
-  assert.ok(p10, "정본의 10회 가격");
-  const expect = { 레벨테스트: won(PRICES.levelTest), 개인레슨: `10회 ${won(55000)}부터`, "스쿼드 강의": "직강 8회 290,000원" };
-  assert.ok(INDEX.includes('<b>원장 직강 8회</b>1회 3시간</span><span class="won">290,000원</span>'), "직강 가격 칸");
+  const { PRICES } = await import("../config/payments.js");
+  const expect = { 레벨테스트: won(PRICES.levelTest), 개인레슨: HOUR_PASS.fromText(), "스쿼드 강의": HOUR_PASS.fromText() };
   const { opts, $ } = askBox("open");
   assert.equal(opts.length, 5);
   for (const o of opts) {
@@ -48,7 +50,24 @@ test("「너 어디서 자꾸 죽어?」 — 다섯 가지 모두 수업 하나 
   }
   assert.match(INDEX, /id="askPic" src="assets\/pubg-app\/tactical\/view_07\.webp"/);
   // 첫 화면 카드의 가격도 같다
-  for (const [n, w] of Object.entries(expect)) assert.ok(INDEX.includes(`<span class="nm">${n}</span><span class="won">${w}</span>`), n);
+  assert.ok(INDEX.includes(`<span class="nm">레벨테스트</span><span class="won">${expect["레벨테스트"]}</span>`));
+  for (const n of ["개인레슨", "스쿼드 강의"]) assert.ok(INDEX.includes(`<span class="nm">${n}</span><span class="won" data-hp="from">`), n);
+  // 개인레슨을 권할 때는 1회에 3시간이 빠진다는 글이 바로 같이 나온다
+  opts.find((o) => o.a["data-ask"] === "fight").click();
+  assert.deepEqual([$("askName").textContent, $("askIf").textContent, $("askIf").hidden], ["개인레슨", HOUR_PASS.PERSONAL_TEXT, false]);
+});
+test("지금 내 티어는 — 고르면 그 티어에 맞는 수업만 보이고, 직강은 크리스탈부터 권한다", () => {
+  const { tiers, cards, $ } = askBox("open");
+  assert.deepEqual(tiers.map((b) => b.a["data-tier"]), ["low", "mid", "top"]);
+  for (const b of tiers) {
+    b.click();
+    assert.equal(b.a["aria-pressed"], "true");
+    assert.equal($("tpOut").hidden, false);
+    const seen = cards.filter((c) => !c.hidden);
+    assert.ok(seen.length > 0 && seen.every((c) => c.a["data-for-tier"].split(" ").includes(b.a["data-tier"])), b.a["data-tier"]);
+  }
+  const low = INDEX.split("\n").filter((l) => /data-for-tier="[^"]*\blow\b/.test(l)).join(" ");
+  assert.doesNotMatch(low, /<b[^>]*>이무리 직강<\/b>/);
 });
 test("개인레슨을 닫으면 고르기 결과도 레벨테스트로 바뀐다", () => {
   const { opts, $ } = askBox("closed");
@@ -64,11 +83,11 @@ test("새 첫 화면 끄기 — 값 하나로 예전 글이 나오고, 신청 �
   assert.ok(!/\[data-first[^{]*\.go\b[^{]*\{[^}]*none/.test(INDEX));
 });
 
-test("카드 버튼 — 회차 · 금액 · 상품 주소가 한 줄에서 맞고 처음 값은 꺼짐이다", () => {
+test("카드 단추 — 옛 레슨 카드와 단추가 없고, 시간권 카드 단추는 처음 값이 꺼짐이다", () => {
   assert.equal(attr("lesson-card"), "off");
-  const rows = INDEX.split("\n").filter((l) => l.includes('class="pl-acts card-buy"'));
-  assert.deepEqual(rows.map((l) => [l.match(/레슨 (\d+)회 수강권/)[1], l.match(/class="won">([\d,]+)원/)[1], l.match(/groble\.im\/products\/(\w+)/)[1]]),
-    [["10", "55,000", "gD3mTv"], ["20", "105,000", "9tTaRh"], ["30", "150,000", "fKprge"]]);
+  assert.doesNotMatch(INDEX, /레슨 \d+회 수강권<\/b>|class="card-unit"/);
+  assert.doesNotMatch(INDEX, /groble\.im\/products\/(?:gD3mTv|9tTaRh|fKprge)/, "상품 주소는 hour-pass.js 한 곳");
+  assert.deepEqual(HOUR_PASS.PASSES.map((p) => [p.hours, p.won, p.card]), [[8, 99000, "gD3mTv"], [24, 290000, "9tTaRh"], [48, 550000, "fKprge"]]);
 });
 
 test("수업 시각을 못 박지 않는다 — 막는 시각이 없고, 여는 시간은 디스코드에서 알린다고 적는다", () => {
@@ -88,8 +107,7 @@ test("가르치는 사람은 원장 한 분 — 새 화면 · 명령에 고를 �
 
 test("새 화면에 쓰지 않기로 한 글이 없다", () => {
   for (const [n, h] of [["index", INDEX], ["apply", APPLY]]) {
-    const text = h.replace(/<!--[\s\S]*?-->/g, " ").replace(/^\s*\/\/.*$/gm, "")
-      .replace("그룹 · 관전형 레슨 1판 = 1회", "");                  // 토스 심사 원문(1월 8일까지 결제분 줄) 한 곳만 남는다
+    const text = h.replace(/<!--[\s\S]*?-->/g, " ").replace(/^\s*\/\/.*$/gm, "");
     for (const w of ["관전형", "실제 레슨 장면", "예: SHORTS10"]) assert.ok(!text.includes(w), `${n} ${w}`);
     assert.ok(!/친구[^<\n]{0,20}등록[^<\n]{0,20}무료/.test(text), `${n} 친구 혜택은 적지 않는다`);
   }
