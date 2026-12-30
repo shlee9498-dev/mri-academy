@@ -918,7 +918,7 @@ test("바꾸기 · 취소 라우트 — 본문 검사 · 함수 인자 · 기록
   assert.deepEqual(c1, { status: 200, json: { cancelled: true, gamesRestored: 10, late: null, lateCharged: 0, remainingAfter: null } });
   assert.deepEqual(argsOf("trainer_cancel_booking")[0], { p_trainer_id: 22, p_booking_id: 50, p_late: null });
   assert.deepEqual(dms.map((d) => d.to), ["s10"]);                     // 담당 = 진행 · 3시간 밖 → 원장 DM 없음
-  assert.equal(dms[0].text, "수업이 취소됐어요 — 10/20(화) 21:00\n예약으로 잡아 둔 수업 회차는 돌아왔어요\n궁금한 건 담당 트레이너에게 물어보세요");
+  assert.equal(dms[0].text, "수업이 취소됐어요 — 10/20(화) 21:00\n예약으로 잡아 둔 수업 회차는 돌아왔어요\n궁금한 건 이무리 원장님께 물어보세요");
   assert.equal(auditRows().at(-1).action, "booking.trainer_cancel");
   // 3시간 안 · 수강생 사정 → 3판 문구 · 원장 DM(#번호)
   dms = [];
@@ -951,7 +951,7 @@ test("바꾸기 · 취소 라우트 — 본문 검사 · 함수 인자 · 기록
   const m1 = await call(22, `/bookings/${B(50)}/move`, "POST", { startAt: at(next), durationMin: 150, late: "agreed" });
   assert.deepEqual(m1, { status: 200, json: { bookingId: B(61), gamesHeld: 13, late: "agreed", lateCharged: 0, remainingAfter: null } });
   assert.deepEqual(argsOf("trainer_move_booking")[0], { p_trainer_id: 22, p_booking_id: 50, p_new_start: at(next), p_duration_min: 150, p_late: "agreed" });
-  assert.equal(dms.find((d) => d.to === "s10").text, "수업 시간이 바뀌었어요 — 10/20(화) 21:00 → 10/21(수) 20:00 · 진행 트레이너A\n궁금한 건 담당 트레이너에게 물어보세요");
+  assert.equal(dms.find((d) => d.to === "s10").text, "수업 시간이 바뀌었어요 — 10/20(화) 21:00 → 10/21(수) 20:00 · 진행 트레이너A\n궁금한 건 이무리 원장님께 물어보세요");
   assert.equal(dms.find((d) => d.to === "owner-dm").text, "[트레이너봇] 3시간 안 변경 — 트레이너A · #10 · 10/20(화) 21:00 → 10/21(수) 20:00 · 사전 합의(차감 없음)");
   assert.equal(auditRows().at(-1).action, "booking.trainer_move");
   rpcOut.trainer_move_booking = () => ({ error: "no_course_slot" });
