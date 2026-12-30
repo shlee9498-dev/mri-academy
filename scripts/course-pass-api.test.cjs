@@ -132,10 +132,10 @@ test("수강생이 취소 — 실제로 된 경고와 빠진 분", async () => {
 test("원장이 출석을 취소 — 기본은 안 빠진다 · 안 온 것이면 불참 규칙대로 · 전에 산 회차에는 분이 안 붙는다 · 함수가 없으면 전 함수", async () => {
   reset();
   const go = (body) => owner(`/course-attendance/${O("course_attendance", 26)}/cancel`, { reason: "잘못 누름", ...body });
-  const out = (o) => ({ cancelled: true, attendanceId: 26, courseId: 1, studentId: 10, heldOn: today, unitsLeft: "2.67", deductMinutes: null, ...o });
+  const out = (o) => ({ cancelled: true, attendanceId: 26, courseId: 1, studentId: 10, heldOn: today, unitsLeft: "2.67", deductMinutes: 0, ...o });
   rpcOut.cancel_course_hours = out();
   const ours = await go({});
-  assert.deepEqual([ours.status, "deductMinutes" in ours.json, ours.json.minutesLeft], [200, false, 480], JSON.stringify(ours.json));
+  assert.deepEqual([ours.status, ours.json.deductMinutes, ours.json.minutesLeft], [200, 0, 480], JSON.stringify(ours.json));
   assert.equal(argsOf("cancel_course_hours")[0].p_no_show, false);
   rpcOut.cancel_course_hours = out({ unitsLeft: "2.34", deductMinutes: 60 });
   const absent = await go({ noShow: true });

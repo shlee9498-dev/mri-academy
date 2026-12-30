@@ -190,6 +190,15 @@ const PROD = `create table if not exists period_locks(period text primary key, l
         const r = await rush(bs.map((b) => [CANCEL, [x, b]])); assert.deepEqual(r.map((v) => v.warningNo).sort(), [1, 1, 2, 2, 3, 3], JSON.stringify(r)); assert.equal(await left(c), 360);
       }
     });
+    await T("출석 하나를 같이 두 번 취소해도 시간은 한 번만 돌아오고, 불참으로 취소하면 한 번만 빠진다", async () => {
+      for (const [noShow, want] of [[false, 480], [true, 420]]) {
+        const x = await student(), c = await pass(x), s = await one("insert into trainer_slots(trainer_id, slot_start, lesson_type, capacity, status, duration_min) values ($1, public.now() - interval '2 days' + make_interval(hours => $2), 'course', 6, 'open', 60) returning id", [owner, noShow ? 3 : 0]);
+        await q("insert into slot_bookings(slot_id, student_id, games_held, status, course_id) values ($1, $2, 0, 'booked', $3)", [s, x, c]);
+        const rec = await one("select record_course_hours($1, $2, $3, null, null, null, null, 't', true, true, null)", [owner, s, [x]]); assert.ok(!rec.error, JSON.stringify(rec)); assert.equal(await left(c), 420);
+        const U = ["select cancel_course_hours($1, $2, '사유', 't', $3) r", [owner, await one("select id from course_attendance where course_id = $1", [c]), noShow]];
+        const [ra, rb] = await overlap(U, U); assert.deepEqual([ra.cancelled, ra.deductMinutes, rb.error], [true, noShow ? 60 : 0, "already_cancelled"]); assert.equal(await left(c), want);
+      }
+    });
     await T("예약, 취소, 출석이 뒤섞여도 서로 막혀 멈추지 않고 시간이 맞는다(15번)", async () => {
       for (let k = 0; k < 15; k++) {
         const who = []; for (let i = 0; i < 3; i++) { const x = await student(); who.push([x, await pass(x)]); }

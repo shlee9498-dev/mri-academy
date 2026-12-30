@@ -2135,7 +2135,7 @@ PATCH /api/trainer-portal/bookings/:id
 → 200 `{ "cancelled": true, "attendanceKey": "…", "courseKey": "…", "studentKey": "…", "heldOn": "2026-09-30", "unitsLeft": 6 }`
 
 - 지우지 않고 「취소」로 남긴다(사유와 함께) — **1회 돌아온다**. 칸 출석이면 그 칸 예약이 결석(`no_show`)으로 바뀐다.
-- 시간으로 산 분도 기본은 안 빠진다(우리 사정으로 본다). 정말 안 온 것이면 `noShow: true` 를 보낸다 — 불참 규칙대로 빠지고 응답에 `deductMinutes` 가 온다. 전에 산 회차는 어느 쪽이든 안 빠진다. 참 · 거짓이 아니면 400 `invalid_body`.
+- 시간으로 산 분도 기본은 안 빠진다(우리 사정으로 본다). 정말 안 온 것이면 `noShow: true` 를 보낸다 — 불참 규칙대로 빠진다. 응답에 `deductMinutes`(안 빠지면 0)가 온다. 전에 산 회차와 칸 없이 적은 출석은 어느 쪽이든 안 빠진다. 참 · 거짓이 아니면 400 `invalid_body`.
 - 취소한 출석은 같은 회차에 다시 「출석 추가」하면 되살아난다(줄이 둘이 되지 않는다).
 - `:attendanceKey` = 직강생 상세 `courseHistory[].attendance[].attendanceKey`(9.22.5) 또는 위 정정 응답.
 - 409 `already_cancelled`(이미 취소) · 409 `bulk_row`(이관 묶음 줄 — 여러 회차를 한 줄로 옮겨 온 것이라 앱에서 못 바꾼다 · `cancellable:false`) · 404 `not_found`.
@@ -6789,6 +6789,9 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 - **경고 보기와 되돌리기**(원장만) — `GET /api/owner/course-strikes?studentId=` → `{ studentId, warnings: { count, max: 3 }, strikes: [ { bookingId, courseId, kind: "warning" | "late" | "no_show", minutes, warningNo, slotStart, personal, createdAt, voidedAt, voidReason, canVoid, thirdBookingId } ] }`(새것부터).
   - `POST /api/owner/course-strikes/:bookingId/void` `{ reason }`(2~200자) → `{ ok, bookingId, minutesBack, unitsLeft }`. 빠진 시간이 돌아온다. 세 번째 경고를 되돌리면 앞의 두 경고가 다시 살아난다.
   - 400 `reason_required` / 404 `not_found` / 409 `already_voided` · `void_third_first`(이미 세 번째로 묶인 앞의 경고 — `thirdBookingId` 를 먼저 되돌린다). `canVoid: false` 면 단추를 안 보인다.
+- **출석 목록과 출석 취소**(원장만 · 관리 화면) — `GET /api/owner/course-attendance?studentId=` → `{ studentId, items: [ { attendanceId, bookingId, courseId, courseLevel, heldOn, startTime, personal, kind: "attended" | "no_show", units, minutes, cancelled, cancelReason, canCancel, canNoShow } ] }`(새것부터). 불참 줄은 `attendanceId` 가 null 이고 `bookingId` 가 온다. `minutes` 는 시간으로 산 강의만 오고 옛 회차는 null 이라 `units` 를 보인다. 우리 사정으로 취소한 출석의 예약은 불참 줄로 안 보인다.
+  - `POST /api/owner/course-attendance/:attendanceId/cancel` `{ reason, noShow? }` → `{ ok, attendanceId, studentId, courseId, heldOn, unitsLeft }`, 시간으로 산 강의면 `minutesLeft` · `minutesTotal` · `deductMinutes`(안 빠지면 0)도 온다. 트레이너 앱의 「출석 취소」(§9.22.2)와 같은 함수다.
+  - 400 `reason_required` · `invalid_body` / 404 `not_found` / 409 `already_cancelled` · `bulk_row`.
 - **원장에게 가는 DM** — 출석에서 시간을 다 못 뺀 것과 환불했는데 잡힌 예약. DB 가 `course_notices` 에 쌓고 서버가 매 틱 한 건에 한 번 보낸다. 못 보내면 다음에 다시 보낸다.
 - **판매 켜기 전에** — §127, §128 을 실행하고 부팅 점검에서 `course_terms` · `course_strikes` · `course_notices` · `pass_agreements` 가 모두 OK 인지 본다. 스위치는 `hour-pass.js` 의 `SALE_OPEN` 하나다.
 - 시험: `scripts/course-pass.test.cjs` · `course-pass-api.test.cjs` · `pass-payment.test.cjs` · `pass-owner.test.cjs` · `pass-consent.test.cjs`. 같은 순간에 겹치는 시험은 `scripts/course-pass-race.cjs` 를 손으로 돌린다(진짜 Postgres 17 을 이 컴퓨터에 잠깐 켠다 · 파일 맨 위에 쓰는 법).

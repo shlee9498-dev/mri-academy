@@ -74,7 +74,7 @@
 - 칸 없이 기록하는 `POST /course-attendance`도 같은 `minutes`를 받는다. 최대는 `durationMin`(안 보내면 180)이고 1시간이 안 되는 자투리는 버린다. 안 보낸 분은 최대, 3시간, 남은 시간 가운데 작은 쪽이 빠진다. 옛 회차 분을 `minutes`에 넣으면 400 `invalid_minutes`이고 아무것도 쓰지 않는다
 - 위 두 곳의 응답에 실제로 빠진 분이 `deductMinutes`로 온다. 시간으로 산 분일 때만
 - `unitsLeft`는 지금처럼 회차(1회 = 3시간)다. 시간으로 산 분에게는 `unitsLeft`가 오는 곳마다 `minutesLeft`와 `minutesTotal`(60의 배수)이 더 온다
-- 원장이 출석을 취소하면(`POST /course-attendance/:id/cancel`) 시간이 돌아오고 아무것도 안 빠진다. 정말 안 온 것이면 `noShow: true`를 보낸다. 그러면 불참 규칙대로 빠지고, 빠졌을 때만 `deductMinutes`가 온다
+- 원장이 출석을 취소하면(`POST /course-attendance/:id/cancel`) 시간이 돌아오고 아무것도 안 빠진다. 정말 안 온 것이면 `noShow: true`를 보낸다. 그러면 불참 규칙대로 빠진다. 시간으로 산 분이면 응답에 `deductMinutes`(안 빠지면 0)가 온다. 칸 없이 적은 출석에는 예약이 없어서 `noShow`를 보내도 안 빠진다
 - 옛 직강 회차와 개인레슨에는 `hourly`가 없고 지금처럼 늘 1회(3시간)다
 - 옛 직강 회차로 1시간 칸(정원 2명 이상)을 들으면 같은 날 3시간까지 묶어 1회만 빠진다. 네 번째 시간부터 1회가 더 빠진다. 열린 1시간 칸에는 `unitNote`(수강생에게 보여 줄 한 줄)가 온다
 - 직강 칸은 30분부터 3시간까지와 4, 5, 6, 7, 8시간으로 열 수 있다

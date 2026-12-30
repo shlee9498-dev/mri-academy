@@ -90,3 +90,70 @@ test("알리기 — 한 건에 한 번 · 못 보내면 적지 않고 다음 차
   await n.tick(); await n.tick(); assert.equal(asked, 1);
   at = 600_000; await n.tick(); assert.equal(asked, 2);
 });
+
+// ── 출석 목록과 출석 취소 — 학생 10: 강의 1 = 새 시간권, 2 = 전에 산 회차
+const ATT = (o) => ({ units: 1, status: "done", adjust_reason: null, ...o, course_sessions: { held_on: "2027-02-01", start_time: "19:00:00", slot_id: null, status: "done", ...o.course_sessions } });
+const WORLD = () => ({
+  courses: [{ id: 1, level: "중급반" }, { id: 2, level: "심화반" }],
+  course_terms: [{ course_id: 1, origin: "pass", hours: 8, paid_on: "2027-01-09", paid_won: 99000, off_air: false, ends_on: "2027-07-09", from_games: null }],
+  course_attendance: [
+    ATT({ id: 21, course_id: 1, units: 0.33, course_sessions: { slot_id: 901 } }),
+    ATT({ id: 22, course_id: 1, units: 1, status: "cancelled", adjust_reason: "잘못 적음", course_sessions: { held_on: "2027-02-02", slot_id: 902 } }),
+    ATT({ id: 23, course_id: 2, units: 1, course_sessions: { held_on: "2027-01-03" } }),
+    ATT({ id: 24, course_id: 2, units: 5, course_sessions: { held_on: "2026-08-01", start_time: null } }),
+    ATT({ id: 25, course_id: 1, units: 1, status: "cancelled", adjust_reason: "안 옴", course_sessions: { held_on: "2027-02-04", slot_id: 904 } })],
+  slot_bookings: [[82, 902, 1, 6], [84, 904, 1, 1], [85, 905, 1, 6], [86, 906, 2, 6]].map(([id, slot_id, course_id, capacity]) => ({ id, slot_id, course_id, trainer_slots: { slot_start: `2027-02-0${slot_id - 900}T15:30:00Z`, lesson_type: "course", capacity } })),
+  course_strikes: [{ booking_id: 84, minutes: 180, units: 1, course_id: 1 }, { booking_id: 85, minutes: 60, units: "0.33", course_id: 1 }],
+  trainer_slots: [{ id: 901, capacity: 6 }, { id: 902, capacity: 6 }, { id: 904, capacity: 1 }], staff: [{ id: 3, discord_id: "8" }, { id: 4, discord_id: "9" }] });
+async function att(method, path, body, { db = WORLD(), who = { id: "9", name: "원장" }, rpc = {} } = {}) {
+  const w = { rpc: [], audit: [] }, app = express(); app.use(express.json());
+  const gone = () => { throw err({ status: 404, body: '{"code":"PGRST202"}' }); };
+  mountPassOwner(app, { reqOwner: () => who, limit: () => (_q, _s, n) => n(), sbInsert: async (_t, r) => { w.audit.push([r.action, r.target, r.detail]); },
+    sbSelect: async (t) => { if (db[t] instanceof Error) throw db[t]; if (!db[t]) gone(); return db[t]; },
+    sbRpc: async (n, a) => { w.rpc.push([n, a]); if (!(n in rpc)) gone(); return rpc[n]; } });
+  const srv = app.listen(0); await new Promise((r) => srv.once("listening", r));
+  try { const r = await fetch(`http://127.0.0.1:${srv.address().port}/api/owner/course-attendance${path}`, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, json: await r.json(), ...w }; }
+  finally { srv.close(); srv.closeAllConnections?.(); }
+}
+
+test("출석 목록 — 새것부터 · 시간으로 산 분만 분 · 취소한 출석도 · 안 온 예약 · 우리 사정으로 취소한 것은 불참으로 안 보인다 · 묶음 줄은 못 취소", async () => {
+  const r = await att("GET", "?studentId=10");
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const pick = (k) => r.json.items.map((x) => k.map((n) => x[n]));
+  assert.deepEqual(pick(["attendanceId", "bookingId", "kind", "heldOn", "units", "minutes", "cancelled", "canCancel", "canNoShow"]), [
+    [null, 86, "no_show", "2027-02-07", 0, null, false, false, false],
+    [null, 85, "no_show", "2027-02-06", 0.33, 60, false, false, false],
+    [null, 84, "no_show", "2027-02-05", 1, 180, false, false, false],
+    [25, null, "attended", "2027-02-04", 1, 180, true, false, false],
+    [22, null, "attended", "2027-02-02", 1, 180, true, false, false],
+    [21, null, "attended", "2027-02-01", 0.33, 60, false, true, true],
+    [23, null, "attended", "2027-01-03", 1, null, false, true, false],
+    [24, null, "attended", "2026-08-01", 5, null, false, false, false]]);
+  assert.deepEqual([r.json.items[2].startTime, r.json.items[2].personal, r.json.items[4].cancelReason, r.json.items[6].courseLevel], ["00:30", true, "잘못 적음", "심화반"]);
+  assert.equal(r.rpc.length + r.audit.length, 0);
+  // 새 표가 아직 없으면 전에 산 회차처럼 보인다 · 다른 까닭으로 못 읽으면 503
+  const old = WORLD(); delete old.course_terms; delete old.course_strikes;
+  const o = await att("GET", "?studentId=10", null, { db: old });
+  assert.deepEqual([o.status, o.json.items.every((x) => x.minutes === null && !x.canNoShow)], [200, true]);
+  const [down] = await quiet(() => att("GET", "?studentId=10", null, { db: { ...WORLD(), course_terms: err({ status: 500 }) } }));
+  assert.equal(down.status, 503);
+  assert.deepEqual((await att("GET", "?studentId=10", null, { db: { ...WORLD(), courses: [], slot_bookings: [] } })).json, { studentId: 10, items: [] });
+  for (const q of ["", "?studentId=x"]) assert.equal((await att("GET", q)).status, 400);
+  for (const [who, status] of [[null, 401], [false, 403]]) assert.equal((await att("GET", "?studentId=10", null, { who })).status, status);
+});
+
+test("출석 취소 — 트레이너 앱과 같은 함수와 같은 인자 · 기본은 안 빠진다 · 두 번째는 409 · 새 함수가 없으면 전 함수", async () => {
+  const out = (o) => ({ cancelled: true, attendanceId: 21, courseId: 1, studentId: 10, heldOn: "2027-02-01", unitsLeft: "2.67", deductMinutes: 0, ...o });
+  const go = (body, rpc, o) => att("POST", "/21/cancel", body, { rpc, ...o });
+  const r = await go({ reason: " 잘못 적음 " }, { cancel_course_hours: out() });
+  assert.deepEqual([r.status, r.json], [200, { ok: true, attendanceId: 21, studentId: 10, courseId: 1, heldOn: "2027-02-01", unitsLeft: 2.67, minutesLeft: 480, minutesTotal: 480, deductMinutes: 0 }]);
+  assert.deepEqual(r.rpc, [["cancel_course_hours", { p_trainer_id: 4, p_attendance_id: 21, p_reason: "잘못 적음", p_actor: "staff:4", p_no_show: false }]]);
+  assert.deepEqual(r.audit, [["course.attendance.cancel", "course_attendance:21", { studentId: 10, courseId: 1, heldOn: "2027-02-01", reason: "잘못 적음", unitsLeft: 2.67 }]]);
+  const n = await go({ reason: "안 옴", noShow: true }, { cancel_course_hours: out({ unitsLeft: "2.34", deductMinutes: 60 }) });
+  assert.deepEqual([n.json.deductMinutes, n.json.minutesLeft, n.rpc[0][1].p_no_show, n.audit[0][2].noShow], [60, 420, true, true]);
+  for (const [error, status] of [["already_cancelled", 409], ["bulk_row", 409], ["not_found", 404]]) { const x = await go({ reason: "사유" }, { cancel_course_hours: { error } }); assert.deepEqual([x.status, x.json, x.audit.length], [status, { error }, 0]); }
+  for (const b of [{}, { reason: "x" }, { reason: "사유", noShow: "true" }, { reason: "사유", noShow: null }]) { const x = await go(b, { cancel_course_hours: out() }); assert.deepEqual([x.status, x.rpc.length], [400, 0], JSON.stringify(b)); }
+  for (const [who, status] of [[null, 401], [false, 403]]) { const x = await go({ reason: "사유" }, { cancel_course_hours: out() }, { who }); assert.deepEqual([x.status, x.rpc.length], [status, 0]); }
+  const old = await go({ reason: "사유" }, { cancel_course_attendance: out({ courseId: 2, unitsLeft: "4.00", deductMinutes: undefined }) });
+  assert.deepEqual([old.status, old.rpc.map(([f]) => f), old.json], [200, ["cancel_course_hours", "cancel_course_attendance"], { ok: true, attendanceId: 21, studentId: 10, courseId: 2, heldOn: "2027-02-01", unitsLeft: 4 }]);
+});
