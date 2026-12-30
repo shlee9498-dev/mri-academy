@@ -1098,6 +1098,9 @@ if (process.env.DISCORD_TOKEN) {
     // 디스코드 피드백 이관 드라이런(feedback-scan.cjs · 읽기 전용 · 10/1) — 기동 1분 30초 뒤 한 번(같은 token 은 다시 안 돈다)
     if (hasSupabase()) setTimeout(() => feedbackScan.maybeRun(FEEDBACK_SCAN_TOKEN)
       .catch((e) => console.error("fbimport_scan", e?.message)), 90_000);
+    // 레슨 피드백 서버의 「메시지 관리」 권한 유무를 로그에 한 줄씩(feedback-perms.cjs · 읽기만)
+    if (hasSupabase()) setTimeout(() => require("./feedback-perms.cjs").createPermReport({ sbSelect, getClient: () => client }).run()
+      .catch((e) => console.error("fbperm", e?.status || "", e?.message)), 75_000);
     // 이관 실행 요청 확인(§57) — 1분마다 ops_state 한 번 읽는다. 새 요청이 없으면 그걸로 끝난다.
     if (hasSupabase()) setInterval(() => feedbackImport.poll()
       .catch((e) => console.error("fbimport_poll", e?.status || "", e?.message)), 60_000);

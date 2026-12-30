@@ -149,3 +149,34 @@ test("서버 — /api/chat 은 닫혔고 피드백 글은 가리는 길로만 �
   assert.ok(!s.includes("api.anthropic.com"), "server.js 가 직접 AI 를 부르지 않는다");
   assert.match(s, /if \(process\.env\.FEEDBACK_PURGE && botClient\) await maybeRunDaily\("feedbackPurge"/);
 });
+
+test("권한 기록 — 서버마다 「메시지 관리」 유무와 막아 둔 채널 수만 적고, 이름은 적지 않으며 쓰거나 지우지 않는다", async () => {
+  const { createPermReport } = require("../feedback-perms.cjs");
+  const perm = (...on) => ({ has: (k) => on.includes(k) });
+  const ch = (...on) => ({ name: "가짜 채널", permissionsFor: () => perm(...on) });
+  const guild = (mine, chans, fail) => ({
+    name: "가짜 서버",
+    members: { fetchMe: async () => { if (fail) throw Object.assign(new Error("x"), { code: 50001 }); return { permissions: perm(...mine) }; } },
+    channels: { fetch: async () => new Map(Object.entries(chans)) },
+  });
+  const guilds = new Map([
+    ["100001", guild(["ManageMessages"], { 1: ch("ViewChannel", "ManageMessages"), 2: ch("ViewChannel"), 3: ch("ManageMessages"), 9: ch() })],
+    ["100002", guild(["ViewChannel"], {})],
+    ["100003", guild(["ManageMessages"], { 5: ch("ViewChannel", "ManageMessages") })],
+    ["100005", guild([], {}, true)],
+  ]);
+  const rows = [["100001", 1], ["100001", 2], ["100001", 3], ["100001", 4], ["100002", 6], ["100003", 5], ["100004", 7], ["100005", 8]]
+    .map(([src_guild, src_channel]) => ({ src_guild, src_channel: String(src_channel) }));
+  const out = [];
+  await createPermReport({ sbSelect: async () => rows, getClient: () => ({ guilds: { cache: guilds } }), log: { log: (s) => out.push(s) } }).run();
+  assert.deepEqual(out, [
+    "[fbperm] 서버 …0001 메시지 관리 있음 · 막아 둔 채널 2",   // 9 는 짝 표 밖 · 4 는 지워진 채널
+    "[fbperm] 서버 …0002 메시지 관리 없음",
+    "[fbperm] 서버 …0003 메시지 관리 있음",
+    "[fbperm] 서버 …0004 봇이 들어가 있지 않음",
+    "[fbperm] 서버 …0005 메시지 관리 확인 못 함(50001)",
+  ]);
+  assert.doesNotMatch(out.join(), /가짜/);
+  const src = fs.readFileSync(path.join(__dirname, "..", "feedback-perms.cjs"), "utf8");
+  assert.doesNotMatch(src, /\.delete\(|\.send\(|sbInsert|sbPatch|sbDelete/);
+});
