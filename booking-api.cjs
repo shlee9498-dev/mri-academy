@@ -463,7 +463,8 @@ module.exports = function mountBookingApi(app, deps) {
     // 직강 칸의 취소 규칙 — 내 예약은 그 예약의 값, 열린 칸은 지금 잡으면 걸릴 값(판정은 DB · 못 읽으면 키가 없다)
     const courseVisible = visible.filter((s) => s.lesson_type === "course");
     const courseInfos = await pass.cancelInfos(courseVisible.map((s) => (mine.has(s.id) ? { studentId: sid, bookingId: mine.get(s.id) } : { studentId: sid, slotId: s.id })));
-    const infoOf = new Map(courseVisible.map((s, i) => [s.id, courseInfos[i]]));
+    const origins = await pass.originKeys(courseInfos);                 // 산 방식(courseOrigin) — 확실할 때만
+    const infoOf = new Map(courseVisible.map((s, i) => [s.id, courseInfos[i] && { ...courseInfos[i], origin: origins[i] }]));
     const courseIn = (s) => { const id = infoOf.get(s.id)?.courseId; return (id != null && myCourses.find((c) => Number(c.courseId) === id)) || courseOf(s); };
     const groupRules = await groupRulesFor(sid, visible.filter((s) => GROUP_TYPES.has(s.lesson_type)).map((s) => s.trainer_id));
     send(res, {
@@ -517,7 +518,7 @@ module.exports = function mountBookingApi(app, deps) {
             courseLevel: COURSE_KEY_BY_LEVEL[s.course_level] || null,
             unitsLeft: courseIn(s)?.remainingUnits ?? null,
             ...minutesKeys(courseIn(s)),
-            ...(infoOf.get(s.id) ? { cancelInfo: infoOf.get(s.id).info } : {}),
+            ...(infoOf.get(s.id) ? { cancelInfo: infoOf.get(s.id).info, ...infoOf.get(s.id).origin } : {}),
           } : {}),
         };
       }),
@@ -551,7 +552,7 @@ module.exports = function mountBookingApi(app, deps) {
         notifyBooking(slotId, req.portal.sub, "booked", 0, out.bookingId).catch(() => {});
         if (typeof deps.onSelfBooked === "function") deps.onSelfBooked(req.portal.sub);   // §9.75 앱에서 직접 예약
         return send(res, { bookingId: opaqueId("booking", out.bookingId), gamesHeld: 0, unitsLeft: unitsOf(out.unitsLeft),
-          ...await minutesFor(out.courseId, out.unitsLeft), ...await pass.cancelInfo({ studentId: req.portal.sub, bookingId: out.bookingId }) });
+          ...await minutesFor(out.courseId, out.unitsLeft), ...await pass.studentCancelInfo({ studentId: req.portal.sub, bookingId: out.bookingId }) });
       }
 
       if (await periodEnded(req.portal.sub, slot, d)) return res.status(409).json({ error: { code: "period_ended", message: PERIOD_TEXT } });

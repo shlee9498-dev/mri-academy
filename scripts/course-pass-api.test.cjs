@@ -5,6 +5,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const express = require("express");
+const { coursePass } = require("../course-pass.cjs");
 
 process.env.SUPABASE_URL = "http://fake.test";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "fake-key";
@@ -180,6 +181,52 @@ test("새 함수가 아직 없으면 — 분을 보낸 출석은 아무것도 �
   assert.equal(argsOf("record_course_attendance").length, 0);
   assert.equal((await owner("/course-attendance", b)).status, 200);
   assert.ok(!("p_minutes" in argsOf("record_course_attendance")[0]));
+});
+
+// 산 방식(courseOrigin) — 예약 칸, 열린 칸, 다음 수업, 예약 응답에 같은 값. 없으면 "없음"
+const originOf = async (origin, { newRule = origin === "pass", courseId = 1, broken = false } = {}) => {
+  const bk = { id: 50, slot_id: 900, student_id: 10, status: "booked", games_held: 0, duration_min: null, span_head_id: null, booked_at: START, cancelled_at: null, course_id: 1 };
+  const got = [];
+  for (const booked of [true, false]) {
+    reset({ slot_bookings: booked ? [bk] : [] });
+    if (origin === null) db.course_terms = []; else db.course_terms[0].origin = origin;
+    if (broken) Object.defineProperty(db, "course_terms", { get() { throw Object.assign(new Error("supabase_500"), { status: 500 }); } });
+    rpcOut.course_cancel_infos = (a) => a.p_items.map(() => ({ newRule, until: "a", warnUntil: null, ifNow: "free", warningNo: null, deductMinutes: null, noShowMinutes: 0, nextChangeAt: "a", courseId, slotId: 900 }));
+    rpcOut.book_course_slot = { bookingId: 51, courseId: 1, unitsLeft: "2.67", lessonType: "course" };
+    const av = await call("student", 10, "/availability?weeks=2");
+    const other = booked ? (await call("student", 10, "/summary")).json.nextBooking : (await call("student", 10, "/bookings", "POST", { slotId: O("slot", 900) })).json;
+    for (const o of [av.json.slots[0], other]) {
+      assert.equal(o.cancelInfo.newRule, newRule);
+      assert.ok(!("courseOrigin" in o.cancelInfo), "cancelInfo 모양은 그대로다");
+      got.push("courseOrigin" in o ? o.courseOrigin : "없음");
+    }
+  }
+  assert.equal(new Set(got).size, 1, got.join(" "));
+  return got[0];
+};
+test("수강생 앱의 산 방식 — 전에 산 회차 units · 바꾼 시간 converted · 새 시간권 pass", async () => {
+  assert.equal(await originOf(null), "units");
+  assert.equal(await originOf("converted"), "converted");
+  assert.equal(await originOf("pass"), "pass");
+});
+test("수강생 앱의 산 방식 — 확실하지 않으면 키가 없다(표를 못 읽음 · 표가 없음 · 강의를 모름 · 모르는 값 · 취소 규칙과 안 맞음)", async () => {
+  const quiet = console.error; console.error = () => {};
+  try { assert.equal(await originOf("converted", { broken: true }), "없음"); } finally { console.error = quiet; }
+  assert.equal(await originOf(null, { courseId: null }), "없음");
+  assert.equal(await originOf("gift"), "없음");
+  assert.equal(await originOf(null, { newRule: true }), "없음");
+  assert.equal(await originOf("pass", { newRule: false }), "없음");
+  const { originKeys } = coursePass({ sbRpc, sbSelect: async () => { throw Object.assign(new Error("x"), { status: 404, body: "PGRST205" }); } });
+  assert.deepEqual(await originKeys([{ info: { newRule: false }, courseId: 1 }, null]), [{}, {}]);
+});
+test("트레이너 앱 응답에는 산 방식이 없다", async () => {
+  reset({ slot_bookings: [{ id: 50, slot_id: 900, student_id: 10, status: "booked", games_held: 0, duration_min: null, span_head_id: null, booked_at: START, cancelled_at: null, course_id: 1 }] });
+  rpcOut.course_cancel_infos = (a) => a.p_items.map(() => ({ newRule: true, until: "a", warnUntil: null, ifNow: "free", warningNo: null, deductMinutes: null, noShowMinutes: 60, nextChangeAt: "a", courseId: 1, slotId: 900 }));
+  for (const p of ["/slots", `/course-classes?slotId=${O("slot", 900)}`]) {
+    const r = await call("trainer", 4, p), text = JSON.stringify(r.json);
+    assert.equal(r.status, 200, text);
+    assert.ok(text.includes("cancelInfo") && !text.includes("courseOrigin"), p);
+  }
 });
 
 test("수강생 앱 — 예약 칸, 다음 수업, 예약 응답에 취소 값과 남은 분이 온다 · 시간이 모자라면 보여 줄 말", async () => {

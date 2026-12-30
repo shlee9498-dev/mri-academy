@@ -77,7 +77,7 @@ function refundPreview({ term, usedMinutes, on = kstToday(), byUs = false }) {
     feeWon: late ? Math.round(term.paidWon * HP.REFUND_FEE / 100) : 0, refundWon: left > 0 ? HP.refundWon(term.paidWon, term.hours, used, late ? days : 0) : 0 };
 }
 
-// DB 함수 부르기 — { cancelInfo, cancelInfos, recordAttendance, correctAttendance, cancelAttendance }
+// DB 함수 부르기 — { cancelInfo, cancelInfos, originKeys, studentCancelInfo, recordAttendance, correctAttendance, cancelAttendance }
 function coursePass({ sbSelect, sbRpc }) {
   // 새 함수가 있으면 새 것, 없으면(404) 전 함수. 다른 실패는 그대로 던진다
   async function rpcOr(name, args, fallback) {
@@ -102,6 +102,31 @@ function coursePass({ sbSelect, sbRpc }) {
     const [r] = await cancelInfos([item]);
     return r ? { cancelInfo: r.info } : {};
   }
+  // 산 방식 — cancelInfos 의 결과를 받아 같은 순서로 { courseOrigin } 또는 {}. 수강생 앱의 예약 응답에만 쓴다
+  //   units = 전에 산 회차(표에 줄이 없음) · converted = 그 회차를 바꾼 시간 · pass = 새 시간권
+  //   표를 못 읽었거나, 강의를 모르거나, 취소 규칙(newRule)과 안 맞으면 짐작하지 않고 키를 뺀다
+  async function originKeys(results) {
+    const ids = [...new Set(results.map((r) => r?.courseId).filter((id) => id != null))];
+    if (!ids.length || isAbsent(sbSelect, "course_terms")) return results.map(() => ({}));
+    try {
+      const rows = await sbSelect("course_terms", `select=course_id,origin&course_id=in.(${ids.join(",")})`);
+      if (!Array.isArray(rows)) throw new Error("not_rows");
+      const byId = new Map(rows.map((r) => [Number(r.course_id), r.origin]));
+      return results.map((r) => {
+        if (r?.courseId == null) return {};
+        const o = byId.has(r.courseId) ? byId.get(r.courseId) : "units";
+        return (o === "pass" ? r.info.newRule : (o === "units" || o === "converted") && !r.info.newRule) ? { courseOrigin: o } : {};
+      });
+    } catch (e) {
+      if (missingObject(e)) markAbsent(sbSelect, "course_terms"); else console.error("course_origin_read", e?.status || e?.message);
+      return results.map(() => ({}));
+    }
+  }
+  // 수강생 앱의 예약 하나 — { cancelInfo, courseOrigin } 가운데 아는 것만
+  async function studentCancelInfo(item) {
+    const out = await cancelInfos([item]), [origin] = await originKeys(out);
+    return out[0] ? { cancelInfo: out[0].info, ...origin } : {};
+  }
   // 출석 — minutes(= [{ studentId, minutes }])를 보냈는데 새 함수가 없으면 아무것도 쓰지 않는다
   const recordAttendance = (args, minutes) => rpcOr("record_course_hours", { ...args, p_minutes: minutes ?? null },
     () => (minutes ? { error: "invalid_minutes" } : sbRpc("record_course_attendance", args)));
@@ -109,7 +134,7 @@ function coursePass({ sbSelect, sbRpc }) {
     () => (minutes != null ? { error: "invalid_minutes" } : sbRpc("correct_course_attendance", args)));
   // 출석 취소 — 기본은 우리 사정이라 아무것도 안 빠진다. noShow 를 주면 불참 규칙대로 빠진다(시간으로 산 분만)
   const cancelAttendance = (args, noShow) => rpcOr("cancel_course_hours", { ...args, p_no_show: noShow === true }, () => sbRpc("cancel_course_attendance", args));
-  return { cancelInfos, cancelInfo, recordAttendance, correctAttendance, cancelAttendance, terms: (ids) => loadTerms(sbSelect, ids) };
+  return { cancelInfos, cancelInfo, originKeys, studentCancelInfo, recordAttendance, correctAttendance, cancelAttendance, terms: (ids) => loadTerms(sbSelect, ids) };
 }
 
 module.exports = { coursePass, loadTerms, missingObject, minutesOf, minutesOut, minutesOk, hourlyOf, isEnded, refundPreview, INFO_KEYS, WARN_MAX, kstToday };

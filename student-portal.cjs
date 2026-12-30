@@ -870,7 +870,7 @@ module.exports = function mountStudentPortal(app, deps) {
   }
 
   // 다가오는 예약 1건. §23 미실행이면 null(종전과 같은 응답 모양).
-  //   직강이면 취소 규칙(cancelInfo)이 붙는다 — 판정은 DB 한 곳(docs/course-cancel-info.md) · 못 읽으면 키가 없다
+  //   직강이면 취소 규칙(cancelInfo)과 산 방식(courseOrigin)이 붙는다 — 판정은 DB 한 곳(docs/course-cancel-info.md) · 못 읽으면 키가 없다
   async function nextBookingFor(studentId) {
     if (!bookingReady) return null;
     try {
@@ -888,7 +888,7 @@ module.exports = function mountStudentPortal(app, deps) {
         lessonType: b.trainer_slots.lesson_type,
         durationMin: b.duration_min ?? null,
         gamesHeld: Number(b.games_held || 0),
-        ...(b.trainer_slots.lesson_type === "course" ? await pass.cancelInfo({ studentId: Number(studentId), bookingId: Number(b.id) }) : {}),
+        ...(b.trainer_slots.lesson_type === "course" ? await pass.studentCancelInfo({ studentId: Number(studentId), bookingId: Number(b.id) }) : {}),
       };
     } catch { return null; }
   }
