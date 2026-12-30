@@ -30,6 +30,8 @@ legend,.fld-l{display:block;padding:0;margin:0 0 8px;font-size:15px;font-weight:
 .doc li{margin-top:6px;font-size:15.5px;overflow-wrap:anywhere}
 .doc li::marker{color:var(--line-2)}
 .take{display:grid;gap:8px}
+/* 좁은 휴대폰에서 「48시간」이 칸 밖으로 넘쳐서 동그라미를 글자 위에 둔다 */
+@media (max-width:480px){.picks.three .pick{flex-direction:column;justify-content:center;gap:6px;padding:12px 6px}}
 @media (min-width:560px){.take{grid-template-columns:1fr 1fr}}
 .txt{width:100%;min-height:52px;padding:0 16px;border:1.5px solid var(--line-2);border-radius:14px;background:#fff;color:var(--ink);font-size:16px}
 .txt:focus{outline:2.5px solid var(--pri);outline-offset:1px;border-color:var(--pri)}
