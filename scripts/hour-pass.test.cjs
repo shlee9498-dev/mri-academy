@@ -179,6 +179,7 @@ test("카드 단추 — 그로블 상품 셋이 새 시간권 카드에만 붙�
   assert.deepEqual(doc.els[0].kids.map((c) => { const b = c.kids.at(-1).kids[0]; return [b.textContent, b.a["data-discord-apply"], b.a["data-hours"]]; }), [["디스코드로 신청하기", "직강", "8"], ["디스코드로 신청하기", "직강", "24"], ["디스코드로 신청하기", "직강", "48"]]);
   for (const p of read("site-files.txt").split("\n").map((l) => l.trim()).filter((l) => l.endsWith(".html"))) for (const x of H.PASSES) assert.ok(!read(p).includes(x.card), `${p} 에 상품 주소를 따로 적지 않는다`);
   assert.doesNotMatch(INDEX, /data-lesson-card/, "스위치는 하나뿐이다");
+  assert.match(INDEX, /<p class="bgn-note sale-on">카드로 결제할 분도 디스코드로 먼저 신청하고, 답장을 받은 다음에 결제해 주세요<\/p>/, "카드 단추 바로 아래에서 순서를 알린다");
   // 동의 칸 — 체크하지 않으면 막고, 체크하면 그대로 간다
   const i = INDEX.indexOf('document.addEventListener("click", function (e) {\n  var a = e.target.closest'), code = INDEX.slice(i, INDEX.indexOf("\n});", i) + 4);
   let on; const wrap = { classList: { add() { wrap.need = true; } } }, box = { checked: false, closest: () => wrap, focus() { box.focused = true; } };
