@@ -189,6 +189,7 @@ test("출석 목록 — 되는 줄에만 취소 단추가 있고, 옛 강의는 
   assert.match(text(row({ minutes: 0, units: 0 })), /^출석 · 안 빠짐/);
   const gone = row({ cancelled: true, cancelReason: "<i>가짜 까닭", canCancel: false }), miss = row({ kind: "no_show", attendanceId: null, bookingId: 77, canCancel: false, canNoShow: false }), bulk = row({ minutes: null, units: 8, canCancel: false });
   assert.match(gone, /까닭: &lt;i&gt;가짜 까닭/); assert.match(text(gone), /^취소한 출석 · 3시간 돌아옴/); assert.match(text(miss), /^안 옴 · 3시간 빠짐/); assert.match(text(bulk), /^출석 · 8회 빠짐/);
+  assert.match(text(row({ minutes: null, units: 1, cancelled: true, canCancel: false })), /^취소한 출석 · 1회 적혀 있었음/, "옛 회차는 같은 날 다른 칸으로 옮겨 갔을 수 있어 돌아왔다고 하지 않는다");
   for (const h of [gone, miss, bulk]) assert.doesNotMatch(h, /<button/);
 });
 
@@ -247,7 +248,7 @@ test("일부 환불에 답하기 — 새로 산 시간권에만 있고, 「환�
   reply.yes = false; await p.answerRefund(1, "refunded");
   assert.deepEqual(p.calls.slice(1), [["/api/owner/course-passes/1/refunds", undefined, undefined]], "아니라고 하면 안 보낸다"); assert.equal(p.el("rf_y1").disabled, false);
   assert.match(p.asks[0], /^명부 번호 12\n직강 24시간 · 낸 돈 290,000원\n\n돌려드린 금액\n· 1월 20일 50,000원 \(그로블 알림\)\n· 1월 22일 금액 모름 \(그로블 알림\)\n· 1월 25일 30,000원 \(어느 결제인지 안 적힘\)\n\n「환불했어」로 적을까요\?/);
-  await p.answerRefund(1, "kept"); assert.match(p.asks[1], /^명부 번호 12\n\n「계속 쓰셔」로 적을까요\?/); assert.deepEqual(sent(), []);
+  await p.answerRefund(1, "kept"); assert.match(p.asks[1], /^명부 번호 12\n\n「계속 쓰셔」로 적을까요\?\n.*모두 돌려드린 기록이 있으면 바뀌지 않아요\.$/); assert.deepEqual(sent(), []);
   reply.yes = true; list = []; await p.answerRefund(1, "refunded");
   assert.match(p.asks[2], /돌려드린 기록이 없어요\. 통장과 그로블을 먼저/);
   assert.deepEqual([sent(), last()], [["refunded"], ["명부 번호 12 · 환불했다고 적었어요. 새 예약이 멈춰요", false]]);
@@ -311,7 +312,7 @@ test("이미 돌려드린 돈은 「돌려줄 돈」 옆에 따로 보이고, �
 
 test("카드에 지금 무엇으로 적혀 있는지 보인다", () => {
   const { refundRow } = panel(ON);
-  for (const [o, want] of [[{}, "아직 고른 것이 없어요"], [{ refundState: "refunded", refundedOn: "2027-02-03" }, "지금은 「환불했어」로 적혀 있어요 (2월 3일)"], [{ refundState: "refunded", keptOn: "2027-02-04" }, "돌려드린 기록이 있어서 지금은 환불한 것으로 봐요"],
+  for (const [o, want] of [[{}, "아직 고른 것이 없어요"], [{ refundState: "refunded", refundedOn: "2027-02-03" }, "지금은 「환불했어」로 적혀 있어요 (2월 3일)"], [{ refundState: "refunded", keptOn: "2027-02-04", refunds: [{ day: "2027-02-03", won: 290000, from: "groble" }] }, "돌려드린 기록이 있어서 지금은 환불한 것으로 봐요"], [{ refundState: "refunded" }, "결제가 모두 무효로 적혀 있어서 지금은 환불한 것으로 봐요"],
     [{ keptOn: "2027-02-04" }, "지금은 「계속 쓰셔」로 적혀 있어요 (2월 4일)"], [{ refundState: "unclear" }, "환불 기록이 있는데 아직 안 골랐어요"], [{ refundState: "unclear", keptOn: "2027-02-04" }, "「계속 쓰셔」로 적은 뒤(2월 4일) 환불이 또 적혔어요. 다시 골라 주세요"]])
     assert.ok(text(refundRow({ ...pass("2027-01-17", 6), ...o })).includes(want), want);
 });
@@ -330,7 +331,7 @@ test("되풀이 막기 — 경고 되돌리기는 누구의 무엇인지 묻고,
   const p = panel(ON, no); p.set({ sk_sid: "12", sk_r13: "가짜 까닭" }); await p.loadStrikes({});
   assert.match(text(p.el("sk_out").innerHTML), /^명부 번호 12 · 지금 경고 0번/);
   await p.voidStrike(13, {});
-  assert.deepEqual([p.asks[0], p.calls.length, p.el("sk_r13").value], ["명부 번호 12\n경고 3번째 · 1시간 빠짐 · 직강 1월 20일 오후 7:00\n\n이 기록을 되돌릴까요?", 2, "가짜 까닭"], "아니라고 하면 안 보내고 까닭은 남는다");
+  assert.deepEqual([p.asks[0], p.calls.length, p.el("sk_r13").value], ["명부 번호 12\n경고 3번째 · 1시간 빠짐 · 직강 1월 20일 오후 7:00\n\n이 기록을 되돌릴까요?\n되돌린 기록은 다시 살릴 수 없어요.\n이 경고로 지워진 앞의 경고 두 개는 다시 살아나요.", 2, "가짜 까닭"], "아니라고 하면 안 보내고 까닭은 남는다");
 });
 
 test("출석과 경고 화면이 읽는 이름이 서버가 보내는 이름과 같다", () => {

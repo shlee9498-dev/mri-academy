@@ -951,7 +951,7 @@ function refundRow(p){
     ${p.byUsWon==null?"":`<div class="muted" style="font-size:12px;margin-top:3px">우리 쪽 사정으로 그만두면 ${won(p.byUsWon)}원이에요${back.length?". 이것도 빼지 않은 금액이에요":""}</div>`}${refundAnswer(p)}</div>`;
 }
 // 일부만 환불했을 때 이 시간권을 어떻게 할지 적는 곳. 돈은 보내지 않고, 잘못 눌렀으면 다른 쪽을 누르면 바뀐다
-const refundNow=(p)=>p.refundState==="refunded"?(p.refundedOn?`지금은 「환불했어」로 적혀 있어요 (${atDay(p.refundedOn)})`:"돌려드린 기록이 있어서 지금은 환불한 것으로 봐요")
+const refundNow=(p)=>p.refundState==="refunded"?(p.refundedOn?`지금은 「환불했어」로 적혀 있어요 (${atDay(p.refundedOn)})`:(p.refunds||[]).length?"돌려드린 기록이 있어서 지금은 환불한 것으로 봐요":"결제가 모두 무효로 적혀 있어서 지금은 환불한 것으로 봐요")
   :p.refundState==="unclear"?(p.keptOn?`「계속 쓰셔」로 적은 뒤(${atDay(p.keptOn)}) 환불이 또 적혔어요. 다시 골라 주세요`:"환불 기록이 있는데 아직 안 골랐어요")
   :p.keptOn?`지금은 「계속 쓰셔」로 적혀 있어요 (${atDay(p.keptOn)})`:"아직 고른 것이 없어요";
 function refundAnswer(p){
@@ -967,7 +967,7 @@ function refundAsk(r,sid){
   const rows=r.refunds.map(x=>`· ${rfBack(x)}`);
   return `명부 번호 ${sid}\n직강 ${r.hours}시간 · 낸 돈 ${won(r.paidWon)}원\n\n${rows.length?"돌려드린 금액\n"+rows.join("\n"):"돌려드린 기록이 없어요. 통장과 그로블을 먼저 봐 주세요"}\n\n「환불했어」로 적을까요?\n새 예약이 멈춰요. 모두 돌려드린 기록이 있으면 「계속 쓰셔」로 되돌릴 수 없어요.`;
 }
-const keptAsk=(sid)=>`명부 번호 ${sid}\n\n「계속 쓰셔」로 적을까요?\n남은 시간을 그대로 쓰고 새 예약도 돼요.`;
+const keptAsk=(sid)=>`명부 번호 ${sid}\n\n「계속 쓰셔」로 적을까요?\n남은 시간을 그대로 쓰고 새 예약도 돼요. 모두 돌려드린 기록이 있으면 바뀌지 않아요.`;
 function rfLock(id,on){
   RF_BUSY[on?"add":"delete"](id);
   for(const k of ["y","k"]){ const b=document.getElementById(`rf_${k}${id}`); if(b) b.disabled=on; }
@@ -1032,7 +1032,7 @@ const atDay=(d)=>{ const [,m,n]=String(d||"").split("-").map(Number); return m&&
 const atAmount=(a)=>a.minutes==null?`${Number(a.units)}회`:rfHours(a.minutes/60);          // 시간으로 산 강의는 시간, 옛 강의는 회차
 const atNone=(a)=>!(a.minutes==null?Number(a.units)>0:a.minutes>0);
 function attendRow(a){
-  const what=a.kind==="no_show"?"안 옴":a.cancelled?"취소한 출석":"출석", took=atNone(a)?"안 빠짐":`${atAmount(a)} ${a.cancelled?"돌아옴":"빠짐"}`;
+  const what=a.kind==="no_show"?"안 옴":a.cancelled?"취소한 출석":"출석", took=atNone(a)?"안 빠짐":`${atAmount(a)} ${!a.cancelled?"빠짐":a.minutes==null?"적혀 있었음":"돌아옴"}`;       // 옛 회차는 같은 날 다른 칸으로 옮겨 갔을 수 있어 돌아왔다고 하지 않는다
   const head=`<b>${what} · ${took}</b> <span class="muted">${a.personal?"개인레슨":`직강${a.courseLevel?` ${esc(a.courseLevel)}`:""}`} · <span style="white-space:nowrap">${esc(atDay(a.heldOn))}${a.startTime?` ${esc(a.startTime)}`:""}</span></span>`;
   if(a.cancelled) return `<div class="srow" style="opacity:.75">${head}${a.cancelReason?`<div class="muted" style="font-size:12px;margin-top:3px">까닭: ${esc(a.cancelReason)}</div>`:""}</div>`;
   if(!a.canCancel) return `<div class="srow">${head}</div>`;
@@ -1122,7 +1122,8 @@ async function voidStrike(id,btn){
   const sid=SK_SID, s=ST[id], say=(t,bad)=>toast(`명부 번호 ${sid} · ${t}`,bad), reason=document.getElementById("sk_r"+id).value.trim();
   if(!s) return;
   if(reason.length<2){ toast(SK_ERR.reason_required,true); return; }
-  if(!confirm(`명부 번호 ${sid}\n${strikeWhat(s)}${strikeLost(s)} · ${s.personal?"개인레슨":"직강"} ${skDay(s.slotStart)}\n\n이 기록을 되돌릴까요?`)) return;       // 적던 까닭은 남는다
+  const again=s.kind==="warning"&&s.warningNo>=3?"\n이 경고로 지워진 앞의 경고 두 개는 다시 살아나요.":"";
+  if(!confirm(`명부 번호 ${sid}\n${strikeWhat(s)}${strikeLost(s)} · ${s.personal?"개인레슨":"직강"} ${skDay(s.slotStart)}\n\n이 기록을 되돌릴까요?\n되돌린 기록은 다시 살릴 수 없어요.${again}`)) return;       // 적던 까닭은 남는다
   btn.disabled=true;
   try{
     const r=await api(`/api/owner/course-strikes/${id}/void`,"POST",{reason});
