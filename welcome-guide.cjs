@@ -9,6 +9,7 @@
 "use strict";
 
 const { normName } = require("./link-approve.cjs");
+const { noticeTo } = require("./closed-trainers.cjs");
 
 const SENT_KEY = "welcome:sent";
 const SKIP_KINDS = new Set(["상담"]);
@@ -26,7 +27,7 @@ function welcomeText(name) {
     "로그인 후 안내대로 이름을 적어 신청해 주세요. 원장이 확인하고 열어 드려요",
     "",
     "■ 앱에서 볼 수 있는 것",
-    "남은 수업 회차와 수업 기록을 언제든 볼 수 있어요. 수업 일정은 지금처럼 트레이너와 디엠으로 맞추시면 돼요",
+    "남은 수업 회차와 수업 기록을 언제든 볼 수 있어요. 수업 일정은 지금처럼 이무리 원장님과 디엠으로 맞추시면 돼요",
     "",
     `막히는 곳이 있으면 이 디엠으로 편하게 말씀해 주세요, ${n}님`,
   ].join("\n");
@@ -84,8 +85,11 @@ function createWelcome(deps) {
       // 트레이너 몫 — 담당(신청 트레이너 → 명부 담당) 직원의 디스코드 · 없으면 신청한 사람(트레이너 신청이면 그 사람 디스코드 번호)
       const tid = Number(trainerId) || Number(student.trainer_id) || null;
       let to = null;
-      if (tid) to = (await sbSelect("staff", `select=discord_id&id=eq.${tid}&limit=1`).catch(() => []))[0]?.discord_id || null;
-      if (!to && /^\d{15,21}$/.test(String(requestedBy || ""))) to = String(requestedBy);
+      if (tid) to = noticeTo((await sbSelect("staff", `select=id,discord_id&id=eq.${tid}&limit=1`).catch(() => []))[0]);
+      if (!to && /^\d{15,21}$/.test(String(requestedBy || ""))) {
+        const by = (await sbSelect("staff", `select=id,discord_id&discord_id=eq.${requestedBy}&limit=1`).catch(() => []))[0];
+        to = by ? noticeTo(by) : String(requestedBy);
+      }
       if (to) { ok = await discordDM(to, trainerText(student.name)).catch(() => false); route = "trainer"; }
     }
     const at = now().toISOString();
