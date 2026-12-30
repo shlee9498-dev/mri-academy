@@ -8,7 +8,7 @@
 //      바꾸는 것은 paid_status 하나(입금 전 · 취소 아닌 신청만) — 「신청 완료」 전환 · 원장 DM 은 level-test-intake 1분 틱이 그대로 한다.
 // ⚠️ 시크릿 키는 Railway 환경변수(TOSS_SECRET_KEY)에만. 프론트 · 깃허브 · 로그에 남기지 않는다.
 
-const { LESSON_STOP } = require("./course-hours.cjs");
+const { LESSON_STOP_MS, STOPPED_TEXT } = require("./course-hours.cjs");
 
 // 정본 상품표 — apply.html consultFee() 와 이름 · 금액이 같아야 한다(scripts/toss-pg-review.test.cjs 가 대조).
 //   30회 · 100회 의 두 번째 금액 = 이무리 유튜브 멤버십 첫 결제 10% 할인(index.html 가격표 · 1회 한정).
@@ -31,13 +31,16 @@ const TEST_LABEL = "[PG 심사 테스트 결제 — 실제 입금 아님]";
 
 // 레슨 수강권은 2027-01-02 부터 새로 팔지 않는다(오너 2026-12-30). 그 전에 연 결제창에서 늦게 결제한 것만 받는다.
 //   주문번호의 상품 키와 창을 연 시각으로 가른다 — 토스에 승인 요청을 하기 전에 막아서 돈이 빠져나가지 않는다.
-//   키가 없는 주문은 이 표시가 생기기 전에 열린 창이라 그대로 둔다.
+//   키가 없는 주문은 옛 신청 화면에서 연 창이다 — 레슨 금액은 다른 상품과 겹치지 않아 금액으로 알아본다.
+//   그 전에 신청해 두고 결제만 늦은 분은 받는다(신청이 들어온 날로 본다 · appliedBefore).
 const STOPPED = Object.freeze(["lesson10", "lesson20", "lesson30", "lesson100"]);
-const STOP_MS = Date.parse(`${LESSON_STOP}T00:00:00+09:00`);
-function stoppedOrder(orderId) {
-  if (!STOPPED.includes(productKeyFromOrderId(orderId))) return false;
-  const m = /-P[A-Za-z]+\d*-(\d{13})-/.exec(String(orderId));
-  return !(m && Number(m[1]) < STOP_MS);
+const STOPPED_AMOUNTS = Object.freeze(PRODUCTS.filter((p) => STOPPED.includes(p.key)).flatMap((p) => p.amounts));
+const CHECK_FAILED_TEXT = "신청 내용을 확인하지 못했어요. 돈은 나가지 않았으니 잠시 뒤 새로 고침해 주세요";
+function stoppedOrder(orderId, amount) {
+  const key = productKeyFromOrderId(orderId);
+  if (key ? !STOPPED.includes(key) : !STOPPED_AMOUNTS.includes(Number(amount))) return false;
+  const m = /^MRI-(?:A\d{1,12}-)?(?:P[A-Za-z]+\d*-)?(\d{13})-/.exec(String(orderId));
+  return !(m && Number(m[1]) < LESSON_STOP_MS);
 }
 
 const isTestKey = (secret) => String(secret || "").startsWith("test_");
@@ -100,6 +103,14 @@ function createTossConfirm(deps) {
     return { ok: r.ok, status: r.status, data };
   }
 
+  // 주문번호에 실린 신청이 레슨을 멈추기 전에 들어왔나
+  async function appliedBefore(orderId) {
+    const no = consultNoFromOrderId(orderId);
+    if (!no || !deps.sbSelect) return false;
+    const [c] = await deps.sbSelect("consults", `select=id,created_at&id=eq.${no}&limit=1`);
+    return !!c && Date.parse(c.created_at) < LESSON_STOP_MS;
+  }
+
   return async function confirm(req, res) {
     try {
       const b = req.body || {};
@@ -109,7 +120,12 @@ function createTossConfirm(deps) {
       if (!PAYMENT_KEY_RE.test(paymentKey) || !ORDER_ID_RE.test(orderId)) return res.status(400).json({ error: "invalid_params" });
       // ① 정본에 없는 금액 — 토스에 승인 요청 자체를 하지 않는다
       if (!allowedAmount(amount)) return res.status(400).json({ error: "invalid_amount" });
-      if (stoppedOrder(orderId)) return res.status(400).json({ error: "product_stopped" });
+      if (stoppedOrder(orderId, amount)) {
+        let before;
+        try { before = await appliedBefore(orderId); }
+        catch (e) { log.warn(`[toss] stop_check ${e?.status || "error"}`); return res.status(503).json({ error: "check_failed", message: CHECK_FAILED_TEXT }); }
+        if (!before) return res.status(400).json({ error: "product_stopped", message: STOPPED_TEXT });
+      }
       const E = env();
       const secret = E.TOSS_SECRET_KEY;
       if (!secret) return res.status(503).json({ error: "no_toss_secret_key" });

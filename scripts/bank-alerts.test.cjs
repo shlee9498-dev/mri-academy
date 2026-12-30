@@ -841,9 +841,9 @@ test("§9.92 옛 가격 입금 — 12월 31일 23:59 까지 통장에 들어온 
     assert.equal(h.db.payment_requests.length, 0);
     assert.match(h.dms[0].text, /통장에 들어온 시각을 못 읽어서/);
   }
-  // 새 가격 금액은 시각과 관계없이 저절로 · 150,000 은 직강 8시간(방송 안 나감)과 값이 같아 신청이 없으면 묻는다
+  // 새 가격 금액은 1월 1일까지 들어왔으면 저절로 · 150,000 은 직강 8시간(방송 안 나감)과 값이 같아 신청이 없으면 묻는다
+  assert.equal((await run("2027-01-01T00:00:00+09:00", { amount: 105000 })).db.payments[0].games, 20);
   for (const t of [null, "2027-01-01T00:00:00+09:00"]) {
-    assert.equal((await run(t, { amount: 105000 })).db.payments[0].games, 20);
     h = await run(t, { amount: 150000 });
     assert.deepEqual([h.db.payments.length, h.db.payment_requests.length], [0, 0]);
     assert.match(h.dms[0].text, /30P \/ 이무리 직강 8시간\(방송 안 나감\)/);
@@ -1927,6 +1927,7 @@ test("§9.45.8 셋째 신청 45,000 을 승인한 뒤 55,000 알림이 늦게 �
     h.tick(hours * HR); await h.send(dep(got));
     assert.equal(h.dms.length, 1, what);
     if (!asks && got === 45000) { assert.equal(h.points(), 10, what); assert.match(h.last().text, /옛 가격을 저절로 넣지 않았어요/, what); continue; }     // 옛 가격은 1월부터 묻는다(§9.92)
+    if (!asks) { assert.equal(h.points(), 10, what); assert.match(h.last().text, /새로 팔지 않는 레슨 금액이라/, what); continue; }          // 보름 뒤면 1월 2일이 지났다 — 신청 없이 온 레슨 금액은 묻는다
     if (!asks) { assert.ok(h.points() > 10, what); assert.match(h.last().text, /자동 반영했어요/, what); continue; }
     assert.deepEqual([h.points(), linksOf(h)], [10, [null]], what);
     assert.match(h.last().text, /최근 승인한 신청이 있어서 저절로 넣지 않았어요/, what);
@@ -1964,7 +1965,9 @@ test("§9.45.8 셋째 먼저 승인한 신청의 돈이 이미 와 있으면 다
     await h.card(41); h.tick(late * HR); await h.send(dep(first));
     assert.equal(h.points(), 10, what);
     h.tick(gap * HR); await h.send(dep(105000));
-    assert.match(h.last().text, /자동 반영했어요/, what);
+    assert.doesNotMatch(h.last().text, /최근 승인한 신청이 있어서|있는 신청/, what);                   // 먼저 승인한 신청과는 엮지 않는다
+    if (JAN + (late + gap) * HR >= KST("2027-01-02T00:00:00")) { assert.match(h.last().text, /새로 팔지 않는 레슨 금액이라/, what); assert.equal(h.points(), 10, what); await h.click(idsOf(h)[0]); }
+    else assert.match(h.last().text, /자동 반영했어요/, what);
     assert.equal(h.points(), 30, what);
   }
 });
@@ -2418,4 +2421,32 @@ test("§9.93 레벨 테스트비 입금 — 짝이 없거나 이름만 맞으면
   assert.doesNotMatch(gift.text, /입금 완료로 바꿨어요/); assert.equal(free.paid_status, "unpaid"); assert.deepEqual(calls.splice(0), [0]);
   await run([], "홍길동", [{ id: 7, status: "pending", student_name: "홍길동", kind: "상담", amount: 20000, created_at: ago(3) }]);
   assert.deepEqual(calls, []);
+});
+
+test("§9.92 1월 2일부터 새로 팔지 않는 레슨 금액 — 신청 없이 오면 저절로 넣지 않고 원장에게 한 통 · 누르면 들어간다 · 그 전에 들어온 돈과 신청해 둔 분은 그대로", async () => {
+  const { DEPOSIT_PRODUCTS } = await import("../config/payments.js");
+  const NOTE = /1월 2일부터 새로 팔지 않는 레슨 금액이라 저절로 넣지 않았어요/;
+  const run = async (amount, x = {}, tables = {}) => {
+    const h = e2e7({ autoKnown: true, products: DEPOSIT_PRODUCTS, tables: { students: [{ id: 99, name: "홍길동", status: "active", trainer_id: 5 }], ...tables } });
+    const row = { id: 1, direction: "in", amount, counterparty: "홍길동", occurred_at: null, posted_at: null, received_at: "2027-01-05T10:00:00+09:00", notified_at: null, match_kind: null, ...x };
+    h.db.bank_alerts.push(row); await h.match.onSaved({ ...row });
+    return h;
+  };
+  for (const [amount, games] of [[55000, 10], [105000, 20], [480000, 100], [135000, 30], [432000, 100]]) {
+    for (const x of [{ occurred_at: "2027-01-02T00:00:00+09:00" }, { occurred_at: "2027-01-20T09:00:00+09:00" }, {}, { posted_at: "2027-01-02T00:00:00+09:00" }]) {
+      const h = await run(amount, x), what = amount + JSON.stringify(x);
+      assert.deepEqual([h.db.payment_requests.length, h.db.payments.length, h.dms.length], [0, 0, 1], what);
+      assert.match(h.dms[0].text, NOTE, what);
+      await h.click(h.dms[0].components[0].components[0].custom_id);                 // 원장이 보고 누르면 들어간다
+      assert.deepEqual([h.db.payments.length, h.db.payments[0].games], [1, games], what);
+    }
+    // 1월 1일까지 들어왔다 — 은행 시각을 못 읽었어도 알림이 그 전에 왔으면 돈도 그 전이다
+    for (const x of [{ occurred_at: "2027-01-01T23:59:00+09:00" }, { posted_at: "2027-01-01T23:59:00+09:00" }, { received_at: "2027-01-01T23:59:00+09:00" }])
+      { const h = await run(amount, x); assert.deepEqual([h.db.payments.map((p) => p.games), h.dms.length], [[games], 1], amount + JSON.stringify(x) + h.last().text); }
+  }
+  // 그 전에 신청하고 입금만 남은 분 — 신청과 짝이 되고 한 줄이 붙지 않는다
+  const req = { id: 41, status: "pending", student_id: 99, student_name: "홍길동", kind: "판수", games: 20, amount: 105000, paid_on: "2027-01-01", pay_channel: "transfer", hold_note: null, created_at: "2027-01-01T14:00:00Z" };
+  const h = await run(105000, { occurred_at: "2027-01-02T09:00:00+09:00", received_at: "2027-01-02T09:00:00+09:00" }, { payment_requests: [req] });
+  assert.match(h.dms[0].text, /결제 신청 #41/); assert.doesNotMatch(h.dms[0].text, NOTE);
+  assert.deepEqual([h.db.bank_alerts[0].match_kind, h.db.bank_alerts[0].match_ref, h.db.payment_requests.length], ["payment_request", 41, 1]);   // 신청 카드에서 승인하면 신청에 적힌 회차가 들어간다
 });
