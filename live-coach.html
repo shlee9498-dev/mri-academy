@@ -471,7 +471,7 @@ body:not([data-view="lobby"]) .dock { display: none; }
         <span class="yc-por"><img src="img/yubiseo/yubi-v2-coach-main.webp" width="64" height="76" alt="유비서 2.0"><i aria-hidden="true"></i></span>
         <div class="yc-txt">
           <small>Yubiseo 2.0<u>AI 코치</u><span class="wave" id="ybWave" aria-hidden="true"></span></small>
-          <p id="ybLine">“안녕, 내가 1→2발 튐 바로 재 줄게”</p>
+          <p id="ybLine" aria-live="polite">“안녕, 내가 1→2발 튐 바로 재 줄게”</p>
         </div>
         <button class="btn yc-btn" id="btnHello" type="button" aria-label="유비서 목소리 미리 듣기"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg><span>목소리 듣기</span></button>
       </div>
@@ -1244,8 +1244,11 @@ async function share() {
     const loop = () => { if (!state.worker) return; createImageBitmap(v).then((bm) => state.worker && state.worker.postMessage({ type: "frame", bitmap: bm }, [bm])).catch(() => {}); (v.requestVideoFrameCallback ? v.requestVideoFrameCallback.bind(v) : requestAnimationFrame)(loop); };
     v.onloadeddata = loop;
   }
-  speak("들리면 준비 끝이야", {});
-  setCheck("voice", "ok", hasAudio ? "목소리 확인 · 총소리도 같이 받아요" : "목소리 확인 · 소리 공유는 꺼져 있어요(화면만으로도 돼요)");
+  // 목소리가 안 나와도 훈련은 그대로 시작할 수 있다 — 자막으로 알려 준다고만 적는다
+  const gun = hasAudio ? "총소리도 같이 받아요" : "소리 공유는 꺼져 있어요(화면만으로도 돼요)";
+  hudVoice.play({ url: cueUrl(READY), text: READY.sub,
+    onSound: () => setCheck("voice", "ok", `${READY.sub} · ${gun}`),
+    onSilent: () => setCheck("voice", "ok", `지금은 목소리 대신 자막으로 알려 드려요 · ${gun}`) });
 }
 async function startAudio(hasAudio) {
   const ac = state.ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -1267,6 +1270,7 @@ async function startAudio(hasAudio) {
   } catch (_) { /* 총성 검출 없이 화면만으로 간다 */ }
 }
 function stopCapture() {
+  hudVoice.stop();
   if (state.worker) { state.worker.terminate(); state.worker = null; }
   if (state.stream) { state.stream.getTracks().forEach((t) => t.stop()); state.stream = null; }
   if (state.ac) { state.ac.close().catch(() => {}); state.ac = null; }
@@ -1356,7 +1360,12 @@ function overlay(title, text, b1, f1, b2, f2) {
 }
 function hideOverlay() { $("ov").hidden = true; }
 
-function quiet(msg) { const el = $("say"); el.dataset.quiet = "1"; el.textContent = msg; }
+// 짧은 안내 — 코칭 자막이 떠 있는 동안에는 기다렸다가 마지막 것 하나만 보여 준다(자막이 읽기 전에 덮이지 않게)
+let sayHold = false, sayNext = "";
+function quiet(msg) {
+  if (sayHold) { sayNext = msg; return; }
+  sayNext = ""; const el = $("say"); el.dataset.quiet = "1"; el.textContent = msg;
+}
 function tone(el, v, goal) { el.dataset.tone = v === null || v === undefined ? "" : Math.abs(v) <= goal ? "ok" : "bad"; }
 function showStats(cv) {
   const d = drill() || { benchmark: {} }, b = d.benchmark || {};
@@ -1380,11 +1389,56 @@ async function onSet(m) {
     const r = await api(`/session/${state.s.sessionToken}/analyze`, { method: "POST", body: { epoch: state.s.epoch, cv: m.cv, sheet: m.sheet } });
     applyView(r);
     if (r.silent) return quiet(r.quietReason === "cooldown" ? "기록했어. 이어서 쏴" : "이번 세트는 확실하지 않아서 넘어갈게. 한 번 더 쏴 봐");
-    $("say").dataset.quiet = "0"; $("say").textContent = r.coachTip; addLine(r.coachTip, r.good); speak(r.coachTip, r);
+    addLine(r.coachTip, r.good); speak(r.coachTip, r);
   } catch (e) { if (e.code === "session_not_active" && e.data) applyView(e.data); else fatal(e); }
 }
 
-/* ── 목소리 — 서버가 준 파일(사전 녹음 · 맞춤 합성) → 없으면 브라우저 음성 ── */
+/* ── 목소리 — 녹음 · 합성 파일만 튼다. 없거나 막히면 자막만 남기고, 읽을 시간이 지난 뒤에 다음 안내로 넘긴다 ──
+   브라우저 기본 음성은 쓰지 않는다(유비서 목소리가 아니다). 아래 표식 사이를 scripts/live-coach-voice.test.cjs 가 그대로 읽어 시험한다 */
+/*lc-voice:start*/
+function lcVoice({ newAudio, onWave, route }) {
+  const START_MS = 4000;                                                              // 이 안에 소리가 안 나면 자막으로 간다
+  const readMs = (text) => Math.min(7000, Math.max(2600, 1200 + String(text || "").length * 90));   // 자막을 읽을 시간
+  let cur = null;
+  function close(p, how) {
+    if (cur !== p) return;
+    cur = null; clearTimeout(p.timer); onWave(false);
+    if (p.audio) { p.audio.onplaying = p.audio.onended = p.audio.onerror = null; try { p.audio.pause(); } catch (_) { /* 이미 멈춘 소리 */ } }
+    if (p.onDone) p.onDone(how);
+  }
+  // 소리가 끝났거나 못 냈다 — 자막을 다 읽을 시간까지는 기다렸다가 닫는다
+  function settle(p, how) {
+    if (cur !== p || p.settled) return;
+    p.settled = true; clearTimeout(p.timer); onWave(false);
+    if (p.audio) { try { p.audio.pause(); } catch (_) { /* 이미 멈춘 소리 */ } }
+    if (how === "silent" && p.onSilent) p.onSilent();
+    p.timer = setTimeout(() => close(p, how), Math.max(0, p.at + readMs(p.text) - Date.now()));
+  }
+  function play({ url, text, onSound, onSilent, onDone }) {
+    stop();
+    const p = cur = { text, onSilent, onDone, at: Date.now(), audio: null, timer: 0, settled: false };
+    const silent = () => settle(p, "silent");
+    if (!url) return silent();
+    try {
+      const a = p.audio = newAudio(url);
+      p.timer = setTimeout(silent, START_MS);
+      a.onplaying = () => {
+        if (cur !== p || p.settled) return;
+        clearTimeout(p.timer); onWave(true); if (onSound) onSound();
+        // 중간에 끊겨 끝났다는 신호가 안 와도 멈춰 있지 않게
+        p.timer = setTimeout(() => settle(p, "ended"), (Number.isFinite(a.duration) ? a.duration * 1000 : 12000) + 1500);
+      };
+      a.onended = () => settle(p, "ended"); a.onerror = silent;
+      if (route) route(a);
+      const started = a.play(); if (started && started.catch) started.catch(silent);
+    } catch (_) { silent(); }
+  }
+  function stop() { if (cur) close(cur, "stopped"); }
+  return { play, stop, readMs };
+}
+/*lc-voice:end*/
+const voiceAudio = (url) => { const a = new Audio(); a.crossOrigin = "anonymous"; a.src = API + url; return a; };
+const cueUrl = (l) => "/api/live-coach/cue/" + l.cue + "?v=" + l.v;   // v = 녹음의 판 번호. 녹음을 갈면 주소가 바뀐다
 let barsT = 0;
 function bars(on) {
   clearInterval(barsT);
@@ -1396,24 +1450,20 @@ function bars(on) {
     else set((i) => 4 + ((Date.now() / 90 + i * 3) % 9 | 0));
   }, 90);
 }
-function speakBrowser(text) {
-  if (!("speechSynthesis" in window)) return;
-  try {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.lang = "ko-KR"; u.rate = 1.08; u.pitch = 1.15;
-    u.onstart = () => bars(true); u.onend = u.onerror = () => bars(false);
-    speechSynthesis.speak(u);
-  } catch (_) { /* 음성이 막힌 브라우저 — 자막만 보인다 */ }
-}
-function speak(text, r) {
-  const url = r.cueUrl || r.voiceUrl;
-  if (!url) return speakBrowser(text);
-  const a = new Audio(API + url); a.crossOrigin = "anonymous";
+// 파형을 읽으려고 AudioContext 로 잇는다 — 멈춰 있는 컨텍스트에 이으면 소리가 통째로 사라지므로 돌고 있을 때만
+function routeHud(a) {
   state.audioLive = false;
-  if (state.ac && state.analyser) { try { state.ac.createMediaElementSource(a).connect(state.analyser).connect(state.ac.destination); state.audioLive = true; } catch (_) { state.audioLive = false; } }
-  a.onplay = () => bars(true); a.onended = () => bars(false);
-  a.onerror = () => { bars(false); speakBrowser(text); };
-  a.play().catch(() => speakBrowser(text));
+  if (!state.ac || !state.analyser) return;
+  if (state.ac.state !== "running") { state.ac.resume().catch(() => {}); return; }
+  try { state.ac.createMediaElementSource(a).connect(state.analyser).connect(state.ac.destination); state.audioLive = true; } catch (_) { state.audioLive = false; }
+}
+const hudVoice = lcVoice({ newAudio: voiceAudio, onWave: bars, route: routeHud });
+// 코칭 한 줄 — 자막을 먼저 띄우고 소리를 얹는다
+function speak(text, r) {
+  hudVoice.stop();
+  sayHold = true; sayNext = "";
+  $("say").dataset.quiet = "0"; $("say").textContent = text;
+  hudVoice.play({ url: r.cueUrl || r.voiceUrl, text, onDone: () => { sayHold = false; if (sayNext) quiet(sayNext); } });
 }
 
 /* ── ① 1발 → ② 2발 0.25x 슬로우 리플레이 ── */
@@ -1524,7 +1574,7 @@ async function bootPreview() {
   state.sets = [set]; state.best = set;
   if (PREVIEW === "hud") {
     show("hud"); renderClock(); playReplay($("replay"), set); $("replayEmpty").hidden = true; showStats(set.cv);
-    const line = "초탄이랑 두 번째 탄 사이가 확 벌어졌어! 쏘고 나서 내리지 말고 첫 발 누르는 동시에 손목을 당겨 봐.";
+    const line = CUES.jump.sub;
     $("say").dataset.quiet = "0"; $("say").textContent = line; addLine(line, false);
   } else {
     showReport({ reportCode: "LCR_PREVIEW", drillTitle: "초탄 1→2발 수직 튐 교정", setsCounted: 3, grade: "A", bestFirstShotRatio: 1.31, firstShotRatioFrom: 2.22,
@@ -1546,15 +1596,21 @@ const TIERS_UI = [
   { k: "survivor", name: "서바이버 상위 1%", min: 8.6 },
 ];
 const GAP_LIMIT = { gold: 99, plat: 99, dia: 2.6, master: 1.7, survivor: 1.1 };   // 1→2발 벌어짐(칸) — 넘으면 한 단계 내린다
-// 사전 녹음 멘트(cue)와 자막은 짝이 맞아야 한다. 짝이 없는 지적은 자막 그대로 브라우저 음성으로 읽는다
+// 고정 문장 — cue 는 녹음 파일 이름(audio/yubi-coach/<cue>.mp3), v 는 그 녹음의 판 번호, sub 는 녹음할 문장이자 자막이다.
+// 문장을 바꾸면 녹음도 같이 바꾸고 `node scripts/yubi-coach-lines.cjs --voice` 로 판 번호와 표(docs/yubi-coach-lines.md)를 다시 적는다.
+// recoil_* 두 문장은 data/drills/01_first_shot_recoil.json 과 같은 녹음을 쓴다 — 두 곳의 글자가 같아야 한다(시험이 지킨다)
+/*lc-lines:start*/
+const HELLO = { cue: "lobby_hello_01", v: "dbe0c9a73f", sub: "안녕, 나 유비서! 아래 과녁 꾹 누른 채로 쓸어내려 봐. 1발이랑 2발 사이 튐, 내가 바로 재 줄게." };
+const READY = { cue: "coach_ready_01", v: "1cabc5666a", sub: "내 말 들려? 들리면 준비 끝!" };
 const CUES = {
-  good: { cue: "recoil_perfect_01", sub: "나이스! 방금 1번 탄이랑 2번 탄 거의 한 구멍에 겹쳤어. 지금 손목 타이밍 그대로 기억해!" },
-  jump: { cue: "recoil_jump_late_pull_01", sub: "초탄이랑 두 번째 탄 사이가 확 벌어졌어! 쏘고 나서 내리지 말고 첫 발 누르는 동시에 손목을 당겨 봐." },
-  high: { cue: "", sub: "뒤로 갈수록 탄이 위로 새고 있어. 3발째부터 손목을 끝까지 꾸준히 내려 봐." },
-  low: { cue: "", sub: "너무 세게 내렸어. 총이 튀는 만큼만 따라 내리면 돼. 힘을 조금만 빼 봐." },
-  side: { cue: "", sub: "좌우로 흔들렸어. 옆으로 끌지 말고 아래로 곧게 당겨 봐." },
-  spread: { cue: "", sub: "탄이 조금씩 퍼졌어. 첫 발부터 마지막 발까지 같은 힘으로 쭉 당겨 봐." },
+  good: { cue: "recoil_perfect_01", v: "a2feb0eca6", sub: "나이스! 1번 탄이랑 2번 탄이 거의 한 구멍이야. 방금 그 손목 타이밍, 그대로 기억해!" },
+  jump: { cue: "recoil_jump_late_pull_01", v: "2fcd6e59aa", sub: "초탄이랑 두 번째 탄이 확 벌어졌어! 쏘고 나서 말고, 첫 발 누르는 거랑 동시에 손목을 당겨 봐." },
+  high: { cue: "lobby_high_01", v: "2e29ef93c0", sub: "뒤로 갈수록 탄이 위로 새네. 3발째부터 손목을 끝까지, 꾸준히 내려 봐." },
+  low: { cue: "lobby_low_01", v: "3570da1d85", sub: "너무 세게 내렸어. 총이 튀는 만큼만 따라 내리면 돼. 힘 조금만 빼 보자." },
+  side: { cue: "lobby_side_01", v: "cf3cf18802", sub: "좌우로 흔들렸어. 옆으로 끌지 말고 아래로 곧게 당겨 봐." },
+  spread: { cue: "lobby_spread_01", v: "bd15d3ff80", sub: "탄이 조금씩 퍼졌어. 첫 발부터 마지막 발까지 같은 힘으로 쭉 당겨 봐." },
 };
+/*lc-lines:end*/
 const PLAY = {
   W: 0, H: 0, u: 0, dpr: 1, raf: 0, on: false, demo: false, pid: null, t0: 0, last: 0, fired: 0, done: false,
   holes: [], rec: { x: 0, y: 0 }, kick: { x: 0, y: 0 }, start: null, ptr: null, flashAt: -1e9, endAt: 0,
@@ -1705,7 +1761,7 @@ function playRelease() {
 function playStop() {
   cancelAnimationFrame(PLAY.raf); PLAY.raf = 0;
   if (PLAY.on || PLAY.demo) { PLAY.on = false; PLAY.demo = false; PLAY.fired = 0; $("btnDemo").disabled = false; playMsg("누르고 있으면 베릴이 10발 연사돼요 · 약 1초"); }
-  if (demoAudio) { demoAudio.pause(); demoAudio = null; wave(false); }
+  lobbyVoice.stop();
   if (PLAY.ac && PLAY.ac.state === "running") PLAY.ac.suspend().catch(() => {});
 }
 function playJudge() {
@@ -1803,10 +1859,9 @@ function initBa() {
   }
 }
 
-/* ── 유비서 2.0 보이스 — 서버의 사전 녹음 멘트 → 없으면 브라우저 음성. 자막은 같은 멘트 ──
+/* ── 유비서 2.0 보이스 — 서버의 사전 녹음 멘트. 녹음이 없거나 막히면 같은 문장을 자막으로만 보여 준다 ──
    파형은 지금 말하는 자리(히어로 코치 카드 · 결과 말풍선) 하나만 움직인다 */
-let demoAudio = null, waveT = 0, waveId = "demoWave";
-const HELLO = { cue: "", sub: "안녕, 나는 유비서야. 아래 과녁을 꾹 누른 채 쓸어내리면 내가 1발이랑 2발 사이 튐을 바로 재 줄게." };
+let waveT = 0, waveId = "demoWave";
 function wave(on, id) {
   clearInterval(waveT);
   if (id && id !== waveId) { wave(false); waveId = id; }
@@ -1815,26 +1870,13 @@ function wave(on, id) {
   if (!on) return set((i) => 4 + (i % 3));
   waveT = setInterval(() => set((i) => 4 + Math.round(Math.abs(Math.sin(Date.now() / 120 + i * 0.9)) * 8 + Math.random() * 5)), 90);
 }
-function demoVoice() { $("demoSub").textContent = PLAY.voice.sub; speakDemo(PLAY.voice, "demoWave"); }
-function helloVoice() { speakDemo(HELLO, "ybWave"); }
-function speakDemo(p, id) {
-  if (demoAudio) { demoAudio.pause(); demoAudio = null; }
-  try { if ("speechSynthesis" in window) speechSynthesis.cancel(); } catch (_) { /* 음성이 막힌 브라우저 */ }
-  wave(false, id);
-  const fallback = () => {
-    demoAudio = null;
-    if (!("speechSynthesis" in window)) { wave(true); setTimeout(() => wave(false), 3200); return; }
-    try {
-      const u = new SpeechSynthesisUtterance(p.sub); u.lang = "ko-KR"; u.rate = 1.08; u.pitch = 1.15;
-      u.onstart = () => wave(true); u.onend = u.onerror = () => wave(false);
-      speechSynthesis.speak(u);
-    } catch (_) { wave(false); }
-  };
-  if (!p.cue) return fallback();
-  const a = demoAudio = new Audio(API + "/api/live-coach/cue/" + p.cue);
-  const fb = () => { if (demoAudio === a) fallback(); };
-  a.onplay = () => wave(true); a.onended = () => wave(false); a.onerror = fb;
-  a.play().catch(fb);
+const lobbyVoice = lcVoice({ newAudio: voiceAudio, onWave: (on) => wave(on) });
+const helloShort = $("ybLine").textContent;
+function demoVoice() { $("demoSub").textContent = PLAY.voice.sub; speakLobby(PLAY.voice, "demoWave"); }
+function helloVoice() { speakLobby(HELLO, "ybWave", () => { $("ybLine").textContent = helloShort; }); $("ybLine").textContent = HELLO.sub; }
+function speakLobby(p, id, onDone) {
+  lobbyVoice.stop(); wave(false, id);
+  lobbyVoice.play({ url: cueUrl(p), text: p.sub, onDone, onSilent: () => toast("지금은 목소리가 안 나와요. 자막으로 봐 주세요") });
 }
 
 /* ── 모바일 · PC로 주소 보내기 — 과녁 카드가 화면에서 벗어났을 때만 아래에 한 개 ── */
@@ -1879,7 +1921,7 @@ $("btnAgain").onclick = () => { location.href = location.pathname; };
 $("drillSel").onchange = (e) => {
   state.drillId = e.target.value;
   if (state.worker) state.worker.postMessage({ type: "init", cfg: { ...drill().cvPipeline, drillId: state.drillId, hasAudio: !!(state.stream && state.stream.getAudioTracks().length) } });
-  quiet("훈련을 바꿨어. 준비되면 쏴 봐");
+  hudVoice.stop(); quiet("훈련을 바꿨어. 준비되면 쏴 봐");
 };
 document.addEventListener("keydown", (e) => { if ((e.key === "p" || e.key === "P") && !$("v-hud").hidden && state.s && !PREVIEW) $("btnPause").click(); });
 // 창을 닫거나 새로고침하면 그 자리에서 시간을 멈춘다(다시 들어오면 이어서 한다)

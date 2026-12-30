@@ -93,7 +93,7 @@ test("성적표 — 처음 → 가장 좋았던 세트 · 기준 통과면 직�
   assert.equal(none.grade, null); assert.equal(none.setsCounted, 0); assert.equal(none.nextStep, "lesson");
 });
 
-test("유비서 발음 변환 — 숫자 · 단위 · 총기명을 읽는 소리로 · 속도 상한 1.12", () => {
+test("유비서 발음 변환 — 숫자 · 단위 · 총기명을 읽는 소리로 · 속도 상한 1.08", () => {
   const s = voiceMod.sanitizeForYubiTts;
   assert.equal(voiceMod.sinoNumber("150"), "백오십"); assert.equal(voiceMod.sinoNumber("2.4"), "이 점 사"); assert.equal(voiceMod.sinoNumber("10500"), "만오백");
   assert.equal(s("명중률 80%!!"), "명중률 팔십 퍼센트!");
@@ -103,7 +103,7 @@ test("유비서 발음 변환 — 숫자 · 단위 · 총기명을 읽는 소리
   assert.equal(voiceMod.hasBannedWord("처방을 내릴게"), true); assert.equal(voiceMod.hasBannedWord("손목을 당겨 봐"), false);
   assert.deepEqual([voiceMod.YUBI_VOICE.voiceId, voiceMod.YUBI_VOICE.modelId, voiceMod.YUBI_VOICE.stability, voiceMod.YUBI_VOICE.similarityBoost, voiceMod.YUBI_VOICE.style, voiceMod.YUBI_VOICE.useSpeakerBoost],
     ["vJ170fCwESgE1tjW39So", "eleven_v4", 0, 0.8, 0.6, true]);
-  assert.equal(voiceMod.createVoice({ speed: 1.5, elevenLabsApiKey: "" }).voice.speed, 1.12);
+  assert.equal(voiceMod.createVoice({ speed: 1.5, elevenLabsApiKey: "" }).voice.speed, 1.08);
   assert.equal(voiceMod.createVoice({ speed: 1.0, elevenLabsApiKey: "" }).voice.speed, 1.0);
 });
 

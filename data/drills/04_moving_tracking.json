@@ -31,7 +31,7 @@
       "code": "FAULT_STEPPING_AIM",
       "condition": "steppingRatio > 0.22",
       "prebakedCueFile": "/audio/yubi-coach/tracking_stepping_01.mp3",
-      "prebakedSubtitle": "에임이 계단처럼 끊겨서 따라가고 있어. 손목으로 치지 말고 팔 전체로 밀면서 따라가 봐.",
+      "prebakedSubtitle": "에임이 계단처럼 끊겨서 따라가. 손목으로 치지 말고, 팔 전체로 밀면서 가 봐.",
       "dynamicTtsWhen": "false",
       "ttsStyle": "playful"
     },
@@ -39,16 +39,16 @@
       "code": "FAULT_UNDER_LEAD",
       "condition": "underLeadPx > 18",
       "prebakedCueFile": "/audio/yubi-coach/tracking_underlead_01.mp3",
-      "prebakedSubtitle": "조준점이 표적 뒤를 쫓고 있어. 몸통 말고 가는 방향 어깨 앞을 보고 쏴.",
+      "prebakedSubtitle": "조준점이 표적 뒤를 쫓고 있어. 몸통 말고, 가는 쪽 어깨 앞을 보고 쏴 봐.",
       "dynamicTtsWhen": "setNo >= 2",
-      "dynamicTemplate": "조준점이 표적보다 {underLeadPx}픽셀 뒤에 있어. 가는 방향 어깨 앞을 먼저 보고 쏴.",
+      "dynamicTemplate": "조준점이 표적보다 {underLeadPx}픽셀 뒤에 있어. 가는 쪽 어깨 앞을 먼저 보고 쏴 봐.",
       "ttsStyle": "calm"
     },
     {
       "code": "FAULT_OFF_TARGET",
       "condition": "onTargetPct < 62",
       "prebakedCueFile": "/audio/yubi-coach/tracking_offtarget_01.mp3",
-      "prebakedSubtitle": "표적 위에 머무는 시간이 짧아. 쏘는 건 잠깐 멈추고 따라가기만 열 초 해 봐.",
+      "prebakedSubtitle": "표적 위에 있는 시간이 짧아. 쏘는 건 잠깐 멈추고, 열 초 동안 따라가기만 해 보자.",
       "dynamicTtsWhen": "false",
       "ttsStyle": "calm"
     },
@@ -56,14 +56,19 @@
       "code": "GOOD_TRACKING_SMOOTH",
       "condition": "steppingRatio <= 0.22 && underLeadPx <= 18 && onTargetPct >= 62",
       "prebakedCueFile": "/audio/yubi-coach/tracking_smooth_01.mp3",
-      "prebakedSubtitle": "부드럽게 잘 따라갔어! 이 속도면 뛰는 적도 놓치지 않아.",
+      "prebakedSubtitle": "진짜 부드럽게 따라갔어! 이 속도면 뛰는 적도 안 놓쳐.",
       "dynamicTtsWhen": "false",
       "ttsStyle": "excited"
     }
   ],
   "fallbackSubtitle": "방금 구간 기록했어. 표적 하나 더 잡고 따라가 봐.",
+  "fallbackCueFile": "/audio/yubi-coach/tracking_next_set_01.mp3",
   "deepTips": [
-    "같은 실수가 이어져. 감도를 한 칸 낮추고 팔로 미는 감각부터 다시 잡아 보자.",
-    "이번엔 발 얘기야. 캐릭터를 표적과 같은 방향으로 움직이면서 쏘면 따라가기가 쉬워져."
+    "아직 같은 데서 걸리네. 감도 한 칸 낮추고, 팔로 미는 감각부터 다시 잡아 보자.",
+    "이번엔 발이야. 캐릭터를 표적이랑 같은 방향으로 움직이면서 쏴 봐. 따라가기가 쉬워져."
+  ],
+  "deepTipCueFiles": [
+    "/audio/yubi-coach/tracking_tip_01.mp3",
+    "/audio/yubi-coach/tracking_tip_02.mp3"
   ]
 }

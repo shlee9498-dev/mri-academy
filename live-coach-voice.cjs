@@ -1,9 +1,10 @@
 // live-coach-voice.cjs — 유비서 실시간 화면코칭 2-Tier 보이스(설계서 v2.0 §2.0 ② · §2.6)
 //   Tier 1 — 사전 녹음 멘트: audio/yubi-coach/<cueId>.mp3 가 서버에 있으면 그 파일을 준다(합성 0회 · 동시성 0).
-//            파일이 아직 없으면(귀 검수 전) 자막만 내려가고 화면이 브라우저 음성으로 읽는다.
+//            파일이 아직 없으면(귀 검수 전) 자막만 내려간다. 녹음할 문장 표 = docs/yubi-coach-lines.md
 //   Tier 2 — 맞춤 수치 멘트: ELEVENLABS_API_KEY 가 있을 때만 세나 정본 설정으로 합성한다.
 //            같은 문장은 SHA-256 캐시로 한 번만 합성하고, 동시 합성은 세마포어(max 8 · 대기 500ms)로 막는다.
-//            키가 없거나 · 대기가 길거나 · 합성이 실패하면 예외 없이 자막 + 브라우저 음성으로 떨어진다.
+//            키가 없거나 · 대기가 길거나 · 합성이 실패하면 예외 없이 자막만 내려간다.
+//   브라우저 기본 음성은 어디서도 쓰지 않는다 — 유비서 목소리가 아니다.
 //   키는 서버 env 전용이다 — 응답 · 로그에 싣지 않는다.
 "use strict";
 const crypto = require("node:crypto");
@@ -18,9 +19,9 @@ const YUBI_VOICE = Object.freeze({
   similarityBoost: 0.80,
   style: 0.60,
   useSpeakerBoost: true,
-  speed: 1.12,                        // 상한 — 이보다 빠르게 보내지 않는다
+  speed: 1.08,                        // 상한 — 이보다 빠르게 보내지 않는다
 });
-const MAX_SPEED = 1.12;
+const MAX_SPEED = YUBI_VOICE.speed;
 const TTS_MAX_CONCURRENT = 8;
 const TTS_MAX_WAIT_MS = 500;
 const TTS_TIMEOUT_MS = 7_000;
@@ -120,6 +121,9 @@ function createLruBytes(maxEntries) {
   };
 }
 
+// 녹음 파일의 판 번호 — live-coach.html 의 v 와 audio/yubi-coach/lines.json 도 이 값이다(scripts/yubi-coach-lines.cjs --voice 가 적는다)
+const cueVersion = (buf) => crypto.createHash("sha256").update(buf).digest("hex").slice(0, 10);
+
 function createVoice(deps = {}) {
   const fetchImpl = deps.fetchImpl || fetch;
   const getKey = () => (deps.elevenLabsApiKey !== undefined ? deps.elevenLabsApiKey : process.env.ELEVENLABS_API_KEY || "");
@@ -137,7 +141,8 @@ function createVoice(deps = {}) {
     return CUE_ID_RE.test(base) ? base : null;
   }
   // 사전 녹음 파일은 기동 때(그리고 1분마다) 폴더를 읽어 메모리에 올려 둔다 — 요청이 준 글자로 파일 경로를 만들지 않는다
-  let cues = new Map();   // cueId → Buffer(mp3)
+  // 주소의 판 번호(v)는 파일 내용에서 뽑는다 — 녹음을 갈면 주소가 바뀌어 브라우저에 남은 옛 소리가 나가지 않는다
+  let cues = new Map();   // cueId → { buf: Buffer(mp3), v: 판 번호 }
   function loadCues() {
     const next = new Map();
     let names = [];
@@ -145,18 +150,19 @@ function createVoice(deps = {}) {
     for (const name of names.slice(0, 400)) {
       const id = name.endsWith(".mp3") ? name.slice(0, -4) : "";
       if (!CUE_ID_RE.test(id)) continue;
-      try { const buf = fs.readFileSync(path.join(cueDir, name)); if (buf.length > 200 && buf.length < 2_000_000) next.set(id, buf); } catch { /* 못 읽는 파일은 건너뛴다 */ }
+      try { const buf = fs.readFileSync(path.join(cueDir, name)); if (buf.length > 200 && buf.length < 2_000_000) next.set(id, { buf, v: cueVersion(buf) }); } catch { /* 못 읽는 파일은 건너뛴다 */ }
     }
     cues = next;
   }
   loadCues();
   if (deps.cueRefreshMs !== 0) { const t = setInterval(loadCues, deps.cueRefreshMs || 60_000); if (t.unref) t.unref(); }
-  const cueBytes = (cueId) => cues.get(String(cueId || "")) || null;
-  // 사전 녹음 멘트가 서버에 있는지 — 있으면 재생 주소, 없으면 null(자막 + 브라우저 음성)
+  const cueOf = (cueId) => cues.get(String(cueId || "")) || null;
+  // 사전 녹음 멘트가 서버에 있는지 — 있으면 재생 주소, 없으면 null(자막만)
   function resolveCue(prebakedCueFile) {
     const cueId = cueIdFromFile(prebakedCueFile);
     if (!cueId) return null;
-    if (cueBytes(cueId)) { stat.cueHits++; return { cueId, cueUrl: `/api/live-coach/cue/${cueId}` }; }
+    const cue = cueOf(cueId);
+    if (cue) { stat.cueHits++; return { cueId, cueUrl: `/api/live-coach/cue/${cueId}?v=${cue.v}` }; }
     stat.cueMisses++;
     return { cueId, cueUrl: null };
   }
@@ -193,7 +199,7 @@ function createVoice(deps = {}) {
     } catch { return null; } finally { clearTimeout(timer); }
   }
 
-  // 맞춤 멘트 합성. 돌려주는 값: { voiceUrl, chars, cached } 또는 null(= 자막 + 브라우저 음성으로 가라)
+  // 맞춤 멘트 합성. 돌려주는 값: { voiceUrl, chars, cached } 또는 null(= 자막만 내보내라)
   async function synthesize(text) {
     if (!getKey()) return null;
     if (hasBannedWord(text)) return null;
@@ -220,10 +226,11 @@ function createVoice(deps = {}) {
   function mount(app, { limit } = {}) {
     const rl = limit ? limit("lc_voice", 240, 60_000) : (_q, _s, n) => n();
     app.get("/api/live-coach/cue/:cueId", rl, (req, res) => {
-      const buf = cueBytes(req.params.cueId);
-      if (!buf) return res.status(404).json({ error: "cue_not_found" });
-      res.set("Cache-Control", "public, max-age=86400");
-      res.type("audio/mpeg").send(buf);
+      const cue = cueOf(req.params.cueId);
+      // 판 번호가 다르면 글이 다른 화면이다(열어 둔 옛 화면 · 서버와 화면이 따로 올라간 사이) — 소리를 주지 않고 자막으로 간다
+      if (!cue || req.query.v !== cue.v) { res.set("Cache-Control", "no-store"); return res.status(404).json({ error: "cue_not_found" }); }
+      res.set("Cache-Control", "public, max-age=31536000, immutable");
+      res.type("audio/mpeg").send(cue.buf);
     });
     app.get("/api/live-coach/voice/:hash", rl, (req, res) => {
       const h = String(req.params.hash || "");
@@ -237,4 +244,4 @@ function createVoice(deps = {}) {
   return { voice, resolveCue, synthesize, mount, hasKey: () => !!getKey(), stats: () => ({ ...stat, ...sem.stats(), cached: cache.size }) };
 }
 
-module.exports = { createVoice, createSemaphore, sanitizeForYubiTts, sinoNumber, hasBannedWord, YUBI_VOICE, MAX_SPEED, BANNED_WORDS, TTS_MAX_CONCURRENT, TTS_MAX_WAIT_MS };
+module.exports = { createVoice, cueVersion, createSemaphore, sanitizeForYubiTts, sinoNumber, hasBannedWord, YUBI_VOICE, MAX_SPEED, BANNED_WORDS, TTS_MAX_CONCURRENT, TTS_MAX_WAIT_MS };
