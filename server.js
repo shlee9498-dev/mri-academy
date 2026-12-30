@@ -8798,14 +8798,15 @@ async function runStatsSnapshot() {
       for (const p of statsRun.promotions) {
         const r = resolvePromoTrainer(p.student_id, psess, penr, stuRowById[p.student_id]);
         const tr = r.trainer_id != null ? staffById[r.trainer_id] : null;
-        p.dm_trainer = tr?.name || null; p.dm_basis = r.basis;
-        if (!tr || !tr.discord_id) {
+        const to = closedTrainers.noticeTo(tr), by = closedTrainers.noticeFor(tr);   // 받는 사람(§9.90.6)
+        p.dm_trainer = by ? "원장" : tr?.name || null; p.dm_basis = r.basis;
+        if (!to) {
           p.dm = "미발송";
           promoDelivery.push(`· ${p.student} → ${tr?.name || "담당 미상"} ❌ 디코ID 없음`);
           continue;
         }
         try {
-          const u = await botClient.users.fetch(tr.discord_id);
+          const u = await botClient.users.fetch(to);
           const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder().setCustomId(`promo_congrats:${p.student_id}`).setLabel("🎉 축하 문구").setStyle(ButtonStyle.Primary),
             new ButtonBuilder().setCustomId(`promo_review:${p.student_id}`).setLabel("✍️ 후기 요청 문구").setStyle(ButtonStyle.Secondary),
@@ -8816,18 +8817,18 @@ async function runStatsSnapshot() {
               + `· ${p.prev_tier} → **${p.cur_tier}**\n`
               + `· 판정: ${p.provisional ? "⚡ 서바이버 구간 진입 — **시즌 중이라 확정이 아닙니다**(내려갈 수 있어요)" : "🎖️ 마스터 확정"}\n`
               + `· 감지: ${kd} ${kh} (KST)\n`
-              + `· 수신 근거: ${r.basis}\n\n`
+              + `· 수신 근거: ${r.basis}${by ? ` · ${by}` : ""}\n\n`
               + (p.provisional
                   ? `확정 안내는 마스터부터 하는 걸 권합니다 — 미확정 구간을 축하하면 내려갔을 때 정정 비용이 생깁니다.`
                   : `아래 버튼으로 문구를 받아 학생에게 전달해줘.`),
             components: [row],
           });
           p.dm = "발송";
-          promoDelivery.push(`· ${p.student} → ${tr.name} ✅ (${r.basis})`);
+          promoDelivery.push(`· ${p.student} → ${p.dm_trainer} ✅ (${r.basis})`);
         } catch (e) {
           console.error("promo_dm", p.student, e?.message);
           p.dm = "실패";
-          promoDelivery.push(`· ${p.student} → ${tr.name} ❌ ${e?.message || "DM 실패"}`);
+          promoDelivery.push(`· ${p.student} → ${p.dm_trainer} ❌ ${e?.message || "DM 실패"}`);
         }
       }
     }
@@ -10635,17 +10636,15 @@ async function runUnclosedLessonsAlert() {
   const tids = [...new Set(rows.map((r) => r.trainerId))];
   const sids = [...new Set(rows.map((r) => r.studentId))];
   const [staff, studs] = await Promise.all([
-    sbSelect("staff", `select=id,discord_id,active&id=in.(${tids.join(",")})`).catch(() => []),
+    sbSelect("staff", `select=id,name,discord_id,active&id=in.(${tids.join(",")})`).catch(() => []),
     sbSelect("students", `select=id,name,discord_nick&id=in.(${sids.join(",")})`).catch(() => []),
   ]);
   const nick = Object.fromEntries(studs.map((x) => [x.id, x.discord_nick || x.name || null]));
   let sent = 0, skipped = 0;
-  for (const t of staff) {
-    const mine = rows.filter((r) => r.trainerId === t.id);
-    const text = unclosedLessons.trainerDmText(mine, nick, now);
-    if (!text || !t.discord_id || t.active === false) { skipped++; continue; }
-    if (await discordDM(t.discord_id, text)) sent++; else skipped++;
-  }
+  const byTo = unclosedLessons.byRecipient(rows, staff);         // 받는 사람(§9.90.6)
+  for (const [to, mine] of byTo) if (await discordDM(to, unclosedLessons.trainerDmText(mine, nick, now))) sent++; else skipped++;
+  const reached = [...byTo.values()].reduce((n, l) => n + l.length, 0);
+  if (reached < rows.length) skipped++;                          // 받을 사람이 없는 수업이 있다
   console.log(`[cron] unclosed_lessons: ${rows.length}건 · 트레이너 ${tids.length}명 · DM ${sent} · 못 보냄 ${skipped}`);
 }
 
@@ -10960,15 +10959,18 @@ async function runInflowReport() {
 //   이름은 DM 본문에만 — 로그에는 건수만 남긴다.
 async function runHoldDigest() {
   const staff = (await sbSelect("staff", "select=id,name,role,active,discord_id&discord_id=not.is.null"))
-    .filter((t) => t.active !== false && (t.role === "trainer" || t.role === "owner"));
+    .filter((t) => (t.active !== false || closedTrainers.isClosedId(t.id)) && (t.role === "trainer" || t.role === "owner"));
   let sent = 0, none = 0, failed = 0;
+  const byTo = new Map();                                        // 받는 사람(§9.90.6) — 원장이 대신 받는 몫은 원장 것과 한 통에
   for (const t of staff) {
     let rows = [];
     try { rows = await trainerPortal.holdDigestFor(t); }
     catch (e) { failed++; console.error("hold_digest", t.id, e?.message); continue; }
-    if (!rows.length) { none++; continue; }
-    if (await discordDM(t.discord_id, holdDigestText(rows))) sent++; else failed++;
+    const to = closedTrainers.noticeTo(t);
+    if (!rows.length || !to) { none++; continue; }
+    byTo.set(to, [...(byTo.get(to) || []), ...rows.filter((r) => !(byTo.get(to) || []).some((x) => x.name === r.name && x.lastLessonOn === r.lastLessonOn))]);
   }
+  for (const [to, rows] of byTo) if (await discordDM(to, holdDigestText(rows))) sent++; else failed++;
   console.log(`[holdDigest] 보냄 ${sent} · 대상 없음 ${none} · 실패 ${failed}`);
   if (failed && !sent) throw new Error(`hold_digest_failed:${failed}`);   // 전부 실패면 maybeRunDaily 가 한 번 더 · 두 번째면 오너 DM
 }

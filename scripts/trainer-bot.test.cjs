@@ -837,11 +837,11 @@ test("벨 대상(§9.39.1) — 개인 · 머리 줄 · 선차감 > 0 · 열린 �
   const sbSelect = async (table, q) => {
     qs.push(`${table}?${q}`);
     if (table === "slot_bookings") return [
-      { id: 1, student_id: 10, duration_min: 120, status: "booked", games_held: 10, trainer_slots: { slot_start: "2026-10-18T11:00:00Z", lesson_type: "personal", trainer_id: 2 } },
-      { id: 2, student_id: testId, duration_min: 60, status: "booked", games_held: 5, trainer_slots: { slot_start: "2026-10-18T11:00:00Z", lesson_type: "personal", trainer_id: 2 } },
+      { id: 1, student_id: 10, duration_min: 120, status: "booked", games_held: 10, trainer_slots: { slot_start: "2026-10-18T11:00:00Z", lesson_type: "personal", trainer_id: 22 } },
+      { id: 2, student_id: testId, duration_min: 60, status: "booked", games_held: 5, trainer_slots: { slot_start: "2026-10-18T11:00:00Z", lesson_type: "personal", trainer_id: 22 } },
     ];
     if (table === "students") return [{ id: 10, name: "명부이름", display_name: "활동명", discord_id: "s10" }];
-    if (table === "staff") return [{ id: 2, discord_id: "t2", active: true }];
+    if (table === "staff") return [{ id: 22, name: "트레이너A", discord_id: "t2", active: true }];
     return [];
   };
   const out = await bellTargets(sbSelect, Date.parse("2026-10-18T14:00:00Z"));

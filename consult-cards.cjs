@@ -7,6 +7,7 @@
 // ⚠️ 결제 · 판수 · 정산은 읽지도 바꾸지도 않는다. 입금은 「입금 확인」(paid_status) · 「입금 확인 후보」(bank_alerts 짝 · 읽기만)를 보여줄 뿐 확정하지 않는다.
 // ⚠️ 연락처(phone)는 싣지 않는다. 본명 · 닉은 이 채널(트레이너 채널 · 오너 규칙)에서만 쓴다 — 로그에는 #번호만.
 const crypto = require("crypto");
+const { noticeTo } = require("./closed-trainers.cjs");
 const { isHeldUnpaid } = require("./level-test-intake.cjs");
 
 const CHANNEL_ID = "1570174065690550273";        // 「#상담일정-공유」 · MRI ACADEMY 서버 「트레이너 운영」(11/12 GmI 에서 이전 · trainer-bot CONSULT_CARD_CHANNEL_ID 와 같은 값)
@@ -250,7 +251,7 @@ function createConsultCards(deps) {
     }
     // ③ 30분 전 알림 — 담당에게 디코 DM 한 번(담당이 없으면 오너)
     if (reminderDue(r, card, now())) {
-      const to = (r.handler_id != null && ctx.staff.get(Number(r.handler_id))?.discord_id) || deps.ownerDiscordId;
+      const to = (r.handler_id != null && noticeTo(ctx.staff.get(Number(r.handler_id)), deps.ownerDiscordId)) || deps.ownerDiscordId;   // 받는 사람(§9.90.6)
       patch.reminded_at = new Date(now()).toISOString();
       if (to) { try { await deps.dm(String(to), remindText(r)); } catch (_) { /* 한 번만 · 다시 보내지 않는다 */ } }
     }
@@ -271,7 +272,7 @@ function createConsultCards(deps) {
     if (deps.ownerDiscordId) await deps.dm(String(deps.ownerDiscordId), digestText(today, staffName)).catch(() => {});
     const byStaff = new Map();
     for (const r of today) {
-      const did = r.handler_id != null ? ctx.staff.get(Number(r.handler_id))?.discord_id : null;
+      const did = r.handler_id != null ? noticeTo(ctx.staff.get(Number(r.handler_id)), deps.ownerDiscordId) : null;
       if (did && String(did) !== String(deps.ownerDiscordId)) byStaff.set(String(did), [...(byStaff.get(String(did)) || []), r]);
     }
     for (const [did, list] of byStaff) await deps.dm(did, digestText(list, staffName)).catch(() => {});

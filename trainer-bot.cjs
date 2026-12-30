@@ -16,6 +16,7 @@ const { parseLessonLine, cardWhen, durationLabel, kstYmd } = require("./lesson-l
 const { PERSONAL_DURATIONS } = require("./lesson-lengths.cjs");
 const { createBookGuide } = require("./book-guide.cjs");
 const { isTestStudent } = require("./test-accounts.cjs");
+const { isClosedId, noticeTo, noticeFor } = require("./closed-trainers.cjs");
 // /입금받음(계약 §9.40 · 오너 10/19) — 통장 입금을 원장 승인 카드로 올리는 클릭 카드. 같은 등록 · 같은 portalCall 을 쓴다.
 const paymentReceivedBot = require("./payment-received-bot.cjs");
 
@@ -300,10 +301,11 @@ function createTrainerBot(deps) {
   //   끝 시각에 한 번 · 다시 묻기 없음 · 버튼 넷. 수강생은 트레이너가 부르는 디코 닉 · 📅 없음.
   //   서버 자동 완료(#606)가 켜진 뒤 끝난 수업만 「24시간 … 완료돼요」 줄을 단다 — 그 전에 끝난 수업은 자동 완료되지 않는다(§9.39.6).
   const bellView = (t, autoOn) => ({
-    content: `${t.studentName} · ${cardWhen(t.startAt, t.durationMin)} · 개인 ${durationLabel(t.durationMin)} 수업 끝났어요\n`
+    content: `${t.studentName} · ${cardWhen(t.startAt, t.durationMin)} · 개인 ${durationLabel(t.durationMin)}${t.byName ? ` · 진행 ${t.byName}` : ""} 수업 끝났어요\n`
       + (autoOn ? "24시간 안에 아무것도 안 누르면 예약 그대로 완료돼요" : "아래 버튼으로 닫아 주세요"),
     components: [row(btn(`${PREFIX}done:${t.bookingId}`, "그대로 완료", 3), btn(`${PREFIX}chg:${t.bookingId}`, "연장 · 단축", 1),
-                     btn(`${PREFIX}ns:${t.bookingId}`, "노쇼", 4), btn(`${PREFIX}hold:${t.bookingId}`, "수업 안 함", 2))],
+                     ...(t.byName ? [] : [btn(`${PREFIX}ns:${t.bookingId}`, "노쇼", 4)]),   // 노쇼는 그 칸 트레이너만 누를 수 있다(resolve_booking)
+                     btn(`${PREFIX}hold:${t.bookingId}`, "수업 안 함", 2))],
   });
 
   // 벨 기록(ops_state 한 줄)을 읽고 쓰는 일은 하나씩만 — 틱이 DM 을 보내는 동안 버튼 답이 끼면
@@ -943,7 +945,7 @@ function attach({ getClient, sbSelect, sbUpsert, sbRpc, portal, port, env = proc
     },
     stateGet: async (k) => (await sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(k)}&limit=1`))[0]?.value ?? null,
     stateSet: (k, v) => sbUpsert("ops_state", { key: k, value: v, updated_at: new Date().toISOString() }, "key"),
-    bellTargets: (nowMs) => bellTargets(sbSelect, nowMs),
+    bellTargets: (nowMs) => bellTargets(sbSelect, nowMs, env.MRI_OWNER_ID),
     trainerLeadReady: () => leadReady(sbRpc),
     aiParse: makeAiParse({ key: env.CLAUDE_KEY, fetchFn }),
     sendDM: async () => false,
@@ -1044,7 +1046,7 @@ function guildTargets(env) {
 }
 
 // 벨 대상(읽기만) — 개인 레슨 머리 예약 · booked/pending_review · 시작이 이틀 안 · 트레이너 디스코드 있음
-async function bellTargets(sbSelect, nowMs) {
+async function bellTargets(sbSelect, nowMs, ownerId) {
   const from = new Date(nowMs - BELL_LOOKBACK_MS).toISOString();
   const to = new Date(nowMs).toISOString();
   const rows = await sbSelect("slot_bookings",
@@ -1055,11 +1057,14 @@ async function bellTargets(sbSelect, nowMs) {
   const sids = [...new Set(rows.map((r) => r.student_id))], tids = [...new Set(rows.map((r) => r.trainer_slots.trainer_id))];
   const [studs, staff] = await Promise.all([
     sbSelect("students", `select=id,name,display_name,discord_id&id=in.(${sids.join(",")})`),
-    sbSelect("staff", `select=id,discord_id,active&id=in.(${tids.join(",")})`),
+    sbSelect("staff", `select=id,name,discord_id,active&id=in.(${tids.join(",")})`),
   ]);
-  const sRow = new Map(studs.map((s) => [s.id, s])), tDid = new Map(staff.filter((s) => s.discord_id && s.active !== false).map((s) => [s.id, s.discord_id]));
+  const sRow = new Map(studs.map((s) => [s.id, s])), tRow = new Map(staff.map((s) => [s.id, s]));
+  // 받는 사람은 closed-trainers 가 정한다(§9.90.6)
+  const tDid = new Map(staff.filter((s) => s.active !== false || isClosedId(s.id)).map((s) => [s.id, noticeTo(s, ownerId)]).filter(([, to]) => to));
   return rows.filter((r) => tDid.has(r.trainer_slots.trainer_id) && Number(r.duration_min) > 0 && !isTestStudent(r.student_id)).map((r) => ({
     bookingId: r.id, trainerDiscordId: tDid.get(r.trainer_slots.trainer_id),
+    ...(isClosedId(r.trainer_slots.trainer_id) ? { byName: noticeFor(tRow.get(r.trainer_slots.trainer_id)) || "다른 트레이너" } : {}),
     // 이름 순서(§9.39.2): 서버 닉 · 디코 이름은 nickOf 가 디스코드에서 · 없으면 앱 활동명 · 명부 이름(#번호는 쓰지 않는다)
     studentName: sRow.get(r.student_id)?.display_name || sRow.get(r.student_id)?.name || "수강생",
     studentDiscordId: sRow.get(r.student_id)?.discord_id || null,

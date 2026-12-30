@@ -151,12 +151,12 @@ const review = (id, student_id, o = {}) => ({ id, student_id, anchor_kind: "none
   visibility: "private", visibility_changed_at: null, public_at: null, mirror_msg: null, ...o });
 
 const fixture = () => ({
-  staff: [staff(2, "트레이너A", "trainer"), staff(4, "원장", "owner"), staff(5, "트레이너B", "trainer")],
-  students: [stu(37, 5), stu(100, 2), stu(90, 5), stu(50, 2), stu(60, 2)],
+  staff: [staff(22, "트레이너A", "trainer"), staff(4, "원장", "owner"), staff(25, "트레이너B", "trainer")],
+  students: [stu(37, 25), stu(100, 22), stu(90, 25), stu(50, 22), stu(60, 22)],
   lesson_sessions: [
-    ls(165, 37, 5, daysAgo(29), 14), ls(161, 37, 5, daysAgo(29), 4),
-    ls(170, 37, 2, daysAgo(1), 3, "adjreq:7"),                       // 판수 조정 행 — 수업이 아니다(받는 사람 「최근 수업」에서 뺀다)
-    ls(300, 60, 2, daysAgo(4), 5),                                   // 남의 수업
+    ls(165, 37, 25, daysAgo(29), 14), ls(161, 37, 25, daysAgo(29), 4),
+    ls(170, 37, 22, daysAgo(1), 3, "adjreq:7"),                       // 판수 조정 행 — 수업이 아니다(받는 사람 「최근 수업」에서 뺀다)
+    ls(300, 60, 22, daysAgo(4), 5),                                   // 남의 수업
   ],
   courses: [
     { id: 17, student_id: 37, level: "중급반", status: "active", confirmed_units: "0.00", trainer_id: 4 },
@@ -175,14 +175,14 @@ const fixture = () => ({
     { id: 6, course_id: 30, session_id: 12, units: "1.00", status: "done" },        // 환불 강의 — 안 보인다
   ],
   lesson_reviews: [
-    review(19, 37, { status: "published", recipient_trainer_id: 5, published_at: "2026-10-01T00:00:00Z" }),
+    review(19, 37, { status: "published", recipient_trainer_id: 25, published_at: "2026-10-01T00:00:00Z" }),
     review(18, 37, { anchor_kind: "lesson", lesson_session_id: 161 }),
     review(21, 37, { anchor_kind: "course", course_id: 17, course_session_id: 7, status: "published", recipient_trainer_id: 4,
       published_at: "2026-09-29T00:00:00Z" }),
-    review(22, 37, { anchor_kind: "lesson", lesson_session_id: 165, status: "published", recipient_trainer_id: 5,
+    review(22, 37, { anchor_kind: "lesson", lesson_session_id: 165, status: "published", recipient_trainer_id: 25,
       published_at: "2026-09-02T00:00:00Z" }),
   ],
-  review_feedback: [{ id: 1, review_id: 19, trainer_id: 5, kind: "overall", created_at: "2026-10-01T01:00:00Z", src_msg: null, mirror_msg: null }],
+  review_feedback: [{ id: 1, review_id: 19, trainer_id: 25, kind: "overall", created_at: "2026-10-01T01:00:00Z", src_msg: null, mirror_msg: null }],
 });
 
 test("/sessions — 직강 출석 회차(courseSessions) · 회차 번호 · 복기 넷 · 레슨이 없는 수강생도", async () => {
@@ -228,7 +228,7 @@ test("보낸 「연결 없음」 복기 → 직강 회차(#19 사례) · DB 함�
     Object.assign(row, { anchor_kind: args.p_kind, lesson_session_id: args.p_session_id, course_id: args.p_course_id,
       course_session_id: args.p_course_session_id, recipient_trainer_id: 4, updated_at: "2026-10-01T02:00:00Z" });
     return { relinked: true, from_kind: "none", to_kind: "course", from_played_at: null, to_played_at: daysAgo(2),
-      from_trainer_id: 5, to_trainer_id: 4, feedback_trainer_ids: [5] };
+      from_trainer_id: 25, to_trainer_id: 4, feedback_trainer_ids: [25] };
   };
   const body = { anchorKind: "course", courseId: portal.opaqueId("course", 17), courseSessionId: portal.opaqueId("csession", 8) };
   const r = await call(37, `/reviews/${R(19)}`, "PUT", body);
@@ -240,7 +240,7 @@ test("보낸 「연결 없음」 복기 → 직강 회차(#19 사례) · DB 함�
   assert.deepEqual(r.json.review.anchorDetail, { level: "중급반", courseLevel: "intermediate", unitNo: 14 });
   await new Promise((res) => setTimeout(res, 20));                              // DM 은 응답 뒤(베스트에포트)
   const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
-  assert.deepEqual(calls.dm, [["d-staff-5", `📝 연결 수업이 바뀌었어요 — 학생37 복기 연결 없음 → ${md(daysAgo(2))} 직강\n이제 원장 트레이너가 받아요`]]);
+  assert.deepEqual(calls.dm, [["d-staff-25", `📝 연결 수업이 바뀌었어요 — 학생37 복기 연결 없음 → ${md(daysAgo(2))} 직강\n이제 원장 트레이너가 받아요`]]);
 });
 
 test("보낸 복기 연결 바꾸기 규칙 — 자유 기록으로 떼기 409 · 남의 회차 · 출석 없는 회차 400 · 이미 복기 있는 회차 409 · 함수 오류 코드", async () => {
@@ -310,7 +310,7 @@ test("트레이너 피드 anchorDetail — 원장은 전부 · 트레이너는 �
   assert.equal(own.status, 200);
   const o = Object.fromEntries(own.json.items.map((x) => [x.id, x]));
   assert.deepEqual([o[R(21)].anchorDetail?.unitNo, o[R(22)].anchorDetail, o[R(30)].anchorDetail?.level], [13, { games: 14 }, "심화반"]);
-  const b = await callTrainer(5, "/feed");                                      // 트레이너B — #37 담당 · #100 은 범위 밖
+  const b = await callTrainer(25, "/feed");                                      // 트레이너B — #37 담당 · #100 은 범위 밖
   const t = Object.fromEntries(b.json.items.map((x) => [x.id, x]));
   assert.deepEqual([t[R(21)].anchorDetail?.unitNo, t[R(22)].anchorDetail, t[R(30)].anchorDetail], [13, { games: 14 }, null]);
 });
@@ -343,7 +343,7 @@ test("이관 publish now — 넣은 복기가 다른 수강생 피드 · 상세 
   const ids = {};
   for (const p of ["now", "hold", "wait7"]) {
     store[REQ_KEY] = { id: `e2e-${p}`, mode: "write", confirmedBy: 4, publish: p,
-      channels: [{ g: G, ch: CH[p], trainerId: 5, kind: "lesson", byAuthor: true }] };
+      channels: [{ g: G, ch: CH[p], trainerId: 25, kind: "lesson", byAuthor: true }] };
     await imp.poll();
     ids[p] = db.lesson_reviews.find((r) => r.src_channel === CH[p]).id;
   }
@@ -357,7 +357,7 @@ test("이관 publish now — 넣은 복기가 다른 수강생 피드 · 상세 
   assert.deepEqual([other.has(R(ids.now)), other.has(R(ids.hold)), other.has(R(ids.wait7))], [true, false, false]);
   assert.equal((await call(100, `/reviews/${R(ids.now)}`)).status, 200);        // 상세도 열린다
   assert.equal((await call(100, `/reviews/${R(ids.hold)}`)).status, 404);
-  const trainer = new Set((await callTrainer(2, "/feed")).json.items.map((x) => x.id));   // 담당 아닌 트레이너도 「수강생 모두」는 본다
+  const trainer = new Set((await callTrainer(22, "/feed")).json.items.map((x) => x.id));   // 담당 아닌 트레이너도 「수강생 모두」는 본다
   assert.deepEqual([trainer.has(R(ids.now)), trainer.has(R(ids.hold))], [true, false]);
 
   await reviewApi.flipPublicDue({ nowMs: Date.now() + 8 * DAY });               // 7일 대기 끝 — wait7 만 열리고 now · hold 는 그대로
@@ -368,7 +368,7 @@ test("이관 publish now — 넣은 복기가 다른 수강생 피드 · 상세 
 
 // ── §8.13 피드 기간 · 글쓴이 · best[] · 내 목록 사진(2026-10-03 반장 요청) — 공개 범위는 그대로 ──
 const isoAgo = (n) => new Date(Date.now() - n * DAY).toISOString();
-const pub = (id, sid, n, o = {}) => review(id, sid, { status: "published", recipient_trainer_id: 5, visibility: "students", published_at: isoAgo(n), ...o });
+const pub = (id, sid, n, o = {}) => review(id, sid, { status: "published", recipient_trainer_id: 25, visibility: "students", published_at: isoAgo(n), ...o });
 const react = (reviewId, n) => Array.from({ length: n }, (_, i) => ({ review_id: reviewId, reactor_kind: "student", reactor_id: 900 + i, emoji: "👍" }));
 const feedIds = async (who, q = "") => {
   const r = await call(who, `/feed${q}`);
@@ -391,7 +391,7 @@ test("피드 기간 365 · all — 90일 밖 공개 글이 보인다 · 비공�
   const key37 = (await feedIds(100, "?days=all")).json.items.find((x) => x.id === R(40)).authorKey;
   const mine = await feedIds(100, `?days=all&author=${key37}`);                  // 글쓴이로 걸러도 공개 글만
   assert.deepEqual([...mine.ids].sort(), [R(40), R(43)].sort());
-  const t = await callTrainer(2, `/feed?days=all&author=${key37}`);             // 트레이너 피드도 같은 선
+  const t = await callTrainer(22, `/feed?days=all&author=${key37}`);             // 트레이너 피드도 같은 선
   assert.deepEqual(t.json.items.map((x) => x.id).sort(), [R(40), R(43)].sort());
   assert.equal((await call(100, "/feed?author=a_short")).status, 400);          // 모양이 틀린 키
   assert.deepEqual((await feedIds(100, `?author=a_${"A".repeat(22)}`)).json, { items: [], nextCursor: null, best: [] });   // 모르는 키 = 빈 목록
@@ -401,7 +401,7 @@ test("글쓴이 키 — 이름이 같은 두 수강생은 키가 다르고 autho
   db = fixture();
   for (const s of db.students) if (s.id === 90 || s.id === 50) s.pubg_name = "같은닉";      // 동명이인
   db.lesson_reviews.push(pub(50, 90, 3), pub(51, 50, 3), pub(52, 90, 4),
-    pub(53, 90, 5, { author_role: "trainer", author_staff_id: 5 }));            // 트레이너가 쓴 복기(수강생 90 쪽)
+    pub(53, 90, 5, { author_role: "trainer", author_staff_id: 25 }));            // 트레이너가 쓴 복기(수강생 90 쪽)
   const { json } = await feedIds(37);
   const by = Object.fromEntries(json.items.map((x) => [x.id, x]));
   assert.deepEqual([by[R(50)].authorDisplayName, by[R(51)].authorDisplayName], ["같은닉", "같은닉"]);
@@ -516,7 +516,7 @@ test("excerpt 는 공개 글에서만 — 「나와 트레이너만」 · 숨긴
   const views = [];
   for (const q of ["", "?days=all", `?days=all&author=${key90}`]) {
     views.push([`남 ${q}`, await call(100, `/feed${q}`)], [`글쓴이 ${q}`, await call(90, `/feed${q}`)],
-      [`원장 ${q}`, await callTrainer(4, `/feed${q}`)], [`받는 트레이너 ${q}`, await callTrainer(5, `/feed${q}`)]);
+      [`원장 ${q}`, await callTrainer(4, `/feed${q}`)], [`받는 트레이너 ${q}`, await callTrainer(25, `/feed${q}`)]);
   }
   for (const [who, r] of views) {
     assert.equal(r.status, 200, who);

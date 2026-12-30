@@ -17,7 +17,7 @@ function harness({ students = [], intakes = [], links = [], staff = [], dmOk = (
   });
   return { api, ops, dms, audit };
 }
-const stu = (id, name, o = {}) => ({ id, name, discord_id: null, trainer_id: 5, ...o });
+const stu = (id, name, o = {}) => ({ id, name, discord_id: null, trainer_id: 25, ...o });
 
 test("문안 — 오너 확인 톤 그대로 · 이름 두 번 · 앱 주소 · 「Discord로 로그인」 · 연결 신청 · 계좌 · 금액 없음", () => {
   const t = W.welcomeText("가나");
@@ -38,9 +38,9 @@ test("pickDiscord — 신청서 먼저 · 없으면 대기 연결 신청 중 이
 
 test("run — 신청서 계정으로 DM 1회 · 두 번째 승인엔 안 보냄 · 기록 한 줄", async () => {
   const h = harness({ students: [stu(114, "가나")], intakes: [{ student_id: 114, discord_id: "111111111111111111" }] });
-  assert.deepEqual(await h.api.run({ studentId: 114, trainerId: 5, kind: "판수" }), { status: "sent", route: "dm", ok: true });
+  assert.deepEqual(await h.api.run({ studentId: 114, trainerId: 25, kind: "판수" }), { status: "sent", route: "dm", ok: true });
   assert.equal(h.dms.length, 1); assert.equal(h.dms[0].to, "111111111111111111"); assert.match(h.dms[0].text, /^가나님, MRI/);
-  assert.deepEqual(await h.api.run({ studentId: 114, trainerId: 5, kind: "판수" }), { status: "skipped", reason: "already_sent" });
+  assert.deepEqual(await h.api.run({ studentId: 114, trainerId: 25, kind: "판수" }), { status: "skipped", reason: "already_sent" });
   assert.equal(h.dms.length, 1);
   assert.deepEqual([h.audit.length, h.audit[0].action, h.audit[0].detail.route], [1, "student.welcome_dm", "dm"]);
 });
@@ -54,13 +54,13 @@ test("run — 이미 연결 · 레벨 테스트 · 없는 수강생은 건너뜀
 });
 
 test("run — 계정 못 찾으면 담당 트레이너에게 붙여넣기용 · DM 막히면 트레이너 몫 · 트레이너 없으면 신청자(트레이너 디코 번호)", async () => {
-  const h = harness({ students: [stu(2, "다라")], staff: [{ id: 5, discord_id: "555555555555555555" }] });
-  assert.deepEqual(await h.api.run({ studentId: 2, trainerId: 5, kind: "세트" }), { status: "sent", route: "trainer", ok: true });
+  const h = harness({ students: [stu(2, "다라")], staff: [{ id: 25, discord_id: "555555555555555555" }] });
+  assert.deepEqual(await h.api.run({ studentId: 2, trainerId: 25, kind: "세트" }), { status: "sent", route: "trainer", ok: true });
   assert.equal(h.dms[0].to, "555555555555555555"); assert.match(h.dms[0].text, /^다라님 앱 안내문이에요/);
 
   const h2 = harness({ students: [stu(3, "마바")], intakes: [{ student_id: 3, discord_id: "333333333333333333" }],
-    staff: [{ id: 5, discord_id: "555555555555555555" }], dmOk: (to) => to !== "333333333333333333" });
-  assert.deepEqual(await h2.api.run({ studentId: 3, trainerId: 5, kind: "판수" }), { status: "sent", route: "trainer", ok: true });
+    staff: [{ id: 25, discord_id: "555555555555555555" }], dmOk: (to) => to !== "333333333333333333" });
+  assert.deepEqual(await h2.api.run({ studentId: 3, trainerId: 25, kind: "판수" }), { status: "sent", route: "trainer", ok: true });
   assert.deepEqual(h2.dms.map((d) => d.to), ["333333333333333333", "555555555555555555"]);
 
   const h3 = harness({ students: [stu(4, "사아", { trainer_id: null })] });
@@ -74,7 +74,7 @@ test("run — 계정 못 찾으면 담당 트레이너에게 붙여넣기용 · 
 test("run — 발송 기록을 못 읽으면 보내지도 덮어쓰지도 않음(state_unavailable)", async () => {
   const h = harness({ students: [stu(114, "가나")], intakes: [{ student_id: 114, discord_id: "111111111111111111" }], opsFail: true });
   h.ops["welcome:sent"] = { 7: { at: "x", route: "dm", ok: true } };
-  const r = await h.api.run({ studentId: 114, trainerId: 5, kind: "레슨" });
+  const r = await h.api.run({ studentId: 114, trainerId: 25, kind: "레슨" });
   assert.deepEqual(r, { status: "skipped", reason: "state_unavailable" });
   assert.equal(h.dms.length, 0); assert.equal(h.audit.length, 0);
   assert.deepEqual(h.ops["welcome:sent"], { 7: { at: "x", route: "dm", ok: true } });

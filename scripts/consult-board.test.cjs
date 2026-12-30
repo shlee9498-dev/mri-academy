@@ -784,11 +784,17 @@ test("고민 중 3일 DM — KST 10시 전에는 미룬다 · 넘겨받은 트�
   fresh({ at: Date.parse("2026-10-20T18:00:00Z") });
   assert.equal((await board.remindThinking()).waiting, true);
   assert.equal(dms.length, 0);
-  // KST 12:00
+  // KST 12:00 — 새로 받지 않는 트레이너(5)에게 넘긴 것은 원장이 받는다(§9.90.6)
+  const was = process.env.MRI_OWNER_ID; process.env.MRI_OWNER_ID = OWNER_D;
   fresh({ at: Date.parse("2026-10-21T03:00:00Z") });
+  assert.deepEqual([await board.remindThinking(), dms[0].to], [{ sent: 1, none: 0, failed: 0 }, OWNER_D]);
+  if (was === undefined) delete process.env.MRI_OWNER_ID; else process.env.MRI_OWNER_ID = was;
+  fresh({ at: Date.parse("2026-10-21T03:00:00Z") });
+  db.staff.push({ id: 25, name: "트레이너C", role: "trainer", active: true, discord_id: "900000000000000025" });
+  consultRow(6).handover_to = 25;
   const r1 = await board.remindThinking();
   assert.deepEqual(r1, { sent: 1, none: 0, failed: 0 });
-  assert.equal(dms[0].to, "900000000000000005");
+  assert.equal(dms[0].to, "900000000000000025");
   assert.match(dms[0].text, /^고민 중 3일 지났어 — 수강생가 일반 상담\(\d+\/\d+\)\n한 번 연락해 볼래\? 결과가 정해지면 앱 상담 보드에서 바꿔 줘$/);
   assert.ok(consultRow(6).thinking_reminded_at);
   const r2 = await board.remindThinking();
