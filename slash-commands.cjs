@@ -306,7 +306,7 @@ const OPS_CMDS = [
       { name: "반", description: "강의 반 (수강생만)", type: 3, required: false, choices: [
         { name: "초급", value: "초급" }, { name: "중급", value: "중급" }, { name: "심화", value: "심화" } ] },
       { name: "담당", description: "담당 트레이너", type: 3, required: false, choices: [
-        { name: "무리", value: "무리" }, { name: "준구", value: "준구" } ] },
+        { name: "무리", value: "무리" } ] },
     ],
   },
   {

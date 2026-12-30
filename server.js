@@ -703,7 +703,7 @@ const SYSTEM_TEMPLATE = `당신은 "MRI ACADEMY(GmI 배그강의)" 상담 도우
 - 위 목록에 없는 회차·금액·상품은 존재하지 않습니다. 절대 만들어 내지 말고, 목록에 없으면 상담 연결로 안내하세요.
 - 입금: 토스뱅크 1002-4781-4797 [무리 아카데미]. (결제·증빙은 상담에서 안내)
 - 가격은 위 금액 하나뿐입니다. 정가 · 특가 · 할인 · 「곧 오른다」는 말을 하지 마세요(2026-11-02 오너). 회당 금액을 따로 계산해 안내하지 마세요.
-- **수업 시간: 원하는 요일과 시간을 남겨 주시면 확인하고 알려 드립니다.** 새벽이나 심야도 남길 수 있습니다. 수요일과 일요일 오후 6시부터 9시는 고를 수 없습니다. 시간이 확정됐다고 말하지 마세요.
+- **수업 시간: 원하는 요일과 시간을 남겨 주시면 확인하고 알려 드립니다.** 새벽이나 심야도 남길 수 있습니다. 여는 시간은 디스코드에서 알려 드립니다. 특정 요일이나 시각을 연다, 닫는다고 말하지 말고 시간이 확정됐다고 말하지 마세요.
 - 클랜: 이번 시즌 스팀 기준(경쟁전 가능 스팀 아이디 필요). 카카오 추후 오픈. 레슨·강의는 카카오/스팀 모두 가능.
 - 추천 기준: 다이아 2 · 300딜 이하면 레슨 먼저 추천.
 - 레벨 테스트 절차(요약): 레벨 테스트 → 다시보기 분석 → 방향성 → 맞춤 진행. 상세는 아래 [레벨 테스트 진행 방식] 참고.
@@ -5962,7 +5962,7 @@ app.post("/api/apply", async (req, res) => {
         { name: "어디서 보고 왔나", value: (() => { const x = inflowMod.normalizeInflow(b.source); return x ? (x.legacy ? `기타(${x.legacy})` : x.label) : "—"; })(), inline: true },
         { name: "플랫폼/닉", value: `${clip(b.platform, 10)} / ${clip(b.nickname, 40)}`, inline: true },
         { name: "🎯 BPI 자동진단(전적)", value: String(bpiText).slice(0, 1000), inline: false },
-        { name: "📝 신청자가 적은 최고 티어 · 딜", value: v2p ? `${v2p.fields.best_tier || "—"}${v2p.fields.avg_damage != null ? ` · 평균 딜 ${v2p.fields.avg_damage}(${v2p.fields.damage_basis === "normal" ? "일반" : "경쟁전"})` : ""}` : (clip(b.tier, 40) || "—"), inline: true },
+        { name: "📝 신청자가 적은 최고 티어 · 딜", value: v2p ? `${levelTestIntakeMod.tierOf(v2p.fields) || "—"}${v2p.fields.avg_damage != null ? ` · 평균 딜 ${v2p.fields.avg_damage}(${v2p.fields.damage_basis === "normal" ? "일반" : "경쟁전"})` : ""}` : (clip(b.tier, 40) || "—"), inline: true },
         { name: "플레이 시간", value: v2p ? (levelTestIntakeMod.playText(v2p.fields.play_slots) || "—").slice(0, 200) : clip(b.playtime, 80), inline: true },
         ...(v2p ? [{ name: "📅 가능 일정(입금 대기)", value: levelTestIntakeMod.windowsText(v2p.fields.avail_windows).slice(0, 900), inline: false }] : []),
         { name: "집중 교정", value: clip(b.focus, 100), inline: false },
@@ -6047,6 +6047,7 @@ app.post("/api/apply", async (req, res) => {
         const prev = await levelTestIntakeMod.findRecentDuplicate(sbSelect, { nick: row.game_nick, platform: row.platform, discord: row.discord_handle, now: Date.now() }).catch(() => null);
         if (prev) {
           const { deposit_due_at, intake_state, ...upd } = Object.fromEntries(Object.entries(row).filter(([k]) => !["kind", "status", "source"].includes(k)));
+          if (upd.tier_note) upd.tier_note = levelTestIntakeMod.joinTierNote(prev.tier_note, upd.tier_note);   // 앞 신청의 티어 메모는 지우지 않는다
           upd.memo = [prev.memo, `재신청 합침 ${new Date(Date.now() + 9 * 3600_000).toISOString().slice(5, 16).replace("T", " ")} KST`, row.memo].filter(Boolean).join(" | ").slice(0, 1000);
           const got = await sbPatch("consults", `id=eq.${prev.id}&intake_state=eq.awaiting_deposit&paid_status=eq.unpaid`, upd).catch(() => null);
           if (Array.isArray(got) && got.length) { merged = prev; savedConsultId = prev.id; depositorCode = prev.depositor_name || null; }

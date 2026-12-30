@@ -13,6 +13,7 @@ apply.html
 privacy.html
 terms.html
 lesson-rules.js
+site-look.css
 consent.html
 payment-success.html
 payment-fail.html
@@ -94,7 +95,6 @@ img/a/yb_face.png
 img/trainers/mr-lead.jpg
 img/trainers/portrait_muri.webp
 img/trainers/portrait_hyuntae.webp
-img/trainers/portrait_jungu.webp
 img/hero/target-before.jpg
 img/hero/target-after.jpg
 img/hero/intro-poster.jpg

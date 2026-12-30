@@ -8,153 +8,143 @@
 <title>수강 신청 · MRI ACADEMY</title>
 <meta name="description" content="MRI ACADEMY 배틀그라운드 레슨/강의 온라인 신청. 작성하면 운영진에게 바로 전달됩니다.">
 <meta name="robots" content="noindex">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site-look.css">
 <style>
-:root{--bg:#FBF6EF;--bg-card:#FFFFFF;--bg-elev:#F4ECE1;--ink:#1A1714;--ink-dim:#5A5047;--ink-faint:#776B60;--gold:#A4551C;--gold-soft:rgba(194,97,28,.42);--gold-deep:#8A4516;--green:#10b981;--blue:#5ac8fa;--red:#9A3B12;--line:#E6DACB;--display:'Saira Condensed','Pretendard Variable',sans-serif;--body:'Pretendard Variable',sans-serif}
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.6}
-/* 배경 장식(그리드·라디얼) 제거 — DESIGN.md v2 */
-.wrap{max-width:680px;margin:0 auto;padding:30px 18px 70px}
-.top{text-align:center;margin-bottom:24px}
-.kick{color:var(--gold);font-family:var(--display);font-weight:700;font-size:14px;letter-spacing:.05em;text-transform:uppercase}
-.kick::before{content:'';display:inline-block;width:10px;height:10px;background:var(--gold);clip-path:polygon(0 0,100% 0,100% 30%,30% 30%,30% 100%,0 100%);margin-right:8px}
-h1{font-family:var(--display);font-weight:800;font-size:clamp(24px,6vw,32px);margin:8px 0 6px}
-.sub{color:var(--ink-dim);font-size:13.5px}
-.sec{background:var(--bg-card);border:1px solid var(--line);border-radius:0;padding:20px;margin-bottom:14px}
-.sec h2{font-family:var(--display);font-size:14px;color:var(--gold);margin-bottom:16px;display:flex;align-items:center;gap:8px}
-.fld{margin-bottom:15px}
+/* 신청 화면만의 모양 — 색 · 글꼴 · 머리 · 버튼 · 맨 아래는 site-look.css */
+form,.steps{display:grid;gap:16px}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:24px 20px;scroll-margin-top:84px}
+.sec h2{font-size:21px;margin-bottom:18px}
+.fld{margin-bottom:22px}
 .fld:last-child{margin-bottom:0}
-.fld label{display:block;font-size:12.5px;font-weight:700;margin-bottom:7px;color:var(--ink)}
-.fld label .req{color:var(--red);margin-left:3px}
-.fld label .opt{color:var(--ink-faint);font-weight:500;font-size:11px;margin-left:5px}
-.fld input,.fld select,.fld textarea{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:0;padding:11px 13px;font-family:var(--body);font-size:14px}
-.fld input:focus,.fld select:focus,.fld textarea:focus{outline:none;border-color:var(--gold-soft)}
-.fld textarea{resize:vertical;min-height:64px}
-.fld .hint{font-size:11px;color:var(--ink-faint);margin-top:5px;line-height:1.5}
+.fld label,.lbl{display:block;font-size:15px;font-weight:700;margin-bottom:8px;color:var(--ink)}
+.req{color:var(--pri);margin-left:3px}
+.opt{color:var(--mute);font-weight:500;font-size:13.5px;margin-left:6px}
+.fld input,.fld select,.fld textarea{width:100%;min-height:52px;background:#fff;color:var(--ink);border:1.5px solid var(--line-2);border-radius:14px;padding:12px 15px;font-size:16px}
+.fld input:focus,.fld select:focus,.fld textarea:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px rgba(104,71,232,.16)}
+.fld input::placeholder{color:var(--mute)}
+.fld .hint,.hint{font-size:13.5px;color:var(--mute);margin-top:8px;line-height:1.55}
+.hint a,.agree a{color:var(--pri);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.sec-lead{font-size:15px;margin:-8px 0 14px}
+/* 고르기 칩 */
 .radios,.checks{display:flex;gap:8px;flex-wrap:wrap}
-.radios label,.checks label{flex:0 0 auto;display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:0;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin:0}
-.radios input,.checks input{width:auto;accent-color:var(--gold)}
-.radios label:has(input:checked),.checks label:has(input:checked){border-color:var(--gold-soft);background:rgba(194,97,28,.08);color:var(--gold)}
-.fld label.agree{display:flex;margin:0;font-size:14px;font-weight:700;color:var(--ink)}
-.agree{display:flex;align-items:flex-start;gap:9px;font-size:12.5px;color:var(--ink-dim);cursor:pointer;line-height:1.5}
-.agree input{width:17px;height:17px;accent-color:var(--gold);flex-shrink:0;margin-top:2px}
-.submit{width:100%;background:var(--gold);color:#fff;border:none;padding:15px;font-weight:800;font-size:15px;cursor:pointer;margin-top:6px;transition:transform .15s,background .15s}
-.submit:hover{background:#8A4516}
-.submit:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-.submit:hover{transform:translateY(-1px)}
-.submit:disabled{opacity:.5;cursor:not-allowed;transform:none}
-.msg{display:none;padding:16px;border-radius:0;margin-top:14px;font-size:13.5px;line-height:1.6}
-.msg.ok{display:block;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.35);color:var(--green)}
-.msg.err{display:block;background:rgba(154,59,18,.1);border:1px solid rgba(154,59,18,.35);color:var(--red)}
-.pii-note{font-size:11.5px;color:var(--ink-faint);line-height:1.6;margin-top:14px;padding:13px;background:var(--bg-card);border:1px dashed var(--line);border-radius:0}
-.back{display:inline-block;margin-top:20px;color:var(--gold);text-decoration:none;font-weight:700;font-size:14px}
+.radios label,.checks label{position:relative;display:flex;align-items:center;min-height:46px;margin:0;padding:9px 16px;background:#fff;border:1.5px solid var(--line-2);border-radius:13px;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer}
+.radios input,.checks input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+.radios label:hover,.checks label:hover{border-color:var(--pri)}
+.radios label:has(input:checked),.checks label:has(input:checked){border-color:var(--pri);background:var(--lav);color:var(--pri-dk);font-weight:700}
+.radios label:has(input:focus-visible),.checks label:has(input:focus-visible){outline:2.5px solid var(--pri);outline-offset:2px}
+.radios label:has(input:disabled){opacity:.4;cursor:not-allowed}
+/* 수업 고르기 — 세 가지 수업과 신청 방식을 한 자리에 */
+.radios.pick{display:block}
+.kinds{list-style:none;margin:0;padding:0;display:grid;gap:26px}
+.kinds li>b{display:block;font-size:18px;font-weight:800;color:var(--ink);letter-spacing:-.02em}
+.kinds li>span{display:block;margin:2px 0 12px;font-size:15px;line-height:1.6}
+.kinds a{color:var(--pri);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.kinds .opts{display:grid;gap:8px}
+.kinds .opts label{min-height:54px;padding:12px 16px 12px 46px;line-height:1.4}
+.kinds .opts label::before{content:"";position:absolute;left:16px;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;border:2px solid var(--line-2);background:#fff}
+.kinds .opts label:has(input:checked)::before{border:6px solid var(--pri)}
 /* 쓰는 횟수 — 가격 옆에 늘 보인다. 접거나 숨기지 않는다 */
-.per-use{font-size:14px;font-weight:700;color:var(--ink);line-height:1.55;word-break:keep-all}
-.unit-note{font-size:14px;font-weight:700;color:var(--ink);line-height:1.55;word-break:keep-all}
-.pay-box .per-use,#payStep .per-use,#depositStep .per-use{margin:0 0 10px}#payStep .unit-note,#depositStep .unit-note{margin:0 0 2px}
-.use-box{margin-top:12px;padding:14px;background:var(--bg);border:1px solid var(--line);font-size:13px;line-height:1.6;color:var(--ink-dim);word-break:keep-all}
-.use-box p{margin:0 0 6px}.use-box p:last-child{margin:0}
-.use-box a{color:var(--gold);font-weight:700;text-decoration:underline;text-underline-offset:3px}
-.received{background:var(--bg-card);border:1px solid var(--line);padding:16px 20px;font-size:15px;color:var(--ink)}
+.per-use,.unit-note{font-size:14.5px;font-weight:700;color:var(--ink);line-height:1.55}
+.kinds .use{margin-top:12px}
+.sec>.per-use,.sec>.unit-note{margin-top:8px}
+/* 고른 수업의 안내 — 나머지는 접어 둔다 */
+.rules{margin-top:20px;display:grid;gap:12px}
+.rules .now{display:grid;gap:8px;padding:16px 18px;border-radius:16px;background:var(--bg)}
+.rules .now:empty{display:none}
+.rules p{font-size:14.5px;line-height:1.6}
+.rules a{color:var(--pri);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.rules summary{display:inline-flex;align-items:center;min-height:44px;font-size:14.5px;font-weight:700;color:var(--pri);cursor:pointer}
+.rules .rest{display:grid;gap:10px;padding:4px 0 6px}
 [data-rule-old][hidden]{display:none!important}
+.picked:empty,.hint:empty{display:none}
+.dmg-row{display:flex;align-items:center;gap:8px;margin:12px 0;max-width:200px}
+.dmg-row span{font-size:15px;flex:none}
+.checks+.checks{margin-top:8px}
+.agree{display:flex!important;align-items:flex-start;gap:11px;margin:0!important;font-size:14.5px!important;font-weight:500!important;color:var(--sub)!important;line-height:1.6;cursor:pointer}
+.agree input{width:22px!important;height:22px;min-height:0!important;flex:none;margin:1px 0 0;padding:0!important;accent-color:var(--pri)}
+.agree b{color:var(--ink)}
+.agree+.agree{margin-top:16px!important}
+.fld .agree,.sec .agree.big{font-size:15.5px!important;font-weight:700!important;color:var(--ink)!important}
+/* 되는 시간 */
+.days label{flex-direction:column;justify-content:center;gap:0;min-width:62px;min-height:58px;padding:7px 12px;line-height:1.3}
+.days small{font-size:12.5px;font-weight:500;color:var(--mute)}
+.tp-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.fld .tp{display:grid;gap:5px;margin:0;font-size:13.5px;font-weight:600;color:var(--sub)}
+.tp select{width:auto;min-width:112px}
+.chip-btn{min-height:52px;padding:0 20px;background:var(--ink);color:#fff;border:0;border-radius:14px;font-weight:700;font-size:15px;cursor:pointer}
+.chip-btn:hover{background:var(--pri)}
+.picked{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
+.picked li{display:flex;align-items:center;gap:4px;padding:4px 4px 4px 14px;border-radius:12px;background:var(--lav);color:var(--pri-dk);font-size:15px;font-weight:700}
+.picked button{all:unset;cursor:pointer;width:40px;height:40px;display:grid;place-items:center;font-size:19px;border-radius:10px}
+.picked button:focus-visible{outline:2.5px solid var(--pri)}
+#availMsg.warn{color:var(--pri-dk);font-weight:700}
+/* 금액 */
+.pay-main{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 14px;font-size:17px;font-weight:700;color:var(--ink)}
+.pay-main b{font-size:27px;font-weight:800;letter-spacing:-.03em}
+.pay-how{margin:10px 0 0;font-size:15px}
+.pay-box .fld{margin-top:22px}
+.member-note{margin-top:12px;padding:13px 16px;border-radius:14px;background:var(--lav);font-size:14px;line-height:1.6;color:var(--ink)}
+.member-note a{color:var(--pri);font-weight:700;text-decoration:underline;white-space:nowrap}
+.pay-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:0 0 14px;border-bottom:1px solid var(--line);margin-bottom:8px;color:var(--ink);font-weight:700}
+.pay-line>:last-child{font-weight:800;font-size:24px;letter-spacing:-.03em;white-space:nowrap}
+.pay-terms{margin:16px 0 0;font-size:13.5px;line-height:1.7}
+.pay-terms a{color:var(--pri);font-weight:700;text-decoration:underline}
+/* 버튼 */
+.submit{display:flex;align-items:center;justify-content:center;width:100%;min-height:58px;padding:12px 20px;border:0;border-radius:16px;background:var(--pri);color:#fff;font-weight:700;font-size:17px;cursor:pointer;box-shadow:0 4px 14px rgba(104,71,232,.22);transition:background .15s ease}
+.submit:hover{background:var(--pri-dk)}
+.submit:disabled{opacity:.5;cursor:not-allowed}
+.pay-switch{display:block;width:100%;min-height:54px;margin-top:12px;padding:14px;background:#fff;color:var(--pri);border:1.5px solid var(--lav-2);border-radius:16px;font-weight:700;font-size:15.5px;text-align:center;cursor:pointer}
+.pay-switch[hidden],.contact-box[hidden]{display:none}
+.pay-switch:hover{background:var(--lav)}
+.msg{display:none;padding:15px 18px;border-radius:14px;font-size:15px;line-height:1.6}
+.msg.ok{display:block;background:var(--mint);color:var(--mint-dk)}
+.msg.err{display:block;background:var(--bad-bg);color:var(--bad);font-weight:600}
+.sec .msg{margin-top:12px}
+.pii-note{font-size:14.5px;text-align:center}
+.pii-note a{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;color:var(--pri);font-weight:700}
+.received{padding:20px;border-radius:var(--r);background:var(--mint);color:var(--mint-dk);font-size:17px}
+/* 심사 테스트 키 동안 실제 수강생 길 — 결제창 맨 위(레드팀 #768 · 12/4) */
+.test-guard{margin:0 0 22px;padding:18px;border-radius:18px;background:var(--lav)}
+.test-guard p{font-size:15px;line-height:1.6;color:var(--ink)}
+.test-guard .pay-switch{background:var(--pri);color:#fff;border-color:var(--pri)}
+.test-guard .pay-switch:hover{background:var(--pri-dk)}
+/* 입금 안내 */
+.state-pill{display:inline-flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:7px 14px;border-radius:999px;background:var(--butter);color:var(--ink);font-weight:800;font-size:14px}
+.state-pill span{font-weight:600}
+.contact-box{margin-top:16px;display:grid;gap:10px}
+.dep-h{margin-top:26px}
+.dep-line{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);border-radius:14px;padding:12px 12px 12px 16px;margin-top:10px;font-size:15px}
+.dep-line b{color:var(--ink)}
+.copy-btn{flex:none;min-height:44px;padding:0 14px;background:#fff;color:var(--pri);border:1.5px solid var(--lav-2);border-radius:12px;font-size:14px;font-weight:700;cursor:pointer}
+.copy-btn:hover{background:var(--lav)}
+.dep-note{font-size:14.5px;line-height:1.6;margin-top:12px}
+.dep-note b{color:var(--ink)}
+.contact-box .dep-line,.contact-box .dep-note{margin-top:0}
+.next{list-style:none;counter-reset:n;margin:0;padding:0;display:grid;gap:18px}
+.next li{counter-increment:n;display:grid;grid-template-columns:28px 1fr;gap:4px 12px;font-size:15px}
+.next li::before{content:counter(n);grid-row:span 2;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;background:var(--lav);color:var(--pri-dk);font-weight:800;font-size:14px}
+.next li b{color:var(--ink)}
+.next span{grid-column:2;overflow-wrap:anywhere}
+.next code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padding:1px 5px;border-radius:5px}
+.next a{color:var(--pri);font-weight:700}
 /* 할인코드 */
 .code-row{display:flex;gap:8px}
-.code-row input{flex:1;text-transform:uppercase}
-.code-apply{flex:0 0 auto;width:auto;margin:0;padding:11px 20px;font-size:14px}
-.disc-badge{display:inline-block;background:rgba(194,97,28,.12);border:1px solid var(--gold-soft);color:var(--gold);font-weight:800;font-size:12.5px;padding:6px 12px;border-radius:0;line-height:1.5}
-.disc-err{color:var(--red);font-weight:700}
-/* 입금 안내 */
-.dep-amt{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:14px}
-.dep-amt s{color:var(--ink-faint);font-size:15px}
-.dep-final{color:var(--gold);font-weight:800;font-size:26px;line-height:1}
-.dep-line{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg);border:1px solid var(--line);border-radius:0;padding:12px 14px;margin-bottom:10px;font-size:14px}
-.dep-line b{color:var(--ink);letter-spacing:.02em}
-.copy-btn{flex:0 0 auto;background:var(--bg-elev);color:var(--gold);border:1px solid var(--gold-soft);border-radius:0;padding:8px 13px;font-family:var(--body);font-size:12.5px;font-weight:700;cursor:pointer}
-.copy-btn:active{transform:scale(.97)}
-.dep-warn{font-size:12.5px;color:var(--ink);background:rgba(154,59,18,.08);border:1px solid rgba(154,59,18,.3);border-radius:0;padding:12px 14px;margin:4px 0 12px;line-height:1.6}
-.dep-note{font-size:12.5px;color:var(--ink-dim);line-height:1.6}
-/* 세 가지 수업 안내(오너 12/29) */
-.kinds{list-style:none;margin:18px 0 0;padding:0;text-align:left;border-top:1px solid var(--line)}
-.kinds li{display:grid;grid-template-columns:84px 1fr;gap:12px;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--line)}
-.kinds b{font-size:14.5px;font-weight:800;color:var(--ink)}
-.kinds span{font-size:13.5px;line-height:1.55;color:var(--ink-dim);word-break:keep-all}
-.top h1{word-break:keep-all;text-wrap:balance}
-/* 레벨 테스트 신청서(계약 §9.61) */
-.lbl{display:block;font-size:12.5px;font-weight:700;margin-bottom:7px;color:var(--ink)}
-.lbl .req{color:var(--red);margin-left:3px}
-.lbl .opt{color:var(--ink-faint);font-weight:500;font-size:11px;margin-left:5px}
-.sec-lead{font-size:13px;color:var(--ink-dim);margin:-8px 0 14px}
-.radios label,.checks label{min-height:40px;position:relative}
-.radios input,.checks input{position:absolute;opacity:0;width:1px;height:1px}
-.radios label:has(input:focus-visible),.checks label:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
-.radios label:has(input:disabled){opacity:.35;cursor:not-allowed}
-.basis{margin-top:8px}
-.dmg-row{display:flex;align-items:center;gap:8px;margin-top:10px;max-width:220px}
-.dmg-row span{font-size:13px;color:var(--ink-dim)}
-.days label{flex-direction:column;align-items:center;gap:0;padding:7px 12px;line-height:1.25;min-width:58px}
-.days small{font-size:11px;font-weight:500;color:var(--ink-faint)}
-.tp-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
-.tp{display:grid;gap:4px;font-size:12px;color:var(--ink-dim);margin:0!important}
-.tp select{width:auto;min-width:110px}
-.chip-btn{min-height:44px;padding:0 16px;background:var(--bg-elev);color:var(--gold);border:1px solid var(--gold-soft);font:700 14px var(--body);cursor:pointer}
-.chip-btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.picked{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
-.picked li{display:flex;align-items:center;gap:8px;padding:8px 6px 8px 12px;border:1px solid var(--gold-soft);background:rgba(194,97,28,.08);font-size:13px;font-weight:700}
-.picked button{all:unset;cursor:pointer;width:26px;height:26px;display:grid;place-items:center;color:var(--ink-dim);font-size:16px}
-.picked button:focus-visible{outline:2px solid var(--gold)}
-#availMsg{font-size:12px;color:var(--ink-faint);margin-top:8px}
-#availMsg.warn{color:var(--gold);font-weight:700}
-.pay-main{font-size:16px}
-.pay-main b{color:var(--gold);font-size:20px}
-.pay-sub{margin-top:6px;font-size:13px;color:var(--ink-dim)}
-.contact-box{margin-top:14px;display:grid;gap:10px}
-.join-btn{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:0}
-.agree a,.fld .hint a{color:var(--gold)}
-.state-pill{display:inline-flex;gap:8px;align-items:center;padding:5px 12px;border:1px solid var(--gold-soft);color:var(--gold);font-weight:800;font-size:13px}
-.state-pill span{color:var(--ink-dim);font-weight:600}
-.next{list-style:none;counter-reset:n;display:grid;gap:12px}
-.next li{counter-increment:n;display:grid;grid-template-columns:28px 1fr;gap:2px 10px;font-size:13.5px}
-.next li::before{content:counter(n);grid-row:span 2;width:24px;height:24px;display:grid;place-items:center;background:var(--gold);color:#fff;font-weight:800;font-size:12px}
-.next span{color:var(--ink-dim);line-height:1.6}
-.next code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--bg-elev);padding:1px 5px}
-.next a{color:var(--gold)}
-/* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
-:root{color-scheme:light}
-h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
-.fld input,.fld select,.fld textarea{background:#fff;border-color:#CDBFAE}
-.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(194,97,28,.15)}
-.fld input::placeholder,.fld textarea::placeholder{color:#9A8E82}
-.radios label,.checks label{background:#fff;border-color:#CDBFAE}
-.sec,.pii-note{border-radius:16px}
-.submit{border-radius:999px}
-.krafton-footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:12px;line-height:1.6;color:var(--ink-dim)}
-/* 사업자 정보 푸터 — index.html bizinfo 정본과 같은 내용(토스 PG 심사 · 오너 12/4) */
-.site-legal{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.8;color:var(--ink-dim);text-align:center;word-break:keep-all}
-.site-legal .legal-links{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin-bottom:8px}
-.site-legal .legal-links a{color:var(--ink);font-weight:700;text-decoration:none;padding:6px 0}
-.site-legal .legal-links a:hover,.site-legal .legal-links a:focus-visible{color:var(--gold);text-decoration:underline}
-.site-legal + .krafton-footer{margin-top:12px}
-/* 결제 수단 전환 — 카드·간편결제(토스) ↔ 계좌이체 */
-.pay-switch{display:block;width:100%;margin-top:12px;background:#fff;color:var(--gold);border:1.5px solid var(--gold-soft);border-radius:999px;padding:13px;font-family:var(--body);font-weight:800;font-size:14px;cursor:pointer}
-.pay-switch[hidden],.contact-box[hidden]{display:none}
-.pay-switch:hover{border-color:var(--gold)}
-.pay-switch:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-.pay-terms{margin:10px 0 0;font-size:12.5px;line-height:1.7;color:var(--ink-dim)}
-.pay-terms a{color:var(--gold)}
-/* 심사 테스트 키 동안 실제 수강생 길 — 결제창 맨 위(레드팀 #768 · 12/4) */
-.test-guard{margin:0 0 16px;padding:14px 14px 4px;border:1.5px solid var(--gold);border-radius:12px;background:#FFF7EE}
-.test-guard p{margin:0 0 10px;font-size:13.5px;line-height:1.65;color:var(--ink)}
-.test-guard .pay-switch{margin:0 0 10px;background:var(--gold);color:#fff;border-color:var(--gold)}
-.member-note{margin:8px 0 0;padding:10px 12px;border-radius:9px;background:#F4ECE1;font-size:12.5px;line-height:1.65;color:var(--ink-dim)}
-.member-note a{color:var(--gold);font-weight:700;text-decoration:underline;white-space:nowrap}
-.yubi-diag-box{margin-bottom:16px;padding:15px 17px;border-radius:16px;background:#fff;border:1.5px solid var(--gold);box-shadow:0 4px 14px rgba(194,97,28,.08)}
+.code-row input{flex:1;min-width:0;text-transform:uppercase}
+.code-apply{flex:none;width:auto;min-height:52px;font-size:15px}
+.disc-badge{display:inline-block;padding:10px 14px;border-radius:12px;background:var(--mint);color:var(--mint-dk);font-weight:700;font-size:14px;line-height:1.5}
+/* 유비서 초진 */
+.yubi-diag-box{margin-bottom:16px;padding:18px;border-radius:var(--r);background:var(--lav)}
 .yubi-diag-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
-.yubi-diag-badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;background:rgba(194,97,28,.12);color:var(--gold);font-size:12px;font-weight:800}
-.yubi-diag-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--ink-dim);font-weight:700}
-.yubi-diag-summary{font-size:13.5px;color:var(--ink);line-height:1.55}
-.yubi-diag-meta{margin-top:4px;font-size:12.5px;color:var(--ink-dim)}
+.yubi-diag-badge{color:var(--pri-dk);font-size:14px;font-weight:800}
+.yubi-diag-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;font-weight:700}
+.yubi-diag-summary{font-size:15px;color:var(--ink);line-height:1.55}
+.yubi-diag-meta{margin-top:4px;font-size:13.5px}
+@media (min-width:640px){
+ .sec{padding:30px}
+ .kinds .opts{grid-template-columns:1fr 1fr}
+ .two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}
+}
 </style>
 <script src="https://js.tosspayments.com/v2/standard"></script>
 <script id="apply-intake">
@@ -170,7 +160,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
   "use strict";
   var DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
   var BLOCKS = ["morning", "afternoon", "evening", "night", "late"];   // §9.60.2 덩어리
-  var TIERS = ["브론즈", "실버", "골드", "플래티넘", "다이아", "마스터", "서바이버", "없음"];
+  var TIERS = ["브론즈", "실버", "골드", "플래티넘", "크리스탈", "다이아", "마스터", "서바이버", "없음"];
   var END_OF_DAY = 24 * 60 - 1;   // 「자정」 = 23:59(서버는 날짜를 넘는 시각을 받지 않는다)
   var MIN_LEN = 60;               // 한 칸 60분 이상(레벨 테스트 60~90분)
 
@@ -188,8 +178,8 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     for (var i = 0; i < 7; i++) out.push(new Date(base + i * 86400000).toISOString().slice(0, 10));
     return out;
   }
-  // 고를 수 없는 시간(원장 직강) — 서버 lesson-intake.cjs BLOCKED 와 같아야 한다(시험이 대조). 요일 번호 0 = 일요일
-  var BLOCKED = { 0: [18 * 60, 21 * 60], 3: [18 * 60, 21 * 60] };
+  // 고를 수 없는 시간 — 지금은 없다. 서버 lesson-intake.cjs BLOCKED 와 같아야 한다(시험이 대조). 모양 { 요일 번호(0 = 일요일): [시작 분, 끝 분] }
+  var BLOCKED = {};
   function blockedOf(date) { return BLOCKED[new Date(date + "T00:00:00Z").getUTCDay()] || null; }
   function overlaps(date, s, e) { var b = blockedOf(date); return !!b && s < b[1] && e > b[0]; }
   // 그날 고를 수 있는 시작 시각(분) — 오늘은 지금보다 뒤 정각부터, 끝이 자정 전 60분 이상 남는 데까지
@@ -245,16 +235,14 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
 <script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
 </head>
 <body>
-<div class="wrap">
-  <div class="top">
-    <div class="kick">Lesson</div>
+<header class="site-top"><div class="wrap">
+<a class="site-logo" href="index.html"><img src="img/brand/mri_badge_hex.webp" alt="" width="36" height="36">MRI ACADEMY</a>
+<nav class="site-nav" aria-label="주 메뉴"><a href="index.html#lead">가르치는 사람</a><a href="index.html#plans">가격</a><a href="settings.html">설정집</a><a href="index.html#faq">자주 묻는 질문</a><a class="on" href="index.html">첫 화면</a></nav>
+</div></header>
+<main class="wrap narrow">
+  <div class="page-head">
     <h1>레벨테스트, 개인레슨, 스쿼드 강의 신청</h1>
-    <p class="sub">문항은 모두 고르기 위주라 1분이면 끝나요. 레벨테스트(20,000원 단품) · 레슨 수강권 · 주말 자유반 · 통합반 중 골라 신청해요</p>
-    <ul class="kinds" aria-label="수업 세 가지">
-      <li><b>레벨테스트</b><span>내 판 다시보기로 어디서 막히는지 같이 찾아요</span></li>
-      <li><b>개인레슨</b><span>이무리 원장과 둘이 하면서 내 습관을 하나씩 고쳐요. 신청 방식에서 레슨 수강권을 골라요</span></li>
-      <li><b>스쿼드 강의</b><span>팀으로 같이 뛰면서 배워요. 주말 자유반과 통합반은 여기서 신청하고, 이무리 원장 직강과 친구끼리 신청하는 팀 수업은 <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline">디스코드로 문의</a>해요. 그룹 레슨은 레슨 수강권으로 들어요</span></li>
-    </ul>
+    <p>거의 다 고르기만 하면 돼서 1분이면 끝나요</p>
   </div>
 
   <!-- 유비서 AI 초진 차트 자동 첨부 배지 (?diag=YUBI_xxx 진입 시에만 표시 · 일반 진입 시 숨김) -->
@@ -273,6 +261,51 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <input type="hidden" name="utm_source" id="utm_source">
     <input type="hidden" name="utm_medium" id="utm_medium">
     <input type="hidden" name="utm_content" id="utm_content">
+
+    <!-- 수업 고르기 — 세 가지 수업과 신청 방식(값 9개). 2026-12-01 무리 확정 2-트랙 -->
+    <div class="sec">
+      <h2>어떤 수업을 신청할까요</h2>
+      <div class="radios pick" role="radiogroup" aria-label="신청 방식">
+        <ul class="kinds" aria-label="수업 세 가지">
+          <li><b>레벨테스트</b><span>내 판 다시보기로 어디서 막히는지 같이 찾아요</span>
+          <div class="opts">
+            <label><input type="radio" name="applyType" value="레벨 테스트" checked>레벨테스트 (20,000원 · 단품)</label>
+          </div></li>
+          <li><b>개인레슨</b><span>이무리 원장과 둘이 하면서 내 습관을 하나씩 고쳐요</span>
+          <div class="opts">
+            <label><input type="radio" name="applyType" value="레슨 10회 수강권">레슨 10회 수강권 (55,000원)</label>
+            <label><input type="radio" name="applyType" value="레슨 20회 수강권">레슨 20회 수강권 (105,000원)</label>
+            <label><input type="radio" name="applyType" value="레슨 30회 수강권">레슨 30회 수강권 (150,000원)</label>
+            <label><input type="radio" name="applyType" value="레슨 100회 수강권">레슨 100회 수강권 (480,000원)</label>
+          </div>
+          <div class="use">
+          <p class="unit-note">1회는 수업 한 번이 아니라, 수업 시간에 따라 빠지는 단위예요</p>
+          <p class="per-use">개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</p>
+          </div></li>
+          <li><b>스쿼드 강의</b><span>팀으로 같이 뛰면서 배워요. 주말 자유반과 통합반은 여기서 신청하고, 이무리 원장 직강과 친구끼리 신청하는 팀 수업은 <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드로 문의</a>해요. 그룹 레슨은 레슨 수강권으로 들어요</span>
+          <div class="opts">
+            <label><input type="radio" name="applyType" value="주말 자유반">주말 자유반 (월 · 199,000원)</label>
+            <label><input type="radio" name="applyType" value="주말 자유반 직강생가">주말 자유반 직강생가 (월 · 149,000원)</label>
+            <label><input type="radio" name="applyType" value="주말 자유반 체험">주말 자유반 체험 (1일 · 39,000원)</label>
+            <label><input type="radio" name="applyType" value="통합반">통합반 (지정 8회 + 주말 자유반 4주 · 429,000원)</label>
+          </div></li>
+        </ul>
+      </div>
+      <!-- 안내 — data-for 가 고른 수업과 맞는 줄만 .now 에 보이고 나머지는 접힌 칸으로 옮긴다(placeRules). 지우는 줄은 없다 -->
+      <div class="rules" data-rules>
+        <div class="now">
+          <p data-for="lesson">1월 9일 결제분부터 처음 사는 분은 레벨 테스트(20,000원)를 먼저 받아요. 레슨, 직강, 배린이반, 주말 자유반, 레벨 테스트 가운데 하나라도 받은 적이 있으면 바로 이어서 사요</p>
+          <p data-for="lesson" data-rule-old>1월 8일까지 결제하면 처음이어도 바로 시작해요. 첫 수업에서 진단과 코칭을 같이 해요</p>
+          <p data-for="lesson">1월 9일 결제분부터 그룹 레슨은 2시간 5회, 3시간 7회, 4시간 9회를 써요</p>
+          <p data-for="lesson" data-rule-old>1월 8일까지 결제하면 그룹 레슨은 1판에 1회예요. 2시간 5회, 3시간 7회, 4시간 9회를 넘지 않아요</p>
+          <p data-for="weekend">주말 자유반과 통합반은 토요일과 일요일 13~18시에 언제든 들어와서 경쟁전으로 배워요. 오는 날만큼 배워 가요</p>
+          <p data-for="weekend">직강생가(149,000원)는 이무리 직강 수강생 전용가예요. 확인한 뒤에 적용해요. 체험(39,000원)은 정규로 등록하면 39,000원을 빼 드려요</p>
+          <p data-for=""><b>30회 수강권부터 멤버십 첫 결제 할인</b> · 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30회 135,000원 · 100회 432,000원 (10회 · 20회 할인 없음) · <a href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a></p>
+        </div>
+        <details><summary>수업별 안내 모두 보기</summary><div class="rest"></div></details>
+        <p><a href="terms.html#notice">1월 9일부터 바뀌는 규칙 보기</a></p>
+      </div>
+    </div>
 
     <!-- 1. 기본 -->
     <div class="sec">
@@ -311,37 +344,6 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <div class="fld">
         <!-- 새 신청은 모두 이무리 원장이 받는다. 이 표시는 원장이 명부와 견주기만 하고, 화면은 명부에 있는지 말하지 않는다(lesson-intake.cjs applyRoute) -->
         <label class="agree"><input type="checkbox" id="fReturning"><span>이미 배우고 있어요</span></label>
-        <div id="returningBox" hidden style="margin-top:10px">
-          <label for="fTrainer">지금 배우는 트레이너<span class="opt">(선택)</span></label>
-          <input id="fTrainer" name="trainer" type="text" maxlength="30" autocomplete="off">
-        </div>
-      </div>
-      <!-- 신청 구분 — 2026-12-01 무리 확정 2-트랙: 단품 레벨 테스트(20,000원) vs 레벨 테스트 없이 정규 레슨 바로 시작(첫날 진단 포함) -->
-      <div class="fld">
-        <span class="lbl">신청 방식<span class="req">*</span></span>
-        <div class="radios" role="radiogroup" aria-label="신청 방식">
-          <label><input type="radio" name="applyType" value="레벨 테스트" checked>레벨테스트 (20,000원 · 단품)</label>
-          <label><input type="radio" name="applyType" value="레슨 10회 수강권">레슨 10회 수강권 (55,000원)</label>
-          <label><input type="radio" name="applyType" value="레슨 20회 수강권">레슨 20회 수강권 (105,000원)</label>
-          <label><input type="radio" name="applyType" value="레슨 30회 수강권">레슨 30회 수강권 (150,000원)</label>
-          <label><input type="radio" name="applyType" value="레슨 100회 수강권">레슨 100회 수강권 (480,000원)</label>
-          <label><input type="radio" name="applyType" value="주말 자유반">주말 자유반 (월 · 199,000원)</label>
-          <label><input type="radio" name="applyType" value="주말 자유반 직강생가">주말 자유반 직강생가 (월 · 149,000원)</label>
-          <label><input type="radio" name="applyType" value="주말 자유반 체험">주말 자유반 체험 (1일 · 39,000원)</label>
-          <label><input type="radio" name="applyType" value="통합반">통합반 (지정 8회 + 주말 자유반 4주 · 429,000원)</label>
-        </div>
-        <div class="use-box">
-          <p class="unit-note">1회는 수업 한 번이 아니라, 수업 시간에 따라 빠지는 단위예요</p>
-          <p class="per-use">개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</p>
-          <p>1월 9일 결제분부터 그룹 레슨은 2시간 5회, 3시간 7회, 4시간 9회를 써요</p>
-          <p data-rule-old>1월 8일까지 결제하면 그룹 레슨은 1판에 1회예요. 2시간 5회, 3시간 7회, 4시간 9회를 넘지 않아요</p>
-          <p>1월 9일 결제분부터 처음 사는 분은 레벨 테스트(20,000원)를 먼저 받아요. 레슨, 직강, 배린이반, 주말 자유반, 레벨 테스트 가운데 하나라도 받은 적이 있으면 바로 이어서 사요</p>
-          <p data-rule-old>1월 8일까지 결제하면 처음이어도 바로 시작해요. 첫 수업에서 진단과 코칭을 같이 해요</p>
-          <p><a href="terms.html#notice">1월 9일부터 바뀌는 규칙 보기</a></p>
-        </div>
-        <div class="hint">레슨 수강권은 양도·현금화가 불가한 온라인 1:1·그룹 교육 수강권이며, 정해진 상품 버튼으로만 구매할 수 있어요(임의 금액 입력 불가). <b>이용 기간</b>은 1월 9일 결제분부터 결제일부터 6개월이에요</div>
-        <div class="hint"><b>30회 수강권부터 멤버십 첫 결제 할인</b> · 이무리 유튜브 멤버십(무독이들 · MRI회원 등 전 등급) 가입 시 첫 결제 1회 30회 135,000원 · 100회 432,000원 (10회 · 20회 할인 없음) · <a href="https://www.youtube.com/@mriacademy-w6v/join" target="_blank" rel="noopener">이무리 유튜브 멤버십 가입</a></div>
-        <div class="hint"><b>주말 자유반 · 통합반</b> · 토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요 · 직강생가(149,000원)는 이무리 직강 수강생 전용가 · 확인 후 적용 · 체험(39,000원)은 정규 등록 시 39,000원 차감돼요</div>
       </div>
     </div>
 
@@ -368,6 +370,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
           <label><input type="radio" name="tierPick" value="실버">실버</label>
           <label><input type="radio" name="tierPick" value="골드">골드</label>
           <label><input type="radio" name="tierPick" value="플래티넘">플래티넘</label>
+          <label><input type="radio" name="tierPick" value="크리스탈">크리스탈</label>
           <label><input type="radio" name="tierPick" value="다이아">다이아</label>
           <label><input type="radio" name="tierPick" value="마스터">마스터</label>
           <label><input type="radio" name="tierPick" value="서바이버">서바이버</label>
@@ -395,7 +398,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
           <label><input type="checkbox" name="playDay" value="sat">토</label>
           <label><input type="checkbox" name="playDay" value="sun">일</label>
         </div>
-        <div class="checks" role="group" aria-label="주로 하는 시간대" style="margin-top:8px">
+        <div class="checks" role="group" aria-label="주로 하는 시간대">
           <label><input type="checkbox" name="playBlock" value="morning">오전 9~12시</label>
           <label><input type="checkbox" name="playBlock" value="afternoon">낮 12~17시</label>
           <label><input type="checkbox" name="playBlock" value="evening">저녁 17~20시</label>
@@ -419,8 +422,8 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <!-- 3. 가능 일정 — 계약 §9.64.1 availWindows · 오늘(KST)부터 7일 · 2~14개 · 한 칸 60분 이상 · 자유 글 없음 · 날짜를 넘는 시각은 없음(끝 = 자정 23:59까지) -->
     <div class="sec">
       <h2>원하는 요일과 시간</h2>
-      <p class="sec-lead">앞으로 7일 중 되는 시간을 2개 이상 골라 주세요. 원하는 요일과 시간을 남겨 주시면 확인하고 알려 드려요</p>
-      <p class="sec-lead">수요일과 일요일 오후 6시부터 9시는 고를 수 없어요</p>
+      <p class="sec-lead">앞으로 7일 중 되는 시간을 2개 이상 골라 주세요</p>
+      <p class="sec-lead">고른 시간은 바라는 시간이에요. 여는 시간은 디스코드에서 알려 드려요</p>
       <div class="fld">
         <span class="lbl">날짜<span class="req">*</span></span>
         <div class="radios days" id="dayChips" role="radiogroup" aria-label="날짜"></div>
@@ -444,15 +447,24 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <p class="per-use" data-use hidden>개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</p>
       <p class="member-note" id="formMemberNote" hidden></p>
       <!-- 결제 수단 · 이용 규칙 · 유효기간(VOUCHER_VALIDITY_MONTHS 상수 · null = 표시 보류) · 환불(제7조) -->
-      <p class="pay-sub">신청하면 카드·간편결제(토스페이먼츠) 결제창이 바로 열려요. 계좌이체(무통장 입금)도 고를 수 있어요</p>
-      <p class="pay-sub">서비스 안내 및 유의사항: 레슨 수강권은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이에요. 개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요. 1월 9일 결제분부터 그룹 레슨은 2시간 5회, 3시간 7회, 4시간 9회를 써요. <span data-rule-old>1월 8일까지 결제하면 그룹 레슨은 1판에 1회예요. 2시간 5회, 3시간 7회, 4시간 9회를 넘지 않아요. </span><span data-voucher-validity="수강권 유효기간은 구매일부터 {N}개월이에요. " hidden></span>레벨 테스트(단품)는 예약한 날 진행해요</p>
-      <p class="pay-sub">레벨 테스트는 60~90분 단품 유료 진단이에요(수강료 차감·진행 후 환불 없음). 예약 3시간 전까지 취소하면 전액 환불이고, 그 뒤 취소와 불참은 환불되지 않아요</p>
-      <!-- 7일 환불 — 오너 OK 11/9(「넣기」) · 문장은 계약 §9.61.5 확정본 그대로(#673 · 새로 짓지 않음 · 토스 심사 대상) -->
-      <p class="pay-sub">신청 뒤 7일 안에 일정을 맞추지 못하면 20,000원을 전액 환불해요</p>
-      <p class="pay-sub">1월 9일 결제분부터 처음 사는 분은 레벨 테스트(20,000원)를 먼저 받아요. 레슨, 직강, 배린이반, 주말 자유반, 레벨 테스트 가운데 하나라도 받은 적이 있으면 바로 이어서 사요</p>
-      <p class="pay-sub" data-rule-old>1월 8일까지 결제하면 처음이어도 바로 시작해요. 첫 수업에서 진단과 코칭을 같이 해요</p>
-      <p class="pay-sub">레슨 수강권 환불은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불해요(부분 취소 포함). 자세한 기준은 <a href="terms.html" style="color:var(--gold)">이용약관 제6조의2 · 제7조(환불 규정)</a>에 있어요</p>
-      <div class="fld" style="margin-top:14px">
+      <!-- 카드 결제창은 아직 시험용이라 실제 결제가 되지 않는다(TOSS_CLIENT_KEY test_). 실제 키로 바꿀 때 이 줄도 같이 고친다.
+           주말 자유반 · 통합반은 신청한 뒤 그로블 카드 버튼이 따로 나와서 「준비 중」이라고 적지 않는다 -->
+      <p class="pay-how"><span id="cardWait">카드 결제는 준비 중이에요. </span>지금은 계좌이체로 받아요</p>
+      <!-- 환불 · 이용 규칙(제7조) — 고른 수업 것만 펴고 나머지는 접는다. 유효기간(VOUCHER_VALIDITY_MONTHS 상수 · null = 표시 보류) -->
+      <div class="rules" data-rules>
+        <div class="now">
+          <p data-for="test">레벨 테스트는 60~90분 단품 유료 진단이에요(수강료 차감·진행 후 환불 없음). 예약 3시간 전까지 취소하면 전액 환불이고, 그 뒤 취소와 불참은 환불되지 않아요</p>
+          <!-- 7일 환불 — 오너 OK 11/9(「넣기」) · 문장은 계약 §9.61.5 확정본 그대로(#673 · 새로 짓지 않음 · 토스 심사 대상) -->
+          <p data-for="test">신청 뒤 7일 안에 일정을 맞추지 못하면 20,000원을 전액 환불해요</p>
+          <p data-for="lesson"><b>이용 기간</b>은 1월 9일 결제분부터 결제일부터 6개월이에요</p>
+          <p data-for="lesson">레슨 수강권 환불은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불해요(부분 취소 포함)</p>
+          <p data-for="weekend">주말 자유반은 시작 후 남은 주말 수 비례 환불 · 통합반은 정가 비(290,000 : 199,000)로 나눠 각각 비례 환불해요</p>
+          <p data-for="">레슨 수강권은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이에요. 정해진 상품 버튼으로만 구매할 수 있어요(임의 금액 입력 불가). <span data-voucher-validity="수강권 유효기간은 구매일부터 {N}개월이에요. " hidden></span>레벨 테스트(단품)는 예약한 날 진행해요</p>
+        </div>
+        <details><summary>환불과 이용 규칙 모두 보기</summary><div class="rest"></div></details>
+        <p>자세한 기준은 <a href="terms.html">이용약관 제6조의2 · 제7조(환불 규정)</a>에 있어요</p>
+      </div>
+      <div class="fld">
         <label for="fDepositor">입금하실 분 이름<span class="opt">(신청자와 다르면 고쳐 주세요)</span></label>
         <input id="fDepositor" name="depositor" type="text" maxlength="40" placeholder="입금하실 분 성함">
         <div class="hint">신청하면 이 이름 뒤에 신청 번호 두 자리를 붙인 입금자명을 알려 드려요</div>
@@ -477,7 +489,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <div class="sec">
       <h2>원장에게 친구 추가</h2>
       <p class="sec-lead">디스코드에서 <b>e_muri</b> 에게 친구 추가를 보내 주시면 원장이 DM으로 일정을 잡아 드려요</p>
-      <label class="agree">
+      <label class="agree big">
         <input type="checkbox" id="friendReq">
         <span>「e_muri 에게 친구 추가 보냈어요」</span>
       </label>
@@ -486,35 +498,36 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <div class="sec">
       <label class="agree">
         <input type="checkbox" id="agree" required>
-        <span>개인정보(이름·연락처·디스코드 등)를 <b style="color:var(--gold)">레벨 테스트 · 수강 안내 목적</b>으로 수집·이용하는 데 동의합니다. 입력 정보는 상담·수업 운영·일정 조율 및 관련 요청 대응을 위해 서버로 전송·보관되며, 사이트에 공개되지 않습니다. 삭제 요청은 디스코드 문의를 통해 접수할 수 있습니다.</span>
+        <span>개인정보(이름·연락처·디스코드 등)를 <b>레벨 테스트 · 수강 안내 목적</b>으로 수집·이용하는 데 동의합니다. 입력 정보는 상담·수업 운영·일정 조율 및 관련 요청 대응을 위해 서버로 전송·보관되며, 사이트에 공개되지 않습니다. 삭제 요청은 디스코드 문의를 통해 접수할 수 있습니다.</span>
       </label>
-      <label class="agree" style="margin-top:12px">
+      <label class="agree">
         <input type="checkbox" id="agreeStats" required>
-        <span><b style="color:var(--gold)">전적(인게임 기록) 수집·활용</b>에 동의합니다. 입력한 닉네임·플랫폼으로 PUBG 전적을 조회해 <b>레벨 테스트·반 배정·성장 추적</b>에 활용하며, 성과 데이터는 <b>닉네임 비공개(익명)</b> 형태로만 사용됩니다.</span>
+        <span><b>전적(인게임 기록) 수집·활용</b>에 동의합니다. 입력한 닉네임·플랫폼으로 PUBG 전적을 조회해 <b>레벨 테스트·반 배정·성장 추적</b>에 활용하며, 성과 데이터는 <b>닉네임 비공개(익명)</b> 형태로만 사용됩니다.</span>
       </label>
     </div>
 
     <button class="submit" id="submit" type="submit">신청하고 결제하기</button>
     <div class="msg" id="msg"></div>
     <div class="pii-note">
-      문의: <a href="https://open.kakao.com/o/sAUU6OGf" style="color:var(--gold)">카카오</a> · <a href="https://discord.gg/szFa7teEJs" style="color:var(--gold)">디스코드</a>
+      문의: <a href="https://open.kakao.com/o/sAUU6OGf">카카오</a> · <a href="https://discord.gg/szFa7teEJs">디스코드</a>
     </div>
   </form>
 
+  <div class="steps">
   <!-- 접수 한 줄 — 시간이 정해졌다고 말하지 않는다. 이미 배우는 분인지 여부도 말하지 않는다 -->
   <p class="received" id="receivedBox" role="status" hidden><b id="receivedText"></b></p>
 
   <!-- ===== 토스페이먼츠 결제위젯 (신청서 접수 직후 기본 노출 · 토스 PG 심사 오너 12/4) ===== -->
-  <div class="sec" id="payStep" style="display:none;margin-top:22px">
+  <div class="sec" id="payStep" style="display:none">
     <!-- 테스트 키(test_) 동안만 보인다 — 심사원 결제창은 아래 그대로, 실제 수강생은 여기서 계좌이체로 바로 접수 -->
     <div class="test-guard" id="testGuard" hidden>
       <p><b>실제 수강 접수는 아래 [계좌이체(무통장 입금)로 바로 접수]를 이용해 주세요</b> · 카드·간편결제는 PG 심사 연동 확인(테스트) 중입니다</p>
       <button class="pay-switch" id="toDepositTop" type="button">계좌이체(무통장 입금)로 바로 접수</button>
     </div>
     <h2>결제하기</h2>
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:6px">
-      <span id="payName" style="font-weight:700"></span>
-      <span id="payAmount" style="color:var(--gold);font-weight:800;font-size:18px;white-space:nowrap"></span>
+    <div class="pay-line">
+      <span id="payName"></span>
+      <span id="payAmount"></span>
     </div>
     <p class="unit-note" data-use hidden>1회는 수업 한 번이 아니라, 수업 시간에 따라 빠지는 단위예요</p>
     <p class="per-use" data-use hidden>개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요</p>
@@ -525,12 +538,12 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <button class="submit" id="payBtn" type="button" disabled style="margin-top:14px">결제하기</button>
     <div class="msg" id="payMsg"></div>
     <p class="pay-terms">레슨 수강권은 양도·현금화 불가 온라인 1:1·그룹 교육 수강권이에요. 개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요. 1월 9일 결제분부터 그룹 레슨은 2시간 5회, 3시간 7회, 4시간 9회를 써요. <span data-rule-old>1월 8일까지 결제하면 그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회이고, 그룹 레슨은 2시간 5회, 3시간 7회, 4시간 9회를 넘지 않아요. </span><span data-voucher-validity="수강권 유효기간은 구매일부터 {N}개월이에요. " hidden></span>레벨 테스트(단품)는 예약한 날 진행해요. 미사용 분은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불하며, 주말 자유반은 시작 후 남은 주말 수 비례 환불 · 통합반은 정가 비(290,000 : 199,000)로 나눠 각각 비례 환불해요. 자세한 기준은 <a href="terms.html">이용약관 제6조의2 · 제7조(환불 규정)</a>를 따라요</p>
-    <a class="pay-switch" id="groblePayLink" href="#" target="_blank" rel="noopener" hidden style="text-align:center;text-decoration:none">그로블 카드로 결제하기</a>
+    <a class="pay-switch" id="groblePayLink" href="#" target="_blank" rel="noopener" hidden>그로블 카드로 결제하기</a>
     <button class="pay-switch" id="toDeposit" type="button" hidden>계좌이체(무통장 입금)로 신청하기</button>
   </div>
 
   <!-- ===== 입금 안내 (계좌이체 · 결제창에서 전환 또는 PAYMENT_LIVE=false) — 계약 §9.61.3 상태 「입금 대기」 · 기한 48시간 ===== -->
-  <div class="sec" id="depositStep" style="display:none;margin-top:22px">
+  <div class="sec" id="depositStep" style="display:none">
     <div class="state-pill">입금 대기<span id="depNo"></span></div>
     <!-- 연락 길 — 서버 응답 contact.discordInvite · contact.ownerDiscord 그대로(계약 §9.67.2 · 값이 없으면 칸을 숨긴다) -->
     <div class="contact-box" id="contactBox" hidden>
@@ -541,9 +554,9 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       </div>
       <p class="dep-note">친구 추가가 되면 원장이 DM으로 일정을 잡아 드려요 💬</p>
     </div>
-    <h2 style="margin-top:18px">입금하면 신청이 끝나요</h2>
-    <div class="dep-amt">
-      <span id="depName" style="font-weight:700"></span>
+    <h2 class="dep-h">입금하면 신청이 끝나요</h2>
+    <div class="pay-line">
+      <span id="depName"></span>
       <span class="dep-final" id="depFinal"></span>
     </div>
     <p class="unit-note" data-use hidden>1회는 수업 한 번이 아니라, 수업 시간에 따라 빠지는 단위예요</p>
@@ -564,7 +577,7 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <p class="dep-note"><b id="depDue"></b>까지 입금해 주세요. 늦어져도 신청은 닫히지 않아요</p>
     <div class="msg" id="depMsg"></div>
 
-    <h2 style="margin-top:22px">입금한 뒤에는</h2>
+    <h2 class="dep-h">입금한 뒤에는</h2>
     <ol class="next">
       <li><b>입금이 확인되면 원장이 디스코드로 연락드려요</b><span>고른 시간 안에서 일정을 맞춰요</span></li>
       <li><b>다시보기는 파일로 보내 주셔도 되고, 게임 안에서 잠금만 해 두셔도 돼요</b><span>잠금만 해 두면 수업 때 화면 공유로 같이 봐요. 파일로 보낼 때는 <a href="mailto:shlee9498@gmail.com">shlee9498@gmail.com</a>으로 보내 주세요. PC 리플레이 폴더(윈도우키 + R → <code>%localappdata%</code> → TslGame → Saved → Demos)에서 「수정한 날짜」로 정렬하면 최근 판을 찾기 쉬워요</span></li>
@@ -572,17 +585,21 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
     <button class="pay-switch" id="toCard" type="button" hidden>카드·간편결제로 결제하기</button>
   </div>
 
-  <div style="text-align:center"><a class="back" href="index.html">← MRI ACADEMY 홈으로</a></div>
+  </div>
+</main>
+
+<footer class="site-foot"><div class="wrap">
+  <div class="links"><a href="index.html">첫 화면</a><a href="index.html#plans">가격</a><a href="gmi-progress.html">성장 기록</a><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a><a href="https://open.kakao.com/o/sAUU6OGf" target="_blank" rel="noopener">카카오</a></div>
+  <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
   <!-- 사업자 정보 — index.html bizinfo 정본과 같은 글(토스 상점관리자 회사·MID 정보 원문 · 오너 12/4 승인) -->
-  <div class="site-legal" id="bizinfo">
-    <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
+  <div class="bizinfo" id="bizinfo">
     상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
     통신판매업신고번호: 2026-화도수동-0325<br>
     사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
     고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
   </div>
-  <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
-</div>
+  <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+</div></footer>
 
 <script src="lesson-rules.js"></script>
 <script>
@@ -712,7 +729,7 @@ let attachedYubiDiag = null;
 // 고를 수 있는 시각 · 보내는 모양은 apply-intake.js 한 곳에서 만든다(서버 검사와 시험으로 대조)
 const AI = window.ApplyIntake;
 const WEEK = ["일","월","화","수","목","금","토"];
-function hLabel(min){ return min === AI.END_OF_DAY ? "자정" : (min / 60) + "시"; }
+function hLabel(min){ return min === AI.END_OF_DAY ? "자정" : Math.floor(min / 60) + "시" + (min % 60 ? " " + (min % 60) + "분" : ""); }
 function dayLabel(date, first){ const d = new Date(date + "T00:00:00Z"); const md = (d.getUTCMonth() + 1) + "/" + d.getUTCDate(); return { top: first ? "오늘" : md, sub: first ? md : WEEK[d.getUTCDay()], text: first ? "오늘" : md + "(" + WEEK[d.getUTCDay()] + ")" }; }
 const dates = AI.weekDates(Date.now());
 const picked = [];   // { date, s, e } — 분
@@ -735,7 +752,7 @@ function fillTimes(date){
   tpStart.textContent = "";
   const starts = AI.startChoices(date, Date.now());
   starts.forEach((m) => opt(tpStart, m));
-  const pre = starts.find((m) => m >= 20 * 60) ?? starts[0];
+  const pre = starts.find((m) => m >= 20 * 60) ?? starts.find((m) => m >= 10 * 60) ?? starts[0];
   if (pre != null) tpStart.value = String(pre);
   fillEnd(); timePick.hidden = false; tpHint.textContent = "";
 }
@@ -749,7 +766,9 @@ tpStart.addEventListener("change", fillEnd);
 document.getElementById("tpAdd").addEventListener("click", () => {
   const date = (document.querySelector('input[name="availDay"]:checked') || {}).value;
   if (!date) return;
-  const s = +tpStart.value, e = +tpEnd.value;
+  addPick(date, +tpStart.value, +tpEnd.value);
+});
+function addPick(date, s, e){
   if (!(e - s >= AI.MIN_LEN)) { tpHint.textContent = "1시간 이상으로 골라 주세요"; return; }
   if (!AI.startChoices(date, Date.now()).includes(s)) { tpHint.textContent = "이미 지난 시각이에요. 다시 골라 주세요"; fillTimes(date); return; }
   if (AI.overlaps(date, s, e)) { tpHint.textContent = ERRORS.blocked_time; return; }
@@ -758,7 +777,7 @@ document.getElementById("tpAdd").addEventListener("click", () => {
   picked.push({ date, s, e });
   picked.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.s - b.s);
   tpHint.textContent = ""; drawPicked();
-});
+}
 function pickLabel(p){ return dayLabel(p.date, p.date === dates[0]).text + " " + hLabel(p.s) + " ~ " + hLabel(p.e); }
 function drawPicked(){
   pickedEl.textContent = "";
@@ -778,7 +797,6 @@ depositorEl.addEventListener("input", () => { depositorTouched = true; });
 nameEl.addEventListener("input", () => { if (!depositorTouched) depositorEl.value = nameEl.value; });
 
 const returningEl = document.getElementById("fReturning");
-returningEl.addEventListener("change", () => { document.getElementById("returningBox").hidden = !returningEl.checked; });
 
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -805,7 +823,7 @@ form.addEventListener("submit", async (e) => {
   const payload = {
     name, discord, phone: phone.slice(0, 20),
     friendRequested: document.getElementById("friendReq").checked,
-    applyType: fd.get("applyType"), source: fd.get("source"), trainer: returningEl.checked ? fd.get("trainer") || "" : "", returning: returningEl.checked,
+    applyType: fd.get("applyType"), source: fd.get("source"), trainer: "", returning: returningEl.checked,
     platform: fd.get("platform"), nickname: fd.get("nickname"),
     bestTier: tier || null, avgDamage: dmg.avgDamage, damageBasis: dmg.damageBasis,
     playSlots, availWindows: AI.toWindows(picked),
@@ -853,7 +871,7 @@ const ERRORS = {
   invalid_tier: "티어를 다시 골라 주세요",
   invalid_damage: "평균 딜량을 다시 확인해 주세요",
   invalid_play_slots: "주로 하는 요일과 시간대를 다시 골라 주세요",
-  blocked_time: "수요일과 일요일 오후 6시부터 9시는 고를 수 없어요. 다른 시간을 골라 주세요",
+  blocked_time: "그 시간은 고를 수 없어요. 다른 시간을 골라 주세요",
   invalid_avail: "가능 일정을 다시 골라 주세요. 지난 시간이나 7일 밖이 섞였을 수 있어요",
 };
 function show(type, text) { msg.className = "msg " + type; msg.textContent = text; msg.scrollIntoView({behavior:"smooth", block:"center"}); }
@@ -896,9 +914,19 @@ function setUse(applyType){
   const on = /^레슨 (?:\d+회 수강권|바로 시작)/.test(applyType);
   document.querySelectorAll("[data-use]").forEach((el) => { el.hidden = !on; });
 }
+// 안내 줄 — 고른 수업의 것만 펴고 나머지는 접힌 칸으로 옮긴다. 순서는 적힌 순서 그대로
+const ruleKind = (applyType) => /^레슨 /.test(applyType) ? "lesson" : /^(?:주말 자유반|통합반)/.test(applyType) ? "weekend" : "test";
+const RULE_LINES = [...document.querySelectorAll("[data-rules]")].map((box) => ({ now: box.querySelector(".now"), rest: box.querySelector(".rest"), lines: [...box.querySelectorAll("[data-for]")] }));
+function placeRules(applyType){
+  const kind = ruleKind(applyType);
+  for (const b of RULE_LINES) { b.now.textContent = ""; for (const p of b.lines) (p.dataset.for === kind ? b.now : b.rest).appendChild(p); }
+  document.getElementById("cardWait").hidden = kind === "weekend";
+}
+placeRules((document.querySelector('input[name="applyType"]:checked') || {}).value || "");
 document.querySelectorAll('input[name="applyType"]').forEach((el) => {
   el.addEventListener("change", () => {
     setUse(el.value);
+    placeRules(el.value);
     const f = consultFee(el.value);
     const line = document.getElementById("payMainLine");
     if (line) line.innerHTML = `${shownName(f)} <b>${f.amount.toLocaleString()}원</b>`;

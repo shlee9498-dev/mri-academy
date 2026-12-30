@@ -251,8 +251,6 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:66p
 .tr-tags span{font-size:12px;font-weight:700;color:var(--sub);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 9px;line-height:1.25}
 .tr-cta{margin-top:auto;padding-top:10px;border-top:1px solid #F0F2F5;display:flex;align-items:center;justify-content:space-between;font-size:13.5px;font-weight:800;color:var(--pri)}
 .tr-cta::after{content:"›";font-size:19px;line-height:1}
-.tr-only{margin-top:auto;padding-top:10px;border-top:1px solid #F0F2F5;font-size:13.5px;font-weight:700;color:var(--sub)}
-.tr-now:hover{transform:none;border-color:var(--line);box-shadow:0 4px 18px rgba(17,22,31,.05)}.tr-now:hover .tr-stage .tr-photo{transform:none}
 .direct{margin-top:16px;background:var(--card);border-radius:18px;padding:15px 18px;border:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:14px;color:var(--ink)}
 .direct b{font-weight:800}
 .direct a{color:var(--pri);font-weight:700}
@@ -524,7 +522,7 @@ html.vr-lock{overflow:hidden}
  .proof-telemetry{grid-template-columns:repeat(5,minmax(0,1fr))}
  .badges{grid-template-columns:repeat(4,1fr)}
  .proof-gallery{grid-template-columns:repeat(4,minmax(0,1fr))}
- .trs{grid-template-columns:repeat(2,minmax(0,400px));justify-content:center}
+ .trs.solo .tr{flex-direction:row}.trs.solo .tr-stage{flex:0 0 280px}.trs.solo .tr-body{padding:28px;justify-content:center}.trs.solo .tr-stat{font-size:19px}.trs.solo .tr-tags span{font-size:14px;padding:7px 12px}.trs.solo .tr-cta{margin-top:10px;padding-top:18px;font-size:16px}
  .first{padding-block:44px 8px}.first h1{font-size:50px}.first .lead{font-size:18px;margin-bottom:26px}
  .doors{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
  .door{grid-template-columns:1fr;align-content:start;gap:4px;padding:12px 12px 20px;border-radius:var(--r)}
@@ -546,7 +544,7 @@ html.vr-lock{overflow:hidden}
  .dplans{grid-template-columns:repeat(4,1fr)}
  .dside{grid-template-columns:1fr 1fr}
  .recs{grid-template-columns:repeat(3,1fr)}
- .vids{grid-template-columns:repeat(3,1fr)}
+ .vids{grid-template-columns:repeat(2,1fr)}
  .faqwrap{display:grid;grid-template-columns:1.6fr 1fr;gap:24px;align-items:start}
  .ask{margin-top:0}
 }
@@ -591,7 +589,7 @@ html.vr-lock{overflow:hidden}
 <section class="go" id="start" aria-labelledby="startH"><div class="wrap"><div class="go-in">
 <div><h2 id="startH">신청은 여기서 해요</h2>
 <p class="go-when">원하는 요일과 시간을 남겨 주시면 확인하고 알려 드려요</p>
-<p class="go-not">수요일과 일요일 오후 6시부터 9시는 고를 수 없어요</p></div>
+<p class="go-not">여는 시간은 디스코드에서 알려 드려요</p></div>
 <div class="go-act"><a class="btn" href="apply.html?utm_source=site&amp;utm_medium=start">원장에게 신청</a><a class="link" href="#fit" data-if-ask>레벨테스트부터 볼래요</a></div>
 <ol class="go-steps"><li><b>1. 신청서 남기기</b> 1분이면 끝나요</li><li><b>2. 시간 확인</b> 이무리 원장이 디스코드로 연락해요</li><li><b>3. 수업</b> 다시보기 파일은 보내도 되고, 게임 안에서 잠가 둬도 돼요</li></ol>
 </div></div></section>
@@ -632,9 +630,9 @@ html.vr-lock{overflow:hidden}
 })();
 </script>
 
-<!-- 2 원장 · 트레이너 — 공식 PUBG 서바이버/마스터 엠블럼 · MRI 메탈 로고 · 실전 인게임 전적 인증 · T1급 3:4 로스터 카드 -->
+<!-- 2 원장 — 공식 PUBG 서바이버/마스터 엠블럼 · MRI 메탈 로고 · 실전 인게임 전적 인증 · T1급 3:4 로스터 카드 -->
 <section id="lead" aria-labelledby="peopleH"><div class="wrap">
-<h2 class="sec-t" id="peopleH">직접 가르치는 사람들</h2>
+<h2 class="sec-t" id="peopleH">직접 가르치는 사람</h2>
 <p class="sec-s">이무리 원장이 내 판을 같이 보며 직접 가르쳐요</p>
 <div class="proof">
 <div class="proof-head">
@@ -694,7 +692,7 @@ html.vr-lock{overflow:hidden}
 </div>
 </div>
 </div>
-<div class="trs" id="trainers">
+<div class="trs solo" id="trainers">
 <a class="tr" href="#start">
 <div class="tr-stage">
 <img class="tr-photo" src="img/trainers/portrait_muri.webp" alt="이무리 원장" width="360" height="480" loading="lazy">
@@ -708,19 +706,6 @@ html.vr-lock{overflow:hidden}
 <span class="tr-cta">원장에게 신청</span>
 </div>
 </a>
-<div class="tr tr-now">
-<div class="tr-stage">
-<img class="tr-photo" src="img/trainers/portrait_jungu.webp" alt="준구 트레이너" width="360" height="480" loading="lazy">
-<span class="tr-rank-pill"><img src="img/hero/survivor_emblem.png" alt="" width="22" height="22"><span>S38 SURVIVOR</span></span>
-<img class="tr-mri-seal" src="img/brand/mri_badge_hex.webp" alt="" width="30" height="30" loading="lazy">
-<div class="tr-nameplate"><span class="tr-role-en">PRO COACH · REPLAY</span><b>준구 · 트레이너</b></div>
-</div>
-<div class="tr-body">
-<span class="tr-stat">S38 서바이버 · 레슨 1,425판</span>
-<div class="tr-tags"><span>서바이버 리플레이 피드백</span><span>능선 포지셔닝</span><span>누적 1,425판</span></div>
-<span class="tr-only">지금은 듣던 분들 수업만 해요</span>
-</div>
-</div>
 </div>
 <!-- 원장에게 바로 신청 — 오너 10/3 지정 창구 그대로 -->
 <div class="direct" id="ask"><b>원장에게 바로 신청</b><span>디스코드 e_muri(친구 추가 후 메시지)</span><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">MRI ACADEMY 디스코드</a><a href="mailto:shlee9498@gmail.com">shlee9498@gmail.com</a></div>
@@ -780,7 +765,7 @@ html.vr-lock{overflow:hidden}
 <div class="tpanel" id="direct" role="tabpanel" aria-labelledby="tabDirect" hidden>
 <div class="price-top">
 <div><span class="eyebrow">원장 직강</span><h2 class="sec-t">이무리 원장과 같은 팀으로 경쟁전</h2><p class="sec-s" style="margin:0">원장과 같은 팀으로 경쟁전을 돌리고, 그 판 안에서 바로 짚어 줘요. 같은 실력대로 팀을 꾸려요</p></div>
-<div class="rule">직강 시간<span>토요일 07~12시, 18시 이후</span><span>일요일 07~12시, 21시 이후</span><span>평일 저녁(수요일은 21시 이후)</span></div>
+<div class="rule">직강 시간<span>여는 시간은 디스코드에서 알려 드려요</span></div>
 </div>
 <div class="cmp-wrap" id="directCompare" aria-label="배린이반과 이무리 직강 비교">
 <div class="cmp-head"><b>배린이반 vs 이무리 직강 한눈에 비교</b><span>지금 실력에 맞는 원장 수업부터 고르세요</span></div>
@@ -800,7 +785,7 @@ html.vr-lock{overflow:hidden}
 <p class="cmp-fit"><strong>이런 분께 맞아요</strong>최근 2시즌 크리스탈 · 평균 220딜 · 50판 이상(또는 레벨 테스트 합격), 원장과 같은 팀으로 경쟁전 오더를 배울 분</p>
 <ul class="cmp-list">
 <li><b>수업 방식</b><span>원장과 같은 팀 실전 경쟁전 · 실시간 피드백</span></li>
-<li><b>편성 · 시간</b><span>같은 실력대 3명<br>토요일 07~12시, 18시 이후<br>일요일 07~12시, 21시 이후<br>평일 저녁(수요일은 21시 이후)</span></li>
+<li><b>편성 · 시간</b><span>같은 실력대 3명<br>여는 시간은 디스코드에서 알려 드려요</span></li>
 <li><b>확장 구성</b><span>16회 550,000원 · 주말 자유반 · 통합반 선택</span></li>
 </ul>
 <div class="cmp-cta"><a class="btn sm" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">원장에게 신청</a></div>
@@ -843,7 +828,6 @@ html.vr-lock{overflow:hidden}
 <div class="vids">
 <figure class="vd yt" data-yt="BrWPZCHhNbI" data-start="149"><button type="button" class="th yt-play" aria-label="이무리 원장 초급반 오더 강의 재생"></button><figcaption class="t"><b>견고해 보이는 상대 집을 어떻게 박고 밀까</b><span>이무리 원장 초급반 오더 강의</span></figcaption></figure>
 <figure class="vd yt" data-yt="45-48nPFDeM" data-start="38"><button type="button" class="th yt-play" aria-label="라인전과 교전 템포 재생"></button><figcaption class="t"><b>라인전 · 교전 템포</b><span>능선 교전에서 차량 탄 사람이 해줘야 하는 플레이</span></figcaption></figure>
-<figure class="vd yt" data-yt="LkHHjpjKQbU"><button type="button" class="th yt-play" aria-label="준구 트레이너 매드무비 재생"></button><figcaption class="t"><b>준구 트레이너 매드무비</b><span>S38 서바이버 교전 장면</span></figcaption></figure>
 </div>
 <a class="link" href="https://www.youtube.com/@mriacademy-w6v" target="_blank" rel="noopener" style="margin-top:8px">이무리 유튜브 채널 보기</a>
 </div></section>
@@ -858,7 +842,7 @@ html.vr-lock{overflow:hidden}
 <details><summary>개인레슨이랑 스쿼드 강의는 뭐가 달라요?</summary><div class="a">개인레슨은 이무리와 둘이서, 직강은 이무리와 같은 팀으로 경쟁전을 뛰며 배워요. 개인레슨은 <b>레슨 수강권</b>으로 듣고, 스쿼드 강의에는 이무리 직강 8회 · 16회, 주말 자유반, 통합반, 그룹 레슨이 있어요. 그룹 레슨도 레슨 수강권으로 들어요. 직강 신청 기준은 최근 2시즌 중 크리스탈 이상 · 평균 220딜 · 50판 이상, 또는 레벨테스트 합격이에요.</div></details>
 <details><summary>수강권 회차는 어떻게 줄어요?</summary><div class="a">개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 써요. 그룹 레슨은 1월 9일 결제분부터 2시간 5회, 3시간 7회, 4시간 9회를 써요. 1월 8일까지 결제한 회차는 <b>그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회</b>이고, 그룹 레슨은 2시간 5회, 3시간 7회, 4시간 9회를 넘지 않아요. 남은 수업 회차는 수강생 앱에서 언제든 볼 수 있어요.</div></details>
 <details><summary>여러 명이 같이 들을 수 있나요?</summary><div class="a">네. <b>그룹 레슨</b>은 수강생 3명과 이무리 원장이 같이 뛰어요. 원장 강의도 같은 실력대 <b>3명</b>으로 편성돼요.</div></details>
-<details><summary>새벽이나 심야에도 수업이 돼요?</summary><div class="a">원하는 요일과 시간을 남겨 주시면 확인하고 알려 드려요. 새벽이나 심야도 남겨 주시면 돼요. 수요일과 일요일 오후 6시부터 9시는 고를 수 없어요.</div></details>
+<details><summary>새벽이나 심야에도 수업이 돼요?</summary><div class="a">원하는 요일과 시간을 남겨 주시면 확인하고 알려 드려요. 새벽이나 심야도 남겨 주시면 돼요. 여는 시간은 디스코드에서 알려 드려요.</div></details>
 <details><summary>환불이 되나요?</summary><div class="a">수강 시작 전이면 전액 돌려드려요. 시작한 뒤에는 <b>남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불</b>해요(회당 단가 = 그 수강권에 실제로 낸 금액 ÷ 결제한 회차). 회원 할인으로 덜 낸 금액은 이 계산에 이미 들어가 있어요. 강의도 남은 회차 × 회당 단가예요. 레벨 테스트(20,000원 단품)는 예약 3시간 전까지 취소하면 전액 환불이고, 그 뒤 취소·불참·진행 완료 건은 환불 및 수강료 차감이 되지 않아요. 자세한 기준은 <a href="terms.html">이용약관 제7조</a>에 있어요.</div></details>
 </div>
 <div class="ask">
@@ -878,7 +862,7 @@ html.vr-lock{overflow:hidden}
 <details class="more">
 <summary>더 보기</summary>
 <div class="fl">
-<a href="#trainers">트레이너</a><a href="#fit">나한테 맞는 수업</a><a href="#plans">차감 기준</a><a href="success.html">성장 기록</a><a href="gmi-progress.html">클랜 성장 기록</a>
+<a href="#trainers">원장 소개</a><a href="#fit">나한테 맞는 수업</a><a href="#plans">차감 기준</a><a href="success.html">성장 기록</a><a href="gmi-progress.html">클랜 성장 기록</a>
 <a href="trainer-recruit.html">트레이너 모집</a><a href="sound-guide.html">사운드 세팅 가이드</a><a href="graphics-guide.html">그래픽 세팅 가이드</a>
 <a href="https://shlee9498-dev.github.io/gmi-clancup/" target="_blank" rel="noopener">클랜컵</a><a href="https://ch.sooplive.co.kr/zmdk1373" target="_blank" rel="noopener">SOOP</a><a href="#vip" data-vip-open>VIP 룸</a>
 </div>

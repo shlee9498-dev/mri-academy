@@ -10,7 +10,17 @@ const DUE_MS = 48 * 3600_000;
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const DAY_KO = { mon: "월", tue: "화", wed: "수", thu: "목", fri: "금", sat: "토", sun: "일" };
 const BLOCKS = { morning: "오전", afternoon: "오후", evening: "저녁", night: "밤", late: "심야" };   // §9.60.2 와 같은 덩어리
-const TIERS = ["브론즈", "실버", "골드", "플래티넘", "다이아", "마스터", "서바이버", "없음"];
+const TIERS = ["브론즈", "실버", "골드", "플래티넘", "크리스탈", "다이아", "마스터", "서바이버", "없음"];
+// 크리스탈은 DB 제약(chk_consults_best_tier · 8값)에 없다 — best_tier 는 비우고 tier_note 에 적는다(반장 12/30 · DB 는 바꾸지 않는다)
+const NOTE_TIERS = ["크리스탈"], TIER_NOTE_MAX = 40;
+// 이미 적힌 메모는 지우지 않고 뒤에 이어 붙인다. 40자를 넘으면 앞 메모 끝을 줄이고 티어는 남긴다
+function joinTierNote(prev, tier) {
+  const p = String(prev || "").trim();
+  if (!tier || p.split(" · ").includes(tier)) return p || null;
+  return p ? `${p.slice(0, TIER_NOTE_MAX - tier.length - 3).trim()} · ${tier}` : tier;
+}
+// 화면 · 알림에 보일 티어 — 적힌 티어가 먼저, 없으면 메모에 적힌 크리스탈
+const tierOf = (r) => (r && r.best_tier) || NOTE_TIERS.find((t) => String((r && r.tier_note) || "").split(" · ").includes(t)) || null;
 const WD = ["일", "월", "화", "수", "목", "금", "토"];
 
 const kstYmd = (ms) => new Date(ms + KST).toISOString().slice(0, 10);
@@ -42,7 +52,7 @@ const lowerKey = (s) => String(s || "").trim().toLowerCase().replace(/^@/, "");
 async function findRecentDuplicate(sbSelect, { nick, platform, discord, now }) {
   if (!nick || !platform || !discord) return null;
   const since = new Date(now - DUP_MS).toISOString();
-  const rows = await sbSelect("consults", `select=id,game_nick,platform,discord_handle,depositor_name,memo,created_at&source=eq.site&registered_by=is.null`
+  const rows = await sbSelect("consults", `select=id,game_nick,platform,discord_handle,depositor_name,memo,tier_note,created_at&source=eq.site&registered_by=is.null`
     + `&intake_state=eq.awaiting_deposit&paid_status=eq.unpaid&platform=eq.${encodeURIComponent(platform)}&created_at=gte.${encodeURIComponent(since)}&order=id.desc&limit=20`);
   return (rows || []).find((r) => lowerKey(r.game_nick) === lowerKey(nick) && lowerKey(r.discord_handle) === lowerKey(discord)) || null;
 }
@@ -86,7 +96,7 @@ function parseV2(b, now) {
   if (uniq.length < 2 || uniq.length > 14) return { error: "invalid_avail" };
   return { ok: true, fields: {
     discord_handle: contactDiscord || null, phone: contactPhone || null,
-    best_tier: tier, avg_damage: dmg, damage_basis: basis, play_slots: play, avail_windows: uniq,
+    ...(NOTE_TIERS.includes(tier) ? { best_tier: null, tier_note: tier } : { best_tier: tier }), avg_damage: dmg, damage_basis: basis, play_slots: play, avail_windows: uniq,
     intake_state: "awaiting_deposit", deposit_due_at: new Date(now + DUE_MS).toISOString(),
   } };
 }
@@ -99,7 +109,8 @@ const playText = (ps) => {
 };
 // 원장 DM 한 장(입금 확인 뒤)
 function confirmedLine(r) {
-  const tier = r.best_tier ? `${r.best_tier}${r.avg_damage != null ? ` · 평균 딜 ${r.avg_damage}(${r.damage_basis === "normal" ? "일반" : "경쟁전"})` : ""}` : (r.avg_damage != null ? `평균 딜 ${r.avg_damage}(${r.damage_basis === "normal" ? "일반" : "경쟁전"})` : "티어 · 딜 비움");
+  const best = tierOf(r);
+  const tier = best ? `${best}${r.avg_damage != null ? ` · 평균 딜 ${r.avg_damage}(${r.damage_basis === "normal" ? "일반" : "경쟁전"})` : ""}` : (r.avg_damage != null ? `평균 딜 ${r.avg_damage}(${r.damage_basis === "normal" ? "일반" : "경쟁전"})` : "티어 · 딜 비움");
   return [`✅ 레벨 테스트 신청 완료 · #${r.id} · 입금 확인됨`,
     `닉 ${r.game_nick || "—"}${r.platform ? ` (${r.platform})` : ""}${r.discord_handle ? ` · 디코 ${r.discord_handle}` : " · 연락처 휴대폰"}`,
     `티어 ${tier}`,
@@ -184,7 +195,7 @@ function createLevelTestIntake(deps) {
     if (running) return { skipped: "running" };
     running = true;
     try {
-      const rows = await all("id,status,done_at,paid_status,intake_state,deposit_due_at,discord_handle,game_nick,platform,best_tier,avg_damage,damage_basis,play_slots,avail_windows,focus", "paid_status=eq.paid");
+      const rows = await all("id,status,done_at,paid_status,intake_state,deposit_due_at,discord_handle,game_nick,platform,best_tier,tier_note,avg_damage,damage_basis,play_slots,avail_windows,focus", "paid_status=eq.paid");
       let confirmed = 0, asked = 0;
       for (const r of rows) {
         try {
@@ -203,4 +214,4 @@ function createLevelTestIntake(deps) {
   return { tick };
 }
 
-module.exports = { DUP_MS, findRecentDuplicate, CONTACT, ERROR_TEXT, validDiscord, DUE_MS, TIERS, BLOCKS, isV2, parseV2, windowsText, playText, confirmedLine, unpaidText, createLevelTestIntake };
+module.exports = { DUP_MS, findRecentDuplicate, CONTACT, ERROR_TEXT, validDiscord, DUE_MS, TIERS, tierOf, joinTierNote, BLOCKS, isV2, parseV2, windowsText, playText, confirmedLine, unpaidText, createLevelTestIntake };

@@ -167,7 +167,7 @@ async function call(method, path, { body, headers = OWNER } = {}) {
   return { status: r.status, body: await r.json().catch(() => null) };
 }
 
-// ── 픽스처 — 오너(staff 1) · 트레이너(staff 2) · 수강생 3명(+ 테스트 계정 106) ──
+// ── 픽스처 — 오너(staff 1) · 트레이너(staff 22) · 수강생 3명(+ 테스트 계정 106) ──
 function seed() {
   fakeCalendar = null;
   nextId = 5000;
@@ -177,19 +177,19 @@ function seed() {
   db = {
     staff: [
       { id: 1, name: "원장", role: "owner", active: true, discord_id: "900000000000000001" },
-      { id: 2, name: "코치", role: "trainer", active: true, discord_id: "900000000000000002" },
+      { id: 22, name: "코치", role: "trainer", active: true, discord_id: "900000000000000002" },
       { id: 3, name: "옛코치", role: "trainer", active: false, discord_id: "900000000000000003" },
     ],
     students: [
       { id: 11, name: "가수강", discord_id: "700000000000000011", trainer_id: 1, status: "active", carry_games: 0, merged_into: null },
-      { id: 12, name: "나수강", discord_id: "700000000000000012", trainer_id: 2, status: "active", carry_games: 2, merged_into: null },
+      { id: 12, name: "나수강", discord_id: "700000000000000012", trainer_id: 22, status: "active", carry_games: 2, merged_into: null },
       { id: 13, name: "다수강", discord_id: "700000000000000013", trainer_id: 1, status: "paused", carry_games: 0, merged_into: null },
       { id: 106, name: "앱 테스트용", discord_id: null, trainer_id: 1, status: "active", carry_games: 0, merged_into: null },
       { id: 99, name: "수료생", discord_id: "700000000000000099", trainer_id: 1, status: "done", carry_games: 0, merged_into: null },
     ],
     lesson_enrollments: [
       { id: 1, student_id: 11, games_total: 20, trainer_id: 1, status: "active" },
-      { id: 2, student_id: 12, games_total: 10, trainer_id: 2, status: "active" },
+      { id: 2, student_id: 12, games_total: 10, trainer_id: 22, status: "active" },
       { id: 3, student_id: 13, games_total: 10, trainer_id: 1, status: "done" },
       { id: 4, student_id: 106, games_total: 5, trainer_id: 1, status: "active" },
     ],
@@ -197,7 +197,7 @@ function seed() {
       { id: 1, student_id: 11, trainer_id: 1, games: 5, played_at: "2026-11-20", created_by: "bot", memo: null },
       { id: 2, student_id: 11, trainer_id: 1, games: 3, played_at: "2026-11-28", created_by: "bot", memo: null },
       { id: 3, student_id: 11, trainer_id: 1, games: 1, played_at: "2026-12-01", created_by: "adjreq:7", memo: null },   // 조정 행 — 최근 수업일에서 뺀다
-      { id: 4, student_id: 12, trainer_id: 2, games: 4, played_at: "2026-11-30", created_by: "bot", memo: null },
+      { id: 4, student_id: 12, trainer_id: 22, games: 4, played_at: "2026-11-30", created_by: "bot", memo: null },
       { id: 5, student_id: 13, trainer_id: 1, games: 10, played_at: "2026-10-01", created_by: "bot", memo: null },
     ],
     trainer_slots: [
@@ -207,7 +207,7 @@ function seed() {
       { id: 104, trainer_id: 1, slot_start: ISO("2026-12-04T22:00"), duration_min: 30, lesson_type: "personal", capacity: 1, status: "open" },    // 빈 칸 · 겹침 없음
       { id: 105, trainer_id: 1, slot_start: ISO("2026-12-05T15:00"), duration_min: 60, lesson_type: "participate", capacity: 4, status: "open" }, // 그룹(1명 참여)
       { id: 106, trainer_id: 1, slot_start: ISO("2026-12-04T11:00"), duration_min: 30, lesson_type: "personal", capacity: 1, status: "open" },    // 마감 안쪽(지금 10:00)
-      { id: 107, trainer_id: 2, slot_start: ISO("2026-12-04T21:00"), duration_min: 30, lesson_type: "personal", capacity: 1, status: "open" },    // 다른 트레이너
+      { id: 107, trainer_id: 22, slot_start: ISO("2026-12-04T21:00"), duration_min: 30, lesson_type: "personal", capacity: 1, status: "open" },    // 다른 트레이너
       { id: 108, trainer_id: 1, slot_start: ISO("2026-12-05T20:00"), duration_min: 30, lesson_type: "personal", capacity: 1, status: "cancelled" },
     ],
     slot_bookings: [
@@ -273,8 +273,8 @@ test("POST /slots/open — §47 을 부르고 · 격자 밖 400 · 과거 409 ·
   const taken = await call("POST", "/api/owner/slots/open", { body: { startAt: ISO("2026-12-04T19:30"), durationMin: 60 } });
   assert.equal(taken.status, 409); assert.equal(taken.body.error.code, "slot_taken");
   // 다른 트레이너 지정 · 비활성 트레이너 404
-  const other = await call("POST", "/api/owner/slots/open", { body: { trainerId: 2, startAt: ISO("2026-12-06T15:00"), durationMin: 30 } });
-  assert.equal(other.status, 200); assert.equal(other.body.trainerId, 2);
+  const other = await call("POST", "/api/owner/slots/open", { body: { trainerId: 22, startAt: ISO("2026-12-06T15:00"), durationMin: 30 } });
+  assert.equal(other.status, 200); assert.equal(other.body.trainerId, 22);
   const gone = await call("POST", "/api/owner/slots/open", { body: { trainerId: 3, startAt: ISO("2026-12-06T15:00"), durationMin: 30 } });
   assert.equal(gone.status, 404);
 });
@@ -354,7 +354,7 @@ test("POST /slot-requests — 화이트리스트 안 · 캘린더 빈 시간이�
   assert.equal(calls.rpc.length, 0);                                   // 등록은 칸을 열지 않는다
   const outside = await call("POST", "/api/owner/slot-requests", { body: { studentId: 12, requestedStart: ISO("2026-12-05T10:00"), busy: [] } });
   assert.equal(outside.status, 201); assert.equal(outside.body.needs_owner_approval, true); assert.deepEqual(outside.body.reasons, ["outside_whitelist"]);
-  assert.equal(outside.body.request.trainerId, 2);                     // trainerId 생략 = 담당 트레이너
+  assert.equal(outside.body.request.trainerId, 22);                     // trainerId 생략 = 담당 트레이너
   const unchecked = await call("POST", "/api/owner/slot-requests", { body: { studentId: 13, requestedStart: ISO("2026-12-05T14:00") } });
   assert.equal(unchecked.status, 201); assert.deepEqual(unchecked.body.reasons, ["calendar_unchecked"]);
   const dup = await call("POST", "/api/owner/slot-requests", { body: { discordId: "700000000000000011", requestedStart: ISO("2026-12-05T13:00"), busy: [] } });

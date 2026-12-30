@@ -40,7 +40,7 @@ test("화면 기본 값 → 서버 v2 검사 통과", () => {
   assert.deepEqual(r.fields.play_slots, ["tue:night", "sat:night"]);
 });
 
-test("티어 칩 값은 서버 8값 안 · 딜은 기준과 함께", () => {
+test("티어 칩 값은 서버가 받는 값과 같다 · 딜은 기준과 함께", () => {
   for (const t of AI.TIERS) assert.ok(LT.TIERS.includes(t), t);
   assert.deepEqual([...AI.TIERS].sort(), [...LT.TIERS].sort());
   const d = AI.damage("350", "ranked");
@@ -94,7 +94,7 @@ test("고를 수 있는 시각은 전부 서버가 받는다 — 7일 · 오늘 
   assert.ok(n > 500, "조합 " + n);
   // 끝은 자정(23:59)까지 · 날짜를 넘지 않는다
   assert.equal(AI.hhmm(AI.endChoices(22 * 60).slice(-1)[0]), "23:59");
-  assert.equal(AI.startChoices(dates[1], NOW).slice(-1)[0], 22 * 60);
+  assert.equal(AI.startChoices(dates[2], NOW).slice(-1)[0], 22 * 60);
 });
 
 test("화면이 막는 것은 서버도 막는다", () => {
@@ -105,24 +105,36 @@ test("화면이 막는 것은 서버도 막는다", () => {
   assert.equal(LT.parseV2(base({ availWindows: [w("2026-11-13", "20:00", "22:00")[0]] }), NOW).error, "invalid_avail");   // 1개
 });
 
-test("수요일 · 일요일 18시 ~ 21시 — 화면이 고르게 하는 시간과 서버가 받는 시간이 분 단위로 같다(§9.91)", () => {
+test("특정 시각을 막지 않는다 — 화면과 서버가 같은 표를 보고, 그 표는 비어 있다(§9.91.2)", () => {
   const LI = require("../lesson-intake.cjs");
-  const want = Object.fromEntries(LI.BLOCKED.map((b) => [["sun", "mon", "tue", "wed", "thu", "fri", "sat"].indexOf(b.day), [LI.toMin(b.from), LI.toMin(b.to)]]));
-  assert.deepEqual(AI.BLOCKED, want);
-  for (const date of AI.weekDates(NOW)) for (let s = 0; s < 1440; s += 30) for (const len of [60, 90, 120, 240]) {
-    if (s + len > 1439) continue;
-    assert.equal(AI.overlaps(date, s, s + len), LI.overlapsBlocked(LI.dayOfYmd(date), s, s + len), `${date} ${s} ${len}`);
-  }
-  const wed = "2026-11-11", starts = AI.startChoices(wed, NOW);
-  for (const h of [18, 19, 20]) assert.ok(!starts.includes(h * 60), h + "시");
-  for (const h of [17, 21, 22]) assert.ok(starts.includes(h * 60), h + "시");
-  assert.deepEqual(AI.endChoices(16 * 60, wed), [17 * 60, 18 * 60]);   // 끝이 18시에 맞닿는 것은 된다
-  assert.ok(HTML.includes(LI.BLOCKED_TEXT) && HTML.includes("수요일과 일요일 오후 6시부터 9시는 고를 수 없어요"));
+  assert.deepEqual(LI.BLOCKED, []); assert.deepEqual(AI.BLOCKED, {});
+  for (const date of AI.weekDates(NOW).slice(1)) assert.equal(AI.startChoices(date, NOW).length, 23, date);     // 0시부터 22시까지 전부
+  const wins = [["2026-11-11", 19 * 60, 21 * 60], ["2026-11-15", 18 * 60, 20 * 60]].map(([date, s, e]) => ({ date, s, e }));
+  assert.equal(LT.parseV2(base({ availWindows: AI.toWindows(wins) }), NOW).error, undefined, "수요일 저녁 · 일요일 저녁도 받는다");
+  // 반 이름 · 시각을 못 박는 글이 없고, 고른 시간은 바라는 시간이라고 적는다
+  assert.doesNotMatch(HTML, /오전반|오후반|저녁반|오후 6시|부터 8시까지/);
+  assert.ok(HTML.includes("고른 시간은 바라는 시간이에요. 여는 시간은 디스코드에서 알려 드려요"));
+});
+
+test("크리스탈 — DB 제약에 없는 값이라 best_tier 는 비우고 tier_note 에 적는다 · 알림에는 크리스탈로 보인다", () => {
+  const f = LT.parseV2(base({ bestTier: "크리스탈", avgDamage: 250, damageBasis: "ranked" }), NOW).fields;
+  assert.equal(f.best_tier, null); assert.equal(f.tier_note, "크리스탈"); assert.equal(LT.tierOf(f), "크리스탈");
+  assert.match(LT.confirmedLine({ id: 1, ...f }), /티어 크리스탈 · 평균 딜 250\(경쟁전\)/);
+  const d = LT.parseV2(base({ bestTier: "다이아" }), NOW).fields;
+  assert.equal(d.best_tier, "다이아"); assert.ok(!("tier_note" in d), "다른 티어는 메모를 건드리지 않는다");
+  assert.equal(LT.tierOf({ best_tier: "다이아", tier_note: "크리스탈" }), "다이아", "다시 고른 티어가 먼저");
+  assert.equal(LT.tierOf({ best_tier: null, tier_note: null }), null);
+  // 이미 적힌 메모 — 지우지 않고 잇는다 · 두 번 적지 않는다 · 40자 안
+  assert.equal(LT.joinTierNote("지난 시즌 기록 없음", "크리스탈"), "지난 시즌 기록 없음 · 크리스탈");
+  assert.equal(LT.joinTierNote("크리스탈", "크리스탈"), "크리스탈"); assert.equal(LT.joinTierNote(null, "크리스탈"), "크리스탈");
+  const long = LT.joinTierNote("가".repeat(40), "크리스탈"); assert.ok(long.length <= 40 && long.endsWith(" · 크리스탈"));
+  const sql = fs.readFileSync(path.join(ROOT, "supabase_admin_panel.sql"), "utf8"), ok = sql.match(/chk_consults_best_tier\s+check \(best_tier is null or best_tier in \(([^)]*)\)/)[1];
+  for (const t of LT.TIERS) { const v = LT.parseV2(base({ bestTier: t }), NOW).fields.best_tier; assert.ok(v === null || ok.includes("'" + v + "'"), t); }
 });
 
 test("「이미 배우고 있어요」 — 표시만 보내고, 화면은 명부에 있는지 말하지 않는다", () => {
   assert.ok(HTML.includes("<span>이미 배우고 있어요</span>") && HTML.includes("returning: returningEl.checked"));
-  assert.ok(HTML.includes('trainer: returningEl.checked ? fd.get("trainer") || "" : ""'), "새로 온 분은 트레이너를 고르지 않는다");
+  assert.ok(HTML.includes('trainer: "", returning') && !HTML.includes('name="trainer"'), "트레이너를 고르거나 적는 칸이 없다");
   assert.ok(!HTML.includes("원하는 트레이너") && HTML.includes("받았어요. 확인하고 알려 드릴게요"));
   assert.doesNotMatch(HTML.slice(HTML.indexOf("form.addEventListener(\"submit\"")), /명부에|등록된 수강생|이미 등록/);
 });

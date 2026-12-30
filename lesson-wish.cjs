@@ -2,7 +2,7 @@
 // ═══════════════ 원하는 시간 남기기 (계약 trainer-portal-api §9.91.3) ═══════════════
 //   수강생: GET · POST /api/student-portal/lesson-wish — 요일과 시작 시각을 남기면 원장에게 바로 알린다. 예약이 아니다(칸을 잡지 않는다).
 //   저장은 희망 시간 표(student_time_prefs · §9.60)를 그대로 쓴다. 새 표 · 새 칸 없음. 원장 앱 「희망 시간」 표에도 같이 보인다.
-// ⚠️ 수요일 · 일요일 18~21시(원장 직강 시간)에 1분이라도 걸치면 안 받는다. P · 결제 · 예약은 읽기만 한다. 로그에 이름 · 글을 남기지 않는다.
+// ⚠️ 고를 수 없는 시간(lesson-intake.cjs BLOCKED · 지금은 없음)에 1분이라도 걸치면 안 받는다. P · 결제 · 예약은 읽기만 한다. 로그에 이름 · 글을 남기지 않는다.
 const { BLOCKED, toMin, overlapsBlocked, loadTrace, LEAD_NAME, RECEIVED_TEXT } = require("./lesson-intake.cjs");
 
 const DAYS = Object.freeze([["mon", "월"], ["tue", "화"], ["wed", "수"], ["thu", "목"], ["fri", "금"], ["sat", "토"], ["sun", "일"]]

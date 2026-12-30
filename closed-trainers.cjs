@@ -5,6 +5,7 @@
 // 판정은 **마지막에 정해진 트레이너**로 한다 — 담당 칸만 보면 신청서 · 부족한 포인트 · 앱에서 고른 값으로 들어오는 길을 놓친다.
 const CLOSED = Object.freeze([
   Object.freeze({ id: 5, utm: "hyuntae", name: "현태" }),
+  Object.freeze({ id: 2, utm: "jungu", name: "준구" }),
 ]);
 const IDS = new Set(CLOSED.map((c) => c.id));
 const isClosedId = (id) => id != null && id !== "" && IDS.has(Number(id));

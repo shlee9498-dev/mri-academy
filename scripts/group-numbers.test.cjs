@@ -25,7 +25,7 @@ test("정해진 숫자 — 그룹 레슨 2시간 5 · 3시간 7 · 4시간 9(오
 
 test("숫자가 적힌 글 — 첫 화면 · 신청 화면 · 공지와 약관 · 계약 문서가 규칙 파일과 같다(다르면 node scripts/set-group-numbers.cjs)", { skip: !PINNED }, () => {
   // 자리 수도 센다 — 글 모양이 바뀌어 스크립트가 못 찾는 곳이 생기면 여기서 멈춘다
-  for (const [f, n] of [["index.html", 8], ["apply.html", 6], ["terms.html", 4], ["docs/trainer-portal-api.md", 2]]) {
+  for (const [f, n] of [["index.html", 8], ["apply.html", 4], ["terms.html", 4], ["docs/trainer-portal-api.md", 2]]) {
     const t = fs.readFileSync(path.join(__dirname, "..", f), "utf8");
     assert.equal(count(t), n, f + " 자리 수");
     assert.equal(rewrite(t), t, f + " 숫자");

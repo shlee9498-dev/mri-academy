@@ -71,12 +71,19 @@ test("카드 버튼 — 회차 · 금액 · 상품 주소가 한 줄에서 맞�
     [["10", "55,000", "gD3mTv"], ["20", "105,000", "9tTaRh"], ["30", "150,000", "fKprge"]]);
 });
 
-test("막힌 시간 — 서버 표와 화면 글이 같다", () => {
-  assert.deepEqual(BLOCKED.map((b) => ({ ...b })), [{ day: "wed", from: "18:00", to: "21:00" }, { day: "sun", from: "18:00", to: "21:00" }]);
-  // 직강 안내 글도 신청 화면과 같은 시간을 말한다(두 곳)
-  for (const t of ["토요일 07~12시, 18시 이후", "일요일 07~12시, 21시 이후", "평일 저녁(수요일은 21시 이후)"]) assert.equal(INDEX.split(t).length - 1, 2, t);
-  assert.ok(!/주말 07~12시/.test(INDEX));
-  for (const [n, h] of [["index", INDEX], ["apply", APPLY]]) assert.ok(h.includes("수요일과 일요일 오후 6시부터 9시는 고를 수 없어요"), n);
+test("수업 시각을 못 박지 않는다 — 막는 시각이 없고, 여는 시간은 디스코드에서 알린다고 적는다", () => {
+  assert.deepEqual(BLOCKED, []);
+  assert.equal(INDEX.split("여는 시간은 디스코드에서 알려 드려요").length - 1, 4);
+  for (const [n, h] of [["index", INDEX], ["apply", APPLY]]) assert.doesNotMatch(h, /오전반|오후반|저녁반|수요일은|07~12시|평일 저녁|(?:18|20|21)시 이후/, n);
+});
+
+test("가르치는 사람은 원장 한 분 — 새 화면 · 명령에 고를 트레이너가 없다", () => {
+  const { CLOSED } = require("../closed-trainers.cjs"), names = new RegExp(CLOSED.flatMap((c) => [c.name, c.utm]).join("|") + "|레빗");
+  for (const f of ["index.html", "apply.html", "lesson-schedule.html", "settings.html", "community.html", "terms.html", "privacy.html", "success.html", "gmi-progress.html"]) assert.doesNotMatch(read(f), names, f);
+  assert.doesNotMatch(INDEX, /가르치는 사람들|듣던 분들 수업만/);
+  assert.ok(!read("community.html").includes('id="rv-trainer"'));
+  assert.ok(read("community.html").includes("body.trainer = cur.trainer"), "지난 후기를 고쳐도 적힌 이름이 남는다");
+  const cmd = read("slash-commands.cjs"); assert.doesNotMatch(cmd, names);
 });
 
 test("새 화면에 쓰지 않기로 한 글이 없다", () => {

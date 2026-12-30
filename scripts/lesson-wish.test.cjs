@@ -23,13 +23,9 @@ test("본문 — 종류마다의 길이 · 30분 단위 · 5개까지 · 한마�
   assert.equal(err({ note: "가".repeat(41) }), "note_too_long");
 });
 
-test("수 · 일 18~21시 — 걸치기만 해도 안 되고, 맞닿는 것은 된다", () => {
-  for (const day of ["wed", "sun"]) {
-    for (const start of ["17:30", "18:00", "20:30"]) assert.equal(err({ wishes: [{ day, start }] }), "blocked_time", `${day} ${start}`);
-    for (const start of ["17:00", "21:00"]) assert.equal(err({ wishes: [{ day, start }] }), undefined, `${day} ${start}`);
-  }
-  assert.equal(err({ wishes: [{ day: "wed", start: "15:00" }], kind: "group", durationMin: 240 }), "blocked_time");
-  assert.equal(err({ wishes: [{ day: "mon", start: "18:00" }] }), undefined);
+test("특정 시각을 막지 않는다 — 수요일 · 일요일 저녁도 받는다(§9.91.2)", () => {
+  for (const day of ["wed", "sun"]) for (const start of ["17:30", "18:00", "19:30", "22:00"]) assert.equal(err({ wishes: [{ day, start }] }), undefined, `${day} ${start}`);
+  assert.equal(err({ wishes: [{ day: "wed", start: "15:00" }], kind: "group", durationMin: 240 }), undefined);
 });
 
 test("화면을 보일 분 — 원장에게 배우는 분 · 처음부터 담당이 없던 분만", () => {
@@ -75,7 +71,7 @@ test("남기면 — 저장 → 원장에게 바로 DM → 「받았어요」 · 
   assert.equal(h.db[0].memo, text); assert.equal(h.db[0].trainer_id, 4); assert.deepEqual(h.db[0].slots, ["tue:night"]);
   assert.ok(h.dms[0][1].includes(text)); assert.ok(h.dms[0][1].includes("예약은 아직이야"));
   const g = await h.call("GET"); assert.equal(g.body.mine.text, text); assert.equal(g.body.show, true);
-  assert.deepEqual(g.body.blocked.map((b) => [b.day, b.from, b.to]), [["wed", "18:00", "21:00"], ["sun", "18:00", "21:00"]]);
+  assert.deepEqual(g.body.blocked, []);
   assert.ok(!/확정|잡혔|예약됐/.test(JSON.stringify(g.body) + r.body.message));     // 정해진 것처럼 읽히는 말 없음
   assert.ok(!h.logs.join("").includes("가짜이름") && !h.logs.join("").includes("평일"));
 });
@@ -89,9 +85,9 @@ test("다시 남기면 지난 글은 기록으로 · DM 이 실패해도 저장�
   assert.equal(e.code, 503); assert.equal(f.dms.length, 0); assert.equal(f.db[0].active, true);
 });
 
-test("막힌 시간은 서버가 400 · 담당이 다른 분은 409 · 처음부터 담당이 없던 분은 된다", async () => {
+test("일요일 저녁도 받는다 · 담당이 다른 분은 409 · 처음부터 담당이 없던 분은 된다", async () => {
   const b = await harness().call("POST", body({ wishes: [{ day: "sun", start: "19:00" }] }));
-  assert.equal(b.code, 400); assert.equal(b.body.error.code, "blocked_time");
+  assert.equal(b.code, 200);
   const h = harness({ student: { id: 7, trainer_id: 2 } });
   assert.equal((await h.call("POST", body())).code, 409); assert.equal(h.db.length, 0); assert.equal((await h.call("GET")).body.show, false);
   assert.equal((await harness({ student: { id: 7, trainer_id: null } }).call("POST", body())).code, 200);

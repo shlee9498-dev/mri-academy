@@ -74,7 +74,7 @@ test("챗봇 — 레벨테스트가 먼저인지는 날짜로 갈라 말한다 �
   const tpl = server.slice(server.indexOf("const SYSTEM_TEMPLATE"), server.indexOf("const priceBook = require"));
   const facts = priceBook.chatbotPriceFacts((await priceBook.loadPrices()).PRICES);
   for (const w of ["2027년 1월 9일 결제분부터 레슨 수강권을 처음 사는 분은 레벨테스트를 먼저 받습니다", "1월 8일까지 결제하면 처음이어도 바로 시작합니다"]) assert.ok(facts.includes(w), w);
-  for (const w of ["수요일과 일요일 오후 6시부터 9시는 고를 수 없습니다", "확정됐다고 말하지 마세요", "새로 신청하는 분은 이무리 원장이 맡습니다"]) assert.ok(tpl.includes(w), w);
+  for (const w of ["여는 시간은 디스코드에서 알려 드립니다", "확정됐다고 말하지 마세요", "새로 신청하는 분은 이무리 원장이 맡습니다"]) assert.ok(tpl.includes(w), w);
   for (const s of [tpl, facts]) assert.doesNotMatch(s, /24시간 모든|테스트 없이 개인레슨으로 바로|서바이버 트레이너|21회|33회|99판|관전형/);
   // 스쿼드 강의를 원장 직강만 있는 것처럼 적지 않는다
   for (const f of ["index.html", "apply.html", "lib/ig-comment-dm.cjs", "server.js"]) assert.ok(!read(f).includes("이무리 원장이 같은 팀으로 들어가 직접 오더하면서 가르쳐요"), f);
