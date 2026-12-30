@@ -88,6 +88,7 @@ const inflowMod = require("./inflow.cjs");
 const morningDigest = require("./morning-digest.cjs");   // 아침 보고 2종 — 어제와 달라진 것만(11-11)
 const levelTestIntakeMod = require("./level-test-intake.cjs");
 const closedTrainers = require("./closed-trainers.cjs");   // 새로 받지 않는 트레이너(§9.90)
+const courseHours = require("./course-hours.cjs");          // 1월 2일부터 새로 받지 않는 레슨 신청
 const depositFirstMod = require("./deposit-first.cjs");   // 레벨 테스트 「입금 뒤 신청」(§9.93)
 const lessonIntake = require("./lesson-intake.cjs");       // 새 신청은 누구 앞으로 · 언제 못 받나(§9.91)
 const bankMatchMod = require("./bank-match.cjs");   // 입금자명 번호(§9.64.3)
@@ -3123,7 +3124,7 @@ if (process.env.DISCORD_TOKEN) {
   //   현금영수증(번호 **원문은 이 카드에만** · 10만원 이상인데 번호가 없으면 「자진발급 필요」) + 「현금영수증 발급함」 버튼.
   //   opts.note — 다시 띄운 카드 표시(runPayreqResend · 예: 「정정 뒤 다시 보냄」).
   payreqPortalCard = async (req, opts = {}) => {
-    if (!process.env.MRI_OWNER_ID) return false;
+    if (!process.env.MRI_OWNER_ID) return closedTrainers.noticeMiss("결제 신청 승인 글", closedTrainers.NO_OWNER);
     try {
       const owner = await client.users.fetch(process.env.MRI_OWNER_ID);
       const units = await payreqIntake.loadProducts();
@@ -3177,7 +3178,7 @@ if (process.env.DISCORD_TOKEN) {
     new ButtonBuilder().setCustomId(`adjreq_back:${id}`).setLabel("수업 문제로 돌려드림").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId(`adjreq_no:${id}`).setLabel("❌ 반려").setStyle(ButtonStyle.Danger));
   adjreqPortalCard = async (a) => {
-    if (!process.env.MRI_OWNER_ID) return false;
+    if (!process.env.MRI_OWNER_ID) return closedTrainers.noticeMiss("회차 고치기 승인 글", closedTrainers.NO_OWNER);
     try {
       const owner = await client.users.fetch(process.env.MRI_OWNER_ID);
       // 회차를 넣어 주는 요청이면 무엇인지 고르고 승인한다(§9.91.9) — 규칙과 이용 기간이 달라진다. 특정 수업 정정은 종전 그대로
@@ -3215,7 +3216,7 @@ if (process.env.DISCORD_TOKEN) {
     ];
   };
   reconcilePortalCard = async (b) => {
-    if (!process.env.MRI_OWNER_ID) return false;
+    if (!process.env.MRI_OWNER_ID) return closedTrainers.noticeMiss("회차 대조 글", closedTrainers.NO_OWNER);
     try {
       const owner = await client.users.fetch(process.env.MRI_OWNER_ID);
       await owner.send({ content: ledgerReconcile.cardText(b).slice(0, 1990), components: reconcileRows(b) });
@@ -5953,6 +5954,8 @@ app.post("/api/apply", async (req, res) => {
     if (rateLimited(ip)) return res.status(429).json({ error: "too_many_requests" });
 
     const b = req.body || {};
+    // 1월 2일 전에 열어 둔 화면에서 온 레슨 신청 — 새로 팔지 않으니 저장하기 전에 돌려보낸다(그 전에 받은 신청의 입금은 그대로)
+    if (courseHours.stoppedApply(b.applyType)) return res.status(400).json({ error: "product_stopped", message: courseHours.STOPPED_TEXT });
     // 레벨 테스트 신청 v2(계약 §9.64 · 입금 먼저 · 날짜 · 시각 일정) — 화면이 availWindows 를 보내면 v2, 아니면 옛 흐름 그대로
     const v2 = levelTestIntakeMod.isV2(b);
     const required = v2
@@ -6107,6 +6110,7 @@ app.post("/api/apply", async (req, res) => {
     if (held) await depositFirst.hold(savedConsultId, embed);
 
     // 원장에게 바로 한 통(§9.91) — 신청이 채널 글로만 가면 늦게 본다. 실명 · 연락처는 쓰지 않는다. 기다리지 않는다(신청 응답을 늦추지 않음).
+    if (!process.env.MRI_OWNER_ID && !held) closedTrainers.noticeMiss("새 신청 원장 알림", closedTrainers.NO_OWNER);
     if (process.env.MRI_OWNER_ID && !held) {
       Promise.resolve(discordDM(process.env.MRI_OWNER_ID, lessonIntake.ownerNotice({ id: savedConsultId, applyType: clip(b.applyType, 50), nick: clip(b.nickname, 40),
         windows: v2p ? levelTestIntakeMod.windowsText(v2p.fields.avail_windows) : "", returning: route.returning })))
@@ -8594,7 +8598,7 @@ app.get("/api/feedback", async (req, res) => {
 // env: TOSS_SECRET_KEY  (토스 개발자센터 > API 키 > 결제위젯 연동 키 > "시크릿 키")
 //      ※ 시크릿 키는 절대 프론트/깃허브에 노출 금지. Railway 환경변수에만 저장.
 //      DISCORD_APPLY_WEBHOOK (선택) — 결제 완료 시 운영진 채널 알림 재사용.
-app.post("/api/payments/confirm", require("./toss-confirm.cjs").createTossConfirm({ fetch: (...a) => fetch(...a), sbPatch }));
+app.post("/api/payments/confirm", require("./toss-confirm.cjs").createTossConfirm({ fetch: (...a) => fetch(...a), sbPatch, sbSelect }));
 // 주말 자유반 · 통합반 4종 그로블 카드 결제 링크 슬롯(env GROBLE_LINK_WEEKEND* · GROBLE_LINK_COMBO — https:// 만 공개 · 미설정 시 빈 객체)
 {
   const payreqIntake = require("./payreq-intake.cjs");
@@ -9978,6 +9982,7 @@ async function discordDMDetail(discordId, msg) {
   }
 }
 async function ownerDM(msg) {
+  if (!process.env.MRI_OWNER_ID) closedTrainers.noticeMiss("원장 알림", closedTrainers.NO_OWNER);
   if (!botClient || !process.env.MRI_OWNER_ID) return;
   try { const o = await botClient.users.fetch(process.env.MRI_OWNER_ID); await o.send(msg); } catch (e) { console.error("owner_dm", e?.message); }
 }
@@ -11033,6 +11038,7 @@ if (T2_ENABLED || DIRECT_STATUS_ENABLED) {
   console.log("[cron] 비활성 (T2_CRON=1 / DIRECT_STATUS=1 로 옵트인)");
 }
 
+if (!process.env.MRI_OWNER_ID) closedTrainers.noticeMiss("원장에게 가는 글 전부", closedTrainers.NO_OWNER);   // 비어 있으면 뜰 때 한 줄
 app.listen(PORT, () => console.log(`listening on ${PORT} · node ${process.version}`));   // 런타임 판본 확인(engines 22.x · 되돌리면 v18 로 찍힌다)
 
 // 스키마 자기점검 — 기동 1회. 봇 로그인(ownerDM용) 여유를 두고 실행.

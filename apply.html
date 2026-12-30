@@ -1046,7 +1046,10 @@ function applyCode(){
     badgeEl.style.display = "block";
     const u = kstFmt(st.def.validUntil);
     const pct = Math.round(st.def.rate * 100);
-    badgeEl.innerHTML = `<span class="disc-badge">✅ ${code} 적용 — 정식 등록 시 수강료 ${pct}% 할인 · ~${u.md} ${u.kor}까지</span>`;
+    const badge = document.createElement("span");
+    badge.className = "disc-badge";
+    badge.textContent = `✅ ${code} 적용 — 정식 등록 시 수강료 ${pct}% 할인 · ~${u.md} ${u.kor}까지`;
+    badgeEl.replaceChildren(badge);
   } else {
     // 기간 외/무효 → 코드 미적용, 폼 진행은 허용
     appliedCode = null; hidden.value = ""; badgeEl.style.display = "none";

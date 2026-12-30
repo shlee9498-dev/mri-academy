@@ -237,8 +237,8 @@ function fakeRes() {
   return r;
 }
 // 토스 API · 디스코드 웹훅 · Supabase 를 흉내 낸다(네트워크 없음 · express 없음)
-function harness({ secret = "live_gsk_x", toss = {}, patchRows = [{ id: 1 }], supabase = "https://sb" } = {}) {
-  const calls = { toss: [], hook: [], patch: [] };
+function harness({ secret = "live_gsk_x", toss = {}, patchRows = [{ id: 1 }], supabase = "https://sb", consults = [] } = {}) {
+  const calls = { toss: [], hook: [], patch: [], select: [] };
   const fetch = async (url, opt) => {
     if (url.startsWith("https://hook")) { calls.hook.push(JSON.parse(opt.body)); return { ok: true, json: async () => ({}) }; }
     calls.toss.push({ url, body: JSON.parse(opt.body) });
@@ -247,11 +247,13 @@ function harness({ secret = "live_gsk_x", toss = {}, patchRows = [{ id: 1 }], su
     return { ok: true, status: 200, json: async () => data };
   };
   const sbPatch = async (table, filter, patch) => { calls.patch.push({ table, filter, patch }); return patchRows; };
-  const handler = TC.createTossConfirm({ fetch, sbPatch, env: () => ({ TOSS_SECRET_KEY: secret, DISCORD_APPLY_WEBHOOK: "https://hook", SUPABASE_URL: supabase }),
+  const sbSelect = async (_t, q) => { calls.select.push(q); if (consults === "fail") throw Object.assign(new Error("x"), { status: 500 }); return consults.filter((c) => q.includes(`id=eq.${c.id}&`)); };
+  const handler = TC.createTossConfirm({ fetch, sbPatch, sbSelect, env: () => ({ TOSS_SECRET_KEY: secret, DISCORD_APPLY_WEBHOOK: "https://hook", SUPABASE_URL: supabase }),
     log: { warn() {}, error() {}, log() {} }, now: () => Date.parse("2026-12-04T03:00:00Z") });
   return { calls, run: async (body) => { const res = fakeRes(); await handler({ body }, res); await new Promise((r) => setImmediate(r)); return res; } };
 }
 const L30 = "레슨 30회 수강권 (첫날 진단 포함)";
+const AT = 1767884340000;                                                     // 레슨을 멈추기 전에 연 결제창(2026-01-08 밤)
 
 test("신청서의 상품은 모두 서버 정본 상품표에 같은 이름 · 금액으로 있다 · 레슨 수강권은 서버에만 남는다(늦은 결제 확인용)", () => {
   const fee = loadConsultFee();
@@ -363,8 +365,8 @@ test("금액 위변조 — 상품명 · 금액 짝이 어긋나면 승인 직후
 });
 
 test("테스트 키(test_) 결제 — isTest: true · 운영 알림 라벨 · 신청(슬롯) 상태 안 건드림", async () => {
-  const h = harness({ secret: "test_gsk_abc", toss: { orderId: "MRI-A42-1-abcdef", orderName: L30, totalAmount: 150000 } });
-  const res = await h.run({ paymentKey: "pk_1", orderId: "MRI-A42-1-abcdef", amount: 150000 });
+  const h = harness({ secret: "test_gsk_abc", toss: { orderId: `MRI-A42-${AT}-abcdef`, orderName: L30, totalAmount: 150000 } });
+  const res = await h.run({ paymentKey: "pk_1", orderId: `MRI-A42-${AT}-abcdef`, amount: 150000 });
   assert.equal(res.code, 200);
   assert.equal(res.body.ok, true);
   assert.equal(res.body.isTest, true);
@@ -375,8 +377,8 @@ test("테스트 키(test_) 결제 — isTest: true · 운영 알림 라벨 · �
 });
 
 test("라이브 결제 — orderId 신청 번호의 consult 를 paid 로(이틀 뒤 「통장을 확인해 줘」 DM 이 가지 않게) · isTest: false", async () => {
-  const h = harness({ secret: "live_gsk_abc", toss: { orderId: "MRI-A42-1733-abcdef", orderName: L30, totalAmount: 135000 } });
-  const res = await h.run({ paymentKey: "pk_1", orderId: "MRI-A42-1733-abcdef", amount: 135000 });
+  const h = harness({ secret: "live_gsk_abc", toss: { orderId: `MRI-A42-${AT}-abcdef`, orderName: L30, totalAmount: 135000 } });
+  const res = await h.run({ paymentKey: "pk_1", orderId: `MRI-A42-${AT}-abcdef`, amount: 135000 });
   assert.equal(res.code, 200);
   assert.equal(res.body.isTest, false);
   assert.equal(res.body.consultNo, 42);
@@ -393,8 +395,8 @@ test("라이브 결제 — orderId 신청 번호의 consult 를 paid 로(이틀 
   assert.ok(intake.includes("paid_status=eq.unpaid"), "입금 전 신청만 묻는다");
   assert.ok(!/status:\s*"cancelled"/.test(intake), "저절로 취소하지 않는다");
   // 신청 번호 없는 주문(결제 직행 ?pay=)은 아무 신청도 바꾸지 않는다
-  const h2 = harness({ toss: { orderId: "MRI-1733-abcdef", orderName: L30, totalAmount: 150000 } });
-  const r2 = await h2.run({ paymentKey: "pk_2", orderId: "MRI-1733-abcdef", amount: 150000 });
+  const h2 = harness({ toss: { orderId: `MRI-${AT}-abcdef`, orderName: L30, totalAmount: 150000 } });
+  const r2 = await h2.run({ paymentKey: "pk_2", orderId: `MRI-${AT}-abcdef`, amount: 150000 });
   assert.equal(r2.code, 200);
   assert.equal(h2.calls.patch.length, 0);
   assert.equal(TC.consultNoFromOrderId("MRI-A9-1-x"), 9);
@@ -487,4 +489,33 @@ test("payment-fail — 새 빈 신청서로 보내지 않는다(중복 방지) �
   assert.ok(!/<a[^>]+href="apply\.html"/.test(html), "apply.html 링크 없음");
   assert.ok(html.includes("history.back()"), "뒤로 가기");
   assert.ok(html.includes("이미 접수된 신청서가 있으니") && html.includes("e_muri") && html.includes("1002-4781-4797"), "이어서 진행 안내");
+});
+
+test("1월 2일부터 옛 화면에서 연 레슨 결제 — 상품 키가 없어도 토스에 보내기 전에 거절 · 그 전에 신청했거나 창을 열었으면 받는다 · 못 읽으면 잠시 뒤 다시", async () => {
+  const stop = Date.parse("2027-01-02T00:00:00+09:00"), before = [{ id: 42, created_at: "2027-01-01T14:59:59Z" }], after = [{ id: 42, created_at: "2027-01-01T15:00:00Z" }];
+  const go = async (orderId, amount, consults, orderName = "레슨 10회 수강권") => { const h = harness({ consults, toss: { orderId, orderName, totalAmount: amount } }); return [await h.run({ paymentKey: "pk", orderId, amount }), h]; };
+  for (const [amount, name] of [[55000, "레슨 10회 수강권"], [105000, "레슨 20회 수강권"], [150000, "레슨 30회 수강권"], [135000, "레슨 30회 수강권"], [480000, "레슨 100회 수강권"], [432000, "레슨 100회 수강권"]])
+    for (const id of [`MRI-${stop}-abcdef`, `MRI-A42-${stop}-abcdef`, "MRI-A42-1-abcdef"]) {
+      let [r, h] = await go(id, amount, after, name);
+      assert.deepEqual([r.code, r.body, h.calls.toss.length, h.calls.patch.length, h.calls.hook.length], [400, { error: "product_stopped", message: "지금은 새로 신청할 수 없는 상품이에요" }, 0, 0, 0], id + amount);
+      if (!id.includes("A42")) continue;
+      [r, h] = await go(id, amount, before, name);                               // 그 전에 신청하고 결제만 남은 분
+      assert.deepEqual([r.code, h.calls.toss.length], [200, 1], id + amount);
+      [r, h] = await go(id, amount, "fail", name);
+      assert.deepEqual([r.code, r.body.error, h.calls.toss.length], [503, "check_failed", 0], id + amount);
+      assert.match(r.body.message, /돈은 나가지 않았으니/);
+    }
+  const [ok, h0] = await go(`MRI-${stop - 1}-abcdef`, 55000, []);                // 그 전에 연 결제창
+  assert.deepEqual([ok.code, h0.calls.select.length], [200, 0]);
+  for (const [name, amount] of [["1:1 정밀 레벨 테스트 (단품)", 20000], ["주말 자유반 (월)", 199000]]) {
+    const [r, h] = await go(`MRI-A42-${stop + 1}-abcdef`, amount, "fail", name);
+    assert.deepEqual([r.code, h.calls.select.length], [200, 0], name);
+  }
+  assert.ok(read("payment-success.html").includes("d.message || d.error"), "결과 화면이 그 글을 보여 준다");
+  assert.ok(/createTossConfirm\(\{[^}]*sbSelect/.test(read("server.js")), "server.js 가 읽는 함수를 준다");
+});
+
+test("신청서 할인 코드 줄은 글자로만 넣는다", () => {
+  assert.ok(!/badgeEl\.innerHTML/.test(APPLY));
+  assert.ok(APPLY.includes("badgeEl.replaceChildren("));
 });
