@@ -2163,7 +2163,7 @@ PATCH /api/trainer-portal/bookings/:id
 | `heldWeek` · `heldToday` | **진행한 강의** — 이번 주 · 오늘 회차 중 출석(`done`)이 하나라도 있는 것(칸에 딸린 회차 · 칸 없이 기록한 회차 하나씩 · 취소 회차 제외). 카드는 「열어둔 칸 N · 진행 M」으로 나눠 쓰기를 권한다 |
 | `attendanceWeek` | 이번 주 출석 수(취소한 출석 · 취소 회차 제외) |
 | `absentWeek` | 이번 주 직강 칸 결석(`no_show`) 수 |
-| `lowUnits[]` | **남은 회차가 `thresholds.courseLowUnits`(2) 이하**인 진행 중 직강생 · 반마다 한 줄 · 적은 순(음수 = 초과 출석이 맨 앞) · 테스트 계정 제외 |
+| `lowUnits[]` | **남은 회차가 `thresholds.courseLowUnits`(2) 이하**인 진행 중 직강생 · 반마다 한 줄 · 적은 순(음수 = 초과 출석이 맨 앞) · 테스트 계정 제외 · 시간으로 산 분은 `minutesLeft` · `minutesTotal` 이 더 온다(회차는 소수 둘째 자리까지) |
 
 - `cards[]` 줄은 그대로다(카드 배치를 바꾸지 않게 따로 둔다). `lessons[]` 의 직강 회차 명단에서 **취소한 출석은 빠진다**.
 
@@ -6765,8 +6765,20 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 - 읽지 못한 알림은 값 없이 칸 이름만 `ops_state` `groble_webhook:unread` 에 최근 5건 남기고 DM.
 ### 9.92.2 원장이 카드 결제를 손으로 올리기 (`owner-card-payment.cjs` · `staff-panel.html` 도구 탭 「카드 결제 넣기」)
 - `POST /api/owner/card-payments` `{ studentId, games: 10|20|30, quantity?, amount?, orderNo, paidOn }` → `{ ok, requestId, cardSent, repeated? }`. 같은 승인 카드가 간다.
+- 직강 시간권은 `games` 대신 `hours: 8|24|48`을 보낸다(둘을 같이 보내면 400 `invalid_body`). 시간권은 결제한 날이 2027-01-09부터, 레슨 회차는 2027-01-01까지만 받는다. 아니면 400 `invalid_date`.
 - 400 `invalid_body` · `invalid_amount` · `invalid_date` · `future_date` · `too_old` / 404 `student_not_found` / 409 `order_used`(이미 승인) · `order_diff`(대기 신청과 내용이 다름 — 앞의 카드를 다시 보낸다) · `order_diff_unsent`(다른데 그 카드도 못 보냄). 내용이 같은 대기 신청이면 누가 만들었든 카드만 다시 간다(`repeated`).
 - 시험: `scripts/groble-webhook.test.cjs` · `scripts/owner-card-payment.test.cjs`.
+
+### 9.92.3 직강 시간권 (2027-01-09부터 · `pass-payment.cjs` · `pass-consent.cjs` · `pass-refund.cjs` · DDL §127 · §128)
+취소 규칙과 앱이 받는 값은 `docs/course-cancel-info.md` 가 정본이다.
+- **승인하면 시간이 들어간다** — 카드 결제든 통장 입금이든 원장이 승인 단추를 누르면 산 시간이 강의로 들어가고 이용 기간(6개월)이 정해진다. 같은 신청은 한 번만 들어간다. 못 넣었으면 카드에 까닭과 「시간 다시 넣기」 단추가 남는다. 1월 9일 전 결제와 옛 강의는 전처럼 손으로 넣는다.
+- **결제 전 동의** — `POST /api/hour-pass/agree` `{ name, discord, hours, offAir, won, version, adult }`(로그인 없음 · 1분에 10번). 동의한 때와 그때 본 글 전문은 서버가 적는다. 409 `not_on_sale` · `version_mismatch` · `guardian_required` / 400 `invalid`(`field`) / 503 `unavailable`.
+- **환불 미리 보기** — `GET /api/owner/refund-preview?studentId=&on=YYYY-MM-DD`(원장만 · `on` 을 안 보내면 오늘). 셈만 하고 돈을 돌려주거나 적지 않는다.
+  - `{ studentId, on, passes: [ … ] }`. 새 규칙이면 `{ courseId, status, rule: "new", paidOn, endsOn, days, paidWon, hours, usedHours, leftHours, within7Days, ended, usedWon, feeWon, refundWon, byUsWon }`. `byUsWon` 은 우리가 수업을 그만둘 때의 금액이다.
+  - 전에 산 회차를 바꾼 시간이면 금액 없이 `{ courseId, status, rule: "old", hours, usedHours, leftHours, fromGames, paidWon }`. 전 환불 규칙으로 원장이 셈하고, 바꾸기 전보다 적게 돌려주지 않는다.
+  - 시간으로 산 강의가 없으면 `passes: []`. 못 읽으면 503.
+- **판매 켜기 전에** — §127, §128 을 실행하고 부팅 점검에서 `course_terms` · `course_strikes` · `pass_agreements` 가 모두 OK 인지 본다. 스위치는 `hour-pass.js` 의 `SALE_OPEN` 하나다.
+- 시험: `scripts/course-pass.test.cjs` · `course-pass-api.test.cjs` · `pass-payment.test.cjs` · `pass-consent.test.cjs`.
 
 - 시험: `scripts/bank-alerts.test.cjs`(앞뒤 1분 · 바로 그 시각) · `scripts/growth-price.test.cjs`(시각이 한 번만 적힘).
 

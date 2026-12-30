@@ -138,3 +138,33 @@ test("새 함수가 아직 없으면 — 분을 보낸 출석은 아무것도 �
   assert.equal((await owner("/course-attendance", b)).status, 200);
   assert.ok(!("p_minutes" in argsOf("record_course_attendance")[0]));
 });
+
+test("수강생 앱 — 예약 칸, 다음 수업, 예약 응답에 취소 값과 남은 분이 온다 · 시간이 모자라면 보여 줄 말", async () => {
+  const bk = { id: 50, slot_id: 900, student_id: 10, status: "booked", games_held: 0, duration_min: null, span_head_id: null, booked_at: START, cancelled_at: null, course_id: 1 };
+  const info = { newRule: true, until: "a", warnUntil: "b", ifNow: "free", warningNo: null, deductMinutes: null, noShowMinutes: 60, nextChangeAt: "a" };
+  const infos = (a) => a.p_items.map(() => ({ ...info, courseId: 1, slotId: 900 }));
+  reset({ slot_bookings: [bk] });
+  rpcOut.course_cancel_infos = infos;
+  const av = await call("student", 10, "/availability?weeks=2"), sm = await call("student", 10, "/summary");
+  assert.deepEqual([av.status, sm.status], [200, 200], JSON.stringify([av.json, sm.json]).slice(0, 400));
+  const found = (o) => (o && typeof o === "object" ? [...(o.cancelInfo ? [o.cancelInfo] : []), ...Object.values(o).flatMap(found)] : []);
+  assert.deepEqual(found(av.json)[0], info);
+  assert.deepEqual(sm.json.nextBooking.cancelInfo, info);
+
+  reset(); rpcOut.course_cancel_infos = infos;
+  rpcOut.book_course_slot = { bookingId: 51, courseId: 1, unitsLeft: "2.67", lessonType: "course" };
+  const ok = await call("student", 10, "/bookings", "POST", { slotId: O("slot", 900) });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.deepEqual([ok.json.cancelInfo, ok.json.minutesLeft, ok.json.minutesTotal], [info, 480, 480]);
+  const said = [];
+  for (const solo of [false, true]) {
+    rpcOut.book_course_slot = { error: "hours_short", solo };
+    const r = await call("student", 10, "/bookings", "POST", { slotId: O("slot", 900) });
+    assert.deepEqual(err(r), [409, "hours_short"]);
+    said.push(r.json.error.message);
+  }
+  assert.ok(said[0] && said[1] && said[0] !== said[1], JSON.stringify(said));
+  // 규칙을 못 정하면 칸을 아예 안 보낸다
+  reset({ slot_bookings: [bk] });
+  assert.equal(found((await call("student", 10, "/summary")).json).length, 0);
+});

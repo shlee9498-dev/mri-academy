@@ -1150,6 +1150,7 @@ module.exports = function mountTrainerPortal(app, deps) {
           displayName: stu[r.studentId]?.name || "?", pubgName: stu[r.studentId]?.pubg_name || null,
           courseLevel: courseProgress.COURSE_KEY_BY_LEVEL[r.level] || null,
           unitsLeft: r.unitsLeft, unitsTotal: r.unitsTotal,
+          ...(r.minutesTotal == null ? {} : { minutesLeft: r.minutesLeft, minutesTotal: r.minutesTotal }),
         })),
       },
       // 최근 수업 기록 변경(§9.29.7) — 트레이너가 고치기 · 취소 · 되살리기를 하면 한 줄씩 · 최근 14일 · 최대 20

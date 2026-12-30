@@ -321,6 +321,7 @@ async function sbDelete(table, filter) {
 const payreqPaidOn = require("./payreq-paid-on.cjs");   // 승인 단계의 「결제한 날」(§9.91.8)
 const passPayMod = require("./pass-payment.cjs");       // 직강 시간권 — 승인하면 산 시간이 들어간다
 const { passOfRequest } = require("./course-hours.cjs");
+const coursePassMod = require("./course-pass.cjs");
 const passPay = passPayMod.passPayment({ sbSelect, sbPatch, sbRpc });
 const { parseLessonDate } = require("./lesson-record.cjs");   // /수업등록 「날짜」 칸 해석
 const lessonRecorder = require("./lesson-record.cjs")({
@@ -9106,6 +9107,8 @@ require("./owner-staff-dm.cjs").mountOwnerStaffDm(app, {
 // ── 원장이 보는 이용 기간(계약 §9.91.8) — 결제일 바로잡기 · 끝나는 날 미루기 · 길이 없이 적힌 그룹 수업 ──
 require("./owner-periods.cjs").mountOwnerPeriods(app, { reqOwner, sbSelect, sbInsert, limit });
 // ── 원장이 회차 넣기(계약 §9.91.9) — 「무료로 드림」 · 「수업 문제로 돌려드림」 을 고르고 넣는다. 디스코드 승인 카드도 같은 함수를 쓴다 ──
+require("./pass-refund.cjs").mountPassRefund(app, { sbSelect, reqOwner, limit });         // 시간권 환불 미리 보기(원장 · 셈만 한다)
+require("./pass-consent.cjs").mountPassConsent(app, { sbSelect, sbInsert });             // 시간권 결제 전 동의(판매 스위치가 꺼져 있으면 받지 않는다)
 // 카드 결제를 원장이 손으로 올리기(§9.92) — 그로블 알림을 확인 못 했을 때. 웹훅과 같은 신청 한 줄 · 같은 승인 카드
 require("./owner-card-payment.cjs").mountOwnerCardPayment(app, { reqOwner, sbSelect, limit, createPayreq: (row) => sbInsert("payment_requests", row),
   payreqCard: (r, o) => (payreqPortalCard ? payreqPortalCard(r, o) : Promise.resolve(false)) });
@@ -10367,6 +10370,10 @@ REQUIRED_SCHEMA.payment_requests =
 // 없어도 감시 크론(runPayreqUnreflected)이 memo 표식·자연키로 판정하므로 선택 등급이다(부팅 warn 만).
 // DDL 실행 후 채워지면 판정 1순위가 되고, #13·#15 같은 "금액이 다른 대응 행"도 연결로 해소된다.
 SCHEMA_OPTIONAL.payment_requests = [...(SCHEMA_OPTIONAL.payment_requests || []), "payment_id", "lesson_enrollment_id"];
+// 직강 시간권(2027-01-09) — 표가 없으면 전과 똑같이 움직인다. 판매 스위치를 켜기 전에 셋 다 OK 여야 한다(실행을 확인하면 필수로 올린다)
+SCHEMA_OPTIONAL.course_terms = ["ends_on"];
+SCHEMA_OPTIONAL.course_strikes = ["units"];
+SCHEMA_OPTIONAL.pass_agreements = ["terms_text"];
 
 // 선택 컬럼 존재 여부를 기동 시 1회 확인한다. 결과는 캐시해 매 요청 재조회하지 않는다.
 //   반환: { "payments.fee_amount": true, ... }
@@ -10485,6 +10492,8 @@ async function remainFromDB() {
     sbSelect("courses", "select=id,student_id,units_total,status,confirmed_units").catch(() => []),
     sbSelect("course_attendance", "select=course_id,units,status").catch(() => []),
   ]);
+  // 시간으로 세는 강의(시간권 · 바꾼 시간) — 알림에 회차 대신 시간으로 적는다. 못 읽으면 전처럼 회차
+  const terms = (await coursePassMod.loadTerms(sbSelect, courses.filter((c) => c.status === "active").map((c) => c.id))) || new Map();
   const stuById = {}; students.forEach((s) => { stuById[s.id] = s; });
   const grantedBy = {}, usedBy = {}, usedByCourse = {};
   for (const e of enrollments) {
@@ -10523,7 +10532,10 @@ async function remainFromDB() {
     }
     // 오너 확인 완료 회차(§58 · 날짜 없음)도 진행분이다 — course-progress.cjs 와 같은 식
     const total = Number(c.units_total || 0), used = (usedByCourse[c.id] || 0) + Number(c.confirmed_units || 0);
-    lectures.push({ id: stu.id, name: stu.name, course_id: c.id, remain: total - used, total, used });
+    const term = terms.get(Number(c.id));
+    if (coursePassMod.isEnded(term)) { lecFiltered[String(stu.name).trim()] ||= "이용 기간 끝남"; continue; }     // 남은 시간을 못 쓴다
+    const r2 = (n) => Math.round(n * 100) / 100;
+    lectures.push({ id: stu.id, name: stu.name, course_id: c.id, remain: r2(total - used), total, used: r2(used), ...(term ? { hourly: true } : {}) });
   }
   return { lessons, lectures, lecFiltered, attendRows: attend.length };
 }

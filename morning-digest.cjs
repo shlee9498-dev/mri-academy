@@ -6,6 +6,7 @@
 //
 // 기억 키(ops_state · 새 표 없음): digest:stats · digest:remain
 
+const { hoursText } = require("./course-hours.cjs");
 const LOW = 2;
 
 // ── 전적 스냅샷 ──────────────────────────────────────────────────────────
@@ -60,6 +61,7 @@ function statsDigest(run, prev, opts = {}) {
 // 0판이 된 날 1번만 — 어제도 0 이면 안 나온다.
 const rKey = (r) => `${r.axis}:${r.id}${r.course_id != null ? ":" + r.course_id : ""}`;
 function remainLine(r) {
+  if (r.hourly) return `${r.remain <= 0 ? "⚠️ " : "· "}${r.name} #${r.id}: 잔여 ${hoursText(r.remain)} (수강 ${hoursText(r.used)} / ${hoursText(r.total)})`;     // 시간으로 산 직강
   const unit = r.axis === "lec" ? "회" : "판";
   const prog = r.axis === "lec" ? `수강 ${r.used}/${r.total}` : `진행 ${r.used}/${r.granted}`;
   return `${r.remain <= 0 ? "⚠️ " : "· "}${r.name} #${r.id}: 잔여 ${r.remain}${unit} (${prog})`;
