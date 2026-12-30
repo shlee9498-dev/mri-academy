@@ -3437,7 +3437,7 @@ if (process.env.DISCORD_TOKEN) {
     if (!itx.isChatInputCommand() || itx.commandName !== "연결신청") return;
     if (!hasSupabase())
       return itx.reply({ content: "지금은 연결 신청을 받을 수 없어요. 잠시 후 다시 해볼까요?\n"
-        + "계속 안 되면 담당 트레이너에게 편하게 물어보세요 💬", ephemeral: true });
+        + "계속 안 되면 이무리 원장님께 편하게 물어보세요 💬", ephemeral: true });
     const claimed = (itx.options.getString("이름") || "").trim().slice(0, 40);
     if (claimed.length < 2)
       return itx.reply({ content: "등록할 때 쓴 이름을 적어주세요 — 2자 이상이면 돼요 ✏️", ephemeral: true });
@@ -3457,14 +3457,14 @@ if (process.env.DISCORD_TOKEN) {
         if (out.code === "name_too_short")
           return itx.editReply("등록할 때 쓴 이름을 적어주세요 — 2자 이상이면 돼요 ✏️");
         return itx.editReply("신청이 저장되지 않았어요. 잠시 후 다시 해볼까요?\n"
-          + "계속 안 되면 담당 트레이너에게 편하게 물어보세요 💬");
+          + "계속 안 되면 이무리 원장님께 편하게 물어보세요 💬");
       }
       await itx.editReply(
         `거의 다 왔어요! 🎉 연결 신청을 받았어요 (#${out.reqId} · 적어주신 이름 「${out.claimed}」)\n`
         + "운영진이 확인하면 DM으로 알려드릴게요 💬\n"
         + "확인이 끝나면 앱에서 다시 로그인하면 바로 보여요.\n"
         // 카드 게시 실패는 우리 쪽 사정이다 — 수강생에게 경고로 던지지 않고 창구만 열어 둔다.
-        + (out.posted ? "" : "\n확인이 조금 늦어질 수 있어요. 급하면 담당 트레이너에게 편하게 물어보세요."));
+        + (out.posted ? "" : "\n확인이 조금 늦어질 수 있어요. 급하면 이무리 원장님께 편하게 물어보세요."));
     } catch (e) {
       console.error("linkreq_failed", e?.status || e?.message);
       await itx.editReply("잠깐 문제가 생겼어요. 잠시 후 다시 해볼까요?");
@@ -4127,7 +4127,7 @@ if (process.env.DISCORD_TOKEN) {
         const stu = sid ? (await sbSelect("students", `select=discord_id&id=eq.${sid}&limit=1`))[0] : null;
         let msg;
         if (!approve) {
-          msg = "입금 확인이 안 됐어요. 입금자명과 금액을 한 번만 봐 주세요. 막히면 담당 트레이너에게 말해 주세요.";
+          msg = "입금 확인이 안 됐어요. 입금자명과 금액을 한 번만 봐 주세요. 막히면 이무리 원장님께 말해 주세요.";
         } else if (q.kind === "상담") {
           msg = "레벨 테스트 입금을 확인했어요.";
         } else {
@@ -8856,7 +8856,7 @@ const GC_REQUIRED = ["agree_lesson", "agree_privacy", "agree_payment"];
 //   아래 문안은 consent.html 의 동의 항목 4개와 「동의 전문 보기」를 글자 그대로 옮긴 것이다.
 //   ⚠️ **consent.html 을 고치면 버전을 올리고 이 상수도 같이 고친다.** 둘이 갈라지면 스냅샷이 거짓이 된다.
 //   버전이 안 맞으면 null 로 두고 로그를 남긴다 — 틀린 문장을 남기느니 비워 두는 편이 낫다.
-const GC_CONSENT_VERSION = "web-2026-09-27.v1";
+const GC_CONSENT_VERSION = "web-2027-01-02.v1";
 const GC_CONSENT_TEXT = [
   "[동의 항목]",
   "1. 수강생이 레슨을 받는 것에 동의합니다. (필수)",
@@ -8875,12 +8875,18 @@ const GC_CONSENT_TEXT = [
   "보유 기간 — 동의일부터 5년(전자상거래법상 계약 기록). 기간이 지나면 개인정보 항목을 파기합니다.",
   "  동의를 철회하셔도 「동의가 있었다」는 기록은 분쟁 대비로 위 기간 동안 남습니다.",
   "제3자 제공 — 하지 않습니다. 법령에 근거가 있는 경우만 예외입니다.",
-  "동의 철회 — 담당 트레이너에게 말씀하시거나 디스코드로 알려주시면 처리합니다.",
+  "동의 철회 — 이무리 원장님께 말씀하시거나 디스코드로 알려주시면 처리합니다.",
   "  철회하면 그 이후의 수업 진행은 보호자와 다시 상의합니다.",
   "만 14세 미만인 경우 개인정보보호법에 따라 법정대리인 동의가 반드시 필요하고,",
   "  확인을 위해 보호자 연락처로 전화를 한 번 드립니다.",
   "동의하지 않을 권리가 있습니다. 다만 필수 항목에 동의하지 않으면 미성년 수강생의 수업을 시작할 수 없습니다.",
 ].join("\n");
+// 판 → 그때 보여 준 전문. 앞 판으로 열어 둔 화면에서 온 제출도 그 판의 글로 저장한다. 저장된 기록은 고치지 않는다.
+const GC_CONSENT_TEXTS = new Map([
+  [GC_CONSENT_VERSION, GC_CONSENT_TEXT],
+  ["web-2026-09-27.v1", GC_CONSENT_TEXT.replace("이무리 원장님께 말씀", "담당 트레이너에게 말씀")],
+]);
+const gcConsentText = (version) => GC_CONSENT_TEXTS.get(version) || null;
 // 분당 3회(관제탑 규격). 전역 rateLimited() 는 10회/분이라 따로 센다.
 const gcHits = new Map();
 function gcRateLimited(ip) {
@@ -8945,8 +8951,8 @@ app.post("/api/guardian-consent", async (req, res) => {
       agree_content: b.agree_content === true,
       signed_name: signed, signed_at: now.toISOString(),
       consent_version: str(b.consent_version, 60) || "unknown",
-      // 버전이 서버 정본과 같을 때만 스냅샷을 남긴다(위 GC_CONSENT_TEXT 주석 참조).
-      consent_text: str(b.consent_version, 60) === GC_CONSENT_VERSION ? GC_CONSENT_TEXT : null,
+      // 서버가 아는 판일 때만 그 판의 스냅샷을 남긴다(위 GC_CONSENT_TEXT 주석 참조).
+      consent_text: gcConsentText(str(b.consent_version, 60)),
       minor_tier: tier,
       // 만 14세 미만은 보호자 확인이 남아 있다는 뜻으로 표시만 해 둔다(설계 §9).
       // 접수 자체를 막지 않는다 — 막으면 보호자가 폼을 다 쓰고 튕긴다.
@@ -8966,9 +8972,9 @@ app.post("/api/guardian-consent", async (req, res) => {
   ownerDM(`보호자 동의 접수 — 수강생 ${name} · 보호자 ${gname}(${rel})`
     + (tier === "under14" ? " · ⚠️ 만 14세 미만 — 확인 전화 필요" : "")).catch(() => {});
   // 버전 불일치는 조용히 넘기지 않는다 — consent_text 가 빈 행이 또 쌓인다.
-  if (str(b.consent_version, 60) !== GC_CONSENT_VERSION)
+  if (!gcConsentText(str(b.consent_version, 60)))
     console.error("gconsent_version_mismatch", str(b.consent_version, 60) || "(없음)", "서버", GC_CONSENT_VERSION);
-  console.log(`[gconsent] #${row?.id} tier=${tier} age=${age} src=web text=${str(b.consent_version, 60) === GC_CONSENT_VERSION ? "저장" : "없음"}`);
+  console.log(`[gconsent] #${row?.id} tier=${tier} age=${age} src=web text=${gcConsentText(str(b.consent_version, 60)) ? "저장" : "없음"}`);
   return res.json({ ok: true });
 });
 
