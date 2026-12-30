@@ -96,9 +96,10 @@ test("입금 전 — 사이트 신청 점검도 조용하다 · 서버에 들어
   const b = mk(row(), true); await b.join();
   assert.deepEqual([b.h.st.dms.length, b.sent.length], [0, 1], "손님 DM 스위치는 그대로");
   assert.ok(b.sent[0].includes("레벨 테스트는 입금이 확인되면 신청이 끝나요") && !b.sent[0].includes("신청 잘 받았어요"));
+  assert.ok(b.sent[0].includes("■ 날짜는 입금이 확인된 뒤에 같이 잡아요\n") && !b.sent[0].includes("편한 시간대"));
   for (const o of [{ registered_by: null }, { paid_status: "paid" }]) {
     const p = mk(row(o), true); await p.join();
-    assert.ok(p.sent[0].includes("레벨 테스트 신청 잘 받았어요") && !p.sent[0].includes("입금이 확인되면"), "옛 방식이거나 입금이 확인됐으면 지금 글");
+    assert.ok(p.sent[0].includes("레벨 테스트 신청 잘 받았어요") && p.sent[0].includes("■ 편한 시간대 2~3개를") && !p.sent[0].includes("입금이 확인"), "옛 방식이거나 입금이 확인됐으면 지금 글");
   }
   const c = mk(row({ registered_by: null }), false); await c.join();
   assert.equal(c.h.st.dms.length, 1, "옛 방식 신청은 종전대로 한 줄");

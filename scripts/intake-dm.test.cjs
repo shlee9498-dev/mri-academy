@@ -40,7 +40,8 @@ test("입금 뒤 신청(§9.93) — 입금 전이면 신청을 받았다고 말�
   const t = d.buildDm({ ...F, held: true }, 20000), old = d.buildDm(F, 20000).split("\n");
   assert.equal(t.split("\n")[0], "gildong_01님, MRI ACADEMY 신청서 적어 주셔서 고마워요! 입금이 확인되면 신청이 끝나요");
   assert.match(t.split("\n")[1], /^최고 티어 다이아, 집중 교정 운영 판단으로 적어 주셨어요\. /);
-  assert.deepEqual(t.split("\n").slice(2), old.slice(2));
+  assert.deepEqual(t.split("\n").slice(2), old.slice(2).map((l) => l.replace("편한 날짜 두세 개를 이 DM에 남겨 주세요", "날짜는 입금이 확인된 뒤에 같이 잡아요")));
+  assert.ok(!t.includes("편한 날짜") && t.includes("\n평일 밤 10시 이후에 맞춰 잡아 드릴게요. 날짜는 입금이 확인된 뒤에 같이 잡아요\n"));
   assert.equal((t.match(/!/g) || []).length, 1);
 });
 
@@ -150,7 +151,7 @@ test("②-1 입금 뒤 신청 — 들어온 때 입금 전이면 그대로 · �
   };
   assert.ok((await go({ registered_by: HELD_BY, paid_status: "unpaid" })).includes(HELD));
   for (const c of [{ registered_by: HELD_BY, paid_status: "paid" }, { registered_by: null, paid_status: "paid" }, { registered_by: null, paid_status: "unpaid" }]) {
-    const t = await go(c); assert.ok(!t.includes(HELD) && t.startsWith("gildong_01님, MRI ACADEMY 신청 고마워요!\n"));
+    assert.equal(await go(c), d.buildDm({ ...F, bpi: "ok" }, 20000), "지금 글과 글자까지 같다");
   }
   assert.ok((await go("throw")).includes(HELD));
 });

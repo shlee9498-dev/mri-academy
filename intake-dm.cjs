@@ -40,6 +40,10 @@ function bpiKind(text) {
 }
 // 첫 줄 — 「입금 뒤 신청」의 입금 전 신청(§9.93)이면 신청을 받았다고 말하지 않는다
 const HEAD = "님, MRI ACADEMY 신청 고마워요!", HEAD_HELD = "님, MRI ACADEMY 신청서 적어 주셔서 고마워요! 입금이 확인되면 신청이 끝나요";
+// 날짜 줄 — 신청서에 되는 시간을 이미 적었으니 입금 전에는 다시 묻지 않는다(12/30)
+const ASK = "편한 날짜 두세 개를 이 DM에 남겨 주세요", ASK_HELD = "날짜는 입금이 확인된 뒤에 같이 잡아요";
+// 입금 전 글 → 지금 글(신청한 뒤 입금이 확인되고 나서 나갈 때)
+const settled = (t) => t.replace(HEAD_HELD, HEAD).replace(ASK_HELD, ASK).replace(/^((?:최고 티어|집중 교정) .*?로) 적어 주셨어요\./m, "$1 받았어요.");
 // 맞춤 DM 본문 — 틀 + 칸 채우기. f = { nick, tier, focus, memo, bpi, playtime } · levelTestWon = 정본 가격
 function buildDm(f, levelTestWon) {
   const nick = one(f.nick, 32) || "신청자";
@@ -60,7 +64,7 @@ function buildDm(f, levelTestWon) {
   lines.push(`- ${REFUND_LINE}`);
   lines.push("");
   const pt = one(f.playtime, 40);
-  lines.push(`${pt ? `${pt}에 맞춰 잡아 드릴게요. ` : ""}편한 날짜 두세 개를 이 DM에 남겨 주세요`);
+  lines.push(`${pt ? `${pt}에 맞춰 잡아 드릴게요. ` : ""}${f.held ? ASK_HELD : ASK}`);
   lines.push(`${nick}님, 궁금한 건 이 DM에 편하게 남겨 주세요`);
   return lines.join("\n");
 }
@@ -176,11 +180,11 @@ function createIntakeDm(deps) {
       const back = await deps.sbPatch("intake_dms", `consult_id=eq.${row.consult_id}&status=eq.flagged&discord_id=is.null`, { status: "waiting" });
       if (!Array.isArray(back) || !back.length) return { matched: true, already: true };
     }
-    // 글은 신청할 때 만들어 둔다 — 그 사이 입금이 확인됐으면 「입금이 확인되면」을 빼고 보낸다
+    // 글은 신청할 때 만들어 둔다 — 그 사이 입금이 확인됐으면 지금 글로 바꿔 보낸다
     if (row.dm_text.includes(HEAD_HELD)) {
       try {
         const c = (await deps.sbSelect("consults", `select=registered_by,paid_status&id=eq.${row.consult_id}&limit=1`))[0];
-        if (c && !isHeldUnpaid(c)) row.dm_text = row.dm_text.replace(HEAD_HELD, HEAD);
+        if (c && !isHeldUnpaid(c)) row.dm_text = settled(row.dm_text);
       } catch (e) { log.error(`[intake-dm] #${row.consult_id} 입금 상태 읽기`, e?.status || e?.message); }
     }
     const out = await sendTo(row, { id: member.id, send: member.send });
