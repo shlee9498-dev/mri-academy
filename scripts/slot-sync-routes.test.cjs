@@ -221,6 +221,7 @@ function seed() {
     ],
     consults: [
       { id: 1, student_name: "상담생", student_id: null, kind: "consult", consult_type: "level_test", status: "scheduled", scheduled_at: ISO("2026-12-05T11:00"), duration_min: 90, handler_id: 1, trainer_id: null },
+      { id: 3, student_name: "입금전", student_id: null, kind: "consult", consult_type: "level_test", status: "scheduled", scheduled_at: ISO("2026-12-05T13:00"), duration_min: 90, handler_id: 1, trainer_id: null, registered_by: "site_deposit_first", paid_status: "unpaid" },   // 입금 뒤 신청(§9.93) — 브리핑에 안 나온다
       { id: 2, student_name: "취소생", student_id: null, kind: "consult", consult_type: "level_test", status: "cancelled", scheduled_at: ISO("2026-12-04T14:00"), duration_min: 90, handler_id: 1, trainer_id: null },
     ],
     slot_open_requests: [],

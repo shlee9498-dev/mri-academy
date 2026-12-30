@@ -8,6 +8,7 @@
 // /go(§9.48 · §9.49 · registered_by='go')는 자기 알림 길이 있어서 여기서 다루지 않는다 — 겹치지 않는다.
 // ⚠️ 결제 · 판수 · 정산은 읽지도 바꾸지도 않는다. paid 확정은 지금처럼 회계 대조(자동 확정 없음).
 // ⚠️ 로그에는 #번호만(이름 · 디코 · 연락처 없음).
+const { HELD_BY, isHeldUnpaid } = require("./level-test-intake.cjs");
 const SINCE = "2026-11-03T11:30:00Z";        // 이 시각 뒤 신청만(배포 날 옛 신청에 DM 이 몰리지 않게 · 11/3 20시 30분 KST · 그 뒤 사이트 신청 0건 실측)
 const WINDOW_MS = 24 * 3600_000;
 const NUDGE_MS = [30 * 60_000, 60 * 60_000];  // 일정 없음 재알림 두 번
@@ -129,7 +130,7 @@ function createSiteIntake(deps) {
   //   opts.dmSent — §9.57 맞춤 DM 이 이미 갔으면 웰컴 DM 은 보내지 않는다(한 사람에게 두 통 없음) · 원장 줄에 「맞춤 DM 보냄」
   async function onMemberJoin(member, opts = {}) {
     const since = new Date(now() - 7 * 86400_000).toISOString();
-    const rows = await deps.sbSelect("consults", `select=id,discord_handle,status,scheduled_at&source=eq.site&registered_by=is.null&linked_consult_id=is.null&status=eq.pending&discord_handle=not.is.null&created_at=gte.${since}&limit=100`);
+    const rows = await deps.sbSelect("consults", `select=id,discord_handle,status,scheduled_at,registered_by,paid_status&source=eq.site&or=(registered_by.is.null,registered_by.eq.${HELD_BY})&linked_consult_id=is.null&status=eq.pending&discord_handle=not.is.null&created_at=gte.${since}&limit=100`);
     const r = matchMember(rows, member);
     if (!r) return { matched: false };
     const cards = new Map();
@@ -137,7 +138,8 @@ function createSiteIntake(deps) {
     if (!(await claim(r.id, "welcome_dm_at"))) return { matched: true, already: true };
     let welcomed = false;
     if (!opts.dmSent && (deps.welcomeOn ? deps.welcomeOn() : welcomeOn()) && member.send) { try { await member.send(WELCOME_TEXT(member.displayName || member.username)); welcomed = true; } catch (_) { welcomed = false; } }
-    if (deps.ownerDiscordId) await deps.dm(String(deps.ownerDiscordId), `👋 #${r.id} 신청자가 MRI 서버에 들어왔어 · 디코 ${one(r.discord_handle, 40)}${opts.dmSent ? " · 맞춤 DM 보냄" : welcomed ? " · 안내 DM 보냄" : ""}`);
+    // 「입금 뒤 신청」은 입금 전에 원장 줄을 보내지 않는다 — 들어왔다는 말은 신청이 끝날 때 같이 간다(§9.93)
+    if (deps.ownerDiscordId && !isHeldUnpaid(r)) await deps.dm(String(deps.ownerDiscordId), `👋 #${r.id} 신청자가 MRI 서버에 들어왔어 · 디코 ${one(r.discord_handle, 40)}${opts.dmSent ? " · 맞춤 DM 보냄" : welcomed ? " · 안내 DM 보냄" : ""}`);
     log.log(`[site-intake] join #${r.id}${welcomed ? " welcomed" : ""}`);
     return { matched: true, id: r.id, welcomed };
   }

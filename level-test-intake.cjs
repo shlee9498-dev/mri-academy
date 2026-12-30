@@ -46,13 +46,18 @@ const ERROR_TEXT = {
 // 신청 완료 화면에 실을 연락 길(§9.67 · 오너 11/10 「신청접수할때나한테친추 주시는거까지」) — 값의 정본은 여기 하나(초대 = discord.html 이 현재 초대로 넘긴다)
 const CONTACT = Object.freeze({ discordInvite: "https://mriacademy.gg/discord", ownerDiscord: "e_muri" });
 
+// 「입금 뒤 신청」 표시(§9.93 · deposit-first.cjs) — 이 값이 registered_by 에 있으면 입금이 확인될 때까지 신청으로 치지 않는다. 신청이 끝나면 비운다
+const HELD_BY = "site_deposit_first";
+const isHeld = (r) => !!r && r.registered_by === HELD_BY;
+const isHeldUnpaid = (r) => isHeld(r) && r.paid_status !== "paid";
+
 // 30분 안 같은 사람의 「입금 대기」 신청(§9.66.5) — 게임 닉 · 디코 아이디는 대소문자 무시 · 플랫폼 같음 · 사이트 접수 · 미입금
 const DUP_MS = 30 * 60_000;
 const lowerKey = (s) => String(s || "").trim().toLowerCase().replace(/^@/, "");
 async function findRecentDuplicate(sbSelect, { nick, platform, discord, now }) {
   if (!nick || !platform || !discord) return null;
   const since = new Date(now - DUP_MS).toISOString();
-  const rows = await sbSelect("consults", `select=id,game_nick,platform,discord_handle,depositor_name,memo,tier_note,created_at&source=eq.site&registered_by=is.null`
+  const rows = await sbSelect("consults", `select=id,game_nick,platform,discord_handle,depositor_name,memo,tier_note,created_at,registered_by&source=eq.site&or=(registered_by.is.null,registered_by.eq.${HELD_BY})`
     + `&intake_state=eq.awaiting_deposit&paid_status=eq.unpaid&platform=eq.${encodeURIComponent(platform)}&created_at=gte.${encodeURIComponent(since)}&order=id.desc&limit=20`);
   return (rows || []).find((r) => lowerKey(r.game_nick) === lowerKey(nick) && lowerKey(r.discord_handle) === lowerKey(discord)) || null;
 }
@@ -195,9 +200,10 @@ function createLevelTestIntake(deps) {
     if (running) return { skipped: "running" };
     running = true;
     try {
-      const rows = await all("id,status,done_at,paid_status,intake_state,deposit_due_at,discord_handle,game_nick,platform,best_tier,tier_note,avg_damage,damage_basis,play_slots,avail_windows,focus", "paid_status=eq.paid");
+      const rows = await all("id,registered_by,status,done_at,paid_status,intake_state,deposit_due_at,discord_handle,game_nick,platform,best_tier,tier_note,avg_damage,damage_basis,play_slots,avail_windows,focus", "paid_status=eq.paid");
       let confirmed = 0, asked = 0;
       for (const r of rows) {
+        if (isHeld(r)) continue;                                   // 「입금 뒤 신청」은 deposit-first.cjs 가 카드까지 보내고 끝낸다
         try {
           const got = await deps.sbPatch("consults", `id=eq.${r.id}&intake_state=eq.awaiting_deposit`, { intake_state: "confirmed", updated_at: iso() });
           if (!(Array.isArray(got) && got.length)) continue;
@@ -214,4 +220,4 @@ function createLevelTestIntake(deps) {
   return { tick };
 }
 
-module.exports = { DUP_MS, findRecentDuplicate, CONTACT, ERROR_TEXT, validDiscord, DUE_MS, TIERS, tierOf, joinTierNote, BLOCKS, isV2, parseV2, windowsText, playText, confirmedLine, unpaidText, createLevelTestIntake };
+module.exports = { HELD_BY, isHeld, isHeldUnpaid, askState, SENDING_BACK, DUP_MS, findRecentDuplicate, CONTACT, ERROR_TEXT, validDiscord, DUE_MS, TIERS, tierOf, joinTierNote, BLOCKS, isV2, parseV2, windowsText, playText, confirmedLine, unpaidText, createLevelTestIntake };

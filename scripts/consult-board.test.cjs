@@ -595,6 +595,18 @@ test("끝남 — 칸 없는 상담만 · 진행자 = 누른 사람 · 앞으로�
   assert.equal((await call(4, `/consults/${C(3)}/done`, "POST", { at: "어제" })).status, 400);
 });
 
+test("§9.93 입금 뒤 신청 — 입금 전에는 시간을 못 잡고 끝낼 수도 없다 · 메모 · 취소는 된다 · 입금되면 잡힌다", async () => {
+  fresh();
+  db.consults.push({ ...CONSULT_BLANK, id: 95, source: "site", student_name: "손님", trainer_id: 5, registered_by: "site_deposit_first", created_at: new Date(clock).toISOString(), registered_at: "2026-10-01" });
+  const at = new Date(clock + DAY).toISOString();
+  assert.equal((await call(4, `/consults/${C(95)}`, "PATCH", { scheduledAt: at })).json.error.code, "deposit_waiting");
+  assert.equal((await call(4, `/consults/${C(95)}/done`, "POST")).json.error.code, "deposit_waiting");
+  assert.equal((await call(4, `/consults/${C(95)}`, "PATCH", { note: "메모" })).status, 200);
+  assert.equal(db.consults.find((r) => r.id === 95).scheduled_at, null);
+  db.consults.find((r) => r.id === 95).paid_status = "paid";
+  assert.equal((await call(4, `/consults/${C(95)}`, "PATCH", { scheduledAt: at })).status, 200);
+});
+
 // ════════ POST /consults/:id/result ════════
 test("결과 — 고민 중 · 등록은 끝난 카드만 · 안 함은 언제든 · 등록은 active 수강생만 · 지우기", async () => {
   fresh();

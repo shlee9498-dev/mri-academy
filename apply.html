@@ -551,7 +551,7 @@ form,.steps{display:grid;gap:16px}
         <span>디스코드에서 <b id="ownerId"></b> 에게 친구 추가를 보내 주세요</span>
         <button type="button" class="copy-btn" id="copyOwner" data-copy="">아이디복사</button>
       </div>
-      <p class="dep-note">친구 추가가 되면 원장이 DM으로 일정을 잡아 드려요 💬</p>
+      <p class="dep-note" id="friendNote">친구 추가가 되면 원장이 DM으로 일정을 잡아 드려요 💬</p>
     </div>
     <h2 class="dep-h">아래 계좌로 보내 주세요</h2>
     <div class="pay-line">
@@ -571,7 +571,7 @@ form,.steps{display:grid;gap:16px}
       <span>입금자명 <b id="depWho"></b></span>
       <button type="button" class="copy-btn" id="copyWho" data-copy="">입금자명복사</button>
     </div>
-    <p class="dep-note"><b id="depDue"></b>까지 입금해 주세요. 늦어져도 신청은 닫히지 않아요</p>
+    <p class="dep-note"><b id="depDue"></b>까지 입금해 주세요. <span id="depLate">늦어져도 신청은 닫히지 않아요</span></p>
     <div class="msg" id="depMsg"></div>
 
     <h2 class="dep-h">입금한 뒤에는</h2>
@@ -842,6 +842,7 @@ form.addEventListener("submit", async (e) => {
     if (window.mriTrack) mriTrack("apply_submit", { apply_type: payload.applyType, inflow: payload.source, utm_source: payload.utm_source || "(none)" });
     form.hidden = true;
     document.getElementById("receivedText").textContent = typeof d.received === "string" && d.received.trim() ? d.received.trim().slice(0, 80) : "받았어요. 확인하고 알려 드릴게요";
+    if (d.pendingDeposit === true) pendingTexts(document.getElementById("receivedText").textContent);
     document.getElementById("receivedBox").hidden = false;
     // 계좌이체 안내는 늘 같이 채워 둔다 — 결제창에서 「계좌이체로 신청하기」 한 번이면 그대로 열린다(접수는 이미 끝남)
     startDeposit(payload.applyType, depositor, d.consultNo, d.depositDueAt, d.depositorName, !PAYMENT_LIVE);
@@ -1064,6 +1065,13 @@ function showContact(c){
   document.getElementById("ownerId").textContent = owner;
   document.getElementById("copyOwner").dataset.copy = owner;
   box.hidden = false;
+}
+// 입금 뒤 신청(§9.93) — 서버가 pendingDeposit 을 줄 때만 「신청이 끝났다」로 읽히는 말을 바꾼다
+function pendingTexts(text){
+  document.getElementById("receivedText").hidden = true;
+  document.querySelector("#receivedBox b").textContent = text;   // 큰 글씨 자리에
+  document.getElementById("friendNote").textContent = "입금이 확인되면 원장이 DM으로 일정을 잡아 드려요 💬";
+  document.getElementById("depLate").textContent = "늦어져도 적어 주신 내용은 남아 있어요";
 }
 let depositType = "";   // 계좌이체 안내에 깔린 신청 종류(begin_checkout transfer 용)
 function startDeposit(applyType, depositor, consultNo, dueIso, depositorName, reveal = true){

@@ -88,6 +88,7 @@ const inflowMod = require("./inflow.cjs");
 const morningDigest = require("./morning-digest.cjs");   // 아침 보고 2종 — 어제와 달라진 것만(11-11)
 const levelTestIntakeMod = require("./level-test-intake.cjs");
 const closedTrainers = require("./closed-trainers.cjs");   // 새로 받지 않는 트레이너(§9.90)
+const depositFirstMod = require("./deposit-first.cjs");   // 레벨 테스트 「입금 뒤 신청」(§9.93)
 const lessonIntake = require("./lesson-intake.cjs");       // 새 신청은 누구 앞으로 · 언제 못 받나(§9.91)
 const bankMatchMod = require("./bank-match.cjs");   // 입금자명 번호(§9.64.3)
 const bpiTextMod = require("./bpi-text.cjs");   // 웹 신청 BPI 줄 경쟁전 · 일반 나눔(계약 §9.64.7)   // 레벨 테스트 신청 v2(계약 §9.64)
@@ -5997,6 +5998,9 @@ app.post("/api/apply", async (req, res) => {
     //   · 전화번호는 여기까지만 온다. 수강생 포털 API 응답에는 어떤 경로로도 넣지 않는다.
     let savedConsultId = null;   // §9.57 첫 연락 DM 이 쓴다
     let depositorCode = null;    // v2 입금자명(§9.64.3)
+    // 입금 뒤 신청(§9.93) — 스위치가 켜져 있으면 입금이 확인될 때까지 카드 · 원장 글을 붙잡아 둔다. held = 실제로 그렇게 저장된 신청
+    const holdWanted = v2 && await depositFirst.wants(b.applyType);
+    let held = false;
     try {
       // ⚠️ 2026-09-17 실측 정정: §22d 7컬럼이 9/4 에 REQUIRED_SCHEMA 로 승격되면서 probeOptionalSchema 가 더는
       //   프로브하지 않아 has() 가 전부 false 였다 — 9/4 이후 신청 3건(8·9·10)이 source·phone·platform·game_nick·
@@ -6038,6 +6042,7 @@ app.post("/api/apply", async (req, res) => {
       // v2 — 입금 대기로 저장(칸이 없는 배포면 그 칸만 빠지고 memo 에 일정 한 줄)
       if (v2p) {
         for (const [k, v] of Object.entries(v2p.fields)) if (has(k)) row[k] = v;
+        if (holdWanted) row.registered_by = levelTestIntakeMod.HELD_BY;
         if (!has("avail_windows")) memoParts.push(`가능 일정: ${levelTestIntakeMod.windowsText(v2p.fields.avail_windows)}`);
       }
       if (memoParts.length) row.memo = memoParts.join(" · ").slice(0, 500);
@@ -6046,7 +6051,7 @@ app.post("/api/apply", async (req, res) => {
       if (v2p && has("intake_state")) {
         const prev = await levelTestIntakeMod.findRecentDuplicate(sbSelect, { nick: row.game_nick, platform: row.platform, discord: row.discord_handle, now: Date.now() }).catch(() => null);
         if (prev) {
-          const { deposit_due_at, intake_state, ...upd } = Object.fromEntries(Object.entries(row).filter(([k]) => !["kind", "status", "source"].includes(k)));
+          const { deposit_due_at, intake_state, registered_by, ...upd } = Object.fromEntries(Object.entries(row).filter(([k]) => !["kind", "status", "source"].includes(k)));
           if (upd.tier_note) upd.tier_note = levelTestIntakeMod.joinTierNote(prev.tier_note, upd.tier_note);   // 앞 신청의 티어 메모는 지우지 않는다
           upd.memo = [prev.memo, `재신청 합침 ${new Date(Date.now() + 9 * 3600_000).toISOString().slice(5, 16).replace("T", " ")} KST`, row.memo].filter(Boolean).join(" | ").slice(0, 1000);
           const got = await sbPatch("consults", `id=eq.${prev.id}&intake_state=eq.awaiting_deposit&paid_status=eq.unpaid`, upd).catch(() => null);
@@ -6054,6 +6059,7 @@ app.post("/api/apply", async (req, res) => {
         }
       }
       if (!merged) savedConsultId = (await sbInsert("consults", row))?.id || null;
+      held = !!savedConsultId && levelTestIntakeMod.isHeld(merged || row);    // 앞 신청에 합쳤으면 앞 신청의 방식을 따른다
       // v2 입금자명 = 이름 + 신청 번호 끝 두 자리(§9.64.3 · 오너 11/9 「번호 붙이기」) — 통장 짝 찾기가 이 이름부터 본다
       if (v2p && savedConsultId && !merged && has("depositor_name")) {
         depositorCode = `${clip(String(b.depositor || b.name).trim(), 36)}${bankMatchMod.consultCode(savedConsultId)}`;
@@ -6063,9 +6069,15 @@ app.post("/api/apply", async (req, res) => {
       // 값은 로그에 남기지 않는다(신청자 개인정보). 실패 사실과 코드만.
       console.error("apply_consult_save_failed", e?.message);
     }
+    // 입금 뒤 신청은 저장이 전부다(카드가 안 나간다) — 저장하지 못했으면 손님에게 말하고 오너에게 알린다
+    if (holdWanted && !savedConsultId) {
+      depositFirst.saveFailed({ nick: b.nickname, discord: b.discord }).catch((e) => console.error("apply_save_failed_notice", e?.status || e?.message));
+      return res.status(503).json({ error: "apply_save_failed", message: depositFirstMod.SAVE_FAILED_TEXT });
+    }
+    if (held) await depositFirst.hold(savedConsultId, embed);
 
     // 원장에게 바로 한 통(§9.91) — 신청이 채널 글로만 가면 늦게 본다. 실명 · 연락처는 쓰지 않는다. 기다리지 않는다(신청 응답을 늦추지 않음).
-    if (process.env.MRI_OWNER_ID) {
+    if (process.env.MRI_OWNER_ID && !held) {
       Promise.resolve(discordDM(process.env.MRI_OWNER_ID, lessonIntake.ownerNotice({ id: savedConsultId, applyType: clip(b.applyType, 50), nick: clip(b.nickname, 40),
         windows: v2p ? levelTestIntakeMod.windowsText(v2p.fields.avail_windows) : "", returning: route.returning })))
         .then((ok) => { if (!ok) console.error(`[apply] #${savedConsultId ?? "-"} 원장 알림 실패`); })
@@ -6073,16 +6085,16 @@ app.post("/api/apply", async (req, res) => {
     }
 
     // wait=true — 카드 글 번호(id · channel_id)를 받아 §9.57 이 같은 글에 「봇 DM 보냄」 한 줄을 고쳐 단다
-    const wr = await fetch(WEBHOOK + (WEBHOOK.includes("?") ? "&" : "?") + "wait=true", {
+    const wr = held ? null : await fetch(WEBHOOK + (WEBHOOK.includes("?") ? "&" : "?") + "wait=true", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ username: "수강신청봇", embeds: [embed] }),
     });
-    if (!wr.ok) {
+    if (wr && !wr.ok) {
       console.error("webhook_error", wr.status);
       return res.status(502).json({ error: "webhook_failed" });
     }
-    const card = await wr.json().catch(() => null);
+    const card = wr ? await wr.json().catch(() => null) : null;
     // 웹 신청 첫 연락 — 봇 맞춤 DM(§9.57 · 스위치 ops_state 'intake_dm:on'). 기다리지 않는다(신청 응답을 늦추지 않음 · 실패는 로그 한 줄).
     if (intakeDm && savedConsultId) {
       intakeDm.onApply({
@@ -6109,7 +6121,7 @@ app.post("/api/apply", async (req, res) => {
       }).catch((e) => console.error("consult_sheet_error", e?.message));
     }
     // 완료 화면 연락 길(§9.67) — 디코 초대 · 원장 디코 아이디(친구 추가) · 옛 화면에도 같이 실어 둔다(안 쓰면 무시)
-    res.json(v2p ? { ok: true, depositDueAt: v2p.fields.deposit_due_at, consultNo: savedConsultId, depositorName: depositorCode, contact: levelTestIntakeMod.CONTACT, received: lessonIntake.RECEIVED_TEXT, ...(discountNote ? { discount: discountNote } : {}) }
+    res.json(v2p ? { ok: true, depositDueAt: v2p.fields.deposit_due_at, consultNo: savedConsultId, depositorName: depositorCode, contact: levelTestIntakeMod.CONTACT, received: held ? depositFirstMod.PENDING_TEXT : lessonIntake.RECEIVED_TEXT, ...(held ? { pendingDeposit: true } : {}), ...(discountNote ? { discount: discountNote } : {}) }
       : { ok: true, contact: levelTestIntakeMod.CONTACT, received: lessonIntake.RECEIVED_TEXT, ...(discountNote ? { discount: discountNote } : {}) });
   } catch (e) {
     console.error("apply_error", e);
@@ -7735,7 +7747,20 @@ const trainerPick = require("./trainer-pick.cjs").createTrainerPick({
     const u = await botClient.users.fetch(String(oid)); await u.send({ content: text, components }); return true;
   },
 });
+// 레벨 테스트 「입금 뒤 신청」(§9.93 · deposit-first.cjs) — 스위치 ops_state 'level_test:deposit_first'(행 없음 = 꺼짐 = 옛 방식)
+const depositFirst = depositFirstMod.createDepositFirst({
+  sbSelect, sbPatch, sbInsert, stateGet: opsStateGetStrict, stateSet: opsStateSetStrict, dm: discordDM,
+  ownerId: () => process.env.MRI_OWNER_ID, fee: () => require("./intake-api.cjs").levelTestWon(),
+  post: async (body) => {
+    const url = process.env.DISCORD_APPLY_WEBHOOK; if (!url) return false;
+    const r = await fetch(`${url}${url.includes("?") ? "&" : "?"}wait=true`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "수강신청봇", ...body }), signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) console.error("[deposit-first] webhook", r.status);
+    return r.ok;
+  },
+});
 const bankMatch = require("./bank-match.cjs").createBankMatch({
+  levelTest: depositFirst,                                            // 레벨 테스트비와 같은 입금 글에 기다리는 신청 단추(§9.93)
   // 통장 짝 반영 승인 → 담당이 비었으면 고르기 DM(§9.90) · 유비서 결제 확인 안내(Item 687 · 기본 OFF)
   afterApprove: (info) => {
     if (info && info.trainerId == null) trainerPick.tick().catch((e) => console.error("trainer_pick", e?.status || e?.message));
@@ -9084,6 +9109,9 @@ const siteIntakeMod = require("./site-intake.cjs");
       const ltIntake = levelTestIntakeMod.createLevelTestIntake({ sbSelect, sbPatch, sbInsert, dm: discordDM, ownerDiscordId: process.env.MRI_OWNER_ID });
       const runLt = () => ltIntake.tick().catch((e) => console.error("[level-test] tick", e?.status || e?.message));
       setInterval(runLt, 60_000).unref?.();
+      const runHeld = () => depositFirst.tick().catch((e) => console.error("[deposit-first] tick", e?.status || e?.message));
+      setInterval(runHeld, 60_000).unref?.();
+      if (botClient) botClient.on("interactionCreate", (itx) => depositFirst.handle(itx).catch((e) => console.error("[deposit-first] button", e?.status || e?.message)));
       const runDm = () => intakeDm.tick().catch((e) => console.error("[intake-dm] tick", e?.status || e?.message));
       setInterval(runDm, 60_000).unref?.();
       // 유비서 복기 DM 2종(§9.72) — 스위치 ops_state 'review_dm:on'(행 없음 = 꺼짐 · only = 시험 수강생만) · 5분마다

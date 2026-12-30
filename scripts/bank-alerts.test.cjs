@@ -2387,3 +2387,24 @@ test("§9.45.8 × §9.92 12월 31일에 넣은 옛 가격 — 알림이 1월에 
     for (const first of [45000, 55000]) for (const at of [LAST, NEW]) assert.equal((await pay(at, late, first)).points(), 10, `먼저 승인 ${first} · ${at} · ${late}`);
   }
 });
+
+test("§9.93 레벨 테스트비 입금 — 짝이 없거나 이름만 맞으면 기다리는 신청 단추를 붙인다 · 번호까지 맞아 저절로 끝났거나 결제 신청의 돈이면 안 붙인다", async () => {
+  const calls = [];
+  const levelTest = { attach: async ({ alert, pick, text, components }) => { calls.push(pick); return { text: `${text}\n단추`, components: [...components, { type: 1, components: [{ custom_id: `ltpaid:ask:1:${alert.id}` }] }] }; } };
+  const run = async (consults, who, requests = []) => {
+    const db = { bank_alerts: [{ id: 1, amount: 20000, counterparty: who, direction: "in", occurred_at: new Date(NOW).toISOString(), received_at: new Date(NOW).toISOString() }], consults, payment_requests: requests }, dms = [];
+    const match = m.createBankMatch({ levelTest, now: () => NOW, log: { log() {}, warn() {}, error() {} }, levelTestFee: async () => 20000, products: async () => [],
+      sbSelect: async (t, q) => (t === "consults" ? db.consults.filter((r) => r.paid_status === "unpaid" && (!/fee=eq\.20000/.test(q))) : t === "payment_requests" ? (/status=eq\.pending&amount/.test(q) ? db.payment_requests : []) : []),
+      sbPatch: async (t, f, p) => { const r = (db[t] || []).filter((x) => new RegExp(`(^|&)id=eq\\.${x.id}(&|$)`).test(f)); r.forEach((x) => Object.assign(x, p)); return r; },
+      notifyOwner: async (text, extra) => { dms.push({ text, components: extra.components }); return true; } });
+    await match.onSaved({ ...db.bank_alerts[0] });
+    return dms[0];
+  };
+  const c = (o = {}) => ({ id: 148, student_name: "홍길동", kind: "consult", fee: 0, paid_status: "unpaid", status: "pending", depositor_name: "홍길동48", created_at: ago(3), ...o });
+  assert.match((await run([], "모르는사람")).text, /단추$/); assert.deepEqual(calls.splice(0), [0]);
+  assert.match((await run([c()], "홍길동")).text, /단추$/); assert.deepEqual(calls.splice(0), [148]);
+  const auto = await run([c()], "홍길동48");
+  assert.match(auto.text, /입금 완료로 바꿨어요/); assert.deepEqual(calls.splice(0), []);
+  await run([], "홍길동", [{ id: 7, status: "pending", student_name: "홍길동", kind: "상담", amount: 20000, created_at: ago(3) }]);
+  assert.deepEqual(calls, []);
+});
