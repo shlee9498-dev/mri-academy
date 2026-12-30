@@ -155,6 +155,10 @@ test("트레이너가 바꾸거나 취소 — 담당 몫은 원장에게 · 3시
   d = await change(22, 5, true); assert.deepEqual(d.map((x) => x[0]), ["t4"]); assert.match(d[0][1], /3시간 안 취소/);
   assert.deepEqual(await change(4, 5, false), []);
   d = await change(4, 22, false); assert.deepEqual(d.map((x) => x[0]), ["t22"]);
+  // 원장이 담당인 수업 — 늦게 바꿔도 한 통 · 원장이 직접 바꾸면 안 보낸다
+  d = await change(22, 4, true); assert.deepEqual(d.map((x) => x[0]), ["t4"]); assert.match(d[0][1], /3시간 안 취소/);
+  d = await change(22, 4, false); assert.deepEqual(d.map((x) => x[0]), ["t4"]); assert.match(d[0][1], /담당 수강생 예약 취소/);
+  assert.deepEqual([await change(4, 4, false), await change(4, 4, true)], [[], []]);
 });
 
 test("남은 회차 모자람 — 원장이 받고 누구 회차인지 적는다 · 담당까지 켜도 원장에게 한 통", async () => {
@@ -227,4 +231,19 @@ test("server.js — 티어가 오른 분 · 안 닫은 수업 · 보류 알림�
   assert.match(cut("async function runUnclosedLessonsAlert", "\n}"), /unclosedLessons\.byRecipient\(rows, staff\)/);
   const hold = cut("async function runHoldDigest", "\n}");
   assert.match(hold, /closedTrainers\.noticeTo\(t\)/); assert.doesNotMatch(hold, /discordDM\(t\.discord_id/);
+});
+
+test("아무에게도 못 가는 알림 — 서버 기록에 까닭 한 줄 · 같은 까닭은 한 시간에 한 번 · 이름과 디스코드 번호는 안 적는다", async () => {
+  const lines = [], log = { warn: (s) => lines.push(s) }, t = Date.now();
+  for (const now of [t, t + 60_000, t + 3599_999, t + 3600_000]) assert.equal(closed.noticeMiss("시험 알림", closed.NO_OWNER, { log, now }), false);
+  assert.deepEqual(lines, Array(2).fill("[notice] 못 보냄 · 시험 알림 · 원장 번호(MRI_OWNER_ID)가 비어 있음"));
+  const warn = console.warn, got = []; console.warn = (s) => got.push(String(s));
+  try {
+    assert.equal(closed.noticeTo({ id: 77, name: "가짜 트레이너", discord_id: "" }), null);
+    assert.equal(closed.noticeTo({ ...STAFF[2] }, ""), null);
+  } finally { console.warn = warn; }
+  assert.ok(got.some((s) => /직원 #77 몫 알림 · 디스코드 번호가 비어 있음/.test(s)), got.join());
+  assert.ok(got.every((s) => !/가짜 트레이너|마감A|t5/.test(s)));
+  const srv = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  assert.ok((srv.match(/closedTrainers\.NO_OWNER/g) || []).length >= 5, "원장에게 가는 글이 멈추는 곳마다 한 줄");
 });

@@ -6,6 +6,7 @@ const { dayUnknown, dayOf, fixPaidOn, ruleText } = require("./payreq-paid-on.cjs
 const { payDay } = require("./voucher-rules.cjs");
 const { NEW_RULES_FROM } = require("./lesson-rules.js");
 const { HELD_BY, isFree } = require("./level-test-intake.cjs");
+const { LESSON_STOP_MS } = require("./course-hours.cjs");
 // ═══════════════ 입금 알림 → 열린 신청 짝 찾기 · 오너 DM (계약 §9.45 · docs/bank-alerts.md §9 · 지휘 10/28) ═══════════════
 // 통장 알림(bank_alerts 한 줄)이 「입금 · 금액 읽음」이면 열린 신청 셋 중에서 짝 후보를 찾아 오너에게 DM 한 통을 보낸다.
 // ⚠️ payments 행 · 결제 신청 승인은 서버가 혼자 만들지 않는다(통장 1줄 = payments 1행은 지금처럼 회계 대조 · 오너가 지킨다).
@@ -192,6 +193,13 @@ function oldPriceNote(alert, products) {
   const at = Date.parse(alert.occurred_at || "");
   if (!Number.isFinite(at)) return "통장에 들어온 시각을 못 읽어서 옛 가격을 저절로 넣지 않았어요 · 12월 31일까지 들어온 돈이면 옛 가격이 맞아요";
   return at < OLD_PRICE_END ? null : "1월 1일부터 들어온 옛 가격이라 저절로 넣지 않았어요 · 옛 가격으로 받을지 정해 주세요";
+}
+// 1월 2일부터 새로 팔지 않는 레슨 금액(55,000 · 105,000 · 480,000 …) — 그날부터 들어왔는데 신청이 없으면 저절로 넣지 않고 원장에게 묻는다.
+//   그 전에 들어온 돈과 신청해 둔 분의 입금은 종전대로다. 은행 시각을 못 읽었으면 알림이 온 때로 본다(알림이 그 전에 왔으면 돈도 그 전에 들어왔다)
+function lessonStopNote(alert, products) {
+  if ((products || []).length !== 1 || products[0].kind !== "판수" || products[0].oldPrice) return null;
+  const at = [alert.occurred_at, alert.posted_at, alert.received_at].map((t) => Date.parse(t || "")).find(Number.isFinite);
+  return at < LESSON_STOP_MS ? null : "1월 2일부터 새로 팔지 않는 레슨 금액이라 저절로 넣지 않았어요 · 그 전에 신청한 분인지 봐 주세요";
 }
 // 통장 입금으로 승인하면 안 되는 신청이면 까닭과 할 일 한 줄 — 카드 결제 · 멈춘 신청 · 결제한 날을 모르는 신청(§9.92.1). 전에 보낸 버튼도 누를 때 여기서 막힌다
 function requestStop(q) {
@@ -774,9 +782,10 @@ function createBankMatch(deps) {
     return (await freeRequests(rows, alert)).map((r) => ({ kind: "payment_request", id: r.id, name: depositorName(r), amount: r.amount, created_at: r.created_at, product: r.kind || null, student_id: r.student_id || null }));
   }
 
+  // 새로 팔지 않는 레슨 금액(1월 2일부터 · 신청 없이 온 것)도 같은 길로 묻는다.
   // 옛 가격 입금(§9.92) — 12월 31일까지 들어온 돈은 종전대로(명부 한 명이면 저절로) · 그 뒤거나 시각을 못 읽었으면 저절로 넣지 않고 원장에게 묻는다(버튼은 그대로).
   function askOldPrice(inf, alert) {
-    const note = inf && oldPriceNote(alert, inf.products);
+    const note = inf && (oldPriceNote(alert, inf.products) || (inf.picks.some((p) => p.kind === "request") ? null : lessonStopNote(alert, inf.products)));
     if (!note) return inf;
     inf.ambiguous.push({ kind: "old_price" });
     inf.hints.push(note);
@@ -1436,5 +1445,5 @@ async function handleBankButton(itx, { match, ownerId, log = console }) {
   }
 }
 
-module.exports = { OLD_PRICE_END, oldPriceNote, requestStop, handleBankButton, BUTTON_RE, RENOTIFY, RENOTIFY_KEY, renotifyDue, couldBe, settleUp, codeScore, consultCode, depositorName, WINDOW_MS, WIDE_MS, RECENT_MS, LOW_REMAIN, KIND_LABEL, AUTO_AMOUNT, autoConfirmable, nameParts, nameScore, nameVariants,
+module.exports = { OLD_PRICE_END, oldPriceNote, lessonStopNote, requestStop, handleBankButton, BUTTON_RE, RENOTIFY, RENOTIFY_KEY, renotifyDue, couldBe, settleUp, codeScore, consultCode, depositorName, WINDOW_MS, WIDE_MS, RECENT_MS, LOW_REMAIN, KIND_LABEL, AUTO_AMOUNT, autoConfirmable, nameParts, nameScore, nameVariants,
   TRAINER_UTM_NAME, trainerNameFromUtm, productsFor, productFor, prodLabel, decide, infer, inferLines, buttonsFor, appliedLine, dmText, kstDate, createBankMatch };

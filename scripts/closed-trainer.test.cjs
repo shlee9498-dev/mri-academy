@@ -267,7 +267,7 @@ test("예약 — 담당이 빈 포인트만 있으면 「포인트 부족」이 
   reset({ students: [stu(61, null), stu(62, 22)], trainer_slots: [slot(700, 4)], lesson_enrollments: [{ id: 95, student_id: 61, trainer_id: null, games_total: 10, status: "active" }, { id: 96, student_id: 62, trainer_id: 22, games_total: 1, status: "active" }] });
   rpcOut.book_slot = { error: "insufficient_games" };
   const r = await book(61, 700);
-  assert.deepEqual([r.status, r.json.error.code, r.json.error.message], [409, "trainer_pending", "담당 선생님을 정하는 중이에요. 이무리 님께 문의해 주세요"]);
+  assert.deepEqual([r.status, r.json.error.code, r.json.error.message], [409, "trainer_pending", "담당 선생님을 정하는 중이에요. 원장에게 문의해 주세요"]);
   assert.equal((await book(62, 700)).json.error.code, "insufficient_games");
 });
 test("칸 — 닫힌 트레이너 칸은 목록에 없고 예약도 안 된다 · 이미 잡은 예약은 보인다 · 새 칸도 못 연다", async () => {
