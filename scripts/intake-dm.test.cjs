@@ -36,6 +36,14 @@ test("칸이 비면 그 줄만 빠진다 · BPI 기록 없음 줄 · 받침 따�
   assert.ok(d.buildDm({ ...F, memo: "가".repeat(200) }, 20000).includes(`(${"가".repeat(60)})`));
 });
 
+test("입금 뒤 신청(§9.93) — 입금 전이면 신청을 받았다고 말하지 않는다 · 나머지 줄은 그대로", () => {
+  const t = d.buildDm({ ...F, held: true }, 20000), old = d.buildDm(F, 20000).split("\n");
+  assert.equal(t.split("\n")[0], "gildong_01님, MRI ACADEMY 신청서 적어 주셔서 고마워요! 입금이 확인되면 신청이 끝나요");
+  assert.match(t.split("\n")[1], /^최고 티어 다이아, 집중 교정 운영 판단으로 적어 주셨어요\. /);
+  assert.deepEqual(t.split("\n").slice(2), old.slice(2));
+  assert.equal((t.match(/!/g) || []).length, 1);
+});
+
 test("BPI 진단 문구 → ok · none · null", () => {
   assert.equal(d.bpiKind("**A 상급** (BPI 120) · 평균딜 300 · 50판"), "ok");
   assert.equal(d.bpiKind("⏸ 판정 보류(표본 부족 상태의 S급 딜)"), "ok");
@@ -62,7 +70,7 @@ test("스위치 — 행 없음 꺼짐 · on 전부 · off 면 test 아이디만"
 });
 
 // ── 흐름 — 가짜 DB · 가짜 봇 ──
-function harness({ sw = { on: true }, members = [], sendErr = null } = {}) {
+function harness({ sw = { on: true }, members = [], sendErr = null, consult = null } = {}) {
   const db = [];
   const patches = [];
   const sent = [];
@@ -96,7 +104,7 @@ function harness({ sw = { on: true }, members = [], sendErr = null } = {}) {
       const r = { status: "waiting", discord_id: null, sent_at: null, flagged_at: null, thread_id: null, created_at: new Date(clock).toISOString(), ...row };
       db.push(r); return r;
     },
-    sbSelect: async (t, q) => db.filter((r) => match(r, q)),
+    sbSelect: async (t, q) => { if (t === "consults") { if (consult === "throw") throw new Error("db"); return consult ? [consult] : []; } return db.filter((r) => match(r, q)); },
     sbPatch: async (t, q, p) => { patches.push(p); const hit = db.filter((r) => match(r, q)); hit.forEach((r) => Object.assign(r, p)); return hit; },
   };
   return { d: d.createIntakeDm(deps), db, sent, cardEdits, threadPosts, patches, tick: (ms) => { clock += ms; } };
@@ -130,6 +138,21 @@ test("② 서버에 없음 → 대기 · 입장 순간 맞춤 DM 1통 · matched
   assert.equal(h.db[0].status, "sent");
   const r2 = await h.d.onMemberJoin({ id: "u9", username: "gildong_01", send: async (t) => got.push(t) });
   assert.equal(r2.matched, false); assert.equal(got.length, 1);
+});
+
+test("②-1 입금 뒤 신청 — 들어온 때 입금 전이면 그대로 · 입금이 확인됐거나 옛 방식으로 돌아갔으면 지금 글 · 못 읽으면 만들어 둔 글", async () => {
+  const HELD = "입금이 확인되면 신청이 끝나요", { HELD_BY } = require("../level-test-intake.cjs");
+  const go = async (consult) => {
+    const h = harness({ members: [], consult }), got = [];
+    await h.d.onApply({ ...APPLY, card: null, fields: { ...F, held: true } });
+    await h.d.onMemberJoin({ id: "u9", username: "gildong_01", send: async (t) => got.push(t) });
+    assert.equal(got.length, 1); return got[0];
+  };
+  assert.ok((await go({ registered_by: HELD_BY, paid_status: "unpaid" })).includes(HELD));
+  for (const c of [{ registered_by: HELD_BY, paid_status: "paid" }, { registered_by: null, paid_status: "paid" }, { registered_by: null, paid_status: "unpaid" }]) {
+    const t = await go(c); assert.ok(!t.includes(HELD) && t.startsWith("gildong_01님, MRI ACADEMY 신청 고마워요!\n"));
+  }
+  assert.ok((await go("throw")).includes(HELD));
 });
 
 test("③ DM 막힘 → 카드 「DM 막힘」 · 재시도 없음", async () => {

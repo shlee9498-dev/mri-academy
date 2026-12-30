@@ -5916,6 +5916,8 @@ async function diagnoseBpi(platform, nick) {
   }
 }
 
+// 신청 화면이 단추 글을 고른다(§9.93) — 스위치가 켜졌는지만 알려 준다
+app.get("/api/apply/mode", async (_req, res) => res.set("Cache-Control", "no-store").json({ depositFirst: await depositFirst.isOpen() }));
 app.post("/api/apply", async (req, res) => {
   try {
     const WEBHOOK = process.env.DISCORD_APPLY_WEBHOOK;
@@ -6099,7 +6101,7 @@ app.post("/api/apply", async (req, res) => {
     if (intakeDm && savedConsultId) {
       intakeDm.onApply({
         consultId: savedConsultId, handle: String(b.discord || ""), card, bpiText,
-        fields: { nick: String(b.discord || "").trim().replace(/^@/, "").replace(/#\d{4}$/, ""), tier: b.tier, focus: b.focus, memo: b.memo, playtime: b.playtime },
+        fields: { held, nick: String(b.discord || "").trim().replace(/^@/, "").replace(/#\d{4}$/, ""), tier: b.tier, focus: b.focus, memo: b.memo, playtime: b.playtime },
       }).catch((e) => console.error(`[intake-dm] #${savedConsultId}`, e?.status || e?.message));
     }
     // 상담신청 매출관리 시트에도 append (best-effort — 실패해도 신청 자체는 성공 처리)

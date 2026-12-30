@@ -11,6 +11,7 @@
 // ⚠️ 결제 · 판수 · 정산은 읽지도 바꾸지도 않는다. 가격은 config/payments.js 정본(levelTest)만 읽는다. 환불 줄은 사이트 공개 문구(index.html · 토스 심사분) 그대로.
 // ⚠️ 로그에는 #번호 · 건수만(이름 · 디코 · 본문 없음).
 
+const { isHeldUnpaid } = require("./level-test-intake.cjs");
 const WAIT_FLAG_MS = 48 * 3600_000;        // 대기 48시간 → 「연락 필요 · 디코 미입장」
 const WAIT_MATCH_MS = 7 * 86400_000;       // 입장 짝은 7일 안 대기만
 const RELAY_DAYS = 14;                     // 답장 넘기기는 보낸 지 14일 안
@@ -37,6 +38,8 @@ function bpiKind(text) {
   if (/기록 없음|찾지 못함/.test(t)) return "none";
   return null;
 }
+// 첫 줄 — 「입금 뒤 신청」의 입금 전 신청(§9.93)이면 신청을 받았다고 말하지 않는다
+const HEAD = "님, MRI ACADEMY 신청 고마워요!", HEAD_HELD = "님, MRI ACADEMY 신청서 적어 주셔서 고마워요! 입금이 확인되면 신청이 끝나요";
 // 맞춤 DM 본문 — 틀 + 칸 채우기. f = { nick, tier, focus, memo, bpi, playtime } · levelTestWon = 정본 가격
 function buildDm(f, levelTestWon) {
   const nick = one(f.nick, 32) || "신청자";
@@ -44,9 +47,9 @@ function buildDm(f, levelTestWon) {
   const focus = one(f.focus, 40);
   const memo = one(f.memo, 60);
   const back = [tier ? `최고 티어 ${tier}` : null, focus ? `집중 교정 ${focus}` : null].filter(Boolean);
-  const lines = [`${nick}님, MRI ACADEMY 신청 고마워요!`];
+  const lines = [nick + (f.held ? HEAD_HELD : HEAD)];
   const recap = [];
-  if (back.length) recap.push(`${back.join(", ")}${ro(focus || tier)} 받았어요.`);
+  if (back.length) recap.push(`${back.join(", ")}${ro(focus || tier)} ${f.held ? "적어 주셨어요" : "받았어요"}.`);
   if (memo) recap.push(`남겨 주신 목표(${memo})도 봤어요.`);
   if (f.bpi === "ok") recap.push("전적도 같이 보고 들어갈게요.");
   else if (f.bpi === "none") recap.push("최근 기록이 없어서 레벨 테스트에서 직접 보고 맞춰 드릴게요.");
@@ -172,6 +175,13 @@ function createIntakeDm(deps) {
     if (row.status === "flagged") {   // 48시간 표시가 붙은 대기도 들어오면 보낸다 — 다시 waiting 으로 잡아서 같은 길로
       const back = await deps.sbPatch("intake_dms", `consult_id=eq.${row.consult_id}&status=eq.flagged&discord_id=is.null`, { status: "waiting" });
       if (!Array.isArray(back) || !back.length) return { matched: true, already: true };
+    }
+    // 글은 신청할 때 만들어 둔다 — 그 사이 입금이 확인됐으면 「입금이 확인되면」을 빼고 보낸다
+    if (row.dm_text.includes(HEAD_HELD)) {
+      try {
+        const c = (await deps.sbSelect("consults", `select=registered_by,paid_status&id=eq.${row.consult_id}&limit=1`))[0];
+        if (c && !isHeldUnpaid(c)) row.dm_text = row.dm_text.replace(HEAD_HELD, HEAD);
+      } catch (e) { log.error(`[intake-dm] #${row.consult_id} 입금 상태 읽기`, e?.status || e?.message); }
     }
     const out = await sendTo(row, { id: member.id, send: member.send });
     return { matched: true, consultId: row.consult_id, ...out };

@@ -5,6 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
+const vm = require("vm");
 const D = require("../deposit-first.cjs");
 const LT = require("../level-test-intake.cjs");
 const { createSiteIntake } = require("../site-intake.cjs");
@@ -64,6 +65,15 @@ test("스위치 — 행이 없거나 못 읽거나 꺼져 있으면 옛 방식 �
   for (const t of ["주말 자유반", "주말 자유반 직강생가", "주말 자유반 체험", "통합반", "", null]) assert.equal(await h.d.wants(t), false, String(t));
 });
 
+test("신청 화면이 묻는 스위치 — 켜졌을 때만 true · 못 읽으면 false · 30초는 다시 읽지 않는다", async () => {
+  const h = fake({ on: false });
+  assert.equal(await h.d.isOpen(), false);
+  h.setKey(D.SWITCH_KEY, { on: true }); assert.equal(await h.d.isOpen(), false);
+  h.st.at += 30_000; assert.equal(await h.d.isOpen(), true);
+  h.st.hook.get = () => { throw new Error("db"); };
+  h.st.at += 30_000; assert.equal(await h.d.isOpen(), false);
+});
+
 // ═══ 입금 전 ═══
 test("입금 전 — 몇 번을 돌아도 카드도 원장 글도 없다", async () => {
   const h = fake({ consults: [row()], list: false });
@@ -85,6 +95,11 @@ test("입금 전 — 사이트 신청 점검도 조용하다 · 서버에 들어
   assert.deepEqual([a.h.st.dms.length, a.sent.length], [0, 0]);
   const b = mk(row(), true); await b.join();
   assert.deepEqual([b.h.st.dms.length, b.sent.length], [0, 1], "손님 DM 스위치는 그대로");
+  assert.ok(b.sent[0].includes("레벨 테스트는 입금이 확인되면 신청이 끝나요") && !b.sent[0].includes("신청 잘 받았어요"));
+  for (const o of [{ registered_by: null }, { paid_status: "paid" }]) {
+    const p = mk(row(o), true); await p.join();
+    assert.ok(p.sent[0].includes("레벨 테스트 신청 잘 받았어요") && !p.sent[0].includes("입금이 확인되면"), "옛 방식이거나 입금이 확인됐으면 지금 글");
+  }
   const c = mk(row({ registered_by: null }), false); await c.join();
   assert.equal(c.h.st.dms.length, 1, "옛 방식 신청은 종전대로 한 줄");
 });
@@ -205,7 +220,7 @@ test("통장 글 — 이름만 맞은 신청이 맨 앞 · 앞 단추까지 다�
   const h = fake({ consults: Array.from({ length: 30 }, (_, i) => row({ id: 501 + i })) });
   const m = await h.d.attach({ alert: alertRow(), pick: 501, text: "짝: 상담 신청 #501\n→ 상담 진행해 주세요", components: [{ type: 1, components: [] }] });
   assert.equal(m.components[1].components[0].custom_id, "ltpaid:ask:501:9001");
-  assert.ok(m.components.length <= 5 && !m.text.includes("상담 진행해 주세요") && m.text.includes("30건 가운데 10건"));
+  assert.ok(m.components.length <= 5 && !m.text.includes("상담 진행해 주세요") && m.text.includes("30건 가운데 20건"));
   assert.ok(m.components.slice(1).every((r) => r.components.length <= 5 && r.components.every((b) => b.label.length <= 80)));
 });
 test("단추 — 오너만 · 누르면 누구의 얼마인지 다시 보여 주고 아직 바꾸지 않는다", async () => {
@@ -278,6 +293,27 @@ test("목록 DM — 기다리는 분이 없는 날 · 밤 · 목록만 끔 · �
   const off = fake({ consults: [row()], list: false }); await off.d.tick(); assert.equal(off.st.dms.length, 0);
   const old = fake({ consults: [row({ registered_by: null })], on: false }); await old.d.tick(); assert.equal(old.st.dms.length, 0);
 });
+test("목록 DM — 신청한 날부터 7일 뒤가 마지막 · 그날 줄 끝에 알리고 다음 날부터 뺀다 · 신청 기록은 그대로", async () => {
+  const at = (s) => iso(Date.parse(s));
+  const h = fake({ consults: [
+    row({ id: 510, created_at: at("2026-12-28T14:59:00Z") }),     // KST 12/28 23:59 — 8일 전
+    row({ id: 511, created_at: at("2026-12-28T15:00:00Z") }),     // KST 12/29 00:00 — 7일 전 · 마지막 날
+    row({ id: 512, created_at: at("2026-12-29T14:59:00Z") }),     // KST 12/29 23:59 — 7일 전 · 마지막 날
+    row({ id: 513, created_at: at("2026-12-29T15:00:00Z") }) ] }); // KST 12/30 00:00 — 6일 전
+  const before = JSON.stringify(h.db.consults);
+  await h.d.tick();
+  const lines = h.st.dms[0].text.split("\n");
+  assert.match(lines[0], /3건 있어$/);
+  assert.deepEqual(lines.slice(1, 4).map((l) => [/#(\d+)/.exec(l)[1], l.endsWith(" · 내일부터 목록에서 빠져")]), [["511", true], ["512", true], ["513", false]]);
+  assert.deepEqual(h.st.dms[0].components.flatMap((r) => r.components).map((b) => b.custom_id), ["ltpaid:ask:511:0", "ltpaid:ask:512:0", "ltpaid:ask:513:0"]);
+  assert.equal(JSON.stringify(h.db.consults), before);
+  h.st.at += 24 * HOUR; await h.d.tick();
+  assert.match(h.st.dms[1].text, /1건 있어\n· 신청 #513 .* · 내일부터 목록에서 빠져\n/);
+  h.st.at += 24 * HOUR; await h.d.tick();
+  assert.equal(h.st.dms.length, 2, "모두 빠졌으면 보내지 않는다");
+  const m = await h.d.attach({ alert: alertRow(), text: "x", components: [] });
+  assert.deepEqual(m.components.flatMap((r) => r.components).map((b) => b.custom_id), [513, 512, 511, 510].map((n) => `ltpaid:ask:${n}:9001`), "통장 글 단추에는 계속 나온다");
+});
 test("목록 DM — 서버가 둘이어도 한 통 · 못 보냈으면 다시", async () => {
   const h = fake({ consults: [row()] });
   await Promise.all([h.make().tick(), h.make().tick()]); assert.equal(h.st.dms.length, 1);
@@ -301,4 +337,25 @@ test("신청 화면 — 서버가 알려 줄 때만 문구를 바꾼다", () => 
   const H = fs.readFileSync(path.join(__dirname, "..", "apply.html"), "utf8");
   assert.ok(H.includes("if (d.pendingDeposit === true) pendingTexts("));
   for (const id of ["friendNote", "depLate", "receivedText"]) assert.ok(H.includes(`id="${id}"`), id);
+  // 화면에 처음부터 적힌 글은 옛 글이고, 새 글은 pendingTexts 안에만 있다
+  assert.ok(H.includes('id="friendNote">친구 추가가 되면 원장이 DM으로 일정을 잡아 드려요 💬<') && H.includes('let depNoWord = "신청 #";'));
+  const i = H.indexOf("function pendingTexts("), fn = H.slice(i, H.indexOf("\n}", i));
+  for (const w of ["친구 추가를 해 두시면, 입금이 확인된 뒤 원장이 DM으로 일정을 잡아 드려요 💬", 'depNoWord = "번호 #";']) { assert.ok(fn.includes(w), w); assert.equal(H.split(w).length, 2, w); }
+  assert.ok(H.indexOf("pendingTexts(document") < H.indexOf("startDeposit(payload.applyType"), "번호를 적기 전에 말을 바꾼다");
+});
+test("신청 단추 — 켜져 있고 레벨테스트일 때만 「입금 안내 받기」 · 못 읽으면 지금 글 · 보내는 중에는 안 바꾼다", async () => {
+  const H = fs.readFileSync(path.join(__dirname, "..", "apply.html"), "utf8").replace(/\r\n/g, "\n");
+  const i = H.indexOf("let depositFirstOn = false;"), end = ".catch(() => {});", code = H.slice(i, H.indexOf(end, i) + end.length);
+  const run = async (reply, value, disabled = false) => {
+    const box = { API_BASE: "https://x", submit: { disabled, textContent: disabled ? "보내는 중…" : "신청하고 입금 안내 받기" }, document: { querySelector: () => ({ value }) }, fetch: async (u) => { assert.equal(u, "https://x/api/apply/mode"); if (reply === "throw") throw new Error("net"); return reply; } };
+    vm.runInNewContext(code, box); await new Promise((r) => setTimeout(r, 0)); return box.submit.textContent;
+  };
+  const res = (d) => ({ ok: true, json: async () => d });
+  assert.equal(await run(res({ depositFirst: true }), "레벨 테스트"), "입금 안내 받기");
+  for (const v of ["주말 자유반", "주말 자유반 직강생가", "주말 자유반 체험", "통합반"]) assert.equal(await run(res({ depositFirst: true }), v), "신청하고 입금 안내 받기", v);
+  for (const r of [res({ depositFirst: false }), res({}), { ok: false }, "throw"]) assert.equal(await run(r, "레벨 테스트"), "신청하고 입금 안내 받기");
+  assert.equal(await run(res({ depositFirst: true }), "레벨 테스트", true), "보내는 중…");
+  assert.ok(H.includes("submit.disabled = false; paintSubmit();") && H.includes("placeRules(el.value); paintSubmit();"));
+  const S = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
+  assert.ok(S.includes('app.get("/api/apply/mode"') && S.includes("fields: { held, nick:"));
 });

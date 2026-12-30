@@ -19,7 +19,8 @@ const PENDING_TEXT = "아직 신청 전이에요. 입금이 확인되면 신청�
 const SAVE_FAILED_TEXT = "신청을 저장하지 못했어요. 아직 입금하지 말고 잠시 뒤 다시 눌러 주세요";
 const BUTTON_RE = /^ltpaid:(?:no|(ask|yes):(\d{1,12}):(\d{1,15}))$/;
 const LIST_HOURS = [13, 18];                                       // KST 13시부터 18시 전까지
-const PAGE = 50, ATTACH_MAX = 10, LIST_MAX = 20;
+const LIST_DAYS = 7;                                               // 신청한 날부터 7일 뒤까지 목록에 넣는다(한국 날짜). 그 뒤에도 신청 기록과 통장 글 단추는 그대로다
+const PAGE = 50, ATTACH_MAX = 25, LIST_MAX = 20;                    // 25 = 디스코드 글 하나에 달 수 있는 단추 수
 const OPEN = "paid_status=eq.unpaid&status=in.(pending,confirmed,scheduled)&done_at=is.null";
 const WAIT_COLS = "id,game_nick,platform,depositor_name,created_at,registered_by";
 const FULL_COLS = "id,student_name,phone,status,paid_status,intake_state,registered_by,created_at,discord_handle,game_nick,platform,best_tier,tier_note,avg_damage,damage_basis,play_slots,avail_windows,focus,memo";
@@ -28,6 +29,7 @@ const enc = encodeURIComponent;
 const one = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 const won = (n) => `${Number(n).toLocaleString("ko-KR")}원`;
 const kst = (ms) => new Date(ms + 9 * 3600_000);
+const kstDay = (ms) => Math.floor((ms + 9 * 3600_000) / 86400_000);   // 한국 날짜 번호
 const kstHm = (iso) => { const t = Date.parse(iso || ""); if (!Number.isFinite(t)) return ""; const d = kst(t); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
 const nickOf = (r) => one(r.game_nick, 30) || "닉 없음";
 const payerOf = (r) => one(r.depositor_name, 30) || "없음";
@@ -57,7 +59,7 @@ function waitButtons(rows, alertId, max) {
 }
 function listText(rows, nowMs) {
   return [`입금을 기다리는 레벨테스트 신청이 ${rows.length}건 있어`,
-    ...rows.slice(0, LIST_MAX).map((r) => `· 신청 #${r.id} · 닉 ${nickOf(r)} · 입금자 이름 ${payerOf(r)} · ${agoText(r.created_at, nowMs)}`),
+    ...rows.slice(0, LIST_MAX).map((r) => `· 신청 #${r.id} · 닉 ${nickOf(r)} · 입금자 이름 ${payerOf(r)} · ${agoText(r.created_at, nowMs)}${kstDay(nowMs) - kstDay(Date.parse(r.created_at)) >= LIST_DAYS ? " · 내일부터 목록에서 빠져" : ""}`),
     ...(rows.length > LIST_MAX ? [`외 ${rows.length - LIST_MAX}건`] : []),
     "통장에 들어온 분이 있으면 눌러 줘"].join("\n");
 }
@@ -79,6 +81,13 @@ function createDepositFirst(deps) {
   // 켜짐 true · 꺼짐 false · 못 읽음 null
   async function sw() {
     try { return (await deps.stateGet(SWITCH_KEY))?.on === true; } catch (e) { log.error("[deposit-first] 스위치 읽기", why(e)); return null; }
+  }
+
+  // 신청 화면이 단추 글을 고를 때 묻는다 — 누구나 부를 수 있어 30초 동안은 읽은 값을 다시 쓴다
+  let seen = null;
+  async function isOpen() {
+    if (!seen || now() - seen.at >= 30_000) seen = { at: now(), on: (await sw()) === true };
+    return seen.on;
   }
 
   // ── 신청이 들어올 때(server.js /api/apply) ──
@@ -167,7 +176,7 @@ function createDepositFirst(deps) {
   }
 
   // ── 기다리는 신청 ── 켜기 전에 들어온 입금 전 신청도 같이 보여 준다(누르면 옛 방식대로 끝난다). 주말반 · 통합반은 kind 가 달라 안 들어온다
-  const waiting = (order) => sbSelect("consults", `select=${WAIT_COLS}&source=eq.site&kind=eq.consult&intake_state=eq.awaiting_deposit&${OPEN}&order=id.${order}&limit=200`);
+  const waiting = (order, where = "") => sbSelect("consults", `select=${WAIT_COLS}&source=eq.site&kind=eq.consult&intake_state=eq.awaiting_deposit&${OPEN}${where}&order=id.${order}&limit=200`);
 
   // 통장 글(bank-match.cjs)에 기다리는 신청 단추를 단다 — 저절로 짝을 짓지 않는다. 꺼져 있거나 해당 없으면 받은 그대로
   //   pick = 이름만 맞아 이어 둔 상담 번호(맨 앞에 보인다) · 없으면 null
@@ -272,7 +281,7 @@ function createDepositFirst(deps) {
     if (h < LIST_HOURS[0] || h >= LIST_HOURS[1] || !owner() || (await deps.stateGet(LIST_KEY))?.on === false) return 0;
     const prev = await deps.stateGet(LIST_SENT_KEY);
     if (prev && prev.day === day) return 0;
-    const rows = await waiting("asc");
+    const rows = await waiting("asc", `&created_at=gte.${enc(iso((kstDay(now()) - LIST_DAYS) * 86400_000 - 9 * 3600_000))}`);
     if (!rows.length) return 0;
     const put = (from, to) => sbPatch("ops_state", `key=eq.${enc(LIST_SENT_KEY)}&value->>day=eq.${enc(from)}`, { value: { day: to }, updated_at: iso() });
     if (prev) { const got = await put(prev.day, day); if (!(Array.isArray(got) && got.length)) return 0; }
@@ -296,7 +305,7 @@ function createDepositFirst(deps) {
       return out;
     } finally { running = false; }
   }
-  return { wants, hold, saveFailed, attach, onButton, handle, dailyList, tick };
+  return { isOpen, wants, hold, saveFailed, attach, onButton, handle, dailyList, tick };
 }
 
 module.exports = { SWITCH_KEY, LIST_KEY, LIST_SENT_KEY, cardKey, PENDING_TEXT, SAVE_FAILED_TEXT, BUTTON_RE, readyCard, cardFromRow, waitButtons, listText, createDepositFirst };
