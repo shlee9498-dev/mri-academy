@@ -13,8 +13,8 @@ const uses = (h) => [...h.matchAll(/<a [^>]*data-discord-apply="([^"]+)"[^>]*>([
 
 test("복사되는 말 — 상품마다 다르고, ②단계에서 보내라고 한 말로 시작한다", () => {
   assert.equal(D.message("배린이반"), "배린이반 신청하고 싶어요. 배그 닉네임은 (   )이에요");
-  assert.equal(D.message("직강", 24), "직강 신청하고 싶어요. 시간권 24시간으로 할게요. 배그 닉네임은 (   )이에요");
-  assert.equal(D.sendText("직강"), '디스코드에 들어오신 뒤 이무리 원장(e_muri)에게 친구 추가하고 "직강 신청"이라고 메시지 주세요');
+  assert.equal(D.message("직강", 24), "수업 신청하고 싶어요. 시간권 24시간으로 할게요. 배그 닉네임은 (   )이에요");
+  assert.equal(D.sendText("직강"), '디스코드에 들어오신 뒤 이무리 원장(e_muri)에게 친구 추가하고 "수업 신청"이라고 메시지 주세요');
   assert.equal(D.sendText("배린이반"), '디스코드에 들어오신 뒤 이무리 원장(e_muri)에게 친구 추가하고 "배린이반 신청"이라고 메시지 주세요');
   for (const [name, p] of Object.entries(D.PRODUCTS)) assert.ok(D.message(name, 8).startsWith(p.what), name);
 });

@@ -140,9 +140,10 @@ test("통합반의 직강 8회와 전에 산 분의 불참 — 공지 · 새 약
   assert.ok(text(NEXT).includes("직강을 예약하고 참여하지 않아도 회차를 차감하지 않으며 경고도 기록하지 않습니다. 회차를 시간으로 바꾼 뒤에도 같습니다"));
 });
 
-test("직강을 늦게 취소하거나 안 온 때 — 경고 3번이면 1시간, 1시간도 안 남으면 바로 1시간", () => {
+test("직강을 늦게 취소하거나 안 온 때 — 경고 3번이면 1시간, 1시간도 안 남으면 바로 1시간 · 지각은 1시간 단위", () => {
   assert.ok(NEXT.includes(`<li data-hp="teamlatelaw">${H.TEAM_LATE.law}</li>`), "약관에 글자 그대로 적혀 있다");
-  for (const w of ["경고 1번", "경고가 3번이 되면 1시간이 빠지고", "바로 1시간이 빠져요"]) assert.ok(H.CANCEL_TEXT.join(" ").includes(w), w);
+  assert.ok(NEXT.includes("늦게 참여해도 1시간 단위로 차감합니다."), "약관 직강 지각 1시간 단위");
+  for (const w of ["경고 1번", "경고가 3번이 되면 1시간이 빠지고", "바로 1시간이 빠져요", "늦게 오셔도 1시간 단위로 빠져요"]) assert.ok(H.CANCEL_TEXT.join(" ").includes(w), w);
   const d = fakeDoc([["data-hp-cancel"]]); H.fill(d);
   assert.deepEqual(d.els[0].kids.map((k) => k.textContent), [...H.CANCEL_TEXT]);
   assert.equal(H.CANCEL_TEXT.length, 6);

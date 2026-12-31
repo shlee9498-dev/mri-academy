@@ -51,7 +51,7 @@
   var CANCEL_TEXT = [
     "개인레슨은 예약할 때 " + PERSONAL_HOURS + "시간을 잡아 둬요. " + CANCEL.personal.after + " 취소하면 돌려드리고, 그 뒤에 취소하거나 안 오시면 " + PERSONAL_HOURS + "시간이 빠져요",
     "전날 밤 9시가 지나서 다음 날이나 당일 개인레슨을 예약하면 취소해도 돌려받을 수 없어요",
-    "직강은 " + CANCEL.team.after + " 취소하면 안 빠져요. 늦게 오셔도 늦은 시간은 안 빠져요",
+    "직강은 " + CANCEL.team.after + " 취소하면 안 빠져요. 늦게 오셔도 1시간 단위로 빠져요",
   ].concat(TEAM_LATE.text, ["우리 쪽 사정으로 취소하면 언제든 모두 돌려드리고 경고도 없어요"]);
   // 환불 — 새로 사는 시간권만(2026-12-30 오너). 결제 방법에 따라 달라지지 않는다. 전에 산 회차의 환불은 전 그대로다
   var REFUND_DAYS = 7, REFUND_FEE = 10;   // 며칠 안에는 전부 · 그 뒤에는 결제 금액의 몇 %를 뺀다
@@ -117,7 +117,7 @@
         h.appendChild(el("b", "", "시간권 " + p.hours + "시간")); h.appendChild(doc.createTextNode(personalText(p)));
         per.appendChild(el("span", "", "1시간 값")); per.appendChild(el("em", "", hourText(p)));
         c.appendChild(n); c.appendChild(h); c.appendChild(el("span", "won", comma(p.won) + "원"));
-        if (offAirWon(p)) c.appendChild(el("span", "mem", "방송과 유튜브에 안 나가면 " + comma(p.offAir) + "원"));
+        if (offAirWon(p)) c.appendChild(el("span", "mem off-air", "방송과 유튜브에 안 나가면 " + comma(p.offAir) + "원"));
         c.appendChild(per);
         // 값이 보이는 칸에는 늘 할 일이 하나 있다 — 팔기 전에는 기다리는 글, 판 뒤에는 디스코드 신청(discord-apply.js)과 카드 결제
         if (!SALE_OPEN) c.appendChild(el("p", "hp-wait sale-wait", SALE_WAIT));
