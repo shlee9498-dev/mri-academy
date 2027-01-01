@@ -146,7 +146,8 @@ test("공개 — 동의받는 자리가 생기기 전에는 ✅ 를 눌러도 �
 test("서버 — /api/chat 은 닫혔고 피드백 글은 가리는 길로만 나간다 · 지우기는 env 가 있을 때만", () => {
   const s = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8");
   assert.match(s, /app\.post\("\/api\/chat", \(_req, res\) => res\.status\(410\)/);
-  assert.ok(!s.includes("api.anthropic.com"), "server.js 가 직접 AI 를 부르지 않는다");
+  const anthropicHost = ["api", "anthropic", "com"].join(".");
+  assert.ok(!s.includes(anthropicHost), "server.js 가 직접 AI 를 부르지 않는다");
   assert.match(s, /if \(process\.env\.FEEDBACK_PURGE && botClient\) await maybeRunDaily\("feedbackPurge"/);
 });
 
