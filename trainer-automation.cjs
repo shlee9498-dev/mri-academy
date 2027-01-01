@@ -26,6 +26,7 @@
 "use strict";
 
 const { gamesForMinutes, groupGamesForMinutes } = require("./lesson-lengths.cjs");
+const { voucherRules } = require("./voucher-rules.cjs");
 
 const MIN_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -159,7 +160,7 @@ function computeVoiceDraft({
   if (!kind) return null;
   const isGroup = kind !== "personal";
   const intervalMin = isGroup ? 20 : 12;
-  const noShowCap = isGroup ? 3 : 5;
+  const noShowCap = isGroup ? groupGamesForMinutes(60) : 5;   // 한 시간분
 
   const startMs = Date.parse(slot.slot_start);
   const bookedMinutes = Number(booking.duration_min || slot.duration_min || 60);
@@ -348,7 +349,7 @@ function computeVoiceDraft({
     const draftGames = Math.max(0, rawGames - lateWaiveGames);
     const parts = [isLateCancel ? "늦은 취소 · 최대 1시간분" : "노쇼 · 최대 1시간분"];
     if (trainerLateMin > 0 && lateWaiveGames > 0) {
-      parts.push(`트레이너 ${trainerLateMin}분 지각 · ${lateWaiveGames}P 감면`);
+      parts.push(`트레이너 ${trainerLateMin}분 지각 · ${lateWaiveGames}회 감면`);
     }
     return {
       ...baseObj,
@@ -387,11 +388,11 @@ function computeVoiceDraft({
 
   const overMin = Math.max(0, Math.round((overlapLeftMs - effectiveEndMs) / MIN_MS));
   const extraGames = overMin <= GRACE_OVER_MIN ? 0 : Math.ceil((overMin - GRACE_OVER_MIN) / intervalMin);
-  if (extraGames > 0) parts.push(`초과 ${overMin}분 · +${extraGames}P`);
+  if (extraGames > 0) parts.push(`초과 ${overMin}분 · +${extraGames}회`);
   else if (overMin > 0) parts.push(`초과 ${overMin}분 (무료)`);
 
   if (trainerLateMin > 0 && lateWaiveGames > 0) {
-    parts.push(`트레이너 ${trainerLateMin}분 지각 · ${lateWaiveGames}P 감면`);
+    parts.push(`트레이너 ${trainerLateMin}분 지각 · ${lateWaiveGames}회 감면`);
   }
 
   const draftGames = Math.max(0, baseGames + extraGames - lateWaiveGames);
@@ -459,6 +460,8 @@ function mountTrainerAutomation(app, deps) {
   const { requireTrainer, sendTrainer } = trainer;
   const onGamesChanged = typeof deps.onGamesChanged === "function" ? deps.onGamesChanged : null;
   const now = typeof deps.now === "function" ? deps.now : () => Date.now();
+  const recorder = deps.recorder || null, onGroupUnclear = typeof deps.onGroupUnclear === "function" ? deps.onGroupUnclear : null;
+  const { sessionsMeta } = voucherRules({ sbSelect, sbInsert });
   const log = deps.log || console;
 
   const BASE = "/api/trainer-portal/trainer";
@@ -578,7 +581,7 @@ function mountTrainerAutomation(app, deps) {
     const [slots, staffRows] = await Promise.all([
       sbSelect("trainer_slots",
         `select=id,trainer_id,slot_start,duration_min,lesson_type&trainer_id=eq.${Number(req.staff.id)}`
-        + `&lesson_type=in.(personal,participate,spectate)&status=neq.cancelled`
+        + "&lesson_type=eq.personal&status=neq.cancelled"            // 그룹은 「수업 완료」에서 판수를 적는다(§9.91.5)
         + `&slot_start=gte.${encodeURIComponent(dayStartIso)}&slot_start=lt.${encodeURIComponent(dayEndIso)}&order=slot_start.asc`),
       sbSelect("staff", `select=id,discord_id&id=eq.${Number(req.staff.id)}&limit=1`),
     ]);
@@ -661,14 +664,22 @@ function mountTrainerAutomation(app, deps) {
       return { ok: true, games: 0, sessionId: "" };
     }
 
-    const out = await sbRpc("record_lesson_from_booking", {
+    let out = await sbRpc("record_lesson_from_booking", {
       p_trainer_id: slot.trainer_id,
       p_booking_id: Number(booking.id),
       p_games: games,
       p_played_at: playedOn,
     });
     if (out?.error) return { error: out.error };
-    if (out?.already) return { error: "already_recorded" };
+    if (out?.already) {
+      // 그날 기록이 그룹 레슨 것이나 취소한 것뿐이면 개인 회차를 따로 적는다 — 예약 「완료」와 같은 함수(§9.91.5)
+      const w = out.already === "session" && recorder
+        ? await recorder.recordOverVoided({ bookingId: Number(booking.id), playedAt: playedOn, games, trainerId: slot.trainer_id, sessionsMeta }) : null;
+      if (w?.uncertain && onGroupUnclear) await Promise.resolve(onGroupUnclear({ bookingId: Number(booking.id), studentId: w.studentId, day: playedOn, lost: true })).catch(() => {});
+      if (w?.error) return { error: "not_saved" };
+      if (!w) return { error: "already_recorded" };
+      out = { games: w.games, sessionId: w.sessionId };
+    }
 
     await sbPatch("slot_bookings", `id=eq.${Number(booking.id)}`, metaPatch).catch(() => {});
     await audit(staff, action, `slot_bookings:${booking.id}`, {
@@ -680,7 +691,15 @@ function mountTrainerAutomation(app, deps) {
     return { ok: true, games: Number(out?.games ?? games), sessionId };
   }
 
+  // 그룹 레슨은 판수로 P 가 정해진다(§9.91.5) — 음성 시간으로는 못 뺀다. 이미 떠 있던 초안이나 옛 앱에서 눌러도 여기서 막는다
+  const groupRefused = (res, ctx) => {
+    if (ctx.slot.lesson_type === "personal") return false;
+    res.status(409).json({ error: { code: "use_complete", message: "수업 완료에서 판수를 적어 주세요" } });
+    return true;
+  };
+
   function mapRecordRpcError(res, code) {
+    if (code === "not_saved") return fail(res, 503, "portal_unavailable");
     if (code === "already_recorded" || code === "already_done") return fail(res, 409, "already_recorded");
     if (code === "locked_month") return fail(res, 409, "locked_month");
     if (code === "not_found" || code === "booking_not_found") return fail(res, 404, "not_found");
@@ -694,6 +713,7 @@ function mountTrainerAutomation(app, deps) {
     const ctx = await loadDraftContext(bookingId);
     if (!ctx || !ctx.draft) return fail(res, 404, "not_found");
     if (ctx.slot.trainer_id !== req.staff.id && req.staff.role !== "owner") return fail(res, 403, "not_yours");
+    if (groupRefused(res, ctx)) return;
     if (ctx.draft.state === "done") return fail(res, 409, "already_recorded");
     if (ctx.draft.state !== "ready" || ctx.draft.draftGames == null) return fail(res, 409, "not_ready");
     if (await isLockedMonth(kstDate(ctx.slot.slot_start))) return fail(res, 409, "locked_month");
@@ -722,6 +742,7 @@ function mountTrainerAutomation(app, deps) {
     const ctx = await loadDraftContext(bookingId);
     if (!ctx || !ctx.draft) return fail(res, 404, "not_found");
     if (ctx.slot.trainer_id !== req.staff.id && req.staff.role !== "owner") return fail(res, 403, "not_yours");
+    if (groupRefused(res, ctx)) return;
     if (ctx.draft.state === "done") return fail(res, 409, "already_recorded");
     if (ctx.draft.state === "pending") return fail(res, 409, "not_ready");
     if (await isLockedMonth(kstDate(ctx.slot.slot_start))) return fail(res, 409, "locked_month");
@@ -1070,7 +1091,8 @@ function mountTrainerAutomation(app, deps) {
       if (typeof b.weekday !== "number" || !Number.isInteger(b.weekday) || b.weekday < 0 || b.weekday > 6) {
         return fail(res, 422, "bad_range");
       }
-      if (b.durationMin !== 60 && b.durationMin !== 120) return fail(res, 422, "bad_range");
+      // 앱이 새로 여는 것은 2 · 3시간(4시간은 두 줄 · §9.91.5 ⑦). 60 은 종전 앱을 위해 그대로 받는다
+      if (![60, 120, 180].includes(b.durationMin)) return fail(res, 422, "bad_range");
       if (typeof b.startMin !== "number" || !Number.isInteger(b.startMin) || b.startMin < 0 || b.startMin >= 1440
         || b.startMin % 30 !== 0 || b.startMin + b.durationMin > 1440) {
         return fail(res, 422, "bad_range");

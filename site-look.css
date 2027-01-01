@@ -1,0 +1,77 @@
+/* 이어지는 화면이 같이 쓰는 모양 — 첫 화면(index.html)과 같은 색 · 글꼴 · 머리 · 버튼 · 맨 아래.
+   색의 정본은 index.html 의 :root 다. 바꾸면 여기도 같이 바꾼다(scripts/site-look.test.cjs 가 대조한다).
+   쓰는 법: Pretendard 글꼴 링크 → 이 파일 → 그 화면만의 <style> 순서로 싣는다. */
+:root{color-scheme:light;
+--bg:#F7F8FA;--card:#FFFFFF;--lav:#F2EEFF;--lav-2:#DDD4FF;--mint:#ECFDF5;--butter:#FEF3C7;
+--ink:#191F28;--sub:#4E5968;--mute:#6B7684;--line:#E5E8EB;--line-2:#D1D6DB;
+--pri:#6847E8;--pri-dk:#4F32C8;--mint-dk:#047857;--foot:#F1F3F7;
+--bad:#B42318;--bad-bg:#FEF3F2;
+--r:24px;
+--sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--sub);font-family:var(--sans);font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-x:clip}
+h1,h2,h3{font-family:var(--sans);font-weight:800;color:var(--ink);margin:0;line-height:1.25;letter-spacing:-.028em;text-wrap:balance}
+p{margin:0}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(18px,env(safe-area-inset-left,0px));padding-right:max(18px,env(safe-area-inset-right,0px))}
+.wrap.narrow{max-width:760px}
+:where(a,button,summary):focus-visible{outline:2.5px solid var(--pri);outline-offset:2px}
+
+/* 머리 */
+.site-top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.site-top .wrap{max-width:1120px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:66px}
+.site-logo{display:inline-flex;align-items:center;gap:10px;color:var(--ink);font-weight:800;font-size:17px;letter-spacing:-.025em;white-space:nowrap;min-height:44px}
+.site-logo img{width:36px;height:36px;border-radius:50%;object-fit:cover;box-shadow:0 2px 8px rgba(15,23,42,.22)}
+.site-nav{display:flex;align-items:center;gap:4px}
+.site-nav a{display:none;padding:9px 13px;border-radius:10px;font-weight:600;font-size:14.5px;color:var(--sub)}
+.site-nav a:hover{background:#F2F4F6;color:var(--ink)}
+.site-nav a.on{display:inline-flex;align-items:center;min-height:40px;background:var(--ink);color:#fff;font-size:13.5px;font-weight:700;padding:0 16px;border-radius:11px;margin-left:6px}
+.site-nav a.on:hover{background:var(--pri);color:#fff}
+@media (min-width:900px){.site-nav a{display:inline-flex}}
+
+/* 화면 첫머리 */
+.page-head{padding:36px 0 22px}
+.page-head h1{font-size:32px;line-height:1.2}
+.page-head p{margin-top:10px;font-size:16.5px;max-width:620px}
+@media (min-width:900px){.page-head{padding:56px 0 30px}.page-head h1{font-size:44px}.page-head p{font-size:18px}}
+
+/* 카드 · 버튼 */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:24px 20px}
+.panel h2{font-size:21px}
+@media (min-width:640px){.panel{padding:30px}}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:0 24px;border:0;border-radius:16px;font:700 16.5px/1.35 var(--sans);text-align:center;background:var(--pri);color:#fff;box-shadow:0 4px 14px rgba(104,71,232,.22);cursor:pointer;transition:background .15s ease,transform .15s ease}
+.btn:hover{background:var(--pri-dk);transform:translateY(-1px)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn.line{background:#fff;color:var(--pri);box-shadow:inset 0 0 0 1.5px var(--lav-2)}
+.btn.line:hover{background:var(--lav)}
+.text-link{color:var(--pri);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+
+/* 설명 화면 — 번호 카드 · 사진 · 끝 안내 */
+.step-card{margin-bottom:14px}
+.step-card .step-h{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.step-card h2{font-size:20px}
+.step-num{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:var(--lav);color:var(--pri-dk);font-size:17px;font-weight:800}
+.step-card p,.note-card p{font-size:16px;line-height:1.75}
+.step-card b,.note-card b{color:var(--ink)}
+.step-tag{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:999px;background:var(--butter);color:#7A4B00;font-size:13px;font-weight:700;white-space:nowrap}
+.note-card{margin-top:22px;padding:24px 20px;border-radius:var(--r);background:var(--lav)}
+.note-card h2{font-size:20px;margin-bottom:10px}
+.note-card p+p{margin-top:16px}
+.shot-img{width:100%;height:auto;margin-top:16px;border-radius:14px;border:1px solid var(--line)}
+.end-cta{margin-top:22px;text-align:center}
+.end-cta p{margin:8px 0 20px}
+.end-cta .btn{max-width:360px;margin:0 auto}
+
+/* 맨 아래 — 사업자 표기는 기존 글자 그대로(토스 심사 대상) */
+.site-foot{background:var(--foot);margin-top:56px;padding-block:28px 40px;font-size:13.5px;color:var(--sub)}
+.site-foot .links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-bottom:10px}
+.site-foot .links a{display:inline-flex;align-items:center;min-height:40px;font-weight:700;color:var(--ink)}
+.site-foot .legal-links{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.site-foot .legal-links a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:#fff;font-weight:800;color:var(--ink);border:1.5px solid var(--line)}
+.site-foot .bizinfo{line-height:1.8}
+.krafton-notice{margin:12px 0 0;font-size:12px;line-height:1.6;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

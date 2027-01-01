@@ -59,6 +59,11 @@ function dedupeKey(account, text) {
   return crypto.createHash("sha256").update(`bank-alert:v1\n${account}\n${normText(text).replace(/\s+/g, " ")}`).digest("hex");
 }
 
+// 글자가 똑같은 입금이 한참 뒤에 또 왔을 때의 키(§9.45.8) — 토스 입금 푸시에는 시각 · 잔액이 없어서, 같은 분이 같은 금액을 다시 보내면 글이 똑같다.
+//   앞 알림에서 1분 안이면 폰이 두 번 보낸 것으로 보고 버린다(12/23 실측 3초). 1분이 지났으면 저장하고 원장에게 묻는다(포인트는 넣지 않는다 · bank-match.cjs onRepeat).
+const REPEAT_MS = 60_000;
+const repeatKey = (key, nowMs) => crypto.createHash("sha256").update(`${key}\nrepeat:${Math.floor(nowMs / REPEAT_MS)}`).digest("hex");
+
 // 비밀 값 대조 — 길이가 드러나지 않게 해시끼리 견준다
 function keyOk(given, secret) {
   if (!given || !secret) return false;
@@ -233,8 +238,11 @@ function createBankAlerts(deps = {}) {
   const log = deps.log || console;
   const envOf = deps.env ? (typeof deps.env === "function" ? deps.env : () => deps.env) : () => process.env;
   const afterSave = deps.afterSave || null;   // (저장된 줄) → 짝 찾기 결과 — bank-match.cjs onSaved
+  const lastSame = deps.lastSame || null;     // (줄) → 이름 · 금액이 같은 마지막 입금 줄 { id, received_at, match_kind, match_ref } — 없으면 종전처럼 같은 글은 늘 한 줄
+  let dropped = 0;                            // 서버가 켜진 뒤 같은 글이라 버린 횟수(시각은 로그 줄의 시각)
   const onSaved = deps.onSaved || null;       // (저장된 줄) → 통장 알림 채널 한 줄 — 모든 통장 · 기다리지 않는다(bank-channel.cjs)
   const onTest = deps.onTest || null;         // (저장 안 한 시험 줄) → 채널에 [시험] 한 줄 — test=1 에 글이 있을 때만
+  const onDropped = deps.onDropped || null;   // (줄, 앞 줄과의 초) → 1분 안의 똑같은 입금 알림이라 저장하지 않은 것 — 채널에 한 줄 남긴다(진짜 두 번 보낸 돈일 수도 있다)
   const onBadKey = deps.onBadKey || null;     // 키가 틀린 요청 → 채널 「⚠ 키 불일치」 묶음 줄(본문 · 키는 넘기지 않는다)
   const fail = (res, status, code) => res.status(status).json({ error: { code } });
   const isDup = (e) => e && (e.status === 409 || /23505/.test(str(e.body || e.message)));
@@ -260,19 +268,31 @@ function createBankAlerts(deps = {}) {
       const parsed = parseAlert(content, now());
       const account = scopeAccount(b.account, content, envOf());   // 사업자 통장이 아닌 토스 · KB 알림은 이름표를 바꿔 대사에서 뺀다(Item 687)
       const row = rowOf(account, content, parsed, b);
-      let saved;
+      let saved, repeat = null;
       try { saved = await insert(row); }
       catch (e) {
-        if (isDup(e)) { log.log(`[bank-alert] duplicate account=${account}`); return res.json({ ok: true, saved: false, duplicate: true }); }
-        if (isMissing(e)) { log.warn("[bank-alert] table_missing — §88 실행 전"); return fail(res, 503, "table_missing"); }
-        throw e;
+        let gap = "-", near = null;
+        // 글에 시각이나 잔액이 있으면 글이 같은 것 = 같은 거래다(종전처럼 버린다) — 둘 다 없는 글(토스 푸시)만 새 입금일 수 있다
+        if (isDup(e) && lastSame && row.direction === "in" && row.amount > 0 && row.occurred_at == null && row.balance == null) {
+          const last = await lastSame(row).catch(() => null);          // 앞 줄을 못 읽으면 버리지 않고 저장한다
+          const ms = now() - Date.parse((last && last.received_at) || "");
+          if (Number.isFinite(ms)) gap = `${Math.round(ms / 1000)}s`;
+          if (!(ms <= REPEAT_MS)) {
+            try { saved = await insert({ ...row, dedupe_key: repeatKey(row.dedupe_key, now()) }); repeat = last || {}; }
+            catch (e2) { if (!isDup(e2)) throw e2; }
+          } else near = Math.round(ms / 1000);
+        }
+        if (repeat) log.log(`[bank-alert] repeat account=${account} gap=${gap}`);
+        else if (isDup(e)) { dropped += 1; log.log(`[bank-alert] duplicate account=${account} dir=${row.direction || "-"} gap=${gap} dropped=${dropped}`); if (near != null && onDropped) { try { onDropped(row, near); } catch (_) {} } return res.json({ ok: true, saved: false, duplicate: true }); }
+        else if (isMissing(e)) { log.warn("[bank-alert] table_missing — §88 실행 전"); return fail(res, 503, "table_missing"); }
+        else throw e;
       }
       log.log(`[bank-alert] saved account=${account}${account !== b.account ? ` (from=${b.account})` : ""} parse=${parsed.status} dir=${parsed.direction || "-"}`);   // 금액 · 이름은 로그에 없다
       // 짝 찾기 · 오너 DM(§9.45) — 새로 저장된 줄에서만 한 번(중복 알림은 위에서 끝난다) · 실패해도 받기 응답은 그대로
       let match = null;
       if (afterSave && MATCH_ACCOUNTS.includes(account)) {
         const one = Array.isArray(saved) ? saved[0] : saved;
-        try { match = await afterSave({ ...row, ...(one || {}) }); }
+        try { match = await afterSave({ ...row, ...(one || {}), ...(repeat ? { repeat } : {}) }); }
         catch (e) { log.error("[bank-alert] match failed", e && e.message ? "error" : e); }
       }
       if (onSaved) { const one = Array.isArray(saved) ? saved[0] : saved; Promise.resolve().then(() => onSaved({ ...row, ...(one || {}) })).catch(() => {}); }

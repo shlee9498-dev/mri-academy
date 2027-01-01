@@ -208,7 +208,7 @@ test("페이월 화면: 우상단 · 하단 「무료로 계속 사용하기」 
   assert.match(eb, /출시 시 가장 먼저 안내해 드릴게요. 기본 기능은 지금 바로 무료로 쓸 수 있어요/);
   // 1:1 코칭(레벨테스트)은 페이월 밖 브리핑 탭 홈 카드에서만
   const panel = HTML.slice(HTML.indexOf('id="panel-briefing"'), HTML.indexOf("<!-- ==================== 탭 2"));
-  assert.match(panel, /<a class="coach-card" id="coach-leveltest" href="\/apply\.html">[\s\S]*?직접 1:1 교정받고 싶다면\? 이무리 원장 레벨테스트 보기/);
+  assert.match(panel, /<a class="coach-card" id="coach-leveltest" href="\/apply\.html">[\s\S]*?직접 교정받고 싶다면\? 이무리 원장 레벨테스트 보기/);
   // 결제 SDK · 외부 결제 링크 없음 — 토스 · 인앱 결제 호출을 하지 않는다
   assert.equal(/TossPayments|requestPayment|loadPaymentWidget|PaymentRequest\(|getDigitalGoodsService/.test(HTML), false);
   // 기존 무료 vs Pro 안내 시트도 새 가격과 맞춘다

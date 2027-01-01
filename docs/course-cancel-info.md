@@ -1,0 +1,80 @@
+# 직강 취소 값 `cancelInfo` (2026-12-30 · 1월 9일 전에 나감)
+
+어느 규칙인지, 언제까지 취소되는지, 지금 취소하면 무엇이 빠지는지는 **DB 함수 `course_cancel_info` 한 곳**이 정한다.
+서버, 수강생 앱, 트레이너 앱, 유비서는 그 값을 그대로 쓴다. 결제한 날을 읽어 따로 계산하지 않는다.
+
+## 규칙 가르기
+
+- **새 규칙**: 2027년 1월 9일부터 새로 산 직강 시간권에서 빠지는 예약
+- **옛 규칙**: 그 전에 산 회차, 무료로 드린 회차, 옛 회차에서 바꾼 시간, 통합반 직강 8회, 결제한 날을 모르는 것
+
+| | 옛 규칙 | 새 규칙 |
+|---|---|---|
+| 여럿이 듣는 직강 | 시작 1시간 전까지. 경고와 불참 차감 없음 | 3시간 전까지 그냥 취소. 그 뒤 1시간 전까지 경고 1번(3번이면 1시간 빼고 0부터). 1시간 안이나 불참은 1시간 |
+| 개인레슨 | 시작 3시간 전까지 | 전날 밤 9시까지. 그 뒤와 불참은 3시간 |
+
+정각은 모두 「까지」에 든다. 우리 사정으로 취소하면 언제든 안 빠지고 경고도 없다.
+직강 개인레슨 칸은 `lesson_type = course`이고 정원(`capacity`)이 1인 칸이다. `personal`은 전에 산 레슨 회차로 듣는 칸이라 여기에 들지 않는다.
+
+## 값
+
+```json
+{ "newRule": true, "until": "2027-01-12T17:00:00+09:00", "warnUntil": "2027-01-12T19:00:00+09:00",
+  "ifNow": "warning", "warningNo": 2, "deductMinutes": null, "noShowMinutes": 60,
+  "nextChangeAt": "2027-01-12T19:00:00+09:00" }
+```
+
+| 이름 | 뜻 |
+|---|---|
+| `newRule` | 새 규칙이면 true |
+| `until` | 아무것도 안 빠지고 취소할 수 있는 마지막 시각(정각 포함, +09:00). 이미 지났어도 그대로 준다 |
+| `warnUntil` | 경고만 붙는 마지막 시각. 새 규칙의 여럿이 듣는 직강만이고 나머지는 null |
+| `ifNow` | 지금 취소하면: `free` 안 빠짐, `warning` 경고, `deduct` 시간이 빠짐, `blocked` 스스로 취소 못 함. 옛 규칙은 `free`와 `blocked`뿐이고, 수업이 시작되면 모두 `blocked` |
+| `warningNo` | `warning`일 때 이번이 몇 번째인지(1, 2, 3). 아니면 null |
+| `deductMinutes` | 지금 취소하면 빠지는 분. 세 번째 경고와 직강 1시간 안은 60, 개인레슨은 180. 안 빠지면 null |
+| `noShowMinutes` | 안 오면 빠지는 분. 새 규칙 직강 60, 개인레슨 180. 옛 회차에서 바꾼 시간의 개인레슨은 108(0.6회). 나머지 옛 규칙은 0 |
+| `nextChangeAt` | `ifNow`가 다음으로 바뀌는 시각. 더 안 바뀌면 null |
+
+서버가 규칙을 못 정하면(함수가 아직 없거나 조회 실패) `cancelInfo` 키를 **아예 보내지 않는다**. 화면과 봇은 지금 그대로 둔다.
+
+## 주는 곳
+
+| 쓰는 쪽 | 곳 |
+|---|---|
+| 수강생 앱 | `GET /availability`의 내 예약 칸(그 예약의 값)과 열린 직강 칸(지금 예약하면 걸릴 값), `GET /summary`의 `nextBooking`, `POST /bookings` 응답 |
+| 수강생 앱 | `DELETE /bookings/:id` 성공 응답의 `warningNo`, `deductMinutes`: 실제로 된 일. 409 `cancel_window_passed`는 `blocked`일 때만 |
+| 수강생 앱 | `GET /pay-info`의 `timePassOpen`: `hour-pass.js`의 `SALE_OPEN`이 켜졌을 때만 true |
+| 트레이너 앱 | `GET /slots`의 직강 칸 `bookings[].cancelInfo`, `GET /course-classes?slotId=`의 `students[].courses[].cancelInfo`, `POST /slots/:id/bookings` 409 `course_choice_needed`의 `courses[].cancelInfo` |
+| 트레이너 앱 | `POST /bookings/:id/no-show` 응답의 `deductMinutes`: 실제로 빠진 분(안 빠지면 null) |
+| 유비서 | DB 함수 `course_cancel_info` |
+
+`POST /bookings/:id/cancel`(트레이너)은 우리 사정으로 보고 아무것도 빼지 않는다. 새 규칙 예약을 수강생 사정으로 취소할 때만 `late: "student"`를 보내면 그 시각의 규칙대로 되고, 응답에 `warningNo`와 `deductMinutes`가 온다.
+
+개인레슨을 잡을 때 이미 잡아 둔 개인레슨까지 빼고 3시간이 안 되면 409 `hours_short`다. 여럿이 듣는 직강은 남은 시간이 조금이어도 잡힌다.
+
+### 트레이너 앱의 강의 한 줄 (`GET /students/:id`의 `courseHistory[]`)
+
+- `warnings`: `{ "count": 0~2, "max": 3 }`. 새 규칙일 때만
+- `refundPreview`: `{ "usedHours", "leftHours", "withPenalty", "endsOn" }`. 새 규칙일 때만. 금액은 넣지 않는다
+
+### 출석으로 빠지는 시간
+
+여럿이 듣는 직강은 시간으로 산 것(새 시간권과 바꾼 시간)만 들은 시간만큼 빠진다. 1시간 단위로 고르고 더 잘게 나누지 않는다.
+
+- 강의 줄에 `hourly: { "defaultMinutes", "maxMinutes" }`가 오면 출석 때 시간을 고른다. 최대는 그 칸을 연 길이와 그분의 남은 시간 가운데 작은 쪽이다. 처음 값은 예약한 시간이고, 없으면 3시간과 최대 가운데 작은 쪽이다
+- `POST /slots/:id/attendance` 본문에 `minutes: [{ "studentId", "minutes": 60의 배수 }]`을 더 보낸다. 안 보낸 분은 처음 값으로 빠진다. 최대를 넘으면 400이고 아무것도 쓰지 않는다
+- `hourly`는 `GET /course-classes?slotId=`의 `students[].courses[]`에 온다. 이미 시작했거나 지난 칸도 온다(취소된 칸만 뺀다)
+- `POST /bookings/:id/complete`도 처음 값으로 빠진다. 고르려면 본문에 `minutes`(60의 배수)를 보낸다. 개인레슨은 늘 3시간이다
+- 칸 없이 기록하는 `POST /course-attendance`는 `durationMin`(안 보내면 180)과 남은 시간 가운데 작은 쪽이 빠진다. 1시간이 안 되는 자투리는 버리고 적어도 1시간이다
+- 위 두 곳의 응답에 실제로 빠진 분이 `deductMinutes`로 온다. 시간으로 산 분일 때만
+- `unitsLeft`는 지금처럼 회차(1회 = 3시간)다. 시간으로 산 분에게는 `unitsLeft`가 오는 곳마다 `minutesLeft`와 `minutesTotal`(60의 배수)이 더 온다
+- 옛 직강 회차와 개인레슨에는 `hourly`가 없고 지금처럼 늘 1회(3시간)다
+
+## DB 함수 (유비서가 바로 부른다)
+
+- `course_cancel_info(p_student_id, p_booking_id, p_slot_id, p_course_id)` 읽기만. 넷 다 bigint이고 뒤의 셋은 비울 수 있다.
+  - 잡힌 예약: `p_booking_id`를 준다. 아직 안 잡은 자리: `p_slot_id`를 준다(`p_course_id`는 강의를 골랐을 때만)
+  - 위 값에 `bookingId`, `slotId`, `courseId`, `personal`(개인레슨이면 true)이 더 온다. 못 정하면 `{ "error": "..." }`
+- `book_course_slot`: 인자 그대로. 답에 `hours_short`가 더 생긴다
+- `cancel_booking`: 인자 그대로. 새 규칙이면 경고와 차감까지 한 번에 하고 `warningNo`, `deductMinutes`를 돌려준다. 같은 예약을 두 번 불러도 한 번만 된다
+- `course_pass_ending()`: 이용 기간이 30일이나 7일 남은 분. `studentId`, `courseId`, `endsOn`, `daysLeft`(30 또는 7), `hoursLeft`, `noticeKey`. 하루 걸러도 빠지지 않게 30은 30~8일, 7은 7~0일 남은 동안 나온다. 보냈는지는 봇이 `noticeKey`로 기억한다

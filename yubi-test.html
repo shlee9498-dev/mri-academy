@@ -1053,6 +1053,7 @@ footer {
   </div>
 </footer>
 
+<script src="hour-pass.js"></script>
 <script>
 (function () {
   "use strict";
@@ -1716,42 +1717,43 @@ footer {
 
     var recCode = rep.recommendedTrack ? rep.recommendedTrack.code : "TRACK_A_LEVELTEST_20K";
     var baseApply = "apply.html?diag=" + encodeURIComponent(state.diagToken);
+    var HP = window.HOUR_PASS || null; // 시간권 값과 문장은 hour-pass.js 한 곳
     var cards = [
       {
         rec: recCode === "TRACK_A_LEVELTEST_20K",
         badge: "트랙 A · 내 리플레이 60~90분 집중 해부",
-        title: "1:1 정밀 레벨 테스트 (단품)",
+        title: "레벨테스트",
         price: "20,000원",
         substrip: "단품 유료 진단 · 예약 3시간 전까지 전액 환불",
-        desc: "방금 만든 초진 차트를 신청서에 자동 첨부합니다. 내 리플레이 2판과 사격장 50m 초탄을 트레이너가 직접 봅니다 (단품 진단 · 수강료 차감/환불 없음).",
+        desc: "방금 만든 초진 차트를 신청서에 자동 첨부합니다. 내 리플레이 2판과 사격장 50m 초탄을 이무리 원장이 직접 봅니다 (단품 진단 · 수강료 차감/환불 없음).",
         href: baseApply,
         cta: "초진 차트 자동 첨부해 트랙 A 신청하기"
       },
       {
         rec: recCode === "TRACK_B_DIRECT_START_10P",
-        badge: "트랙 B · 별도 테스트비 0원 바로 시작",
-        title: "트레이너 레슨 수강권 바로 시작 (10회~100회)",
-        price: "레슨 10회 수강권 55,000원~",
-        substrip: "20회 105,000원 · 30회 150,000원 · 100회 480,000원",
-        desc: "레슨 10회 수강권 55,000원 · 20회 105,000원 · 30회 150,000원 · 100회 480,000원. 첫 수업에서 초진 차트 기반 진단과 실전 코칭을 함께 진행합니다.",
-        href: baseApply + "&track=10p",
-        cta: "초진 차트 자동 첨부해 트랙 B 신청하기"
+        badge: "트랙 B · 이무리 원장 개인레슨",
+        title: "개인레슨",
+        price: (HP && HP.fromText()) || "값은 디스코드에서 안내",
+        substrip: HP ? HP.listText() : "이무리 원장 시간권",
+        desc: "이무리 원장 시간권으로 들어요. " + (HP ? HP.PERSONAL_TEXT : "개인레슨은 1회에 3시간이 빠져요") + ". " + (HP && HP.SALE_OPEN ? "디스코드로 신청해요" : "1월 2일부터 신청할 수 있어요"),
+        href: "index.html#lesson",
+        cta: "시간권 조건 보기"
       },
       {
         rec: recCode === "DIRECTOR_LECTURE_8",
         badge: "크리스탈+ · 평딜 220+ · 50판+ 또는 테스트 합격",
-        title: "이무리 원장 직강 (8회 / 주말 자유반 · 통합반)",
-        price: "290,000원 / 월 199,000원",
+        title: "이무리 원장 직강, 주말 자유반, 통합반",
+        price: "직강 " + ((HP && HP.fromText()) || "시간권") + " / 주말 자유반 월 199,000원",
         substrip: "직강생가 149,000원 · 체험 39,000원(등록 시 차감) · 통합반 429,000원",
-        desc: "이무리 원장과 같은 스쿼드로 경쟁전에 들어가 주도권·우선순위·포지션·강제 4단계 오더를 그 판 안에서 즉시 교정받습니다.",
+        desc: "이무리 원장과 같은 스쿼드로 경쟁전에 들어가 주도권·우선순위·포지션·강제 4단계 오더를 그 판 안에서 즉시 교정받습니다. 여럿이 듣는 직강은 들은 만큼만 빠져요. 직강은 " + (HP && HP.SALE_OPEN ? "디스코드로 신청해요" : "1월 2일부터 신청할 수 있어요"),
         href: baseApply,
-        cta: "초진 차트 들고 원장 직강 상담 신청"
+        cta: "초진 차트 들고 주말 자유반, 통합반 신청하기"
       },
       {
         rec: false,
-        badge: "입단은 누구나 가능 · 경쟁전 100판 평딜 150+ 권장 · 주 2회 접속",
+        badge: "만 18세 이상 · 배그 총 500시간 이상 · 주 2회 접속",
         title: "GmI 클랜 & 64인 G드컵 합류",
-        price: "참가비 · 회비 0원",
+        price: "가입비 · 참가비 없음",
         substrip: "본계정 청정 클랜 · 주 2회 고정파티 · 64인 G드컵",
         desc: "화내기·꼽주기 없는 청정 본계정 클랜에서 주 2회 고정파티로 호흡을 맞추고 무인 킬내기와 64인 커스텀 G드컵에 도전할 수 있습니다.",
         href: "community.html",

@@ -87,6 +87,10 @@ const payreqIntake = require("./payreq-intake.cjs");
 const inflowMod = require("./inflow.cjs");
 const morningDigest = require("./morning-digest.cjs");   // 아침 보고 2종 — 어제와 달라진 것만(11-11)
 const levelTestIntakeMod = require("./level-test-intake.cjs");
+const closedTrainers = require("./closed-trainers.cjs");   // 새로 받지 않는 트레이너(§9.90)
+const courseHours = require("./course-hours.cjs");          // 1월 2일부터 새로 받지 않는 레슨 신청
+const depositFirstMod = require("./deposit-first.cjs");   // 레벨 테스트 「입금 뒤 신청」(§9.93)
+const lessonIntake = require("./lesson-intake.cjs");       // 새 신청은 누구 앞으로 · 언제 못 받나(§9.91)
 const bankMatchMod = require("./bank-match.cjs");   // 입금자명 번호(§9.64.3)
 const bpiTextMod = require("./bpi-text.cjs");   // 웹 신청 BPI 줄 경쟁전 · 일반 나눔(계약 §9.64.7)   // 레벨 테스트 신청 v2(계약 §9.64)
 // 「입금 받음」(계약 §9.40) — 트레이너가 올리는 입금 신청 · 결과 DM 문구 · 화면 이름(디코 닉)
@@ -113,6 +117,8 @@ app.use("/api/webhooks/instagram", (req, res, next) => {
   return igWebhookRaw(req, res, next);
 });
 app.use("/api/killrace/gifts/admin", express.json({ limit: "5mb" })); // 기프티콘 이미지(최대 3MB → base64 ~4MB) 오너 업로드 전용
+// 그로블 웹훅 서명은 원본 바이트로 확인한다(groble-webhook.cjs) — 그 주소만 원본을 남긴다
+app.use("/api/webhooks/groble", express.json({ limit: "256kb", verify: (req, _res, buf) => { req.rawBody = Buffer.from(buf); } }));
 app.use(express.json({ limit: "256kb" }));
 
 // ─── CORS ─────────────────────────────────────────────────
@@ -313,9 +319,11 @@ async function sbDelete(table, filter) {
 
 // 수업 기록 한 벌(2026-09-30 · 오너 지시 「/수업등록 과 같은 함수」) — 봇 /수업등록 과 트레이너 앱 「수업 기록하기」(계약 §9.9)가
 // 같은 함수로 판수를 남긴다. 부족 점검 훅은 아래 gamesShort(§45)를 부른다 — 부르는 때는 요청 처리 중이라 이미 만들어져 있다.
+const payreqPaidOn = require("./payreq-paid-on.cjs");   // 승인 단계의 「결제한 날」(§9.91.8)
 const { parseLessonDate } = require("./lesson-record.cjs");   // /수업등록 「날짜」 칸 해석
 const lessonRecorder = require("./lesson-record.cjs")({
-  sbSelect, sbInsertMany, sbRpc, onGamesChanged: (ids) => gamesShort.check(ids),
+  sbSelect, sbInsertMany, sbPatch, sbRpc, onGamesChanged: (ids) => gamesShort.check(ids),
+  onFound: (x) => groupUnclearDM({ ...x, found: true }),
 });
 
 // ═══════════════════ 피드백 월 (트레이너 피드백 → 사이트) ═══════════════════
@@ -687,24 +695,26 @@ const LESSON_HOURS_TEXT = Object.keys(LESSON_HOURS_TO_GAMES)
 const SYSTEM_TEMPLATE = `당신은 "MRI ACADEMY(GmI 배그강의)" 상담 도우미입니다. 존댓말로, 따뜻하되 군더더기 없이 답하세요.
 
 [핵심 사실 — 라이브 사이트 PLANS·FAQ 원문이 정본]
-- 레슨: 수강권(회차) 기준. 서바이버 트레이너진 진행. 개인/그룹 선택. 처음이면 레벨 테스트부터 시작합니다.
-- **구매 단위 = 정해진 레슨 수강권(10회·21회·33회·99판). 쓰는 규칙(그룹 · 관전형 레슨 1판 = 1회 · 개인 레슨 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회)은
-  구매한 수강권을 어떻게 쓰는지 안내용일 뿐, 별도 판매 단위가 아닙니다.**
+- 수업 소개는 세 가지로 나눠 말합니다. 레벨테스트(내 판 다시보기로 어디서 막히는지 같이 찾아요) · 개인레슨(이무리 원장과 둘이 하면서 내 습관을 하나씩 고쳐요) · 스쿼드 강의(팀으로 같이 뛰면서 배워요. 이무리 원장이 직접 오더하는 직강도 있어요).
+  스쿼드 강의에는 원장 직강 · 친구끼리 신청하는 팀 수업 · 주말 자유반 · 통합반이 들어가고, 이무리 원장이 같이 뛰는 그룹 레슨도 있으며 그룹 레슨은 전에 산 레슨 회차로 듣습니다. 세 가지를 묶어 소개할 때 스쿼드 강의는 금액을 붙이지 말고 문의로 안내하고, 상품을 짚어 가격을 물으면 아래 금액대로 답하세요. 친구끼리 신청하는 팀 수업은 정해진 금액이 없으니 금액을 말하지 말고 문의로 안내하세요.
+  「1:1」을 먼저 내세우지 마세요. 손님이 「1:1」이나 「1:1 레슨」이라고 물으면 개인레슨으로 알아듣고 답합니다(원장 1:1 직강을 묻는 경우는 아래 VIP 룸 안내 그대로).
+- 새로 신청하는 분은 이무리 원장이 맡습니다. 개인레슨과 여럿이 듣는 직강 모두 아래 이무리 직강 시간권으로 합니다.
+- **구매 단위 = 아래에 적힌 시간권. 「빠지는 시간」과 「쓰는 횟수」는 산 것을 어떻게 쓰는지 안내용일 뿐, 별도 판매 단위가 아닙니다.**
 {{PRICE_FACTS}}
-- 위 목록에 없는 회차·금액·상품은 존재하지 않습니다. 절대 만들어 내지 말고, 목록에 없으면 상담 연결로 안내하세요.
+- 위 목록에 없는 시간·회차·금액·상품은 존재하지 않습니다. 절대 만들어 내지 말고, 목록에 없으면 상담 연결로 안내하세요.
 - 입금: 토스뱅크 1002-4781-4797 [무리 아카데미]. (결제·증빙은 상담에서 안내)
 - 가격은 위 금액 하나뿐입니다. 정가 · 특가 · 할인 · 「곧 오른다」는 말을 하지 마세요(2026-11-02 오너). 회당 금액을 따로 계산해 안내하지 마세요.
-- **수업 시간: 24시간 모든 시간대 가능. 1주일 전 조율이면 새벽·심야도 맞춥니다.** 시간은 신청 후 조율합니다.
+- **수업 시간: 원하는 요일과 시간을 남겨 주시면 확인하고 알려 드립니다.** 새벽이나 심야도 남길 수 있습니다. **수요일과 일요일 18:30~22:00은 불가합니다.** 여는 시간은 디스코드에서 알려 드립니다. 그 밖의 요일·시각을 임의로 연다·닫는다고 말하지 말고 시간이 확정됐다고 말하지 마세요.
 - 클랜: 이번 시즌 스팀 기준(경쟁전 가능 스팀 아이디 필요). 카카오 추후 오픈. 레슨·강의는 카카오/스팀 모두 가능.
-- 추천 기준: 다이아 2 · 300딜 이하면 레슨 먼저 추천.
+- 추천 기준: 다이아 2 · 300딜 이하면 개인레슨 먼저 추천.
 - 레벨 테스트 절차(요약): 레벨 테스트 → 다시보기 분석 → 방향성 → 맞춤 진행. 상세는 아래 [레벨 테스트 진행 방식] 참고.
 
 [레벨 테스트 진행 방식]
 - 준비물: **최근 경쟁전 다시보기 2판 이상.** 파일로 보내도 되고(2개씩 압축해 디스코드 지정 채널에 올림), 게임 안에서 잠금만 해 둬도 됩니다. 잠금만 했으면 수업 때 화면 공유로 같이 봅니다(2026-11-12 · 사이트 #698 과 같은 뜻).
-- 진행: 디스코드 화면공유 라이브로 트레이너(또는 원장)가 분석합니다. 트레이너가 다시보기를 미리 보고 준비합니다.
+- 진행: 디스코드 화면공유 라이브로 이무리 원장이 분석합니다. 다시보기를 미리 보고 준비합니다.
   · 플레이 분석 · 판단 근거 질문(사고 과정 파악) · 방향성 제시
   · 레벨테스트 항목: 초탄 잡기 · 서칭 · 조준 훈련
-- 결과: 수용력에 따라 1:1 레슨 또는 원장 직강 중 어느 쪽이 맞는지 배정 안내.
+- 결과: 수용력에 따라 개인레슨 또는 원장 직강 중 어느 쪽이 맞는지 배정 안내.
 - 원장 직강 초급반은 레벨 테스트 직후 바로 들어올 수 있습니다(2026-10-18 오너). 직강은 반 단계와 상관없이 같은 가격입니다.
 - 키설정 최적화는 수강 확정·입금 후에 진행합니다(상담 단계 아님).
 
@@ -715,10 +725,12 @@ const SYSTEM_TEMPLATE = `당신은 "MRI ACADEMY(GmI 배그강의)" 상담 도우
 
 [플랫폼]
 - 카카오·스팀 모두 가능합니다. 초·중급자는 매칭이 원활한 **카카오 일반게임 또는 스팀 경쟁전**을 권합니다.
-- 환불(이용약관 제7조 · 방문판매법(계속거래)과 전자상거래법 기준 · 위약금 없음): 수강 시작 전이면 전액 환불합니다.
-  레슨 수강권은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불합니다(회당 단가 = 결제 금액 ÷ 결제 회차 · 무료로 받은 보너스 회차는 먼저 쓴 것으로 보고 환불에서 뺍니다).
-  강의도 남은 회차 × 회당 단가(결제 금액 ÷ 결제 회차), 예전에 세트로 결제한 분은 레슨분(같은 회차 레슨 정가)과 강의분(세트 금액 − 레슨분)으로 나눠 같은 기준입니다(세트는 2026-10-19부터 팔지 않습니다).
+- 환불(이용약관 제7조)은 산 것에 따라 다릅니다.
+  {{PASS_REFUND}}
+  그 전에 산 것은 위약금이 없고 수강 시작 전이면 전액 환불합니다. 레슨 수강권은 남은 회차 × 회당 단가 · 위약금 없음 · 처음 결제한 수단으로 환불합니다(회당 단가 = 결제 금액 ÷ 결제 회차 · 무료로 받은 보너스 회차는 먼저 쓴 것으로 보고 환불에서 뺍니다).
+  강의도 남은 회차 × 회당 단가(결제 금액 ÷ 결제 회차)입니다. 예전에 세트로 결제한 분은 레슨분(같은 회차 레슨 정가)과 강의분(세트 금액 − 레슨분)으로 나눠 같은 기준입니다(세트는 2026-10-19부터 팔지 않습니다).
   레벨 테스트는 예약 3시간 전까지 취소하면 전액, 그 뒤 취소와 불참은 환불하지 않습니다. 미성년 수강생의 보호자가 동의를 철회하면 미사용분 전액입니다.
+  돌려드리는 돈은 결제한 방법과 상관없이 같습니다.
   **이 기준만 안내하고 개인별 환불 금액은 계산하지 마세요.** 실제 금액 확인과 접수는 상담(디스코드/카카오)으로 연결하고 이용약관 링크를 함께 주세요.
 - 담당 트레이너의 부득이한 사정(군 입대 등) 시: 잔여 회차를 ①후임 인계 ②동급 전환 ③미사용분 환불 중 수강생이 선택.
 - 트레이너 모집: 검증을 거친 트레이너를 상시 모집(trainer-recruit 페이지).
@@ -749,8 +761,8 @@ const priceBook = require("./price-book.cjs");
 let chatSystemCache = null;
 async function chatSystem() {
   if (!chatSystemCache) {
-    const { PRICES, VOUCHER_VALIDITY_MONTHS } = await priceBook.loadPrices();
-    chatSystemCache = SYSTEM_TEMPLATE.replace("{{PRICE_FACTS}}", priceBook.chatbotPriceFacts(PRICES, VOUCHER_VALIDITY_MONTHS));
+    const { PRICES } = await priceBook.loadPrices();
+    chatSystemCache = SYSTEM_TEMPLATE.replace("{{PRICE_FACTS}}", priceBook.chatbotPriceFacts(PRICES)).replace("{{PASS_REFUND}}", priceBook.passRefundFacts());
   }
   return chatSystemCache;
 }
@@ -1504,6 +1516,10 @@ if (process.env.DISCORD_TOKEN) {
           "개인 수업 기록은 이제 앱에서 해줘. 예약 카드에서 「완료 · 기록하기」를 누르면 판수까지 들어가. 그룹 수업은 당분간 여기서 그대로 하면 돼.");
     }
 
+    // 원장도 같다 — 시트 · DB 어디에도 쓰기 전에 멈춘다
+    const groupClosed = slashCommands.lessonGroupClosed({ guboon, type: lessonType, day: lessonDate.date });
+    if (groupClosed) return itx.reply({ content: groupClosed, ephemeral: true });
+
     // 학생 파싱: 쉼표(반각/전각)·공백 구분, 트림, 중복·빈값 제거
     const names = [...new Set((itx.options.getString("학생") || "")
       .split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean))];
@@ -1528,7 +1544,7 @@ if (process.env.DISCORD_TOKEN) {
       const cap = LESSON_CAP[lessonKind];
       if (cap && names.length > cap)
         return itx.editReply(`${lessonKind}은 최대 ${cap}명이야. (입력: ${names.length}명)`
-          + (kindDefaulted ? `\n↳ '유형'을 안 골라서 **개인 1:1**로 처리했어. 그룹이면 유형을 직접 선택해줘.` : ""));
+          + (kindDefaulted ? `\n↳ '유형'을 안 골라서 **개인레슨**으로 처리했어. 그룹이면 유형을 직접 선택해줘.` : ""));
       // 판수 산정: 그룹=판수 옵션(기본 1, 각 학생 동일 판수), 개인=차감표 매핑(LESSON_HOURS_TO_GAMES)
       if (lessonKind === "개인") {
         // 판수를 채웠는데 유형을 안 골랐으면 그룹을 의도한 것이다. #293 폴백이 개인으로 보내
@@ -1538,7 +1554,7 @@ if (process.env.DISCORD_TOKEN) {
           return itx.editReply(`'유형'을 안 골랐는데 '판수'가 들어와서 뭘 하려는지 애매해.\n`
             + `· 그룹이면 **유형(관전형/참여형)** 을 고르고 다시 보내줘 — 여러 명·여러 판을 한 번에 넣을 수 있어 `
             + `(예: \`학생: 가,나  유형: 참여형  판수: ${gamesInput}\`).\n`
-            + `· 개인 1:1이면 '판수' 대신 **시간**을 골라줘 (${LESSON_HOURS_TEXT}).`);
+            + `· 개인레슨이면 '판수' 대신 **시간**을 골라줘 (${LESSON_HOURS_TEXT}).`);
         if (!hours || hours <= 0) return itx.editReply(`개인 수업은 '시간'을 입력해줘 (${LESSON_HOURS_TEXT}).`);
         // 계수(hours*5) 폐기 — 차감표에 있는 값만 인정한다. 30분(3판)은 2026-09-03 오너 확정으로 폐기됐다.
         const games = LESSON_HOURS_TO_GAMES[hours];
@@ -1685,7 +1701,7 @@ if (process.env.DISCORD_TOKEN) {
         : `✅ 수업 등록 — ${trainer} · ${lessonKind}${dateNote}`];
       // 폴백으로 개인이 된 건은 반드시 알린다 — 그룹인데 안 골랐으면 지금 정정해야 한다.
       if (kindDefaulted)
-        lines.push(`↳ '유형' 미선택이라 **개인 1:1**로 처리했어. 그룹이었으면 \`/판수정정\`으로 고쳐줘.`);
+        lines.push(`↳ '유형' 미선택이라 **개인레슨**으로 처리했어. 그룹이었으면 \`/판수정정\`으로 고쳐줘.`);
       // ⛔ 재시도 유도 금지 — 시트가 안 받아도 판수는 DB에 들어갔다. 재등록은 곧 중복 적립이다.
       // 재시도 금지는 두 경로 모두 유지한다(중복 적립 방지). 다른 건 「실패했다」는 인상뿐이다.
       // 시트가 실제로 동기화된다고는 쓰지 않는다 — 미러가 있는지 확인된 바 없다(사실 확인 전 금지).
@@ -3104,7 +3120,7 @@ if (process.env.DISCORD_TOKEN) {
   //   현금영수증(번호 **원문은 이 카드에만** · 10만원 이상인데 번호가 없으면 「자진발급 필요」) + 「현금영수증 발급함」 버튼.
   //   opts.note — 다시 띄운 카드 표시(runPayreqResend · 예: 「정정 뒤 다시 보냄」).
   payreqPortalCard = async (req, opts = {}) => {
-    if (!process.env.MRI_OWNER_ID) return false;
+    if (!process.env.MRI_OWNER_ID) return closedTrainers.noticeMiss("결제 신청 승인 글", closedTrainers.NO_OWNER);
     try {
       const owner = await client.users.fetch(process.env.MRI_OWNER_ID);
       const units = await payreqIntake.loadProducts();
@@ -3122,9 +3138,12 @@ if (process.env.DISCORD_TOKEN) {
       const head = fromTrainer
         ? `**입금 받음 #${req.id}** (트레이너 ${opts.requesterName || req.trainer_name || "-"}${opts.note ? ` · ${opts.note}` : ""})`
         : fromGroble
-          ? `**그로블 결제 승인 요청 #${req.id}** (웹훅${opts.note ? ` · ${opts.note}` : ""})`
+          ? `**그로블 결제 승인 요청 #${req.id}** (${req.requested_by === "groble:owner" ? "관리 화면" : "웹훅"}${opts.note ? ` · ${opts.note}` : ""})`
           : `**${card ? "카드 결제 신청" : "입금 신청"} #${req.id}** (앱${opts.note ? ` · ${opts.note}` : ""})`;
       const what = req.kind === "상담" ? "레벨 테스트" : payreqIntake.productText(req, units);
+      // 카드 결제에서 확인할 것(별명으로 찾은 사람 · 비슷한 신청 · 정가와 다름) — 못 읽어도 카드는 보낸다
+      const oldPrice = payreqIntake.oldPriceLine(req);
+      const notes = [...(oldPrice ? [`**${oldPrice}**`] : []), ...(opts.lines || []), ...(card ? await require("./groble-webhook.cjs").cardNotes(sbSelect, req).catch((e) => { console.error("payreq_card_notes", e?.status || e?.message); return []; }) : [])];
       await owner.send({
         // 돈 문구라 이모지를 뺀다(ui-copy §2 — 💰 는 돈을 가볍게 만든다). /결제신청 카드의 💰 는
         // 전수 교체 금지라 그대로 둔다 — 두 카드 머리가 다른 게 오히려 입구 구분이 된다.
@@ -3132,11 +3151,12 @@ if (process.env.DISCORD_TOKEN) {
           + `\n· 학생: **${req.student_name}**${fromTrainer && opts.nick && opts.nick !== req.student_name ? ` (디코 ${opts.nick})` : ""}`
           + (fromTrainer ? `\n· 명부: #${req.student_id}` : "")
           + `\n· 상품: ${what} · **${won(req.amount)}원**`
-          + `\n· ${card ? "결제일" : "입금일"}: ${req.paid_on}`
+          + `\n· ${card ? "결제일" : "입금일"}: ${card && payreqPaidOn.dayUnknown(req) ? "**모름**(그로블 알림이 오면 채워져. 먼저 승인하려면 「결제한 날 고치기」에 적어줘)" : req.paid_on}`
           + (card
               ? `\n· 그로블 주문번호: ${req.deposit_ref || "-"}\n· 채널: ${channelLine("groble", req.amount)}`
               : `\n· 채널: 계좌이체${req.memo ? `\n· 메모: ${req.memo}` : ""}`)
           + (cr ? `\n· ${cr}` : "")
+          + notes.map((n) => `\n· ${n}`).join("")
           + (card ? "\n· 그로블 판매 내역에서 주문번호와 금액을 확인하고 승인해줘" : "\n· 통장에 들어왔는지 먼저 확인하고 승인해줘"),
         components: rows,
       });
@@ -3149,11 +3169,16 @@ if (process.env.DISCORD_TOKEN) {
   //   decide_games_adjustment 한 번(요청 줄을 잠그고 pending 일 때만) — 두 번 눌러도 한 번만 들어간다.
   //   반려 = 요청한 트레이너 DM(오너 지시). 승인 = 판수 기록 + 부족 점검(§45) · 트레이너 DM 없음(앱 목록에 뜬다).
   const adjDeltaText = (d) => `${Number(d) > 0 ? "+" : "−"}${Math.abs(Number(d))}판`;
+  const adjreqGrantRow = (id) => new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`adjreq_free:${id}`).setLabel("무료로 드림").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId(`adjreq_back:${id}`).setLabel("수업 문제로 돌려드림").setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId(`adjreq_no:${id}`).setLabel("❌ 반려").setStyle(ButtonStyle.Danger));
   adjreqPortalCard = async (a) => {
-    if (!process.env.MRI_OWNER_ID) return false;
+    if (!process.env.MRI_OWNER_ID) return closedTrainers.noticeMiss("회차 고치기 승인 글", closedTrainers.NO_OWNER);
     try {
       const owner = await client.users.fetch(process.env.MRI_OWNER_ID);
-      const row = new ActionRowBuilder().addComponents(
+      // 회차를 넣어 주는 요청이면 무엇인지 고르고 승인한다(§9.91.9) — 규칙과 이용 기간이 달라진다. 특정 수업 정정은 종전 그대로
+      const row = Number(a.remainingDelta) > 0 && !a.hasTarget ? adjreqGrantRow(a.id) : new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId(`adjreq_ok:${a.id}`).setLabel("✅ 승인").setStyle(ButtonStyle.Success),
         new ButtonBuilder().setCustomId(`adjreq_no:${a.id}`).setLabel("❌ 반려").setStyle(ButtonStyle.Danger),
       );
@@ -3171,6 +3196,7 @@ if (process.env.DISCORD_TOKEN) {
       return true;
     } catch (e) { console.error("adjreq_card_dm", e?.message); return false; }
   };
+  const ADJREQ_PICK_MARK = "\n\n**수업 문제로 돌려드림** —";
   // 판수 맞추기 묶음 카드(계약 §9.41.2) — 「줄별 반려」 고르기(여러 개) · [남은 줄 전체 승인] · [전부 반려].
   //   결정은 ledger-reconcile.decide(줄마다 §46 한 번 · 두 번 눌러도 한 번). 다 끝나면 올린 트레이너에게 결과 DM(존댓말).
   const reconcileRows = (b) => {
@@ -3186,7 +3212,7 @@ if (process.env.DISCORD_TOKEN) {
     ];
   };
   reconcilePortalCard = async (b) => {
-    if (!process.env.MRI_OWNER_ID) return false;
+    if (!process.env.MRI_OWNER_ID) return closedTrainers.noticeMiss("회차 대조 글", closedTrainers.NO_OWNER);
     try {
       const owner = await client.users.fetch(process.env.MRI_OWNER_ID);
       await owner.send({ content: ledgerReconcile.cardText(b).slice(0, 1990), components: reconcileRows(b) });
@@ -3221,16 +3247,33 @@ if (process.env.DISCORD_TOKEN) {
   });
 
   client.on("interactionCreate", async (itx) => {
-    if (!itx.isButton()) return;
-    const m = String(itx.customId || "").match(/^adjreq_(ok|no):(\d+)$/);
+    if (!(itx.isButton() || itx.isStringSelectMenu())) return;
+    const m = String(itx.customId || "").match(/^adjreq_(ok|no|free|back|backsel):(\d+)$/);
     if (!m) return;
     if (!isMriOwner(itx)) return itx.reply({ content: "오너 전용 버튼이야.", ephemeral: true });
-    const approve = m[1] === "ok", reqId = Number(m[2]);
-    const base = String(itx.message?.content || `판수 조정 요청 #${reqId}`);
+    const approve = m[1] !== "no", reqId = Number(m[2]);
+    const base = String(itx.message?.content || `판수 조정 요청 #${reqId}`).split(ADJREQ_PICK_MARK)[0];
     try { await itx.deferUpdate(); } catch (e) { console.error("adjreq_defer", e?.message); return; }
+    // 「수업 문제로 돌려드림」 — 어느 결제의 회차인지 먼저 고른다
+    if (m[1] === "back") {
+      let list = [];
+      try { const r = await lessonGrants.request(reqId); list = r ? await lessonGrants.payments(r.student_id) : []; }
+      catch (e) { console.error("adjreq_payments", e?.status || e?.message); return itx.followUp({ content: "결제 목록을 못 읽었어 — 다시 눌러줘", ephemeral: true }).catch(() => {}); }
+      if (!list.length) return itx.followUp({ content: "이 수강생의 결제 기록을 못 찾았어 — 「무료로 드림」이나 반려로 처리해줘", ephemeral: true }).catch(() => {});
+      const menu = new StringSelectMenuBuilder().setCustomId(`adjreq_backsel:${reqId}`).setPlaceholder("어느 결제의 회차인지 골라줘")
+        .addOptions(list.slice(0, 25).map((p) => ({ value: String(p.enrollmentId),
+          label: (p.enrollmentId < 0 ? `예전부터 이어 온 회차 ${p.games}회` : `#${p.enrollmentId} · ${p.games}회 · ${p.paidOn ? `결제 ${p.paidOn}` : `등록 ${p.registeredOn}`}`).slice(0, 100),
+          description: `${p.trainerName || "담당 없음"} · ${p.newRule ? `${p.endsOn}까지` : "이용 기간 없음"}`.slice(0, 100) })));
+      return itx.editReply({ content: `${base}${ADJREQ_PICK_MARK} 원래 결제를 고르면 바로 들어가`, components: [new ActionRowBuilder().addComponents(menu), adjreqGrantRow(reqId)] }).catch(() => {});
+    }
     let out = null;
-    try { out = await sbRpc("decide_games_adjustment", { p_request_id: reqId, p_approve: approve, p_decided_by: "owner" }); }
+    try {
+      out = m[1] === "free" || m[1] === "backsel"
+        ? await lessonGrants.approve(reqId, m[1] === "free" ? { type: "free" } : { type: "return", enrollmentId: Number(itx.values?.[0]) }, { staff: { actorId: itx.user.id, name: itx.user.username } })
+        : await sbRpc("decide_games_adjustment", { p_request_id: reqId, p_approve: approve, p_decided_by: "owner" });
+    }
     catch (e) {
+      if (e.stop && e.code === "already_decided") return itx.editReply({ content: `${base}\n→ 이미 처리된 요청이야(${e.was})`, components: [] }).catch(() => {});
       console.error("adjreq_decide", e?.status || e?.message);
       return itx.followUp({ content: `#${reqId} 처리 중 오류가 났어. 판수는 안 바뀌었어 — 다시 눌러줘`, ephemeral: true }).catch(() => {});
     }
@@ -3242,7 +3285,7 @@ if (process.env.DISCORD_TOKEN) {
     if (approve) {
       gamesShort.check([out.studentId]);                  // 판수 부족 알림(§45) — 승인으로 음수가 되면 바로
       return itx.editReply({
-        content: `${base}\n→ **승인** · 기록 #${out.sessionId} · 지금 ${out.remainingAfter}판`, components: [],
+        content: `${base}\n→ **승인${m[1] === "free" ? " · 무료로 드림" : m[1] === "backsel" ? " · 수업 문제로 돌려드림" : ""}** · 기록 #${out.sessionId} · 지금 ${out.remainingAfter}판`, components: [],
       }).catch(() => {});
     }
     // 반려 — 요청한 트레이너에게 DM(오너 지시). 실패해도 반려는 끝났다 — 카드에 적는다.
@@ -3396,7 +3439,7 @@ if (process.env.DISCORD_TOKEN) {
     if (!itx.isChatInputCommand() || itx.commandName !== "연결신청") return;
     if (!hasSupabase())
       return itx.reply({ content: "지금은 연결 신청을 받을 수 없어요. 잠시 후 다시 해볼까요?\n"
-        + "계속 안 되면 담당 트레이너에게 편하게 물어보세요 💬", ephemeral: true });
+        + "계속 안 되면 이무리 원장님께 편하게 물어보세요 💬", ephemeral: true });
     const claimed = (itx.options.getString("이름") || "").trim().slice(0, 40);
     if (claimed.length < 2)
       return itx.reply({ content: "등록할 때 쓴 이름을 적어주세요 — 2자 이상이면 돼요 ✏️", ephemeral: true });
@@ -3416,14 +3459,14 @@ if (process.env.DISCORD_TOKEN) {
         if (out.code === "name_too_short")
           return itx.editReply("등록할 때 쓴 이름을 적어주세요 — 2자 이상이면 돼요 ✏️");
         return itx.editReply("신청이 저장되지 않았어요. 잠시 후 다시 해볼까요?\n"
-          + "계속 안 되면 담당 트레이너에게 편하게 물어보세요 💬");
+          + "계속 안 되면 이무리 원장님께 편하게 물어보세요 💬");
       }
       await itx.editReply(
         `거의 다 왔어요! 🎉 연결 신청을 받았어요 (#${out.reqId} · 적어주신 이름 「${out.claimed}」)\n`
         + "운영진이 확인하면 DM으로 알려드릴게요 💬\n"
         + "확인이 끝나면 앱에서 다시 로그인하면 바로 보여요.\n"
         // 카드 게시 실패는 우리 쪽 사정이다 — 수강생에게 경고로 던지지 않고 창구만 열어 둔다.
-        + (out.posted ? "" : "\n확인이 조금 늦어질 수 있어요. 급하면 담당 트레이너에게 편하게 물어보세요."));
+        + (out.posted ? "" : "\n확인이 조금 늦어질 수 있어요. 급하면 이무리 원장님께 편하게 물어보세요."));
     } catch (e) {
       console.error("linkreq_failed", e?.status || e?.message);
       await itx.editReply("잠깐 문제가 생겼어요. 잠시 후 다시 해볼까요?");
@@ -3623,7 +3666,7 @@ if (process.env.DISCORD_TOKEN) {
     // 세트 폐지(2026-10-19 오너 · docs/direct-price-unify.md §6) — 고르기에서 뺐다. 명령이 다시 등록되기 전 화면에 남은 「세트」를 누르면 여기서 막는다.
     //   옛 세트 결제의 승인 · 분해는 §18d payreq_apply 가 그대로 한다(이미 대기 중인 신청은 이 경로를 안 탄다).
     if (kind === "세트")
-      return itx.reply({ content: "세트는 10/19부터 팔지 않아 — 직강은 「강의」(290,000), 레슨은 「판수」로 따로 올려줘.", ephemeral: true });
+      return itx.reply({ content: "세트는 10/19부터 팔지 않아 — 직강은 「강의」, 레슨은 「판수」로 따로 올려줘.", ephemeral: true });
     let paid_on = kstToday();
     if (paidRaw) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(paidRaw) || Number.isNaN(Date.parse(paidRaw)))
@@ -3729,10 +3772,12 @@ if (process.env.DISCORD_TOKEN) {
   const payreqBaseText = (msg) => String(msg?.content || "").split(PAYREQ_MARK)[0].split(PAYREQ_HOLD_MARK)[0];
   // 승인하면 본표에 들어갈 값 — 카드 본문은 신청 때 찍힌 글이라 정정 뒤에는 옛 값이 남는다.
   //   승인 단계는 늘 DB 행을 다시 읽어 이 한 줄로 보여 준다(§18d 트리거가 쓰는 값이 바로 이것이다).
-  const payreqApplyLine = (q, base) => {
+  const payreqApplyLine = (q, base, day) => {
     const cur = `${won(q.amount)}원`;
+    const oldPrice = payreqIntake.oldPriceLine(q);
     const stale = base && !base.includes(cur);                 // 카드 본문 금액과 다르면 정정된 것이다
-    return `\n· ${stale ? "정정된 값으로 승인돼" : "승인하면"}: ${q.kind}${q.games ? ` ${q.games}판` : ""} · ${cur} · 담당 ${q.trainer_name || "미배정"}`;
+    return `\n· ${stale ? "정정된 값으로 승인돼" : "승인하면"}: ${q.kind}${q.games ? ` ${q.games}판` : ""} · ${cur} · 담당 ${q.trainer_name || "미배정"}` + payreqPaidOn.ruleLine(q, day)
+      + (oldPrice && !String(base || "").includes(oldPrice) ? `\n· **${oldPrice}**` : "");      // 개편 전에 나간 카드에는 이 줄이 없다
   };
   const isPayreqOwner = (itx) => !!process.env.MRI_OWNER_ID && itx.user.id === process.env.MRI_OWNER_ID;
 
@@ -3783,12 +3828,16 @@ if (process.env.DISCORD_TOKEN) {
     }
     return out;
   }
+  // 입금 시각을 못 읽어 결제한 날이 둘로 갈린 신청 — 승인 대신 두 날을 버튼으로(§9.91.8). 고르면 승인 단계가 다시 열린다
+  const payreqDayRow = (reqId, split) => new ActionRowBuilder().addComponents(split.map((d) =>
+    new ButtonBuilder().setCustomId(`payreq_set:${reqId}:${d.replace(/-/g, "")}`).setLabel(`${d} 에 들어왔어`).setStyle(ButtonStyle.Success)));
   function payreqButtons(reqId, sid) {
     const row = new ActionRowBuilder();
     if (sid != null)
       row.addComponents(new ButtonBuilder().setCustomId(`payreq_go:${reqId}:${sid}`).setLabel("✅ 이 대상으로 승인").setStyle(ButtonStyle.Success));
     row.addComponents(
       new ButtonBuilder().setCustomId(`payreq_pick:${reqId}`).setLabel("🔎 대상 변경").setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId(`payreq_day:${reqId}`).setLabel("결제한 날 고치기").setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId(`payreq_no:${reqId}`).setLabel("❌ 반려").setStyle(ButtonStyle.Danger),
     );
     return row;
@@ -3796,19 +3845,25 @@ if (process.env.DISCORD_TOKEN) {
   // 카드를 「확인 단계」로 바꾼다. 후보 0 = 보류 · 1 = 승인 버튼 · 2+ = 선택 메뉴(자동 연결 없음).
   async function payreqShowTargets(itx, reqId, q, cands, note) {
     const base = payreqBaseText(itx.message);
-    const tail = note ? `\n${note}` : "";
-    const apply = payreqApplyLine(q, base);
+    let day = null;
+    try { day = await payreqPaidOn.dayOf({ sbSelect }, q); }
+    catch (e) { console.error("payreq_day", e?.status || e?.message); return itx.reply({ content: `#${reqId} 결제한 날을 못 읽었어. 잠시 뒤 다시 눌러줘.`, ephemeral: true }); }
+    const pickDay = payreqPaidOn.splitText(day);
+    const tail = [note, pickDay].filter(Boolean).map((x) => `\n${x}`).join("");
+    const rows = (sid, first = []) => [...first, ...(pickDay ? [payreqDayRow(reqId, day.split)] : []), payreqButtons(reqId, pickDay ? null : sid)];
+    await payreqIntake.loadProducts();                          // 옛 가격 줄이 가격표를 본다(한 번 읽으면 기억한다)
+    const apply = payreqApplyLine(q, base, day);
     if (!cands.length) {
       return itx.update({
         content: base + PAYREQ_MARK + apply + `\n승인 보류 — 명부에서 "${q.student_name}"을 못 찾았어(오타·동명·미등록). \`/수강생등록\` 뒤 다시 ✅, 또는 「대상 변경」에 이름·명부 번호를 넣어줘.` + tail,
-        components: [payreqButtons(reqId, null)],
+        components: rows(null),
       });
     }
     const det = await payreqDescribe(cands, q);
     if (det.length === 1) {
       return itx.update({
-        content: base + PAYREQ_MARK + apply + `\n${det[0].line}` + tail + `\n맞으면 「이 대상으로 승인」 — 승인과 함께 명부 #${det[0].id} 로 확정돼. 다른 사람이면 「대상 변경」.`,
-        components: [payreqButtons(reqId, det[0].id)],
+        content: base + PAYREQ_MARK + apply + `\n${det[0].line}` + tail + (pickDay ? "" : `\n맞으면 「이 대상으로 승인」 — 승인과 함께 명부 #${det[0].id} 로 확정돼. 다른 사람이면 「대상 변경」.`),
+        components: rows(det[0].id),
       });
     }
     const menu = new StringSelectMenuBuilder().setCustomId(`payreq_sel:${reqId}`).setPlaceholder("대상 선택 필요 — 명부 행을 고르세요")
@@ -3820,7 +3875,7 @@ if (process.env.DISCORD_TOKEN) {
     return itx.update({
       content: base + PAYREQ_MARK + apply + `\n⚠️ **대상 선택 필요** — "${q.student_name}" 에 명부 ${det.length}행이 걸려 자동으로 잇지 않아.\n`
         + det.map((d) => `· ${d.line}`).join("\n") + tail,
-      components: [new ActionRowBuilder().addComponents(menu), payreqButtons(reqId, null)],
+      components: rows(null, [new ActionRowBuilder().addComponents(menu)]),
     });
   }
   // 처리 전 상태를 DB 에서 재확인(중복 클릭 방어). pending 이 아니면 카드를 닫고 null.
@@ -3838,9 +3893,9 @@ if (process.env.DISCORD_TOKEN) {
 
   client.on("interactionCreate", async (itx) => {
     if (!(itx.isButton() || itx.isStringSelectMenu() || itx.isModalSubmit())) return;
-    const m = String(itx.customId || "").match(/^payreq_(ok|no|go|pick|pickm|sel):(\d+)(?::(\d+))?$/);
+    const m = String(itx.customId || "").match(/^payreq_(ok|no|go|sure|pick|pickm|sel|day|daym|set):(\d+)(?::(\d+))?(?::(\d+))?$/);
     if (!m) return;
-    const action = m[1], reqId = Number(m[2]), arg = m[3] != null ? Number(m[3]) : null;
+    let action = m[1]; const reqId = Number(m[2]), arg = m[3] != null ? Number(m[3]) : null;
     if (!isPayreqOwner(itx)) return itx.reply({ content: "오너 전용 버튼이야.", ephemeral: true });
 
     // 「대상 변경」 — 모달(이름 또는 명부 번호). 모달은 첫 응답이어야 해서 DB 조회보다 먼저 연다.
@@ -3850,11 +3905,53 @@ if (process.env.DISCORD_TOKEN) {
         new TextInputBuilder().setCustomId("q").setLabel("수강생 이름(정확히) 또는 명부 번호").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(40)));
       return itx.showModal(modal);
     }
-    if (action === "pickm" && !itx.isFromMessage())
-      return itx.reply({ content: "카드에서 「대상 변경」을 다시 눌러줘.", ephemeral: true });
+    // 「결제한 날 고치기」(§9.91.8) — 규칙과 이용 기간이 이 날로 정해진다
+    if (action === "day") {
+      const modal = new ModalBuilder().setCustomId(`payreq_daym:${reqId}`).setTitle(`#${reqId} 결제한 날 고치기`);
+      modal.addComponents(new ActionRowBuilder().addComponents(
+        new TextInputBuilder().setCustomId("d").setLabel("실제로 결제한 날 (예: 2027-01-09)").setStyle(TextInputStyle.Short).setRequired(true).setMinLength(10).setMaxLength(10)));
+      return itx.showModal(modal);
+    }
+    if ((action === "pickm" || action === "daym") && !itx.isFromMessage())
+      return itx.reply({ content: "카드에서 버튼을 다시 눌러줘.", ephemeral: true });
 
-    const q = await payreqLoadPending(itx, reqId);
+    let q = await payreqLoadPending(itx, reqId);
     if (!q) return;
+    let dayNote = null;
+    if (action === "daym" || action === "set") {
+      const picked = action === "set" ? String(arg).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3") : String(itx.fields.getTextInputValue("d") || "").trim();
+      action = "daym";                                          // 버튼으로 고른 날도 적은 날과 같은 길
+      let out;
+      try { out = await payreqPaidOn.fixPaidOn({ sbSelect, sbInsert, sbPatch }, reqId, picked, { id: itx.user.id, name: itx.user.username }); }
+      catch (e) { console.error("payreq_paid_on", e?.status || e?.message); out = { ok: false, text: "저장이 안 됐어. 다시 눌러줘" }; }
+      if (!out.ok) return itx.reply({ content: `#${reqId} ${out.text}`, ephemeral: true });
+      dayNote = out.changed ? `결제한 날을 ${out.before || "빈칸"} → ${out.date} 로 고쳤어.` : `결제한 날 ${out.date} 그대로 확인했어.`;
+      q = { ...q, paid_on: out.date, memo: payreqPaidOn.knownMemo(q.memo) };
+    }
+    // 결제한 날을 모르는 카드 신청은 승인 직전에 멈춘다(§9.91.8) — 규칙과 이용 기간이 이 날로 정해진다. 날을 적으면 다시 이 단계로 온다
+    if ((action === "go" || action === "sure") && payreqPaidOn.needDay(q)) {
+      const s = await payreqStudentById(arg);
+      return payreqShowTargets(itx, reqId, q, s ? [s] : await payreqCandidates(q.student_name), payreqPaidOn.needDay(q));
+    }
+
+    // 화면에 보인 결제한 날과 지금 승인하면 들어갈 날이 다르면 승인하지 않고 다시 보인다 — 그사이 입금 알림이 붙었거나 전에 나간 글이다(§9.91.8)
+    //   「따로 들어온 돈이 맞아요」(sure)도 같다. 승인하면서 입금 줄을 이으면 날이 또 바뀔 수 있어서, 이은 뒤에 한 번 더 본다(approveCard 의 sameDay).
+    let payDayNow = null;
+    const sameDay = async () => {
+      payDayNow = await payreqPaidOn.dayOf({ sbSelect }, q);
+      const line = payreqPaidOn.ruleLine(q, payDayNow).trim();
+      return !line || (!/못 정함/.test(line) && String(itx.message?.content || "").includes(line));
+    };
+    const showNewDay = async () => {
+      const s = await payreqStudentById(arg);
+      return payreqShowTargets(itx, reqId, q, s ? [s] : await payreqCandidates(q.student_name), "결제한 날이 바뀌었어. 다시 보고 승인해줘.");
+    };
+    if ((action === "go" || action === "sure") && !q.hold_note) {
+      let same;
+      try { same = await sameDay(); }
+      catch (e) { console.error("payreq_day", e?.status || e?.message); return itx.reply({ content: `#${reqId} 결제한 날을 못 읽었어. 잠시 뒤 다시 눌러줘.`, ephemeral: true }); }
+      if (!same) return showNewDay();
+    }
 
     // 정정 대기(§48) — 승인 쪽 버튼(✅ · 대상 선택 · 이 대상으로 승인)은 전부 여기서 멈춘다. 반려(no)만 지나간다.
     //   예전 확인 단계 카드에 남은 「이 대상으로 승인」(go)도 막힌다 — 카드가 아니라 DB 행이 판정한다.
@@ -3870,16 +3967,16 @@ if (process.env.DISCORD_TOKEN) {
     }
 
     // 「입금 받음」(§9.40)은 트레이너가 명부에서 고른 행이 신청에 실려 있다 — 이름 후보 대신 그 행을 먼저 보인다(대상 변경은 그대로 된다).
-    if (action === "ok" && /^(trainer|go|groble):/.test(String(q.requested_by || "")) && q.student_id) {
+    if ((action === "ok" || action === "daym") && /^(trainer|go|groble):/.test(String(q.requested_by || "")) && q.student_id) {
       const s = await payreqStudentById(Number(q.student_id));
       const why = String(q.requested_by).startsWith("go:")
         ? "/go 레벨 테스트 신청이 만든 예비 명부야(§9.49)."
         : String(q.requested_by).startsWith("groble:")
-          ? "그로블 웹훅이 이름으로 매칭한 기존 수강생이야."
+          ? (q.requested_by === "groble:owner" ? "관리 화면에서 고른 수강생이야." : "그로블 별명으로 찾은 수강생이라 다른 사람일 수 있어. 산 사람이 맞는지 확인해줘.")
           : "트레이너가 명부에서 고른 수강생이야.";
-      return payreqShowTargets(itx, reqId, q, s ? [s] : await payreqCandidates(q.student_name), s ? why : null);
+      return payreqShowTargets(itx, reqId, q, s ? [s] : await payreqCandidates(q.student_name), [dayNote, s ? why : null].filter(Boolean).join("\n") || null);
     }
-    if (action === "ok") return payreqShowTargets(itx, reqId, q, await payreqCandidates(q.student_name), null);   // ✅ = 확인 단계(승인 아님)
+    if (action === "ok" || action === "daym") return payreqShowTargets(itx, reqId, q, await payreqCandidates(q.student_name), dayNote);   // ✅ = 확인 단계(승인 아님)
     if (action === "sel") {
       const s = await payreqStudentById(Number(itx.values?.[0]));
       return payreqShowTargets(itx, reqId, q, s ? [s] : [], s ? "선택한 대상이야." : "선택한 명부 행을 못 찾았어.");
@@ -3890,8 +3987,11 @@ if (process.env.DISCORD_TOKEN) {
       return payreqShowTargets(itx, reqId, q, cands, `입력: "${text}"`);
     }
 
-    const approve = action === "go";
+    const approve = action === "go" || action === "sure";
     const patch = { status: approve ? "approved" : "rejected", decided_by: itx.user.id, decided_at: new Date().toISOString() };
+    // 신청에 적힌 트레이너가 새로 받지 않는 사람이면 비우고 승인한다 — 포인트는 바로 들어가고 담당은 원장이 버튼으로 고른다(§9.90)
+    const cleared = approve ? closedTrainers.clearedTrainer(q) : {};
+    Object.assign(patch, cleared); Object.assign(q, cleared);
     let target = null;
     if (approve) {
       // 승인은 승인자가 고른 명부 행으로만 — §18d 트리거가 student_id 없이는 본표를 만들 수 없고, 잘못 붙으면 판수·금액이 남에게 간다.
@@ -3899,9 +3999,26 @@ if (process.env.DISCORD_TOKEN) {
       if (!target) return itx.reply({ content: `명부 #${arg} 행이 없어. 「대상 변경」으로 다시 골라줘.`, ephemeral: true });
       patch.student_id = target.id;
     }
+    // 대기 중일 때만 바꾼다 — 그 사이 다른 버튼(통장 DM · 다른 서버)이 승인했으면 반려가 덮지 않는다(§9.45.8)
+    const write = () => sbPatch("payment_requests", `id=eq.${reqId}&status=eq.pending`, patch);
     let patched = null;
-    try { patched = await sbPatch("payment_requests", `id=eq.${reqId}`, patch); }
-    catch (e) {
+    try {
+      // 이중 반영 확인(§9.45.8 ②) — 이 신청의 돈이 안 보이는데 최근 들어간 포인트가 있으면 한 번 더 묻는다. 확인 · 승인 · 입금 줄 잇기는 한 묶음(approveCard).
+      //   sure 버튼은 그때 본 마지막 번호를 싣는다 — 그 사이 또 들어갔으면 다시 묻는다.
+      const done = approve ? await bankMatch.approveCard(q, target.id, { sure: action === "sure" ? Number(m[4]) : null, patch: write, sameDay: () => sameDay().catch((e) => { console.error("payreq_day", e?.status || e?.message); return false; }) }) : { patched: await write() };
+      if (done.redo) return showNewDay();                       // 이은 입금의 날이 화면과 다르다 — 승인하지 않고 새 날을 보인다
+      const guard = done.guard;
+      if (guard) {
+        return itx.update({
+          content: (payreqBaseText(itx.message) + PAYREQ_MARK + payreqApplyLine(q, null, payDayNow) + `\n명부 #${target.id} ${target.name}\n\n` + guard.lines.join("\n")).slice(0, 1990),
+          components: [new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId(`payreq_sure:${reqId}:${target.id}:${guard.latest}`).setLabel("따로 들어온 돈이 맞아요 · 승인").setStyle(ButtonStyle.Primary),
+            new ButtonBuilder().setCustomId(`payreq_no:${reqId}`).setLabel("❌ 반려").setStyle(ButtonStyle.Danger),
+          )],
+        });
+      }
+      patched = done.patched;
+    } catch (e) {
       // §18d 트리거 예외(잠금·판수 없음·명부 미연결 등)가 여기로 온다 — 상태는 롤백돼 pending 그대로다.
       // 사유를 오너에게 그대로 보인다(조용히 넘어가는 것이 9/17 사고의 본질 — 요건 3).
       console.error("payreq_patch", e?.message);
@@ -3912,9 +4029,16 @@ if (process.env.DISCORD_TOKEN) {
         ephemeral: true,
       });
     }
+    if (Array.isArray(patched) && !patched.length) {        // 읽은 뒤 누르는 사이에 처리됐다 — 실제 상태대로 답하고 안내 · 알림은 보내지 않는다
+      if (await payreqLoadPending(itx, reqId)) await itx.reply({ content: `#${reqId} 상태를 못 바꿨어. 버튼을 다시 눌러줘(신청은 pending 그대로).`, ephemeral: true });
+      return;
+    }
     if (approve) {
       console.log(`[payreq] approve #${reqId} → students.id=${target.id} (승인자 확정)`);
       emitPaymentConfirmed({ requestId: reqId, kind: q.kind, games: q.games, studentId: target.id, trainerId: q.trainer_id || null }).catch(() => {});   // Item 687 · 기본 OFF
+      if (typeof paymentRoleGranter !== "undefined" && paymentRoleGranter?.grantForPayment) {
+        paymentRoleGranter.grantForPayment({ requestId: reqId, kind: q.kind, games: q.games, studentId: target.id, trainerId: q.trainer_id || null, memo: q.memo || "", amount: q.amount ?? null }).catch(() => {});
+      }
       // 유료 레슨·세트 승인 시 done/paused/prospect 자동 active 전환 + trainer_id 빈칸 채움(Item #680)
       if (isEligibleKind(q.kind)) {
         await ensureStudentActiveOnPayment(
@@ -3943,6 +4067,7 @@ if (process.env.DISCORD_TOKEN) {
         catch (e) { console.error("payreq_relink", e?.message); }
       }
       const linked = row && Object.prototype.hasOwnProperty.call(row, "payment_id") ? row.payment_id : undefined;
+      if (q.trainer_id == null) trainerPick.tick().catch((e) => console.error("trainer_pick", e?.status || e?.message));   // 담당 고르기 DM(§9.90)
       const autoKind = ["판수", "상담", "세트"].includes(q.kind);
       const ledgerNote = linked
         ? `\n🧾 본표 반영: payments #${linked}${row.lesson_enrollment_id ? ` · 등록 #${row.lesson_enrollment_id}` : ""}`
@@ -4007,7 +4132,7 @@ if (process.env.DISCORD_TOKEN) {
         const stu = sid ? (await sbSelect("students", `select=discord_id&id=eq.${sid}&limit=1`))[0] : null;
         let msg;
         if (!approve) {
-          msg = "입금 확인이 안 됐어요. 입금자명과 금액을 한 번만 봐 주세요. 막히면 담당 트레이너에게 말해 주세요.";
+          msg = "입금 확인이 안 됐어요. 입금자명과 금액을 한 번만 봐 주세요. 막히면 이무리 원장님께 말해 주세요.";
         } else if (q.kind === "상담") {
           msg = "레벨 테스트 입금을 확인했어요.";
         } else {
@@ -5748,9 +5873,14 @@ const DISCOUNT_CODES = {
     validUntil: "2026-07-19T14:00:00+09:00",
   },
 };
+// 끝난 할인 — 코드가 붙은 옛 링크로 와도 신청은 정가로 그대로 받는다(§9.91). 여기 없는 코드는 막지 않는다.
+const ENDED_CODES = new Set(["현태영상", "오더10", "SHORTS10", "SHORTS21", "SHORTS33"]);
+const ENDED_CODE_TEXT = "끝난 할인이에요";
 // 공용 기간 판정 (제출 수신 시 서버 시각 기준 재검증) — state: ok|before|after|unknown
 function codeStatus(code, now) {
-  const def = DISCOUNT_CODES[String(code || "").trim().toUpperCase()];
+  const key = String(code || "").trim().toUpperCase();
+  const def = DISCOUNT_CODES[key];
+  if (ENDED_CODES.has(key)) return { state: "after", def: def || null };
   if (!def) return { state: "unknown", def: null };
   const t = now.getTime();
   if (def.validFrom && t < new Date(def.validFrom).getTime()) return { state: "before", def };
@@ -5791,6 +5921,8 @@ async function diagnoseBpi(platform, nick) {
   }
 }
 
+// 신청 화면이 단추 글을 고른다(§9.93) — 스위치가 켜졌는지만 알려 준다
+app.get("/api/apply/mode", async (_req, res) => res.set("Cache-Control", "no-store").json({ depositFirst: await depositFirst.isOpen() }));
 app.post("/api/apply", async (req, res) => {
   try {
     const WEBHOOK = process.env.DISCORD_APPLY_WEBHOOK;
@@ -5799,6 +5931,8 @@ app.post("/api/apply", async (req, res) => {
     if (rateLimited(ip)) return res.status(429).json({ error: "too_many_requests" });
 
     const b = req.body || {};
+    // 1월 2일 전에 열어 둔 화면에서 온 레슨 신청 — 새로 팔지 않으니 저장하기 전에 돌려보낸다(그 전에 받은 신청의 입금은 그대로)
+    if (courseHours.stoppedApply(b.applyType)) return res.status(400).json({ error: "product_stopped", message: courseHours.STOPPED_TEXT });
     // 레벨 테스트 신청 v2(계약 §9.64 · 입금 먼저 · 날짜 · 시각 일정) — 화면이 availWindows 를 보내면 v2, 아니면 옛 흐름 그대로
     const v2 = levelTestIntakeMod.isV2(b);
     const required = v2
@@ -5812,13 +5946,13 @@ app.post("/api/apply", async (req, res) => {
     const clip = (s, n) => String(s || "").slice(0, n);
 
     // 할인코드 — 서버 시각(KST 오프셋 기준) 재검증 후 운영진용 표기 (제출 자체는 거부 안 함)
-    let discountText = "—";
+    let discountText = "—", discountNote = null;
     if (b.discount_code && String(b.discount_code).trim()) {
       const code = clip(String(b.discount_code).trim().toUpperCase(), 30);
       const st = codeStatus(code, new Date());
       if (st.state === "ok") discountText = `${code} ✅ (기간 내)`;
       else if (st.state === "before") discountText = `${code} ⚠️ 기간 외 제출 (시작 전)`;
-      else if (st.state === "after") discountText = `${code} ⚠️ 기간 외 제출 (만료)`;
+      else if (st.state === "after") { discountText = `${code} · 끝난 할인 · 정가`; discountNote = { state: "ended", message: ENDED_CODE_TEXT }; }
       else discountText = `${code} ⚠️ 미등록 코드`;
     }
 
@@ -5828,6 +5962,8 @@ app.post("/api/apply", async (req, res) => {
       bpiText = await diagnoseBpi(b.platform, clip(b.nickname, 40));
     }
 
+    // 새 신청은 무엇을 적었든 원장 앞으로 · 「이미 배우고 있어요」는 표시만 남겨 사람이 명부와 견준다(§9.91)
+    const route = lessonIntake.applyRoute(b);
     const embed = {
       title: "📥 새 수강 신청 — " + clip(b.name, 30),
       color: 0xf5c518,
@@ -5836,11 +5972,13 @@ app.post("/api/apply", async (req, res) => {
         { name: "어디서 보고 왔나", value: (() => { const x = inflowMod.normalizeInflow(b.source); return x ? (x.legacy ? `기타(${x.legacy})` : x.label) : "—"; })(), inline: true },
         { name: "플랫폼/닉", value: `${clip(b.platform, 10)} / ${clip(b.nickname, 40)}`, inline: true },
         { name: "🎯 BPI 자동진단(전적)", value: String(bpiText).slice(0, 1000), inline: false },
-        { name: "📝 신청자가 적은 최고 티어 · 딜", value: v2p ? `${v2p.fields.best_tier || "—"}${v2p.fields.avg_damage != null ? ` · 평균 딜 ${v2p.fields.avg_damage}(${v2p.fields.damage_basis === "normal" ? "일반" : "경쟁전"})` : ""}` : (clip(b.tier, 40) || "—"), inline: true },
+        { name: "📝 신청자가 적은 최고 티어 · 딜", value: v2p ? `${levelTestIntakeMod.tierOf(v2p.fields) || "—"}${v2p.fields.avg_damage != null ? ` · 평균 딜 ${v2p.fields.avg_damage}(${v2p.fields.damage_basis === "normal" ? "일반" : "경쟁전"})` : ""}` : (clip(b.tier, 40) || "—"), inline: true },
         { name: "플레이 시간", value: v2p ? (levelTestIntakeMod.playText(v2p.fields.play_slots) || "—").slice(0, 200) : clip(b.playtime, 80), inline: true },
         ...(v2p ? [{ name: "📅 가능 일정(입금 대기)", value: levelTestIntakeMod.windowsText(v2p.fields.avail_windows).slice(0, 900), inline: false }] : []),
         { name: "집중 교정", value: clip(b.focus, 100), inline: false },
-        { name: "추천 트레이너", value: clip(b.trainer, 30) || "—", inline: true },
+        { name: "받는 사람", value: route.trainerName || "명부 확인", inline: true },
+        ...route.note,
+        ...(route.returning ? closedTrainers.applyNotice(b) : []),   // 새 신청을 안 받는 트레이너를 고르고 온 신청(§9.90)
         { name: "성별", value: clip(b.gender, 10) || "—", inline: true },   // 생년월일 칸 제거(오너 §28 판정 2026-09-25 — 받지 않는다)
         ...(b.friendRequested !== undefined ? [{ name: "🤝 e_muri 친구 추가", value: (b.friendRequested === true || b.friendRequested === "true") ? "보냈어요(신청자 체크)" : "아직(신청자 체크 안 함)", inline: true }] : []),   // §9.67 선택 칸
         { name: "💬 디스코드 아이디", value: clip(String(b.discord || "").trim(), 40) || "⚠️ 디스코드 아이디 없음 · 전화로 연락", inline: true },   // §9.66 — 연락처 위
@@ -5870,6 +6008,9 @@ app.post("/api/apply", async (req, res) => {
     let savedConsultId = null;   // §9.57 첫 연락 DM 이 쓴다
     let savedConsult = null;     // 저장된 한 줄 — 신청 카드가 입금 전인지 본다
     let depositorCode = null;    // v2 입금자명(§9.64.3)
+    // 입금 뒤 신청(§9.93) — 스위치가 켜져 있으면 입금이 확인될 때까지 카드 · 원장 글을 붙잡아 둔다. held = 실제로 그렇게 저장된 신청
+    const holdWanted = v2 && await depositFirst.wants(b.applyType);
+    let held = false;
     try {
       // ⚠️ 2026-09-17 실측 정정: §22d 7컬럼이 9/4 에 REQUIRED_SCHEMA 로 승격되면서 probeOptionalSchema 가 더는
       //   프로브하지 않아 has() 가 전부 false 였다 — 9/4 이후 신청 3건(8·9·10)이 source·phone·platform·game_nick·
@@ -5885,7 +6026,7 @@ app.post("/api/apply", async (req, res) => {
       const row = {
         kind: /직강|강의|주말\s*자유반|통합반/.test(String(b.applyType || "")) ? "direct_lecture" : "consult",
         student_name: clip(b.name, 30),
-        trainer_name: clip(b.trainer, 30) || null,
+        trainer_name: route.trainerName,
         status: "pending",
       };
       // consults.source는 '유입 경로'가 아니라 '접수 채널'이다(site|discord|kakao|soomgo).
@@ -5899,7 +6040,7 @@ app.post("/api/apply", async (req, res) => {
       if (has("stats_consent")) row.stats_consent = String(b.statsConsent) === "동의";
       // 디코 계정 — 신청서 필수 칸인데 종전에는 웹훅 · 시트로만 나가고 DB 에 없었다(§9.55 · 11/3 #28 입금 손님에게 먼저 연락할 길이 없었음)
       if (has("discord_handle")) row.discord_handle = clip(String(b.discord).trim(), 40) || null;
-      const memoParts = [];
+      const memoParts = route.memo ? [route.memo] : [];
       if (has("inflow")) row.inflow = inflow || null;
       else if (inflow) memoParts.push(`유입: ${inflow}`);
       if (inflowPick?.legacy) memoParts.push(`유입(옛 선택지): ${inflowPick.legacy}`);
@@ -5911,6 +6052,7 @@ app.post("/api/apply", async (req, res) => {
       // v2 — 입금 대기로 저장(칸이 없는 배포면 그 칸만 빠지고 memo 에 일정 한 줄)
       if (v2p) {
         for (const [k, v] of Object.entries(v2p.fields)) if (has(k)) row[k] = v;
+        if (holdWanted) row.registered_by = levelTestIntakeMod.HELD_BY;
         if (!has("avail_windows")) memoParts.push(`가능 일정: ${levelTestIntakeMod.windowsText(v2p.fields.avail_windows)}`);
       }
       if (memoParts.length) row.memo = memoParts.join(" · ").slice(0, 500);
@@ -5919,13 +6061,15 @@ app.post("/api/apply", async (req, res) => {
       if (v2p && has("intake_state")) {
         const prev = await levelTestIntakeMod.findRecentDuplicate(sbSelect, { nick: row.game_nick, platform: row.platform, discord: row.discord_handle, now: Date.now() }).catch(() => null);
         if (prev) {
-          const { deposit_due_at, intake_state, ...upd } = Object.fromEntries(Object.entries(row).filter(([k]) => !["kind", "status", "source"].includes(k)));
+          const { deposit_due_at, intake_state, registered_by, ...upd } = Object.fromEntries(Object.entries(row).filter(([k]) => !["kind", "status", "source"].includes(k)));
+          if (upd.tier_note) upd.tier_note = levelTestIntakeMod.joinTierNote(prev.tier_note, upd.tier_note);   // 앞 신청의 티어 메모는 지우지 않는다
           upd.memo = [prev.memo, `재신청 합침 ${new Date(Date.now() + 9 * 3600_000).toISOString().slice(5, 16).replace("T", " ")} KST`, row.memo].filter(Boolean).join(" | ").slice(0, 1000);
           const got = await sbPatch("consults", `id=eq.${prev.id}&intake_state=eq.awaiting_deposit&paid_status=eq.unpaid`, upd).catch(() => null);
           if (Array.isArray(got) && got.length) { merged = prev; savedConsult = got[0]; savedConsultId = prev.id; depositorCode = prev.depositor_name || null; }
         }
       }
       if (!merged) { savedConsult = (await sbInsert("consults", row)) || null; savedConsultId = savedConsult?.id || null; }
+      held = !!savedConsultId && levelTestIntakeMod.isHeld(merged || row);    // 앞 신청에 합쳤으면 앞 신청의 방식을 따른다
       // v2 입금자명 = 이름 + 신청 번호 끝 두 자리(§9.64.3 · 오너 11/9 「번호 붙이기」) — 통장 짝 찾기가 이 이름부터 본다
       if (v2p && savedConsultId && !merged && has("depositor_name")) {
         depositorCode = `${clip(String(b.depositor || b.name).trim(), 36)}${bankMatchMod.consultCode(savedConsultId)}`;
@@ -5935,23 +6079,38 @@ app.post("/api/apply", async (req, res) => {
       // 값은 로그에 남기지 않는다(신청자 개인정보). 실패 사실과 코드만.
       console.error("apply_consult_save_failed", e?.message);
     }
+    // 입금 뒤 신청은 저장이 전부다(카드가 안 나간다) — 저장하지 못했으면 손님에게 말하고 오너에게 알린다
+    if (holdWanted && !savedConsultId) {
+      depositFirst.saveFailed({ nick: b.nickname, discord: b.discord }).catch((e) => console.error("apply_save_failed_notice", e?.status || e?.message));
+      return res.status(503).json({ error: "apply_save_failed", message: depositFirstMod.SAVE_FAILED_TEXT });
+    }
+    if (held) await depositFirst.hold(savedConsultId, embed);
+
+    // 원장에게 바로 한 통(§9.91) — 신청이 채널 글로만 가면 늦게 본다. 실명 · 연락처는 쓰지 않는다. 기다리지 않는다(신청 응답을 늦추지 않음).
+    if (!process.env.MRI_OWNER_ID && !held) closedTrainers.noticeMiss("새 신청 원장 알림", closedTrainers.NO_OWNER);
+    if (process.env.MRI_OWNER_ID && !held) {
+      Promise.resolve(discordDM(process.env.MRI_OWNER_ID, lessonIntake.ownerNotice({ id: savedConsultId, applyType: clip(b.applyType, 50), nick: clip(b.nickname, 40),
+        windows: v2p ? levelTestIntakeMod.windowsText(v2p.fields.avail_windows) : "", returning: route.returning })))
+        .then((ok) => { if (!ok) console.error(`[apply] #${savedConsultId ?? "-"} 원장 알림 실패`); })
+        .catch((e) => console.error("apply_owner_notice", e?.status || e?.message));
+    }
 
     // wait=true — 카드 글 번호(id · channel_id)를 받아 §9.57 이 같은 글에 「봇 DM 보냄」 한 줄을 고쳐 단다
-    const wr = await fetch(WEBHOOK + (WEBHOOK.includes("?") ? "&" : "?") + "wait=true", {
+    const wr = held ? null : await fetch(WEBHOOK + (WEBHOOK.includes("?") ? "&" : "?") + "wait=true", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ username: "수강신청봇", embeds: [require("./site-intake.cjs").applyCard(embed, savedConsult, clip(b.name, 30))] }),
     });
-    if (!wr.ok) {
+    if (wr && !wr.ok) {
       console.error("webhook_error", wr.status);
       return res.status(502).json({ error: "webhook_failed" });
     }
-    const card = await wr.json().catch(() => null);
+    const card = wr ? await wr.json().catch(() => null) : null;
     // 웹 신청 첫 연락 — 봇 맞춤 DM(§9.57 · 스위치 ops_state 'intake_dm:on'). 기다리지 않는다(신청 응답을 늦추지 않음 · 실패는 로그 한 줄).
     if (intakeDm && savedConsultId) {
       intakeDm.onApply({
         consultId: savedConsultId, handle: String(b.discord || ""), card, bpiText,
-        fields: { nick: String(b.discord || "").trim().replace(/^@/, "").replace(/#\d{4}$/, ""), tier: b.tier, focus: b.focus, memo: b.memo, playtime: b.playtime },
+        fields: { held, nick: String(b.discord || "").trim().replace(/^@/, "").replace(/#\d{4}$/, ""), tier: b.tier, focus: b.focus, memo: b.memo, playtime: b.playtime },
       }).catch((e) => console.error(`[intake-dm] #${savedConsultId}`, e?.status || e?.message));
     }
     // 상담신청 매출관리 시트에도 append (best-effort — 실패해도 신청 자체는 성공 처리)
@@ -5973,8 +6132,8 @@ app.post("/api/apply", async (req, res) => {
       }).catch((e) => console.error("consult_sheet_error", e?.message));
     }
     // 완료 화면 연락 길(§9.67) — 디코 초대 · 원장 디코 아이디(친구 추가) · 옛 화면에도 같이 실어 둔다(안 쓰면 무시)
-    res.json(v2p ? { ok: true, depositDueAt: v2p.fields.deposit_due_at, consultNo: savedConsultId, depositorName: depositorCode, contact: levelTestIntakeMod.CONTACT }
-      : { ok: true, contact: levelTestIntakeMod.CONTACT });
+    res.json(v2p ? { ok: true, depositDueAt: v2p.fields.deposit_due_at, consultNo: savedConsultId, depositorName: depositorCode, contact: levelTestIntakeMod.CONTACT, received: held ? depositFirstMod.PENDING_TEXT : lessonIntake.RECEIVED_TEXT, ...(held ? { pendingDeposit: true } : {}), ...(discountNote ? { discount: discountNote } : {}) }
+      : { ok: true, contact: levelTestIntakeMod.CONTACT, received: lessonIntake.RECEIVED_TEXT, ...(discountNote ? { discount: discountNote } : {}) });
   } catch (e) {
     console.error("apply_error", e);
     res.status(500).json({ error: "server_error" });
@@ -7590,8 +7749,48 @@ async function gmiGuildMember(discordId) {
 //   짝 없는 입금 추론(§9.45.7 · 12/2): 14일 신청 → 명부 이름 한 명 + 정가표(DEPOSIT_PRODUCTS) → 이름 없으면 잔여 ≤5P 후보. DM 에 「후보」 + 버튼(오너만 · 아래 봇 블록).
 //   자동 치환(오너 확정 12/2 「29만원 외 레슨 금액은 다 트레이너 P로 · 폭시만 예외」): 명부 한 명 + 레슨 P 상품 하나면 버튼 없이 바로 반영 — 기본 켬.
 //   끄기 = env AUTO_MATCH_KNOWN_STUDENT=0 · 원장이 직접 맡는 수강생 = env BANK_AUTO_EXCLUDE_STUDENTS=명부번호,…(둘 다 선택 · 넣는 건 오너). 직강(회) · 세트는 버튼.
+// 담당이 빈 입금 → 원장 DM 버튼으로 고르기(§9.90 · trainer-pick.cjs) — 승인 직후 한 번 + 10분 점검(실패한 DM 다시 · 안 고른 것 하루 한 번)
+const trainerPick = require("./trainer-pick.cjs").createTrainerPick({
+  sbSelect, sbPatch, stateGet: opsStateGetStrict, stateSet: opsStateSetStrict,
+  onAssigned: ({ studentId }) => gamesShort.check([studentId]),
+  notifyOwner: async (text, { components }) => {
+    const oid = process.env.MRI_OWNER_ID; if (!botClient || !oid) return false;
+    const u = await botClient.users.fetch(String(oid)); await u.send({ content: text, components }); return true;
+  },
+});
+// 레벨 테스트 「입금 뒤 신청」(§9.93 · deposit-first.cjs) — 스위치 ops_state 'level_test:deposit_first'(행 없음 = 꺼짐 = 옛 방식)
+const depositFirst = depositFirstMod.createDepositFirst({
+  sbSelect, sbPatch, sbInsert, stateGet: opsStateGetStrict, stateSet: opsStateSetStrict, dm: discordDM,
+  ownerId: () => process.env.MRI_OWNER_ID, fee: () => require("./intake-api.cjs").levelTestWon(),
+  post: async (body) => {
+    const url = process.env.DISCORD_APPLY_WEBHOOK; if (!url) return false;
+    const r = await fetch(`${url}${url.includes("?") ? "&" : "?"}wait=true`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: "수강신청봇", ...body }), signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) console.error("[deposit-first] webhook", r.status);
+    return r.ok;
+  },
+});
+// MRI ACADEMY 디코 역할 연동 — 앱 입장 권한 확장(상담·레슨생·수강생·이무리) + 결제 완료 시 역할 멱등 자동 부여
+const discordPortalRoles = require("./discord-portal-roles.cjs");
+const portalRoleGate = discordPortalRoles.createPortalRoleGate({
+  getClient: () => botClient,
+  guildId: () => process.env.GUILD_ID,
+});
+const paymentRoleGranter = discordPortalRoles.createPaymentRoleGranter({
+  getClient: () => botClient,
+  guildId: () => process.env.GUILD_ID,
+  sbSelect,
+  onGranted: (discordId) => portalRoleGate.clearCache(discordId),
+});
+
 const bankMatch = require("./bank-match.cjs").createBankMatch({
-  afterApprove: (info) => emitPaymentConfirmed(info),   // 통장 짝 반영 승인 → 유비서 결제 확인 안내(Item 687 · 기본 OFF)
+  levelTest: depositFirst,                                            // 레벨 테스트비와 같은 입금 글에 기다리는 신청 단추(§9.93)
+  // 통장 짝 반영 승인 → 담당이 비었으면 고르기 DM(§9.90) · 디코 역할 자동 부여 · 유비서 결제 확인 안내(Item 687 · 기본 OFF)
+  afterApprove: (info) => {
+    if (info && info.trainerId == null) trainerPick.tick().catch((e) => console.error("trainer_pick", e?.status || e?.message));
+    paymentRoleGranter.grantForPayment(info).catch(() => {});
+    return emitPaymentConfirmed(info);
+  },
   sbSelect, sbPatch, sbInsert, levelTestFee: () => require("./intake-api.cjs").levelTestWon(),
   products: async () => (await import("./config/payments.js")).DEPOSIT_PRODUCTS,
   lowRemaining: async () => (await remainFromDB()).lessons,            // 잔여 P(아래 remainFromDB · 수료 · 중지 제외)
@@ -7602,12 +7801,17 @@ const bankMatch = require("./bank-match.cjs").createBankMatch({
     try { const u = await botClient.users.fetch(String(oid)); await u.send(extra && Array.isArray(extra.components) && extra.components.length ? { content: text, components: extra.components } : text); return true; }
     catch (_) { return false; }
   },
+  // 다시 알리기(§9.45.8 ⑤) — 기준 시각은 ops_state 'bank_alerts:renotify_since' { at } 한 줄(처음 켜질 때 스스로 적는다)
+  ready: () => !!(botClient && process.env.MRI_OWNER_ID), stateGet: opsStateGetStrict, stateSet: opsStateSetStrict, accounts: bankAlerts.MATCH_ACCOUNTS,
 });
 // 통장 알림 채널 한 줄(주문함 11/27 「입금알림 연동」 · bank-channel.cjs) — 봇 쪽에서 붙인다(아래 lesson-rooms 옆). 없으면 조용히 넘어간다.
 let bankChannel = null;
 bankAlerts.createBankAlerts({ insert: (row) => sbInsert("bank_alerts", row), afterSave: (row) => bankMatch.onSaved(row),
+  // 글자가 똑같은 입금 알림이 또 왔을 때 앞 줄(§9.45.8) — 1분이 지났으면 저장하고 원장에게 새 입금인지 묻는다
+  lastSame: async (row) => (await sbSelect("bank_alerts", `select=id,received_at,match_kind,match_ref&account_key=eq.${encodeURIComponent(row.account_key)}&direction=eq.in&amount=eq.${Number(row.amount)}&${row.counterparty ? `counterparty=eq.${encodeURIComponent(row.counterparty)}` : "counterparty=is.null"}&order=received_at.desc&limit=1`))[0] || null,
   onSaved: (row) => (bankChannel ? bankChannel.onSaved(row) : null),
   onTest: (row) => (bankChannel ? bankChannel.onSaved({ ...row, received_at: new Date().toISOString() }, { test: true }) : null),
+  onDropped: (row) => { if (bankChannel) bankChannel.onDropped(row); },   // 1분 안의 똑같은 입금 알림 — 저장하지 않은 것을 채널에 남긴다
   onBadKey: (kind) => { if (bankChannel) bankChannel.onBadKey(kind); } })
   .mount(app, { express, limiter: limit("bankAlerts", 30, 60_000, (res) => res.status(429).json({ error: { code: "rate_limited" } })) });
 // 숨고 메시지 알림 받기(§94 · 계약 §9.54) — POST /hooks/inbound-alert · 통장 알림과 같은 비밀 값(BANK_ALERT_SECRET) · 숨고 외 알림은 저장 · 로그 없음
@@ -8380,11 +8584,14 @@ app.get("/api/feedback", async (req, res) => {
 
 // ─── 토스페이먼츠 결제 승인 ───────────────────────────────
 // 결제위젯 successUrl(payment-success.html)에서 paymentKey/orderId/amount를 받아 승인 확정 — 본체는 toss-confirm.cjs
-//   정본 금액 검사(위변조 400) · 테스트 키(test_) 결제 isTest 분리 · 라이브 결제 시 신청(consults) 입금 완료(48시간 자동 취소 방지).
+//   정본 금액 검사(위변조 400) · 테스트 키(test_) 결제 isTest 분리 · 라이브 결제 시 신청(consults) 입금 완료(이틀 지난 미입금 알림에서 빠지고 신청 완료가 된다 · §9.64.9).
 // env: TOSS_SECRET_KEY  (토스 개발자센터 > API 키 > 결제위젯 연동 키 > "시크릿 키")
 //      ※ 시크릿 키는 절대 프론트/깃허브에 노출 금지. Railway 환경변수에만 저장.
 //      DISCORD_APPLY_WEBHOOK (선택) — 결제 완료 시 운영진 채널 알림 재사용.
-app.post("/api/payments/confirm", require("./toss-confirm.cjs").createTossConfirm({ fetch: (...a) => fetch(...a), sbPatch }));
+app.post("/api/payments/confirm", require("./toss-confirm.cjs").createTossConfirm({
+  fetch: (...a) => fetch(...a), sbPatch, sbSelect,
+  onConfirmed: (info) => paymentRoleGranter.grantForPayment(info).catch(() => {}),
+}));
 // 주말 자유반 · 통합반 4종 그로블 카드 결제 링크 슬롯(env GROBLE_LINK_WEEKEND* · GROBLE_LINK_COMBO — https:// 만 공개 · 미설정 시 빈 객체)
 {
   const payreqIntake = require("./payreq-intake.cjs");
@@ -8615,14 +8822,15 @@ async function runStatsSnapshot() {
       for (const p of statsRun.promotions) {
         const r = resolvePromoTrainer(p.student_id, psess, penr, stuRowById[p.student_id]);
         const tr = r.trainer_id != null ? staffById[r.trainer_id] : null;
-        p.dm_trainer = tr?.name || null; p.dm_basis = r.basis;
-        if (!tr || !tr.discord_id) {
+        const to = closedTrainers.noticeTo(tr), by = closedTrainers.noticeFor(tr);   // 받는 사람(§9.90.6)
+        p.dm_trainer = by ? "원장" : tr?.name || null; p.dm_basis = r.basis;
+        if (!to) {
           p.dm = "미발송";
           promoDelivery.push(`· ${p.student} → ${tr?.name || "담당 미상"} ❌ 디코ID 없음`);
           continue;
         }
         try {
-          const u = await botClient.users.fetch(tr.discord_id);
+          const u = await botClient.users.fetch(to);
           const row = new ActionRowBuilder().addComponents(
             new ButtonBuilder().setCustomId(`promo_congrats:${p.student_id}`).setLabel("🎉 축하 문구").setStyle(ButtonStyle.Primary),
             new ButtonBuilder().setCustomId(`promo_review:${p.student_id}`).setLabel("✍️ 후기 요청 문구").setStyle(ButtonStyle.Secondary),
@@ -8633,18 +8841,18 @@ async function runStatsSnapshot() {
               + `· ${p.prev_tier} → **${p.cur_tier}**\n`
               + `· 판정: ${p.provisional ? "⚡ 서바이버 구간 진입 — **시즌 중이라 확정이 아닙니다**(내려갈 수 있어요)" : "🎖️ 마스터 확정"}\n`
               + `· 감지: ${kd} ${kh} (KST)\n`
-              + `· 수신 근거: ${r.basis}\n\n`
+              + `· 수신 근거: ${r.basis}${by ? ` · ${by}` : ""}\n\n`
               + (p.provisional
                   ? `확정 안내는 마스터부터 하는 걸 권합니다 — 미확정 구간을 축하하면 내려갔을 때 정정 비용이 생깁니다.`
                   : `아래 버튼으로 문구를 받아 학생에게 전달해줘.`),
             components: [row],
           });
           p.dm = "발송";
-          promoDelivery.push(`· ${p.student} → ${tr.name} ✅ (${r.basis})`);
+          promoDelivery.push(`· ${p.student} → ${p.dm_trainer} ✅ (${r.basis})`);
         } catch (e) {
           console.error("promo_dm", p.student, e?.message);
           p.dm = "실패";
-          promoDelivery.push(`· ${p.student} → ${tr.name} ❌ ${e?.message || "DM 실패"}`);
+          promoDelivery.push(`· ${p.student} → ${p.dm_trainer} ❌ ${e?.message || "DM 실패"}`);
         }
       }
     }
@@ -8700,7 +8908,7 @@ const GC_REQUIRED = ["agree_lesson", "agree_privacy", "agree_payment"];
 //   아래 문안은 consent.html 의 동의 항목 4개와 「동의 전문 보기」를 글자 그대로 옮긴 것이다.
 //   ⚠️ **consent.html 을 고치면 버전을 올리고 이 상수도 같이 고친다.** 둘이 갈라지면 스냅샷이 거짓이 된다.
 //   버전이 안 맞으면 null 로 두고 로그를 남긴다 — 틀린 문장을 남기느니 비워 두는 편이 낫다.
-const GC_CONSENT_VERSION = "web-2026-09-27.v1";
+const GC_CONSENT_VERSION = "web-2027-01-02.v1";
 const GC_CONSENT_TEXT = [
   "[동의 항목]",
   "1. 수강생이 레슨을 받는 것에 동의합니다. (필수)",
@@ -8719,12 +8927,18 @@ const GC_CONSENT_TEXT = [
   "보유 기간 — 동의일부터 5년(전자상거래법상 계약 기록). 기간이 지나면 개인정보 항목을 파기합니다.",
   "  동의를 철회하셔도 「동의가 있었다」는 기록은 분쟁 대비로 위 기간 동안 남습니다.",
   "제3자 제공 — 하지 않습니다. 법령에 근거가 있는 경우만 예외입니다.",
-  "동의 철회 — 담당 트레이너에게 말씀하시거나 디스코드로 알려주시면 처리합니다.",
+  "동의 철회 — 이무리 원장님께 말씀하시거나 디스코드로 알려주시면 처리합니다.",
   "  철회하면 그 이후의 수업 진행은 보호자와 다시 상의합니다.",
   "만 14세 미만인 경우 개인정보보호법에 따라 법정대리인 동의가 반드시 필요하고,",
   "  확인을 위해 보호자 연락처로 전화를 한 번 드립니다.",
   "동의하지 않을 권리가 있습니다. 다만 필수 항목에 동의하지 않으면 미성년 수강생의 수업을 시작할 수 없습니다.",
 ].join("\n");
+// 판 → 그때 보여 준 전문. 앞 판으로 열어 둔 화면에서 온 제출도 그 판의 글로 저장한다. 저장된 기록은 고치지 않는다.
+const GC_CONSENT_TEXTS = new Map([
+  [GC_CONSENT_VERSION, GC_CONSENT_TEXT],
+  ["web-2026-09-27.v1", GC_CONSENT_TEXT.replace("이무리 원장님께 말씀", "담당 트레이너에게 말씀")],
+]);
+const gcConsentText = (version) => GC_CONSENT_TEXTS.get(version) || null;
 // 분당 3회(관제탑 규격). 전역 rateLimited() 는 10회/분이라 따로 센다.
 const gcHits = new Map();
 function gcRateLimited(ip) {
@@ -8789,8 +9003,8 @@ app.post("/api/guardian-consent", async (req, res) => {
       agree_content: b.agree_content === true,
       signed_name: signed, signed_at: now.toISOString(),
       consent_version: str(b.consent_version, 60) || "unknown",
-      // 버전이 서버 정본과 같을 때만 스냅샷을 남긴다(위 GC_CONSENT_TEXT 주석 참조).
-      consent_text: str(b.consent_version, 60) === GC_CONSENT_VERSION ? GC_CONSENT_TEXT : null,
+      // 서버가 아는 판일 때만 그 판의 스냅샷을 남긴다(위 GC_CONSENT_TEXT 주석 참조).
+      consent_text: gcConsentText(str(b.consent_version, 60)),
       minor_tier: tier,
       // 만 14세 미만은 보호자 확인이 남아 있다는 뜻으로 표시만 해 둔다(설계 §9).
       // 접수 자체를 막지 않는다 — 막으면 보호자가 폼을 다 쓰고 튕긴다.
@@ -8810,9 +9024,9 @@ app.post("/api/guardian-consent", async (req, res) => {
   ownerDM(`보호자 동의 접수 — 수강생 ${name} · 보호자 ${gname}(${rel})`
     + (tier === "under14" ? " · ⚠️ 만 14세 미만 — 확인 전화 필요" : "")).catch(() => {});
   // 버전 불일치는 조용히 넘기지 않는다 — consent_text 가 빈 행이 또 쌓인다.
-  if (str(b.consent_version, 60) !== GC_CONSENT_VERSION)
+  if (!gcConsentText(str(b.consent_version, 60)))
     console.error("gconsent_version_mismatch", str(b.consent_version, 60) || "(없음)", "서버", GC_CONSENT_VERSION);
-  console.log(`[gconsent] #${row?.id} tier=${tier} age=${age} src=web text=${str(b.consent_version, 60) === GC_CONSENT_VERSION ? "저장" : "없음"}`);
+  console.log(`[gconsent] #${row?.id} tier=${tier} age=${age} src=web text=${gcConsentText(str(b.consent_version, 60)) ? "저장" : "없음"}`);
   return res.json({ ok: true });
 });
 
@@ -8887,6 +9101,15 @@ require("./owner-staff-dm.cjs").mountOwnerStaffDm(app, {
   },
 });
 
+// ── 원장이 보는 이용 기간(계약 §9.91.8) — 결제일 바로잡기 · 끝나는 날 미루기 · 길이 없이 적힌 그룹 수업 ──
+require("./owner-periods.cjs").mountOwnerPeriods(app, { reqOwner, sbSelect, sbInsert, limit });
+// ── 원장이 회차 넣기(계약 §9.91.9) — 「무료로 드림」 · 「수업 문제로 돌려드림」 을 고르고 넣는다. 디스코드 승인 카드도 같은 함수를 쓴다 ──
+// 카드 결제를 원장이 손으로 올리기(§9.92) — 그로블 알림을 확인 못 했을 때. 웹훅과 같은 신청 한 줄 · 같은 승인 카드
+require("./owner-card-payment.cjs").mountOwnerCardPayment(app, { reqOwner, sbSelect, limit, createPayreq: (row) => sbInsert("payment_requests", row),
+  payreqCard: (r, o) => (payreqPortalCard ? payreqPortalCard(r, o) : Promise.resolve(false)) });
+const lessonGrants = require("./owner-grants.cjs").mountOwnerGrants(app, { reqOwner, sbSelect, sbInsert, sbPatch, sbRpc, limit,
+  onGamesChanged: (ids) => gamesShort.check(ids) });
+
 // ── 상담 일정 카드(계약 §9.53 · 오너 11/3) — consults 한 곳 → #상담일정-공유 글 1개(같은 글 수정) · 구글 캘린더(env 있을 때) · 30분 전 · 09시 요약 DM ──
 //   상담 기록(write_up)은 사람이 쓴다: PUT /api/owner/consults/:id/write-up(오너 토큰) — 봇은 읽어서 글 아래에 붙이기만.
 //   §93 미실행이면 카드는 꺼진 채(로그 한 줄) · 기록 길은 503 schema_missing.
@@ -8917,10 +9140,13 @@ const siteIntakeMod = require("./site-intake.cjs");
       const runIntake = () => siteIntake.tick().catch((e) => console.error("[site-intake] tick", e?.status || e?.message));
       run(); setInterval(run, 60_000).unref?.();
       runIntake(); setInterval(runIntake, 60_000).unref?.();
-      // 레벨 테스트 v2(§9.64) — 입금 확인된 「입금 대기」 → 「신청 완료」 + 원장 DM 한 장 · 48시간 지난 것 → 「기한 지남」
+      // 레벨 테스트 v2(§9.64) — 입금 확인된 「입금 대기」 → 「신청 완료」 + 원장 DM 한 장 · 48시간 지난 것 → 취소하지 않고 원장 DM 한 번(§9.64.9)
       const ltIntake = levelTestIntakeMod.createLevelTestIntake({ sbSelect, sbPatch, sbInsert, dm: discordDM, ownerDiscordId: process.env.MRI_OWNER_ID });
       const runLt = () => ltIntake.tick().catch((e) => console.error("[level-test] tick", e?.status || e?.message));
       setInterval(runLt, 60_000).unref?.();
+      const runHeld = () => depositFirst.tick().catch((e) => console.error("[deposit-first] tick", e?.status || e?.message));
+      setInterval(runHeld, 60_000).unref?.();
+      if (botClient) botClient.on("interactionCreate", (itx) => depositFirst.handle(itx).catch((e) => console.error("[deposit-first] button", e?.status || e?.message)));
       const runDm = () => intakeDm.tick().catch((e) => console.error("[intake-dm] tick", e?.status || e?.message));
       setInterval(runDm, 60_000).unref?.();
       // 유비서 복기 DM 2종(§9.72) — 스위치 ops_state 'review_dm:on'(행 없음 = 꺼짐 · only = 시험 수강생만) · 5분마다
@@ -8978,6 +9204,8 @@ const studentPortal = require("./student-portal.cjs")(app, {
   payreqCard: (r) => (payreqPortalCard ? payreqPortalCard(r) : Promise.resolve(false)),
   // 입금 신청 시 담당 트레이너 알림(계약 §9.6). 봇이 없으면 false 로 조용히 끝난다.
   discordDM,
+  // MRI ACADEMY 디코 서버 역할 기반 앱 입장 게이트(상담 · 레슨생 · 수강생 · 이무리)
+  hasPortalRole: (discordId) => portalRoleGate.hasPortalRole(discordId),
 });
 
 // 이무리 직강 신청 자격(계약 §9.86.5 · 오너 OK 11/27) — GET /api/direct/eligibility · 최근 2시즌 크리스탈 · 220딜 · 50판(같은 시즌 · 같은 모드)
@@ -9185,6 +9413,8 @@ require("./booking-api.cjs")(app, {
   onSelfBooked: (sid) => { appSeen.selfBooked(sid).catch(() => {}); },   // §9.75 — 앱에서 직접 잡은 예약(졸업 판정)
   autoComplete,                                                     // §9.39 [수업 안 함] → hold
   recorder: lessonRecorder,                                         // §9.29 — 취소한 기록만 있는 날의 「완료」를 대신 기록
+  // §9.91.5 — 같은 날 기록이 어느 수업 것인지 확실하지 않아 P 를 빼지 않고 멈춘 그룹 레슨. 이름은 안 싣는다
+  onGroupUnclear: groupUnclearDM,
   onGamesChanged: (studentIds) => gamesShort.check(studentIds),   // §45 — 「완료」 · 예약(선차감) 직후
   onConsultDone: onLevelTestDone,                                  // 레벨 테스트 「완료」 → 상담 기록
   // 레벨 테스트 「완료」의 레벨(계약 §9.16) — 명부 레벨 칸 · 직강생이면 false(반 레벨이 따라간다)
@@ -9198,6 +9428,8 @@ require("./booking-api.cjs")(app, {
 //   DDL §105/§110/§111 미실행 배포에서는 503 schema_missing 으로 폴백해 부팅 · 기존 포털에 영향이 없다.
 require("./trainer-automation.cjs").mountTrainerAutomation(app, {
   sbSelect, sbInsert, sbPatch, sbRpc, limit, portal: studentPortal, trainer: trainerPortal,
+  recorder: lessonRecorder,                                         // 음성 초안의 「맞음」도 같은 날 그룹이 먼저 끝났으면 개인 회차를 따로 적는다
+  onGroupUnclear: groupUnclearDM,
   onGamesChanged: (studentIds) => gamesShort.check(studentIds),
 });
 
@@ -9218,6 +9450,7 @@ require("./jarvis-lessons.cjs").mountJarvisLessons(app, {
   sbSelect, sbInsert, sbPatch, sbRpc, limit, getUser, reqOwner,
   onGamesChanged: (studentIds) => gamesShort.check(studentIds),
   onConsultDone: onLevelTestDone,
+  onHeld: (x) => groupUnclearDM({ ...x, held: true }),              // §9.91.5 — 그대로 닫으면 개인 회차가 0회 빠지는 날
 });
 
 // ── 구글 캘린더 ↔ 원장 직강 10분 실시간 자동 동기화(calendar-course-sync.cjs · Item #139) ──
@@ -9239,18 +9472,25 @@ if (googleCalendar && process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_R
 // 그로블 웹훅 전용 pending payment_requests 생성기(Item #680) — payment_requests 단일 테이블만 쓰며
 // payments / students / lesson_enrollments / courses 쓰기는 구조적으로 차단(무사고 원칙 유지).
 const insertGroblePayreq = (row) => sbInsert("payment_requests", row);
+// 결제한 날을 모르던 카드 신청에 그로블 결제 날을 채운다 — 대기 중이고 **아직 모름인** 한 줄의 paid_on · memo 만(원장이 그 사이 적은 날을 덮지 않는다)
+const fillGroblePaidOn = (id, paid_on, memo) => sbPatch("payment_requests", `id=eq.${Number(id)}&status=eq.pending&memo=like.${encodeURIComponent(`*${payreqPaidOn.DAY_UNKNOWN}*`)}`, { paid_on, memo });
+// 그로블 내용과 다르거나 환불된 신청의 승인을 멈춘다 — 대기 중이고 아직 안 멈춘 한 줄의 hold_note 만 적는다(정정 대기 §48 과 같은 칸 · 반려는 그대로 된다)
+const holdGroblePayreq = (id, note) => sbPatch("payment_requests", `id=eq.${Number(id)}&status=eq.pending&hold_note=is.null`, { hold_note: note });
 
 // ── 그로블(Groble) 실시간 결제 웹훅 수신(groble-webhook.cjs · Item #144 · #680) ──
-//   POST /api/webhooks/groble (선택 토큰 GROBLE_WEBHOOK_TOKEN · 미설정 시 경고 로그 후 수신 허용)
+//   POST /api/webhooks/groble (공식 서명 GROBLE_WEBHOOK_SECRET · 없으면 알림만 하고 P 승인 카드는 없음 · 그동안 토큰 GROBLE_WEBHOOK_TOKEN 이 있으면 틀린 요청은 받지 않는다)
 //   GET  /api/webhooks/groble/recent (최근 20건 메모리 링버퍼 · 오너 JWT 또는 x-admin-key=OWNER_API_KEY)
 //   무사고 원칙: students/payment_requests 읽기전용 조회 + pending payment_requests 1건 생성(오너 승인 카드)만 허용 · payments/students/lesson_enrollments/courses 쓰기 절대 금지 · 연락처 마스킹.
 require("./groble-webhook.cjs").mountGrobleWebhook(app, {
   sbSelect,
   isDbReady: () => !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY),
-  stateGet: (k) => opsStateGet(k),
-  stateSet: (k, v) => opsStateSet(k, v),
+  stateGet: opsStateGetStrict,   // 읽기 실패를 「기록 없음」으로 보면 지난 중복 기록을 지운다
+  stateSet: opsStateSetStrict,
   createPayreq: insertGroblePayreq,
   payreqCard: (r, o) => (payreqPortalCard ? payreqPortalCard(r, o) : Promise.resolve(false)),
+  holdPayreq: holdGroblePayreq,
+  fillPaidOn: fillGroblePaidOn,
+  ownerDM: (m) => discordDM(process.env.MRI_OWNER_ID, m),
   fetch: (...a) => fetch(...a),
   limit,
   getUser,
@@ -9518,11 +9758,27 @@ require("./lib/jarvis-live.cjs").mountJarvisLive(app, { limit });
 // 수업 기록은 봇 /수업등록 과 같은 함수(lessonRecorder)로 쓴다. 조정은 요청만 남기고 오너 카드 승인(§46)이 판수를 움직인다.
 // 이 두 화면이 운영에 나간 날 /수업등록 레슨 · /판수정정 잠금을 켠다(계약 §9.7 · LESSON_LOCK_*).
 // 9/30 오너 확정(계약 §9.18): ±10판 이하는 트레이너가 바로 반영 · 넘으면 종전 승인 카드 · + 조정은 오너에게 알림만.
+// 그룹 레슨 기록을 원장이 봐야 할 때(§9.91.5) — 멈춤 · 거의 동시에 두 번 · 닫다가 답이 끊김. 같은 예약 · 같은 까닭은 한 번만 부른다. 이름은 안 싣는다
+function groupUnclearDM({ bookingId, studentId, day, twice, lost, found, unmarked, held }) {
+  const what = `${bookingId ? `예약 #${bookingId}` : `수강생 #${studentId}`} · ${day}`;
+  return discordDM(process.env.MRI_OWNER_ID, found
+    ? `⚠️ 수업 기록을 저장하다 답이 끊겼는데 찾아보니 들어가 있어 — ${what}\n같은 때 다른 기록이 끼어들었으면 하나가 빠졌을 수 있어. 앱에서 그날 기록 수를 한 번 봐줘`
+    : held
+    ? `⚠️ 개인 레슨을 자동으로 닫지 않았어 — ${what}\n같은 날 그룹 레슨이나 취소한 기록이 있어서 그대로 닫으면 개인 회차가 안 빠져. 앱에서 그 예약의 완료를 눌러줘`
+    : unmarked
+    ? `⚠️ 그룹 레슨 회차는 빠졌는데 판수 표시를 못 남겼어 — ${what}\n이 기록을 앱에서 고치면 회차가 틀리게 빠질 수 있어. 고칠 일이 있으면 먼저 확인해줘`
+    : twice
+    ? `⚠️ 그룹 레슨이 거의 동시에 두 번 기록됐어 — ${what}\nP 가 두 번 빠졌을 수 있어. 앱에서 그날 기록을 보고 하나를 취소해줘`
+    : lost
+      ? `⚠️ 수업 기록을 저장하다 답이 끊겼어 — ${what}\nP 가 다 빠졌는지 확인이 안 돼. 예약은 다시 열지 않았어. 앱에서 그날 기록을 보고 모자라면 고쳐줘`
+      : `⚠️ 그룹 레슨 완료가 멈췄어 — ${what}\n같은 날 기록이 이 수업 것인지 확실하지 않아서 회차는 안 뺐어. 앱에서 그날 기록을 확인해줘`);
+}
 require("./trainer-lessons.cjs")(app, {
   sbSelect, sbInsert, sbPatch, sbRpc, limit, recorder: lessonRecorder, trainer: trainerPortal, portal: studentPortal,
   adjreqCard: (a) => (adjreqPortalCard ? adjreqPortalCard(a) : Promise.resolve(false)),
   // + 조정 바로 반영 · 그 되돌림 — 오너 DM(승인 버튼 없음). 보냈는지를 돌려준다(owner_notified).
   ownerAlert: (a) => discordDM(process.env.MRI_OWNER_ID, adjustAlertText(a)),
+  onGroupUnclear: groupUnclearDM,
   onGamesChanged: (studentIds) => gamesShort.check(studentIds),   // §45 — 바로 반영 · 되돌림 직후
 });
 // 트레이너봇(계약 §9.37.1 · §9.37.2) — /수업잡기 한 줄 예약 · 끝났나요 벨. 쓰기는 위 트레이너 앱 라우트를 같은 프로세스에서 부른다.
@@ -9565,23 +9821,20 @@ if (process.env.DISCORD_TOKEN) {
     ownerIds: [...new Set([process.env.MRI_OWNER_ID, ...OWNER_IDS_T].filter(Boolean))] });
   const t3 = setInterval(() => { if (botClient) { clearInterval(t3); bankChannel.attach(botClient, require("discord.js")); } }, 3000);
   t3.unref?.();
-  // 짝 없는 입금 DM 의 추정 버튼(§9.45.7 · bank-match.cjs onButton) — 오너만 · 판정 · 반영은 모듈이, 여기는 디스코드 응답만.
-  //   bankok(명부 재결제) · banknew(새 수강생) · bankreq(대기 결제 신청 승인) · bankno(직접 처리). 결과는 같은 DM 을 고쳐 쓰고 버튼을 거둔다.
+  // 짝 없는 입금 DM 의 추정 버튼(§9.45.7 · bank-match.cjs onButton) — 오너만 · 판정 · 반영 · 응답은 모듈이(handleBankButton).
+  //   bankok(명부 재결제) · banknew(새 수강생) · bankreq(대기 결제 신청 승인) · bankno(직접 처리). 넣은 결과는 같은 DM 을 고쳐 쓰고 버튼을 거둔다 · 막히면 까닭과 할 일만 보이고 버튼은 남는다.
   const t4 = setInterval(() => {
     if (!botClient) return;
     clearInterval(t4);
-    botClient.on("interactionCreate", async (itx) => {
-      try {
-        if (!itx.isButton?.() || !/^bank(ok|new|req|no):/.test(String(itx.customId || ""))) return;
-        const r = await bankMatch.onButton({ customId: itx.customId, userId: itx.user?.id, ownerId: process.env.MRI_OWNER_ID });
-        if (!r) return;
-        if (r.ephemeral) return itx.reply({ content: r.ephemeral, ephemeral: true });
-        const base = String(itx.message?.content || "").split("\n").filter((l) => !/^→ /.test(l)).join("\n");
-        await itx.update({ content: `${base}\n${r.content}`.slice(0, 1900), components: r.components || [] });
-      } catch (e) { console.error("bank_button", e?.message); try { await itx.reply({ content: "처리 중 오류가 났어요 · 잠시 뒤 다시 눌러 주세요", ephemeral: true }); } catch (_) {} }
-    });
+    botClient.on("interactionCreate", (itx) => bankMatchMod.handleBankButton(itx, { match: bankMatch, ownerId: process.env.MRI_OWNER_ID }));
   }, 3000);
   t4.unref?.();
+  // 원장이 못 본 입금 다시 알리기(§9.45.8 ⑤) — 켜질 때와 5분마다. DM 만 보내고 포인트는 넣지 않는다. 봇이 뜨기 전이면 쉰다.
+  if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    const again = () => bankMatch.renotify().catch((e) => console.error("bank_renotify", e?.status || "error"));
+    again();
+    setInterval(again, 5 * 60_000).unref?.();
+  }
 }
 // 공지 · 전달문(계약 §9.30 · 2026-10-04) — 초안함 → 미리보기 → 보내기 · 앱 알림함 + 봇 DM. §65 미실행이면 이 라우트군만 503.
 // TRAINER_APP_URL = 트레이너 전달문 DM 끝의 앱 링크(트레이너 앱은 다른 저장소 · 이 저장소에 주소가 없다 — 오너가 주면 적는다 ·
@@ -9591,6 +9844,23 @@ require("./notices.cjs")(app, {
   sbSelect, sbInsert, sbInsertMany, sbPatch, limit, portal: studentPortal, trainer: trainerPortal,
   sendDM: discordDMDetail, appUrl: STUDENT_APP_URL, trainerAppUrl: TRAINER_APP_URL,
 });
+{
+  // 담당 고르기 버튼(§9.90 · trpick:<신청>:<트레이너>) — 판정은 모듈이, 여기는 디스코드 응답만
+  const t5 = setInterval(() => {
+    if (!botClient) return;
+    clearInterval(t5);
+    botClient.on("interactionCreate", async (itx) => {
+      if (!itx.isButton?.() || !String(itx.customId || "").startsWith("trpick:")) return;
+      try {
+        const r = await trainerPick.onButton({ customId: itx.customId, userId: itx.user?.id, ownerId: process.env.MRI_OWNER_ID });
+        if (!r) return;
+        if (r.ephemeral) return await itx.reply({ content: r.ephemeral, ephemeral: true });
+        await itx.update({ content: `${String(itx.message?.content || "")}\n${r.content}`.slice(0, 1900), components: r.components || [] });
+      } catch (e) { console.error("trainer_pick_button", e?.status || e?.message); try { await itx.reply({ content: "처리 중 오류가 났어요 · 잠시 뒤 다시 눌러 주세요", ephemeral: true }); } catch (_) {} }
+    });
+  }, 3000);
+  t5.unref?.();
+}
 // 수강생 희망 시간 모으기(계약 §9.60 · DDL §99) — 수강생 저장 · 원장/트레이너 표 · 원장 DM 하루 한 번(21시 KST)
 {
   const timePrefs = require("./time-prefs.cjs").mountTimePrefs(app, {
@@ -9599,6 +9869,8 @@ require("./notices.cjs")(app, {
     opsSet: (key, value) => sbUpsert("ops_state", { key, value, updated_at: new Date().toISOString() }, "key"),
     dm: discordDM, ownerDiscordId: process.env.MRI_OWNER_ID,
   });
+  // 원하는 시간 남기기(계약 §9.91.3) — 위와 같은 표에 넣고 원장에게 바로 알린다. 예약이 아니다
+  require("./lesson-wish.cjs").mountLessonWish(app, { sbSelect, sbInsert, sbPatch, limit, portal: studentPortal, dm: discordDM, ownerDiscordId: process.env.MRI_OWNER_ID });
   if (process.env.SUPABASE_URL) setInterval(() => timePrefs.digestTick().catch((e) => console.error("[time-prefs] digest", e?.status || e?.message)), 10 * 60_000).unref?.();
 }
 // 오너 알림 본문 — 승인 카드(adjreqPortalCard)와 같은 줄 모양. 운영진 DM 이라 반말이다.
@@ -9617,7 +9889,8 @@ function adjustAlertText(a) {
     + `\n· 사유: ${a.reason}`
     + (a.remainingBefore == null || a.remainingAfter == null ? ""
       : `\n· ${a.trainerName} 기준 ${a.remainingBefore}판 → ${a.remainingAfter}판`)
-    + "\n승인은 필요 없어. 트레이너가 24시간 안에 되돌릴 수 있어";
+    + "\n승인은 필요 없어. 트레이너가 24시간 안에 되돌릴 수 있어"
+    + (a.kindLabel === "정정" ? "" : "\n무료로 드린 건지 수업 문제로 돌려드린 건지 패널 도구 탭에서 골라줘. 이용 기간이 달라져");
 }
 
 // ── 공개 지표 — 최근 30일 실측(GET /api/public-metrics · 로그인 없음 · 숫자와 트레이너 표시명만 · 오너 지시 2026-09-30) ──
@@ -9698,6 +9971,7 @@ async function discordDMDetail(discordId, msg) {
   }
 }
 async function ownerDM(msg) {
+  if (!process.env.MRI_OWNER_ID) closedTrainers.noticeMiss("원장 알림", closedTrainers.NO_OWNER);
   if (!botClient || !process.env.MRI_OWNER_ID) return;
   try { const o = await botClient.users.fetch(process.env.MRI_OWNER_ID); await o.send(msg); } catch (e) { console.error("owner_dm", e?.message); }
 }
@@ -10389,17 +10663,15 @@ async function runUnclosedLessonsAlert() {
   const tids = [...new Set(rows.map((r) => r.trainerId))];
   const sids = [...new Set(rows.map((r) => r.studentId))];
   const [staff, studs] = await Promise.all([
-    sbSelect("staff", `select=id,discord_id,active&id=in.(${tids.join(",")})`).catch(() => []),
+    sbSelect("staff", `select=id,name,discord_id,active&id=in.(${tids.join(",")})`).catch(() => []),
     sbSelect("students", `select=id,name,discord_nick&id=in.(${sids.join(",")})`).catch(() => []),
   ]);
   const nick = Object.fromEntries(studs.map((x) => [x.id, x.discord_nick || x.name || null]));
   let sent = 0, skipped = 0;
-  for (const t of staff) {
-    const mine = rows.filter((r) => r.trainerId === t.id);
-    const text = unclosedLessons.trainerDmText(mine, nick, now);
-    if (!text || !t.discord_id || t.active === false) { skipped++; continue; }
-    if (await discordDM(t.discord_id, text)) sent++; else skipped++;
-  }
+  const byTo = unclosedLessons.byRecipient(rows, staff);         // 받는 사람(§9.90.6)
+  for (const [to, mine] of byTo) if (await discordDM(to, unclosedLessons.trainerDmText(mine, nick, now))) sent++; else skipped++;
+  const reached = [...byTo.values()].reduce((n, l) => n + l.length, 0);
+  if (reached < rows.length) skipped++;                          // 받을 사람이 없는 수업이 있다
   console.log(`[cron] unclosed_lessons: ${rows.length}건 · 트레이너 ${tids.length}명 · DM ${sent} · 못 보냄 ${skipped}`);
 }
 
@@ -10670,6 +10942,8 @@ async function cronTick() {
   if (intakeFlow && botClient) await intakeFlow.remind().catch((e) => console.error("intake_remind", e?.status || "", e?.message));
   // 상담 보드 「고민 중」 3일(계약 §9.23.12) — 매 틱 · 한 카드에 한 번(thinking_reminded_at). 위와 같은 이유로 봇이 있을 때만.
   if (botClient) await consultBoard.remindThinking().catch((e) => console.error("consult_thinking", e?.status || "", e?.message));
+  // 담당이 빈 입금(§9.90) — 매 틱. 없으면 읽기 한 번으로 끝난다. 봇이 있을 때만(없으면 보내지도 못한다).
+  if (botClient) await trainerPick.tick().catch((e) => console.error("trainer_pick", e?.status || e?.message));
   // 오너 승인 카드 다시 띄우기(ops_state 'payreq:resend') — 매 틱. 목록이 비어 있으면 읽기 한 번으로 끝난다.
   await runPayreqResend().catch((e) => console.error("payreq_resend", e?.message));
   // 통장 입금알림(bank_alerts) 48시간 무수신 Dead-Man's Switch(Item #680) — 매 틱. 같은 끊김엔 24h 에 한 번.
@@ -10712,15 +10986,18 @@ async function runInflowReport() {
 //   이름은 DM 본문에만 — 로그에는 건수만 남긴다.
 async function runHoldDigest() {
   const staff = (await sbSelect("staff", "select=id,name,role,active,discord_id&discord_id=not.is.null"))
-    .filter((t) => t.active !== false && (t.role === "trainer" || t.role === "owner"));
+    .filter((t) => (t.active !== false || closedTrainers.isClosedId(t.id)) && (t.role === "trainer" || t.role === "owner"));
   let sent = 0, none = 0, failed = 0;
+  const byTo = new Map();                                        // 받는 사람(§9.90.6) — 원장이 대신 받는 몫은 원장 것과 한 통에
   for (const t of staff) {
     let rows = [];
     try { rows = await trainerPortal.holdDigestFor(t); }
     catch (e) { failed++; console.error("hold_digest", t.id, e?.message); continue; }
-    if (!rows.length) { none++; continue; }
-    if (await discordDM(t.discord_id, holdDigestText(rows))) sent++; else failed++;
+    const to = closedTrainers.noticeTo(t);
+    if (!rows.length || !to) { none++; continue; }
+    byTo.set(to, [...(byTo.get(to) || []), ...rows.filter((r) => !(byTo.get(to) || []).some((x) => x.name === r.name && x.lastLessonOn === r.lastLessonOn))]);
   }
+  for (const [to, rows] of byTo) if (await discordDM(to, holdDigestText(rows))) sent++; else failed++;
   console.log(`[holdDigest] 보냄 ${sent} · 대상 없음 ${none} · 실패 ${failed}`);
   if (failed && !sent) throw new Error(`hold_digest_failed:${failed}`);   // 전부 실패면 maybeRunDaily 가 한 번 더 · 두 번째면 오너 DM
 }
@@ -10738,6 +11015,7 @@ if (T2_ENABLED || DIRECT_STATUS_ENABLED) {
   console.log("[cron] 비활성 (T2_CRON=1 / DIRECT_STATUS=1 로 옵트인)");
 }
 
+if (!process.env.MRI_OWNER_ID) closedTrainers.noticeMiss("원장에게 가는 글 전부", closedTrainers.NO_OWNER);   // 비어 있으면 뜰 때 한 줄
 app.listen(PORT, () => console.log(`listening on ${PORT} · node ${process.version}`));   // 런타임 판본 확인(engines 22.x · 되돌리면 v18 로 찍힌다)
 
 // 스키마 자기점검 — 기동 1회. 봇 로그인(ownerDM용) 여유를 두고 실행.

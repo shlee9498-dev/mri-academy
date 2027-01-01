@@ -14,8 +14,6 @@
 <meta property="og:description" content="서바이버 티어 무리의 실사용 G5 세팅 그대로 — 발소리 최적화 6단계.">
 <meta property="og:url" content="https://mriacademy.gg/sound-guide.html">
 <meta property="og:image" content="https://mriacademy.gg/g5-eq.png">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -32,108 +30,83 @@
   ]
 }
 </script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site-look.css">
 <style>
-:root{--bg:#FBF6EF;--surface-1:#FFFFFF;--surface-2:#F4ECE1;--line:#E6DACB;--ink:#1A1714;--ink-body:#544A41;--ink-dim:#5A5047;--gold:#A4551C;--gold-deep:#8A4516;--danger:#9A3B12;--display:'Saira Condensed','Pretendard Variable',sans-serif}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased}
-a{color:var(--gold)}
-:focus-visible{outline:1px solid var(--gold);outline-offset:2px}
-.wrap{max-width:760px;margin:0 auto;padding:48px 18px 90px}
-.kick{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-.kick::before{content:"";width:14px;height:3px;background:var(--gold)}
-h1{font-size:clamp(26px,5.5vw,36px);font-weight:800;letter-spacing:-.02em;margin:10px 0 10px}
-.sub{color:var(--ink-body);font-size:16px;margin-bottom:6px}
-.meta{color:var(--ink-dim);font-size:14px;font-weight:700;margin-bottom:34px}
-.card{border:1px solid var(--line);background:var(--surface-1);padding:22px 20px;margin-bottom:16px}
-.card.warn{border-color:rgba(248,113,113,.45)}
-.stephead{display:flex;align-items:center;gap:12px;margin-bottom:8px}
-.num{flex:0 0 40px;height:40px;background:var(--gold);color:#fff;font-family:var(--display);font-weight:800;font-size:19px;display:flex;align-items:center;justify-content:center}
-.warn .num{background:var(--danger)}
-.stephead h2{font-size:19px;font-weight:800}
-.warn .stephead h2{color:var(--danger)}
-.card p{color:var(--ink-body);font-size:15px}
-.card b{color:var(--ink)}
-.card .gold{color:var(--gold)}
-.shot{width:100%;border:1px solid var(--line);margin-top:14px;display:block}
-.why{border:1px solid var(--line);border-top:2px solid var(--gold);background:var(--surface-1);padding:22px 20px;margin:28px 0}
-.why h3{color:var(--gold);font-size:16px;font-weight:800;margin-bottom:8px}
-.why p{color:var(--ink-body);font-size:15px}
-.cta{border-top:2px solid var(--gold);border-bottom:1px solid var(--line);padding:26px 20px;text-align:center;margin-top:36px}
-.cta h3{font-size:19px;font-weight:800;margin-bottom:6px}
-.cta p{color:var(--ink-body);font-size:15px;margin-bottom:16px}
-.btn{display:inline-block;background:var(--gold);color:#fff;text-decoration:none;font-weight:800;padding:13px 26px;font-size:15px;min-height:44px}
-.back{display:inline-block;margin-top:28px;color:var(--gold);text-decoration:none;font-size:15px;font-weight:700}
-.divider{border:none;border-top:1px solid var(--line);margin:30px 0}
-/* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
-:root{color-scheme:light}
-h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
-.krafton-footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:12px;line-height:1.6;color:var(--ink-dim)}
+.page-head .base{font-size:14.5px;color:var(--mute)}
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
 </head>
 <body>
-<div class="wrap">
-  <div class="kick">MRI ACADEMY · Sound Guide</div>
-  <h1>배틀그라운드 사운드 세팅<br>Sound BlasterX G5</h1>
-  <p class="sub">서바이버 티어 <b style="color:var(--gold)">무리의 실사용 세팅 그대로</b> — 발소리 최적화 6단계</p>
-  <p class="meta">기준 장비: Sound BlasterX G5 + NX7 MK4 · 다른 이어폰도 동일 적용 가능 (게인만 주의)</p>
+<header class="site-top"><div class="wrap">
+<a class="site-logo" href="index.html"><img src="img/brand/mri_badge_hex.webp" alt="" width="36" height="36">MRI ACADEMY</a>
+<nav class="site-nav" aria-label="주 메뉴"><a href="index.html#lead">가르치는 사람</a><a href="index.html#plans">가격</a><a href="settings.html">설정집</a><a href="index.html#faq">자주 묻는 질문</a><a class="on" href="index.html">첫 화면</a></nav>
+</div></header>
+<main class="wrap narrow">
+  <div class="page-head"><h1>배틀그라운드 사운드 세팅<br>Sound BlasterX G5</h1>
+  <p>서바이버 티어 무리가 실제로 쓰는 세팅 그대로, 발소리를 잘 듣게 하는 6단계예요</p>
+  <p class="base">기준 장비는 Sound BlasterX G5와 NX7 MK4예요. 다른 이어폰도 똑같이 쓸 수 있고 게인만 조심하면 돼요</p></div>
 
-  <div class="card">
-    <div class="stephead"><div class="num">1</div><h2>프로그램 설치</h2></div>
-    <p>G5를 USB로 PC에 연결하고 이어폰은 앞면 헤드폰 단자에 꽂습니다. 구글에서 <b>"Creative Sound BlasterX G5 support"</b> 검색 → 공식 지원페이지에서 <b class="gold">BlasterX Acoustic Engine Pro</b>를 설치하세요. 설치 후 윈도우 소리 설정에서 기본 재생 장치를 <b>Sound Blaster G5</b>로 바꿉니다.</p>
+  <section class="panel step-card">
+    <div class="step-h"><span class="step-num">1</span><h2>프로그램 설치</h2></div>
+    <p>G5를 USB로 PC에 연결하고 이어폰은 앞면 헤드폰 단자에 꽂아요. 구글에서 <b>"Creative Sound BlasterX G5 support"</b>를 검색해 공식 지원페이지에서 <b>BlasterX Acoustic Engine Pro</b>를 설치하세요. 설치한 뒤 윈도우 소리 설정에서 기본 재생 장치를 <b>Sound Blaster G5</b>로 바꿔요.</p>
+  </section>
+
+  <section class="panel step-card">
+    <div class="step-h"><span class="step-num">2</span><h2>게인 스위치는 L</h2><span class="step-tag">꼭 확인</span></div>
+    <p>본체의 <b>H/L 게인 스위치를 반드시 L</b>로 두세요. NX7 MK4처럼 감도 높은 이어폰은 H로 두면 "치지직" 화이트노이즈가 껴요. 소리가 작다고 H로 올리지 말고, 볼륨은 노브와 윈도우 볼륨으로 조절하세요.</p>
+  </section>
+
+  <section class="panel step-card">
+    <div class="step-h"><span class="step-num">3</span><h2>음향 효과 전부 끄기</h2></div>
+    <p>PROFILE 탭에서 Profile 1 &lt;Custom&gt;을 고르고 <b>Surround, Crystalizer, Bass, Smart Volume, Dialog Plus를 전부 Off</b>로 바꿔요. 음향을 뿌리고 부풀리는 효과들은 발소리의 방향감을 오히려 뭉개요. 배그는 원음이 정답이에요.</p>
+  </section>
+
+  <section class="panel step-card">
+    <div class="step-h"><span class="step-num">4</span><h2>EQ만 켜서 발소리에 맞추기</h2></div>
+    <p>EQUALIZER 탭에서 EQ를 체크하고 아래 사진의 막대 모양 그대로 맞춰 주세요. <b>발소리 대역(125Hz~1kHz)을 올리고</b> 저음 웅장감(31, 62Hz)을 눌러서 총성과 차량음에 발소리가 묻히지 않게 하는 모양이에요. 다 맞추면 이름을 넣고 Save를 눌러요.</p>
+    <img class="shot-img" src="g5-eq.png" alt="배틀그라운드 발소리 EQ 세팅, Sound BlasterX G5 이퀄라이저" loading="lazy">
+  </section>
+
+  <section class="panel step-card">
+    <div class="step-h"><span class="step-num">5</span><h2>Scout Mode와 Voice FX 끄기</h2></div>
+    <p>SCOUT MODE와 VOICE FX 탭 모두 <b>체크 해제</b>해요. 스카우트모드는 특정 소리를 일부러 키워서 멀리서도 들리게 해 주지만, 그만큼 <b>거리감이 깨져서</b> "가까운 줄 알았는데 멀리 있는" 오판이 생겨요.</p>
+  </section>
+
+  <section class="panel step-card">
+    <div class="step-h"><span class="step-num">6</span><h2>Headphone (Stereo) 설정</h2></div>
+    <p>ADVANCED SETTINGS의 Speakers/Headphones에서 <b>Headphone (Stereo)</b>를 골라요. 아래 <b>Direct Mode, SPDIF-Out Direct, Headphone Surround 체크박스 3개는 전부 해제</b>해요.</p>
+    <img class="shot-img" src="g5-advanced.png" alt="Sound BlasterX G5 Advanced Settings, Headphone Stereo 설정" loading="lazy">
+  </section>
+
+  <section class="note-card">
+    <h2>왜 효과를 다 끄고 EQ만 켜나요</h2>
+    <p>가상 서라운드나 크리스탈라이저 같은 후처리 효과는 음악과 영화용이에요. 배그의 발소리 방향은 게임 엔진이 이미 스테레오로 정확히 계산해 주는데, 후처리가 끼면 그 정보가 틀어져요. <b>원음(스테레오)에 발소리 대역 EQ를 올린 것</b>이 위치 파악에 가장 유리한 조합이고, 실제 대회와 상위권 유저 대부분이 같은 방식을 써요.</p>
+  </section>
+
+  <section class="note-card">
+    <h2>자주 묻는 질문</h2>
+    <p><b>윈도우 "공간 음향(Windows Sonic)"은 켜야 하나요?</b><br>끄세요. 공간 음향은 윈도우가 소리에 가상 서라운드를 덧입히는 후처리라, 발소리 방향과 거리감을 오히려 뭉개요. 작업표시줄 스피커 우클릭 → 소리 설정 → 출력(G5) → 공간 음향에서 <b>끄기</b>로 바꿔요.</p>
+    <p><b>이어폰 플러그가 4.4mm(밸런스드)인데 G5에 안 들어가요</b><br>G5는 3.5mm 단자라 <b>4.4mm 암(Female) → 3.5mm 수(Male) 변환 젠더</b>가 필요해요. 살 때 방향(암/수)을 반대로 사지 않게 조심하세요.</p>
+  </section>
+
+  <section class="panel end-cta">
+    <h2>세팅이 끝났으면 이제 듣는 법</h2>
+    <p>같은 소리를 듣고도 위치를 아는 사람과 모르는 사람의 차이는 훈련이에요. 사운드 플레이는 개인레슨에서 같이 잡아요</p>
+    <a class="btn" href="index.html#lesson">개인레슨 보기</a>
+  </section>
+</main>
+<footer class="site-foot"><div class="wrap">
+  <div class="links"><a href="index.html">첫 화면</a><a href="index.html#plans">가격</a><a href="gmi-progress.html">성장 기록</a><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a><a href="https://open.kakao.com/o/sAUU6OGf" target="_blank" rel="noopener">카카오</a></div>
+  <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
+  <!-- 사업자 정보 — index.html bizinfo 정본과 같은 글(토스 상점관리자 회사·MID 정보 원문 · 오너 12/4 승인) -->
+  <div class="bizinfo" id="bizinfo">
+    상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+    통신판매업신고번호: 2026-화도수동-0325<br>
+    사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+    고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
   </div>
-
-  <div class="card warn">
-    <div class="stephead"><div class="num">2</div><h2>게인 스위치 = L</h2></div>
-    <p>본체의 <b>H/L 게인 스위치를 반드시 L</b>로 두세요. NX7 MK4처럼 감도 높은 이어폰은 H로 두면 "치지직" 화이트노이즈가 낍니다. 소리가 작다고 H로 올리지 말고, 볼륨은 노브와 윈도우 볼륨으로 조절하세요.</p>
-  </div>
-
-  <div class="card">
-    <div class="stephead"><div class="num">3</div><h2>음향 효과 전부 OFF</h2></div>
-    <p>PROFILE 탭에서 Profile 1 &lt;Custom&gt; 선택 후 <b>Surround · Crystalizer · Bass · Smart Volume · Dialog Plus를 전부 Off</b>. 음향을 뿌려주고 부풀리는 효과들은 발소리의 방향감을 오히려 뭉갭니다. 배그는 원음이 정답입니다.</p>
-  </div>
-
-  <div class="card">
-    <div class="stephead"><div class="num">4</div><h2>EQ만 ON — 발소리 커스텀</h2></div>
-    <p>EQUALIZER 탭에서 EQ 체크 후 아래 사진의 막대 모양 그대로 맞춰주세요. 핵심은 <b class="gold">발소리 대역(125Hz~1kHz)을 올리고</b> 저음 웅장감(31·62Hz)을 눌러 총성·차량음에 발소리가 묻히지 않게 하는 커브입니다. 다 맞추면 이름을 넣고 Save.</p>
-    <img class="shot" src="g5-eq.png" alt="배틀그라운드 발소리 EQ 세팅 — Sound BlasterX G5 이퀄라이저" loading="lazy">
-  </div>
-
-  <div class="card">
-    <div class="stephead"><div class="num">5</div><h2>Scout Mode · Voice FX OFF</h2></div>
-    <p>SCOUT MODE와 VOICE FX 탭 모두 <b>체크 해제</b>. 스카우트모드는 특정 소리를 인위적으로 증폭해 멀리서도 들리게 해주지만, 그만큼 <b>거리감이 깨져서</b> "가까운 줄 알았는데 멀리 있는" 오판이 생깁니다.</p>
-  </div>
-
-  <div class="card">
-    <div class="stephead"><div class="num">6</div><h2>Headphone (Stereo) 설정</h2></div>
-    <p>ADVANCED SETTINGS → Speakers/Headphones에서 <b class="gold">Headphone (Stereo)</b> 선택. 아래 <b>Direct Mode · SPDIF-Out Direct · Headphone Surround 체크박스 3개는 전부 해제</b>합니다.</p>
-    <img class="shot" src="g5-advanced.png" alt="Sound BlasterX G5 Advanced Settings — Headphone Stereo 설정" loading="lazy">
-  </div>
-
-  <div class="why">
-    <h3>왜 "효과 다 끄고 EQ만"인가</h3>
-    <p>가상 서라운드·크리스탈라이저 같은 후처리 효과는 음악·영화용입니다. 배그의 발소리 방향은 게임 엔진이 이미 스테레오로 정확히 계산해 주는데, 후처리가 끼면 그 정보가 왜곡됩니다. <b>원음(스테레오) + 발소리 대역 EQ 부스트</b>가 위치 파악에 가장 유리한 조합이고, 실제 대회·상위권 유저 대부분이 같은 방식을 씁니다.</p>
-  </div>
-
-  <div class="why">
-    <h3>자주 묻는 질문</h3>
-    <p><b>Q. 윈도우 "공간 음향(Windows Sonic)"은 켜야 하나요?</b><br>
-    → <b style="color:var(--gold)">끄세요.</b> 공간 음향은 윈도우가 소리에 가상 서라운드를 덧입히는 후처리라, 발소리 방향·거리감을 오히려 뭉갭니다. 확인: 작업표시줄 스피커 우클릭 → 소리 설정 → 출력(G5) → 공간 음향 <b>끄기</b>.</p>
-    <p style="margin-top:12px"><b>Q. 이어폰 플러그가 4.4mm(밸런스드)인데 G5에 안 들어가요.</b><br>
-    → G5는 3.5mm 단자라 <b style="color:var(--gold)">4.4mm 암(Female) → 3.5mm 수(Male) 변환 젠더</b>가 필요합니다. 구매 시 방향(암/수)을 반대로 사지 않게 주의하세요.</p>
-  </div>
-
-  <hr class="divider">
-
-  <div class="cta">
-    <h3>세팅은 끝 — 이제 듣는 법을 배울 차례</h3>
-    <p>같은 소리를 듣고도 위치를 아는 사람과 모르는 사람의 차이는 훈련입니다.<br>서바이버 트레이너진의 레슨에서 사운드 플레이부터 잡아드립니다.</p>
-    <a class="btn" href="apply.html">레슨 신청하기 →</a>
-  </div>
-
-  <div style="text-align:center"><a class="back" href="index.html">← MRI ACADEMY 홈</a></div>
-  <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
-</div>
+  <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+</div></footer>
 </body>
 </html>

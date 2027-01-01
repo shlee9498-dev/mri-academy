@@ -57,7 +57,7 @@ test("카드 — 링크 켜진 상품만 · 주문번호 필수(4~40 · 영문 �
   assert.equal(parse({ productKey: "lesson33", method: "card", orderNo: "G0001", quantity: 2 }).won, 280000);
 });
 
-test("99판 — 한 번에 1개까지(오너 결정 2026-10-02) · 카드도 받는다 · 다른 상품 한도는 5 그대로", () => {
+test("큰 묶음 — 한 번에 1개까지(quantityMax) · 카드 링크가 있으면 카드도 · 다른 상품 한도는 5 그대로", () => {
   const one = parse({ productKey: "lesson99", depositorName: "가나다" });
   assert.deepEqual([one.ok, one.quantity, one.won, one.games], [true, 1, 420000, 99]);
   assert.equal(parse({ productKey: "lesson99", quantity: 2, depositorName: "가나다" }).code, "invalid_body");
@@ -66,15 +66,20 @@ test("99판 — 한 번에 1개까지(오너 결정 2026-10-02) · 카드도 받
   assert.equal(parse({ productKey: "lesson33", quantity: 5, depositorName: "가나다" }).won, 700000);   // 33판은 5개까지 그대로
   assert.equal(P.quantityMaxOf({ key: "lesson99", quantityMax: 1 }), 1);
   assert.equal(P.quantityMaxOf({ key: "lesson33" }), P.QUANTITY_MAX);
-  // 실제 상품 표(PORTAL_PRODUCTS) — 99판만 1
-  assert.deepEqual(P.PORTAL_PRODUCTS.map((p) => [p.key, P.quantityMaxOf(p)]), [["lesson10", 5], ["lesson21", 5], ["lesson33", 5], ["lesson99", 1]]);
+  assert.deepEqual(P.PORTAL_PRODUCTS, [], "앱은 2027-01-02 부터 아무것도 팔지 않는다");
 });
 
 test("카드 링크 env — https:// 만 켠다 · 빈 값 · 형식 틀림은 이름만 알린다", () => {
-  const r = P.cardLinksFromEnv({ GROBLE_LINK_LESSON10: "https://example.test/a", GROBLE_LINK_LESSON21: "http://x", GROBLE_LINK_LESSON33: " " });
+  const r = P.cardLinksFromEnv({ GROBLE_LINK_LESSON10: "https://example.test/a", GROBLE_LINK_LESSON20: "http://x", GROBLE_LINK_LESSON30: " " });
   assert.deepEqual(r.links, { lesson10: "https://example.test/a" });
-  assert.deepEqual(r.bad, ["GROBLE_LINK_LESSON21"]);
-  assert.deepEqual(r.missing, ["GROBLE_LINK_LESSON33", "GROBLE_LINK_LESSON99"]);   // 99판 링크(2026-10-02 정식 상품)는 없으면 카드만 숨는다
+  assert.deepEqual(r.bad, ["GROBLE_LINK_LESSON20"]);
+  assert.deepEqual(r.missing, ["GROBLE_LINK_LESSON30"]);
+  assert.equal("lesson100" in P.GROBLE_LINK_ENV, false, "100회는 계좌이체로만");
+  // 판매를 멈춘 옛 가격 상품 주소가 환경 값에 남아 있어도 켜지 않는다 — 옛 가격으로 결제되는 길을 막는다
+  for (const id of ["EJYsVv", "QqZBnF", "F6HzYD", "9a5iRh", "Pyf4qp", "6HdzWn"]) {
+    const s = P.cardLinksFromEnv({ GROBLE_LINK_LESSON10: `https://groble.im/products/${id}` });
+    assert.deepEqual([s.links, s.bad], [{}, ["GROBLE_LINK_LESSON10"]], id);
+  }
   assert.deepEqual(P.cardLinksFromEnv({}).links, {});
 });
 
@@ -140,6 +145,22 @@ test("수량 풀이 — quantity 칸 · 옛 행(정수배) · 모르는 행", ()
   assert.equal(P.productText({ kind: "상담", games: null, amount: 20000 }, PRODUCTS), "상담");
 });
 
+test("§9.92 옛 가격으로 넣은 신청이면 승인 글에 한 줄 — 새 가격 · 회원가 · 레슨이 아닌 것에는 없다", async () => {
+  await P.loadProducts();
+  const LINE = "옛 가격이에요. 결제한 날이 12월 31일까지인지 봐 주세요";
+  const is = (games, amount, quantity, kind = "판수") => P.oldPriceLine({ kind, games, amount, ...(quantity ? { quantity } : {}) });
+  for (const [g, a, n] of [[10, 45000, 1], [21, 90000, 1], [33, 140000, 1], [99, 420000, 1], [99, 420000, 3], [30, 135000, 3], [20, 90000, 2], [10, 45000], [66, 280000], [99, 420000]])
+    assert.equal(is(g, a, n), LINE, `${g} · ${a} · ${n || "수량 없음"}`);
+  for (const [g, a, n] of [[10, 55000, 1], [20, 105000, 1], [30, 150000, 1], [100, 480000, 1], [80, 420000, 4], [80, 420000], [30, 135000, 1], [30, 135000], [30, 165000, 3], [100, 432000]])
+    assert.equal(is(g, a, n), null, `${g} · ${a} · ${n || "수량 없음"}`);
+  assert.equal(is(0, 90000, 1, "강의"), null);
+  // 처음 온 승인 카드와 승인 단계 둘 다 · 카드에 이미 있으면 승인 단계에서 되풀이하지 않는다
+  const srv = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "server.js"), "utf8");
+  assert.match(srv, /const notes = \[\.\.\.\(oldPrice \? /);
+  assert.match(srv, /oldPrice && !String\(base \|\| ""\)\.includes\(oldPrice\)/);
+  assert.ok(srv.indexOf("await payreqIntake.loadProducts();") > 0 && srv.indexOf("await payreqIntake.loadProducts();") < srv.indexOf("const apply = payreqApplyLine(q, base, day);"), "가격표를 읽은 뒤에 본다");
+});
+
 test("현금영수증 대상 · 오너 줄 · 수강생 응답(뒤 4자리만)", () => {
   const withNo = { pay_channel: "transfer", amount: 45000, cash_receipt_purpose: "deduction", cash_receipt_number: "01000001111" };
   assert.equal(P.receiptApplies(withNo), true);
@@ -180,5 +201,5 @@ test("계약 키 — 응답에 쓰는 키가 앱 가드 어간에 안 걸린다"
     const n = k.toLowerCase();
     assert.equal(STEM.some((s) => n.includes(s)), false, k);
   }
-  assert.deepEqual([...P.PAYREQ_KEYS].sort(), ["cashReceipt", "confirmDuplicate", "depositorName", "method", "orderNo", "productKey", "quantity", "trainerId"]);
+  assert.deepEqual([...P.PAYREQ_KEYS].sort(), ["cashReceipt", "confirmDuplicate", "depositorName", "method", "orderNo", "paidOn", "productKey", "quantity", "trainerId"]);
 });

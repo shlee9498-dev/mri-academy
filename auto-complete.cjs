@@ -8,12 +8,14 @@
 //   벨 기록('trainer-bell')은 트레이너봇이 혼자 쓴다 — 같은 줄을 둘이 쓰면 덮어쓰기가 나서 따로 둔다.
 const { isTestStudent } = require("./test-accounts.cjs");
 const { endMsOf, OPEN_STATUSES } = require("./unclosed-lessons.cjs");
+const { zeroDay } = require("./group-lessons.cjs");
 
 const STATE_KEY = "auto-complete";
 const AFTER_MS = 24 * 3600_000;        // 끝 시각 + 24시간(계약 §9.39.3)
 const PER_TICK = 20;                   // 한 틱에 닫는 수 상한 — 몰려도 한 번에 쏟지 않는다
 const KEEP_MS = 30 * 86400_000;        // 기록 보관(원장 목록 · 중복 막기) — 30일 지나면 지운다
 const MAX_LOOKBACK_MS = 3 * 86400_000; // 칸 시작이 이보다 오래면 읽지 않는다(24시간 + 최대 3시간 수업 + 틱이 쉰 날 여유)
+const WHY = { same_day_group: "같은 날 그룹 레슨 기록이 있어서 닫지 않았어요. 앱에서 완료를 눌러 주세요", same_day_voided: "같은 날 취소한 기록이 있어서 닫지 않았어요. 앱에서 확인해 주세요" };
 const kstDate = (ms) => new Date(ms + 9 * 3600_000).toISOString().slice(0, 10);
 
 // 자동 완료할 예약(순수 · 시험 대상) — 끝난 순 · 상한 없이 돌려준다(상한은 틱이 건다)
@@ -66,7 +68,7 @@ function digestText(st, nowMs, { nick = {}, trainerName = {} } = {}) {
   }
   if (hold.length) { lines.push("", `수업 안 함 ${hold.length}건 — 지난 예약 취소(휴강)로 닫아 주세요`); for (const h of hold) lines.push(`· ${who(h.studentId)} ${h.startAt ? when(h.startAt) : ""}`.trimEnd()); }
   if (locked.length) { lines.push("", `정산 잠긴 달이라 열어 둔 수업 ${locked.length}건 — 원장 처리`); for (const s of locked) lines.push(`· ${who(s.studentId)} ${s.startAt ? when(s.startAt) : ""}`.trimEnd()); }
-  if (failed.length) { lines.push("", `자동 완료가 안 된 수업 ${failed.length}건 — 다시 시도하지 않았어요`); for (const s of failed) lines.push(`· ${who(s.studentId)} ${s.startAt ? when(s.startAt) : ""} (${s.why})`.replace("  ", " ")); }
+  if (failed.length) { lines.push("", `자동 완료가 안 된 수업 ${failed.length}건 — 다시 시도하지 않았어요`); for (const s of failed) lines.push(`· ${who(s.studentId)} ${s.startAt ? when(s.startAt) : ""} (${WHY[s.why] || s.why})`.replace("  ", " ")); }
   lines.push("", "판수가 다르면 트레이너 앱 「내가 남긴 기록」에서 잠기기 전까지 고칠 수 있어요");
   return lines.join("\n");
 }
@@ -117,6 +119,11 @@ function createAutoComplete(deps) {
       const base = { at, trainerId: d.trainerId, studentId: d.studentId, startAt: d.startAt, durationMin: d.durationMin };
       const period = kstDate(Date.parse(d.startAt)).slice(0, 7);
       if (locks.has(period)) { st.skip[d.bookingId] = { ...base, why: "period_locked", period }; continue; }
+      // 같은 날 기록이 그룹 레슨 것이나 취소한 것뿐이면 함수가 예약만 닫아 회차가 0회 빠진다(§9.91.5) — 닫지 않고 원장 목록에 올린다
+      let zero;
+      try { zero = await zeroDay(deps.sbSelect, { studentId: d.studentId, trainerId: d.trainerId, day: kstDate(Date.parse(d.startAt)) }); }
+      catch (e) { log.error("[auto-complete] same_day_read", d.bookingId, e?.status || e?.message); continue; }     // 못 읽었으면 다음 틱에 다시
+      if (zero) { st.skip[d.bookingId] = { ...base, why: `same_day_${zero}` }; continue; }
       let out;
       try {
         out = await deps.sbRpc("record_lesson_from_booking", {

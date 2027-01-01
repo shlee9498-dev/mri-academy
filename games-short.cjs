@@ -19,6 +19,8 @@
 // ============================================================
 "use strict";
 
+const { noticeTo, noticeFor } = require("./closed-trainers.cjs");
+
 // ── 순수 함수(테스트: scripts/games-short.test.cjs) ──────────────────────────
 const key = (s, t) => `${Number(s)}:${Number(t)}`;
 
@@ -42,7 +44,7 @@ const shortBy = (remaining) => Math.abs(Math.trunc(Number(remaining) || 0));
 
 // 수강생 DM — 오너 지정 문구 + 앱 링크(주소가 정해지기 전이면 링크 줄 없이)
 function studentDmText({ trainerName, remaining, appUrl }) {
-  return `${trainerName || "트레이너"} 남은 수업이 ${shortBy(remaining)}회 모자라요 · 앱에서 수강권 입금 신청을 해 주세요`
+  return `${trainerName || "트레이너"} 남은 수업이 ${shortBy(remaining)}회 모자라요 · 디스코드로 원장에게 말해 주세요`
     + (appUrl ? `\n${appUrl}` : "");
 }
 
@@ -108,11 +110,13 @@ module.exports = function mountGamesShort(deps) {
       ]);
       const stu = stuRows[0] || {}, pool = staffRows[0] || {};
       const okS = await discordDM(stu.discord_id, studentDmText({ trainerName: pool.name, remaining: r.remaining, appUrl }));
-      const okT = await discordDM(pool.discord_id, trainerDmText({ studentName: stu.name, remaining: r.remaining }));
+      const to = noticeTo(pool);                                   // 받는 사람(§9.90.6)
+      const okT = await discordDM(to, trainerDmText({ studentName: stu.name, remaining: r.remaining, poolTrainerName: noticeFor(pool) }));
       // 담당에게도(오너가 켜면) — 판수가 모자란 트레이너와 다를 때만 · 누구 판수인지 앞에 붙인다
       if (notifyAssigned && stu.trainer_id && Number(stu.trainer_id) !== Number(r.trainer_id)) {
-        const a = (await sbSelect("staff", `select=discord_id&id=eq.${stu.trainer_id}&limit=1`))[0];
-        await discordDM(a?.discord_id, trainerDmText({ studentName: stu.name, remaining: r.remaining, poolTrainerName: pool.name }));
+        const a = (await sbSelect("staff", `select=id,name,discord_id&id=eq.${stu.trainer_id}&limit=1`))[0];
+        const also = noticeTo(a);
+        if (also && also !== to) await discordDM(also, trainerDmText({ studentName: stu.name, remaining: r.remaining, poolTrainerName: pool.name }));
       }
       if (okS) sDm++;
       if (okT) tDm++;

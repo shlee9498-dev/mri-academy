@@ -5,6 +5,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { wired } = require("./server-wiring.cjs");
 const express = require("express");
 
 process.env.SUPABASE_URL = "http://fake.test";
@@ -144,7 +145,7 @@ const app = express();
 app.use(express.json());
 const portal = require("../student-portal.cjs")(app, deps);
 const trainerApi = require("../trainer-portal.cjs")(app, { ...deps, portal });
-const recorder = require("../lesson-record.cjs")({ sbSelect, sbInsertMany: deps.sbInsertMany, sbRpc: deps.sbRpc });
+const recorder = require("../lesson-record.cjs")(wired("lesson-record.cjs", { ...deps, sbSelect, onGamesChanged: () => {}, onFound: () => {} }));   // 운영이 넘기는 것만
 require("../booking-api.cjs")(app, { ...deps, portal, trainer: trainerApi, recorder });
 require("../trainer-lessons.cjs")(app, { ...deps, recorder, trainer: trainerApi, portal, onGamesChanged: () => {} });
 let base, server;
@@ -298,6 +299,14 @@ test("고치기 — 옛 기록 취소 표시 + 새 기록 · 판수 합 = 새 �
   assert.equal((await call(2, `/lessons/${S(newRow.id)}/correct`, "POST", { games: 8 })).status, 200);
   assert.equal(sumOf(10, 2), 8 + 3 + 5);
   assert.equal((await call(2, `/lessons/${S(100)}/correct`, "POST", { games: 7 })).json.error.code, "already_voided");
+  // 고쳐서 새 줄로 바뀐 옛 기록은 되살리지 못한다 — 되살리면 같은 수업이 두 번 빠진다 · 목록에 표시
+  for (const id of [100, newRow.id]) {
+    const back = await call(2, `/lessons/${S(id)}/restore`, "POST", {});
+    assert.deepEqual([back.status, back.json.error.code], [409, "replaced"]);
+  }
+  assert.equal(sumOf(10, 2), 8 + 3 + 5);
+  const seen = (await call(2, `/students/${portal.opaqueId("student", 10)}/lessons`)).json.lessons;
+  assert.deepEqual(seen.filter((l) => l.replaced).map((l) => l.sessionId).sort(), [S(100), S(newRow.id)].sort());
 
   db = fixture();
   const bad = async (body, sid = 100) => call(2, `/lessons/${S(sid)}/correct`, "POST", body);
@@ -308,6 +317,30 @@ test("고치기 — 옛 기록 취소 표시 + 새 기록 · 판수 합 = 새 �
   assert.equal((await bad({ games: 9 }, 102)).json.error.code, "period_locked");                    // 잠긴 달 기록
   assert.equal((await call(5, `/lessons/${S(100)}/correct`, "POST", { games: 9 })).status, 403);   // 남의 기록
   assert.equal(db.lesson_sessions.some((s) => String(s.created_by).startsWith("void:")), false);    // 거절된 요청은 아무것도 안 썼다
+});
+
+test("고치기 — 새 기록은 옛 기록의 결제 묶음에 그대로 붙는다(다 쓴 묶음 · 새 묶음이 있을 때 · 남았을 때)", async () => {
+  const live = () => { const gone = new Set(db.lesson_sessions.filter((s) => String(s.created_by).startsWith("void:")).map((s) => Number(s.created_by.split(":")[1]))); return rowsOf(12, 2).filter((s) => s.games > 0 && !gone.has(s.id)); };
+  const used = (e) => db.lesson_sessions.filter((s) => s.lesson_enrollment_id === e).reduce((n, s) => n + s.games, 0);
+  const world = (packs, rows) => { db = fixture(); db.lesson_enrollments = packs; db.lesson_sessions = rows; };
+  const fix = async (id, body) => { const r = await call(2, `/lessons/${S(id)}/correct`, "POST", { reason: "가짜 까닭", ...body }); assert.equal(r.status, 200, JSON.stringify(r.json)); };
+  const ten = () => [ls(200, 12, 2, YESTERDAY, 5, { lesson_enrollment_id: 3 }), ls(201, 12, 2, TODAY, 5, { lesson_enrollment_id: 3 })];
+  // 10회를 다 쓴 뒤 고친다 — 다시 찾으면 다 쓴 묶음이라 아무 데도 안 붙는다
+  world([enr(3, 12, 2, 10)], ten());
+  await fix(201, { durationMin: 90 });
+  assert.deepEqual([live().map((s) => [s.games, s.lesson_enrollment_id]), used(3)], [[[5, 3], [8, 3]], 13]);
+  // 옛 묶음을 다 쓰고 새 묶음이 있다 — 새 묶음의 회차를 쓰면 안 된다
+  world([enr(3, 12, 2, 10), enr(4, 12, 2, 20)], ten());
+  await fix(201, { playedAt: YESTERDAY });
+  assert.deepEqual([live().map((s) => [s.games, s.lesson_enrollment_id]), used(3), used(4)], [[[5, 3], [5, 3]], 10, 0]);
+  // 새 묶음의 기록을 고치는데 옛 묶음이 남아 있다 — 새 묶음에 그대로
+  world([enr(3, 12, 2, 10), enr(4, 12, 2, 20)], [ls(200, 12, 2, YESTERDAY, 5, { lesson_enrollment_id: 3 }), ls(201, 12, 2, TODAY, 5, { lesson_enrollment_id: 4 })]);
+  await fix(201, { durationMin: 90 });
+  assert.deepEqual([used(3), used(4)], [5, 8]);
+  // 어디에도 안 붙은 옛 줄은 지금처럼 다시 찾는다
+  world([enr(3, 12, 2, 10)], [ls(201, 12, 2, TODAY, 5)]);
+  await fix(201, { durationMin: 90 });
+  assert.deepEqual(live().map((s) => [s.games, s.lesson_enrollment_id]), [[8, 3]]);
 });
 
 // ════════ 판수 내역 · 수업 목록 · 원장 알림 ════════
@@ -360,16 +393,15 @@ test("두 번 누르기 — 같은 기록 취소 · 고치기를 동시에 보�
   assert.equal(sumOf(10, 2), 8 + 3 + 5);                                                             // 새 기록 한 줄(8) · 조정 3 · 잠긴 달 5
 });
 
-test("고치기 — 새 기록이 안 들어가면 취소 표시를 되돌린다(판수가 한쪽만 움직이지 않는다) · 503", async () => {
+test("고치기 — 새 기록이 안 들어가면 취소 표시도 안 들어간다(판수가 한쪽만 움직이지 않는다) · 503", async () => {
   db = fixture();
   const before = sumOf(10, 2);
   failInsertMany = 2;                                                                                // 귀속 칸 빼고 다시 넣기까지 실패
   const r = await call(2, `/lessons/${S(100)}/correct`, "POST", { games: 8, reason: "판수 틀림" });
   failInsertMany = 0;
   assert.deepEqual([r.status, r.json.error.code], [503, "portal_unavailable"]);
-  assert.equal(sumOf(10, 2), before);                                                                // −5 와 +5 — 판수 그대로
-  assert.deepEqual(db.lesson_sessions.filter((s) => String(s.created_by).startsWith("void:100")).map((s) => [s.created_by, s.games]),
-    [["void:100", -5], ["void:100:rev", 5]]);
+  assert.equal(sumOf(10, 2), before);                                                                // 요청 하나라 같이 안 들어간다 — 판수 그대로
+  assert.deepEqual(db.lesson_sessions.filter((s) => String(s.created_by).startsWith("void:100")).map((s) => [s.created_by, s.games]), []);
   const row = (await call(2, `/students/${ST(10)}/lessons`)).json.lessons.find((l) => l.sessionId === S(100));
   assert.equal(row.voided, false);                                                                   // 옛 기록은 살아 있다 — 다시 고칠 수 있다
   assert.equal(db.admin_audit.some((a) => a.action === "session.correct"), false);

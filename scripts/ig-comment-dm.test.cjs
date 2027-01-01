@@ -411,7 +411,7 @@ test("사용자 문구 준수: 전 구간 가운뎃점(·) 0건, 단독 leveltes
   for (const s of allUserFacingStrings) assert.doesNotMatch(s, REFERRAL_RE, `친구 추천 혜택 금지 위반: ${s}`);
   for (const t of TRIAGE_FLOWS) {
     assert.equal(t.dmText, t.dmText.trimEnd(), `${t.payload} 끝 줄바꿈`);
-    assert.match(t.dmText, /레벨테스트\(20,000원\)[^\n]*!$/);
+    assert.match(t.dmText, /레벨 테스트\(20,000원\)[^\n]*!$/);
     assert.ok(t.title.length <= 20, `Quick reply title 20자 초과: ${t.title}`);
     for (const b of t.buttons) {
       assert.ok(b.title.length <= 20, `Button title 20자 초과: ${b.title}`);
@@ -496,6 +496,19 @@ test("중복 차단: 동일 comment_id 및 24시간 이내 동일 (user_id, slug
 });
 
 // ═══════════════ 6. VIP partner 팔로우 게이트 즉시 우회 ═══════════════
+
+test("GmI 클랜 안내 문구: 「가입비 없음」 정본 · 「회비」「무료」 0건 · 가입 기준 유지 (2026-12-27 오너)", () => {
+  const clan = FLOW_BY_SLUG.clan.dmText;
+  const squad = TRIAGE_FLOWS.find((t) => t.payload === "TRIAGE_SQUAD").dmText;
+  assert.ok(clan.includes("가입비 없음! 필요한 건 인성과 게임 열정뿐!"), `가입비 정본 문구 누락: ${clan}`);
+  assert.ok(squad.includes("5v5 내전까지 가입비 없이 함께할 수 있어.\n필요한 건 인성과 게임 열정뿐!"), `가입비 문구 누락: ${squad}`);
+  for (const s of [clan, squad]) {
+    assert.ok(!s.includes("회비"), `「회비」 금지 위반: ${s}`);
+    assert.ok(!s.includes("무료 가입"), s);
+  }
+  assert.ok(!clan.includes("무료"));
+  for (const k of ["만 18세 이상", "500시간 이상", "주 2회 접속"]) assert.ok(clan.includes(k), `가입 기준 누락: ${k}`);
+});
 
 test("VIP partner 키워드: 정중한 비즈니스 공개 답글 + 팔로우 게이트 없이 미디어킷·이메일 CTA DM 즉시 발송", async () => {
   const h = createHarness({

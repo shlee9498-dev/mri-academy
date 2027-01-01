@@ -2760,61 +2760,61 @@ function coachingBridgeCopy(opts) {
   if (srcKey === "review" || srcKey === "rewind") {
     const cause = String(o.cause || "").trim().toLowerCase();
     const byCause = {
-      position: { title: "포지션 패인이 반복된다면 1:1 실전 코칭으로 각 점검", desc: "내 리플레이에서 엄폐 두 개 이어지는 자리 잡기 습관을 같이 짚어볼 수 있어요." },
-      fight: { title: "교전 순서가 자주 꼬인다면 1:1 실전 코칭으로 점검", desc: "기절 확인 뒤 투척 · 진입 타이밍을 실제 판 리플레이로 맞춰볼 수 있어요." },
-      ops: { title: "운영 · 이동 타이밍이 헷갈린다면 1:1 실전 코칭으로 점검", desc: "서클 발표 뒤 30초 이동 동선과 차량 보존 습관을 같이 점검해 볼 수 있어요." },
-      intel: { title: "정보 부족 패인이 잦다면 1:1 실전 코칭으로 콜 습관 점검", desc: "킬로그 역산과 방위 콜 흐름을 내 플레이 기준으로 정리해 볼 수 있어요." },
-      circle: { title: "서클 바깥에서 밀리는 판이 많다면 1:1 실전 코칭으로 점검", desc: "다음 페이즈 안쪽 자리 선점 타이밍을 리플레이와 함께 점검해 볼 수 있어요." },
+      position: { title: "포지션 패인이 반복된다면 개인레슨으로 각 점검", desc: "내 리플레이에서 엄폐 두 개 이어지는 자리 잡기 습관을 같이 짚어볼 수 있어요." },
+      fight: { title: "교전 순서가 자주 꼬인다면 개인레슨으로 점검", desc: "기절 확인 뒤 투척 · 진입 타이밍을 실제 판 리플레이로 맞춰볼 수 있어요." },
+      ops: { title: "운영 · 이동 타이밍이 헷갈린다면 개인레슨으로 점검", desc: "서클 발표 뒤 30초 이동 동선과 차량 보존 습관을 같이 점검해 볼 수 있어요." },
+      intel: { title: "정보 부족 패인이 잦다면 개인레슨으로 콜 습관 점검", desc: "킬로그 역산과 방위 콜 흐름을 내 플레이 기준으로 정리해 볼 수 있어요." },
+      circle: { title: "서클 바깥에서 밀리는 판이 많다면 개인레슨으로 점검", desc: "다음 페이즈 안쪽 자리 선점 타이밍을 리플레이와 함께 점검해 볼 수 있어요." },
     };
     const picked = byCause[cause] || {
-      title: "방금 복기한 패턴, 1:1 실전 코칭으로 점검해 볼까요",
-      desc: "혼자 복기해도 같은 장면이 반복될 때 1:1 코칭 신청 페이지에서 상담 일정을 볼 수 있어요.",
+      title: "방금 복기한 패턴, 개인레슨으로 점검해 볼까요",
+      desc: "혼자 복기해도 같은 장면이 반복될 때 개인레슨 신청 페이지에서 상담 일정을 볼 수 있어요.",
     };
     return {
-      eyebrow: "복기에서 1:1 코칭으로",
+      eyebrow: "복기에서 개인레슨으로",
       title: picked.title,
       desc: picked.desc,
-      cta: "1:1 코칭 신청 보기",
+      cta: "개인레슨 신청 보기",
       url: buildCoachingDeepLink({ source: "review", focus: cause || "general", score: o.score, weakAxis: cause }),
     };
   }
   if (srcKey === "tactical60") {
     const focus = String(o.focus || "tactical_order").trim().toLowerCase();
     return {
-      eyebrow: "60초 전술 판단에서 1:1 코칭으로",
+      eyebrow: "60초 전술 판단에서 개인레슨으로",
       title: "실전 서클 · 교전 판단 기준을 내 리플레이로 점검해 볼까요",
       desc: "스쿼드 로테이션, 수성 vs 푸시, 투척 타이밍을 실제 판 기준으로 같이 정리해 볼 수 있어요.",
-      cta: "1:1 코칭 신청 보기",
+      cta: "개인레슨 신청 보기",
       url: buildCoachingDeepLink({ source: "tactical60", focus: focus, score: o.score, weakAxis: o.weakAxis }),
     };
   }
   if (srcKey === "stats_diagnosis") {
     const focus = String(o.focus || "general").trim().toLowerCase();
     return {
-      eyebrow: "전적 진단에서 1:1 코칭으로",
-      title: "최근 10판 약점 패턴을 리플레이 1:1 피드백으로 확인해 보세요",
+      eyebrow: "전적 진단에서 개인레슨으로",
+      title: "최근 10판 약점 패턴을 리플레이 피드백으로 확인해 보세요",
       desc: "수치로 드러난 생존 · 딜량 · 합류 구간을 실제 리플레이와 함께 짚어볼 수 있어요.",
-      cta: "1:1 코칭 신청 보기",
+      cta: "개인레슨 신청 보기",
       url: buildCoachingDeepLink({ source: "stats_diagnosis", focus: focus, score: o.score, weakAxis: focus }),
     };
   }
   const weak = String(o.weakAxis || "elements").trim().toLowerCase();
   const byWeak = {
-    pace: { title: "5~15초 브리핑 호흡을 안정화하려면 1:1 실전 오더 점검", desc: "너무 짧거나 길어지는 교전 브리핑 리듬을 실제 스쿼드 상황 기준으로 다듬어 볼 수 있어요." },
-    speed: { title: "5~15초 브리핑 호흡을 안정화하려면 1:1 실전 오더 점검", desc: "너무 짧거나 길어지는 교전 브리핑 리듬을 실제 스쿼드 상황 기준으로 다듬어 볼 수 있어요." },
-    callout: { title: "콜아웃 용어를 실전에 붙이고 싶다면 1:1 오더 점검", desc: "맵별 지형 이름과 팀원 귀에 바로 꽂히는 콜 습관을 1:1 코칭으로 점검해 보세요." },
+    pace: { title: "5~15초 브리핑 호흡을 안정화하려면 개인레슨으로 실전 오더 점검", desc: "너무 짧거나 길어지는 교전 브리핑 리듬을 실제 스쿼드 상황 기준으로 다듬어 볼 수 있어요." },
+    speed: { title: "5~15초 브리핑 호흡을 안정화하려면 개인레슨으로 실전 오더 점검", desc: "너무 짧거나 길어지는 교전 브리핑 리듬을 실제 스쿼드 상황 기준으로 다듬어 볼 수 있어요." },
+    callout: { title: "콜아웃 용어를 실전에 붙이고 싶다면 개인레슨으로 오더 점검", desc: "맵별 지형 이름과 팀원 귀에 바로 꽂히는 콜 습관을 개인레슨으로 점검해 보세요." },
     elements: { title: "위치 · 인원/기절 · 무기/투척 · 액션 4요소를 고정하려면", desc: "급한 교전에서 빠지는 정보 축을 실제 리플레이와 보이스 기준으로 짚어드려요." },
     tactical: { title: "위치 · 인원/기절 · 무기/투척 · 액션 4요소를 고정하려면", desc: "급한 교전에서 빠지는 정보 축을 실제 리플레이와 보이스 기준으로 짚어드려요." },
-    clarity: { title: "교전 오디오를 또렷하게 정리하고 싶다면 1:1 오더 점검", desc: "군더더기 줄이고 포탑 · 진입 호흡을 맞추는 실전 보이스 피드백을 받아볼 수 있어요." },
-    concise: { title: "교전 오디오를 또렷하게 정리하고 싶다면 1:1 오더 점검", desc: "군더더기 줄이고 포탑 · 진입 호흡을 맞추는 실전 보이스 피드백을 받아볼 수 있어요." },
-    balanced: { title: "브리핑 기본기가 탄탄해요 · 다음 단계가 궁금하다면", desc: "오더 전달력에 서클 운영 · 교전 판단까지 1:1 실전 코칭으로 이어서 점검해 보세요." },
+    clarity: { title: "교전 오디오를 또렷하게 정리하고 싶다면 개인레슨으로 오더 점검", desc: "군더더기 줄이고 포탑 · 진입 호흡을 맞추는 실전 보이스 피드백을 받아볼 수 있어요." },
+    concise: { title: "교전 오디오를 또렷하게 정리하고 싶다면 개인레슨으로 오더 점검", desc: "군더더기 줄이고 포탑 · 진입 호흡을 맞추는 실전 보이스 피드백을 받아볼 수 있어요." },
+    balanced: { title: "브리핑 기본기가 탄탄해요 · 다음 단계가 궁금하다면", desc: "오더 전달력에 서클 운영 · 교전 판단까지 개인레슨으로 이어서 점검해 보세요." },
   };
   const chosen = byWeak[weak] || byWeak.elements;
   return {
-    eyebrow: "1:1 실전 코칭 연결",
+    eyebrow: "개인레슨 연결",
     title: chosen.title,
     desc: chosen.desc,
-    cta: "1:1 코칭 신청 보기",
+    cta: "개인레슨 신청 보기",
     url: buildCoachingDeepLink({ source: "voice_drill", weakAxis: weak, score: o.score }),
   };
 }

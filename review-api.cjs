@@ -34,6 +34,7 @@ const crypto = require("crypto");
 const { lessonRowsOf } = require("./ops-status.cjs");   // 수업 기록 행 한 벌 — 조정 · 정정 · 취소(§9.29) 행 빼기
 // 직강 출석 회차 · 회차 번호 한 벌(§61 · 수강생 앱 /sessions · 원장 화면과 같은 함수)
 const courseProgress = require("./course-progress.cjs");
+const { isClosedId, noticeTo } = require("./closed-trainers.cjs");
 // 이어 읽기 표지 한 벌(계약 §9.33.1 · 트레이너 받은 복기 목록) — 피드 커서(signCursor)와 따로 묶는다
 const { signPage, readPage, pageLimit } = require("./page-cursor.cjs");
 
@@ -482,8 +483,8 @@ module.exports = function mountReviewApi(app, deps) {
   async function emitPublished(r, sub, recipient, vis) {
     if (!yubiseo) return;
     const [stu] = await sbSelect("students", `select=name,discord_id&id=eq.${Number(sub)}&limit=1`);
-    const [tr] = await sbSelect("staff", `select=name,discord_id&id=eq.${Number(recipient)}&limit=1`);
-    await yubiseo.emit(reviewEvent({ reviewId: r.id, visibility: vis, title: r.title, student: stu, trainer: tr }));
+    const [tr] = await sbSelect("staff", `select=id,name,discord_id&id=eq.${Number(recipient)}&limit=1`);
+    await yubiseo.emit(reviewEvent({ reviewId: r.id, visibility: vis, title: r.title, student: stu, trainer: tr ? { name: tr.name, discord_id: noticeTo(tr) } : null }));
   }   // 연결 수업 변경 알림(§44) · 없으면 DM 만 건너뛴다
   const { opaqueId, readOpaqueId, fail, scrub, requireStudent, hooks } = portal;
   const P = "/api/student-portal";
@@ -514,7 +515,7 @@ module.exports = function mountReviewApi(app, deps) {
   // ── 기동 프로브: §29 가 없으면 이 라우트군만 503(기존 포털 라우트는 산다 · §6) ──
   let ready = false;
   let tagOrder = [];
-  const needReady = (_req, res, next) => (ready ? next() : fail(res, 503, "portal_unavailable"));
+  const needReady = (req, res, next) => (!ready ? fail(res, 503, "portal_unavailable") : (req.portal && !req.portal.sub && req.method !== "GET" ? fail(res, 403, "account_link_pending") : next()));
   const storageHeaders = (extra = {}) => ({
     apikey: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
     Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY || ""}`,
@@ -1033,6 +1034,9 @@ module.exports = function mountReviewApi(app, deps) {
     return (await sbSelect("staff", "select=id&role=eq.owner&active=eq.true&order=id.asc&limit=1"))[0]?.id ?? null;
   }
 
+  // 복기를 받는 사람 — 새로 받지 않는 트레이너(closed-trainers · §9.90.6) 몫은 원장이 받는다. 원장을 못 찾으면 null
+  const reviewTo = async (staffId) => (isClosedId(staffId) ? ownerStaffId() : staffId);
+
   // 받는 사람 후보(§4) = 담당(active) ∪ 최근 90일 수업 트레이너(active) ∪ 원장(최근 90일 직강 출석 · 또는 수업 없이 진행 중인 강의만)
   //   기본 = 가장 최근 수업(레슨 · 직강 회차)의 트레이너 → 수업이 없고 진행 중인 강의만 있으면 원장 → 담당.
   //   직강 회차는 원장이 받으니 원장의 「마지막 수업」으로 센다. 판수 조정 · 봇 정정 행은 수업이 아니다(isLessonRow).
@@ -1052,15 +1056,20 @@ module.exports = function mountReviewApi(app, deps) {
     const lastCourse = attended.find((c) => String(c.heldOn) >= since)?.heldOn ?? null;           // 최근부터 정렬돼 있다
     if (owner && lastCourse && !(String(last.get(owner) || "") >= String(lastCourse))) last.set(owner, String(lastCourse).slice(0, 10));
     const courseOnly = !!owner && last.size === 0 && activeCourse.length > 0;                      // 직강만 듣는다(수업 기록 없음)
-    const ids = [...new Set([...(assigned ? [assigned] : []), ...last.keys(), ...(courseOnly ? [owner] : [])])];
-    if (!ids.length) return { list: [], defaultId: null };
+    const known = [...new Set([...(assigned ? [assigned] : []), ...last.keys(), ...(courseOnly ? [owner] : [])])];
+    if (!known.length) return { list: [], defaultId: null };
+    // 새로 받지 않는 트레이너(§9.90.6)는 목록에서 빼고 그 자리에 원장을 넣는다 — 그 사람이 기본이었으면 원장이 기본이다
+    const closed = known.some(isClosedId);
+    const ids = closed && owner ? [...new Set([...known, owner])] : known;
     const staff = await sbSelect("staff", `select=id,name,active&id=in.(${ids.join(",")})`);
     const active = new Map(staff.filter((s) => s.active !== false).map((s) => [s.id, s.name]));
-    const list = ids.filter((id) => active.has(id))
+    const all = ids.filter((id) => active.has(id))
       .map((id) => ({ id, name: active.get(id), lastLessonOn: last.get(id) || null }))
       .sort((a, b) => String(b.lastLessonOn || "").localeCompare(String(a.lastLessonOn || "")));
-    const defaultId = list.find((c) => c.lastLessonOn)?.id
+    const list = all.filter((c) => !isClosedId(c.id));
+    const first = all.find((c) => c.lastLessonOn)?.id
       ?? (courseOnly && active.has(owner) ? owner : active.has(assigned) ? assigned : null);
+    const defaultId = isClosedId(first) || (first == null && closed) ? (active.has(owner) ? owner : null) : first;
     return { list, defaultId };
   }
 
@@ -1096,6 +1105,7 @@ module.exports = function mountReviewApi(app, deps) {
   // GET /reviews?days=90 — 내 복기(숨김 제외 · 최근 갱신순 · 최대 200)
   app.get(`${P}/reviews`, readLimit, requireStudent, needReady, wrap(async (req, res) => {
     const sub = req.portal.sub;
+    if (!sub) return send(res, { reviews: [] });
     const d = Number(req.query.days);
     const days = Number.isInteger(d) && d >= 1 && d <= 365 ? d : 90;
     const since = new Date(Date.now() - days * 86400_000).toISOString();
@@ -1111,6 +1121,7 @@ module.exports = function mountReviewApi(app, deps) {
   // GET /reviews/recipients — 자유 기록 보내기용 후보 + 보내기 확인창의 기본 범위
   app.get(`${P}/reviews/recipients`, readLimit, requireStudent, needReady, wrap(async (req, res) => {
     const sub = req.portal.sub;
+    if (!sub) return send(res, { recipients: [], defaultStaffId: null, defaultVisibility: null });
     const [c, defaultVisibility] = await Promise.all([recipientCandidates(sub), lastPublishedVisibility(sub)]);
     send(res, {
       recipients: c.list.map((x) => ({
@@ -1215,6 +1226,7 @@ module.exports = function mountReviewApi(app, deps) {
   app.get(`${P}/reviews/changes`, readLimit, requireStudent, needReady, wrap(async (req, res) => {
     const since = parseSince(req.query);
     if (!since) return fail(res, 400, "invalid_since");
+    if (!req.portal.sub) return send(res, { now: new Date().toISOString(), changes: [], more: false });
     const sub = Number(req.portal.sub);
     const share = await inShareScope(sub);
     const scope = [`student_id.eq.${sub}`, ...(share ? ["and(status.eq.published,visibility.eq.students)"] : [])];
@@ -1229,6 +1241,7 @@ module.exports = function mountReviewApi(app, deps) {
 
   app.get(`${P}/reviews/:id`, readLimit, requireStudent, needReady, wrap(async (req, res) => {
     const sub = req.portal.sub;
+    if (!sub) return NOT_FOUND(res);
     const r = await loadReview(readOpaqueId("review", req.params.id));
     if (!(await canRead(sub, r))) return NOT_FOUND(res);
     const out = await detail(sub, r);
@@ -1258,13 +1271,17 @@ module.exports = function mountReviewApi(app, deps) {
     ]);
     const byId = new Map(staff.map((s) => [Number(s.id), s]));
     let sent = 0;
+    const told = new Set(), newTo = noticeTo(byId.get(newRid));
     for (const id of ids) {
+      const to = noticeTo(byId.get(id));                                         // 받는 사람(§9.90.6) · 같은 사람에게 모이면 한 통만
+      if (!to || told.has(to)) continue;
+      told.add(to);
       const msg = relinkDmText({
         studentName: stu[0]?.name, fromKind: out.from_kind, fromPlayedAt: out.from_played_at,
         toKind: out.to_kind, toPlayedAt: out.to_played_at,
-        newRecipientName: changed && id !== newRid ? byId.get(newRid)?.name || null : null,
+        newRecipientName: changed && id !== newRid && to !== newTo ? byId.get(newRid)?.name || null : null,
       });
-      if (await discordDM(byId.get(id)?.discord_id, msg)) sent++;
+      if (await discordDM(to, msg)) sent++;
     }
     console.log(`[review] relink_dm sent=${sent}/${ids.length}`);
   }
@@ -1307,6 +1324,13 @@ module.exports = function mountReviewApi(app, deps) {
           p_course_id: relink.course_id, p_course_session_id: relink.course_session_id, p_changed_by: "student" });
         if (out?.error) { const m = RELINK_ERR[out.error] || [503, "portal_unavailable"]; return fail(res, m[0], m[1]); }
         if (out?.relinked) moved = out;
+        // 함수는 그 수업의 트레이너를 받는 사람으로 적는다 — 새로 받지 않는 트레이너면 원장으로 바꾼다(§9.90.6). 못 바꿔도 연결은 바뀐 대로 둔다
+        if (moved && isClosedId(moved.to_trainer_id)) {
+          try {
+            const owner = await ownerStaffId();
+            if (owner && (await sbPatch("lesson_reviews", `id=eq.${r.id}&student_id=eq.${sub}`, { recipient_trainer_id: owner })).length) moved = { ...moved, to_trainer_id: owner };
+          } catch (e) { console.error("review_relink_recipient", pgErr(e).code || e?.status); }
+        }
       }
       let row = r;
       if (Object.keys(patch).length) {
@@ -1365,12 +1389,12 @@ module.exports = function mountReviewApi(app, deps) {
       // 받는 트레이너 — 수업 = 그 수업 트레이너 · 강의 = 오너 · 자유 기록(또는 연결 끊김) = 요청값(후보 안)
       let recipient = null;
       if (r.anchor_kind === "lesson" && r.lesson_session_id) {
-        recipient = (await sbSelect("lesson_sessions", `select=trainer_id&id=eq.${r.lesson_session_id}&limit=1`))[0]?.trainer_id ?? null;
+        recipient = await reviewTo((await sbSelect("lesson_sessions", `select=trainer_id&id=eq.${r.lesson_session_id}&limit=1`))[0]?.trainer_id ?? null);
       } else if (r.anchor_kind === "course" && r.course_id) {
         recipient = await ownerStaffId();
       } else {
         if (b.recipientTrainerId === undefined || b.recipientTrainerId === null) return fail(res, 400, "recipient_required");
-        const tid = readOpaqueId("staff", b.recipientTrainerId);
+        const tid = await reviewTo(readOpaqueId("staff", b.recipientTrainerId));   // 미리 받아 둔 옛 목록에서 고른 값도 원장으로
         const c = await recipientCandidates(sub);
         if (!c.list.length) return fail(res, 400, "recipient_required");
         if (!tid || !c.list.some((x) => x.id === tid)) return fail(res, 400, "recipient_invalid");
@@ -1775,6 +1799,7 @@ module.exports = function mountReviewApi(app, deps) {
     const sub = req.portal.sub;
     const fq = parseFeedQuery(req.query || {});
     if (fq.error) return fail(res, 400, fq.error);
+    if (!sub) return send(res, { items: [], nextCursor: null, ...(fq.cur ? {} : { best: [] }) });
     if (!(await inShareScope(sub))) return send(res, { items: [], nextCursor: null, ...(fq.cur ? {} : { best: [] }) });
     send(res, await feedPage(fq, { kind: "student", id: sub }, (r) => Number(r.student_id) === Number(sub)));
   }));

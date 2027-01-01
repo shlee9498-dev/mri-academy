@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const HOUR_PASS = require("../hour-pass.js");
 
 const ROOT = path.join(__dirname, "..");
 const SCAN_HTML = fs.readFileSync(path.join(ROOT, "scan.html"), "utf8");
@@ -57,6 +58,7 @@ function loadCore(html, globalName, extraGlobals = {}) {
     Array,
     Object,
     Math,
+    HOUR_PASS,
     ...extraGlobals,
   };
   sandbox.window = sandbox.window || {};
@@ -80,7 +82,7 @@ test("/scan: 5개 문항 · 4개 진단 유형 · 정본 가격표 · GA4/UTM �
   // 4개 진단 유형 정밀 판정 & 처방 2가지 & UTM URL
   const expectedTypes = [
     ["overpush", "교전 타이밍 과속형", 199000],
-    ["zone_trap", "자기장 지각·동선 고립형", 290000],
+    ["zone_trap", "자기장 지각·동선 고립형", HOUR_PASS.onSale()[0].won],
     ["aim_duel", "초탄 흔들림·교전 손해형", 99000],
     ["info_blind", "정보·오더 공백형", 20000],
   ];
@@ -92,7 +94,7 @@ test("/scan: 5개 문항 · 4개 진단 유형 · 정본 가격표 · GA4/UTM �
     assert.equal(evalRes.result.cta.price, expectedPrice);
     assert.equal(
       evalRes.ctaUrl,
-      `https://mriacademy.gg/apply.html?utm_source=mri_scan&utm_medium=diagnosis&utm_content=${slug}`
+      `https://mriacademy.gg/apply.html?utm_source=mri_scan&utm_medium=diagnosis&utm_content=${slug}${slug === "zone_trap" ? "#hourPass" : ""}`
     );
     const pctSum = evalRes.breakdown.reduce((acc, item) => acc + item.pct, 0);
     assert.equal(pctSum, 100);
@@ -104,8 +106,11 @@ test("/scan: 5개 문항 · 4개 진단 유형 · 정본 가격표 · GA4/UTM �
     levelTest: 20000,
     beginner: 99000,
     weekend: 199000,
-    direct8: 290000,
+    hourPass: HOUR_PASS.onSale()[0].won,
   });
+  // 값 파일을 못 읽어도 화면이 멈추지 않고 옛 값도 나오지 않는다
+  const bare = loadCore(SCAN_HTML, "MriScanCore", { HOUR_PASS: undefined }).core.CANONICAL_PRODUCTS.find((p) => p.key === "hourPass");
+  assert.equal(bare.priceText, "값은 디스코드에서 안내");
 });
 
 test("/scan: GA4 이벤트 호출 및 gtag 미로드 시 안전 가드 + Canvas 렌더러 동작", () => {
@@ -161,7 +166,7 @@ test("/scan: GA4 이벤트 호출 및 gtag 미로드 시 안전 가드 + Canvas 
   assert.ok(drawnTexts.some((t) => t.startsWith("PLAYER · ") && t.endsWith("…")), "긴 닉네임 자동 말줄임");
   assert.ok(drawnTexts.some((t) => t.includes("자기장 지각·동선 고립형")));
   assert.ok(drawnTexts.some((t) => t.includes("MRI-02 · LATE CIRCLE")));
-  assert.ok(drawnTexts.some((t) => t.includes("290,000원")));
+  assert.ok(drawnTexts.some((t) => t.includes(HOUR_PASS.fromText())));
   assert.ok(drawnTexts.includes("mriacademy.gg/scan"));
   assert.ok(drawnTexts.includes("VERIFIED"));
 });

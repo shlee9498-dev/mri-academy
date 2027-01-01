@@ -8,131 +8,119 @@
 <title>트레이너 지원 · MRI ACADEMY</title>
 <meta name="description" content="MRI ACADEMY 트레이너 지원서. 작성하면 운영진에게 바로 전달됩니다.">
 <meta name="robots" content="noindex">
-<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site-look.css">
 <style>
-:root{--bg:#FBF6EF;--bg-card:#FFFFFF;--bg-elev:#F4ECE1;--ink:#1A1714;--ink-dim:#5A5047;--ink-faint:#776B60;--gold:#A4551C;--gold-soft:rgba(194,97,28,.42);--gold-deep:#8A4516;--green:#0F7A55;--blue:#1F6FA8;--red:#9A3B12;--line:#E6DACB;--display:'Archivo Black',sans-serif;--body:'Pretendard Variable',sans-serif}
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.6;background-image:radial-gradient(circle at 50% 0,rgba(194,97,28,.06),transparent 60%)}
-.wrap{max-width:680px;margin:0 auto;padding:30px 18px 70px}
-.top{text-align:center;margin-bottom:24px}
-.kick{color:var(--gold);font-weight:800;font-size:12px;letter-spacing:.16em;text-transform:uppercase}
-h1{font-family:var(--display);font-size:clamp(24px,6vw,32px);margin:8px 0 6px}
-.sub{color:var(--ink-dim);font-size:13.5px}
-.sec{background:var(--bg-card);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:14px}
-.sec h2{font-family:var(--display);font-size:14px;color:var(--gold);margin-bottom:16px;display:flex;align-items:center;gap:8px}
-.fld{margin-bottom:15px}
+.sec{margin-bottom:16px}
+.sec h2{margin-bottom:18px}
+.sec h2 small{margin-left:8px;font-size:14px;font-weight:600;color:var(--mute);letter-spacing:0}
+.fld{margin-bottom:20px}
 .fld:last-child{margin-bottom:0}
-.fld label{display:block;font-size:12.5px;font-weight:700;margin-bottom:7px;color:var(--ink)}
-.fld label .req{color:var(--red);margin-left:3px}
-.fld label .opt{color:var(--ink-faint);font-weight:500;font-size:11px;margin-left:5px}
-.fld input,.fld select,.fld textarea{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:11px 13px;font-family:var(--body);font-size:14px}
-.fld input:focus,.fld select:focus,.fld textarea:focus{outline:none;border-color:var(--gold-soft)}
-.fld textarea{resize:vertical;min-height:64px}
-.fld .hint{font-size:11px;color:var(--ink-faint);margin-top:5px;line-height:1.5}
-.radios{display:flex;gap:8px;flex-wrap:wrap}
-.radios label{flex:0 0 auto;display:flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;margin:0}
-.radios input{width:auto;accent-color:var(--gold)}
-.radios label:has(input:checked){border-color:var(--gold-soft);background:rgba(194,97,28,.08);color:var(--gold)}
-.vow{display:flex;align-items:flex-start;gap:9px;font-size:12.5px;color:var(--ink-dim);cursor:pointer;line-height:1.5;padding:10px 0;border-bottom:1px solid var(--line)}
-.vow:last-child{border-bottom:none}
-.vow input{width:17px;height:17px;accent-color:var(--gold);flex-shrink:0;margin-top:2px}
-.vow b{color:var(--ink)}
-.agree{display:flex;align-items:flex-start;gap:9px;font-size:12.5px;color:var(--ink-dim);cursor:pointer;line-height:1.5}
-.agree input{width:17px;height:17px;accent-color:var(--gold);flex-shrink:0;margin-top:2px}
-.submit{width:100%;background:linear-gradient(135deg,var(--gold),var(--gold-deep));color:#fff;border:none;border-radius:8px;padding:15px;font-weight:800;font-size:15px;cursor:pointer;margin-top:6px;transition:transform .15s}
-.submit:hover{transform:translateY(-1px)}
-.submit:disabled{opacity:.5;cursor:not-allowed;transform:none}
-.msg{display:none;padding:16px;border-radius:8px;margin-top:14px;font-size:13.5px;line-height:1.6}
-.msg.ok{display:block;background:rgba(15,122,85,.1);border:1px solid rgba(15,122,85,.35);color:var(--green)}
-.msg.err{display:block;background:rgba(154,59,18,.1);border:1px solid rgba(154,59,18,.35);color:var(--red)}
-.pii-note{font-size:11.5px;color:var(--ink-faint);line-height:1.6;margin-top:14px;padding:13px;background:var(--bg-card);border:1px dashed var(--line);border-radius:8px}
-.back{display:inline-block;margin-top:20px;color:var(--gold);text-decoration:none;font-weight:700;font-size:14px}
-/* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
-:root{color-scheme:light}
-h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
-.krafton-footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:12px;line-height:1.6;color:var(--ink-dim)}
+.fld>label,.fld>.lbl{display:block;margin-bottom:8px;font-size:15px;font-weight:700;color:var(--ink)}
+.req{margin-left:3px;color:var(--bad)}
+.opt{margin-left:5px;font-size:13.5px;font-weight:500;color:var(--mute)}
+.fld input[type="text"],.fld input[type="tel"],.fld textarea{width:100%;min-height:52px;padding:13px 16px;border:1.5px solid var(--line-2);border-radius:14px;background:#fff;color:var(--ink);font-size:16px}
+.fld input::placeholder,.fld textarea::placeholder{color:var(--mute)}
+.fld input:focus,.fld textarea:focus{outline:2.5px solid var(--pri);outline-offset:1px;border-color:var(--pri)}
+.fld textarea{min-height:96px;resize:vertical;line-height:1.6}
+.hint{margin-top:7px;font-size:14px;color:var(--mute)}
+.radios{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.radios label{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 16px;border:1.5px solid var(--line-2);border-radius:14px;background:#fff;color:var(--ink);font-weight:700;cursor:pointer}
+.radios label:has(input:checked){border-color:var(--pri);background:var(--lav)}
+.radios label:has(input:focus-visible){outline:2.5px solid var(--pri);outline-offset:2px}
+.radios input,.vow input,.agree input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--pri)}
+.vow,.agree{display:flex;align-items:flex-start;gap:12px;font-size:15.5px;cursor:pointer}
+.vow{padding:14px 0;border-top:1px solid var(--line)}
+.vow:last-child{padding-bottom:0}
+.vow input,.agree input{margin-top:3px}
+.vow b,.agree b,.note-card b{color:var(--ink)}
+.vow-lead{margin-bottom:14px}
+#submit{width:100%}
+.msg{display:none;margin-top:14px;padding:16px 18px;border-radius:16px;font-size:15.5px}
+.msg.ok{display:block;background:var(--mint);color:var(--mint-dk)}
+.msg.err{display:block;background:var(--bad-bg);color:var(--bad)}
+.back{display:inline-flex;align-items:center;min-height:44px;margin-top:14px}
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
 </head>
 <body>
-<div class="wrap">
-  <div class="top">
-    <div class="kick">Trainer Application</div>
-    <h1>트레이너 지원</h1>
-    <p class="sub">작성해 주시면 <b style="color:var(--gold)">운영진에게 바로 전달</b>됩니다. 검토 후 디스코드로 검증 절차를 안내드려요.</p>
-  </div>
+<header class="site-top"><div class="wrap">
+<a class="site-logo" href="index.html"><img src="img/brand/mri_badge_hex.webp" alt="" width="36" height="36">MRI ACADEMY</a>
+<nav class="site-nav" aria-label="주 메뉴"><a href="index.html#lead">가르치는 사람</a><a href="index.html#plans">가격</a><a href="settings.html">설정집</a><a href="index.html#faq">자주 묻는 질문</a><a class="on" href="index.html">첫 화면</a></nav>
+</div></header>
+<main class="wrap narrow">
+  <div class="page-head"><h1>트레이너 지원</h1>
+  <p>보내 주시면 운영진에게 바로 전달돼요. 검토한 뒤 디스코드로 검증 절차를 알려 드려요</p></div>
 
   <form id="form">
     <!-- 1. 기본 -->
-    <div class="sec">
-      <h2>📝 기본 정보</h2>
+    <div class="panel sec">
+      <h2>기본 정보</h2>
       <div class="fld">
-        <label>이름<span class="req">*</span></label>
-        <input name="name" type="text" required placeholder="실명">
+        <label for="f-name">이름<span class="req">*</span></label>
+        <input id="f-name" name="name" type="text" required placeholder="실명">
       </div>
       <div class="fld">
-        <label>생년월일<span class="opt">(선택)</span></label>
-        <input name="birth" type="text" placeholder="YYMMDD" inputmode="numeric">
+        <label for="f-birth">생년월일<span class="opt">(선택)</span></label>
+        <input id="f-birth" name="birth" type="text" placeholder="YYMMDD" inputmode="numeric">
       </div>
       <div class="fld">
-        <label>연락처<span class="req">*</span></label>
-        <input name="phone" type="tel" required placeholder="010-0000-0000" inputmode="numeric">
+        <label for="f-phone">연락처<span class="req">*</span></label>
+        <input id="f-phone" name="phone" type="tel" required placeholder="010-0000-0000" inputmode="numeric">
       </div>
       <div class="fld">
-        <label>디스코드 계정<span class="req">*</span></label>
-        <input name="discord" type="text" required placeholder="예: gmi_rabbit">
+        <label for="f-discord">디스코드 계정<span class="req">*</span></label>
+        <input id="f-discord" name="discord" type="text" required placeholder="예: gmi_rabbit">
       </div>
     </div>
 
     <!-- 2. 게임 -->
-    <div class="sec">
-      <h2>🎮 배틀그라운드 정보</h2>
+    <div class="panel sec">
+      <h2>배틀그라운드 정보</h2>
       <div class="fld">
-        <label>플랫폼<span class="req">*</span></label>
-        <div class="radios">
+        <div class="lbl" id="platformLbl">플랫폼<span class="req">*</span></div>
+        <div class="radios" role="radiogroup" aria-labelledby="platformLbl">
           <label><input type="radio" name="platform" value="steam" required>스팀</label>
           <label><input type="radio" name="platform" value="kakao">카카오</label>
         </div>
       </div>
       <div class="fld">
-        <label>인게임 닉네임<span class="req">*</span></label>
-        <input name="ign" type="text" required placeholder="정확한 인게임 닉">
-        <div class="hint">입력하시면 지원과 동시에 현재 시즌 전적이 자동 진단됩니다.</div>
+        <label for="f-ign">인게임 닉네임<span class="req">*</span></label>
+        <input id="f-ign" name="ign" type="text" required placeholder="정확한 인게임 닉">
+        <div class="hint">적어 주시면 지원과 동시에 현재 시즌 전적을 자동으로 살펴봐요</div>
       </div>
       <div class="fld">
-        <label>현재 티어<span class="req">*</span></label>
-        <input name="tier" type="text" required placeholder="예: 마스터 / 크라운 1">
+        <label for="f-tier">현재 티어<span class="req">*</span></label>
+        <input id="f-tier" name="tier" type="text" required placeholder="예: 마스터 / 크라운 1">
       </div>
       <div class="fld">
-        <label>현재 소속 클랜<span class="opt">(선택)</span></label>
-        <input name="clan" type="text" placeholder="없으면 비워두세요">
+        <label for="f-clan">현재 소속 클랜<span class="opt">(선택)</span></label>
+        <input id="f-clan" name="clan" type="text" placeholder="없으면 비워두세요">
       </div>
     </div>
 
     <!-- 3. 경력/가능시간 -->
-    <div class="sec">
-      <h2>🗓️ 경력 · 가능 시간</h2>
+    <div class="panel sec">
+      <h2>경력과 가능 시간</h2>
       <div class="fld">
-        <label>강의 가능 시간대<span class="req">*</span></label>
-        <input name="playtime" type="text" required placeholder="예: 평일 저녁·주말 종일">
-        <div class="hint">강의는 시간 약속이 최우선입니다. 안정적으로 가능한 시간대를 적어주세요.</div>
+        <label for="f-playtime">강의 가능 시간대<span class="req">*</span></label>
+        <input id="f-playtime" name="playtime" type="text" required placeholder="예: 평일 저녁·주말 종일">
+        <div class="hint">강의는 시간 약속이 최우선이에요. 꾸준히 할 수 있는 시간대를 적어 주세요</div>
       </div>
       <div class="fld">
-        <label>코칭 / 방송 경력<span class="opt">(선택)</span></label>
-        <textarea name="career" placeholder="코칭·BJ·대회 경력 등 자유롭게"></textarea>
+        <label for="f-career">코칭 / 방송 경력<span class="opt">(선택)</span></label>
+        <textarea id="f-career" name="career" placeholder="코칭·BJ·대회 경력 등 자유롭게"></textarea>
       </div>
       <div class="fld">
-        <label>지원 동기<span class="opt">(선택)</span></label>
-        <textarea name="motive" placeholder="왜 MRI ACADEMY 트레이너에 지원하시나요?"></textarea>
+        <label for="f-motive">지원 동기<span class="opt">(선택)</span></label>
+        <textarea id="f-motive" name="motive" placeholder="왜 MRI ACADEMY 트레이너에 지원하시나요?"></textarea>
       </div>
     </div>
 
     <!-- 4. 검증 서약 -->
-    <div class="sec">
-      <h2>🛡️ 검증 서약 <span style="font-size:11px;color:var(--ink-faint);font-weight:500">(전 항목 필수)</span></h2>
-      <p style="font-size:12px;color:var(--ink-faint);margin-bottom:8px">신뢰가 MRI ACADEMY 브랜드의 핵심입니다. 아래에 모두 동의하셔야 지원이 접수됩니다.</p>
+    <div class="panel sec">
+      <h2>검증 서약<small>모두 필수</small></h2>
+      <p class="vow-lead">아래에 모두 동의하셔야 지원을 받을 수 있어요</p>
       <label class="vow"><input type="checkbox" name="vowProxy" required><span><b>대리(부스팅) 이력이 없으며</b>, 향후에도 어떠한 대리도 하지 않겠습니다.</span></label>
       <label class="vow"><input type="checkbox" name="vowTrade" required><span><b>계정 거래·공유 이력을 전부 처분</b>했거나 입단 전 처분에 동의하며, 이후 거래·공유하지 않겠습니다.</span></label>
       <label class="vow"><input type="checkbox" name="vowOpen" required><span><b>신분증 등 신상 정보 공개</b>를 통한 무결성 검증에 동의합니다.</span></label>
@@ -140,24 +128,34 @@ h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,san
       <label class="vow"><input type="checkbox" name="vowContract" required><span>선발 시 <b>비밀유지·경업금지 등 위탁계약</b> 체결에 동의합니다.</span></label>
     </div>
 
-    <div class="sec">
+    <div class="panel sec">
       <label class="agree">
         <input type="checkbox" id="agree" required>
-        <span>개인정보(이름·연락처·디스코드 등)를 <b style="color:var(--gold)">트레이너 선발·운영 목적</b>으로 수집·이용하는 데 동의합니다. 입력 정보는 트레이너 선발·운영 및 관련 요청 대응을 위해 서버로 전송·보관되며, 사이트에 공개되지 않습니다. 삭제 요청은 디스코드 문의를 통해 접수할 수 있습니다.</span>
+        <span>개인정보(이름·연락처·디스코드 등)를 <b>트레이너 선발·운영 목적</b>으로 수집·이용하는 데 동의합니다. 입력 정보는 트레이너 선발·운영 및 관련 요청 대응을 위해 서버로 전송·보관되며, 사이트에 공개되지 않습니다. 삭제 요청은 디스코드 문의를 통해 접수할 수 있습니다.</span>
       </label>
     </div>
 
-    <button class="submit" id="submit" type="submit">지원서 보내기</button>
-    <div class="msg" id="msg"></div>
-    <div class="pii-note">
-      🛡️ MRI ACADEMY는 대리·계정거래 이력에 대해 <b>엄격한 무결성 검증</b>을 진행합니다. 검증을 통과한 지원자만 GmI 클랜 입단 후 트레이너로 합류합니다.<br>
-      문의: <a href="https://open.kakao.com/o/sAUU6OGf" style="color:var(--gold)">카카오</a> · <a href="https://discord.gg/szFa7teEJs" style="color:var(--gold)">디스코드</a>
+    <button class="btn" id="submit" type="submit">지원서 보내기</button>
+    <div class="msg" id="msg" role="status"></div>
+    <div class="note-card">
+      <p>대리와 계정거래 이력은 <b>엄격하게 확인</b>해요. 통과한 분만 GmI 클랜에 들어온 뒤 트레이너로 합류해요</p>
+      <p>궁금한 점은 <a class="text-link" href="https://open.kakao.com/o/sAUU6OGf">카카오</a>나 <a class="text-link" href="https://discord.gg/szFa7teEJs">디스코드</a>로 물어보세요</p>
     </div>
   </form>
-
-  <div style="text-align:center"><a class="back" href="trainer-recruit.html">← 트레이너 모집 안내로</a></div>
-  <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
-</div>
+  <a class="back text-link" href="trainer-recruit.html">트레이너 모집 안내로 돌아가기</a>
+</main>
+<footer class="site-foot"><div class="wrap">
+  <div class="links"><a href="index.html">첫 화면</a><a href="index.html#plans">가격</a><a href="gmi-progress.html">성장 기록</a><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a><a href="https://open.kakao.com/o/sAUU6OGf" target="_blank" rel="noopener">카카오</a></div>
+  <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
+  <!-- 사업자 정보 — index.html bizinfo 정본과 같은 글(토스 상점관리자 회사·MID 정보 원문 · 오너 12/4 승인) -->
+  <div class="bizinfo" id="bizinfo">
+    상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+    통신판매업신고번호: 2026-화도수동-0325<br>
+    사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+    고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
+  </div>
+  <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+</div></footer>
 
 <script>
 const API_BASE = "https://mri-academy-production.up.railway.app";
@@ -189,10 +187,10 @@ form.addEventListener("submit", async (e) => {
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "전송 실패");
-    show("ok", "✅ 지원서가 운영진에게 전달됐습니다! 검토 후 디스코드로 검증 절차를 안내드릴게요. 창을 닫으셔도 됩니다.");
+    show("ok", "지원서가 운영진에게 전달됐어요. 검토한 뒤 디스코드로 검증 절차를 알려 드릴게요. 창을 닫으셔도 돼요");
     form.querySelectorAll("input,select,textarea,button").forEach((el) => el.disabled = true);
   } catch (err) {
-    show("err", "❌ " + (err.message || "전송 오류") + " — 디스코드/카카오로 직접 문의해 주세요.");
+    show("err", (err.message || "전송 오류") + ". 디스코드나 카카오로 직접 물어봐 주세요");
     submit.disabled = false; submit.textContent = "지원서 보내기";
   }
 });

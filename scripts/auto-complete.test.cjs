@@ -24,7 +24,7 @@ test("dueOf — 끝 + 24시간 경계 · 켜진 시각 전 수업 빼기(소급 
   assert.deepEqual(A.dueOf(books, slots, end + 24 * H, { hold: {} }), [], "켜진 시각 없음 = 아무것도 안 함");
 });
 
-function rig({ state = null, books = [], slots = [], locks = [], rpc } = {}) {
+function rig({ state = null, books = [], slots = [], locks = [], lessons = [], audits = [], rpc } = {}) {
   const store = { "auto-complete": state };
   const rpcCalls = [];
   const deps = {
@@ -32,7 +32,7 @@ function rig({ state = null, books = [], slots = [], locks = [], rpc } = {}) {
     log: { log() {}, error() {} },
     stateGet: async (k) => (store[k] == null ? null : JSON.parse(JSON.stringify(store[k]))),
     stateSet: async (k, v) => { store[k] = JSON.parse(JSON.stringify(v)); },
-    sbSelect: async (table) => (table === "slot_bookings" ? books : table === "trainer_slots" ? slots : table === "period_locks" ? locks.map((p) => ({ period: p })) : []),
+    sbSelect: async (table) => (table === "slot_bookings" ? books : table === "trainer_slots" ? slots : table === "period_locks" ? locks.map((p) => ({ period: p })) : table === "lesson_sessions" ? lessons : table === "admin_audit" ? audits : []),
     sbRpc: async (fn, args) => { rpcCalls.push([fn, args]); return rpc ? rpc(args) : { recorded: true, games: 10, sessionId: 900 }; },
   };
   return { ac: A.createAutoComplete(deps), store, rpcCalls };
@@ -76,6 +76,18 @@ test("tick — 잠긴 달은 부르지 않고 열어 둠 · 실패는 재시도 
     stateGet: async () => st, stateSet: async () => {}, sbRpc: async () => { throw new Error("must not call"); },
     sbSelect: async (t) => { if (t === "period_locks") throw new Error("read"); return t === "slot_bookings" ? [bk(11, 1)] : [slot(1, start)]; } });
   assert.deepEqual(await deps2.tick(), { done: 0, lockReadFailed: true });
+});
+
+test("tick — 같은 날 기록이 그룹 레슨 것이나 취소한 것뿐이면 닫지 않고 원장 목록에 올린다 · 개인 기록이 있으면 종전대로", async () => {
+  const start = Date.parse("2026-10-20T11:00:00Z"), st = { since: iso(T0), hold: {}, done: {}, skip: {} };
+  rig.now = start + 26 * H;
+  const go = async (lessons, audits = []) => { const r = rig({ state: st, books: [bk(11, 1)], slots: [slot(1, start)], lessons, audits }); await r.ac.tick(); return r; };
+  const group = await go([{ id: 1, games: 3, created_by: "portal" }], [{ id: 1, target: "lesson_sessions:1", detail: { rule: "match" } }]);
+  assert.deepEqual([group.rpcCalls.length, group.store["auto-complete"].skip[11].why], [0, "same_day_group"]);
+  assert.match(A.digestText(group.store["auto-complete"], rig.now + 24 * H), /같은 날 그룹 레슨 기록이 있어서 닫지 않았어요/);
+  const voided = await go([{ id: 1, games: 5, created_by: "portal" }, { id: 2, games: -5, created_by: "void:1" }]);
+  assert.deepEqual([voided.rpcCalls.length, voided.store["auto-complete"].skip[11].why], [0, "same_day_voided"]);
+  assert.equal((await go([{ id: 1, games: 5, created_by: "portal" }])).rpcCalls.length, 1);
 });
 
 test("hold — [수업 안 함] 은 자동 완료에서 뺀다 · 켜지기 전 not_ready · 이미 자동 완료 already_completed · 두 번 = 한 번", async () => {

@@ -5,13 +5,13 @@
 <script src="/ga.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>트레이너 설정집 · 이무리 · 현태 장비 · 감도 · 사운드 | MRI ACADEMY</title>
-<meta name="description" content="MRI ACADEMY 서바이버 트레이너 실사용 배틀그라운드 설정집. 원장 이무리 마우스·패드·팔토시·인게임 감도(DPI 400)·Sound BlasterX G5 사운드 체인·PC 사양과 현태 트레이너 설정 안내.">
+<title>이무리 원장 설정집 · 장비 · 감도 · 사운드 | MRI ACADEMY</title>
+<meta name="description" content="MRI ACADEMY 실사용 배틀그라운드 설정집. 원장 이무리 마우스·패드·팔토시·인게임 감도(DPI 400)·Sound BlasterX G5 사운드 체인·PC 사양 안내.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://mriacademy.gg/settings.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MRI ACADEMY">
-<meta property="og:title" content="트레이너 설정집 · 이무리 · 현태 | MRI ACADEMY">
+<meta property="og:title" content="이무리 원장 설정집 | MRI ACADEMY">
 <meta property="og:description" content="원장 이무리 실사용 배그 장비 · 인게임 감도(DPI 400 · 일반 50 · 수직 1.15) · G5 사운드 체인 · PC 사양 정본.">
 <meta property="og:url" content="https://mriacademy.gg/settings.html">
 <meta property="og:image" content="https://mriacademy.gg/og-banner.png">
@@ -158,47 +158,6 @@ nav.top-nav {
   color: var(--sub);
   max-width: 560px;
 }
-.ptabs-row {
-  margin-top: 24px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.ptabs {
-  display: inline-flex;
-  gap: 4px;
-  background: var(--pri-soft);
-  border-radius: 999px;
-  padding: 4px;
-}
-.ptabs button {
-  border: 0;
-  background: transparent;
-  min-height: 44px;
-  padding: 0 22px;
-  border-radius: 999px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--pri);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-}
-.ptabs button[aria-selected="true"] {
-  background: #FFFFFF;
-  color: var(--ink);
-  box-shadow: 0 2px 8px rgba(25, 31, 40, 0.08);
-}
-.ptabs .t-role {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--mute);
-}
-.ptabs button[aria-selected="true"] .t-role { color: var(--pri); }
-.tab-panel[hidden] { display: none; }
 
 /* ── 트레이너 프로필 카드 ── */
 .trainer-card {
@@ -821,8 +780,6 @@ footer {
 }
 @media (max-width: 640px) {
   .page-hero { padding: 26px 0 18px; }
-  .ptabs { width: 100%; }
-  .ptabs button { flex: 1; justify-content: center; padding: 0 12px; font-size: 14.5px; }
   .trainer-card { padding: 20px; }
   .trainer-photo { width: 64px; height: 64px; border-radius: 16px; }
   .trainer-meta-top h2 { font-size: 20px; }
@@ -847,11 +804,11 @@ footer {
         MRI ACADEMY
       </a>
       <div class="nl">
-        <a href="index.html#lead">원장 · 트레이너</a>
+        <a href="index.html#lead">원장 소개</a>
         <a href="index.html#plans">가격</a>
         <a href="settings.html" aria-current="page">설정집</a>
         <a href="sound-guide.html">사운드 가이드</a>
-        <a class="cta" href="apply.html?utm_source=site&amp;utm_medium=settings_top">레벨 테스트</a>
+        <a class="cta" href="apply.html?utm_source=site&amp;utm_medium=settings_top">레벨테스트</a>
       </div>
     </nav>
   </div>
@@ -860,23 +817,13 @@ footer {
 <section class="page-hero">
   <div class="wrap">
     <h1>트레이너 설정집</h1>
-    <p>서바이버 트레이너가 실제 경쟁전에서 쓰는 장비, 인게임 감도, 사운드 세팅만 그대로 정리했어요.</p>
-    <div class="ptabs-row">
-      <div class="ptabs" role="tablist" aria-label="트레이너 선택">
-        <button type="button" role="tab" id="tab-muri" aria-controls="panel-muri" aria-selected="true" data-trainer="muri">
-          이무리 <span class="t-role">원장</span>
-        </button>
-        <button type="button" role="tab" id="tab-hyuntae" aria-controls="panel-hyuntae" aria-selected="false" tabindex="-1" data-trainer="hyuntae">
-          현태 <span class="t-role">트레이너</span>
-        </button>
-      </div>
-    </div>
+    <p>이무리 원장이 실제 경쟁전에서 쓰는 장비, 인게임 감도, 사운드 세팅만 그대로 정리했어요.</p>
   </div>
 </section>
 
 <main class="wrap">
-  <!-- ===================== 이무리 원장 탭 ===================== -->
-  <div class="tab-panel" id="panel-muri" role="tabpanel" aria-labelledby="tab-muri">
+  <!-- ===================== 이무리 원장 ===================== -->
+  <div class="tab-panel" id="muri">
 
     <section class="trainer-card" aria-label="원장 이무리 프로필">
       <div class="trainer-left">
@@ -1150,76 +1097,15 @@ footer {
     <section class="coach-cta" aria-label="레슨 및 레벨 테스트 안내">
       <div class="coach-cta-copy">
         <h3>장비와 감도를 맞췄다면, 이제 실전 경쟁전으로</h3>
-        <p>내 감도와 에임 습관이 맞는지 서바이버 트레이너와 1:1로 확인해 보세요. 레벨 테스트 없이 정규 레슨부터 바로 시작할 수도 있어요.</p>
+        <p>내 감도와 에임 습관이 맞는지 이무리 원장과 같이 확인해 봐요.</p>
       </div>
       <div class="coach-cta-acts">
-        <a class="btn" href="apply.html?utm_source=site&amp;utm_medium=settings_cta">레벨 테스트 신청 · 20,000원</a>
+        <a class="btn" href="apply.html?utm_source=site&amp;utm_medium=settings_cta">레벨테스트 신청 · 20,000원</a>
         <a class="btn btn-sec" href="index.html#plans">수업 · 가격 보기</a>
       </div>
     </section>
   </div>
 
-  <!-- ===================== 현태 트레이너 탭 ===================== -->
-  <div class="tab-panel" id="panel-hyuntae" role="tabpanel" aria-labelledby="tab-hyuntae" hidden>
-
-    <section class="trainer-card" aria-label="현태 트레이너 프로필">
-      <div class="trainer-left">
-        <img class="trainer-photo" src="img/trainers/portrait_hyuntae.webp" alt="현태 트레이너 공식 프로필" width="76" height="76">
-        <div>
-          <div class="trainer-meta-top">
-            <img class="emb" src="img/hero/survivor_emblem.png" alt="PUBG 서바이버 엠블럼" width="24" height="24">
-            <h2>현태 트레이너</h2>
-          </div>
-          <p class="trainer-career">S41 스팀 서바이버 4,527 RP · 레슨 2,496판</p>
-        </div>
-      </div>
-      <span class="trainer-stamp">정본 취합 대기</span>
-    </section>
-
-    <section class="sec" aria-labelledby="htPendingH">
-      <div class="sec-head">
-        <h3 id="htPendingH">현태 트레이너 설정 정본</h3>
-        <p>실사용 정본 취합 후 항목별로 공개합니다</p>
-      </div>
-      <div class="pending-list">
-        <div class="pending-row">
-          <div><h4>장비</h4><p>마우스 · 마우스패드 · 팔토시 정본 취합 후 반영</p></div>
-          <span class="pending-state">준비 중</span>
-        </div>
-        <div class="pending-row">
-          <div><h4>인게임 감도</h4><p>DPI · 일반 · 수직 · 조준 · 스코프 · 통합 정본 취합 후 반영</p></div>
-          <span class="pending-state">준비 중</span>
-        </div>
-        <div class="pending-row">
-          <div><h4>사운드</h4><p>이어폰 · 사운드카드 · EQ 정본 취합 후 반영</p></div>
-          <span class="pending-state">준비 중</span>
-        </div>
-        <div class="pending-row">
-          <div><h4>PC 사양</h4><p>CPU · GPU 사양 정본 취합 후 반영</p></div>
-          <span class="pending-state">준비 중</span>
-        </div>
-        <div class="pending-row">
-          <div><h4>그래픽 설정</h4><p>인게임 그래픽 옵션 정본 취합 후 반영</p></div>
-          <span class="pending-state">준비 중</span>
-        </div>
-        <div class="pending-row">
-          <div><h4>키 설정</h4><p>인게임 키바인딩 정본 취합 후 반영</p></div>
-          <span class="pending-state">준비 중</span>
-        </div>
-      </div>
-    </section>
-
-    <section class="coach-cta" aria-label="현태 트레이너 레슨 안내">
-      <div class="coach-cta-copy">
-        <h3>현태 트레이너와 1:1 실전 경쟁전 레슨</h3>
-        <p>S41 스팀 서바이버 4,527 RP · 누적 레슨 2,496판. 레벨 테스트로 먼저 진단받거나 레슨 10회 수강권(55,000원)부터 바로 시작할 수 있어요.</p>
-      </div>
-      <div class="coach-cta-acts">
-        <a class="btn" href="apply.html?utm_source=site&amp;utm_medium=settings_hyuntae&amp;utm_content=hyuntae">현태 트레이너에게 신청</a>
-        <a class="btn btn-sec" href="index.html#plans">레슨 가격 보기</a>
-      </div>
-    </section>
-  </div>
 </main>
 
 <footer>
@@ -1251,39 +1137,6 @@ footer {
 
 <script>
 (function () {
-  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"][data-trainer]'));
-  function selectTab(name, updateHash) {
-    var target = (name === "hyuntae") ? "hyuntae" : "muri";
-    tabs.forEach(function (t) {
-      var on = t.getAttribute("data-trainer") === target;
-      t.setAttribute("aria-selected", on ? "true" : "false");
-      t.tabIndex = on ? 0 : -1;
-      var panel = document.getElementById(t.getAttribute("aria-controls"));
-      if (panel) panel.hidden = !on;
-    });
-    if (updateHash && location.hash !== "#" + target) {
-      try { history.replaceState(null, "", "#" + target); } catch (e) {}
-    }
-  }
-  tabs.forEach(function (t, i) {
-    t.addEventListener("click", function () {
-      selectTab(t.getAttribute("data-trainer"), true);
-    });
-    t.addEventListener("keydown", function (e) {
-      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      e.preventDefault();
-      var next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
-      selectTab(next.getAttribute("data-trainer"), true);
-      next.focus();
-    });
-  });
-  function syncFromHash() {
-    var h = (location.hash || "").replace(/^#/, "").toLowerCase();
-    if (h === "muri" || h === "hyuntae") selectTab(h, false);
-  }
-  window.addEventListener("hashchange", syncFromHash);
-  syncFromHash();
-
   var copyBtn = document.getElementById("copySensBtn");
   if (copyBtn) {
     copyBtn.addEventListener("click", function () {

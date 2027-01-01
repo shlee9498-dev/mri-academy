@@ -81,6 +81,24 @@ test("키 불일치 — 첫 건은 바로 한 줄 · 10분 안 추가분은 묶�
   assert.equal(st, 401); assert.deepEqual(kinds, ["bank-alert"]);
 });
 
+test("1분 안에 또 온 똑같은 입금 알림(계약 §9.45.8) — 채널에 한 줄 · 10분 안 추가분은 묶고, 못 올리면 다음에 다시", async () => {
+  const sent = []; let up = false;
+  const ch = { send: async (m) => { if (!up) throw new Error("x"); sent.push(m.content); } };
+  const m = c.mountBankChannel({ log: { log() {}, error() {} }, env: {}, opsGet: async () => ({ channelId: "1" }), opsSet: async () => {} });
+  m.attach({ channels: { fetch: async () => ch }, isReady: () => false, once() {} }, {});
+  const row = { account_key: "toss", direction: "in", amount: 55000, counterparty: "가짜이름" };
+  const wait = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };
+  m.onDropped(row); await wait();
+  assert.equal(sent.length, 0, "못 올림");
+  up = true; m.onDropped(row); m.onDropped({ ...row, amount: 10000, counterparty: null }); await wait();
+  assert.equal(sent.length, 0, "10분 안에는 다시 두드리지 않는다");
+  await m.flushDropped(true);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0], /^↩ 1분 안에 똑같은 입금 알림이 또 와서 저장하지 않았어요\n\[사업\] 55,000원 · 가짜이름 · \d+\/\d+ \d\d:\d\d · 2번\n\[사업\] 10,000원 · \d+\/\d+ \d\d:\d\d · 1번\n→ 통장에 두 번 찍혀 있으면 한 번은 직접 넣어 주세요$/);
+  assert.equal(await m.flushDropped(true), false, "남은 것이 없으면 올리지 않는다");
+  assert.equal(c.droppedLine([]), "");
+});
+
 test("금액 없는 안내 알림 — 채널에 안 올린다 · 시험 줄은 올린다", async () => {
   const sent = [];
   const ch = { send: async (m) => { sent.push(m.content); } };
