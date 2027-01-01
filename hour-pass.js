@@ -127,7 +127,7 @@
           acts.appendChild(d);
           if (p.card) {
             var a = el("a", "pl-pay sub", p.hours + "시간 카드로 결제하기");
-            a.href = "https://groble.im/products/" + p.card; a.target = "_blank"; a.rel = "noopener"; a.setAttribute("data-hp-pay", p.hours);
+            a.href = "pass-agree.html?h=" + p.hours; a.setAttribute("data-hp-pay", p.hours);   // 조건을 읽고 동의해야 그로블이 열린다
             acts.appendChild(a);
           }
           c.appendChild(acts);
