@@ -49,7 +49,7 @@ form,.steps{display:grid;gap:16px}
 .pass-rows{margin:0;padding:0;list-style:none;display:grid;gap:8px}
 .pass-rows li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 16px;border-radius:14px;background:#fff;color:var(--ink);font-size:16px}
 .pass-rows .v{text-align:right}.pass-rows .v b{font-size:18px;font-weight:800;letter-spacing:-.02em}
-.kinds .pass-rows .v{margin:0}.pass-rows small{display:block;white-space:nowrap;font-size:13.5px;color:var(--sub)}
+.kinds .pass-rows .v{margin:0}.pass-rows small{display:block;white-space:nowrap;font-size:12px;color:var(--mute)}
 .pass-must{font-size:15px;font-weight:700;color:var(--ink);line-height:1.65}
 .pass-terms{margin:0;padding:0 0 0 18px;font-size:14.5px;line-height:1.65}
 .pass-sub{font-size:15px;font-weight:700;color:var(--ink)}
@@ -189,8 +189,8 @@ html[data-hour-sale="on"] .sale-wait{display:none}
     for (var i = 0; i < 7; i++) out.push(new Date(base + i * 86400000).toISOString().slice(0, 10));
     return out;
   }
-  // 고를 수 없는 시간 — 지금은 없다. 서버 lesson-intake.cjs BLOCKED 와 같아야 한다(시험이 대조). 모양 { 요일 번호(0 = 일요일): [시작 분, 끝 분] }
-  var BLOCKED = {};
+  // 고를 수 없는 시간 — 수·일 18:30~22:00 불가(2027-01-01 오너 확정). 서버 lesson-intake.cjs BLOCKED 와 같아야 한다(시험이 대조). 모양 { 요일 번호(0 = 일요일): [시작 분, 끝 분] }
+  var BLOCKED = { 0: [18 * 60 + 30, 22 * 60], 3: [18 * 60 + 30, 22 * 60] };
   function blockedOf(date) { return BLOCKED[new Date(date + "T00:00:00Z").getUTCDay()] || null; }
   function overlaps(date, s, e) { var b = blockedOf(date); return !!b && s < b[1] && e > b[0]; }
   // 그날 고를 수 있는 시작 시각(분) — 오늘은 지금보다 뒤 정각부터, 끝이 자정 전 60분 이상 남는 데까지
@@ -286,7 +286,7 @@ html[data-hour-sale="on"] .sale-wait{display:none}
           <li id="hourPass"><b>개인레슨, 이무리 직강</b><span>이무리 원장 시간권으로 들어요. 이 신청서로는 살 수 없어요</span>
           <div class="pass">
             <ul class="pass-rows" data-hp-rows><li>시간권 값은 디스코드에서 알려 드려요</li></ul>
-            <p class="pass-wait sale-wait" data-hp="salewait">1월 9일부터 신청할 수 있어요</p>
+            <p class="pass-wait sale-wait" data-hp="salewait">1월 2일부터 신청할 수 있어요</p>
             <div class="sale-on" data-discord-host><a class="pass-go" data-discord-apply="직강" data-where="apply_form" aria-expanded="false" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드로 신청하기</a></div>
             <p class="pass-must" data-hp="personal">개인레슨은 혼자 집중해서 봐 드리는 수업이라 1회에 3시간이 빠져요. 수업은 보통 1시간이고, 덜 풀린 문제가 있으면 1시간 반까지 봐 드려요</p>
             <ul class="pass-terms" data-hp-terms></ul>
@@ -306,6 +306,7 @@ html[data-hour-sale="on"] .sale-wait{display:none}
       <div class="rules" data-rules>
         <div class="now">
           <p data-for="weekend">주말 자유반과 통합반은 토요일과 일요일 13~18시에 언제든 들어와서 경쟁전으로 배워요. 오는 날만큼 배워 가요</p>
+          <p data-for="weekend">주말 자유반 수강생은 시간 제한 없이 자리를 최우선으로 배정받고, 매주 금요일에 참여 가능한 요일과 시간대를 확답받아 진행해요. 남은 자리에는 개인 수강생(시간권)도 참여할 수 있으며, 참여할 때도 똑같이 1시간씩 빠져요</p>
           <p data-for="weekend">직강생가(149,000원)는 이무리 직강 수강생 전용가예요. 확인한 뒤에 적용해요. 체험(39,000원)은 정규로 등록하면 39,000원을 빼 드려요</p>
           <p data-for="">전에 레슨 수강권이나 직강을 결제하셨으면 낸 만큼 그대로 받으세요. 남은 회차는 한 분씩 확인해서 알려 드려요</p>
         </div>
@@ -430,7 +431,7 @@ html[data-hour-sale="on"] .sale-wait{display:none}
     <div class="sec">
       <h2>원하는 요일과 시간</h2>
       <p class="sec-lead">앞으로 7일 중 되는 시간을 2개 이상 골라 주세요</p>
-      <p class="sec-lead">고른 시간은 바라는 시간이에요. 여는 시간은 디스코드에서 알려 드려요</p>
+      <p class="sec-lead">수요일과 일요일 18:30~22:00은 고를 수 없어요. 고른 시간은 바라는 시간이에요. 여는 시간은 디스코드에서 알려 드려요</p>
       <div class="fld">
         <span class="lbl">날짜<span class="req">*</span></span>
         <div class="radios days" id="dayChips" role="radiogroup" aria-label="날짜"></div>
@@ -870,7 +871,7 @@ const ERRORS = {
   invalid_tier: "티어를 다시 골라 주세요",
   invalid_damage: "평균 딜량을 다시 확인해 주세요",
   invalid_play_slots: "주로 하는 요일과 시간대를 다시 골라 주세요",
-  blocked_time: "그 시간은 고를 수 없어요. 다른 시간을 골라 주세요",
+  blocked_time: "수요일과 일요일 18:30~22:00은 고를 수 없어요. 다른 시간을 골라 주세요",
   invalid_avail: "가능 일정을 다시 골라 주세요. 지난 시간이나 7일 밖이 섞였을 수 있어요",
 };
 function show(type, text) { msg.className = "msg " + type; msg.textContent = text; msg.scrollIntoView({behavior:"smooth", block:"center"}); }

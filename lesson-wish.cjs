@@ -2,7 +2,7 @@
 // ═══════════════ 원하는 시간 남기기 (계약 trainer-portal-api §9.91.3) ═══════════════
 //   수강생: GET · POST /api/student-portal/lesson-wish — 요일과 시작 시각을 남기면 원장에게 바로 알린다. 예약이 아니다(칸을 잡지 않는다).
 //   저장은 희망 시간 표(student_time_prefs · §9.60)를 그대로 쓴다. 새 표 · 새 칸 없음. 원장 앱 「희망 시간」 표에도 같이 보인다.
-// ⚠️ 고를 수 없는 시간(lesson-intake.cjs BLOCKED · 지금은 없음)에 1분이라도 걸치면 안 받는다. P · 결제 · 예약은 읽기만 한다. 로그에 이름 · 글을 남기지 않는다.
+// ⚠️ 고를 수 없는 시간(lesson-intake.cjs BLOCKED · 수·일 18:30~22:00 불가)에 1분이라도 걸치면 안 받는다. P · 결제 · 예약은 읽기만 한다. 로그에 이름 · 글을 남기지 않는다.
 const { BLOCKED, toMin, overlapsBlocked, loadTrace, LEAD_NAME, RECEIVED_TEXT } = require("./lesson-intake.cjs");
 
 const DAYS = Object.freeze([["mon", "월"], ["tue", "화"], ["wed", "수"], ["thu", "목"], ["fri", "금"], ["sat", "토"], ["sun", "일"]]
@@ -63,6 +63,10 @@ function mountLessonWish(app, deps) {
     return r && r.memo && leadId != null && Number(r.trainer_id) === Number(leadId) ? { text: r.memo, updatedAt: r.created_at } : null;
   }
   app.get(P, rate("lessonWishRead", 60), requireStudent, wrap(async (req, res) => {
+    if (!req.portal.sub) {
+      return res.json(scrub({ show: false, to: LEAD_NAME, guide: GUIDE, days: DAYS, timeFrom: TIME_FROM, timeTo: TIME_TO, stepMin: STEP_MIN, durations: DURATIONS, kinds: KINDS,
+        blocked: BLOCKED, maxWishes: MAX_WISHES, noteMax: NOTE_MAX, mine: null }));
+    }
     const sid = Number(req.portal.sub);
     const [lead, trace] = await Promise.all([leadOf(), loadTrace(sbSelect, sid, { now: now() })]);
     const show = wishOpen(trace, lead?.id);
@@ -70,6 +74,7 @@ function mountLessonWish(app, deps) {
       blocked: BLOCKED, maxWishes: MAX_WISHES, noteMax: NOTE_MAX, mine: show ? await mineOf(sid, lead.id) : null }));
   }));
   app.post(P, rate("lessonWishWrite", 10), requireStudent, wrap(async (req, res) => {
+    if (!req.portal.sub) return fail(res, 409, "wish_not_open");
     const v = readWish(req.body);
     if (v.error) return fail(res, 400, v.error);
     const sid = Number(req.portal.sub);

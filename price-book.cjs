@@ -53,6 +53,7 @@ function chatbotPriceFacts(P, hp = HP, weekendPrices = loadedWeekendPrices, week
     `- 산 레슨 회차를 그룹 레슨에 쓰는 횟수: 1판에 1회이고 ${R.groupText("", ", ")}를 넘지 않습니다.`,
     `- 원장 1:1 직강 · VIP DAY PASS: 가격을 공개하지 않습니다. **금액을 말하지 말고**, 홈페이지 VIP 룸(https://mriacademy.gg/#vip)에서 카카오나 디스코드로 문의하면 목표와 쓸 수 있는 시간에 맞춰 구성과 금액을 안내한다고만 답하세요.`,
     `- 주말 자유반 · 통합반(2026-12-13 개정): 주말 자유반 월 ${won(W.weekend)}(직강생 ${won(W.weekendDirect)} · 체험 ${won(W.weekendTrial)}, 등록하면 차감) — ${desc}. 통합반(지정 8회 + 주말 자유반 4주) ${won(W.combo)}.`,
+    `- 주말 자유반 운영: 주말 자유반 수강생은 시간 제한 없이 자리를 최우선 배정받고, 매주 금요일 참여 가능한 요일·시간대를 확답받아 진행합니다. 남은 자리에 개인 수강생(시간권)도 참여할 수 있으며, 참여할 때도 똑같이 1시간씩 차감됩니다.`,
     `- 시간권 이용 기간: ${hp.PERIOD_TEXT}.`,
     `- 시간권 취소: ${hp.CANCEL_TEXT.join(". ")}.`,
     `- 전에 산 분의 취소: ${hp.CANCEL_BEFORE_TEXT}. ${hp.NOSHOW_BEFORE_TEXT}.`,
@@ -64,7 +65,7 @@ function chatbotPriceFacts(P, hp = HP, weekendPrices = loadedWeekendPrices, week
   ].join("\n");
 }
 
-// 챗봇 환불 줄 — 1월 9일부터 새로 산 시간권만. 전에 산 것의 환불은 server.js 안내문에 있다
+// 챗봇 환불 줄 — 1월 2일부터 새로 산 시간권만. 전에 산 것의 환불은 server.js 안내문에 있다
 function passRefundFacts(hp = HP) { return `${R.md(H.PASS_FROM)}부터 새로 산 직강 시간권: ${hp.REFUND_TEXT.join(". ")}.`; }
 
 module.exports = { loadPrices, chatbotPriceFacts, passRefundFacts, won };

@@ -47,7 +47,7 @@ test("챗봇 가격 — 정본(config/payments.js · hour-pass.js)에서 만든�
   const HP = require("../hour-pass.js");
   const { PRICES } = await priceBook.loadPrices();
   const t = priceBook.chatbotPriceFacts(PRICES, { ...HP, SALE_OPEN: false });
-  for (const want of ["8시간 99,000원, 24시간 290,000원, 48시간 550,000원", "아직 팔지 않습니다", "「1월 9일부터 신청할 수 있어요」", "지금 신청이나 결제를 받는다고 말하지 마세요",
+  for (const want of ["8시간 99,000원, 24시간 290,000원, 48시간 550,000원", "아직 팔지 않습니다", "「1월 2일부터 신청할 수 있어요」", "지금 신청이나 결제를 받는다고 말하지 마세요",
     HP.PERSONAL_TEXT, HP.PERIOD_TEXT, ...[HP.CANCEL_TEXT, HP.CANCEL_BEFORE_TEXT].flat(), "이제 새로 팔지 않습니다",
     "개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 씁니다", "수업 시간에 따라 빠지는 단위입니다",
     "1판에 1회이고 2시간 5회, 3시간 7회, 4시간 9회를 넘지 않습니다", "무료로 받은 회차에는 이용 기간이 없습니다",
@@ -55,6 +55,8 @@ test("챗봇 가격 — 정본(config/payments.js · hour-pass.js)에서 만든�
     "주말 자유반 월 199,000원(직강생 149,000원 · 체험 39,000원, 등록하면 차감)",
     "토 · 일 13~18시 언제든 들어와서 경쟁전으로 수업 · 오는 날만큼 배워 가요",
     "통합반(지정 8회 + 주말 자유반 4주) 429,000원",
+    "주말 자유반 수강생은 시간 제한 없이 자리를 최우선 배정받고, 매주 금요일 참여 가능한 요일·시간대를 확답받아 진행합니다",
+    "참여할 때도 똑같이 1시간씩 차감됩니다",
     "VIP 룸(https://mriacademy.gg/#vip)", "이무리 직강 8시간 99,000원"]) assert.ok(t.includes(want), want);
   const open = priceBook.chatbotPriceFacts(PRICES, { ...HP, SALE_OPEN: true });
   assert.ok(open.includes("8시간 99,000원, 24시간 290,000원, 48시간 550,000원") && !/아직 팔지 않습니다|1월 9일부터 신청/.test(open), "스위치를 켜면 아직 안 판다는 말이 사라진다");

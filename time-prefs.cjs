@@ -82,7 +82,7 @@ function mountTimePrefs(app, deps) {
   async function staffFor(sid) {
     const staff = await staffAll();
     if (!staff.some((s) => pickable(s) && isCurrentOnlyId(s.id))) return staff;
-    const trace = await loadTrace(sbSelect, sid, { now: now() }).catch(() => null);
+    const trace = sid ? await loadTrace(sbSelect, sid, { now: now() }).catch(() => null) : null;
     return staff.map((s) => (isCurrentOnlyId(s.id) && !isCurrentStudentOf(trace, s.id) ? { ...s, hidden: true } : s));
   }
   // 응답 키에 name · memo 를 쓰지 않는다(수강생 scrub · 트레이너 scrubTrainer 금지어) — label · displayName · note
@@ -101,10 +101,11 @@ function mountTimePrefs(app, deps) {
   // 수강생 — 내 희망 시간 + 고를 수 있는 값
   app.get(P, readLimit, requireStudent, wrap(async (req, res) => {
     const staff = await staffFor(req.portal.sub);
-    res.json(scrub({ mine: shape(await mineOf(req.portal.sub), staff), options: options(staff) }));
+    res.json(scrub({ mine: req.portal.sub ? shape(await mineOf(req.portal.sub), staff) : null, options: options(staff) }));
   }));
   // 수강생 — 저장(덮어쓰기 · 지난 건 기록으로 남긴다)
   app.put(P, writeLimit, requireStudent, wrap(async (req, res) => {
+    if (!req.portal.sub) return fail(res, 403, "account_link_pending");
     const v = readBody(req.body);
     if (v.error) return fail(res, 400, v.error);
     const staff = await staffFor(req.portal.sub);
@@ -126,6 +127,7 @@ function mountTimePrefs(app, deps) {
   }));
   // 수강생 — 지우기(기록은 남긴다)
   app.delete(P, writeLimit, requireStudent, wrap(async (req, res) => {
+    if (!req.portal.sub) return fail(res, 403, "account_link_pending");
     await sbPatch("student_time_prefs", `student_id=eq.${Number(req.portal.sub)}&active=is.true`, { active: false, superseded_at: new Date(now()).toISOString() });
     res.json({ ok: true, mine: null });
   }));

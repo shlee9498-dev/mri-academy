@@ -444,7 +444,7 @@ function pickRecommendedTrack(player, top3) {
       title: `이무리 원장 직강 (${PASS_OPEN ? PASS_WON[24] : HP.SALE_WAIT} / 주말 자유반 월 199,000원)`,
       applyType: "레벨 테스트",
       reason: "크리스탈 이상 · 평딜 220+ · 50판+ 직강 자격 조건에 가까워 후반 오더·강제 심화가 가장 빠릅니다.",
-      yubiLine: `이 정도면 트레이너 수업은 좀 아까워. 원장 직강 자격이 되네. ${PASS_OPEN ? `${PASS_WON[24]}, ` : "직강 시간권은 1월 9일부터 신청할 수 있고, "}주말 자유반은 월 199,000원이야.`,
+      yubiLine: `이 정도면 트레이너 수업은 좀 아까워. 원장 직강 자격이 되네. ${PASS_OPEN ? `${PASS_WON[24]}, ` : "직강 시간권은 1월 2일부터 신청할 수 있고, "}주말 자유반은 월 199,000원이야.`,
     };
   }
   if (topCodes[0] === "SYN-06" || topCodes[0] === "SYN-07" || (player.avgDmg || 0) < 145) {
@@ -453,7 +453,7 @@ function pickRecommendedTrack(player, top3) {
       title: `트랙 B · 이무리 원장 개인레슨 (${PASS_OPEN ? `이무리 직강 ${PASS_WON[8]}~` : HP.SALE_WAIT})`,
       applyType: "이무리 직강 시간권",
       reason: `초반 낙하 설계와 초탄 기본기는 이무리 원장과 둘이 하면서 그 자리에서 고치는 게 빨라요. ${HP.PERSONAL_TEXT}.`,
-      yubiLine: `네 핵심 개선 항목은 기초 공사 쪽이야. 트랙 B는 ${PASS_OPEN ? `직강 ${PASS_WON[8]}` : "1월 9일부터 신청하는 직강 시간권"}이고, 개인레슨은 1회에 3시간이 빠져.`,
+      yubiLine: `네 핵심 개선 항목은 기초 공사 쪽이야. 트랙 B는 ${PASS_OPEN ? `직강 ${PASS_WON[8]}` : "1월 2일부터 신청하는 직강 시간권"}이고, 개인레슨은 1회에 3시간이 빠져.`,
     };
   }
   return {
