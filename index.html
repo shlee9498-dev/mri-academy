@@ -65,7 +65,7 @@
       "name": "이무리 원장 시간권",
       "serviceType": "게임 코칭",
       "provider": { "@id": "https://mriacademy.gg/#org" },
-      "description": "이무리 원장의 개인레슨과 여럿이 듣는 직강에 쓰는 시간권. 개인레슨은 1회에 3시간, 직강은 들은 만큼 빠짐. 2027년 1월 9일부터 신청."
+      "description": "이무리 원장의 개인레슨과 여럿이 듣는 직강에 쓰는 시간권. 개인레슨은 1회에 3시간, 직강은 들은 만큼 빠짐. 2027년 1월 2일부터 신청."
     },
     {
       "@type": "Course",
@@ -329,7 +329,7 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:66p
 .hp-terms:empty{display:none}
 .hp-plans{margin-bottom:0}
 .hp-sub{margin:18px 0 0;font-family:inherit;font-size:15.5px;font-weight:700;color:var(--ink)}
-/* 시간권 판매 스위치 — hour-pass.js 의 SALE_OPEN 한 줄. 켜기 전에는 신청 단추, 카드 단추, 동의 칸이 없고 「1월 9일부터」만 보인다 */
+/* 시간권 판매 스위치 — hour-pass.js 의 SALE_OPEN 한 줄. 켜기 전에는 신청 단추, 카드 단추, 동의 칸이 없고 「1월 2일부터」만 보인다 */
 html:not([data-hour-sale="on"]) .sale-on{display:none!important}
 html[data-hour-sale="on"] .sale-wait{display:none}
 .door .door-wait{color:var(--pri-dk);font-weight:700}
@@ -579,8 +579,8 @@ html.vr-lock{overflow:hidden}
 <p class="lead">셋 중에 골라요. 어려우면 레벨테스트부터 해요</p>
 <ul class="doors">
 <li><a class="door" href="apply.html?utm_source=site&amp;utm_medium=first_leveltest"><span class="pic"><video data-three muted loop playsinline preload="none" poster="img/three/leveltest.webp" width="960" height="540" aria-label="인사하는 유비서"><source src="img/three/leveltest.mp4" type="video/mp4"></video></span><span class="nm">레벨테스트</span><span class="won">20,000원</span><p>내 판 다시보기를 60~90분 같이 보면서 어디서 막혔는지 찾아요</p></a></li>
-<li><a class="door" href="#lesson" data-tab-open="lesson"><span class="pic"><span class="say"><span>왜 거기 서면 죽는지,<br>어디 서면 사는지<br>내 자리에서 짚어 줘요</span></span></span><span class="nm">개인레슨</span><span class="won" data-hp="from">시간권</span><p>이무리와 둘이 하면서 내 습관부터 고쳐요. 직강 조건이 아직 안 돼도 시작할 수 있어요</p><small>개인레슨은 1회에 3시간이 빠져요</small><small class="sale-wait door-wait">1월 9일부터 신청할 수 있어요</small></a></li>
-<li><a class="door" href="#direct" data-tab-open="direct"><span class="pic"><video data-three muted loop playsinline preload="none" poster="img/three/squad.webp" width="960" height="540" aria-label="네 명이 한 줄로 움직이는 지도"><source src="img/three/squad.mp4" type="video/mp4"></video></span><span class="nm">스쿼드 강의</span><span class="won" data-hp="from">시간권</span><p>이무리와 같은 팀으로 경쟁전을 뛰며 배워요</p><small>직강은 들은 만큼만 빠져요. 주말 자유반과 통합반도 여기 있어요</small><small class="sale-wait door-wait">직강은 1월 9일부터 신청할 수 있어요</small></a></li>
+<li><a class="door" href="#lesson" data-tab-open="lesson"><span class="pic"><span class="say"><span>왜 거기 서면 죽는지,<br>어디 서면 사는지<br>내 자리에서 짚어 줘요</span></span></span><span class="nm">개인레슨</span><span class="won" data-hp="from">시간권</span><p>이무리와 둘이 하면서 내 습관부터 고쳐요. 직강 조건이 아직 안 돼도 시작할 수 있어요</p><small>개인레슨은 1회에 3시간이 빠져요</small><small class="sale-wait door-wait">1월 2일부터 신청할 수 있어요</small></a></li>
+<li><a class="door" href="#direct" data-tab-open="direct"><span class="pic"><video data-three muted loop playsinline preload="none" poster="img/three/squad.webp" width="960" height="540" aria-label="네 명이 한 줄로 움직이는 지도"><source src="img/three/squad.mp4" type="video/mp4"></video></span><span class="nm">스쿼드 강의</span><span class="won" data-hp="from">시간권</span><p>이무리와 같은 팀으로 경쟁전을 뛰며 배워요</p><small>직강은 들은 만큼만 빠져요. 주말 자유반과 통합반도 여기 있어요</small><small class="sale-wait door-wait">직강은 1월 2일부터 신청할 수 있어요</small></a></li>
 </ul>
 <div class="tp" id="tierPick" aria-labelledby="tpH">
 <b class="tp-h" id="tpH">지금 내 티어는</b>
@@ -734,7 +734,7 @@ html.vr-lock{overflow:hidden}
 
 <!-- 5 가격 — 오너 OK 11/27 · #715 · 계약 §9.82 그대로(11/27 결제분부터 · 총무 11/27 「12/1 예약 취소 → 오늘 반영」 · 토스 심사 대상) · 원장 직강 = 오너 OK 11/27(8회 29만 · 16회 55만 · 세트는 화면에서 내림) + 2026-12-13 오너 OK 「낮춰서 많이」(주말 자유반 199k · 직강생 149k · 체험 39k · 통합반 429k · q_1797181). 숫자 · 조건을 다듬지 않는다 -->
 <section id="plans" style="padding-top:8px" aria-label="가격"><div class="wrap">
-<p class="rule-news"><a href="terms.html#notice"><b>1월 9일부터 이무리 원장 수업을 시간으로 사요</b><span>무엇이 바뀌는지 보기</span></a></p>
+<p class="rule-news"><a href="terms.html#notice"><b>1월 2일부터 이무리 원장 수업을 시간으로 사요</b><span>무엇이 바뀌는지 보기</span></a></p>
 <div class="ptabs" role="tablist" aria-label="가격 종류"><button type="button" role="tab" id="tabLesson" aria-controls="lesson" aria-selected="true" data-tab="lesson">원장 시간권</button><button type="button" role="tab" id="tabDirect" aria-controls="direct" aria-selected="false" data-tab="direct" tabindex="-1">직강, 주말반</button></div>
 <div class="tpanel" id="lesson" role="tabpanel" aria-labelledby="tabLesson">
 <!-- 시간권 — 시간 · 값 · 이용 기간 · 문장은 hour-pass.js 한 곳. 개인레슨에는 조건을 적지 않는다. 조건은 직강에만 있다 -->
@@ -806,7 +806,7 @@ html.vr-lock{overflow:hidden}
 <li><b>편성 · 시간</b><span>같은 실력대 3명<br>수·일 18:30~22:00 불가 · 여는 시간은 디스코드에서 알려 드려요</span></li>
 <li><b>같이 고르는 것</b><span>주말 자유반 · 통합반</span></li>
 </ul>
-<div class="cmp-cta"><p class="hp-wait sale-wait" data-hp="salewait">1월 9일부터 신청할 수 있어요</p><a class="btn sm sale-on" data-discord-apply="직강" data-where="direct_cmp" aria-expanded="false" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드로 신청하기</a></div>
+<div class="cmp-cta"><p class="hp-wait sale-wait" data-hp="salewait">1월 2일부터 신청할 수 있어요</p><a class="btn sm sale-on" data-discord-apply="직강" data-where="direct_cmp" aria-expanded="false" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드로 신청하기</a></div>
 </article>
 </div>
 </div>
@@ -820,7 +820,7 @@ html.vr-lock{overflow:hidden}
 <div class="box"><h3>신청 기준</h3><p style="color:var(--ink);font-size:14.5px">최근 2시즌 중 크리스탈 이상 · 평균 220딜 · 50판 이상, 또는 레벨 테스트 합격이면 신청할 수 있어요</p><p data-hp="before">전에 레슨 회차를 산 분은 직강 조건이 안 돼도 여럿이 듣는 수업에 올 수 있어요. 실력이 비슷한 분끼리 묶어요</p><a class="bridge link" href="#lesson" data-tab-open="lesson">아직 기준 전이라면 레벨테스트나 개인레슨부터</a></div>
 <div class="box"><h3>규칙</h3><div class="row">환불<b>7일 안에는 안 쓴 만큼 전부, 그 뒤에는 10%를 빼요</b></div><div class="row">녹화<b>신청할 때 동의해요</b></div></div>
 </div>
-<div class="dcta"><p class="hp-wait sale-wait" data-hp="salewait">1월 9일부터 신청할 수 있어요</p><a class="btn sale-on" data-discord-apply="직강" data-where="direct" aria-expanded="false" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드로 신청하기</a><p class="fine sale-on">직강은 디스코드에서 신청을 받아요</p></div>
+<div class="dcta"><p class="hp-wait sale-wait" data-hp="salewait">1월 2일부터 신청할 수 있어요</p><a class="btn sale-on" data-discord-apply="직강" data-where="direct" aria-expanded="false" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드로 신청하기</a><p class="fine sale-on">직강은 디스코드에서 신청을 받아요</p></div>
 <div class="pnotes">
 <p>전에 직강이나 세트(직강 + 레슨)를 산 분은 낸 만큼 그대로 받으세요. 남은 회차는 한 분씩 확인해서 알려 드려요</p>
 <p>시간권은 결제하고 7일 안에는 안 쓴 시간 값을 전부, 그 뒤에는 쓴 시간 값과 결제 금액의 10%를 빼고 돌려드려요. 전에 산 직강은 남은 회차 × 회당 단가로 환불하고 위약금은 없어요. 처음 결제한 수단으로 돌려드려요. 주말 자유반은 시작 후 남은 주말 수 비례 환불이며, 통합반은 지정 8회와 주말 자유반 4주를 정가 비(290,000 : 199,000)로 나눠 각각 비례 환불해요. 자세한 기준은 <a href="terms.html">이용약관 제7조</a>에 있어요</p>
@@ -854,7 +854,7 @@ html.vr-lock{overflow:hidden}
 <h2 class="sec-t" id="faqH" style="margin-bottom:16px">처음 오면 이걸 많이 물어봐요</h2>
 <div class="faqwrap">
 <div class="faq">
-<details open><summary>처음인데 뭐부터 하면 돼요?</summary><div class="a">세 가지 중에 고르시면 돼요. ① 실력 진단부터 받고 싶으면 <b>레벨테스트(20,000원 · 단품)</b>로 다시보기 2개 이상과 초탄 · 습관을 60~90분 진단받아요. ② 이무리 원장과 둘이 배우고 싶으면 <b>개인레슨</b>이에요. 누구나 살 수 있어요. <span data-hp="applyhow">1월 9일부터 신청할 수 있어요</span>. ③ 팀으로 같이 뛰면서 배우고 싶으면 <b>스쿼드 강의</b>를 디스코드로 문의해 주세요. <b>크리스탈 · 220딜 · 50판 전</b>이라면 개인레슨부터 권해요.</div></details>
+<details open><summary>처음인데 뭐부터 하면 돼요?</summary><div class="a">세 가지 중에 고르시면 돼요. ① 실력 진단부터 받고 싶으면 <b>레벨테스트(20,000원 · 단품)</b>로 다시보기 2개 이상과 초탄 · 습관을 60~90분 진단받아요. ② 이무리 원장과 둘이 배우고 싶으면 <b>개인레슨</b>이에요. 누구나 살 수 있어요. <span data-hp="applyhow">디스코드로 신청해요</span>. ③ 팀으로 같이 뛰면서 배우고 싶으면 <b>스쿼드 강의</b>를 디스코드로 문의해 주세요. <b>크리스탈 · 220딜 · 50판 전</b>이라면 개인레슨부터 권해요.</div></details>
 <details><summary>개인레슨이랑 스쿼드 강의는 뭐가 달라요?</summary><div class="a">개인레슨은 이무리와 둘이서, 직강은 이무리와 같은 팀으로 경쟁전을 뛰며 배워요. 둘 다 <b>원장 시간권</b>으로 들어요. 개인레슨은 1회에 3시간이 빠지고, 직강은 들은 만큼만 빠져요. 스쿼드 강의에는 주말 자유반과 통합반도 있어요. 직강 신청 기준은 최근 2시즌 중 크리스탈 이상 · 평균 220딜 · 50판 이상, 또는 레벨테스트 합격이에요.</div></details>
 <details><summary>시간권은 어떻게 줄어요?</summary><div class="a"><span data-hp="personal">개인레슨은 혼자 집중해서 봐 드리는 수업이라 1회에 3시간이 빠져요. 수업은 보통 1시간이고, 덜 풀린 문제가 있으면 1시간 반까지 봐 드려요</span>. 여럿이 듣는 직강은 들은 만큼만 빠져요. 결제한 날부터 <span data-hp="months">6개월</span> 동안 쓰고, 끝나기 전에 사정을 말해 주시면 미뤄 드려요. 기간이 끝나면 남은 시간은 못 쓰고 환불도 없어요.</div></details>
 <details><summary>전에 산 회차는 어떻게 되나요?</summary><div class="a">낸 만큼 그대로 받으세요. 남은 회차는 한 분씩 확인해서 알려 드려요. 시간으로 바꾸는 건 본인이 좋다고 한 다음에만 하고, 그 전에는 회차 그대로 써요. 환불도 고를 수 있어요. 바꾼 시간에는 이용 기간을 두지 않아요.</div></details>

@@ -36,7 +36,7 @@ test("디스코드로 신청하는 단추는 모두 같은 부품 — 파일을 
 });
 
 test("시간권 단추는 판매 스위치를 켜야 나온다", () => {
-  assert.equal(H.SALE_OPEN, false);
+  assert.equal(H.SALE_OPEN, true);
   for (const p of PAGES) for (const m of read(p).matchAll(/<(?:div class="sale-on"[^>]*><)?a [^>]*data-discord-apply="직강"[^>]*>/g)) assert.match(m[0], /sale-on/, p);
 });
 

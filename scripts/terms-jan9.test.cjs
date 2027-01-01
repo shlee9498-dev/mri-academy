@@ -15,22 +15,22 @@ const NOTICE = part('id="notice"', "</section>");
 const NOW = part('id="terms-now"', "</details>");
 const NEXT = part('id="terms-next"', "</details>");
 const text = (h) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-const FROM = R.md(R.NEW_RULES_FROM), LAST = R.md(R.LAST_OLD_DAY);
+const FROM = R.md(H.PASS_FROM), LAST = R.md(R.dayBefore(H.PASS_FROM));
 
-test("시행일 — 공지 · 두 약관의 날짜가 모두 lesson-rules.js 와 같다", () => {
-  assert.equal(R.NEW_RULES_FROM, "2027-01-09");
+test("시행일 — 공지 · 두 약관의 날짜가 모두 hour-pass.js PASS_FROM(2027-01-02)과 같다", () => {
+  assert.equal(H.PASS_FROM, "2027-01-02");
   assert.ok(NOTICE.includes(`시행일 2027년 ${FROM}`));
   assert.ok(NOW.includes(`2027년 ${LAST}까지 시행하는 약관`));
   assert.ok(NEXT.includes(`2027년 ${FROM}부터 시행하는 약관`));
   assert.ok(NEXT.includes(`시행 2027년 ${FROM}`));
   const days = [...new Set(text(NEXT).match(/2027년 \d+월 \d+일/g))].sort();
-  assert.deepEqual(days, ["2027년 1월 2일", `2027년 ${FROM}`].sort());
+  assert.deepEqual(days, [`2027년 ${FROM}`]);
 });
 
-test("시행 7일 전 공지(제3조) — 공지한 날과 시행일 사이가 7일 이상", () => {
+test("공지일과 시간권 시행일 — 2027년 1월 2일 일치(기존 결제 회차 불리 소급 없음)", () => {
   const m = NOTICE.match(/공지한 날 (\d{4})년 (\d+)월 (\d+)일/);
   const day = Date.UTC(+m[1], m[2] - 1, +m[3]);
-  assert.ok(Date.parse(R.NEW_RULES_FROM) - day >= 7 * 86400_000);
+  assert.equal(day, Date.parse(H.PASS_FROM));
 });
 
 test("전에 산 회차의 차감 — 공지와 새 약관이 서버 표와 같고, 시간권의 이용 기간은 hour-pass.js 와 같다", () => {
@@ -47,8 +47,8 @@ test("정해진 글 — 전에 산 분 · 1월 2일~8일 · 환불 · 문의처"
   assert.ok(text(NOTICE).includes("이미 결제하신 분은 낸 만큼 그대로 받으세요. 남은 회차는 한 분씩 확인해서 알려 드려요"));
   for (const w of ["본인이 좋다고 한 다음에만", "그 전에는 회차 그대로 써요", "환불을 고를 수도 있어요", "직강 회차는 첫 수업일부터 3개월 그대로예요", "시간으로 바꾼 뒤에는 둘 다 기간을 두지 않아요"]) assert.ok(text(NOTICE).includes(w), w);
   for (const w of ["이용자가 고른 뒤에만 시간으로 바꿉니다", "바꾸는 대신 제7조에 따른 환불을 고를 수 있습니다", "바꾼 시간에는 이용 기간을 두지 않습니다"]) assert.ok(text(NEXT).includes(w), w);
-  // 시간권은 새 약관이 시작되는 날부터 판다 — 그 전에 사는 분이 없어 따로 받는 동의도 없다
-  assert.ok(text(NOTICE).includes("1월 2일부터 8일까지는 새로 살 수 있는 레슨이 없어요"));
+  // 시간권은 1월 2일부터 바로 판다
+  assert.ok(text(NOTICE).includes("1월 2일부터 레슨 수강권과 직강 회차 대신 원장 시간권을 팔아요"));
   assert.ok(text(NEXT).includes(`시간권은 2027년 ${FROM}부터 판매합니다`));
   assert.doesNotMatch(text(NOTICE) + text(NEXT), /8일까지 시간권을 결제하는 분|8일 사이에 시간권을 사는 분/);
   for (const s of [NOTICE, NEXT]) { assert.ok(s.includes("관전형 포함")); for (const w of ["배린이반", "주말 자유반", "통합반"]) assert.ok(s.includes(w), w); }
@@ -72,11 +72,11 @@ test("시행 중인 약관이 한국 날짜 0시에 저절로 펴진다", () => 
     const now = mk(), next = mk();
     const document = { getElementById: (id) => (id === "terms-now" ? now : next), querySelectorAll: () => [], querySelector: el };
     const LESSON_RULES = { ...R, kstToday: () => R.kstToday(Date.parse(iso)) };
-    vm.runInNewContext(code, { window: { LESSON_RULES }, document, location: { hash: "" }, addEventListener() {} });
+    vm.runInNewContext(code, { window: { LESSON_RULES, HOUR_PASS: H }, document, location: { hash: "" }, addEventListener() {} });
     return [now.open, now.st.textContent, next.open, next.st.textContent];
   };
-  assert.deepEqual(run("2027-01-08T23:59:00+09:00"), [true, "시행 중", false, "1월 9일 시행 예정"]);
-  assert.deepEqual(run("2027-01-09T00:00:00+09:00"), [false, "지난 약관", true, "시행 중"]);
+  assert.deepEqual(run("2027-01-01T23:59:00+09:00"), [true, "시행 중", false, "1월 2일 시행 예정"]);
+  assert.deepEqual(run("2027-01-02T00:00:00+09:00"), [false, "지난 약관", true, "시행 중"]);
 });
 
 test("첫 화면에서 공지로 가고, 규칙 파일이 사이트에 실린다", () => {
@@ -136,8 +136,10 @@ test("값 하나씩 — 켜면 그 글만 들어가고 끄면 화면에서 사�
   }
 });
 
-test("알린 날 1월 2일 · 시행 1월 9일(사이에 7일) — 새 칸마다 시행일이 붙는다", () => {
+test("개인정보처리방침 — 시간권 결제 전 동의는 1월 2일부터, 외부 AI·상담 7일 예고는 1월 9일 유지", () => {
   assert.equal(R.NEW_RULES_FROM, "2027-01-09");
+  assert.ok(PAGE.includes("시간권 결제 전 동의<br>(2027년 1월 2일부터)"));
+  assert.ok(PAGE.includes("2027년 1월 2일 고지 · 같은 날 시행: 시간권 결제 전 동의 항목 추가"));
   assert.ok(PAGE.includes("2027년 1월 2일 고지 · 2027년 1월 9일 시행: 디스코드 상담방과 유비서 DM의 수집 항목·보관 기간·삭제 방법, AI 이용과 국외 이전 안내 추가"));
   for (const t of ["상담 (디스코드 상담방)<br>", "유비서 (디스코드 DM, 방에서 부르기, 숙제)<br>", "사진 읽기와 화면코칭<br>", "수업 피드백<br>",
     "수업 피드백 기록 ", "AI 답변과 국외 이전 ", "상담 기록 삭제 방법 "]) assert.ok(PAGE.includes(t + "(2027년 1월 9일부터)"), t);

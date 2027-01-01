@@ -17,9 +17,9 @@ test("개인레슨은 3시간이 다 남아야 한다 — 0.67회(2시간)로는
   assert.deepEqual([2.67, 1, 0.99, 0.67, 0, null].map(H.canPersonal), [true, true, false, false, false, true]);
 });
 
-test("이용 기간 — 1월 9일부터 새로 산 시간권만 6개월 · 그 전과 날을 모르는 것은 없다", () => {
-  assert.equal(H.PASS_FROM, "2027-01-09");
-  assert.deepEqual(["2027-01-08", "2027-01-09", "2027-08-31", null, "", "2027-1-9"].map(H.passEndsOn), [null, "2027-07-09", "2028-02-29", null, null, null]);
+test("이용 기간 — 1월 2일부터 새로 산 시간권만 6개월 · 그 전과 날을 모르는 것은 없다", () => {
+  assert.equal(H.PASS_FROM, "2027-01-02");
+  assert.deepEqual(["2027-01-01", "2027-01-02", "2027-08-31", null, "", "2027-1-2"].map(H.passEndsOn), [null, "2027-07-02", "2028-02-29", null, null, null]);
 });
 
 test("전에 산 회차를 시간으로 — 5회가 3시간 · 자투리는 올림", () => {

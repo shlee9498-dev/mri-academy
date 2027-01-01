@@ -1,5 +1,5 @@
 "use strict";
-// ═══════════════ 직강 시간권 셈 — 한 곳 (2026-12-30 오너 결정 · 판매는 2027-01-09 부터 스위치로) ═══════════════
+// ═══════════════ 직강 시간권 셈 — 한 곳 (2027-01-01 오너 결정 · 판매는 2027-01-02 부터) ═══════════════
 // 저장은 그대로 「회차」다(courses.units_total · 1회 = 180분). 사람에게 보일 때만 시간으로 바꾼다.
 //   시간, 값, 그로블 상품 번호, 판매 스위치(SALE_OPEN)는 사이트와 같은 파일 hour-pass.js 한 곳이다. 여기는 서버 쪽 셈만 둔다.
 //   취소 규칙은 여기서 셈하지 않는다 — DB 함수 한 곳이 정한다(docs/course-cancel-info.md).
@@ -8,7 +8,7 @@ const HP = require("./hour-pass.js");
 
 const HOURS_PER_UNIT = 3;                 // 1회 = 3시간
 const LESSON_STOP = "2027-01-02";         // 이날부터 레슨 회차를 새로 팔지 않는다
-const PASS_FROM = "2027-01-09";           // 이날부터 새로 산 시간권만 새 규칙이다(이용 기간 · 환불 10% · 경고). 그 전 것과 날을 모르는 것은 옛 규칙
+const PASS_FROM = HP.PASS_FROM;           // 이날(2027-01-02)부터 새로 산 시간권만 새 규칙이다(이용 기간 · 환불 10% · 경고). 그 전 것과 날을 모르는 것은 옛 규칙
 const PASS_MONTHS = HP.MONTHS;            // 이용 기간(개월)
 const PERSONAL_UNITS = 1;                 // 개인레슨은 자리 길이와 상관없이 늘 1회(3시간)
 const PERSONAL_SLOT_MIN = 90;             // 개인레슨 자리 기본 길이
@@ -46,7 +46,7 @@ const LESSON_STOP_MS = Date.parse(`${LESSON_STOP}T00:00:00+09:00`);
 const STOPPED_TEXT = "지금은 새로 신청할 수 없는 상품이에요";
 const OLD_LESSON = /^레슨\s*(?:바로\s*시작\s*\(\s*)?(?:10|20|30|100)\s*(?:회|P)/i;
 const stoppedApply = (applyType, now = Date.now()) => now >= LESSON_STOP_MS && OLD_LESSON.test(String(applyType ?? "").trim());
-// 시간권을 마지막으로 쓸 수 있는 날 — 1월 9일 전에 결제했거나 날짜를 모르면 null
+// 시간권을 마지막으로 쓸 수 있는 날 — 1월 2일 전에 결제했거나 날짜를 모르면 null
 function passEndsOn(paidOn) {
   return typeof paidOn === "string" && DATE.test(paidOn) && paidOn >= PASS_FROM ? R.addMonths(paidOn, PASS_MONTHS) : null;
 }

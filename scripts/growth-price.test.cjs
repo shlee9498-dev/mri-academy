@@ -47,7 +47,7 @@ test("챗봇 가격 — 정본(config/payments.js · hour-pass.js)에서 만든�
   const HP = require("../hour-pass.js");
   const { PRICES } = await priceBook.loadPrices();
   const t = priceBook.chatbotPriceFacts(PRICES, { ...HP, SALE_OPEN: false });
-  for (const want of ["8시간 99,000원, 24시간 290,000원, 48시간 550,000원", "아직 팔지 않습니다", "「1월 9일부터 신청할 수 있어요」", "지금 신청이나 결제를 받는다고 말하지 마세요",
+  for (const want of ["8시간 99,000원, 24시간 290,000원, 48시간 550,000원", "아직 팔지 않습니다", "「1월 2일부터 신청할 수 있어요」", "지금 신청이나 결제를 받는다고 말하지 마세요",
     HP.PERSONAL_TEXT, HP.PERIOD_TEXT, ...[HP.CANCEL_TEXT, HP.CANCEL_BEFORE_TEXT].flat(), "이제 새로 팔지 않습니다",
     "개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 10회를 씁니다", "수업 시간에 따라 빠지는 단위입니다",
     "1판에 1회이고 2시간 5회, 3시간 7회, 4시간 9회를 넘지 않습니다", "무료로 받은 회차에는 이용 기간이 없습니다",

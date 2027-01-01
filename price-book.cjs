@@ -65,7 +65,7 @@ function chatbotPriceFacts(P, hp = HP, weekendPrices = loadedWeekendPrices, week
   ].join("\n");
 }
 
-// 챗봇 환불 줄 — 1월 9일부터 새로 산 시간권만. 전에 산 것의 환불은 server.js 안내문에 있다
+// 챗봇 환불 줄 — 1월 2일부터 새로 산 시간권만. 전에 산 것의 환불은 server.js 안내문에 있다
 function passRefundFacts(hp = HP) { return `${R.md(H.PASS_FROM)}부터 새로 산 직강 시간권: ${hp.REFUND_TEXT.join(". ")}.`; }
 
 module.exports = { loadPrices, chatbotPriceFacts, passRefundFacts, won };
