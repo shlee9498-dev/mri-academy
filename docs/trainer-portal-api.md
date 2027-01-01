@@ -2130,11 +2130,12 @@ PATCH /api/trainer-portal/bookings/:id
   그 회차에 이미 출석이 있으면 409 `already_recorded`.
 - `attendanceKey` = 이 출석 줄의 키 — 바로 「취소」에 쓴다.
 
-**출석 취소** — `POST /course-attendance/:attendanceKey/cancel` `{ "reason": "잘못 누름" }`
+**출석 취소** — `POST /course-attendance/:attendanceKey/cancel` `{ "reason": "잘못 누름", "noShow": false }`(`noShow` 는 안 보내도 된다)
 
 → 200 `{ "cancelled": true, "attendanceKey": "…", "courseKey": "…", "studentKey": "…", "heldOn": "2026-09-30", "unitsLeft": 6 }`
 
 - 지우지 않고 「취소」로 남긴다(사유와 함께) — **1회 돌아온다**. 칸 출석이면 그 칸 예약이 결석(`no_show`)으로 바뀐다.
+- 시간으로 산 분도 기본은 안 빠진다(우리 사정으로 본다). 정말 안 온 것이면 `noShow: true` 를 보낸다 — 불참 규칙대로 빠진다. 응답에 `deductMinutes`(안 빠지면 0)가 온다. 전에 산 회차와 칸 없이 적은 출석은 어느 쪽이든 안 빠진다. 참 · 거짓이 아니면 400 `invalid_body`.
 - 취소한 출석은 같은 회차에 다시 「출석 추가」하면 되살아난다(줄이 둘이 되지 않는다).
 - `:attendanceKey` = 직강생 상세 `courseHistory[].attendance[].attendanceKey`(9.22.5) 또는 위 정정 응답.
 - 409 `already_cancelled`(이미 취소) · 409 `bulk_row`(이관 묶음 줄 — 여러 회차를 한 줄로 옮겨 온 것이라 앱에서 못 바꾼다 · `cancellable:false`) · 404 `not_found`.
@@ -2163,7 +2164,7 @@ PATCH /api/trainer-portal/bookings/:id
 | `heldWeek` · `heldToday` | **진행한 강의** — 이번 주 · 오늘 회차 중 출석(`done`)이 하나라도 있는 것(칸에 딸린 회차 · 칸 없이 기록한 회차 하나씩 · 취소 회차 제외). 카드는 「열어둔 칸 N · 진행 M」으로 나눠 쓰기를 권한다 |
 | `attendanceWeek` | 이번 주 출석 수(취소한 출석 · 취소 회차 제외) |
 | `absentWeek` | 이번 주 직강 칸 결석(`no_show`) 수 |
-| `lowUnits[]` | **남은 회차가 `thresholds.courseLowUnits`(2) 이하**인 진행 중 직강생 · 반마다 한 줄 · 적은 순(음수 = 초과 출석이 맨 앞) · 테스트 계정 제외 |
+| `lowUnits[]` | **남은 회차가 `thresholds.courseLowUnits`(2) 이하**인 진행 중 직강생 · 반마다 한 줄 · 적은 순(음수 = 초과 출석이 맨 앞) · 테스트 계정 제외 · 시간으로 산 분은 `minutesLeft` · `minutesTotal` 이 더 온다(회차는 소수 둘째 자리까지) |
 
 - `cards[]` 줄은 그대로다(카드 배치를 바꾸지 않게 따로 둔다). `lessons[]` 의 직강 회차 명단에서 **취소한 출석은 빠진다**.
 
@@ -6769,8 +6770,36 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 - 읽지 못한 알림은 값 없이 칸 이름만 `ops_state` `groble_webhook:unread` 에 최근 5건 남기고 DM.
 ### 9.92.2 원장이 카드 결제를 손으로 올리기 (`owner-card-payment.cjs` · `staff-panel.html` 도구 탭 「카드 결제 넣기」)
 - `POST /api/owner/card-payments` `{ studentId, games: 10|20|30, quantity?, amount?, orderNo, paidOn }` → `{ ok, requestId, cardSent, repeated? }`. 같은 승인 카드가 간다.
+- 직강 시간권은 `games` 대신 `hours: 8|24|48`을 보낸다(둘을 같이 보내면 400 `invalid_body`). 시간권은 결제한 날이 2027-01-09부터, 레슨 회차는 2027-01-01까지만 받는다. 아니면 400 `invalid_date`.
 - 400 `invalid_body` · `invalid_amount` · `invalid_date` · `future_date` · `too_old` / 404 `student_not_found` / 409 `order_used`(이미 승인) · `order_diff`(대기 신청과 내용이 다름 — 앞의 카드를 다시 보낸다) · `order_diff_unsent`(다른데 그 카드도 못 보냄). 내용이 같은 대기 신청이면 누가 만들었든 카드만 다시 간다(`repeated`).
 - 시험: `scripts/groble-webhook.test.cjs` · `scripts/owner-card-payment.test.cjs`.
+
+### 9.92.3 직강 시간권 (2027-01-09부터 · `pass-payment.cjs` · `pass-consent.cjs` · `pass-refund.cjs` · `pass-owner.cjs` · DDL §127 · §128)
+취소 규칙과 앱이 받는 값은 `docs/course-cancel-info.md` 가 정본이다.
+- **승인하면 시간이 들어간다** — 카드 결제든 통장 입금이든 원장이 승인 단추를 누르면 산 시간이 강의로 들어가고 이용 기간(6개월)이 정해진다. 같은 신청은 한 번만 들어간다. 못 넣었으면 카드에 까닭과 「시간 다시 넣기」 단추가 남는다.
+- **입금 하나에 시간권 하나** — DB 가 막는다(`course_terms.bank_alert_id` · `order_no` 가 하나씩). 금액과 시간이 값표(`hour-pass.js` 와 `course_pass_price_`)와 달라도 안 들어간다. 이때는 「확인했어, 그대로 넣기」 단추가 남고, 원장이 누르면 단추에 적힌 것만 넘어간다(`price` 금액 · `deposit` 입금 · `order` 주문번호 없음). 쿠폰으로 덜 낸 결제도 이 단추를 눌러야 들어간다. 값을 바꿀 때는 `hour-pass.js` 와 `course_pass_price_` 를 같이 고친다.
+- 1월 9일 전 결제와 옛 강의는 전처럼 손으로 넣는다.
+- **결제 전 동의** — `POST /api/hour-pass/agree` `{ name, discord, hours, offAir, won, version, adult }`(로그인 없음 · 1분에 10번). 동의한 때와 그때 본 글 전문은 서버가 적는다. 409 `not_on_sale` · `version_mismatch` · `guardian_required` / 400 `invalid`(`field`) / 503 `unavailable`.
+- **환불 미리 보기** — `GET /api/owner/refund-preview?studentId=&on=YYYY-MM-DD`(원장만 · `on` 을 안 보내면 오늘). 셈만 하고 돈을 돌려주거나 적지 않는다.
+  - `{ studentId, on, passes: [ … ] }`. 새 규칙이면 `{ courseId, status, rule: "new", paidOn, endsOn, days, paidWon, hours, usedHours, leftHours, within7Days, ended, usedWon, feeWon, refundWon, byUsWon }`. `byUsWon` 은 우리가 수업을 그만둘 때의 금액이다.
+  - 전에 산 회차를 바꾼 시간이면 금액 없이 `{ courseId, status, rule: "old", hours, usedHours, leftHours, fromGames, paidWon }`. 전 환불 규칙으로 원장이 셈하고, 바꾸기 전보다 적게 돌려주지 않는다.
+  - 시간으로 산 강의가 없으면 `passes: []`. 못 읽으면 503.
+- **환불하면 새 예약과 이용 기간 알림이 멈춘다** — 그로블 환불은 웹훅이 `course_refund_marks` 에 신청과 주문번호로 적는다(`passPayment().markRefunded` · 같은 알림은 한 줄). 손으로 넣는 환불은 `payments` 환불 줄에 `course_id` 를 적으면 된다. 이미 잡힌 예약은 지우지 않고 원장에게 DM 한 번으로 알린다(예약이 남아 있으면 7일 뒤 다시).
+- **환불한 돈으로는 시간이 안 들어간다** — 승인은 됐는데 시간이 아직 안 들어간 신청이 전액 환불되면 `course_pass_apply` 가 `refunded` 로 막는다. 「확인했어, 그대로 넣기」로도 못 넘어가고 단추도 안 달린다. 일부 환불이면 들어가고, 넣은 뒤에 계속 쓰는지 묻는다.
+- **낸 돈을 모두 돌려줬으면 답과 상관없이 환불이다** — 전액 환불 알림, 일부 환불의 합이 낸 돈과 같은 때, 이어진 `payments` 환불 줄의 합이 낸 돈 이상인 때. 이때는 `kept` 라고 답해도 `state: "refunded"` 가 온다. 합이 모자라면 답한 뒤에 적힌 환불마다 다시 묻는다(같은 날이라도).
+- **환불 표시를 못 했으면** DM 에 「환불 표시를 못 했어요. 직접 눌러 주세요」가 가고 그로블에서 다시 받는다.
+- **입금자 이름이 다르면** — 금액만 같아서 이어진 입금이면 원장 답에 「이름이 다름」 한 줄이 붙는다. 이름은 응답과 로그에 남기지 않는다.
+- **일부 환불은 묻는다** — 그로블 일부 환불과 어느 강의인지 안 적힌 환불은 환불로 치지 않는다. 남은 시간은 그대로 쓰고 `course_pass_ending()` 이 `refundCheck: true` 를 준다. 원장의 답: `POST /api/owner/course-passes/:courseId/refund-answer` `{ answer: "refunded" | "kept" }` → `{ ok, courseId, state }`. `refunded` = 새 예약과 알림을 멈춘다 · `kept` = 계속 쓴다. 돈과 결제 기록은 안 바꾼다. 400 `invalid_body` / 404 `not_found`. 화면은 관리 화면 도구 탭의 「환불 미리 보기」이고 DM 이 그 순서와 명부 번호를 적는다.
+- 환불 미리 보기 · 환불 답하기 · 출석 목록과 취소 · 경고 되돌리기는 판매 스위치가 꺼져 있어도 된다.
+- **경고 보기와 되돌리기**(원장만) — `GET /api/owner/course-strikes?studentId=` → `{ studentId, warnings: { count, max: 3 }, strikes: [ { bookingId, courseId, kind: "warning" | "late" | "no_show", minutes, warningNo, slotStart, personal, createdAt, voidedAt, voidReason, canVoid, thirdBookingId } ] }`(새것부터).
+  - `POST /api/owner/course-strikes/:bookingId/void` `{ reason }`(2~200자) → `{ ok, bookingId, minutesBack, unitsLeft }`. 빠진 시간이 돌아온다. 세 번째 경고를 되돌리면 앞의 두 경고가 다시 살아난다.
+  - 400 `reason_required` / 404 `not_found` / 409 `already_voided` · `void_third_first`(이미 세 번째로 묶인 앞의 경고 — `thirdBookingId` 를 먼저 되돌린다). `canVoid: false` 면 단추를 안 보인다.
+- **출석 목록과 출석 취소**(원장만 · 관리 화면) — `GET /api/owner/course-attendance?studentId=` → `{ studentId, items: [ { attendanceId, bookingId, courseId, courseLevel, heldOn, startTime, personal, kind: "attended" | "no_show", units, minutes, cancelled, cancelReason, canCancel, canNoShow } ] }`(새것부터). 불참 줄은 `attendanceId` 가 null 이고 `bookingId` 가 온다. `minutes` 는 시간으로 산 강의만 오고 옛 회차는 null 이라 `units` 를 보인다. 우리 사정으로 취소한 출석의 예약은 불참 줄로 안 보인다.
+  - `POST /api/owner/course-attendance/:attendanceId/cancel` `{ reason, noShow? }` → `{ ok, attendanceId, studentId, courseId, heldOn, unitsLeft }`, 시간으로 산 강의면 `minutesLeft` · `minutesTotal` · `deductMinutes`(안 빠지면 0)도 온다. 트레이너 앱의 「출석 취소」(§9.22.2)와 같은 함수다.
+  - 400 `reason_required` · `invalid_body` / 404 `not_found` / 409 `already_cancelled` · `bulk_row`.
+- **원장에게 가는 DM** — 출석에서 시간을 다 못 뺀 것과 환불했는데 잡힌 예약. DB 가 `course_notices` 에 쌓고 서버가 매 틱 한 건에 한 번 보낸다. 못 보내면 다음에 다시 보낸다.
+- **판매 켜기 전에** — §127, §128 을 실행하고 부팅 점검에서 `course_terms` · `course_refund_marks` · `course_strikes` · `course_notices` · `pass_agreements` 가 모두 OK 인지 본다. 스위치는 `hour-pass.js` 의 `SALE_OPEN` 하나다.
+- 시험: `scripts/course-pass.test.cjs` · `course-pass-api.test.cjs` · `pass-payment.test.cjs` · `pass-owner.test.cjs` · `pass-consent.test.cjs`. 같은 순간에 겹치는 시험은 `scripts/course-pass-race.cjs` 를 손으로 돌린다(진짜 Postgres 17 을 이 컴퓨터에 잠깐 켠다 · 파일 맨 위에 쓰는 법).
 
 - 시험: `scripts/bank-alerts.test.cjs`(앞뒤 1분 · 바로 그 시각) · `scripts/growth-price.test.cjs`(시각이 한 번만 적힘).
 

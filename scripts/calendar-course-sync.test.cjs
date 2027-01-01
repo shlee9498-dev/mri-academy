@@ -124,7 +124,9 @@ function createHarness({ events = [], nowMs = NOW, calendar = undefined, env = {
     return hit.map((r) => ({ ...r }));
   }
 
+  const NEW_FN = new Set(["course_cancel_infos", "record_course_hours", "correct_course_hours"]);   // 직강 시간권 함수(1월 9일)가 아직 없는 DB
   async function sbRpc(fn, args) {
+    if (NEW_FN.has(fn)) throw Object.assign(new Error("supabase_rpc_404"), { status: 404, body: '{"code":"PGRST202"}' });
     writes.rpc.push({ fn, args });
     if (fn !== "record_course_attendance") throw new Error(`fake: unknown rpc ${fn}`);
     const classLevels = ["초급반", "중급반", "심화반"];

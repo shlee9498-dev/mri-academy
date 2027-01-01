@@ -9433,3 +9433,1177 @@ ALTER TABLE public.event_captain_reports ENABLE ROW LEVEL SECURITY;
 
 NOTIFY pgrst, 'reload schema';
 -- ============================================================================
+
+-- ═══════════════════════════════════════════════════════════════════
+-- §127 직강 시간권 ① 새로 더하는 것 — 2027-01-09 부터 새로 산 시간권(표 5개 · 함수 · slot_bookings 트리거 1개 · 더하기만)
+--   course_terms 에 줄이 없는 강의에는 아무 일도 하지 않는다. 취소 규칙의 정본은 course_cancel_info 다(docs/course-cancel-info.md)
+-- ═══════════════════════════════════════════════════════════════════
+-- 강의 하나의 조건. 줄이 있으면 시간으로 세는 강의다.
+--   pass = 2027-01-09 부터 새로 산 시간권(새 규칙) · converted = 전에 산 회차를 바꾼 시간(옛 규칙 · 기간 없음). 줄이 없으면 전에 산 회차다(옛 규칙)
+create table if not exists public.course_terms (
+  course_id    bigint primary key references public.courses(id) on delete restrict,
+  origin       text not null check (origin in ('pass','converted')),
+  paid_on      date,                                                   -- 결제한 날(바꾼 시간은 원래 회차를 결제한 날 · 모르면 비움)
+  paid_won     int  check (paid_won is null or paid_won > 0),          -- 실제로 낸 금액(바꾼 시간은 원래 회차에 낸 돈)
+  hours        int  not null check (hours > 0),
+  off_air      boolean not null default false,
+  ends_on      date,                                                   -- 마지막으로 쓸 수 있는 날. 사정이 있으면 이 날만 미룬다
+  order_no     text unique,                                            -- 그로블 주문번호
+  payreq_id    bigint unique,                                          -- 결제 신청 번호 — 같은 신청으로 두 번 들어가지 않는다
+  bank_alert_id bigint unique,                                         -- 이 시간권의 입금 기록(bank_alerts.id) — 입금 하나에 시간권 하나
+  from_games   int  check (from_games is null or from_games > 0),      -- 바꾸기 전 회차 수
+  from_kind    text check (from_kind in ('lesson','course')),          -- 무엇을 바꿨나: 레슨 회차 · 직강 회차(개인레슨 불참에서 빠지는 시간이 다르다)
+  refunded_on  date,                                                   -- 원장이 「환불했다」고 답한 날. 그로블이 알려 온 환불은 course_refund_marks, 통장으로 돌려준 것은 payments 의 환불 줄로 안다(course_refund_)
+  refund_kept_at timestamptz,                                          -- 원장이 「계속 쓴다」고 답한 때. 이 뒤에 적힌 환불은 같은 날이라도 다시 묻는다
+  memo         text,
+  created_by   text,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+  constraint chk_course_terms_pass check (origin <> 'pass' or (paid_on is not null and paid_on >= date '2027-01-09' and paid_won is not null and ends_on is not null and ends_on >= paid_on)),
+  constraint chk_course_terms_converted check ((origin = 'converted') = (from_kind is not null) and (origin <> 'converted' or (ends_on is null and from_games is not null)))
+);
+alter table public.course_terms enable row level security;             -- 정책 없음 = 서버만
+create index if not exists ix_course_terms_ends on public.course_terms (ends_on) where ends_on is not null;
+
+-- 그로블이 알려 온 환불. 신청과 주문번호로 적어서 시간이 아직 안 들어간 신청의 환불도 남는다(course_pass_apply 가 보고 막는다). 같은 알림은 한 줄이다
+create table if not exists public.course_refund_marks (
+  id           bigint generated always as identity primary key,
+  key          text not null unique,                                   -- 같은 알림이 두 번 와도 한 줄
+  payreq_id    bigint not null,                                        -- 결제 신청 번호
+  order_no     text,                                                   -- 그로블 주문번호
+  day          date not null,                                          -- 알림을 받은 날
+  partial      boolean not null,                                       -- 일부 환불인가
+  won          int check (won is null or won > 0),                     -- 돌려준 금액(모르면 비움)
+  created_at   timestamptz not null default now()
+);
+alter table public.course_refund_marks enable row level security;
+create index if not exists ix_course_refund_marks_payreq on public.course_refund_marks (payreq_id);
+create index if not exists ix_course_refund_marks_order on public.course_refund_marks (order_no) where order_no is not null;
+
+-- 늦은 취소와 불참의 기록. 예약 하나에 한 줄이라 같은 취소가 두 번 처리돼도 두 번 붙지 않는다. 경고는 사람마다 센다.
+create table if not exists public.course_strikes (
+  id           bigint generated always as identity primary key,
+  booking_id   bigint not null unique references public.slot_bookings(id) on delete restrict,
+  student_id   bigint not null references public.students(id) on delete restrict,
+  course_id    bigint not null references public.courses(id) on delete restrict,
+  kind         text not null check (kind in ('warning','late','no_show')),
+  minutes      int  not null default 0 check (minutes >= 0),           -- 이 일로 빠진 분(세 번째 경고면 60)
+  units        numeric(6,2) not null default 0,                        -- courses.confirmed_units 에 더한 회차
+  warning_no   int,                                                    -- 경고일 때 몇 번째였나
+  cleared_by   bigint references public.course_strikes(id),            -- 이 경고를 0 으로 돌린 세 번째 경고
+  voided_at    timestamptz,                                            -- 되돌린 때(출석으로 고침 · 원장이 지움)
+  void_reason  text,
+  created_at   timestamptz not null default now()
+);
+alter table public.course_strikes enable row level security;
+create index if not exists ix_course_strikes_live on public.course_strikes (student_id) where kind = 'warning' and voided_at is null and cleared_by is null;
+create index if not exists ix_course_strikes_course on public.course_strikes (course_id);
+
+-- 원장에게 알릴 일. 서버가 읽어 원장에게만 보내고 sent_at 을 적는다. key 가 같으면 한 번만 쌓인다
+create table if not exists public.course_notices (
+  id           bigint generated always as identity primary key,
+  key          text not null unique,
+  kind         text not null check (kind in ('short','refund_booked')),   -- 출석에서 다 못 뺌 · 환불했는데 잡힌 예약이 있음
+  student_id   bigint not null references public.students(id) on delete cascade,
+  course_id    bigint not null references public.courses(id) on delete cascade,
+  detail       jsonb not null default '{}'::jsonb,
+  created_at   timestamptz not null default now(),
+  sent_at      timestamptz
+);
+alter table public.course_notices enable row level security;
+create index if not exists ix_course_notices_wait on public.course_notices (id) where sent_at is null;
+
+-- 시간권 결제 전 동의. 손님이 본 글 전문과 동의한 때는 서버가 적는다. 한 번 적으면 고치거나 지우지 못한다(서버 키에도 넣기와 읽기만 준다)
+create table if not exists public.pass_agreements (
+  id                  uuid primary key default gen_random_uuid(),
+  agreed_at           timestamptz not null default now(),
+  name                text not null check (char_length(name) between 1 and 40),
+  discord             text not null check (char_length(discord) between 1 and 60),
+  hours               int  not null check (hours > 0),
+  off_air             boolean not null,
+  won                 int  not null check (won > 0),
+  version             text not null,
+  terms_text          text not null check (char_length(terms_text) > 0),
+  adult               boolean not null,                                -- 만 19세 이상이라고 답했나
+  guardian_consent_id bigint,                                          -- 만 19세 미만이면 이어진 보호자 동의서(guardian_consents.id)
+  retention_until     date not null,                                   -- 동의한 날 + 5년(계약 기록)
+  constraint chk_pass_agreements_guardian check (adult or guardian_consent_id is not null)
+);
+alter table public.pass_agreements enable row level security;
+create index if not exists ix_pass_agreements_at on public.pass_agreements (agreed_at desc);
+revoke all on public.course_terms, public.course_refund_marks, public.course_strikes, public.course_notices, public.pass_agreements from public, anon, authenticated;
+revoke all on public.pass_agreements from service_role;
+grant select, insert on public.pass_agreements to service_role;
+
+-- 회차(소수 둘째 자리) ↔ 분. 12분 눈금에 맞춘다: 0.33회 = 60분 · 0.6회 = 108분 · 2.67회 = 480분
+create or replace function public.course_minutes_(p_units numeric) returns int
+language sql immutable set search_path = public as $$ select (round(p_units * 15) * 12)::int $$;
+-- 지금까지 쓴 회차에 분을 더할 때 늘어나는 회차. 쓴 시간을 모아 반올림해서 8시간을 다 쓰면 정확히 2.67회다
+create or replace function public.course_units_add_(p_used numeric, p_minutes int) returns numeric
+language sql immutable set search_path = public as $$ select round((course_minutes_(p_used) + p_minutes) / 180.0, 2) - p_used $$;
+create or replace function public.course_used_(p_course_id bigint) returns numeric
+language sql stable security definer set search_path = public as $$
+  select c.confirmed_units + coalesce((select sum(a.units) from course_attendance a where a.course_id = c.id and a.status = 'done'), 0)
+    from courses c where c.id = p_course_id $$;
+-- 새로 산 시간권에서 잡아 둔 예약이 쓸 분 — 개인레슨(정원 1)은 180, 여럿이 듣는 직강은 한 칸에 60. 전에 산 회차와 바꾼 시간은 전처럼 예약을 세지 않는다
+create or replace function public.course_held_(p_course_id bigint) returns int
+language sql stable security definer set search_path = public as $$
+  select coalesce(sum(case when s.capacity = 1 then 180 else 60 end), 0)::int
+    from slot_bookings b join trainer_slots s on s.id = b.slot_id
+   where exists (select 1 from course_terms t where t.course_id = p_course_id and t.origin = 'pass') and b.course_id = p_course_id and b.span_head_id is null and b.status in ('booked','pending_review') and s.lesson_type = 'course' $$;
+-- 전에 산 회차 — 같은 날 들은 1시간 칸(정원 2명 이상)은 3시간까지 묶어 1회다. 그날 것을 통째로 다시 세므로 하나를 취소해도 맞는다.
+--   1시간보다 긴 칸, 개인레슨, 칸 없이 적은 출석, 원장이 회차를 고친 줄은 건드리지 않는다. 시간으로 세는 강의에는 아무 일도 안 한다
+create or replace function public.course_day_bundle_(p_course_id bigint, p_day date) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform 1 from courses where id = p_course_id for update;
+  if exists (select 1 from course_terms where course_id = p_course_id) then return; end if;
+  with d as (
+    select a.id, sum(s.duration_min) over w as upto, sum(s.duration_min) over w - s.duration_min as before
+      from course_attendance a
+      join course_sessions s on s.id = a.session_id
+      join trainer_slots k on k.id = s.slot_id
+     where a.course_id = p_course_id and s.held_on = p_day and a.status = 'done' and s.status <> 'cancelled'
+       and k.capacity > 1 and s.duration_min <= 60 and a.units = a.units_auto and a.units <= 1
+    window w as (order by s.start_time nulls last, s.id rows unbounded preceding)),
+  u as (select id, ceil(upto / 180.0) - ceil(before / 180.0) as units from d)
+  update course_attendance a set units = u.units, units_auto = u.units from u where a.id = u.id and a.units <> u.units;
+end;
+$$;
+-- 그로블 주문번호 — 같은 주문이 「groble:번호」와 「번호」 두 모양으로 적힌다
+create or replace function public.course_order_(p_ref text) returns text
+language sql immutable set search_path = public as $$ select nullif(regexp_replace(btrim(coalesce(p_ref, '')), '^groble:', ''), '') $$;
+-- 그로블이 알려 온 환불(신청이나 주문번호로) — o_full 전액 · o_ask_at 마지막 일부 환불을 받은 때
+--   전액 = 전액 환불 알림이 왔거나, 일부 환불의 합이 낸 돈과 같거나, 알림 하나의 금액이 낸 돈 이상(그로블이 그때까지의 합을 보내는 때)
+create or replace function public.course_refund_notice_(p_payreq_id bigint, p_order_no text, p_won int, out o_full boolean, out o_ask_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select coalesce(bool_or(not m.partial) or max(m.won) >= p_won or sum(m.won) = p_won, false), max(m.created_at) filter (where m.partial)
+    from course_refund_marks m where m.payreq_id = p_payreq_id or m.order_no = p_order_no $$;
+-- 시간권을 환불했나 — 'refunded' 환불함 · 'unclear' 원장에게 물어야 함 · null 없음. 새로 산 시간권만 본다. 읽기만 한다(강의 상태는 안 바꾼다)
+--   환불함(답한 것과 상관없이) = 그로블 전액 환불 · 이 강의의 결제 줄이 모두 무효 · 이 강의나 같은 주문번호에 이어진 환불 줄의 합이 낸 돈 이상
+--   환불함 = 원장이 환불했다고 답함 · 아직 답한 적이 없는데 이 강의나 같은 주문번호에 이어진 환불 줄(kind refund 또는 음수)이 있음
+--   물어야 함 = 답하지 않은 그로블 일부 환불 · 「계속 쓴다」고 답한 뒤에 또 적힌 환불(같은 날이라도) · 어디에 쓴 환불인지 안 적힌 환불 줄
+create or replace function public.course_refund_(p_course_id bigint) returns text
+language sql stable security definer set search_path = public as $$
+  select case
+    when t.refunded_on is not null or n.o_full or l.won >= t.paid_won
+      or (exists (select 1 from payments p where p.course_id = c.id and p.amount > 0) and not exists (select 1 from payments p where p.course_id = c.id and p.amount > 0 and p.voided_at is null))
+      then 'refunded'
+    when n.o_ask_at > coalesce(t.refund_kept_at, '-infinity') then 'unclear'
+    when l.last_at > coalesce(t.refund_kept_at, '-infinity') then (case when t.refund_kept_at is null then 'refunded' else 'unclear' end)
+    when exists (select 1 from payments p where p.student_id = c.student_id and p.course_id is null and p.lesson_enrollment_id is null and p.voided_at is null
+                    and (p.kind = 'refund' or (p.amount < 0 and p.kind in ('course','adjust'))) and p.paid_at >= t.paid_on and p.created_at > coalesce(t.refund_kept_at, '-infinity')) then 'unclear' end
+    from course_terms t join courses c on c.id = t.course_id
+    cross join lateral course_refund_notice_(t.payreq_id, t.order_no, t.paid_won) n
+    cross join lateral (select sum(abs(p.amount)) as won, max(p.created_at) as last_at from payments p
+      where p.voided_at is null and (p.kind = 'refund' or p.amount < 0)
+        and (p.course_id = c.id or (p.student_id = c.student_id and p.course_id is null and p.lesson_enrollment_id is null
+             and course_order_(p.deposit_ref) in (select course_order_(o.deposit_ref) from payments o where o.course_id = c.id and o.amount > 0)))) l
+   where t.course_id = p_course_id and t.origin = 'pass' $$;
+-- 지금 쓸 수 있는 강의인가 — 남은 것이 있고, 시간권이면 이용 기간이 안 끝났고 환불하지 않았다
+create or replace function public.course_usable_(p_course_id bigint) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(course_units_left(p_course_id), 1) > 0
+     and not exists (select 1 from course_terms t where t.course_id = p_course_id and t.ends_on < (now() at time zone 'Asia/Seoul')::date)
+     and course_refund_(p_course_id) is distinct from 'refunded' $$;
+-- 이 강의로 그 자리를 잡을 수 있나 — null 이면 된다. 전에 산 회차와 바꾼 시간은 전처럼 남은 회차가 0보다 큰지만 본다
+--   새로 산 시간권만: 환불함 · 기간이 수업 날보다 먼저 끝남 · 잡아 둔 예약을 빼면 모자람(개인레슨은 3시간, 여럿이 듣는 직강은 조금이라도)
+create or replace function public.course_book_block_(p_course_id bigint, p_capacity int, p_start timestamptz) returns text
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_left numeric := course_units_left(p_course_id);
+  v_ends date;
+  v_pass boolean;
+begin
+  select t.ends_on into v_ends from course_terms t where t.course_id = p_course_id and t.origin = 'pass';
+  v_pass := found;
+  if v_pass and course_refund_(p_course_id) = 'refunded' then return 'pass_refunded'; end if;
+  if v_pass and v_ends < (p_start at time zone 'Asia/Seoul')::date then return 'period_ended'; end if;
+  if v_left <= 0 then return 'no_units_left'; end if;
+  if v_pass and v_left is not null and course_minutes_(v_left) - course_held_(p_course_id) < (case when p_capacity = 1 then 180 else 1 end) then return 'hours_short'; end if;
+  return null;
+end;
+$$;
+-- 강의를 안 고른 예약에 쓸 강의 — course_pick 과 같은 차례로 보되, 막힌 강의는 건너뛰고 되는 강의를 쓴다. 되는 것이 없으면 첫 강의와 그 까닭
+create or replace function public.course_book_pick_(p_student_id bigint, p_level text, p_capacity int, p_start timestamptz, out o_course_id bigint, out o_block text)
+language plpgsql stable security definer set search_path = public as $$
+declare
+  r record;
+  v_block text;
+begin
+  for r in
+    select c.id from courses c, lateral (select course_usable_(c.id) as ok) u
+     where c.student_id = p_student_id and c.status = 'active' and (c.level = p_level or (p_level is null and c.level in ('초급반','중급반','심화반')))
+     order by u.ok desc, case when u.ok then c.started_on end asc, c.started_on desc, c.id desc
+  loop
+    v_block := course_book_block_(r.id, p_capacity, p_start);
+    if o_course_id is null or v_block is null then o_course_id := r.id; o_block := v_block; end if;
+    exit when v_block is null;
+  end loop;
+end;
+$$;
+create or replace function public.course_kst_(p_at timestamptz) returns text
+language sql immutable set search_path = public as $$ select to_char(p_at at time zone 'Asia/Seoul', 'YYYY-MM-DD"T"HH24:MI:SS') || '+09:00' $$;
+
+-- 불참하면 빠지는 분 — 새로 산 시간권: 여럿 60 · 개인레슨 180. 바꾼 시간은 바꾸기 전에 빠지던 만큼을 넘지 않는다:
+--   레슨 회차였으면 개인레슨만 108(전에는 5회 = 3시간이 빠졌다) · 직강 회차였으면 0(전에도 안 빠졌다). 전에 산 회차는 0
+create or replace function public.course_no_show_minutes_(p_origin text, p_from_kind text, p_solo boolean) returns int
+language sql immutable set search_path = public as $$
+  select case when p_origin = 'pass' then (case when p_solo then 180 else 60 end) when p_origin = 'converted' and p_from_kind = 'lesson' and p_solo then 108 else 0 end $$;
+
+-- ── 취소 규칙 한 곳 ─────────────────────────────────────────────────────────────────────────────
+--   잡힌 예약은 p_booking_id, 아직 안 잡은 자리는 p_slot_id(강의를 골랐으면 p_course_id 도). p_at 은 시험할 때만 쓴다.
+--   서버 · 앱 · 유비서가 모두 이 값을 그대로 쓴다. 정각은 「까지」에 든다.
+create or replace function public.course_cancel_info(
+  p_student_id bigint, p_booking_id bigint default null, p_slot_id bigint default null, p_course_id bigint default null, p_at timestamptz default null)
+returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  v_now   timestamptz := coalesce(p_at, now());
+  v_b     slot_bookings%rowtype;
+  v_s     trainer_slots%rowtype;
+  v_cid   bigint;
+  v_org   text;
+  v_kind  text;
+  v_new   boolean;
+  v_solo  boolean;
+  v_until timestamptz;
+  v_warn  timestamptz;
+  v_now_is text;
+  v_no    int;
+  v_min   int;
+  v_abs   int;
+begin
+  if p_student_id is null or (p_booking_id is null and p_slot_id is null) then return jsonb_build_object('error','invalid_body'); end if;
+  if p_booking_id is not null then
+    select * into v_b from slot_bookings where id = p_booking_id;
+    if not found or v_b.student_id <> p_student_id or v_b.span_head_id is not null or v_b.status not in ('booked','pending_review') then
+      return jsonb_build_object('error','not_found');
+    end if;
+  end if;
+  select * into v_s from trainer_slots where id = coalesce(v_b.slot_id, p_slot_id);
+  if not found then return jsonb_build_object('error','not_found'); end if;
+  if v_s.lesson_type is distinct from 'course' then return jsonb_build_object('error','not_course_slot'); end if;
+
+  if v_b.id is not null then v_cid := v_b.course_id;
+  elsif p_course_id is not null then
+    select c.id into v_cid from courses c where c.id = p_course_id and c.student_id = p_student_id;
+    if v_cid is null then return jsonb_build_object('error','no_course'); end if;
+  else
+    select k.o_course_id into v_cid from course_book_pick_(p_student_id, v_s.course_level, v_s.capacity, v_s.slot_start) k;
+    if v_cid is null then return jsonb_build_object('error','no_course'); end if;
+  end if;
+
+  select t.origin, t.from_kind into v_org, v_kind from course_terms t where t.course_id = v_cid;
+  v_new  := coalesce(v_org = 'pass', false);
+  v_solo := v_s.capacity = 1;
+  v_until := case
+    when v_new and v_solo then (((v_s.slot_start at time zone 'Asia/Seoul')::date - 1) + time '21:00') at time zone 'Asia/Seoul'
+    when v_new then v_s.slot_start - interval '3 hours'
+    else v_s.slot_start - interval '1 hour' end;      -- 전에 산 회차와 바꾼 시간은 개인레슨도 전처럼 1시간 전까지
+  v_warn := case when v_new and not v_solo then v_s.slot_start - interval '1 hour' end;
+  v_abs  := course_no_show_minutes_(v_org, v_kind, v_solo);
+
+  v_now_is := case
+    when v_now >= v_s.slot_start then 'blocked'
+    when v_now <= v_until then 'free'
+    when not v_new then 'blocked'
+    when v_now <= v_warn then 'warning'
+    else 'deduct' end;
+  if v_now_is = 'warning' then
+    select count(*) + 1 into v_no from course_strikes
+     where student_id = p_student_id and kind = 'warning' and voided_at is null and cleared_by is null;
+    if v_no >= 3 then v_no := 3; v_min := 60; end if;
+  elsif v_now_is = 'deduct' then v_min := v_abs;
+  end if;
+  if v_min is not null then v_min := least(v_min, greatest(coalesce(course_minutes_(course_units_left(v_cid)), v_min), 0)); end if;      -- 남은 시간보다 더 빼지 않는다
+
+  return jsonb_build_object('newRule', v_new, 'until', course_kst_(v_until), 'warnUntil', course_kst_(v_warn),
+    'ifNow', v_now_is, 'warningNo', v_no, 'deductMinutes', v_min, 'noShowMinutes', v_abs,
+    'nextChangeAt', course_kst_(case v_now_is when 'free' then v_until when 'warning' then v_warn when 'deduct' then v_s.slot_start end),
+    'bookingId', v_b.id, 'slotId', v_s.id, 'courseId', v_cid, 'personal', v_solo);
+end;
+$$;
+
+-- 목록 화면용 — 여럿을 한 번에. [{"studentId":1,"bookingId":2}, {"studentId":1,"slotId":3,"courseId":4}] 를 주면 같은 순서로 돌려준다(300개까지)
+create or replace function public.course_cancel_infos(p_items jsonb)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select case when jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items) > 300 then jsonb_build_object('error','invalid_body')
+    else (select coalesce(jsonb_agg(course_cancel_info((x.v->>'studentId')::bigint, (x.v->>'bookingId')::bigint, (x.v->>'slotId')::bigint, (x.v->>'courseId')::bigint) order by x.n), '[]'::jsonb)
+            from jsonb_array_elements(p_items) with ordinality x(v, n)) end $$;
+
+-- 한 사람의 경고와 차감은 한 줄로 선다(동시에 두 예약을 취소해도 세 번째가 두 번 되지 않게)
+create or replace function public.course_strike_lock_(p_student_id bigint) returns void
+language sql security definer set search_path = public as $$ select pg_advisory_xact_lock(9809, (p_student_id % 2147483647)::int) $$;
+
+-- 예약 하나의 늦은 취소나 불참을 적고 그만큼 뺀다. 부르는 쪽과 한 묶음이라 한 번에 되거나 다 안 된다.
+create or replace function public.course_strike_apply_(p_booking_id bigint, p_kind text, p_minutes int, p_warning_no int default null)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  v_b  slot_bookings%rowtype;
+  v_u  numeric := 0;
+  v_id bigint;
+  v_m  int := coalesce(p_minutes, 0);
+begin
+  select * into v_b from slot_bookings where id = p_booking_id;
+  if v_b.course_id is null then return; end if;
+  if exists (select 1 from course_strikes where booking_id = p_booking_id and voided_at is null) then return; end if;
+  if v_m > 0 then
+    perform 1 from courses where id = v_b.course_id for update;
+    v_m := least(v_m, greatest(coalesce(course_minutes_(course_units_left(v_b.course_id)), v_m), 0));      -- 남은 시간보다 더 빼지 않는다
+    v_u := course_units_add_(course_used_(v_b.course_id), v_m);
+    update courses set confirmed_units = confirmed_units + v_u, updated_at = now() where id = v_b.course_id;
+  end if;
+  insert into course_strikes (booking_id, student_id, course_id, kind, minutes, units, warning_no)
+    values (p_booking_id, v_b.student_id, v_b.course_id, p_kind, v_m, v_u, p_warning_no)
+  on conflict (booking_id) do update set kind = excluded.kind, minutes = excluded.minutes, units = excluded.units, warning_no = excluded.warning_no,
+    course_id = excluded.course_id, cleared_by = null, voided_at = null, void_reason = null, created_at = now()
+  returning id into v_id;
+  if p_kind = 'warning' and p_warning_no >= 3 then      -- 세 번째 — 남아 있던 경고를 0 으로 돌린다(자기 것도)
+    update course_strikes set cleared_by = v_id
+     where student_id = v_b.student_id and kind = 'warning' and voided_at is null and cleared_by is null;
+  end if;
+end;
+$$;
+
+-- 적은 것을 되돌린다 — 뺀 시간을 돌려주고, 세 번째 경고였으면 앞의 두 경고를 다시 살린다. 두 번 불러도 한 번만 된다.
+create or replace function public.course_strike_void(p_booking_id bigint, p_reason text default null)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_k course_strikes%rowtype;
+begin
+  select * into v_k from course_strikes where booking_id = p_booking_id;
+  if not found then return jsonb_build_object('error','not_found'); end if;
+  perform course_strike_lock_(v_k.student_id);
+  select * into v_k from course_strikes where booking_id = p_booking_id for update;
+  if v_k.voided_at is not null then return jsonb_build_object('error','already_voided'); end if;
+  if v_k.cleared_by is not null and v_k.cleared_by <> v_k.id then      -- 세 번째 경고로 이미 1시간이 빠졌다. 그 세 번째를 되돌려야 시간이 돌아온다
+    return jsonb_build_object('error','void_third_first', 'thirdBookingId', (select booking_id from course_strikes where id = v_k.cleared_by));
+  end if;
+  if v_k.units <> 0 then
+    update courses set confirmed_units = greatest(confirmed_units - v_k.units, 0), updated_at = now() where id = v_k.course_id;
+  end if;
+  update course_strikes set voided_at = now(), void_reason = p_reason, cleared_by = null where id = v_k.id;
+  update course_strikes set cleared_by = null where cleared_by = v_k.id;
+  return jsonb_build_object('voided', true, 'bookingId', p_booking_id, 'minutesBack', v_k.minutes, 'unitsLeft', course_units_left(v_k.course_id));
+end;
+$$;
+
+-- 불참 — 예약이 no_show 가 되면 규칙대로 빼고, 출석으로 고치면 돌려준다. 시간으로 세는 강의의 직강 칸만 본다.
+--   출석을 취소해서 no_show 가 된 것은 빼지 않는다(mri.no_show_charge = off). 정말 안 온 것이면 cancel_course_hours 에 p_no_show 를 준다
+create or replace function public.course_no_show_trg_() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_s   trainer_slots%rowtype;
+  v_org text;
+  v_kind text;
+  v_min int;
+begin
+  if new.course_id is null or new.span_head_id is not null then return null; end if;
+  select t.origin, t.from_kind into v_org, v_kind from course_terms t where t.course_id = new.course_id;
+  if v_org is null then return null; end if;
+  select * into v_s from trainer_slots where id = new.slot_id;
+  if v_s.lesson_type is distinct from 'course' then return null; end if;
+  if new.status = 'no_show' then
+    v_min := course_no_show_minutes_(v_org, v_kind, v_s.capacity = 1);
+    if v_min > 0 and coalesce(current_setting('mri.no_show_charge', true), '') <> 'off' then
+      perform course_strike_lock_(new.student_id);
+      perform course_strike_apply_(new.id, 'no_show', v_min);
+    end if;
+  elsif exists (select 1 from course_strikes where booking_id = new.id and kind = 'no_show' and voided_at is null) then
+    perform course_strike_void(new.id, '불참 표시를 고침');
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists trg_course_no_show on public.slot_bookings;
+create trigger trg_course_no_show after update of status on public.slot_bookings
+  for each row when (old.status is distinct from new.status and (new.status = 'no_show' or old.status = 'no_show'))
+  execute function public.course_no_show_trg_();
+
+-- ── 출석에서 빠지는 시간 ─────────────────────────────────────────────────────────────────────────
+--   여럿이 듣는 직강은 1시간 단위로 그날 연 길이까지. 처음 값 = 3시간 · 연 길이 · 남은 시간 가운데 가장 작은 쪽(적어도 1시간). 개인레슨(정원 1)은 늘 3시간
+--   남은 시간이 모자라도 막지 않고 0 까지만 뺀다. 새로 산 시간권은 이미 잡아 둔 다른 예약의 몫(course_held_)도 남겨 둔다. 다 못 뺐으면 원장에게 알린다(course_notices)
+--   반환 { minutes: 실제로 빠진 분, asked: 빼려던 분 }. course_terms 줄이 없는 강의는 손대지 않고 null
+create or replace function public.course_attendance_minutes_(p_session_id bigint, p_course_id bigint, p_minutes int)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_a    course_attendance%rowtype;
+  v_dur  int;
+  v_day  date;
+  v_solo boolean;
+  v_used numeric;
+  v_tot  numeric;
+  v_left int;      -- 이 출석을 빼기 전에 남은 분(셀 수 없는 강의면 null)
+  v_can  int;      -- 그 가운데 다른 예약 몫을 빼고 쓸 수 있는 분
+  v_max  int;
+  v_def  int;
+  v_ask  int;
+  v_min  int;
+begin
+  perform 1 from courses where id = p_course_id for update;
+  if not exists (select 1 from course_terms where course_id = p_course_id) then
+    if p_minutes is not null then raise exception using errcode = 'P0001', message = 'invalid_minutes'; end if;
+    return null;
+  end if;
+  select * into v_a from course_attendance where session_id = p_session_id and course_id = p_course_id and status = 'done' for update;
+  if not found then return null; end if;
+  select x.duration_min, x.held_on, coalesce(s.capacity = 1, false) into v_dur, v_day, v_solo
+    from course_sessions x left join trainer_slots s on s.id = x.slot_id where x.id = p_session_id;
+  v_used := course_used_(p_course_id) - v_a.units;
+  select units_total into v_tot from courses where id = p_course_id;
+  if v_tot is not null then
+    v_left := greatest(course_minutes_(v_tot) - course_minutes_(v_used), 0);
+    v_can  := greatest(v_left - course_held_(p_course_id), 0);
+  end if;
+  if v_solo then
+    v_def := 180;
+    if p_minutes is not null and p_minutes <> 180 then raise exception using errcode = 'P0001', message = 'invalid_minutes'; end if;
+  else
+    v_max := greatest(v_dur / 60 * 60, 60);
+    v_def := least(180, v_max, greatest(coalesce(v_left, 180) / 60 * 60, 60));
+    if p_minutes < 60 or p_minutes > v_max or p_minutes % 60 <> 0 then raise exception using errcode = 'P0001', message = 'invalid_minutes'; end if;
+  end if;
+  v_ask := coalesce(p_minutes, v_def);
+  v_min := least(v_ask, coalesce(v_can, v_ask));
+  update course_attendance set units = course_units_add_(v_used, v_min), units_auto = course_units_add_(v_used, least(v_def, coalesce(v_can, v_def))),
+         adjust_reason = case when v_ask = v_def then adjust_reason else coalesce(adjust_reason, '들은 시간 ' || v_ask / 60 || '시간') end
+   where id = v_a.id;
+  if v_min < v_ask then
+    insert into course_notices (key, kind, student_id, course_id, detail)
+      select 'short:' || v_a.id, 'short', c.student_id, c.id, jsonb_build_object('heldOn', v_day, 'askedMinutes', v_ask, 'minutes', v_min, 'heldMinutes', v_left - v_can) from courses c where c.id = p_course_id
+    on conflict (key) do nothing;
+  end if;
+  return jsonb_build_object('minutes', v_min, 'asked', v_ask);
+end;
+$$;
+
+-- 출석 적기 + 시간. 앞의 인자는 record_course_attendance 와 같고 p_minutes 만 더 있다: [{"studentId":1,"minutes":60}]. 틀리면 아무것도 쓰지 않는다
+create or replace function public.record_course_hours(
+  p_trainer_id bigint, p_slot_id bigint, p_present bigint[], p_held_on date default null, p_level text default null, p_start_time time default null,
+  p_duration_min int default null, p_actor text default null, p_same_day_ok boolean default false, p_mark_absent boolean default false, p_minutes jsonb default null)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_out jsonb;
+  v_rec jsonb := '[]'::jsonb;
+  v_r   jsonb;
+  v_m   jsonb;
+  v_ask int;
+  v_left numeric;
+begin
+  if p_minutes is not null and (jsonb_typeof(p_minutes) <> 'array' or exists (
+       select 1 from jsonb_array_elements(p_minutes) x where jsonb_typeof(x->'studentId') is distinct from 'number' or jsonb_typeof(x->'minutes') is distinct from 'number'
+          or (x->>'minutes') !~ '^[0-9]{2,4}$' or not ((x->>'studentId')::bigint = any(p_present)))) then
+    return jsonb_build_object('error','invalid_minutes');
+  end if;
+  begin
+    v_out := record_course_attendance(p_trainer_id, p_slot_id, p_present, p_held_on, p_level, p_start_time, p_duration_min, p_actor, p_same_day_ok, p_mark_absent);
+    if v_out ? 'error' then return v_out; end if;
+    for v_r in select * from jsonb_array_elements(v_out->'recorded') loop
+      select (x->>'minutes')::int into v_ask from jsonb_array_elements(coalesce(p_minutes, '[]'::jsonb)) x where (x->>'studentId')::bigint = (v_r->>'studentId')::bigint limit 1;
+      v_m := course_attendance_minutes_((v_out->>'sessionId')::bigint, (v_r->>'courseId')::bigint, v_ask);
+      v_left := course_units_left((v_r->>'courseId')::bigint);
+      v_rec := v_rec || jsonb_build_array(v_r || jsonb_build_object('unitsLeft', v_left, 'overdrawn', coalesce(v_left < 0, false))
+                                              || case when v_m is null then '{}'::jsonb else jsonb_build_object('deductMinutes', v_m->'minutes', 'shortMinutes', (v_m->>'asked')::int - (v_m->>'minutes')::int) end);
+    end loop;
+  exception when sqlstate 'P0001' then
+    return jsonb_build_object('error', sqlerrm);
+  end;
+  return v_out || jsonb_build_object('recorded', v_rec);
+end;
+$$;
+
+-- 원장 「출석 추가 · 보강」 + 시간
+create or replace function public.correct_course_hours(
+  p_trainer_id bigint, p_kind text, p_student_id bigint, p_held_on date default null, p_level text default null, p_slot_id bigint default null, p_start_time time default null,
+  p_duration_min int default null, p_reason text default null, p_actor text default null, p_same_day_ok boolean default false, p_minutes int default null)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_out jsonb;
+  v_r   jsonb;
+  v_m   jsonb;
+  v_left numeric;
+begin
+  begin
+    v_out := correct_course_attendance(p_trainer_id, p_kind, p_student_id, p_held_on, p_level, p_slot_id, p_start_time, p_duration_min, p_reason, p_actor, p_same_day_ok);
+    if v_out ? 'error' then return v_out; end if;
+    v_r := v_out->'recorded'->0;
+    v_m := course_attendance_minutes_((v_out->>'sessionId')::bigint, (v_r->>'courseId')::bigint, p_minutes);
+  exception when sqlstate 'P0001' then
+    return jsonb_build_object('error', sqlerrm);
+  end;
+  v_left := course_units_left((v_r->>'courseId')::bigint);
+  return v_out || jsonb_build_object('recorded', jsonb_build_array(v_r || jsonb_build_object('unitsLeft', v_left, 'overdrawn', coalesce(v_left < 0, false))
+                                              || case when v_m is null then '{}'::jsonb else jsonb_build_object('deductMinutes', v_m->'minutes', 'shortMinutes', (v_m->>'asked')::int - (v_m->>'minutes')::int) end));
+end;
+$$;
+
+-- 이용 기간이 곧 끝나는 분 — 유비서가 부른다. 30 은 30~8일, 7 은 7~0일 남은 동안 나온다. 보냈는지는 봇이 noticeKey 로 기억한다
+--   환불한 시간권은 저절로 빠진다. refundCheck 가 true 면 어디에 쓴 환불인지 모르는 줄이 있는 분이라 수강생에게 보내지 말고 원장에게 묻는다
+create or replace function public.course_pass_ending(p_today date default null)
+returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('studentId', c.student_id, 'courseId', c.id, 'endsOn', t.ends_on, 'daysLeft', d.stage,
+           'hoursLeft', course_minutes_(course_units_left(c.id)) / 60, 'refundCheck', f.state is not null, 'noticeKey', 'pass-end:' || c.id || ':' || t.ends_on || ':' || d.stage) order by t.ends_on, c.id), '[]'::jsonb)
+    from course_terms t join courses c on c.id = t.course_id
+    cross join lateral (select case when t.ends_on - coalesce(p_today, (now() at time zone 'Asia/Seoul')::date) <= 7 then 7 else 30 end as stage) d
+    cross join lateral (select course_refund_(c.id) as state) f
+   where t.origin = 'pass' and c.status = 'active' and course_minutes_(course_units_left(c.id)) >= 60
+     and t.ends_on - coalesce(p_today, (now() at time zone 'Asia/Seoul')::date) between 0 and 30
+     and f.state is distinct from 'refunded' $$;
+
+-- 그로블이 환불을 알려 왔다 — 전액이면 시간권을 막고, 일부면 원장에게 묻게만 한다. 시간이 아직 안 들어간 신청도 적어 둔다
+--   반환: in 들어가 있는 시간권 · wait 아직 안 들어간 신청(전액이면 course_pass_apply 가 막는다) · null 시간권이 아님
+create or replace function public.course_refund_mark(p_payreq_id bigint, p_day date, p_partial boolean, p_won int default null, p_key text default null) returns text
+language plpgsql security definer set search_path = public as $$
+declare
+  r       payment_requests%rowtype;
+  v_order text;
+  v_in    boolean;
+  v_won   int := case when p_won > 0 then p_won end;
+begin
+  perform pg_advisory_xact_lock(9810, 1);      -- course_pass_apply 와 같은 자물쇠 — 넣는 중이면 끝난 뒤에 적는다
+  select * into r from payment_requests where id = p_payreq_id;
+  if not found then return null; end if;
+  if r.pay_channel = 'groble' then v_order := course_order_(r.deposit_ref); end if;
+  v_in := exists (select 1 from course_terms t where t.origin = 'pass' and (t.payreq_id = p_payreq_id or t.order_no = v_order));
+  if not v_in and (r.kind is distinct from '강의' or r.payment_id is not null or r.paid_on < date '2027-01-09') then return null; end if;
+  insert into course_refund_marks (key, payreq_id, order_no, day, partial, won)
+    values (coalesce(p_key, p_payreq_id || ':' || p_day || ':' || coalesce(p_partial, false) || ':' || coalesce(v_won::text, '')), p_payreq_id, v_order, p_day, coalesce(p_partial, false), v_won)
+    on conflict (key) do nothing;
+  return case when v_in then 'in' else 'wait' end;
+end;
+$$;
+-- 원장의 답 — refunded = 환불했다(새 예약과 이용 기간 알림이 멈춘다) · kept = 계속 쓴다(다시 예약이 되고 알림도 간다). 돈과 결제 기록은 건드리지 않는다
+--   낸 돈을 모두 돌려준 시간권은 kept 라고 답해도 refunded 그대로다(state 로 돌려준다)
+create or replace function public.course_refund_answer(p_course_id bigint, p_answer text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_day date := (now() at time zone 'Asia/Seoul')::date;
+begin
+  if p_answer is null or p_answer not in ('refunded','kept') then return jsonb_build_object('error','invalid_body'); end if;
+  update course_terms set refunded_on = case when p_answer = 'refunded' then coalesce(refunded_on, v_day) end,
+         refund_kept_at = case when p_answer = 'kept' then now() end, updated_at = now()
+   where course_id = p_course_id and origin = 'pass';
+  if not found then return jsonb_build_object('error','not_found'); end if;
+  return jsonb_build_object('ok', true, 'courseId', p_course_id, 'state', course_refund_(p_course_id));
+end;
+$$;
+
+-- 원장에게 아직 안 알린 일 — 서버가 주기마다 부른다. 환불한 시간권에 앞으로 잡힌 예약이 있으면 여기서 한 줄 쌓는다(예약은 지우지 않는다)
+create or replace function public.course_notices_due() returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into course_notices (key, kind, student_id, course_id, detail)
+    select 'refund_booked:' || b.course_id || ':' || min(b.id), 'refund_booked', b.student_id, b.course_id, jsonb_build_object('starts', jsonb_agg(course_kst_(s.slot_start) order by s.slot_start))
+      from course_terms t join slot_bookings b on b.course_id = t.course_id join trainer_slots s on s.id = b.slot_id
+     where t.origin = 'pass' and b.status in ('booked','pending_review') and b.span_head_id is null and s.slot_start > now() and course_refund_(t.course_id) = 'refunded'
+       and not exists (select 1 from course_notices n where n.course_id = t.course_id and n.kind = 'refund_booked' and n.created_at > now() - interval '7 days')
+     group by b.course_id, b.student_id
+  on conflict (key) do nothing;
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', n.id, 'kind', n.kind, 'studentId', n.student_id, 'courseId', n.course_id, 'detail', n.detail) order by n.id), '[]'::jsonb)
+            from (select * from course_notices where sent_at is null order by id limit 20) n);
+end;
+$$;
+
+-- 원장이 출석을 취소할 때 — 기본은 우리 사정(잘못 적음)이라 시간이 돌아오고 아무것도 안 빠진다. 정말 안 온 것이면 p_no_show 를 true 로 준다(불참 규칙대로 빠진다)
+create or replace function public.cancel_course_hours(p_trainer_id bigint, p_attendance_id bigint, p_reason text default null, p_actor text default null, p_no_show boolean default false)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_out jsonb;
+  v_bid bigint;
+begin
+  perform set_config('mri.no_show_charge', case when p_no_show then 'on' else 'off' end, true);
+  v_out := cancel_course_attendance(p_trainer_id, p_attendance_id, p_reason, p_actor);
+  perform set_config('mri.no_show_charge', '', true);
+  if v_out ? 'error' then return v_out; end if;
+  select b.id into v_bid from course_attendance a join course_sessions s on s.id = a.session_id join slot_bookings b on b.slot_id = s.slot_id and b.course_id = a.course_id and b.span_head_id is null
+   where a.id = p_attendance_id and b.status = 'no_show' limit 1;
+  return v_out || jsonb_build_object('unitsLeft', course_units_left((v_out->>'courseId')::bigint),
+    'deductMinutes', coalesce((select k.minutes from course_strikes k where k.booking_id = v_bid and k.kind = 'no_show' and k.voided_at is null), 0));
+end;
+$$;
+
+-- 값표 — hour-pass.js 의 PASSES 와 같은 값이다(scripts/course-pass.test.cjs 가 견준다). 값을 바꾸면 이 함수도 같이 바꾼다
+create or replace function public.course_pass_price_(p_hours int, p_off_air boolean) returns int
+language sql immutable set search_path = public as $$
+  select case when p_off_air then won_off else won end from (values (8, 99000, 150000), (24, 290000, 440000), (48, 550000, 830000)) x(hours, won, won_off) where hours = p_hours $$;
+
+-- ── 산 시간 넣기 ────────────────────────────────────────────────────────────────────────────────
+--   승인된 결제 신청(kind 강의) 하나로 강의 · 결제 · 조건을 한 번에 넣고 신청에 이어 준다. 같은 신청 · 같은 주문번호 · 같은 입금으로는 한 번만 된다.
+--   금액이 값표와 다르거나 입금 기록을 가릴 수 없으면 넣지 않고 까닭을 돌려준다. 원장이 확인한 것만 p_owner_ok 에 적으면 그것만 넘어간다: 'price' · 'deposit' · 'order' · 'price,deposit'(같은 신청 · 주문번호는 그래도 한 번)
+create or replace function public.course_pass_apply(p_payreq_id bigint, p_hours int, p_paid_on date default null, p_off_air boolean default false, p_level text default null, p_actor text default null, p_owner_ok text default null)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  r        payment_requests%rowtype;
+  v_n      int;
+  v_order  text;
+  v_dep    bigint;
+  v_free   bigint[];
+  v_ok     text[] := string_to_array(replace(coalesce(p_owner_ok, ''), ' ', ''), ',');      -- 원장이 눈으로 확인한 것: price(금액) · deposit(입금) · order(주문번호 없음)
+  v_day    date;
+  v_start  date;
+  v_level  text;
+  v_owner  bigint;
+  v_cid    bigint;
+  v_pid    bigint;
+  v_fee    int;
+  v_locked text;
+  v_mark   text := 'payreq#' || p_payreq_id;
+  v_name   boolean := false;      -- 이름이 다른데 금액만 같아서 이어진 입금인가
+begin
+  perform pg_advisory_xact_lock(9810, 1);      -- 시간권은 한 번에 하나씩 넣는다. 신청 두 개가 같은 순간에 승인돼도 입금 하나를 나눠 쓰지 못한다
+  select * into r from payment_requests where id = p_payreq_id for update;
+  if not found then return jsonb_build_object('error','not_found'); end if;
+  select course_id into v_cid from course_terms where payreq_id = p_payreq_id;
+  if v_cid is not null then return jsonb_build_object('ok', true, 'courseId', v_cid, 'repeated', true); end if;
+  if r.status <> 'approved' then return jsonb_build_object('error','not_approved'); end if;
+  if r.kind <> '강의' then return jsonb_build_object('error','not_pass'); end if;
+  if r.payment_id is not null then return jsonb_build_object('error','payment_linked'); end if;           -- 손으로 넣은 결제에 이미 이어졌다
+  if r.student_id is null then return jsonb_build_object('error','no_student'); end if;
+  if p_hours is null or p_hours < 1 or p_hours > 480 or r.amount is null or r.amount < 1 then return jsonb_build_object('error','invalid_body'); end if;
+  -- 이미 전액 환불한 주문이면 넣지 않는다. 원장이 확인했다고 해도(p_owner_ok) 넘어가지 않는다
+  v_order := course_order_(r.deposit_ref);
+  if (select o_full from course_refund_notice_(p_payreq_id, case when r.pay_channel = 'groble' then v_order end, r.amount))
+     or (select sum(abs(p.amount)) from payments p where p.student_id = r.student_id and course_order_(p.deposit_ref) = v_order and p.course_id is null and p.lesson_enrollment_id is null
+           and p.voided_at is null and (p.kind = 'refund' or p.amount < 0)) >= r.amount then
+    return jsonb_build_object('error','refunded');
+  end if;
+  v_day := coalesce(p_paid_on, r.paid_on);
+  if v_day is null then return jsonb_build_object('error','paid_on_needed'); end if;
+  if v_day < date '2027-01-09' then return jsonb_build_object('error','before_pass'); end if;      -- 새 규칙은 1월 9일부터 산 것만
+  if v_day > (now() at time zone 'Asia/Seoul')::date then return jsonb_build_object('error','future_date'); end if;
+  if p_level is not null and p_level not in ('초급반','중급반','심화반') then return jsonb_build_object('error','invalid_body'); end if;
+  v_n := greatest(coalesce((to_jsonb(r)->>'quantity')::int, 1), 1);
+  if not 'price' = any(v_ok) and (p_hours % v_n <> 0 or r.amount is distinct from course_pass_price_(p_hours / v_n, coalesce(p_off_air, false)) * v_n) then return jsonb_build_object('error','price_mismatch'); end if;
+  if r.pay_channel = 'groble' then
+    if v_order is null and not 'order' = any(v_ok) then return jsonb_build_object('error','order_needed'); end if;
+    if exists (select 1 from course_terms where order_no = v_order) then return jsonb_build_object('error','order_used'); end if;
+  else
+    v_order := null;
+    -- 통장 입금 — 이 신청에 이어진 입금 기록, 없으면 이 입금이 만든 신청(requested_by = bank:번호)
+    select a.id into v_dep from bank_alerts a where a.match_kind = 'payment_request' and a.match_ref = p_payreq_id and a.direction is distinct from 'out' order by a.id limit 1;
+    if v_dep is null and r.requested_by ~ '^bank:[0-9]{1,15}$' then
+      select a.id into v_dep from bank_alerts a where a.id = substr(r.requested_by, 6)::bigint and (a.match_kind is null or (a.match_kind = 'payment_request' and a.match_ref = p_payreq_id));
+    end if;
+    if v_dep is null and coalesce(r.pay_channel, 'transfer') = 'transfer' and exists (select 1 from bank_alerts a where a.direction = 'in' and a.amount = r.amount
+         and (coalesce(a.occurred_at, a.posted_at, a.received_at) at time zone 'Asia/Seoul')::date between v_day - 1 and v_day + 1) then
+      -- 이어지지 않았으면 같은 금액, 하루 안팎의 입금 가운데 아무도 안 쓴 것을 찾는다. 이름이 같은 것이 먼저고, 가릴 수 없으면 넣지 않는다
+      select array_agg(a.id order by a.id) into v_free from bank_alerts a
+       where a.direction = 'in' and a.amount = r.amount and a.match_kind is null and not exists (select 1 from course_terms t where t.bank_alert_id = a.id)
+         and (coalesce(a.occurred_at, a.posted_at, a.received_at) at time zone 'Asia/Seoul')::date between v_day - 1 and v_day + 1;
+      select a.id into v_dep from bank_alerts a where a.id = any(v_free) and regexp_replace(a.counterparty, '\s', '', 'g') = regexp_replace(r.student_name, '\s', '', 'g') order by a.id limit 1;
+      if v_dep is null and cardinality(v_free) = 1 then
+        v_dep := v_free[1];
+        v_name := exists (select 1 from bank_alerts a where a.id = v_dep and btrim(coalesce(a.counterparty, '')) <> '');
+      end if;
+      if v_dep is null and not 'deposit' = any(v_ok) then return jsonb_build_object('error', case when v_free is null then 'deposit_used' else 'deposit_unclear' end); end if;
+    end if;
+    if exists (select 1 from course_terms t where t.bank_alert_id = v_dep) then
+      if not 'deposit' = any(v_ok) then return jsonb_build_object('error','deposit_used'); end if;
+      v_dep := null;
+    end if;
+    -- 입금 기록 없이 들어간 같은 분의 같은 금액 시간권이 이미 있으면 그 돈일 수 있다. 입금 기록이 아예 없는 둘째도 마찬가지다
+    if not 'deposit' = any(v_ok) and exists (select 1 from course_terms t join courses c on c.id = t.course_id
+         where c.student_id = r.student_id and t.origin = 'pass' and t.order_no is null and t.paid_won = r.amount and t.paid_on between v_day - 3 and v_day + 3
+           and (t.bank_alert_id is null or v_dep is null)) then
+      return jsonb_build_object('error','deposit_used');
+    end if;
+  end if;
+  if exists (select 1 from period_locks l where l.period = to_char(v_day, 'YYYY-MM') and l.released_at is null) then
+    v_locked := to_char((now() at time zone 'Asia/Seoul')::date, 'YYYY-MM');
+    if exists (select 1 from period_locks l where l.period = v_locked and l.released_at is null) then return jsonb_build_object('error','period_locked'); end if;
+  end if;
+
+  -- 반은 전에 듣던 반을 따르고, 없으면 중급반으로 둔다(값은 반과 상관없이 같다 · 원장이 나중에 바꾼다)
+  v_level := coalesce(p_level, (select c.level from courses c where c.student_id = r.student_id and c.level in ('초급반','중급반','심화반') and c.status <> 'cancelled' order by c.started_on desc, c.id desc limit 1), '중급반');
+  select id into v_owner from staff where role = 'owner' and active order by id limit 1;
+  -- 같은 날 같은 반 강의가 이미 있으면 시작일만 하루씩 뒤로 적는다(uq_courses_dup). 기간은 course_terms 의 결제한 날로 센다
+  v_start := v_day;
+  while exists (select 1 from courses c where c.student_id = r.student_id and c.level = v_level and c.started_on = v_start and c.status <> 'cancelled') loop v_start := v_start + 1; end loop;
+
+  insert into courses (student_id, level, scheme, session_minutes, unit_price, units_total, started_on, status, source, memo, created_by, trainer_id)
+    values (r.student_id, v_level, 'new', 180, greatest(round(r.amount * 3.0 / p_hours)::int, 1), round(p_hours / 3.0, 2), v_start, 'active', 'bot',
+            v_mark || ' · 직강 시간권 ' || p_hours || '시간', coalesce(p_actor, 'payreq'), v_owner)
+    returning id into v_cid;
+  v_fee := case when r.pay_channel = 'groble' then round(r.amount * 0.0484)::int else 0 end;
+  insert into payments (student_id, paid_at, amount, games, kind, payout_rate, pay_channel, fee_amount, net_amount, source, memo, deposit_ref, course_id, settled_period)
+    values (r.student_id, v_day, r.amount, 0, 'course', 0, coalesce(r.pay_channel, 'transfer'), v_fee, r.amount - v_fee, 'api', v_mark || ' · 직강 시간권 ' || p_hours || '시간', r.deposit_ref, v_cid, v_locked)
+    returning id into v_pid;
+  insert into course_terms (course_id, origin, paid_on, paid_won, hours, off_air, ends_on, order_no, payreq_id, bank_alert_id, created_by)
+    values (v_cid, 'pass', v_day, r.amount, p_hours, coalesce(p_off_air, false), (v_day + interval '6 months')::date,
+            v_order, p_payreq_id, v_dep, p_actor);
+  update payment_requests set payment_id = v_pid, paid_on = v_day where id = p_payreq_id;
+  return jsonb_build_object('ok', true, 'courseId', v_cid, 'paymentId', v_pid, 'hours', p_hours, 'endsOn', (v_day + interval '6 months')::date,
+    'deposit', case when r.pay_channel = 'groble' or v_dep is not null then 'linked' else 'none' end,
+    'nameDiffers', v_name and v_dep is not null,            -- 입금자 이름이 신청한 사람과 다르다(이름은 돌려주지 않는다)
+    'refundCheck', course_refund_(v_cid) is not null);      -- 일부 환불이 적혀 있어 계속 쓰는지 물어야 한다
+end;
+$$;
+
+do $$
+declare f text;
+begin
+  for f in select p.oid::regprocedure::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in
+    ('course_minutes_','course_units_add_','course_used_','course_held_','course_day_bundle_','course_usable_','course_kst_','course_cancel_info','course_cancel_infos','course_strike_lock_','course_strike_apply_','course_strike_void',
+     'course_no_show_trg_','course_attendance_minutes_','record_course_hours','correct_course_hours','course_order_','course_refund_notice_','course_refund_','course_book_block_','course_book_pick_','course_no_show_minutes_','course_refund_mark','course_refund_answer','course_notices_due','cancel_course_hours','course_pass_price_',
+     'course_pass_ending','course_pass_apply') loop
+    execute format('revoke all on function %s from public, anon, authenticated', f);
+    execute format('grant execute on function %s to service_role', f);
+  end loop;
+end $$;
+notify pgrst, 'reload schema';
+
+-- 확인(읽기만):
+--   select count(*) from public.course_terms;                                        -- 0
+--   select count(*) from public.course_refund_marks;                                 -- 0
+--   select count(*) from public.course_strikes;                                      -- 0
+--   select count(*) from public.course_notices;                                      -- 0
+--   select count(*) from public.pass_agreements;                                     -- 0
+--   select course_cancel_info(null);                                                 -- {"error": "invalid_body"}
+--   select course_minutes_(2.67), course_minutes_(0.67), course_minutes_(0.6);       -- 480 · 120 · 108
+--   select course_pass_ending();                                                     -- []
+--   select course_notices_due();                                                     -- []
+--   select course_pass_price_(8, false), course_pass_price_(24, false), course_pass_price_(48, false);   -- 99000 · 290000 · 550000
+--   select tgname from pg_trigger where tgname = 'trg_course_no_show';               -- 1행
+
+-- ═══════════════════════════════════════════════════════════════════
+-- §128 직강 시간권 ② 있던 것을 바꾸는 것 — 함수 7개와 칸 길이 제약(§127 다음 · 오너 OK 뒤에 실행)
+--   운영에는 지금 함수가 정본과 같은지 먼저 보고 멈추는 묶음으로 실행한다(2_change.sql). 함수 본문은 이 절과 같다
+--   course_terms 에 줄이 없는 강의에서 달라지는 것 하나: 같은 날 들은 1시간 칸(정원 2명 이상)은 3시간까지 묶어 1회(수강생에게 이득)
+-- ═══════════════════════════════════════════════════════════════════
+-- 칸 길이 — 직강은 17시부터 23시까지처럼 길게 연다(4 ~ 8시간 더하기)
+alter table public.trainer_slots drop constraint if exists chk_trainer_slots_duration;
+alter table public.trainer_slots add constraint chk_trainer_slots_duration
+  check (duration_min in (30, 60, 90, 120, 150, 180) or (lesson_type = 'course' and duration_min in (240, 300, 360, 420, 480)));
+
+create or replace function public.course_pick(p_student_id bigint, p_level text,
+  out o_course_id bigint, out o_units_left numeric, out o_other_level text)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  select c.id, course_units_left(c.id) into o_course_id, o_units_left
+    from courses c
+   where c.student_id = p_student_id and c.status = 'active'
+     and (c.level = p_level or (p_level is null and c.level in ('초급반','중급반','심화반')))
+   order by course_usable_(c.id) desc,
+            case when course_usable_(c.id) then c.started_on end asc,
+            c.started_on desc, c.id desc
+   limit 1;
+  if o_course_id is null and p_level is not null then
+    select c.level into o_other_level
+      from courses c
+     where c.student_id = p_student_id and c.status = 'active'
+     order by c.started_on desc, c.id desc
+     limit 1;
+  end if;
+end;
+$$;
+
+create or replace function public.open_course_slot(
+  p_trainer_id bigint, p_start timestamptz, p_span_min int, p_capacity int, p_level text)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_id bigint;
+begin
+  if p_trainer_id is null or p_start is null or p_span_min is null or p_capacity is null then
+    return jsonb_build_object('error','invalid_body');
+  end if;
+  if p_level is not null and p_level not in ('초급반','중급반','심화반') then return jsonb_build_object('error','invalid_body'); end if;
+  if p_span_min not in (30,60,90,120,150,180,240,300,360,420,480) then return jsonb_build_object('error','invalid_body'); end if;
+  if p_capacity < 1 or p_capacity > 8 then return jsonb_build_object('error','invalid_body'); end if;
+  if (extract(epoch from p_start)::bigint % 1800) <> 0 then return jsonb_build_object('error','invalid_body'); end if;
+  if not exists (select 1 from staff where id = p_trainer_id and role = 'owner' and active is not false) then
+    return jsonb_build_object('error','owner_only');
+  end if;
+
+  perform pg_advisory_xact_lock(p_trainer_id);
+  if exists (
+    select 1 from trainer_slots
+     where trainer_id = p_trainer_id
+       and status <> 'cancelled'
+       and tstzrange(slot_start, slot_start + make_interval(mins => duration_min), '[)')
+           && tstzrange(p_start,  p_start  + make_interval(mins => p_span_min),  '[)')
+  ) then
+    return jsonb_build_object('error','slot_taken');
+  end if;
+
+  insert into trainer_slots (trainer_id, slot_start, lesson_type, capacity, status, duration_min, course_level)
+    values (p_trainer_id, p_start, 'course', p_capacity, 'open', p_span_min, p_level)
+    returning id into v_id;
+  return jsonb_build_object('created', 1, 'firstId', v_id, 'durationMin', p_span_min);
+
+exception
+  when unique_violation then return jsonb_build_object('error','slot_taken');
+  when check_violation  then return jsonb_build_object('error','course_slots_not_ready');
+end;
+$$;
+
+create or replace function public.book_course_slot(
+  p_student_id bigint, p_slot_id bigint, p_by_staff bigint default null, p_course_id bigint default null)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_slot   trainer_slots%rowtype;
+  v_cid    bigint;
+  v_left   numeric;
+  v_other  text;
+  v_clevel text;
+  v_booked int;
+  v_id     bigint;
+  v_block  text;
+begin
+  if p_student_id is null or p_slot_id is null then return jsonb_build_object('error','invalid_body'); end if;
+  select * into v_slot from trainer_slots where id = p_slot_id for update;
+  if not found then return jsonb_build_object('error','slot_not_found'); end if;
+  if v_slot.lesson_type is distinct from 'course' then return jsonb_build_object('error','not_course_slot'); end if;
+  if v_slot.status <> 'open' then return jsonb_build_object('error','slot_taken'); end if;
+  if p_by_staff is null then
+    if v_slot.slot_start - now() < interval '3 hours' then return jsonb_build_object('error','booking_closed'); end if;
+  else
+    if v_slot.trainer_id is distinct from p_by_staff then return jsonb_build_object('error','scope_denied'); end if;
+    if v_slot.slot_start + make_interval(mins => v_slot.duration_min) <= now() then
+      return jsonb_build_object('error','booking_closed');
+    end if;
+  end if;
+
+  if p_course_id is not null then
+    -- 고른 강의(진행 중 직강이 둘 이상일 때) — 그 수강생의 진행 중 반 강의여야 하고, 칸에 반이 있으면 같은 반이어야 한다.
+    select c.id, course_units_left(c.id), c.level into v_cid, v_left, v_clevel
+      from courses c
+     where c.id = p_course_id and c.student_id = p_student_id and c.status = 'active'
+       and c.level in ('초급반','중급반','심화반');
+    if v_cid is null then return jsonb_build_object('error','no_course'); end if;
+    if v_slot.course_level is not null and v_clevel is distinct from v_slot.course_level then
+      return jsonb_build_object('error','level_mismatch');
+    end if;
+  else
+    select k.o_course_id, k.o_units_left, k.o_other_level into v_cid, v_left, v_other
+      from course_pick(p_student_id, v_slot.course_level) k;
+    if v_cid is null then
+      return jsonb_build_object('error', case when v_other is null then 'no_course' else 'level_mismatch' end);
+    end if;
+    -- 같은 차례로 보되 시간권이 막혔으면(시간 모자람 · 기간 끝 · 환불) 될 수 있는 다른 강의를 쓴다. 전에 산 회차만 있는 분은 위에서 고른 것과 같다
+    select k.o_course_id into v_cid from course_book_pick_(p_student_id, v_slot.course_level, v_slot.capacity, v_slot.slot_start) k;
+  end if;
+  -- 전에 산 회차와 바꾼 시간은 전처럼 남은 회차가 0보다 큰지만 본다. 새로 산 시간권만 환불 · 기간 · 잡아 둔 예약까지 본다(course_book_block_)
+  if exists (select 1 from course_terms t where t.course_id = v_cid and t.origin = 'pass') then
+    perform 1 from courses where id = v_cid for update;      -- 같은 시간권으로 동시에 두 번 잡아도 한 번씩 본다
+  end if;
+  v_left  := course_units_left(v_cid);
+  v_block := course_book_block_(v_cid, v_slot.capacity, v_slot.slot_start);
+  if v_block = 'hours_short' then return jsonb_build_object('error','hours_short','solo', v_slot.capacity = 1); end if;
+  if v_block is not null then return jsonb_build_object('error', v_block); end if;
+
+  select count(*) into v_booked from slot_bookings where slot_id = v_slot.id and status = 'booked';
+  if v_booked >= v_slot.capacity then return jsonb_build_object('error','slot_full'); end if;
+
+  insert into slot_bookings (slot_id, student_id, games_held, status, course_id)
+    values (v_slot.id, p_student_id, 0, 'booked', v_cid)
+    returning id into v_id;
+  return jsonb_build_object('bookingId', v_id, 'gamesHeld', 0, 'courseId', v_cid, 'unitsLeft', v_left);
+
+exception
+  when unique_violation then return jsonb_build_object('error','already_booked');
+end;
+$$;
+
+create or replace function public.record_course_attendance(
+  p_trainer_id   bigint,
+  p_slot_id      bigint,
+  p_present      bigint[],
+  p_held_on      date    default null,
+  p_level        text    default null,
+  p_start_time   time    default null,
+  p_duration_min int     default null,
+  p_actor        text    default null,
+  p_same_day_ok  boolean default false,
+  p_mark_absent  boolean default false)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_slot    trainer_slots%rowtype;
+  v_today   date := (now() at time zone 'Asia/Seoul')::date;
+  v_slotday date;
+  v_day     date;
+  v_level   text;
+  v_start   time;
+  v_dur     int;
+  v_sess    bigint;
+  v_sstat   text;
+  v_ids     bigint[];
+  v_sid     bigint;
+  v_pick    record;
+  v_left    numeric;
+  v_rej     jsonb := '[]'::jsonb;
+  v_rec     jsonb := '[]'::jsonb;
+  v_skip    jsonb := '[]'::jsonb;
+  v_absent  jsonb := '[]'::jsonb;
+begin
+  if p_trainer_id is null or p_present is null then return jsonb_build_object('error','invalid_body'); end if;
+  select coalesce(array_agg(distinct x order by x), '{}'::bigint[]) into v_ids
+    from unnest(p_present) x where x is not null;
+
+  -- 같은 트레이너의 칸 열기 · 출석이 한 줄로 선다(칸 없는 회차를 두 요청이 같이 만들지 않게).
+  perform pg_advisory_xact_lock(p_trainer_id);
+
+  if p_slot_id is not null then
+    select * into v_slot from trainer_slots where id = p_slot_id for update;
+    if not found then return jsonb_build_object('error','not_found'); end if;
+    if v_slot.trainer_id is distinct from p_trainer_id then return jsonb_build_object('error','scope_denied'); end if;
+    if v_slot.lesson_type is distinct from 'course' then return jsonb_build_object('error','not_course_slot'); end if;
+    if v_slot.status = 'cancelled' then return jsonb_build_object('error','slot_cancelled'); end if;
+    v_slotday := (v_slot.slot_start at time zone 'Asia/Seoul')::date;
+    v_day     := coalesce(p_held_on, v_slotday);
+    if abs(v_day - v_slotday) > 1 then return jsonb_build_object('error','invalid_body'); end if;   -- 자정 넘김만
+    v_level := v_slot.course_level;                                                                 -- 반 없는 칸이면 null
+    v_start := (v_slot.slot_start at time zone 'Asia/Seoul')::time;
+    v_dur   := v_slot.duration_min;
+    select id, status into v_sess, v_sstat from course_sessions where slot_id = v_slot.id for update;
+  else
+    if not exists (select 1 from staff where id = p_trainer_id and role = 'owner' and active is not false) then
+      return jsonb_build_object('error','owner_only');
+    end if;
+    if (p_level is not null and p_level not in ('초급반','중급반','심화반')) or p_held_on is null
+       or cardinality(v_ids) = 0 then
+      return jsonb_build_object('error','invalid_body');
+    end if;
+    v_dur := coalesce(p_duration_min, 180);
+    if v_dur not in (30,60,90,120,150,180,240,300,360,420,480) then return jsonb_build_object('error','invalid_body'); end if;
+    v_level := p_level;                                                                             -- 반 없이 받으면 null
+    v_day   := p_held_on;
+    v_start := p_start_time;
+    select id, status into v_sess, v_sstat from course_sessions
+     where slot_id is null and trainer_id = p_trainer_id and held_on = v_day and label is not distinct from v_level
+       and start_time is not distinct from v_start and source = 'panel' and kind = 'group'
+     order by id
+     limit 1
+     for update;
+  end if;
+  if v_day > v_today then return jsonb_build_object('error','future_date'); end if;
+  if v_sstat = 'cancelled' then return jsonb_build_object('error','session_cancelled'); end if;
+
+  -- ① 판정 — 전원 먼저(쓰기 전) · 취소된 출석은 없는 것으로 본다 · 칸 예약에 고른 강의가 있으면 그 강의(③ course_pick_slot)
+  foreach v_sid in array v_ids loop
+    continue when v_sess is not null and exists (
+      select 1 from course_attendance a join courses c on c.id = a.course_id
+       where a.session_id = v_sess and c.student_id = v_sid and a.status = 'done');
+    select * into v_pick from course_pick_slot(v_sid, v_level, p_slot_id);
+    if v_pick.o_course_id is null then
+      v_rej := v_rej || jsonb_build_array(jsonb_build_object('studentId', v_sid,
+                 'code', case when v_pick.o_other_level is null then 'no_course' else 'level_mismatch' end));
+    elsif not coalesce(p_same_day_ok, false) and exists (
+      select 1 from course_attendance a
+        join course_sessions s on s.id = a.session_id
+        join courses c on c.id = a.course_id
+       where c.student_id = v_sid and s.held_on = v_day and s.status <> 'cancelled'
+         and a.status = 'done' and s.id is distinct from v_sess
+         and not (p_slot_id is not null and v_dur <= 60 and v_slot.capacity > 1      -- 1시간 칸 여러 개를 이어 듣는 날은 따로 묻지 않는다
+                  and exists (select 1 from trainer_slots k where k.id = s.slot_id and k.capacity > 1 and s.duration_min <= 60))) then
+      v_rej := v_rej || jsonb_build_array(jsonb_build_object('studentId', v_sid, 'code', 'already_today'));
+    end if;
+  end loop;
+  if jsonb_array_length(v_rej) > 0 then
+    return jsonb_build_object('error','students_rejected','rejected', v_rej);
+  end if;
+
+  -- ② 회차 행 — 출석한 사람이 있을 때만 만든다(아무도 안 왔으면 결석 처리만)
+  if v_sess is null and cardinality(v_ids) > 0 then
+    insert into course_sessions (held_on, start_time, end_time, duration_min, kind, label, status, source,
+                                 created_by, slot_id, trainer_id)
+      values (v_day, v_start, v_start + make_interval(mins => v_dur), v_dur, 'group', v_level, 'done', 'panel',
+              p_actor, p_slot_id, p_trainer_id)
+      returning id into v_sess;
+  end if;
+
+  -- ③ 출석 — 학생별 units 1 · 같은 회차 · 같은 강의의 취소 행은 되살린다(유니크 session_id · course_id)
+  foreach v_sid in array v_ids loop
+    if exists (select 1 from course_attendance a join courses c on c.id = a.course_id
+                where a.session_id = v_sess and c.student_id = v_sid and a.status = 'done') then
+      v_skip := v_skip || to_jsonb(v_sid);
+      continue;
+    end if;
+    select * into v_pick from course_pick_slot(v_sid, v_level, p_slot_id);
+    insert into course_attendance (session_id, course_id, units, units_auto, status, created_by)
+      values (v_sess, v_pick.o_course_id, 1, 1, 'done', p_actor)
+    on conflict (session_id, course_id) do update
+      set status = 'done', units = 1, units_auto = 1, adjust_reason = null, created_by = excluded.created_by
+      where course_attendance.status = 'cancelled';
+    perform course_day_bundle_(v_pick.o_course_id, v_day);                         -- 전에 산 회차의 1시간 칸은 그날 3시간까지 1회
+    v_left := course_units_left(v_pick.o_course_id);
+    v_rec := v_rec || jsonb_build_array(jsonb_build_object('studentId', v_sid, 'courseId', v_pick.o_course_id,
+                                        'unitsLeft', v_left, 'overdrawn', coalesce(v_left < 0, false)));
+  end loop;
+
+  -- ④ 칸 예약 상태
+  if p_slot_id is not null then
+    update slot_bookings set status = 'done'
+     where slot_id = p_slot_id and span_head_id is null and student_id = any(v_ids)
+       and status in ('booked','pending_review','no_show');
+    if coalesce(p_mark_absent, false) then
+      with u as (
+        update slot_bookings b set status = 'no_show'
+         where b.slot_id = p_slot_id and b.span_head_id is null
+           and b.status in ('booked','pending_review')
+           and not (b.student_id = any(v_ids))
+           and not exists (select 1 from course_attendance a join courses c on c.id = a.course_id
+                            where a.session_id = v_sess and c.student_id = b.student_id and a.status = 'done')
+        returning b.student_id)
+      select coalesce(jsonb_agg(u.student_id order by u.student_id), '[]'::jsonb) into v_absent from u;
+    end if;
+  end if;
+
+  return jsonb_build_object('sessionId', v_sess, 'heldOn', v_day, 'level', v_level,
+                            'recorded', v_rec, 'alreadyRecorded', v_skip, 'noShow', v_absent);
+end;
+$$;
+
+create or replace function public.cancel_course_attendance(
+  p_trainer_id    bigint,
+  p_attendance_id bigint,
+  p_reason        text default null,
+  p_actor         text default null)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+  v_a      course_attendance%rowtype;
+  v_s      course_sessions%rowtype;
+  v_sid    bigint;
+begin
+  if p_attendance_id is null then return jsonb_build_object('error','invalid_body'); end if;
+  if v_reason is null or char_length(v_reason) < 2 or char_length(v_reason) > 200 then
+    return jsonb_build_object('error','reason_required');
+  end if;
+  if not exists (select 1 from staff where id = p_trainer_id and role = 'owner' and active is not false) then
+    return jsonb_build_object('error','owner_only');
+  end if;
+
+  select * into v_a from course_attendance where id = p_attendance_id for update;
+  if not found then return jsonb_build_object('error','not_found'); end if;
+  if v_a.status <> 'done' then return jsonb_build_object('error','already_cancelled'); end if;
+  -- 이관 묶음 행(units > 1 · 예: 「완료 34」 판독 이월)은 여러 회차를 한 줄로 적은 것이라 앱에서 취소하지 않는다.
+  if v_a.units > 1 and not exists (select 1 from course_terms t where t.course_id = v_a.course_id) then return jsonb_build_object('error','bulk_row'); end if;
+
+  select * into v_s from course_sessions where id = v_a.session_id;
+  select student_id into v_sid from courses where id = v_a.course_id;
+
+  update course_attendance set status = 'cancelled', adjust_reason = v_reason where id = v_a.id;
+  if v_s.slot_id is not null then
+    -- 출석 취소는 우리 사정(잘못 적음)이 기본이라 시간으로 산 분도 불참으로 빼지 않는다. 불참으로 빼는 길은 cancel_course_hours(p_no_show)
+    if coalesce(current_setting('mri.no_show_charge', true), '') = '' then perform set_config('mri.no_show_charge', 'off', true); end if;
+    update slot_bookings set status = 'no_show'
+     where slot_id = v_s.slot_id and student_id = v_sid and span_head_id is null and status = 'done';
+    if current_setting('mri.no_show_charge', true) = 'off' then perform set_config('mri.no_show_charge', '', true); end if;
+  end if;
+
+  perform course_day_bundle_(v_a.course_id, v_s.held_on);
+
+  return jsonb_build_object('cancelled', true, 'attendanceId', v_a.id, 'courseId', v_a.course_id, 'studentId', v_sid,
+                            'heldOn', v_s.held_on, 'unitsLeft', course_units_left(v_a.course_id));
+end;
+$$;
+
+CREATE OR REPLACE FUNCTION public.cancel_booking(p_student_id bigint, p_booking_id bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_b     slot_bookings%rowtype;
+  v_start timestamptz;
+  v_type  text;
+  v_win   interval;
+  v_ids   bigint[];
+  v_info  jsonb;
+begin
+  select * into v_b from slot_bookings where id = p_booking_id for update;
+  if not found                          then return jsonb_build_object('error','not_found'); end if;
+  if v_b.student_id <> p_student_id     then return jsonb_build_object('error','scope_denied'); end if;
+  if v_b.span_head_id is not null       then return jsonb_build_object('error','not_found'); end if;  -- 꼬리 행은 직접 취소 대상이 아니다
+  if v_b.status <> 'booked'             then return jsonb_build_object('error','not_found'); end if;
+
+  select slot_start, lesson_type into v_start, v_type from trainer_slots where id = v_b.slot_id;
+  -- 직강은 course_cancel_info 한 곳이 정한다(새로 산 시간권 · 전에 산 회차 · 개인레슨이 다르다)
+  if v_type = 'course' then
+    perform course_strike_lock_(p_student_id);
+    v_info := course_cancel_info(p_student_id, p_booking_id);
+    if v_info ? 'error' then return jsonb_build_object('error', v_info->>'error'); end if;
+    if v_info->>'ifNow' = 'blocked' then return jsonb_build_object('error','cancel_window_passed'); end if;
+  else
+    v_win := interval '3 hours';
+    if v_start - now() < v_win then
+      return jsonb_build_object('error','cancel_window_passed');
+    end if;
+  end if;
+
+  select array_agg(slot_id) into v_ids from slot_bookings
+    where id = v_b.id or span_head_id = v_b.id;
+  update slot_bookings set status = 'cancelled', cancelled_at = now(), games_held = 0
+    where id = v_b.id or span_head_id = v_b.id;
+  -- 개인이 닫아둔 칸만 되연다. 그룹 슬롯은 애초에 open 이라 이 update 가 건드리지 않는다.
+  update trainer_slots set status = 'open' where id = any(v_ids) and status = 'closed';
+
+  if v_info->>'ifNow' in ('warning','deduct') then
+    perform course_strike_apply_(v_b.id, case v_info->>'ifNow' when 'warning' then 'warning' else 'late' end, (v_info->>'deductMinutes')::int, (v_info->>'warningNo')::int);
+  end if;
+
+  return jsonb_build_object('cancelled', true, 'gamesRestored', v_b.games_held)
+      || case when v_info is null then '{}'::jsonb else jsonb_build_object('newRule', v_info->'newRule', 'warningNo', v_info->'warningNo', 'deductMinutes', v_info->'deductMinutes') end;
+end;
+$function$;
+
+create or replace function public.trainer_cancel_booking(
+  p_trainer_id bigint, p_booking_id bigint, p_late text default null
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_c   jsonb;
+  v_l   jsonb := null;
+  v_b   slot_bookings%rowtype;
+  v_i   jsonb := null;
+begin
+  begin
+    -- 직강을 수강생 사정으로 취소할 때만 규칙대로 뺀다. 안 적으면 우리 사정이라 언제든 안 빠지고 경고도 없다
+    if p_late = 'student' and exists (select 1 from slot_bookings b join trainer_slots s on s.id = b.slot_id where b.id = p_booking_id and s.lesson_type = 'course') then
+      select * into v_b from slot_bookings where id = p_booking_id for update;
+      perform course_strike_lock_(v_b.student_id);
+      v_i := course_cancel_info(v_b.student_id, p_booking_id);
+      if v_i ? 'error' then raise exception using errcode = 'P0001', message = v_i->>'error'; end if;
+      v_c := trainer_close_booking_(p_trainer_id, p_booking_id, null);
+    else
+      v_c := trainer_close_booking_(p_trainer_id, p_booking_id, p_late);
+    end if;
+    if v_c ? 'error' then raise exception using errcode = 'P0001', message = v_c->>'error'; end if;
+    if v_i is not null then
+      if v_i->>'ifNow' in ('warning','deduct') then
+        perform course_strike_apply_(p_booking_id, case v_i->>'ifNow' when 'warning' then 'warning' else 'late' end, (v_i->>'deductMinutes')::int, (v_i->>'warningNo')::int);
+      elsif v_i->>'ifNow' = 'blocked' and (v_i->>'noShowMinutes')::int > 0 then      -- 레슨 회차를 바꾼 시간의 개인레슨 — 늦은 취소는 불참과 같은 1시간 48분
+        perform course_strike_apply_(p_booking_id, 'late', (v_i->>'noShowMinutes')::int);
+        v_i := v_i || jsonb_build_object('deductMinutes', v_i->'noShowMinutes');
+      end if;
+    elsif p_late = 'student' then
+      v_l := trainer_late_charge_(p_trainer_id, (v_c->>'student_id')::bigint, (v_c->>'slot_start')::timestamptz, '늦은 취소(트레이너봇)');
+      if v_l ? 'error' then raise exception using errcode = 'P0001', message = v_l->>'error'; end if;
+    end if;
+  exception when sqlstate 'P0001' then
+    return jsonb_build_object('error', sqlerrm);
+  end;
+  return jsonb_build_object('cancelled', true, 'gamesRestored', (v_c->>'games_held')::int,
+    'studentId', (v_c->>'student_id')::bigint, 'slotStart', v_c->'slot_start', 'lessonType', v_c->>'lesson_type',
+    'durationMin', (v_c->>'duration_min')::int, 'lateWindow', (v_c->>'late_window')::boolean,
+    'late', p_late, 'lateCharged', case when v_l is null then 0 else 3 end,
+    'lateRequestId', v_l->'requestId', 'remainingAfter', v_l->'remainingAfter')
+    || case when v_i is null then '{}'::jsonb else jsonb_build_object('warningNo', v_i->'warningNo', 'deductMinutes', v_i->'deductMinutes') end;
+end;
+$$;
+
+notify pgrst, 'reload schema';

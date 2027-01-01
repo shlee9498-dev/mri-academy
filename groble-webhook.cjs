@@ -1,6 +1,7 @@
 "use strict";
 const { DAY_UNKNOWN, dayUnknown, knownMemo } = require("./payreq-paid-on.cjs");
 const CH = require("./course-hours.cjs");
+const { refundPlace } = require("./pass-payment.cjs");
 const paidGuard = require("./consult-paid-guard.cjs");   // 그로블 상담 결제 → 상담 신청 짝 후보(Item 687)
 // ═══════════════ 그로블(Groble) 실시간 결제 웹훅 수신 (Item #144) ═══════════════
 //   POST /api/webhooks/groble        — 그로블 공식 웹훅(일반결제 완료/취소요청/취소완료, 정기결제 완료/실패/취소/해지 + 테스트 발송)
@@ -16,7 +17,7 @@ const paidGuard = require("./consult-paid-guard.cjs");   // 그로블 상담 결
 //       비밀값이 없으면 전부 「확인되지 않은 알림」이다 — 승인 카드를 만들지 않고 오너에게 알리기만 한다.
 //       그동안 GROBLE_WEBHOOK_TOKEN 이 있으면 토큰이 틀린 요청은 받지 않는다(주소에 붙어 다니는 값이라 맞아도 확인으로 치지 않는다).
 //     - 승인 카드는 직강 시간권 세 상품(hour-pass.js PASSES)만 만든다. 누가 사든 담당은 이무리다. 나머지는 「무엇이 팔렸다」 DM 만 보낸다.
-//       승인하면 산 시간이 들어가는 길이 준비됐을 때만(deps.passCards) 만들고, 그 전에는 시간권도 DM 만 보낸다.
+//       승인하면 산 시간이 들어간다(pass-payment.cjs). deps.passCards 를 끄면 시간권도 DM 만 보낸다.
 //       비밀값이 16자보다 짧으면 없는 것과 똑같이 다루고 오너에게 알린다. 켜졌는지 · 길이가 되는지만 시작 기록과 /recent 에 예 · 아니요로 보인다.
 //     - 저장(승인 카드가 될 신청 행)을 마치고 오너에게 실제로 닿은 다음에만 200 이다(승인 카드 · DM · 채널 글 중 하나). 못 했으면 503 — 그로블이 약 44시간 동안 7번 다시 보낸다.
 //     - 같은 주문번호 신청이 이미 있으면 회차 · 금액 · 결제한 날 · 담당을 견준다. 다르면 승인을 멈추고(hold_note) 오너에게 DM 한다.
@@ -281,6 +282,7 @@ function normalizeOfficial(body, nowMs) {
     lines,
     amount: event === "payment_cancelled" && refundWon != null ? refundWon : paidWon,
     partialRefund: refund.partialRefund === true,
+    refundWon,
     // 같은 주문의 부분 환불이 여러 번 올 수 있다 — 환불(요청) 시각까지 넣어야 두 번째 환불이 「중복」으로 버려지지 않는다
     stepAt: cleanText(refund.refundedAt || cancel.requestedAt, 40),
     status: null,
@@ -460,10 +462,7 @@ function passOf(norm) {
   return { hours: item.hours, quantity };
 }
 // 신청 메모에서 시간권 알아보기(「… · 이무리 직강 24시간」) — 신청 표에는 시간 칸이 없다
-function passInMemo(memo) {
-  const m = /(?:^|· )(이무리\s*직강\s*\d{1,3}\s*시간)(?= · | × |$)/.exec(str(memo));
-  return m ? CH.passByName(m[1]) : null;
-}
+const passInMemo = CH.passInMemo;
 
 // 이 알림을 읽었다고 볼 수 있는가 — 결제 · 취소는 주문번호와 상품이 있어야 하고, 결제는 금액까지 있어야 한다
 function isReadable(norm) {
@@ -551,7 +550,7 @@ function ownerNoticeText(record) {
     else if (record.passReason === "old_lesson") lines.push("· 이제 안 파는 레슨 회차 상품이야. 회차는 넣지 않았어. 그로블에서 이 상품 판매를 껐는지 확인해줘", "· 1월 1일까지 결제한 거면 관리 화면 도구 탭의 「카드 결제 넣기」로 올려줘. 그 뒤에 결제한 거면 산 분에게 먼저 물어봐줘");
     else if (record.passReason === "mismatch") lines.push("· 직강 시간권인데 가격이나 수량이 가격표와 달라서 승인 카드는 만들지 않았어. 그로블 판매 내역을 확인해줘");
     else if (record.passReason === "maybe") lines.push("· 직강 시간권 같은데 모르는 상품 이름이라 승인 카드는 만들지 않았어. 그로블 판매 내역을 확인해줘");
-    else if (record.pass) lines.push(`· 직강 시간권 ${record.pass.hours}시간${record.pass.quantity > 1 ? ` × ${record.pass.quantity}` : ""}이야. 아직 시간이 저절로 들어가지 않으니 손으로 넣어줘`, "· 「카드 결제 넣기」는 옛 레슨 회차가 들어가는 곳이라 이 결제에는 쓰면 안 돼");
+    else if (record.pass) lines.push(`· 직강 시간권 ${record.pass.hours}시간${record.pass.quantity > 1 ? ` × ${record.pass.quantity}` : ""}이야. 승인 카드를 만들지 않아서 시간은 아직 안 들어갔어`);
     else lines.push("· 회차가 들어가는 상품이 아니라서 승인 카드는 만들지 않았어");
     if (record.consultCandidates?.length) lines.push(`· 상담 신청 후보: ${record.consultCandidates.slice(0, 3).map((id) => `#${id}`).join(", ")}`);
   } else {
@@ -566,6 +565,11 @@ function ownerNoticeText(record) {
     else if (p?.status === "approved") lines.push(`· 이 주문은 결제 신청 #${p.id} 로 이미 승인됐어. 회차와 결제 기록은 그대로니까 직접 정리해줘`);
     else if (p?.held) lines.push(`· 결제 신청 #${p.id} 는 아직 승인 전이라 승인을 멈춰 뒀어. 그 카드에서 반려를 눌러줘`);
     else if (p?.status === "pending") lines.push(`· 결제 신청 #${p.id} 가 아직 승인 전이야. 환불할 거면 그 카드에서 반려를 눌러줘`);
+    if (p?.passRefund === "marked") lines.push("· 직강 시간권이라 새 예약은 막았고 이용 기간 알림에서도 뺐어. 이미 잡힌 예약은 그대로니까 필요하면 취소해줘");
+    if (p?.passRefund === "ask") lines.push("· 직강 시간권인데 일부만 환불된 거라 남은 시간은 그대로 쓸 수 있게 뒀어", `· 답하는 곳: ${refundPlace(p.studentId)} 시간권마다 단추가 나와. 이제 안 쓰면 「환불했어」, 계속 쓰면 「계속 쓰셔」를 눌러줘`);
+    if (p?.passRefund === "blocked") lines.push("· 직강 시간은 아직 안 들어갔어. 이제 「확인했어, 그대로 넣기」를 눌러도 안 들어가게 막아 뒀어");
+    if (p?.passRefund === "ask_wait") lines.push("· 직강 시간은 아직 안 들어갔어. 일부만 환불된 거라 넣을 수는 있고, 넣으면 계속 쓰는지 다시 물어볼게");
+    if (p?.passRefund === "failed") lines.push("· 환불 표시를 못 했어요. 직접 눌러 주세요", ...(p.status === "approved" ? [`· 누르는 곳: ${refundPlace(p.studentId)} 「환불했어」 단추가 나와`] : []));
   }
   return maskLines(lines);
 }
@@ -680,6 +684,7 @@ function buildOrcaPayload(record, summaryText) {
 //   stateSet(key, value)   — 선택, ops_state 쓰기(중복방지 DB 영속)
 //   passCards              — true 면 직강 시간권에 승인 카드를 만든다. 아니면 오너 DM 만
 //   createPayreq(row)      — payment_requests 단일 테이블 INSERT · payreqCard(row, opts) — 오너 승인 카드(보냈으면 true)
+//   passRefunded(id, day)  — 선택, 승인된 신청이 시간권이면 환불한 날을 적고 true. 이용 기간 알림에서만 빠진다
 //   holdPayreq(id, note)   — 대기 중 · 아직 안 멈춘 신청 한 줄의 hold_note 만 적는다. 바뀐 줄 목록을 돌려준다
 //   fillPaidOn(id, date, memo) — 결제한 날을 모르던 대기 신청 한 줄에 날을 채운다. 바뀐 줄 목록을 돌려준다
 //   ownerDM(text)          — 오너 DM(보냈으면 true) · req.rawBody — 서명 확인용 원본 바이트(server.js express.json verify)
@@ -706,6 +711,7 @@ function createGrobleWebhook(deps = {}) {
   const createPayreq = typeof deps.createPayreq === "function" ? deps.createPayreq : null;
   const payreqCard = typeof deps.payreqCard === "function" ? deps.payreqCard : null;
   const passCards = deps.passCards === true;                                      // 승인하면 산 시간이 들어가는 길이 준비됐는가
+  const passRefunded = typeof deps.passRefunded === "function" ? deps.passRefunded : null;
   const holdPayreq = typeof deps.holdPayreq === "function" ? deps.holdPayreq : null;
   const fillPaidOn = typeof deps.fillPaidOn === "function" ? deps.fillPaidOn : null;
   // 오너 DM — 보냈으면 true. 없으면(시험 · 봇 꺼짐) 채널 알림만 간다
@@ -927,7 +933,8 @@ function createGrobleWebhook(deps = {}) {
 
   // 취소 · 환불 알림에 붙일 「이 주문으로 만든 신청」 — 못 읽으면 "unknown"(모른다고 적는다)
   //   환불이 끝났고 아직 승인 전이면 승인을 멈춰 둔다(보낸 곳을 확인한 알림만). 못 멈췄으면 그대로 두고 DM 이 반려하라고 적는다
-  async function linkedPayreqOf(record) {
+  //   시간권이면 환불을 DB 에 적는다. 승인 전이나 시간이 아직 안 들어간 신청도 적어서, 나중에 눌러도 환불한 돈으로 시간이 안 들어간다
+  async function linkedPayreqOf(record, key = null) {
     if (!record.orderId) return null;
     try {
       const row = await findPayreq(record.orderId, depositRefOf(record.orderId));
@@ -937,7 +944,15 @@ function createGrobleWebhook(deps = {}) {
         try { now = await holdNow(row, row.deposit_ref, record.partialRefund ? "그로블에서 일부 환불된 결제야" : "그로블에서 환불된 결제야"); }
         catch (e) { log.warn?.("[groble-webhook] payreq_hold_failed", e?.status || e?.message || "error"); }
       }
-      return { id: row.id, ...now };
+      if (record.verified && record.event === "payment_cancelled" && passRefunded) {
+        try {
+          const at = await passRefunded(row.id, new Date(nowOf() + 9 * 3600_000).toISOString().slice(0, 10), record.partialRefund === true, { won: record.refundWon, key });
+          if (at === "in") now.passRefund = record.partialRefund ? "ask" : "marked";
+          else if (at === "wait" && now.status === "approved") now.passRefund = record.partialRefund ? "ask_wait" : "blocked";
+        }
+        catch (e) { log.warn?.("[groble-webhook] pass_refund_failed", e?.status || e?.message || "error"); now.passRefund = "failed"; }
+      }
+      return { id: row.id, studentId: row.student_id ?? null, ...now };
     } catch (e) {
       log.warn?.("[groble-webhook] payreq_lookup_failed", e?.status || e?.message || "error");
       return "unknown";
@@ -1063,6 +1078,7 @@ function createGrobleWebhook(deps = {}) {
       optionName: norm.optionName,
       amount: norm.amount,
       partialRefund: !!norm.partialRefund,
+      refundWon: norm.refundWon ?? null,
       status: norm.status,
       paidAt: norm.paidAt,
       studentMatch: await lookupStudentReadOnly(norm),
@@ -1095,11 +1111,11 @@ function createGrobleWebhook(deps = {}) {
         if (dm !== "sent" || payreq.notHeld) done = false;                          // 다르다는 것은 DM 으로 닿고 승인도 멈춰야 끝이다
       }
     } else if (!norm.isTest) {
-      if (!paid) record.linkedPayreq = await linkedPayreqOf(record);
+      if (!paid) record.linkedPayreq = await linkedPayreqOf(record, dedupeKey);
       dm = await sendDM(ownerNoticeText(record), verified ? {} : { kind: "unverified", budget: 10 });
       // 환불됐는데 승인을 못 멈췄거나 신청을 못 읽었으면 끝이 아니다 — 503 으로 다시 받는다
       const p = record.linkedPayreq;
-      if (verified && record.event === "payment_cancelled" && (p === "unknown" || (p?.status === "pending" && !p.held))) done = false;
+      if (verified && record.event === "payment_cancelled" && (p === "unknown" || p?.passRefund === "failed" || (p?.status === "pending" && !p.held))) done = false;
     }
 
     const prev = dedupeKey ? channelDone.get(dedupeKey) : null;

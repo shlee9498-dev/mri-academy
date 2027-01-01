@@ -649,7 +649,7 @@ function createPayreqHarness({
   fillImpl = null,
   dm = true,
   channel = true,
-  passCards = true,
+  passCards = true, passRefunded,
 } = {}) {
   let at = NOW;
   const dms = [];
@@ -731,7 +731,7 @@ function createPayreqHarness({
     stateSet: async (k, v) => { opsState[k] = v; },
     createPayreq,
     payreqCard,
-    passCards,
+    passCards, passRefunded,
     fetch: async (_u, o) => { posts.push(JSON.parse(o.body).content); return { ok: sw.channel, status: sw.channel ? 200 : 500 }; },
     env: () => ({ OWNER_API_KEY: OWNER_KEY, GROBLE_ALERT_WEBHOOK_URL: "https://discord.example/alert", ...env }),
     now: () => at,
@@ -840,15 +840,14 @@ test("전에 팔던 레슨 회차 이름이면 상품 번호가 맞아도 신청
     }
 });
 
-test("시간이 저절로 들어가는 길이 준비되기 전 — 시간권을 사도 승인 카드 없이 손으로 넣으라고 알린다", async () => {
+test("시간권 승인 카드를 끄면 — 카드 없이 시간이 안 들어갔다고 알린다 · 운영은 켜져 있다", async () => {
   for (const p of HP.PASSES) for (const [title, contentId] of [[`이무리 직강 ${p.hours}시간`, "9001"], ["직강", p.card]]) {
     const h = createPayreqHarness({ passCards: false });
     assert.equal((await h.send(official({ title, contentId, unit: p.won }))).statusCode, 200);
     assert.equal(h.createdPayreqs.length + h.cardCalls.length, 0);
-    assert.match(h.dms[0], new RegExp(`직강 시간권 ${p.hours}시간이야\\. 아직 시간이 저절로 들어가지 않으니 손으로 넣어줘`));
-    assert.match(h.dms[0], /「카드 결제 넣기」는 옛 레슨 회차가 들어가는 곳이라/);
+    assert.match(h.dms[0], new RegExp(`직강 시간권 ${p.hours}시간이야\\. 승인 카드를 만들지 않아서 시간은 아직 안 들어갔어`));
   }
-  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8"), /passCards/);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8"), /passCards: true/);
 });
 
 test("P 상품이 아니거나 값이 가격표와 다르면 카드 없이 무엇이 팔렸는지만 알린다", async () => {
@@ -1131,6 +1130,45 @@ test("저장을 못 하면 503 · 다시 오면 그때 들어간다 · 카드만
   sent = true;
   assert.equal((await c.send(official())).statusCode, 200);
   assert.deepEqual([c.createdPayreqs.length, c.cardCalls.length], [1, 2]);
+});
+
+test("환불한 시간권 — 전액이면 새 예약과 이용 기간 알림이 멈추고, 일부면 그대로 두고 원장에게 묻는다 · 취소 요청은 아님 · 못 적으면 DM 에 적고 다시 받는다", async () => {
+  const marked = []; let fail = false;
+  const h = createPayreqHarness({ passRefunded: async (id, day, partial, more) => { if (fail) throw new Error("db_down"); marked.push([id, day, partial, more]); return "in"; } });
+  await h.send(official());
+  await h.send(official({ type: "payment.cancel_requested", id: "evt_r1", cancel: { requestedAt: "2026-12-24T10:00:00+09:00" } }));
+  h.paymentRequests[0].status = "approved"; h.paymentRequests[0].student_id = 101;
+  await h.send(official({ type: "payment.cancel_requested", id: "evt_r2", cancel: { requestedAt: "2026-12-24T11:00:00+09:00" } }));
+  assert.equal(marked.length, 0);
+  fail = true;
+  const refund = official({ type: "payment.refunded", id: "evt_r3", refund: { amount: 50000, partialRefund: true, refundedAt: "2026-12-25T10:00:00+09:00" } });
+  assert.equal((await h.send(refund)).statusCode, 503);
+  assert.match(h.dms.at(-1), /· 환불 표시를 못 했어요\. 직접 눌러 주세요\n· 누르는 곳: 관리 화면 도구 탭의 「환불 미리 보기」에 명부 번호\(101\)를 넣고/);
+  assert.doesNotMatch(h.dms.at(-1), /그대로 쓸 수 있게 뒀어/);
+  fail = false;
+  assert.equal((await h.send(refund)).statusCode, 200);
+  assert.equal(marked.length, 1);
+  assert.deepEqual([marked[0][0], marked[0][2], marked[0][3].won], [700, true, 50000]);
+  assert.match(marked[0][3].key, /2026-12-25T10:00/);
+  assert.match(marked[0][1], /^\d{4}-\d{2}-\d{2}$/);
+  assert.match(h.dms.at(-1), /일부만 환불된 거라 남은 시간은 그대로 쓸 수 있게 뒀어/);
+  assert.match(h.dms.at(-1), /답하는 곳: 관리 화면 도구 탭의 「환불 미리 보기」에 명부 번호\(101\)를 넣고 「환불 금액 보기」를 누르면 시간권마다 단추가 나와\. 이제 안 쓰면 「환불했어」, 계속 쓰면 「계속 쓰셔」를 눌러줘/);
+  assert.doesNotMatch(h.dms.at(-1), /새 예약은 막았고|환불로 바꿔줘|표시를 못/);
+  assert.equal((await h.send(official({ type: "payment.refunded", id: "evt_r4", refund: { amount: 550000, refundedAt: "2026-12-26T10:00:00+09:00" } }))).statusCode, 200);
+  assert.deepEqual([marked.length, marked[1][0], marked[1][2]], [2, 700, false]);
+  assert.match(h.dms.at(-1), /새 예약은 막았고 이용 기간 알림에서도 뺐어/);
+});
+
+test("시간이 아직 안 들어간 신청의 환불 — 승인 전이든 뒤든 적어 두고, 승인된 것이면 이제 안 들어간다고 알린다", async () => {
+  for (const [status, partial, want] of [["approved", false, /「확인했어, 그대로 넣기」를 눌러도 안 들어가게 막아 뒀어/], ["approved", true, /넣으면 계속 쓰는지 다시 물어볼게/], ["pending", false, null]]) {
+    const marked = [], h = createPayreqHarness({ passRefunded: async (...a) => { marked.push(a); return "wait"; } });
+    await h.send(official());
+    h.paymentRequests[0].status = status;
+    await h.send(official({ type: "payment.refunded", id: "evt_w1", refund: { amount: partial ? 50000 : 550000, partialRefund: partial, refundedAt: "2026-12-25T10:00:00+09:00" } }));
+    assert.deepEqual(marked.map((m) => [m[0], m[2]]), [[700, partial]], status);
+    if (want) assert.match(h.dms.at(-1), want); else assert.doesNotMatch(h.dms.at(-1), /직강 시간은 아직/);
+    assert.doesNotMatch(h.dms.at(-1), /새 예약은 막았고/);
+  }
 });
 
 test("취소 · 환불은 조용히 넘기지 않는다 — 이미 승인된 신청 번호 · 일부 환불 두 번 · 취소가 먼저 온 주문", async () => {

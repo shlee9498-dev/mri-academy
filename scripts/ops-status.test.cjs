@@ -271,6 +271,9 @@ test("직강 숫자 · 남은 회차 적은 직강생 · 출석 종류(§59d · 
     { studentId: 8, level: "중급반", unitsLeft: 2, unitsTotal: 8 },
   ]);
   assert.equal(ops.THRESHOLDS.courseLowUnits, 2);
+  // 시간으로 산 분 — 회차는 소수 둘째 자리까지, 남은 분이 더 온다
+  assert.deepEqual(ops.lowUnitsList(new Map([[5, [{ level: "중급반", status: "active", startedOn: "2027-01-09", remainingUnits: 8 / 3 - 1, unitsTotal: 8 / 3, minutesLeft: 300, minutesTotal: 480 }]]]), pickCourse),
+    [{ studentId: 5, level: "중급반", unitsLeft: 1.67, unitsTotal: 2.67, minutesLeft: 300, minutesTotal: 480 }]);
 
   assert.deepEqual([attendanceKind("추가", "panel"), attendanceKind("보강", "panel"), attendanceKind(" 추가", "panel"),
     attendanceKind("긴 이관 메모", "sheet_import"), attendanceKind(null, "photo_recount"), attendanceKind(null, "panel")],

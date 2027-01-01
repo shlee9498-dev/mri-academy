@@ -232,12 +232,13 @@ function buildCourseSummary({ slots = [], courseSessions = [], attendance = [], 
 //   사람 · 반마다 다음 출석이 빠질 강의(pickCourse)의 남은 회차가 기준값 이하면 넣는다(음수 = 초과 출석 · 맨 앞).
 //   반환 [{ studentId, level, unitsLeft, unitsTotal }] — 적은 순 · 같으면 studentId 순. 이름 · 키는 호출자가 씌운다.
 function lowUnitsList(progress, pickCourse, th = THRESHOLDS) {
-  const out = [];
+  const out = [], r2 = (n) => Math.round(Number(n) * 100) / 100;
   for (const [studentId, list] of progress) {
     for (const level of [...new Set(list.filter((c) => c.status === "active").map((c) => c.level))]) {
       const c = pickCourse(list, level);
       if (!c || !(Number(c.remainingUnits) <= th.courseLowUnits)) continue;
-      out.push({ studentId, level, unitsLeft: Number(c.remainingUnits), unitsTotal: Number(c.unitsTotal) });
+      out.push({ studentId, level, unitsLeft: r2(c.remainingUnits), unitsTotal: r2(c.unitsTotal),
+        ...(c.minutesTotal == null ? {} : { minutesLeft: c.minutesLeft, minutesTotal: c.minutesTotal }) });      // 시간으로 산 분만
     }
   }
   return out.sort((a, b) => a.unitsLeft - b.unitsLeft || a.studentId - b.studentId);
