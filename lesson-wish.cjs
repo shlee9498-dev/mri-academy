@@ -63,6 +63,10 @@ function mountLessonWish(app, deps) {
     return r && r.memo && leadId != null && Number(r.trainer_id) === Number(leadId) ? { text: r.memo, updatedAt: r.created_at } : null;
   }
   app.get(P, rate("lessonWishRead", 60), requireStudent, wrap(async (req, res) => {
+    if (!req.portal.sub) {
+      return res.json(scrub({ show: false, to: LEAD_NAME, guide: GUIDE, days: DAYS, timeFrom: TIME_FROM, timeTo: TIME_TO, stepMin: STEP_MIN, durations: DURATIONS, kinds: KINDS,
+        blocked: BLOCKED, maxWishes: MAX_WISHES, noteMax: NOTE_MAX, mine: null }));
+    }
     const sid = Number(req.portal.sub);
     const [lead, trace] = await Promise.all([leadOf(), loadTrace(sbSelect, sid, { now: now() })]);
     const show = wishOpen(trace, lead?.id);
@@ -70,6 +74,7 @@ function mountLessonWish(app, deps) {
       blocked: BLOCKED, maxWishes: MAX_WISHES, noteMax: NOTE_MAX, mine: show ? await mineOf(sid, lead.id) : null }));
   }));
   app.post(P, rate("lessonWishWrite", 10), requireStudent, wrap(async (req, res) => {
+    if (!req.portal.sub) return fail(res, 409, "wish_not_open");
     const v = readWish(req.body);
     if (v.error) return fail(res, 400, v.error);
     const sid = Number(req.portal.sub);

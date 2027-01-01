@@ -4036,6 +4036,9 @@ if (process.env.DISCORD_TOKEN) {
     if (approve) {
       console.log(`[payreq] approve #${reqId} → students.id=${target.id} (승인자 확정)`);
       emitPaymentConfirmed({ requestId: reqId, kind: q.kind, games: q.games, studentId: target.id, trainerId: q.trainer_id || null }).catch(() => {});   // Item 687 · 기본 OFF
+      if (typeof paymentRoleGranter !== "undefined" && paymentRoleGranter?.grantForPayment) {
+        paymentRoleGranter.grantForPayment({ requestId: reqId, kind: q.kind, games: q.games, studentId: target.id, trainerId: q.trainer_id || null, memo: q.memo || "", amount: q.amount ?? null }).catch(() => {});
+      }
       // 유료 레슨·세트 승인 시 done/paused/prospect 자동 active 전환 + trainer_id 빈칸 채움(Item #680)
       if (isEligibleKind(q.kind)) {
         await ensureStudentActiveOnPayment(
@@ -7767,11 +7770,25 @@ const depositFirst = depositFirstMod.createDepositFirst({
     return r.ok;
   },
 });
+// MRI ACADEMY 디코 역할 연동 — 앱 입장 권한 확장(상담·레슨생·수강생·이무리) + 결제 완료 시 역할 멱등 자동 부여
+const discordPortalRoles = require("./discord-portal-roles.cjs");
+const portalRoleGate = discordPortalRoles.createPortalRoleGate({
+  getClient: () => botClient,
+  guildId: () => process.env.GUILD_ID,
+});
+const paymentRoleGranter = discordPortalRoles.createPaymentRoleGranter({
+  getClient: () => botClient,
+  guildId: () => process.env.GUILD_ID,
+  sbSelect,
+  onGranted: (discordId) => portalRoleGate.clearCache(discordId),
+});
+
 const bankMatch = require("./bank-match.cjs").createBankMatch({
   levelTest: depositFirst,                                            // 레벨 테스트비와 같은 입금 글에 기다리는 신청 단추(§9.93)
-  // 통장 짝 반영 승인 → 담당이 비었으면 고르기 DM(§9.90) · 유비서 결제 확인 안내(Item 687 · 기본 OFF)
+  // 통장 짝 반영 승인 → 담당이 비었으면 고르기 DM(§9.90) · 디코 역할 자동 부여 · 유비서 결제 확인 안내(Item 687 · 기본 OFF)
   afterApprove: (info) => {
     if (info && info.trainerId == null) trainerPick.tick().catch((e) => console.error("trainer_pick", e?.status || e?.message));
+    paymentRoleGranter.grantForPayment(info).catch(() => {});
     return emitPaymentConfirmed(info);
   },
   sbSelect, sbPatch, sbInsert, levelTestFee: () => require("./intake-api.cjs").levelTestWon(),
@@ -8571,7 +8588,10 @@ app.get("/api/feedback", async (req, res) => {
 // env: TOSS_SECRET_KEY  (토스 개발자센터 > API 키 > 결제위젯 연동 키 > "시크릿 키")
 //      ※ 시크릿 키는 절대 프론트/깃허브에 노출 금지. Railway 환경변수에만 저장.
 //      DISCORD_APPLY_WEBHOOK (선택) — 결제 완료 시 운영진 채널 알림 재사용.
-app.post("/api/payments/confirm", require("./toss-confirm.cjs").createTossConfirm({ fetch: (...a) => fetch(...a), sbPatch, sbSelect }));
+app.post("/api/payments/confirm", require("./toss-confirm.cjs").createTossConfirm({
+  fetch: (...a) => fetch(...a), sbPatch, sbSelect,
+  onConfirmed: (info) => paymentRoleGranter.grantForPayment(info).catch(() => {}),
+}));
 // 주말 자유반 · 통합반 4종 그로블 카드 결제 링크 슬롯(env GROBLE_LINK_WEEKEND* · GROBLE_LINK_COMBO — https:// 만 공개 · 미설정 시 빈 객체)
 {
   const payreqIntake = require("./payreq-intake.cjs");
@@ -9184,6 +9204,8 @@ const studentPortal = require("./student-portal.cjs")(app, {
   payreqCard: (r) => (payreqPortalCard ? payreqPortalCard(r) : Promise.resolve(false)),
   // 입금 신청 시 담당 트레이너 알림(계약 §9.6). 봇이 없으면 false 로 조용히 끝난다.
   discordDM,
+  // MRI ACADEMY 디코 서버 역할 기반 앱 입장 게이트(상담 · 레슨생 · 수강생 · 이무리)
+  hasPortalRole: (discordId) => portalRoleGate.hasPortalRole(discordId),
 });
 
 // 이무리 직강 신청 자격(계약 §9.86.5 · 오너 OK 11/27) — GET /api/direct/eligibility · 최근 2시즌 크리스탈 · 220딜 · 50판(같은 시즌 · 같은 모드)

@@ -515,7 +515,7 @@ module.exports = function mountReviewApi(app, deps) {
   // ── 기동 프로브: §29 가 없으면 이 라우트군만 503(기존 포털 라우트는 산다 · §6) ──
   let ready = false;
   let tagOrder = [];
-  const needReady = (_req, res, next) => (ready ? next() : fail(res, 503, "portal_unavailable"));
+  const needReady = (req, res, next) => (!ready ? fail(res, 503, "portal_unavailable") : (req.portal && !req.portal.sub && req.method !== "GET" ? fail(res, 403, "account_link_pending") : next()));
   const storageHeaders = (extra = {}) => ({
     apikey: process.env.SUPABASE_SERVICE_ROLE_KEY || "",
     Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY || ""}`,
@@ -1105,6 +1105,7 @@ module.exports = function mountReviewApi(app, deps) {
   // GET /reviews?days=90 — 내 복기(숨김 제외 · 최근 갱신순 · 최대 200)
   app.get(`${P}/reviews`, readLimit, requireStudent, needReady, wrap(async (req, res) => {
     const sub = req.portal.sub;
+    if (!sub) return send(res, { reviews: [] });
     const d = Number(req.query.days);
     const days = Number.isInteger(d) && d >= 1 && d <= 365 ? d : 90;
     const since = new Date(Date.now() - days * 86400_000).toISOString();
@@ -1120,6 +1121,7 @@ module.exports = function mountReviewApi(app, deps) {
   // GET /reviews/recipients — 자유 기록 보내기용 후보 + 보내기 확인창의 기본 범위
   app.get(`${P}/reviews/recipients`, readLimit, requireStudent, needReady, wrap(async (req, res) => {
     const sub = req.portal.sub;
+    if (!sub) return send(res, { recipients: [], defaultStaffId: null, defaultVisibility: null });
     const [c, defaultVisibility] = await Promise.all([recipientCandidates(sub), lastPublishedVisibility(sub)]);
     send(res, {
       recipients: c.list.map((x) => ({
@@ -1224,6 +1226,7 @@ module.exports = function mountReviewApi(app, deps) {
   app.get(`${P}/reviews/changes`, readLimit, requireStudent, needReady, wrap(async (req, res) => {
     const since = parseSince(req.query);
     if (!since) return fail(res, 400, "invalid_since");
+    if (!req.portal.sub) return send(res, { now: new Date().toISOString(), changes: [], more: false });
     const sub = Number(req.portal.sub);
     const share = await inShareScope(sub);
     const scope = [`student_id.eq.${sub}`, ...(share ? ["and(status.eq.published,visibility.eq.students)"] : [])];
@@ -1238,6 +1241,7 @@ module.exports = function mountReviewApi(app, deps) {
 
   app.get(`${P}/reviews/:id`, readLimit, requireStudent, needReady, wrap(async (req, res) => {
     const sub = req.portal.sub;
+    if (!sub) return NOT_FOUND(res);
     const r = await loadReview(readOpaqueId("review", req.params.id));
     if (!(await canRead(sub, r))) return NOT_FOUND(res);
     const out = await detail(sub, r);
@@ -1795,6 +1799,7 @@ module.exports = function mountReviewApi(app, deps) {
     const sub = req.portal.sub;
     const fq = parseFeedQuery(req.query || {});
     if (fq.error) return fail(res, 400, fq.error);
+    if (!sub) return send(res, { items: [], nextCursor: null, ...(fq.cur ? {} : { best: [] }) });
     if (!(await inShareScope(sub))) return send(res, { items: [], nextCursor: null, ...(fq.cur ? {} : { best: [] }) });
     send(res, await feedPage(fq, { kind: "student", id: sub }, (r) => Number(r.student_id) === Number(sub)));
   }));
