@@ -260,7 +260,16 @@ test("DM 이 실패하면(거절 · 오류) 다음 점검에 다시 보낸다 ·
 });
 
 // ════════ 예약 · 칸 ════════
-const slotAt = new Date(Math.floor(Date.now() / 1800_000) * 1800_000 + 2 * 86400_000).toISOString();
+// 요일·시각에 상관없이 수·일 18:30~22:00 불가 구간과 겹치지 않는 KST 10:00(이틀 뒤)으로 고정한다
+const kstDay2 = new Date(Date.now() + 9 * 3600_000 + 2 * 86400_000).toISOString().slice(0, 10);
+const slotAt = new Date(`${kstDay2}T10:00:00+09:00`).toISOString();
+const nextDowIso = (dow, hm) => {
+  const baseMs = Date.now() + 9 * 3600_000 + 86400_000;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(baseMs + i * 86400_000);
+    if (d.getUTCDay() === dow) return new Date(`${d.toISOString().slice(0, 10)}T${hm}:00+09:00`).toISOString();
+  }
+};
 const slot = (id, trainer_id, o = {}) => ({ id, trainer_id, slot_start: slotAt, lesson_type: "personal", capacity: 1, status: "open", duration_min: 30, course_level: null, created_at: slotAt, ...o });
 const book = (sid, slotId) => call("student", sid, "/bookings", "POST", { slotId: portal.opaqueId("slot", slotId), durationMin: 60 });
 test("예약 — 담당이 빈 포인트만 있으면 「포인트 부족」이 아니라 담당을 정하는 중 · 진짜 부족이면 종전 답", async () => {
@@ -269,6 +278,25 @@ test("예약 — 담당이 빈 포인트만 있으면 「포인트 부족」이 
   const r = await book(61, 700);
   assert.deepEqual([r.status, r.json.error.code, r.json.error.message], [409, "trainer_pending", "담당 선생님을 정하는 중이에요. 원장에게 문의해 주세요"]);
   assert.equal((await book(62, 700)).json.error.code, "insufficient_games");
+});
+test("예약 — 원장 수·일 18:30~22:00 칸은 목록에서 숨기고 예약 시 409 blocked_time · 22:00부터는 허용(§9.91.2)", async () => {
+  const wedBlock = nextDowIso(3, "18:30"), sunBlock = nextDowIso(0, "21:00"), sunOk = nextDowIso(0, "22:00");
+  reset({
+    students: [stu(65, 4)],
+    trainer_slots: [slot(710, 4, { slot_start: wedBlock }), slot(711, 4, { slot_start: sunBlock }), slot(712, 4, { slot_start: sunOk })],
+    lesson_enrollments: [{ id: 97, student_id: 65, trainer_id: 4, games_total: 20, status: "active" }],
+  });
+  const avail = JSON.stringify((await call("student", 65, "/availability")).json);
+  assert.equal(avail.includes(portal.opaqueId("slot", 710)), false, "수 18:30 숨김");
+  assert.equal(avail.includes(portal.opaqueId("slot", 711)), false, "일 21:00 숨김");
+  assert.equal(avail.includes(portal.opaqueId("slot", 712)), true, "일 22:00 표시");
+  const r1 = await book(65, 710);
+  assert.deepEqual([r1.status, r1.json.error.code], [409, "blocked_time"]);
+  const r2 = await book(65, 711);
+  assert.deepEqual([r2.status, r2.json.error.code], [409, "blocked_time"]);
+  rpcOut.book_slot = { bookingId: 999 };
+  const r3 = await book(65, 712);
+  assert.equal(r3.status, 200);
 });
 test("칸 — 닫힌 트레이너 칸은 목록에 없고 예약도 안 된다 · 이미 잡은 예약은 보인다 · 새 칸도 못 연다", async () => {
   reset({ students: [stu(63, 22), stu(64, 5)], trainer_slots: [slot(701, 5), slot(702, 22), slot(703, 5, { status: "closed", slot_start: new Date(Date.parse(slotAt) + 3600_000).toISOString() })],

@@ -90,9 +90,13 @@ test("카드 단추 — 옛 레슨 카드와 단추가 없고, 시간권 판매�
   assert.deepEqual(HOUR_PASS.PASSES.map((p) => [p.hours, p.won, p.card]), [[8, 99000, "gD3mTv"], [24, 290000, "9tTaRh"], [48, 550000, "fKprge"]]);
 });
 
-test("수업 시각을 못 박지 않는다 — 막는 시각이 없고, 여는 시간은 디스코드에서 알린다고 적는다", () => {
-  assert.deepEqual(BLOCKED, []);
+test("수·일 18:30~22:00 불가와 주말반 운영 기준 — 서버 표와 화면 글이 같다", () => {
+  assert.deepEqual(BLOCKED.map((b) => ({ ...b })), [{ day: "wed", from: "18:30", to: "22:00" }, { day: "sun", from: "18:30", to: "22:00" }]);
   assert.equal(INDEX.split("여는 시간은 디스코드에서 알려 드려요").length - 1, 4);
+  for (const [n, h] of [["index", INDEX], ["apply", APPLY], ["lesson-schedule", read("lesson-schedule.html")]]) {
+    assert.ok(h.includes("18:30~22:00"), `${n} 18:30~22:00 불가 안내`);
+    assert.ok(h.includes("최우선") && h.includes("금요일") && h.includes("1시간씩"), `${n} 주말반 운영 기준`);
+  }
   for (const [n, h] of [["index", INDEX], ["apply", APPLY]]) assert.doesNotMatch(h, /오전반|오후반|저녁반|수요일은|07~12시|평일 저녁|(?:18|20|21)시 이후/, n);
 });
 

@@ -18,9 +18,12 @@ const isCurrentOnlyUtm = (utm) => { const u = String(utm ?? "").trim().toLowerCa
 // 처음 온 분이 고를 수 있는 사람인가(새로 안 받는 사람 · 듣던 분만 받는 사람은 아니다)
 const openForNew = (id) => id != null && !isClosedId(id) && !isCurrentOnlyId(id);
 
-// ── 고를 수 없는 시간(KST) — 지금은 없다(오너 12/30 · 여는 시간은 디스코드에서 알린다). 신청 · 앱의 시간 남기기 · 예약이 모두 이 한 곳을 본다.
-//   다시 막을 때는 { day: "wed", from: "18:00", to: "24:00" } 처럼 한 줄씩 넣는다. 1분이라도 걸치면 안 되고, 맞닿는 것은 괜찮다. apply.html 의 BLOCKED 도 같이 바꾼다.
-const BLOCKED = Object.freeze([]);
+// ── 고를 수 없는 시간(KST · 2027-01-01 오너 확정 · 수·일 18:30~22:00 불가) — 1분이라도 걸치면 안 되고, 맞닿는 것은 괜찮다.
+//   신청 · 앱의 시간 남기기 · 예약이 모두 이 한 곳을 본다. apply.html 의 BLOCKED 도 같이 바꾼다.
+const BLOCKED = Object.freeze([
+  Object.freeze({ day: "wed", from: "18:30", to: "22:00" }),
+  Object.freeze({ day: "sun", from: "18:30", to: "22:00" }),
+]);
 const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const toMin = (hm) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(hm || "")); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
 const dayOfYmd = (ymd) => DAY_KEYS[new Date(`${ymd}T00:00:00Z`).getUTCDay()];
@@ -31,7 +34,7 @@ function blockedAt(startIso, durationMin) {
   const k = new Date(t + KST), s = k.getUTCHours() * 60 + k.getUTCMinutes();
   return overlapsBlocked(DAY_KEYS[k.getUTCDay()], s, s + (Number(durationMin) || 30));
 }
-const BLOCKED_TEXT = "그 시간은 고를 수 없어요. 다른 시간을 골라 주세요";
+const BLOCKED_TEXT = "수요일과 일요일 18:30~22:00은 고를 수 없어요. 다른 시간을 골라 주세요";
 // 예약 화면의 원장 칸이 막힌 시간에 걸치나 — 직강 칸은 그 시간의 주인이라 막지 않는다(레슨 · 레벨 테스트는 막는다)
 const blockedLeadSlot = (slot, leadId) => !!slot && leadId != null && Number(slot.trainer_id) === Number(leadId)
   && slot.lesson_type !== "course" && blockedAt(slot.slot_start, slot.duration_min);

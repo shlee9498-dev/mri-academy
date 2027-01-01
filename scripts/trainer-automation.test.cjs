@@ -718,8 +718,8 @@ test("§9.84 group-schedules GET/POST/DELETE(keptSlots · overlap · bad_range) 
     assert.deepEqual(sortedKeys(created.json), ["id", "nextSlots"]);
     assert.ok(created.json.nextSlots.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)));
 
-    // 3시간도 연다(§9.91.5 ⑦) · 4시간 한 줄은 받지 않는다(두 줄로 연다) · 자정을 넘기면 안 된다
-    const wd3 = [0, 1, 2, 3, 4, 5, 6].find((d) => d !== otherWd && d !== srv.futWd && d !== 1);
+    // 3시간도 연다(§9.91.5 ⑦) · 4시간 한 줄은 받지 않는다(두 줄로 연다) · 자정을 넘기면 안 된다 (3 = 2026-12-09 수요일 픽스처 슬롯 12 제외)
+    const wd3 = [0, 1, 2, 3, 4, 5, 6].find((d) => d !== otherWd && d !== srv.futWd && d !== 1 && d !== 3);
     const open = (startMin, durationMin) => srv.reqTrainer(8, "POST", "/trainer/group-schedules", {
       weekday: wd3, startMin, durationMin, kind: "group_join", capacity: 4, validFrom: "2026-12-09" });
     assert.deepEqual([(await open(1080, 240)).status, (await open(1320, 180)).status], [422, 422]);
