@@ -1,6 +1,6 @@
 // MRI ACADEMY 통합 서버 (Railway · robust-embrace 서비스)
 // ─────────────────────────────────────────────────────────
-// POST /api/chat              — 상담 챗봇 (Anthropic 프록시, CLAUDE_KEY)
+// POST /api/chat              — 닫음(410 · 부르는 화면 없음)
 // GET  /api/stats             — 디스코드 역할별 현황 (DISCORD_TOKEN + GUILD_ID)
 // GET  /api/seasons           — PUBG 시즌 목록 (PUBG_API_KEY)
 // GET  /api/player            — 닉네임 → accountId
@@ -14,7 +14,7 @@
 // GET  /api/enrollment        — 레슨생 ∪ 수강생 (중복 제외) 카운트
 // ─────────────────────────────────────────────────────────
 // 한 프로세스. 누락 env는 해당 기능만 비활성, 나머지는 정상 동작.
-//   CLAUDE_KEY    없으면 /api/chat 비활성
+//   CLAUDE_KEY    없으면 피드백 글 다듬기 · 예약 한 줄 AI 해석 비활성
 //   DISCORD_TOKEN 없으면 /api/stats 비활성
 //   PUBG_API_KEY  없으면 PUBG 라우트 비활성
 
@@ -147,19 +147,9 @@ function rateLimited(ip) {
   if (hits.size > 5000) hits.clear();
   return arr.length > max;
 }
-// 챗봇 일일 전역 쿼터 — IP 스푸핑과 무관하게 총 호출량 상한(비용 방어)
-let chatDay = "", chatDayCount = 0;
-const CHAT_DAILY_MAX = 500;
-function chatDailyExceeded() {
-  const today = new Date().toISOString().slice(0, 10);
-  if (today !== chatDay) { chatDay = today; chatDayCount = 0; }
-  if (chatDayCount >= CHAT_DAILY_MAX) return true;
-  chatDayCount++;
-  return false;
-}
 // 라우트별 레이트리밋 미들웨어 — 위 rateLimited와 같은 방식이고 버킷만 이름별로 분리한다.
 // express-rate-limit을 쓰지 않는 이유: 단일 인스턴스라 공유 store가 불필요하고,
-// 이 패턴은 /api/chat에서 이미 가동 중이다. 의존성을 늘리지 않는 쪽을 택했다.
+// 이 패턴은 신청 라우트들에서 이미 가동 중이다. 의존성을 늘리지 않는 쪽을 택했다.
 // (CodeQL은 커스텀 리미터를 인식하지 못해 경고가 남을 수 있다 — 실제 방어가 목적)
 // reject(res, retryAfter) — 선택. 429 본문을 라우트군이 정한다. 기본은 { error: "too_many_requests", retry_after }
 //   (gdcup-score 등 기존 프론트가 이 형태를 읽는다). 포털·예약 라우트는 정본 부록 A 한 형태
@@ -360,31 +350,9 @@ function extractDate(s = "") {
   if (m) return `${m[1]}-${String(m[2]).padStart(2, "0")}-${String(m[3]).padStart(2, "0")}`;
   return null;
 }
-// Claude(Haiku) 정제 + 민감 마스킹 → 다듬은 본문 텍스트(or null)
-async function cleanFeedback(raw) {
-  const KEY = process.env.CLAUDE_KEY;
-  if (!KEY) return null;
-  const sys = `너는 배그 코칭학원의 강의 피드백을 '공개 홍보용'으로 다듬는 편집기다. 규칙:
-- 오탈자·띄어쓰기·줄바꿈을 자연스럽게 교정한다.
-- 학생의 실명/닉네임/계정/디스코드 등 개인 식별정보는 모두 "수강생"으로 바꾼다.
-- 특정인을 깎아내리거나 창피를 줄 수 있는 표현은 중립적·긍정적으로 순화한다(예: "X 못함" → "X를 더 다듬는 중").
-- 내용과 의미는 보존한다. 게임 용어(포탑·연막·1선 등)는 그대로 둔다.
-- 새로운 정보를 지어내지 않는다.
-- 출력은 다듬은 본문 텍스트만. 머리말·설명·따옴표 없이.`;
-  try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": KEY, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001", max_tokens: 800, system: sys,
-        messages: [{ role: "user", content: String(raw).slice(0, 4000) }],
-      }),
-    });
-    const data = await r.json();
-    if (!r.ok) { console.error("fb_clean_error", r.status, data?.error?.type); return null; }
-    return (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n").trim() || null;
-  } catch (e) { console.error("fb_clean_exc", e?.message); return null; }
-}
+// 정제 · 이름 가리기 → feedback-clean.cjs(보내기 전에 수강생 이름 · 닉네임 · 연락처를 가린다 · 못 가렸으면 AI 를 부르지 않는다)
+const { createFeedbackCleaner, PUBLISH_OPEN: FB_PUBLISH_OPEN } = require("./feedback-clean.cjs");
+const cleanFeedback = createFeedbackCleaner({ sbSelect, key: process.env.CLAUDE_KEY });
 
 // ── 연타 방지: 유저·타입별 쿨다운 + 동일내용 중복 차단 (인메모리) ──
 const lastPost = new Map(); // `${type}:${uid}` -> { t, content }
@@ -767,41 +735,9 @@ async function chatSystem() {
   return chatSystemCache;
 }
 
-app.post("/api/chat", async (req, res) => {
-  try {
-    const KEY = process.env.CLAUDE_KEY;
-    if (!KEY) return res.status(503).json({ error: "chat_disabled_no_key" });
-    const ip = req.headers["x-forwarded-for"]?.split(",")[0] || req.ip;
-    if (rateLimited(ip)) return res.status(429).json({ error: "too_many_requests" });
-    if (chatDailyExceeded()) return res.status(429).json({ error: "daily_quota_exceeded" });
-
-    let messages = Array.isArray(req.body?.messages) ? req.body.messages : null;
-    if (!messages && typeof req.body?.message === "string") {
-      messages = [{ role: "user", content: req.body.message }];
-    }
-    if (!messages || messages.length === 0) return res.status(400).json({ error: "no_message" });
-    messages = messages
-      .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-      .slice(-20)
-      .map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }));
-
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": KEY, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: "claude-haiku-4-5-20251001", max_tokens: 600, system: await chatSystem(), messages }),
-    });
-    const data = await r.json();
-    if (!r.ok) {
-      console.error("anthropic_error", r.status, data?.error?.type);
-      return res.status(502).json({ error: "upstream_error", detail: data?.error?.type });
-    }
-    const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-    res.json({ reply: text || "잠시 후 다시 시도해 주세요!" });
-  } catch (e) {
-    console.error("chat_error", e);
-    res.status(500).json({ error: "server_error" });
-  }
-});
+// 부르는 화면이 없어 닫았다(2026-12-31 · 사이트 · 수강생 앱 · 트레이너 앱 확인). 손님 글이 바깥 AI 로 나가는 길을 남기지 않는다.
+//   위 안내문은 다시 열 때를 위해 남긴다(가격 문구 시험이 지키고 있다).
+app.post("/api/chat", (_req, res) => res.status(410).json({ error: "chat_closed" }));
 
 // ═══════════════════ 디스코드 현황 ════════════════════════
 const TARGETS = [
@@ -1162,6 +1098,9 @@ if (process.env.DISCORD_TOKEN) {
     // 디스코드 피드백 이관 드라이런(feedback-scan.cjs · 읽기 전용 · 10/1) — 기동 1분 30초 뒤 한 번(같은 token 은 다시 안 돈다)
     if (hasSupabase()) setTimeout(() => feedbackScan.maybeRun(FEEDBACK_SCAN_TOKEN)
       .catch((e) => console.error("fbimport_scan", e?.message)), 90_000);
+    // 레슨 피드백 서버의 「메시지 관리」 권한 유무를 로그에 한 줄씩(feedback-perms.cjs · 읽기만)
+    if (hasSupabase()) setTimeout(() => require("./feedback-perms.cjs").createPermReport({ sbSelect, getClient: () => client }).run()
+      .catch((e) => console.error("fbperm", e?.status || "", e?.message)), 75_000);
     // 이관 실행 요청 확인(§57) — 1분마다 ops_state 한 번 읽는다. 새 요청이 없으면 그걸로 끝난다.
     if (hasSupabase()) setInterval(() => feedbackImport.poll()
       .catch((e) => console.error("fbimport_poll", e?.status || "", e?.message)), 60_000);
@@ -4714,8 +4653,9 @@ if (process.env.DISCORD_TOKEN) {
         const raw = (msg.content || "").trim();
         if (raw.length < 15) return; // 너무 짧으면 무시
         const trainer = FB_TRAINERS[msg.guild.id] || msg.guild.name || "트레이너";
-        const cleaned = await cleanFeedback(raw);
-        if (!cleaned) return;
+        const done = await cleanFeedback(raw, { channelName: meta.studentRaw, channelId: msg.channel.id });
+        if (!done) return;
+        const cleaned = done.body;
         const alias = aliasOf(meta.studentRaw);
         const lessonDate = extractDate(raw) || new Date(msg.createdTimestamp).toISOString().slice(0, 10);
         let row;
@@ -4734,16 +4674,17 @@ if (process.env.DISCORD_TOKEN) {
           const ch = await client.channels.fetch(FB_REVIEW_CH);
           const preview =
             "🆕 **피드백 승인 대기**\n" +
+            (done.byAi ? "" : "🖐 AI로 다듬지 않은 글 · 이름이 남아 있으면 ❌\n") +
             `· 트레이너 **${trainer}**  · 그룹 **${meta.grp}**  · 학생 **${alias}**  · 날짜 ${lessonDate}\n` +
             "────────────\n" + cleaned.slice(0, 1500) + "\n────────────\n" +
-            "✅ = 사이트 공개  ·  ❌ = 반려";
+            (FB_PUBLISH_OPEN ? "✅ = 사이트 공개  ·  ❌ = 반려" : "지금은 사이트에 올리지 않음(공개 동의받는 자리 준비 중)  ·  ❌ = 반려");
           stage = "send";
           const pm = await ch.send(preview);
           stage = "patch_review_msg";
           await sbPatch("feedback", `id=eq.${row.id}`, { review_msg: pm.id });
           stage = "react";
           // 여기서 실패해도 카드와 행은 이미 살아 있다 — 따로 잡아 단계만 남기고 넘어간다.
-          try { await pm.react("✅"); await pm.react("❌"); }
+          try { if (FB_PUBLISH_OPEN) await pm.react("✅"); await pm.react("❌"); }
           catch (e) { console.error(`fb_preview react 실패 ch=${FB_REVIEW_CH} msg=${pm.id} code=${e?.code}`, e?.message); }
           console.log(`[fb] 검수 카드 게시 feedback_id=${row.id} msg=${pm.id}`);
         } catch (e) {
@@ -4764,7 +4705,9 @@ if (process.env.DISCORD_TOKEN) {
         const rows = await sbSelect("feedback", `review_msg=eq.${reaction.message.id}&select=id`);
         if (!rows?.length) return;
         const id = rows[0].id;
-        if (emoji === "✅") {
+        if (emoji === "✅" && !FB_PUBLISH_OPEN) {
+          try { await reaction.message.reply("🔒 공개하지 않았습니다 — 수강생에게 공개 동의를 받는 자리가 아직 없습니다."); } catch {}
+        } else if (emoji === "✅") {
           await sbPatch("feedback", `id=eq.${id}`, { published: true, rejected: false });
           try { await reaction.message.reply("✅ 공개 완료 — 사이트에 노출됩니다."); } catch {}
         } else {
@@ -6201,7 +6144,7 @@ app.post("/api/trainer-apply", async (req, res) => {
 app.get("/", (_req, res) =>
   res.send(
     "MRI ACADEMY server OK" +
-    " · chat=" + (process.env.CLAUDE_KEY ? "on" : "off") +
+    " · chat=closed" +
     " · stats=" + CACHE.status +
     " · pubg=" + (process.env.PUBG_API_KEY ? "on" : "off") +
     " · apply=" + (process.env.DISCORD_APPLY_WEBHOOK ? "on" : "off") +
@@ -8486,7 +8429,7 @@ app.get("/api/progress-public", async (_req, res) => {
 // [공개] 코칭 기록 — feedback(published=true) 최신 50건, 완전 익명 + 본문 사전 필터
 app.get("/api/feedback-public", async (_req, res) => {
   try {
-    if (!process.env.SUPABASE_URL) return res.json({ updatedAt: null, items: [] });
+    if (!FB_PUBLISH_OPEN || !process.env.SUPABASE_URL) return res.json({ updatedAt: null, items: [] });
     if (PUB_CACHE.feed && Date.now() - PUB_CACHE.feedAt < PUB_TTL) return res.json(PUB_CACHE.feed);
     const rows = await sbSelect("feedback",
       "published=eq.true&select=trainer,student_alias,lesson_date,body,created_at" +
@@ -10895,6 +10838,13 @@ async function runConsultPaidGuard() {
   console.log(`[cron] consultPaidGuard: ${list.length}건 (ids ${list.map((r) => r.id).join(",")})${consultPaidGuard.enabled() ? " — 발송" : " — DM 꺼짐(CONSULT_PAID_GUARD_DM)"}`);
   if (consultPaidGuard.enabled()) await ownerDM(consultPaidGuard.formatOwnerDM(list, Date.now()));
 }
+const feedbackPurge = require("./feedback-purge.cjs").createFeedbackPurge({
+  sbSelect, sbDelete,
+  deleteCard: async (id) => {
+    try { const ch = await botClient.channels.fetch(FB_REVIEW_CH); await (await ch.messages.fetch(id)).delete(); return true; }
+    catch (e) { if (e?.code === 10008) return true; console.error("feedback_purge_card", e?.code || ""); return false; }   // 10008 = 이미 없는 글
+  },
+});
 async function cronTick() {
   if (T2_ENABLED) {
     await maybeRunDaily("stats", "05:00", runStatsSnapshot, "일일 전적 스냅샷");
@@ -10920,6 +10870,8 @@ async function cronTick() {
   await maybeRunDaily("directStale", "05:20", runDirectStale, "직강 기록 정체");
   // 예약 done 인데 그날 기록 없음 — 아무 코드도 못 고치는 짝이라 사람에게 올린다(오너 지시 2026-09-28).
   await maybeRunDaily("bookingOrphan", "05:30", runBookingOrphans, "예약 닫힘·기록 없음");
+  // 피드백 글 1년 지우기(feedback-purge.cjs) — env FEEDBACK_PURGE 가 없으면 등록하지 않는다(꺼짐). 검수 카드를 지워야 해서 봇이 있을 때만.
+  if (process.env.FEEDBACK_PURGE && botClient) await maybeRunDaily("feedbackPurge", "04:20", () => feedbackPurge.run(process.env.FEEDBACK_PURGE), "피드백 1년 지우기");
   // 닫지 않은 수업(계약 trainer-portal-api §9.34.2 · 지휘 10/7) — 「어제까지」 끝났는데 열린 예약을 /수업등록 채널에 하루 한 통.
   //   위 bookingOrphan 은 **닫힌** 예약만 본다 — 아예 안 닫힌 예약은 48시간 sweep 전까지 아무 데도 안 떴다(10월 기록 멈춤의 원인).
   await maybeRunDaily("unclosedLessons", unclosedLessons.ALERT_AT, runUnclosedLessonsAlert, "닫지 않은 수업 알림");
