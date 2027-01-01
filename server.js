@@ -7749,7 +7749,10 @@ const bankMatch = require("./bank-match.cjs").createBankMatch({
 });
 // 통장 알림 채널 한 줄(주문함 11/27 「입금알림 연동」 · bank-channel.cjs) — 봇 쪽에서 붙인다(아래 lesson-rooms 옆). 없으면 조용히 넘어간다.
 let bankChannel = null;
-bankAlerts.createBankAlerts({ insert: (row) => sbInsert("bank_alerts", row), afterSave: (row) => bankMatch.onSaved(row),
+// 통장 알림 폰이 살아 있는지(docs/bank-alerts.md §14 · bank-phone.cjs) — 폰이 보낸 신호의 때만 ops_state 에 · 끊김 · 이어짐은 원장 DM
+const bankPhone = require("./bank-phone.cjs").createBankPhone({ get: opsStateGetStrict, set: opsStateSetStrict,
+  dm: (text) => discordDM(process.env.MRI_OWNER_ID, text), off: () => String(process.env.BANK_ALERT_SILENCE_ENABLED || "").trim() === "0" });
+bankAlerts.createBankAlerts({ onPing: (kind) => bankPhone.onPing(kind), insert: (row) => sbInsert("bank_alerts", row), afterSave: (row) => bankMatch.onSaved(row),
   // 글자가 똑같은 입금 알림이 또 왔을 때 앞 줄(§9.45.8) — 1분이 지났으면 저장하고 원장에게 새 입금인지 묻는다
   lastSame: async (row) => (await sbSelect("bank_alerts", `select=id,received_at,match_kind,match_ref&account_key=eq.${encodeURIComponent(row.account_key)}&direction=eq.in&amount=eq.${Number(row.amount)}&${row.counterparty ? `counterparty=eq.${encodeURIComponent(row.counterparty)}` : "counterparty=is.null"}&order=received_at.desc&limit=1`))[0] || null,
   onSaved: (row) => (bankChannel ? bankChannel.onSaved(row) : null),
@@ -10900,6 +10903,8 @@ async function cronTick() {
   await runPayreqResend().catch((e) => console.error("payreq_resend", e?.message));
   // 통장 입금알림(bank_alerts) 48시간 무수신 Dead-Man's Switch(Item #680) — 매 틱. 같은 끊김엔 24h 에 한 번.
   await runBankAlertSilence().catch((e) => console.error("bank_alert_silence", e?.message));
+  // 통장 알림 폰 신호(docs/bank-alerts.md §14) — 매 틱 · 12시간 없으면 원장 DM(24시간에 한 번) · 다시 오면 한 번. 봇이 있을 때만
+  if (botClient) await bankPhone.tick().catch((e) => console.error("bank_phone", e?.message));
   // 분류 못 한 통장 알림 하루 한 줄(주문함 12/24) — 매 틱 · 21시가 지난 첫 틱에 건수만. 0건이면 침묵.
   if (botClient && bankChannel) await bankChannel.digest().catch((e) => console.error("bank_unclassified", e?.status || "", e?.message));
   // 주간 보류 DM(계약 §9.17 · 오너 확정 9/30) — 월요일 10:00 KST 에 한 번. 날짜 키라 월요일마다 새로 돈다.
