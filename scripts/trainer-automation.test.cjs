@@ -13,6 +13,7 @@ process.env.SESSION_SECRET = "test-session-secret-phaseb-980";
 process.env.RAILWAY_PORTAL_SHARED_SECRET = "test-shared-secret-phaseb-980";
 
 const auto = require("../trainer-automation.cjs");
+const { groupGamesForMinutes } = require("../lesson-lengths.cjs");
 const mountStudentPortal = require("../student-portal.cjs");
 const mountTrainerPortal = require("../trainer-portal.cjs");
 const mountBookingApi = require("../booking-api.cjs");
@@ -68,14 +69,15 @@ test("§9.80.7 개인 레슨 1시간(5P) — 정시 · 8분 무료 · 15분 +1P 
 
   const d3 = run("2026-12-09T15:15:00"); // 초과 15분 → ceil(5/12)=1 → 6P
   assert.equal(d3.draftGames, 6);
-  assert.match(d3.rule, /초과 15분 · \+1P/);
+  assert.match(d3.rule, /초과 15분 · \+1회/);
 
   const d4 = run("2026-12-09T15:35:00"); // 초과 35분 → ceil(25/12)=3 → 8P
   assert.equal(d4.draftGames, 8);
-  assert.match(d4.rule, /초과 35분 · \+3P/);
+  assert.match(d4.rule, /초과 35분 · \+3회/);
 });
 
-test("§9.80.7 그룹 레슨 — 1시간(3P) 10분 무료 · 25분 +1P · 2시간 연강(5P) 5분 무료", () => {
+test("§9.80.7 그룹 레슨 — 1시간 10분 무료 · 25분 +1P · 2시간 연강 5분 무료", () => {
+  const [ONE, A] = [60, 120].map(groupGamesForMinutes);
   const student = { id: 902, name: "수강생B", discord_id: "stu_2" };
   const nowMs = T("2026-12-09T23:00:00");
 
@@ -90,10 +92,10 @@ test("§9.80.7 그룹 레슨 — 1시간(3P) 10분 무료 · 25분 +1P · 2시�
     ],
   });
 
-  assert.equal(runGroup(60, "2026-12-09T20:00:00").draftGames, 3);
-  assert.equal(runGroup(60, "2026-12-09T20:10:00").draftGames, 3); // 10분 무료 경계
-  assert.equal(runGroup(60, "2026-12-09T20:25:00").draftGames, 4); // ceil(15/20)=1 → 4P
-  assert.equal(runGroup(120, "2026-12-09T21:05:00", "spectate").draftGames, 5);
+  assert.equal(runGroup(60, "2026-12-09T20:00:00").draftGames, ONE);
+  assert.equal(runGroup(60, "2026-12-09T20:10:00").draftGames, ONE); // 10분 무료 경계
+  assert.equal(runGroup(60, "2026-12-09T20:25:00").draftGames, ONE + 1); // ceil(15/20)=1
+  assert.equal(runGroup(120, "2026-12-09T21:05:00", "spectate").draftGames, A);
   assert.equal(runGroup(120, "2026-12-09T21:05:00", "spectate").kind, "group_watch");
 });
 
@@ -125,10 +127,10 @@ test("§9.80.7 트레이너 지각 감면 — 개인 3분(-1P)·13분(-2P) · �
   const g25 = runLate("participate", "2026-12-09T14:25:00");
   assert.equal(g25.trainerLateMin, 25);
   assert.equal(g25.lateWaiveGames, 2);
-  assert.equal(g25.draftGames, 1);
+  assert.equal(g25.draftGames, Math.max(0, groupGamesForMinutes(60) - 2));
 });
 
-test("§9.80.7 노쇼 · 늦은 취소 상한(개인 5P · 그룹 3P) · 전날 자정 이전 취소 제외", () => {
+test("§9.80.7 노쇼 · 늦은 취소 상한(한 시간분) · 전날 자정 이전 취소 제외", () => {
   const student = { id: 904, name: "수강생D", discord_id: "stu_4" };
   const nowMs = T("2026-12-09T20:00:00");
 
@@ -143,14 +145,14 @@ test("§9.80.7 노쇼 · 늦은 취소 상한(개인 5P · 그룹 3P) · 전날 
   assert.equal(nsP.voiceMinutes, 0);
   assert.equal(nsP.draftGames, 5);
 
-  // 그룹 2시간(5P) 노쇼 → 최대 1시간분 = 3P
+  // 그룹 2시간 노쇼 → 최대 1시간분
   const nsG = auto.computeVoiceDraft({
     draftId: "bk_ns2",
     slot: { id: 5, trainer_id: 5, slot_start: ISO("2026-12-09T14:00:00"), duration_min: 120, lesson_type: "participate" },
     booking: { id: 105, slot_id: 5, student_id: 904, status: "no_show", duration_min: 120, games_held: 5 },
     student, trainerDiscordId: "tr_5", nowMs, spans: [],
   });
-  assert.equal(nsG.draftGames, 3);
+  assert.equal(nsG.draftGames, groupGamesForMinutes(60));
 
   // 전날 23:59 KST 취소 → 차감 대상 아님(null)
   const earlyCancel = auto.computeVoiceDraft({
@@ -364,14 +366,14 @@ async function startTestServer(nowMs = T("2026-12-09T18:00:00")) {
   const fake = createFakeDb();
   fake.state.tables = {
     staff: [
-      { id: 5, name: "현태", role: "trainer", active: true, discord_id: "tr_5" },
+      { id: 8, name: "현태", role: "trainer", active: true, discord_id: "tr_8" },
       { id: 2, name: "준구", role: "trainer", active: true, discord_id: "tr_2" },
       { id: 4, name: "이무리", role: "owner", active: true, discord_id: "owner_4" },
     ],
     students: [
-      { id: 901, name: "수강생A", trainer_id: 5, status: "active", discord_id: "stu_901", merged_into: null },
-      { id: 902, name: "수강생B", trainer_id: 5, status: "active", discord_id: "stu_902", merged_into: null },
-      { id: 903, name: "수강생C", trainer_id: 5, status: "active", discord_id: null, merged_into: null },
+      { id: 901, name: "수강생A", trainer_id: 8, status: "active", discord_id: "stu_901", merged_into: null },
+      { id: 902, name: "수강생B", trainer_id: 8, status: "active", discord_id: "stu_902", merged_into: null },
+      { id: 903, name: "수강생C", trainer_id: 8, status: "active", discord_id: null, merged_into: null },
     ],
     lesson_sessions: [],
     courses: [],
@@ -380,14 +382,14 @@ async function startTestServer(nowMs = T("2026-12-09T18:00:00")) {
     admin_audit: [],
     trainer_slots: [
       // 음성 초안용 당일 슬롯들 (현태=5)
-      { id: 10, trainer_id: 5, slot_start: ISO("2026-12-09T14:00:00"), duration_min: 60, lesson_type: "personal", capacity: 1, status: "closed", schedule_id: null },
-      { id: 11, trainer_id: 5, slot_start: ISO("2026-12-09T15:30:00"), duration_min: 60, lesson_type: "personal", capacity: 1, status: "closed", schedule_id: null },
-      { id: 12, trainer_id: 5, slot_start: ISO("2026-12-09T17:30:00"), duration_min: 60, lesson_type: "personal", capacity: 1, status: "closed", schedule_id: null }, // 아직 안 끝남(pending)
+      { id: 10, trainer_id: 8, slot_start: ISO("2026-12-09T14:00:00"), duration_min: 60, lesson_type: "personal", capacity: 1, status: "closed", schedule_id: null },
+      { id: 11, trainer_id: 8, slot_start: ISO("2026-12-09T15:30:00"), duration_min: 60, lesson_type: "personal", capacity: 1, status: "closed", schedule_id: null },
+      { id: 12, trainer_id: 8, slot_start: ISO("2026-12-09T17:30:00"), duration_min: 60, lesson_type: "personal", capacity: 1, status: "closed", schedule_id: null }, // 아직 안 끝남(pending)
       { id: 13, trainer_id: 2, slot_start: ISO("2026-12-09T14:00:00"), duration_min: 60, lesson_type: "personal", capacity: 1, status: "closed", schedule_id: null }, // 준구 슬롯(남의 것)
       // 미래 슬롯(pending-bookings · unavailability 겹침 · /availability 용)
-      { id: 20, trainer_id: 5, slot_start: availSlot1Start, duration_min: 60, lesson_type: "personal", capacity: 1, status: "closed", schedule_id: null },
-      { id: 21, trainer_id: 5, slot_start: availSlot2Start, duration_min: 120, lesson_type: "participate", capacity: 4, status: "open", schedule_id: 50 },
-      { id: 22, trainer_id: 5, slot_start: availSlot3Start, duration_min: 120, lesson_type: "participate", capacity: 4, status: "open", schedule_id: 50 }, // 빈 정기 칸
+      { id: 20, trainer_id: 8, slot_start: availSlot1Start, duration_min: 60, lesson_type: "personal", capacity: 1, status: "closed", schedule_id: null },
+      { id: 21, trainer_id: 8, slot_start: availSlot2Start, duration_min: 120, lesson_type: "participate", capacity: 4, status: "open", schedule_id: 50 },
+      { id: 22, trainer_id: 8, slot_start: availSlot3Start, duration_min: 120, lesson_type: "participate", capacity: 4, status: "open", schedule_id: 50 }, // 빈 정기 칸
     ],
     slot_bookings: [
       // 1001: 현태 14:00 개인, 15분 초과 + 트레이너 3분 지각(-1P) → 5+1-1 = 5P (ready)
@@ -405,18 +407,18 @@ async function startTestServer(nowMs = T("2026-12-09T18:00:00")) {
     ],
     lesson_voice_spans: [
       // 1001: 트레이너 14:03 입장(3분 지각 → 1P 감면), 15:15 퇴장(초과 15분 → +1P)
-      { id: 1, channel_id: "vc_h", discord_id: "tr_5", joined_at: ISO("2026-12-09T14:03:00"), left_at: ISO("2026-12-09T15:15:00") },
+      { id: 1, channel_id: "vc_h", discord_id: "tr_8", joined_at: ISO("2026-12-09T14:03:00"), left_at: ISO("2026-12-09T15:15:00") },
       { id: 2, channel_id: "vc_h", discord_id: "stu_901", joined_at: ISO("2026-12-09T14:00:00"), left_at: ISO("2026-12-09T15:15:00") },
       // 1002: 수강생 15분 지각(15:45~16:45)
-      { id: 3, channel_id: "vc_h", discord_id: "tr_5", joined_at: ISO("2026-12-09T15:30:00"), left_at: ISO("2026-12-09T16:45:00") },
+      { id: 3, channel_id: "vc_h", discord_id: "tr_8", joined_at: ISO("2026-12-09T15:30:00"), left_at: ISO("2026-12-09T16:45:00") },
       { id: 4, channel_id: "vc_h", discord_id: "stu_902", joined_at: ISO("2026-12-09T15:45:00"), left_at: ISO("2026-12-09T16:45:00") },
     ],
     staff_unavailability: [
-      { id: 30, staff_id: 5, kind: "weekly", on_date: null, weekday: 1, start_min: 0, end_min: 480, valid_from: "2026-01-01", valid_to: null, memo: "수면", created_by: "staff:5", cancelled_at: null },
+      { id: 30, staff_id: 8, kind: "weekly", on_date: null, weekday: 1, start_min: 0, end_min: 480, valid_from: "2026-01-01", valid_to: null, memo: "수면", created_by: "staff:5", cancelled_at: null },
       { id: 31, staff_id: 2, kind: "once", on_date: futD1, weekday: null, start_min: 600, end_min: 720, valid_from: null, valid_to: null, memo: "개인", created_by: "staff:2", cancelled_at: null },
     ],
     group_schedules: [
-      { id: 50, staff_id: 5, weekday: futWd, start_min: 1200, duration_min: 120, kind: "group_join", capacity: 4, valid_from: "2026-01-01", valid_to: null, memo: "정기 그룹", created_by: "staff:5", cancelled_at: null },
+      { id: 50, staff_id: 8, weekday: futWd, start_min: 1200, duration_min: 120, kind: "group_join", capacity: 4, valid_from: "2026-01-01", valid_to: null, memo: "정기 그룹", created_by: "staff:5", cancelled_at: null },
     ],
     lesson_journals: [],
     journal_feedback: [],
@@ -491,7 +493,7 @@ test("§9.80.8 GET/accept/fix/late-choice/waive — 정상 · 오류 코드 · �
   const srv = await startTestServer();
   try {
     // GET voice-drafts (현태=5) → 1001, 1002, 1003 만(준구 1004 제외)
-    const list = await srv.reqTrainer(5, "GET", "/trainer/voice-drafts?date=2026-12-09");
+    const list = await srv.reqTrainer(8, "GET", "/trainer/voice-drafts?date=2026-12-09");
     assert.equal(list.status, 200);
     assert.equal(list.json.length, 3);
     for (const d of list.json) assert.deepEqual(sortedKeys(d), DRAFT_KEYS);
@@ -510,52 +512,52 @@ test("§9.80.8 GET/accept/fix/late-choice/waive — 정상 · 오류 코드 · �
     assert.ok(d3);
 
     // pending 초안에 accept → 409 not_ready
-    const notReady = await srv.reqTrainer(5, "POST", `/trainer/voice-drafts/${encodeURIComponent(d3.draftId)}/accept`);
+    const notReady = await srv.reqTrainer(8, "POST", `/trainer/voice-drafts/${encodeURIComponent(d3.draftId)}/accept`);
     assert.equal(notReady.status, 409);
     assert.equal(notReady.json.error.code, "not_ready");
 
     // 남의 초안(준구=2의 1004)에 현태(5)가 accept → 403 not_yours
     const otherId = srv.studentPortal.opaqueId("booking", 1004);
-    const notYours = await srv.reqTrainer(5, "POST", `/trainer/voice-drafts/${encodeURIComponent(otherId)}/accept`);
+    const notYours = await srv.reqTrainer(8, "POST", `/trainer/voice-drafts/${encodeURIComponent(otherId)}/accept`);
     assert.equal(notYours.status, 403);
     assert.equal(notYours.json.error.code, "not_yours");
 
     // late-choice → "booked" 선택 시 15분 초과로 6P 로 바뀜
-    const lc = await srv.reqTrainer(5, "POST", `/trainer/voice-drafts/${encodeURIComponent(d2.draftId)}/late-choice`, { choice: "booked" });
+    const lc = await srv.reqTrainer(8, "POST", `/trainer/voice-drafts/${encodeURIComponent(d2.draftId)}/late-choice`, { choice: "booked" });
     assert.equal(lc.status, 200);
     assert.deepEqual(sortedKeys(lc.json), DRAFT_KEYS);
     assert.equal(lc.json.lateChoice, "booked");
     assert.equal(lc.json.draftGames, 6);
 
     // fix 범위 밖(16P, -1P) → 422 bad_games
-    const badHi = await srv.reqTrainer(5, "POST", `/trainer/voice-drafts/${encodeURIComponent(d1.draftId)}/fix`, { games: 16 });
+    const badHi = await srv.reqTrainer(8, "POST", `/trainer/voice-drafts/${encodeURIComponent(d1.draftId)}/fix`, { games: 16 });
     assert.equal(badHi.status, 422);
     assert.equal(badHi.json.error.code, "bad_games");
-    const badLo = await srv.reqTrainer(5, "POST", `/trainer/voice-drafts/${encodeURIComponent(d1.draftId)}/fix`, { games: -1 });
+    const badLo = await srv.reqTrainer(8, "POST", `/trainer/voice-drafts/${encodeURIComponent(d1.draftId)}/fix`, { games: -1 });
     assert.equal(badLo.status, 422);
     assert.equal(badLo.json.error.code, "bad_games");
 
     // fix 7P on d1(트레이너 3분 지각 1P 감면) → 서버가 1P 빼서 6P 로 기록!
-    const fixed = await srv.reqTrainer(5, "POST", `/trainer/voice-drafts/${encodeURIComponent(d1.draftId)}/fix`, { games: 7, reason: "추가 복기" });
+    const fixed = await srv.reqTrainer(8, "POST", `/trainer/voice-drafts/${encodeURIComponent(d1.draftId)}/fix`, { games: 7, reason: "추가 복기" });
     assert.equal(fixed.status, 200);
     assert.equal(fixed.json.ok, true);
     assert.equal(fixed.json.games, 6);
     assert.ok(fixed.json.sessionId);
 
     // 이미 기록된 초안에 다시 accept → 409 already_recorded
-    const dup = await srv.reqTrainer(5, "POST", `/trainer/voice-drafts/${encodeURIComponent(d1.draftId)}/accept`);
+    const dup = await srv.reqTrainer(8, "POST", `/trainer/voice-drafts/${encodeURIComponent(d1.draftId)}/accept`);
     assert.equal(dup.status, 409);
     assert.equal(dup.json.error.code, "already_recorded");
 
     // 잠긴 달(2026-12) → accept · waive 모두 409 locked_month
     srv.fake.state.tables.period_locks.push({ period: "2026-12", released_at: null });
-    const locked = await srv.reqTrainer(5, "POST", `/trainer/voice-drafts/${encodeURIComponent(d2.draftId)}/accept`);
+    const locked = await srv.reqTrainer(8, "POST", `/trainer/voice-drafts/${encodeURIComponent(d2.draftId)}/accept`);
     assert.equal(locked.status, 409);
     assert.equal(locked.json.error.code, "locked_month");
 
     // 잠금 해제 후 waive → { ok: true, games: 0 }
     srv.fake.state.tables.period_locks = [];
-    const waived = await srv.reqTrainer(5, "POST", `/trainer/voice-drafts/${encodeURIComponent(d2.draftId)}/waive`);
+    const waived = await srv.reqTrainer(8, "POST", `/trainer/voice-drafts/${encodeURIComponent(d2.draftId)}/waive`);
     assert.equal(waived.status, 200);
     assert.deepEqual(waived.json, { ok: true, games: 0 });
   } finally {
@@ -571,7 +573,7 @@ test("§9.83 pending-bookings · confirm · decline · unavailability(memo 차�
   const srv = await startTestServer();
   try {
     // GET pending-bookings (현태=5) → 2001(personal), 2002(group_join)
-    const pend = await srv.reqTrainer(5, "GET", "/trainer/pending-bookings");
+    const pend = await srv.reqTrainer(8, "GET", "/trainer/pending-bookings");
     assert.equal(pend.status, 200);
     assert.equal(pend.json.length, 2);
     for (const row of pend.json) assert.deepEqual(sortedKeys(row), PENDING_KEYS);
@@ -579,29 +581,29 @@ test("§9.83 pending-bookings · confirm · decline · unavailability(memo 차�
     assert.equal(pend.json[1].kind, "group_join");
 
     // POST confirm 2001 → { ok: true, confirmState: "confirmed" }, 재호출 409 already_confirmed
-    const c1 = await srv.reqTrainer(5, "POST", `/trainer/bookings/${encodeURIComponent(pend.json[0].bookingId)}/confirm`);
+    const c1 = await srv.reqTrainer(8, "POST", `/trainer/bookings/${encodeURIComponent(pend.json[0].bookingId)}/confirm`);
     assert.equal(c1.status, 200);
     assert.deepEqual(c1.json, { ok: true, confirmState: "confirmed" });
-    const cDup = await srv.reqTrainer(5, "POST", `/trainer/bookings/${encodeURIComponent(pend.json[0].bookingId)}/confirm`);
+    const cDup = await srv.reqTrainer(8, "POST", `/trainer/bookings/${encodeURIComponent(pend.json[0].bookingId)}/confirm`);
     assert.equal(cDup.status, 409);
     assert.equal(cDup.json.error.code, "already_confirmed");
 
     // 남의 예약(준구 1004) confirm → 403 not_yours
     const otherBk = srv.studentPortal.opaqueId("booking", 1004);
-    const notYours = await srv.reqTrainer(5, "POST", `/trainer/bookings/${encodeURIComponent(otherBk)}/confirm`);
+    const notYours = await srv.reqTrainer(8, "POST", `/trainer/bookings/${encodeURIComponent(otherBk)}/confirm`);
     assert.equal(notYours.status, 403);
     assert.equal(notYours.json.error.code, "not_yours");
 
     // POST decline 2002 → { ok: true, refundedGames: 5 }, 재호출 409 already_cancelled
-    const dec = await srv.reqTrainer(5, "POST", `/trainer/bookings/${encodeURIComponent(pend.json[1].bookingId)}/decline`, { reason: "일정 겹침" });
+    const dec = await srv.reqTrainer(8, "POST", `/trainer/bookings/${encodeURIComponent(pend.json[1].bookingId)}/decline`, { reason: "일정 겹침" });
     assert.equal(dec.status, 200);
     assert.deepEqual(dec.json, { ok: true, refundedGames: 5 });
-    const decDup = await srv.reqTrainer(5, "POST", `/trainer/bookings/${encodeURIComponent(pend.json[1].bookingId)}/decline`, {});
+    const decDup = await srv.reqTrainer(8, "POST", `/trainer/bookings/${encodeURIComponent(pend.json[1].bookingId)}/decline`, {});
     assert.equal(decDup.status, 409);
     assert.equal(decDup.json.error.code, "already_cancelled");
 
     // GET unavailability → 정확히 9키(memo 없음!)
-    const uList = await srv.reqTrainer(5, "GET", `/trainer/unavailability?from=${srv.futD1}&to=${srv.futD2}`);
+    const uList = await srv.reqTrainer(8, "GET", `/trainer/unavailability?from=${srv.futD1}&to=${srv.futD2}`);
     assert.equal(uList.status, 200);
     assert.equal(uList.json.length, 1);
     assert.deepEqual(sortedKeys(uList.json[0]), UNAVAIL_KEYS);
@@ -612,26 +614,26 @@ test("§9.83 pending-bookings · confirm · decline · unavailability(memo 차�
     const ownerView = await srv.reqTrainer(4, "GET", `/trainer/unavailability?from=${srv.futD1}&to=${srv.futD2}&staffId=${encodeURIComponent(junguKey)}`);
     assert.equal(ownerView.status, 200);
     assert.equal(ownerView.json.length, 1);
-    const denyView = await srv.reqTrainer(5, "GET", `/trainer/unavailability?from=${srv.futD1}&to=${srv.futD2}&staffId=${encodeURIComponent(junguKey)}`);
+    const denyView = await srv.reqTrainer(8, "GET", `/trainer/unavailability?from=${srv.futD1}&to=${srv.futD2}&staffId=${encodeURIComponent(junguKey)}`);
     assert.equal(denyView.status, 403);
     assert.equal(denyView.json.error.code, "not_yours");
 
     // POST unavailability: memo 포함 시 400 invalid_body (§9.84.2-1)
-    const memoReject = await srv.reqTrainer(5, "POST", "/trainer/unavailability", {
+    const memoReject = await srv.reqTrainer(8, "POST", "/trainer/unavailability", {
       kind: "once", onDate: srv.futD1, startMin: 780, endMin: 900, memo: "금지",
     });
     assert.equal(memoReject.status, 400);
     assert.equal(memoReject.json.error.code, "invalid_body");
 
     // POST unavailability: 30분 단위 위반 / endMin <= startMin → 422 bad_range
-    const badRange = await srv.reqTrainer(5, "POST", "/trainer/unavailability", {
+    const badRange = await srv.reqTrainer(8, "POST", "/trainer/unavailability", {
       kind: "once", onDate: srv.futD1, startMin: 615, endMin: 660,
     });
     assert.equal(badRange.status, 422);
     assert.equal(badRange.json.error.code, "bad_range");
 
     // POST unavailability: futD1 13:30~15:00 → 확정된 예약 2001(14:00~15:00)과 overlaps = 1 (자동 취소 안 함!)
-    const created = await srv.reqTrainer(5, "POST", "/trainer/unavailability", {
+    const created = await srv.reqTrainer(8, "POST", "/trainer/unavailability", {
       kind: "once", onDate: srv.futD1, startMin: 810, endMin: 900,
     });
     assert.equal(created.status, 200);
@@ -641,10 +643,10 @@ test("§9.83 pending-bookings · confirm · decline · unavailability(memo 차�
     assert.equal(srv.fake.state.tables.slot_bookings.find((b) => b.id === 2001).status, "booked");
 
     // DELETE unavailability → { ok: true }, 재삭제 409 already_cancelled
-    const del = await srv.reqTrainer(5, "DELETE", `/trainer/unavailability/${encodeURIComponent(created.json.id)}`);
+    const del = await srv.reqTrainer(8, "DELETE", `/trainer/unavailability/${encodeURIComponent(created.json.id)}`);
     assert.equal(del.status, 200);
     assert.deepEqual(del.json, { ok: true });
-    const delDup = await srv.reqTrainer(5, "DELETE", `/trainer/unavailability/${encodeURIComponent(created.json.id)}`);
+    const delDup = await srv.reqTrainer(8, "DELETE", `/trainer/unavailability/${encodeURIComponent(created.json.id)}`);
     assert.equal(delDup.status, 409);
     assert.equal(delDup.json.error.code, "already_cancelled");
   } finally {
@@ -679,7 +681,7 @@ test("§9.84 group-schedules GET/POST/DELETE(keptSlots · overlap · bad_range) 
     assert.deepEqual(recGroup.recurring, { weekday: srv.futWd, startMin: 1200, durationMin: 120 });
 
     // 2) GET group-schedules (정확히 10키 · memo 없음 · cancelledAt: null)
-    const list = await srv.reqTrainer(5, "GET", "/trainer/group-schedules");
+    const list = await srv.reqTrainer(8, "GET", "/trainer/group-schedules");
     assert.equal(list.status, 200);
     assert.equal(list.json.length, 1);
     assert.deepEqual(sortedKeys(list.json[0]), SCHED_KEYS);
@@ -687,14 +689,14 @@ test("§9.84 group-schedules GET/POST/DELETE(keptSlots · overlap · bad_range) 
     assert.ok(list.json[0].nextSlots.length >= 2);
 
     // 3) POST overlap: 기존 정기(futWd 20:00~22:00)와 겹침 → 409 overlap
-    const ov1 = await srv.reqTrainer(5, "POST", "/trainer/group-schedules", {
+    const ov1 = await srv.reqTrainer(8, "POST", "/trainer/group-schedules", {
       weekday: srv.futWd, startMin: 1260, durationMin: 60, kind: "group_watch", validFrom: "2026-12-09",
     });
     assert.equal(ov1.status, 409);
     assert.equal(ov1.json.error.code, "overlap");
 
     // POST overlap: 못 하는 시간(월 00:00~08:00)과 겹침 → 409 overlap
-    const ov2 = await srv.reqTrainer(5, "POST", "/trainer/group-schedules", {
+    const ov2 = await srv.reqTrainer(8, "POST", "/trainer/group-schedules", {
       weekday: 1, startMin: 420, durationMin: 60, kind: "group_watch", validFrom: "2026-12-09",
     });
     assert.equal(ov2.status, 409);
@@ -702,23 +704,33 @@ test("§9.84 group-schedules GET/POST/DELETE(keptSlots · overlap · bad_range) 
 
     // POST bad_range: capacity 5 / durationMin 90 → 422 bad_range
     const otherWd = (srv.futWd + 2) % 7 === 1 ? (srv.futWd + 3) % 7 : (srv.futWd + 2) % 7;
-    const br = await srv.reqTrainer(5, "POST", "/trainer/group-schedules", {
+    const br = await srv.reqTrainer(8, "POST", "/trainer/group-schedules", {
       weekday: otherWd, startMin: 1200, durationMin: 90, kind: "group_join", capacity: 4, validFrom: "2026-12-09",
     });
     assert.equal(br.status, 422);
     assert.equal(br.json.error.code, "bad_range");
 
     // POST 정상 등록(겹치지 않는 요일 20:00 1시간 관전형 정원 3)
-    const created = await srv.reqTrainer(5, "POST", "/trainer/group-schedules", {
+    const created = await srv.reqTrainer(8, "POST", "/trainer/group-schedules", {
       weekday: otherWd, startMin: 1200, durationMin: 60, kind: "group_watch", capacity: 3, validFrom: "2026-12-09",
     });
     assert.equal(created.status, 200);
     assert.deepEqual(sortedKeys(created.json), ["id", "nextSlots"]);
     assert.ok(created.json.nextSlots.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)));
 
+    // 3시간도 연다(§9.91.5 ⑦) · 4시간 한 줄은 받지 않는다(두 줄로 연다) · 자정을 넘기면 안 된다 (3 = 2026-12-09 수요일 픽스처 슬롯 12 제외)
+    const wd3 = [0, 1, 2, 3, 4, 5, 6].find((d) => d !== otherWd && d !== srv.futWd && d !== 1 && d !== 3);
+    const open = (startMin, durationMin) => srv.reqTrainer(8, "POST", "/trainer/group-schedules", {
+      weekday: wd3, startMin, durationMin, kind: "group_join", capacity: 4, validFrom: "2026-12-09" });
+    assert.deepEqual([(await open(1080, 240)).status, (await open(1320, 180)).status], [422, 422]);
+    const h3 = await open(1080, 180);
+    assert.equal(h3.status, 200, JSON.stringify(h3.json));
+    assert.equal((await open(1230, 120)).json.error.code, "overlap", "3시간 끝까지 겹침으로 본다");
+    assert.equal((await open(1260, 120)).status, 200, "맞닿은 다음 칸은 된다");
+
     // DELETE 기존 정기(50): 슬롯 21은 예약 2002 존재(유지 → keptSlots=1), 슬롯 22는 빈 칸(취소)
     const sched50Id = srv.studentPortal.opaqueId("schedule", 50);
-    const stopped = await srv.reqTrainer(5, "DELETE", `/trainer/group-schedules/${encodeURIComponent(sched50Id)}`);
+    const stopped = await srv.reqTrainer(8, "DELETE", `/trainer/group-schedules/${encodeURIComponent(sched50Id)}`);
     assert.equal(stopped.status, 200);
     assert.deepEqual(sortedKeys(stopped.json), ["id", "keptSlots", "ok"]);
     assert.equal(stopped.json.ok, true);
@@ -743,19 +755,19 @@ test("DDL §105/§110/§111 미실행 시 자동화 라우트 503 schema_missing
     srv.fake.state.missingCols.add("slot_bookings.confirm_state");
     srv.fake.state.missingCols.add("trainer_slots.schedule_id");
 
-    const r1 = await srv.reqTrainer(5, "GET", "/trainer/voice-drafts?date=2026-12-09");
+    const r1 = await srv.reqTrainer(8, "GET", "/trainer/voice-drafts?date=2026-12-09");
     assert.equal(r1.status, 503);
     assert.equal(r1.json.error.code, "schema_missing");
 
-    const r2 = await srv.reqTrainer(5, "GET", "/trainer/pending-bookings");
+    const r2 = await srv.reqTrainer(8, "GET", "/trainer/pending-bookings");
     assert.equal(r2.status, 503);
     assert.equal(r2.json.error.code, "schema_missing");
 
-    const r3 = await srv.reqTrainer(5, "GET", "/trainer/unavailability");
+    const r3 = await srv.reqTrainer(8, "GET", "/trainer/unavailability");
     assert.equal(r3.status, 503);
     assert.equal(r3.json.error.code, "schema_missing");
 
-    const r4 = await srv.reqTrainer(5, "GET", "/trainer/group-schedules");
+    const r4 = await srv.reqTrainer(8, "GET", "/trainer/group-schedules");
     assert.equal(r4.status, 503);
     assert.equal(r4.json.error.code, "schema_missing");
 

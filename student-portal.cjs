@@ -20,8 +20,15 @@
 const crypto = require("crypto");
 // 입금 신청 묶음(수량 · 현금영수증 · 카드 · 계약 §9.5 · 2026-09-30) — 판정은 순수 함수 모듈 한 벌(server.js 오너 카드와 공유).
 const payreqIntake = require("./payreq-intake.cjs");
+const payreqPaidOn = require("./payreq-paid-on.cjs");    // 결제한 날을 모르는 카드 신청(§9.91.8)
 // 직강 회차 요약 — 트레이너 앱 /students(계약 §9.12)와 같은 함수(2026-09-30 · 두 벌 금지).
 const courseProgress = require("./course-progress.cjs");
+const { isClosedId, isLessonKind } = require("./closed-trainers.cjs");
+const { NEW_RULES_FROM } = require("./lesson-rules.js");
+const { GROUP_PRICES } = require("./lesson-lengths.cjs");
+const { voucherRules } = require("./voucher-rules.cjs");    // 산 P 묶음 · 이용 기간(§9.91.5)
+const { neverStudied } = require("./study-records.cjs");   // 레벨 테스트를 먼저 받을 분인가(§9.91.8)
+const lessonIntake = require("./lesson-intake.cjs");       // 새 신청의 담당(§9.91)
 // 「내 성장」(개편 2단계 명세 §3 · §8) — 최근 30일 RP 변화. 같은 시즌 · 같은 계정끼리만 뺀다.
 const growthCalc = require("./growth.cjs");
 // 판수 조정 행 판별 · 지금 쓰는 묶음 · 판수 내역 — 트레이너 앱 §9.14~9.15 와 같은 함수(계약 §7.3 · §7.4 · 두 벌 금지).
@@ -34,6 +41,7 @@ const OPTIONAL_TABLES = ["lesson_session_titles", "lesson_journals", "journal_fe
 
 module.exports = function mountStudentPortal(app, deps) {
   const { sbSelect, sbInsert, sbPatch, sbRpc, limit } = deps;
+  const vouchers = voucherRules({ sbSelect, sbInsert, ...(deps.now ? { now: deps.now } : {}) });
   const PREFIX = "/api/student-portal";
 
   const ready = () =>
@@ -76,6 +84,19 @@ module.exports = function mountStudentPortal(app, deps) {
       const n = Number(id);
       return Number.isInteger(n) && n > 0 ? n : null;
     } catch { return null; }
+  }
+
+  // 이미 다른 분 앞으로 올라온 그로블 주문번호를 앱에서 적었다 — 원장에게 한 번만(같은 신청 · 같은 분). 실패해도 응답은 그대로다.
+  const orderTold = new Set();
+  function tellOrderOwner(row, studentId) {
+    const key = `${row.id}:${studentId}`;
+    if (orderTold.has(key) || typeof deps.discordDM !== "function" || !process.env.MRI_OWNER_ID) return;
+    if (orderTold.size > 500) orderTold.clear();
+    orderTold.add(key);
+    Promise.resolve().then(() => deps.discordDM(process.env.MRI_OWNER_ID,
+      `**결제 신청 #${row.id} 의 주문번호를 명부 #${studentId} 이 앱에 적었어**\n· 신청에는 ${row.student_id ? `명부 #${row.student_id}` : "아직 고른 사람이 없어"}\n· ${row.status === "approved" ? "이미 승인된 신청이야. 산 사람이 맞는지 확인해줘" : "산 사람이 누구인지 확인하고 승인해줘. 대상 변경으로 고를 수 있어"}`))
+      .then((ok) => { if (ok === false) orderTold.delete(key); })
+      .catch((e) => { orderTold.delete(key); console.error("portal_order_tell", e?.message); });
   }
 
   // ── 세션 토큰 ────────────────────────────────────────────────
@@ -232,6 +253,9 @@ module.exports = function mountStudentPortal(app, deps) {
   const LINK_TTL_MS = 30_000;
   const linkSeen = new Map();                          // sub → { discordId|null, at }
   async function linkMatches(s) {
+    if (s && s.roleAccess === true && !s.sub) {
+      return typeof deps.hasPortalRole === "function" ? !!(await deps.hasPortalRole(String(s.pid || ""))) : false;
+    }
     const sub = Number(s.sub);
     const hit = linkSeen.get(sub);
     let cur;
@@ -250,11 +274,12 @@ module.exports = function mountStudentPortal(app, deps) {
   function requireStudent(req, res, next) {
     const s = session(req);
     if (!s) return fail(res, 401, "session_expired");
-    if (s.scope !== "student" || !s.sub) return fail(res, 403, "account_link_pending");
+    const roleOnly = s.scope === "student" && s.roleAccess === true && !s.sub;
+    if (s.scope !== "student" || (!s.sub && !roleOnly)) return fail(res, 403, "account_link_pending");
     linkMatches(s).then((ok) => {
       if (!ok) return fail(res, 401, "session_expired");
       req.portal = s;
-      if (typeof deps.onSeen === "function") deps.onSeen(s.sub);   // §9.75 앱 열림 표시(30분에 한 번 · 실패해도 요청은 그대로)
+      if (s.sub && typeof deps.onSeen === "function") deps.onSeen(s.sub);   // §9.75 앱 열림 표시(30분에 한 번 · 실패해도 요청은 그대로)
       next();
     }).catch((e) => {
       console.error("portal_link_check", e?.message);
@@ -288,14 +313,32 @@ module.exports = function mountStudentPortal(app, deps) {
     if (!discordId) return fail(res, 401, "session_expired");
 
     // 정확일치 1건만 통과. 0건·2건 이상은 연결 대기로 본다(자동 매칭 없음 — 정본 §7).
+    // 단, 0건 또는 prospect라도 MRI ACADEMY 디코 서버에서 허용 역할(상담·레슨생·수강생·이무리)을 가진 분은 로그인·입장을 허용한다.
     const rows = await sbSelect("students",
       `select=id,status&discord_id=eq.${encodeURIComponent(discordId)}&limit=2`);
-    if (rows.length !== 1) {
+    if (rows.length > 1) {
       return fail(res, 403, "account_link_pending");
     }
+    const roleAllowed = async () => (typeof deps.hasPortalRole === "function" ? !!(await deps.hasPortalRole(discordId)) : false);
+    if (rows.length === 0) {
+      if (!(await roleAllowed())) return fail(res, 403, "account_link_pending");
+      const sid = issueSession(
+        { provider: "discord", pid: discordId, sub: null, scope: "student", roleAccess: true },
+        60 * 60 * 24,
+      );
+      return send(res, { sid });
+    }
     // 신청 창구 prospect(디스코드 로그인으로 명부에 올라온 신청자)는 등록(active) 뒤에 연다 — 오너 결정 2026-09-30 · 계약 §9.20.9.
-    //   앱 화면 문구는 「레벨 테스트가 끝나면 열려요」(앱 쪽). 등록되면 같은 디스코드로 바로 들어온다(연결 신청 없음).
-    if (rows[0].status === "prospect") return fail(res, 403, "application_pending");
+    //   단, MRI ACADEMY 서버 허용 역할을 이미 가진 분은 바로 입장한다.
+    if (rows[0].status === "prospect") {
+      if (!(await roleAllowed())) return fail(res, 403, "application_pending");
+      const sid = issueSession(
+        { provider: "discord", pid: discordId, sub: rows[0].id, scope: "student", roleAccess: true },
+        60 * 60 * 24,
+      );
+      linkSeen.set(Number(rows[0].id), { discordId, at: Date.now() });
+      return send(res, { sid });
+    }
 
     // 유휴 8h / 절대 24h 는 앱 쿠키가 관리한다. 서버 세션은 절대수명만 건다.
     const sid = issueSession(
@@ -391,9 +434,12 @@ module.exports = function mountStudentPortal(app, deps) {
 
   // GET /pay-info — 계좌 · 상품 목록. 신청 전에 화면이 읽는다.
   app.get(`${PREFIX}/pay-info`, requireStudent, wrap(async (req, res) => {
-    const [list, stu] = await Promise.all([
+    const sid = req.portal.sub;
+    const [list, stu, levelTestFirst] = await Promise.all([
       products(),
-      sbSelect("students", `select=name,trainer_id&id=eq.${req.portal.sub}`),
+      sid ? sbSelect("students", `select=name,trainer_id&id=eq.${sid}`) : Promise.resolve([]),
+      // 1월 9일부터, 어떤 기록도 없는 분에게만. 기록을 못 읽었으면 보내지 않는다. 신청은 막지 않는다.
+      sid && vouchers.today() >= NEW_RULES_FROM ? neverStudied(sbSelect, sid).catch((e) => { console.error("[pay-info] level_test_first", e?.status || e?.message); return false; }) : false,
     ]);
     const bank = bankInfo();
     // 담당 트레이너(계약 §9.5 · 반장 요청 9/30) — 입금 신청에서 「담당 트레이너」를 고르면 이 trainerId 를 싣는다.
@@ -402,7 +448,7 @@ module.exports = function mountStudentPortal(app, deps) {
     const tid = stu[0]?.trainer_id;
     if (tid) {
       const t = (await sbSelect("staff", `select=id,name,active&id=eq.${tid}&limit=1`))[0];
-      if (t && t.active !== false) assignedTrainer = { trainerId: opaqueId("trainer", t.id), trainerName: t.name || "담당 트레이너" };
+      if (t && t.active !== false && !isClosedId(t.id)) assignedTrainer = { trainerId: opaqueId("trainer", t.id), trainerName: t.name || "담당 트레이너" };
     }
     const links = cardLinks();
     const cardFor = Object.fromEntries(list.filter((p) => links[p.key]).map((p) => [p.key, links[p.key]]));
@@ -412,6 +458,8 @@ module.exports = function mountStudentPortal(app, deps) {
       //   quantityMax = 그 상품 수량 한도(99판 1 · 나머지 5 · 2026-10-02). 맨 위 quantityMax 는 공통 한도(종전 키 · 그대로 둔다).
       products: list.map((p) => ({ key: p.key, label: p.label, won: p.amount, games: p.games, quantityMax: payreqIntake.quantityMaxOf(p) })),
       quantityMax: payreqIntake.QUANTITY_MAX,
+      // 그룹 레슨 길이별 회차 — /availability 의 groupLengths 와 같은 값 · 같은 모양(계약 §9.91.5)
+      groupLengths: GROUP_PRICES,
       // 계좌이체 합계가 이 금액 이상이면 앱이 현금영수증 번호 입력을 권한다(필수 아님).
       cashReceipt: { recommendFromWon: payreqIntake.CR_RECOMMEND_FROM_WON },
       // 카드 링크가 하나도 없으면 card 키 자체가 없다 — 앱은 카드 선택지를 숨긴다.
@@ -419,6 +467,7 @@ module.exports = function mountStudentPortal(app, deps) {
       // 입금자명 기본값 — 명부 이름. 다른 이름으로 보냈으면 화면에서 고쳐 보낸다.
       depositorHint: stu[0]?.name || null,
       assignedTrainer,
+      ...(levelTestFirst ? { levelTestFirst: true } : {}),
     });
   }));
 
@@ -464,6 +513,7 @@ module.exports = function mountStudentPortal(app, deps) {
   //   계약 §9.5(2026-09-30 묶음) — 판정은 payreq-intake.cjs 한 벌. 금액 · 판수는 본문에 없다(bodyOnly 가 400).
   app.post(`${PREFIX}/payment-requests`, rateLimit("portalPayreq", 10, 60_000),
     bodyOnly([...payreqIntake.PAYREQ_KEYS]), requireStudent, wrap(async (req, res) => {
+      if (!req.portal.sub) return fail(res, 403, "account_link_pending");
       const list = await products();
       const parsed = payreqIntake.parsePayreqBody(req.body, { products: list, links: cardLinks() });
       if (!parsed.ok) return fail(res, 400, parsed.code);
@@ -511,8 +561,12 @@ module.exports = function mountStudentPortal(app, deps) {
         // 같은 그로블 주문번호 두 번 금지(대기 · 승인). 반려된 번호는 다시 쓸 수 있다. DB 부분 유니크(§49)가 경합도 막는다.
         if (parsed.method === "card") {
           const used = await sbSelect("payment_requests",
-            `select=id&pay_channel=eq.groble&deposit_ref=eq.${encodeURIComponent(parsed.orderNo)}&status=in.(pending,approved)&limit=1`);
-          if (used.length) return { ok: false, status: 409, code: "order_used" };
+            `select=id,status,student_id,student_name&pay_channel=eq.groble&deposit_ref=in.(${encodeURIComponent(parsed.orderNo)},${encodeURIComponent(`groble:${parsed.orderNo}`)})&status=in.(pending,approved)&limit=1`);
+          if (used.length) {
+            // 웹훅이 별명으로 다른 분을 골랐을 수 있다 — 진짜 산 사람일 수 있으니 누가 적었는지 원장에게 알린다(응답은 그대로)
+            if (Number(used[0].student_id) !== Number(req.portal.sub)) tellOrderOwner(used[0], req.portal.sub);
+            return { ok: false, status: 409, code: "order_used" };
+          }
         }
 
         const stu = (await sbSelect("students",
@@ -531,6 +585,21 @@ module.exports = function mountStudentPortal(app, deps) {
             .sort((a, b) => a.remaining - b.remaining || a.trainerId - b.trainerId)[0];
           targetTrainer = short?.trainerId ?? stu.trainer_id ?? null;
         }
+        // 마지막에 정해진 사람이 새로 받지 않는 트레이너면 비운다(§9.90) — 고른 값 · 부족한 쪽 · 담당 어느 길로 왔든 여기서 한 번에.
+        //   신청은 그대로 받는다. 승인되면 포인트가 들어가고 원장이 버튼으로 담당을 고른다.
+        //   듣던 분만 받는 트레이너를 고른 다른 분 · 담당이 없는 새 분은 원장 앞으로(§9.91). 상담 · 직강은 등록 트레이너를 만들지 않으니 종전대로.
+        if (isLessonKind(p.kind)) {
+          const [trace, lead] = await Promise.all([
+            lessonIntake.loadTrace(sbSelect, req.portal.sub).catch((e) => { console.error("portal_trace", e?.status || e?.message); return null; }),
+            sbSelect("staff", "select=id&role=eq.owner&active=eq.true&order=id.asc&limit=1"),
+          ]);
+          targetTrainer = lessonIntake.settleTrainer({ target: targetTrainer, trace, leadId: lead[0]?.id ?? null });
+          // 카드 상품은 모두 이무리 개인레슨이다 — 듣던 담당이나 고른 담당과 관계없이 원장 앞으로(그로블 웹훅 · 손입력과 같게)
+          if (parsed.method === "card") {
+            if (!lead[0]) return { ok: false, status: 503, code: "portal_unavailable" };
+            targetTrainer = lead[0].id;
+          }
+        } else if (isClosedId(targetTrainer)) targetTrainer = null;
         let trainerName = "미배정", trainerDiscord = null;
         if (targetTrainer) {
           const t = await sbSelect("staff", `select=name,discord_id&id=eq.${targetTrainer}`);
@@ -545,12 +614,12 @@ module.exports = function mountStudentPortal(app, deps) {
             student_id: req.portal.sub, student_name: stu.name,
             trainer_id: targetTrainer ?? null, trainer_name: trainerName,
             kind: p.kind, amount: parsed.won, games: parsed.games, quantity: parsed.quantity,
-            paid_on: kstToday(),
+            paid_on: parsed.paidOn || kstToday(),            // 카드인데 안 적었으면 「모름」 — 칸을 비울 수 없어 memo 표시로 가른다
             // 채널을 적는다 — 승인 때 §18d 가 이 값으로 수수료(그로블 4.84%)를 기록한다. 종전 앱 신청은 null(= 계좌이체).
             pay_channel: isCard ? "groble" : "transfer",
             deposit_ref: isCard ? parsed.orderNo : null,
             // 입금자명은 memo 로 간다 — 전용 칸을 만들지 않는다(§18 표를 그대로 쓴다). 카드는 주문번호가 deposit_ref 에 있다.
-            memo: isCard ? "앱 카드 결제 신청" : `앱 입금 신청 · 입금자 ${parsed.depositor}`,
+            memo: isCard ? `앱 카드 결제 신청${parsed.paidOn ? "" : ` · ${payreqPaidOn.DAY_UNKNOWN}`}` : `앱 입금 신청 · 입금자 ${parsed.depositor}`,
             // 현금영수증 번호 원문은 이 칸 한 곳에만 둔다(계약 §9.5 — 오너 카드만 원문 · 나머지 뒤 4자리).
             cash_receipt_purpose: parsed.cashReceipt?.purpose ?? null,
             cash_receipt_number: parsed.cashReceipt?.number ?? null,
@@ -569,18 +638,17 @@ module.exports = function mountStudentPortal(app, deps) {
         // 카드가 못 가도 신청 행은 남긴다 — 막으면 이미 보낸 돈이 어디에도 안 남는다.
         // Discord DM(payreqCard) 대기 때문에 BFF 10초 타임아웃 → 재시도 중복 신청이 나지 않게 비동기로 분리한다.
         const hasPayreqCard = typeof deps.payreqCard === "function";
-        if (hasPayreqCard) {
-          Promise.resolve()
-            .then(() => deps.payreqCard?.(row))
-            .catch((e) => console.error("payreq_card_async", e?.message || e));
-        }
+        const cardSent = hasPayreqCard
+          ? Promise.resolve().then(() => deps.payreqCard?.(row)).catch((e) => { console.error("payreq_card_async", e?.message || e); return false; })
+          : Promise.resolve(false);
         // 담당 트레이너에게도 한 통(계약 §9.6). 운영진 대상이라 반말, 돈 문구라 이모지 없이.
         // 승인은 오너가 하고 트레이너는 알고만 있으면 된다 — 실패해도 신청은 끝난 것이다.
         // ⚠️ 현금영수증 번호는 트레이너 DM 에 싣지 않는다(계약 §9.5).
         const what = parsed.quantity > 1 ? `${p.label} × ${parsed.quantity}(${parsed.games}회)` : p.label;
         if (typeof deps.discordDM === "function") {
-          Promise.resolve()
-            .then(() => deps.discordDM?.(trainerDiscord, isCard
+          // 카드 신청의 담당은 늘 원장이다 — 승인 글이 갔으면 같은 내용을 한 번 더 보내지 않는다
+          (isCard ? cardSent : Promise.resolve(false))
+            .then((sent) => sent === true || deps.discordDM?.(trainerDiscord, isCard
               ? `카드 결제 신청이 들어왔어 — ${stu.name} ${what} ${parsed.won.toLocaleString("ko-KR")}원, 오너가 그로블 주문 확인 중이야`
               : `입금 신청이 들어왔어 — ${stu.name} ${what} ${parsed.won.toLocaleString("ko-KR")}원, 오너가 통장 확인 중이야`))
             .catch(() => {});
@@ -613,6 +681,7 @@ module.exports = function mountStudentPortal(app, deps) {
   // GET /payment-requests — 내 신청 내역(최근 20건). 「승인 기다리는 중」 화면이 쓴다.
   //   현금영수증은 뒤 4자리 · 발급 여부만 내린다(원문은 오너 카드만 — 계약 §9.5).
   app.get(`${PREFIX}/payment-requests`, requireStudent, wrap(async (req, res) => {
+    if (!req.portal.sub) return send(res, { requests: [] });
     const [rows, list] = await Promise.all([
       sbSelect("payment_requests",
         "select=id,status,kind,amount,games,quantity,pay_channel,paid_on,created_at,"
@@ -620,6 +689,10 @@ module.exports = function mountStudentPortal(app, deps) {
         + `&student_id=eq.${req.portal.sub}&order=id.desc&limit=20`),
       products(),
     ]);
+    // 결제한 날을 모르는 카드 신청(§9.91.8) — 메모는 읽지 않고 표시가 있는 번호만 묻는다. 못 읽으면 적힌 날을 그대로 보인다
+    const noDay = new Set(rows.some((r) => r.pay_channel === "groble") ? (await sbSelect("payment_requests",
+      `select=id&student_id=eq.${req.portal.sub}&pay_channel=eq.groble&memo=like.${encodeURIComponent(`*${payreqPaidOn.DAY_UNKNOWN}*`)}&order=id.desc&limit=50`)
+      .catch((e) => { console.error("portal_payreq_day", e?.status || e?.message); return []; })).map((r) => Number(r.id)) : []);
     send(res, {
       requests: rows.map((r) => {
         const u = payreqIntake.unitOf(r, list);
@@ -633,7 +706,7 @@ module.exports = function mountStudentPortal(app, deps) {
           unitGames: u.unitGames ?? null,   // 1개(단가) 판수 — quantity 와 짝(계약 §9.27) · 앱이 games ÷ quantity 를 하지 않게
           method: payreqIntake.methodOf(r), // transfer · card · other(옛 봇 신청의 숨고 · 기타)
           cashReceipt: payreqIntake.receiptForStudent(r),
-          paidOn: r.paid_on,
+          paidOn: noDay.has(Number(r.id)) ? "" : r.paid_on,     // 결제한 날을 모르는 카드 신청 — 신청한 날을 결제한 날로 보이지 않는다
           requestedAt: r.created_at,
         };
       }),
@@ -665,7 +738,9 @@ module.exports = function mountStudentPortal(app, deps) {
     const asOf = sessions.reduce((mx, r) => (r.created_at > mx ? r.created_at : mx), "");
     // 쪼갠 합이 총합과 달라지면 위 두 식 중 하나가 혼자 움직인 것이다 — 조용히 넘기지 않는다.
     // 화면은 총합을 그대로 쓰므로 표시가 깨지지는 않고, 로그만 남는다.
-    const split = byTrainer.reduce((a, r) => a + r.remaining, 0);
+    //   담당이 빈 등록(§9.90 · 원장이 고르는 중)은 어느 트레이너 몫도 아니라 합에서 뺀다 — 어긋남이 아니다.
+    const unassigned = enrolls.filter((e) => e.trainer_id == null).reduce((a, e) => a + Number(e.games_total || 0), 0);
+    const split = byTrainer.reduce((a, r) => a + r.remaining, 0) + unassigned;
     if (byTrainer.length && split !== remaining)
       console.error("remaining_split_mismatch", studentId, remaining, split);
     // 누적 수업 · 조정 순합(계약 §7.3) — playedGames 를 둘로 쪼갤 뿐 합은 그대로다(lessonGames + adjustedGames = played).
@@ -717,13 +792,23 @@ module.exports = function mountStudentPortal(app, deps) {
                currentPack: gv.packBar({ carry: t.carry, packs: t.packs, used: t.lesson + t.adj, held: t.held }) };
     }).sort((a, b) => b.remainingGames - a.remainingGames || a.trainerId - b.trainerId);
     return {
-      registered, played, remaining, byTrainer, trainerStats,
+      registered, played, remaining, byTrainer, trainerStats, trainerPending: unassigned > 0,
       lessonGames: played - adjusted, adjustedGames: adjusted, packs,
       assignedTrainerId,
       pubgName: stu[0]?.pubg_name || null,
       activeTrainerIds: [...new Set(sessions.map((r) => r.trainer_id).filter(Boolean))],
       asOf: asOf || new Date(0).toISOString(),
     };
+  }
+
+  // 이용 기간(계약 §9.91.4) — 끝난 P 는 지우지 않지만 앱의 남은 P 에서는 뺀다(새 예약에 못 쓴다 · 예약 409 period_ended 와 같은 판정).
+  //   못 읽으면 null — 종전 숫자 그대로 나가고 periods 키가 빠진다(잔여를 어림하지 않는다).
+  async function voucherView(studentId) {
+    try {
+      const sides = await vouchers.load(studentId);
+      const ended = new Map([...sides].map(([tid, side]) => [tid, vouchers.endedLeft(side)]).filter(([, n]) => n > 0));
+      return { periods: vouchers.periodsOf(sides), ended, total: [...ended.values()].reduce((a, n) => a + n, 0) };
+    } catch (e) { console.error("summary_periods", e?.status || e?.message); return null; }
   }
 
   // 트레이너별 잔여(§41 · 계약 §9.2). 두 트레이너를 함께 쓰는 수강생(실측 9명)은 합계만
@@ -851,13 +936,23 @@ module.exports = function mountStudentPortal(app, deps) {
   // ════════════════ GET /summary ════════════════
   app.get(`${PREFIX}/summary`, requireStudent, wrap(async (req, res) => {
     const sid = req.portal.sub;
+    if (!sid) {
+      return send(res, {
+        lesson: {
+          registeredGames: 0, playedGames: 0, remainingGames: 0, status: "exhausted",
+          newRulesFrom: NEW_RULES_FROM, lessonGames: 0, adjustedGames: 0, currentPacks: [], byTrainer: [],
+        },
+        trainers: [], remainingByTrainer: [], asOf: "", nextBooking: null, pendingJournalCount: 0,
+        pubgName: null, courses: [], growth: null,
+      });
+    }
     // 종전에는 집계 → 이름 → 연락처 → 일기 → 끝난 예약 → 다음 예약 → 강의를 **하나씩**
     // 기다렸다. sfo ↔ Supabase(서울) 왕복이 ~200ms 라 그 줄서기가 지연의 거의 전부였다
     // (실측: /summary 중위 2,086ms · RPC 1회짜리 POST /bookings 는 285ms).
     // 집계와 무관한 것들은 집계와 **동시에** 시작한다. 이름·연락처만 집계 결과(트레이너 id)가
     // 필요해 뒤에 오고, 그 둘은 staff 캐시라 보통 왕복 0이다.
     // ⚠️ 판수 계산식(lessonAggregate 내부)은 한 글자도 바꾸지 않았다 — 순서와 횟수만 바뀐다.
-    const [agg, pendingJournalCount, ended, nextBooking, courses, growth] = await Promise.all([
+    const [agg, pendingJournalCount, ended, nextBooking, courses, growth, view] = await Promise.all([
       lessonAggregate(sid),
       pendingJournalsFor(sid),
       endedBookingToday(sid),
@@ -865,7 +960,10 @@ module.exports = function mountStudentPortal(app, deps) {
       coursesFor(sid),
       // 실패해도 요약은 내린다 — 「내 성장」 칸만 빠진다(null = 앱은 두 칸)
       growthCalc.loadGrowth(sbSelect, sid).catch((e) => { console.error("summary_growth", e?.message); return null; }),
+      voucherView(sid),
     ]);
+    const endedOf = (tid) => (view && view.ended.get(tid)) || 0;
+    const remaining = agg.remaining - (view ? view.total : 0);
     // 잔여가 남아 있는 트레이너도 이름이 필요하다 — 담당도 아니고 최근 수업도 없는데
     // 판수만 남은 경우(등록만 하고 아직 수업 전)가 실제로 있다. 빠지면 그 줄이 「?」가 된다.
     const tids = [agg.assignedTrainerId, ...agg.activeTrainerIds, ...agg.byTrainer.map((r) => r.trainerId),
@@ -886,7 +984,7 @@ module.exports = function mountStudentPortal(app, deps) {
       if (names[tid]) trainers.push(entry(tid, "active"));
     }
 
-    const status = agg.remaining > 0 ? "ok" : agg.remaining === 0 ? "exhausted" : "over";
+    const status = remaining > 0 ? "ok" : remaining === 0 ? "exhausted" : "over";
 
     // 복기 모듈이 꺼져 있으면 키 자체가 없다(/sessions 확장과 같은 규칙 · 앱은 없음 = false).
     // endedBookingToday 결과를 받아야 하므로 위 파동 뒤에 온다(유일한 순차 단계).
@@ -900,8 +998,11 @@ module.exports = function mountStudentPortal(app, deps) {
       lesson: {
         registeredGames: agg.registered,
         playedGames: agg.played,
-        remainingGames: agg.remaining,
+        remainingGames: remaining,
         status,
+        // 이용 기간(§9.91.4) — 쓰는 순서대로. 기준일은 lesson-rules.js 한 곳(앱은 이 값을 쓴다)
+        ...(view ? { periods: view.periods } : {}),
+        newRulesFrom: NEW_RULES_FROM,
         // 계약 §7.3(2026-09-30) — 「누적 수업」은 lessonGames(판수 조정 행 제외). 합은 playedGames 그대로다.
         lessonGames: agg.lessonGames,
         adjustedGames: agg.adjustedGames,
@@ -909,11 +1010,12 @@ module.exports = function mountStudentPortal(app, deps) {
         currentPacks: agg.packs.map((p) => ({
           trainerId: opaqueId("trainer", p.trainerId),
           trainerName: names[p.trainerId] || "미배정",
-          size: p.size, remaining: p.remaining, total: p.total,
+          size: p.size, remaining: Math.min(p.remaining, p.total - endedOf(p.trainerId)), total: p.total - endedOf(p.trainerId),
         })),
         // 트레이너별 누적 등록 · 누적 수업 · 잔여 · 홈 막대 { games, used }(§7.3 · 어플 요청) — 잔여 0 인 트레이너도 온다.
         byTrainer: agg.trainerStats.map(({ trainerId, ...rest }) => ({
           trainerId: opaqueId("trainer", trainerId), trainerName: names[trainerId] || "미배정", ...rest,
+          ...(endedOf(trainerId) ? { remainingGames: rest.remainingGames - endedOf(trainerId), endedGames: endedOf(trainerId) } : {}),
         })),
       },
       trainers,
@@ -925,8 +1027,10 @@ module.exports = function mountStudentPortal(app, deps) {
       remainingByTrainer: agg.byTrainer.map((r) => ({
         trainerId: opaqueId("trainer", r.trainerId),
         trainerName: names[r.trainerId] || "미배정",
-        remaining: r.remaining,
-      })),
+        remaining: r.remaining - endedOf(r.trainerId),
+      })).filter((r) => r.remaining !== 0),
+      // 포인트는 받았는데 담당을 원장이 고르는 중(§9.90) — 있을 때만 온다. 앱은 「포인트 부족」 대신 안내 한 줄을 띄운다.
+      ...(agg.trainerPending ? { trainerPending: true } : {}),
       asOf: agg.asOf,
       nextBooking,
       pendingJournalCount,
@@ -1074,6 +1178,7 @@ module.exports = function mountStudentPortal(app, deps) {
   // ════════════════ GET /sessions ════════════════
   app.get(`${PREFIX}/sessions`, requireStudent, wrap(async (req, res) => {
     const sid = req.portal.sub;
+    if (!sid) return send(res, { sessions: [], courseSessions: [] });
     const [raw, courseSessions] = await Promise.all([
       sbSelect("lesson_sessions",
         `select=id,played_at,games,trainer_id,memo,created_by&student_id=eq.${sid}&order=played_at.desc`),
@@ -1113,10 +1218,12 @@ module.exports = function mountStudentPortal(app, deps) {
       }
       return { journaled, feedbacked };
     };
-    const [names, titles, jf] = await Promise.all([
+    const [names, titles, jf, played] = await Promise.all([
       trainerNames(rows.map((r) => r.trainer_id)),
       titlesOf(),
       journalsOf(),
+      // 트레이너가 적은 판수(§9.91.5) — games 는 빠진 P 다. 못 읽으면 그 칸만 빠진다
+      vouchers.sessionsMeta(ids).catch((e) => { console.error("sessions_games_played", e?.status || e?.message); return new Map(); }),
     ]);
     const { journaled, feedbacked } = jf;
 
@@ -1132,6 +1239,7 @@ module.exports = function mountStudentPortal(app, deps) {
         id: opaqueId("session", r.id),
         playedAt: r.played_at,
         games: r.games,
+        ...(played.get(Number(r.id))?.matches > 0 ? { gamesPlayed: played.get(Number(r.id)).matches } : {}),   // 모르면 키가 없다
         bulk: bulkIds.has(Number(r.id)),       // §9.36 이전 기록 정리 줄 — 회색 칩 「이전 기록 정리」 · 복기 쓰기 숨김(판수는 그대로)
         title: titles[r.id] ?? null,          // null → 화면 "미정"
         trainerDisplayName: names[r.trainer_id] || "미배정",
@@ -1151,6 +1259,7 @@ module.exports = function mountStudentPortal(app, deps) {
   //   trainers[] 는 필터와 상관없이 늘 전체(칩) — 순서는 /summary lesson.byTrainer 와 같은 키(잔여 내림차순 · id 순).
   app.get(`${PREFIX}/games-ledger`, requireStudent, wrap(async (req, res) => {
     const sid = req.portal.sub;
+    if (!sid) return send(res, { remaining: 0, mismatch: false, trainers: [], rows: [] });
     let tf = null;
     if (req.query.trainerId !== undefined) {
       tf = readOpaqueId("trainer", req.query.trainerId);
@@ -1206,6 +1315,7 @@ module.exports = function mountStudentPortal(app, deps) {
 
   // 세션 소유 확인 — 불투명 id 복호 후 본인 것인지 DB로 재확인한다.
   async function ownedSession(req) {
+    if (!req.portal.sub) return null;
     const dbId = readOpaqueId("session", req.params.id);
     if (!dbId) return null;
     const rows = await sbSelect("lesson_sessions",

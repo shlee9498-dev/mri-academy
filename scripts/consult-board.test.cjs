@@ -595,6 +595,18 @@ test("끝남 — 칸 없는 상담만 · 진행자 = 누른 사람 · 앞으로�
   assert.equal((await call(4, `/consults/${C(3)}/done`, "POST", { at: "어제" })).status, 400);
 });
 
+test("§9.93 입금 뒤 신청 — 입금 전에는 시간을 못 잡고 끝낼 수도 없다 · 메모 · 취소는 된다 · 입금되면 잡힌다", async () => {
+  fresh();
+  db.consults.push({ ...CONSULT_BLANK, id: 95, source: "site", student_name: "손님", trainer_id: 5, registered_by: "site_deposit_first", created_at: new Date(clock).toISOString(), registered_at: "2026-10-01" });
+  const at = new Date(clock + DAY).toISOString();
+  assert.equal((await call(4, `/consults/${C(95)}`, "PATCH", { scheduledAt: at })).json.error.code, "deposit_waiting");
+  assert.equal((await call(4, `/consults/${C(95)}/done`, "POST")).json.error.code, "deposit_waiting");
+  assert.equal((await call(4, `/consults/${C(95)}`, "PATCH", { note: "메모" })).status, 200);
+  assert.equal(db.consults.find((r) => r.id === 95).scheduled_at, null);
+  db.consults.find((r) => r.id === 95).paid_status = "paid";
+  assert.equal((await call(4, `/consults/${C(95)}`, "PATCH", { scheduledAt: at })).status, 200);
+});
+
 // ════════ POST /consults/:id/result ════════
 test("결과 — 고민 중 · 등록은 끝난 카드만 · 안 함은 언제든 · 등록은 active 수강생만 · 지우기", async () => {
   fresh();
@@ -772,11 +784,17 @@ test("고민 중 3일 DM — KST 10시 전에는 미룬다 · 넘겨받은 트�
   fresh({ at: Date.parse("2026-10-20T18:00:00Z") });
   assert.equal((await board.remindThinking()).waiting, true);
   assert.equal(dms.length, 0);
-  // KST 12:00
+  // KST 12:00 — 새로 받지 않는 트레이너(5)에게 넘긴 것은 원장이 받는다(§9.90.6)
+  const was = process.env.MRI_OWNER_ID; process.env.MRI_OWNER_ID = OWNER_D;
   fresh({ at: Date.parse("2026-10-21T03:00:00Z") });
+  assert.deepEqual([await board.remindThinking(), dms[0].to], [{ sent: 1, none: 0, failed: 0 }, OWNER_D]);
+  if (was === undefined) delete process.env.MRI_OWNER_ID; else process.env.MRI_OWNER_ID = was;
+  fresh({ at: Date.parse("2026-10-21T03:00:00Z") });
+  db.staff.push({ id: 25, name: "트레이너C", role: "trainer", active: true, discord_id: "900000000000000025" });
+  consultRow(6).handover_to = 25;
   const r1 = await board.remindThinking();
   assert.deepEqual(r1, { sent: 1, none: 0, failed: 0 });
-  assert.equal(dms[0].to, "900000000000000005");
+  assert.equal(dms[0].to, "900000000000000025");
   assert.match(dms[0].text, /^고민 중 3일 지났어 — 수강생가 일반 상담\(\d+\/\d+\)\n한 번 연락해 볼래\? 결과가 정해지면 앱 상담 보드에서 바꿔 줘$/);
   assert.ok(consultRow(6).thinking_reminded_at);
   const r2 = await board.remindThinking();

@@ -57,7 +57,7 @@ section{margin-top:28px}
 .tbl tr:hover td{background:rgba(255,255,255,.015)}
 .tbl .name{font-weight:700;color:var(--ink)}
 .tbl .pay{font-weight:800;color:var(--gold)}
-.badge{font-family:var(--mono);font-size:9.5px;font-weight:700;padding:2px 7px;border-radius:99px;border:1px solid}
+.badge{font-family:var(--body);font-size:11px;line-height:1.35;font-weight:700;padding:2px 7px;border-radius:99px;border:1px solid}
 .badge.ok{color:var(--green);border-color:rgba(16,185,129,.35);background:rgba(16,185,129,.08)}
 .badge.sug{color:var(--ink-faint);border-color:var(--line)}
 .badge.remain{color:var(--blue);border-color:rgba(90,200,250,.3);background:rgba(90,200,250,.07)}
@@ -75,6 +75,7 @@ section{margin-top:28px}
 .pill b{color:var(--gold)}
 .frm{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:11px;padding-top:11px;border-top:1px dashed var(--line)}
 input,select{font-family:var(--body);font-size:13px;padding:8px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-width:0}
+input[type=date]{color-scheme:dark}
 input:focus,select:focus{outline:none;border-color:var(--gold-soft)}
 input.w-s{width:74px}input.w-m{width:110px}input.w-l{width:150px}
 label.fl{font-size:11px;color:var(--ink-faint);display:flex;flex-direction:column;gap:3px}
@@ -219,7 +220,7 @@ async function reload(){
         + '<div id="pane-gdpay" class="tabpane"><div id="gdpaywrap"></div></div>'
         + '<div id="pane-pay" class="tabpane"></div>'
         + '<div id="pane-salary" class="tabpane"></div>'
-        + '<div id="pane-tools" class="tabpane"><div id="toolswrap"></div><div id="gcwrap"></div><div id="statswrap"></div><div id="bpiwrap"></div><div id="opswrap"></div></div>'
+        + '<div id="pane-tools" class="tabpane"><div id="toolswrap"></div><div id="grantwrap"></div><div id="cardwrap"></div><div id="periodwrap"></div><div id="gcwrap"></div><div id="statswrap"></div><div id="bpiwrap"></div><div id="opswrap"></div></div>'
       : '<div id="pane-links" class="tabpane"><div id="opswrap"></div></div>');
   if(isOwner){ renderOwnerStudents(); renderOwnerPay(); renderOwnerSalary(); renderOwnerTools(); }
   else renderTrainer();
@@ -251,7 +252,7 @@ function setTab(k){
     if(k==="gdcup") loadGdcup();
     if(k==="killrace") loadKillracePreset();
     if(k==="gdpay") loadGdPay();
-    if(k==="tools"){ loadGConsents(); loadStats(); loadDist(); }
+    if(k==="tools"){ loadPeriods(); loadGrants(); renderCardPay(); loadGConsents(); loadStats(); loadDist(); }
   }
 }
 
@@ -757,6 +758,147 @@ async function loadGConsents(){
   // 뭉개지 않는다 — 「없다」와 「못 불러왔다」는 다른 사실이다.
   catch(e){ GCL = e.message==="unavailable" ? "off" : "err"; }
   renderGConsents();
+}
+
+// ── 수강권 이용 기간 (owner 전용 · /api/owner/lesson-periods · 계약 §9.91.8) ──────────
+// 읽기전용 게이트 밖의 길이라 act()를 거치지 않는다. 남은 회차는 여기서 바꾸지 못한다 — 날짜 두 가지만.
+let LP=null;
+const LP_FROM={ owner:"원장이 고침", bank_alert:"입금 알림", payment:"결제 기록", request:"신청서", free:"무료로 드린 날" };
+const LP_ERR={ invalid_date:"날짜를 다시 확인해 주세요", future_date:"아직 오지 않은 날이에요", too_old:"너무 오래전 날짜예요", no_period:"이용 기간이 없는 수강권이에요",
+  before_period:"결제한 날부터 6개월보다 앞으로는 당길 수 없어요", too_far:"24개월 넘게 미룰 수 없어요", owner_only:"원장만 고칠 수 있어요" };
+function renderPeriods(){
+  const w=document.getElementById("periodwrap"); if(!w) return;
+  let body;
+  if(LP===null) body='<div class="muted">불러오는 중</div>';
+  else if(LP==="err") body='<div class="muted">목록을 못 불러왔어요. 잠시 뒤 탭을 다시 열어 주세요.</div>';
+  else {
+    const row=(p)=>{
+      const from = p.early&&!p.paidOn ? `등록 ${esc(p.registeredOn)}` : p.paidOn ? `결제 ${esc(p.paidOn)} <span class="muted">${LP_FROM[p.paidFrom]||""}</span>` : '<span class="badge warn">결제일 모름</span>';
+      const until = !p.newRule ? '<span class="muted">이용 기간 없음</span>'
+        : `${esc(p.endsOn)}까지${p.extended?' <span class="muted">미룸</span>':""}${p.ended?' <span class="badge warn">끝남</span>':""}`;
+      const edit=(field,label,val)=>`<label class="muted" style="font-size:11px">${label} <input type="date" id="lp_${field}_${p.enrollmentId}" value="${esc(val||"")}" style="width:auto"></label>
+        <button type="button" class="btn sm" onclick="savePeriod(${p.enrollmentId},'${field}',this)">저장</button>`;
+      return `<div class="srow"><b>${esc(p.studentName||"이름 없음")}</b> <span class="muted">#${p.studentId}</span> · ${p.games}회 · ${from} · ${until}
+        ${p.check?`<div style="margin-top:4px"><span class="badge warn">확인</span> ${esc(p.check)}</div>`:""}
+        <div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:6px">${edit("paidOn","결제한 날",p.paidOn)}${p.newRule?edit("endsOn","끝나는 날",p.endsOn):""}</div></div>`;
+    };
+    const early=LP.packs.filter(p=>p.early&&!p.paidOn), late=LP.packs.filter(p=>!early.includes(p));
+    const need=late.filter(p=>!p.paidOn||p.check), rest=late.filter(p=>!need.includes(p));
+    const group=(t,list)=>list.length?`<div style="font-weight:700;margin:12px 0 6px">${t} ${list.length}건</div>${list.join("")}`:"";
+    body = group("확인할 것",need.map(row))
+      + group("길이를 안 적은 그룹 레슨",LP.lengthless.map(l=>`<div class="srow"><b>${esc(l.studentName||"이름 없음")}</b> <span class="muted">#${l.studentId}</span> · ${esc(l.playedAt)} · ${esc(l.trainerName||"담당 없음")} · ${l.points}회 씀<div class="muted" style="font-size:11px">트레이너 앱의 수업 고치기에서 길이를 적으면 회차가 다시 계산돼요</div></div>`))
+      + group("나머지",rest.map(row))
+      + (early.length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">이용 기간이 없는 레슨 회차 ${early.length}건</summary>
+        <div class="muted" style="font-size:11px;margin:6px 0">결제한 날을 몰라도 그대로 두면 돼요. 언제 넣었든 기간은 붙지 않아요.</div>${early.map(row).join("")}</details>`:"");
+    if(!body) body='<div class="muted">레슨 회차가 아직 없어요.</div>';
+  }
+  w.innerHTML=`<section class="ops"><h2 class="ops-h">수강권 이용 기간</h2>
+    <div class="muted" style="font-size:11px;margin-bottom:9px">레슨 회차에는 이용 기간이 없어요. 무료로 드린 회차와 직강 시간으로 바꾼 회차도 같아요. 1월 2일부터 새로 산 직강 시간권만 결제한 날부터 6개월이고 여기에는 나오지 않아요.</div>
+    <div>${body}</div></section>`;
+}
+async function loadPeriods(){
+  try{ LP=await api("/api/owner/lesson-periods"); }catch(e){ LP="err"; }
+  renderPeriods();
+}
+async function savePeriod(id,field,btn){
+  const date=document.getElementById(`lp_${field}_${id}`).value;
+  if(!date){ toast("날짜를 골라 주세요",true); return; }
+  btn.disabled=true;
+  try{ const r=await api("/api/owner/lesson-periods","POST",{enrollmentId:id,field,date}); toast(r.changed?"저장했어요":"이미 그 날짜예요"); await loadPeriods(); }
+  catch(e){ toast(LP_ERR[e.message]||"저장하지 못했어요. 잠시 뒤 다시 눌러 주세요",true); btn.disabled=false; }
+}
+
+// ── 회차 넣기 (owner 전용 · /api/owner/lesson-grants · 계약 §9.91.9) ──────────
+// 무료로 드린 회차는 드린 날이 결제한 날 · 수업 문제로 돌려드린 회차는 원래 결제한 날을 따른다. 넣기 전에 반드시 고르게 한다.
+let LG=null; const LGPAY={};
+const LG_TYPE={ free:"무료로 드림", return:"수업 문제로 돌려드림" };
+const LG_ERR={ invalid_body:"빈칸을 확인해 주세요", pick_type:"무료로 드림인지 수업 문제로 돌려드림인지 골라 주세요", pick_payment:"원래 결제를 골라 주세요",
+  student_not_found:"그 명부 번호를 찾지 못했어요", trainer_not_found:"트레이너를 다시 골라 주세요", request_pending:"처리하지 않은 같은 요청이 있어요. 디스코드 카드를 먼저 봐 주세요",
+  not_a_grant:"이미 되돌린 회차예요", owner_only:"원장만 할 수 있어요" };
+function lgPick(key,sid){       // 종류 고르기 + 돌려드림일 때만 보이는 결제 고르기
+  const list=LGPAY[sid];
+  return `<select id="lg_type_${key}" aria-label="회차 종류" onchange="lgType('${key}')" style="width:auto"><option value="">종류 고르기</option>${Object.entries(LG_TYPE).map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select>
+    <select id="lg_pay_${key}" aria-label="원래 결제" hidden style="width:auto"><option value="">원래 결제 고르기</option>${(list||[]).map(lgPayOpt).join("")}</select>`;
+}
+const lgPayOpt=(p)=>`<option value="${p.enrollmentId}">${p.enrollmentId<0?"예전부터 이어 온 회차":`#${p.enrollmentId} · ${p.paidOn?`결제 ${esc(p.paidOn)}`:`등록 ${esc(p.registeredOn)}`}`} · ${p.games}회 · ${esc(p.trainerName||"담당 없음")}</option>`;
+async function lgType(key){
+  const pay=document.getElementById("lg_pay_"+key), back=document.getElementById("lg_type_"+key).value==="return";
+  pay.hidden=!back; if(!back) return;
+  const sid=key==="new"?Number(document.getElementById("lg_sid").value):LG.grants.find(g=>String(g.requestId)===key)?.studentId;
+  if(!sid){ toast("명부 번호를 먼저 적어 주세요",true); document.getElementById("lg_type_"+key).value=""; pay.hidden=true; return; }
+  try{ LGPAY[sid]=(await api("/api/owner/lesson-grants/payments?studentId="+sid)).payments;
+    pay.innerHTML='<option value="">원래 결제 고르기</option>'+LGPAY[sid].map(lgPayOpt).join("");
+    if(!LGPAY[sid].length) toast("이 수강생의 결제 기록이 없어요",true); }
+  catch(e){ toast("결제 목록을 못 불러왔어요. 잠시 뒤 다시 골라 주세요",true); }
+}
+function lgChoice(key){ const type=document.getElementById("lg_type_"+key).value, pay=document.getElementById("lg_pay_"+key).value;
+  return { type, ...(type==="return"&&pay?{enrollmentId:Number(pay)}:{}) }; }
+function renderGrants(){
+  const w=document.getElementById("grantwrap"); if(!w) return;
+  let body='<div class="muted">불러오는 중</div>';
+  if(LG==="err") body='<div class="muted">목록을 못 불러왔어요. 잠시 뒤 탭을 다시 열어 주세요.</div>';
+  else if(LG){
+    const row=(g)=>`<div class="srow"><b>${esc(g.studentName||"이름 없음")}</b> <span class="muted">#${g.studentId}</span> · ${g.games}회 · ${esc(g.givenOn)} · ${esc(g.trainerName||"담당 없음")} · ${g.type?`${LG_TYPE[g.type]}${g.paidOn?` <span class="muted">결제한 날 ${esc(g.paidOn)}</span>`:""}`:'<span class="badge warn">안 고름</span>'}
+      <div class="muted" style="font-size:11px">${esc(g.reason||"")}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:6px">${lgPick(String(g.requestId),g.studentId)}<button type="button" class="btn sm" onclick="markGrant(${g.requestId},this)">저장</button></div></div>`;
+    const need=LG.grants.filter(g=>!g.type), rest=LG.grants.filter(g=>g.type);
+    body=`<div class="srow" style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center">
+        <input id="lg_sid" type="number" min="1" inputmode="numeric" placeholder="명부 번호" aria-label="명부 번호" style="width:100px" onchange="lgType('new')">
+        <select id="lg_tr" aria-label="트레이너" style="width:auto"><option value="">트레이너</option>${LG.trainers.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join("")}</select>
+        <input id="lg_n" type="number" min="1" max="50" inputmode="numeric" placeholder="회차" aria-label="넣을 회차" style="width:70px">
+        ${lgPick("new",0)}
+        <input id="lg_why" placeholder="까닭" aria-label="까닭" maxlength="200" style="flex:1;min-width:140px">
+        <button type="button" class="btn sm" onclick="giveGrant(this)">회차 넣기</button></div>`
+      + (need.length?`<div style="font-weight:700;margin:12px 0 6px">종류를 안 고른 회차 ${need.length}건</div>${need.map(row).join("")}`:"")
+      + (rest.length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">종류를 고른 회차 ${rest.length}건</summary>${rest.map(row).join("")}</details>`:"");
+  }
+  w.innerHTML=`<section class="ops"><h2 class="ops-h">회차 넣기</h2>
+    <div class="muted" style="font-size:11px;margin-bottom:9px">무료로 드린 회차는 드린 날을 결제한 날로 봐요. 수업 문제로 돌려드린 회차는 원래 결제한 날을 따라요.</div>
+    <div>${body}</div></section>`;
+}
+async function loadGrants(){ try{ LG=await api("/api/owner/lesson-grants"); }catch(e){ LG="err"; } renderGrants(); }
+async function lgSend(body,btn,done){
+  if(!body.type){ toast(LG_ERR.pick_type,true); return; }
+  if(body.type==="return"&&body.enrollmentId===undefined){ toast(LG_ERR.pick_payment,true); return; }
+  btn.disabled=true;
+  try{ await api("/api/owner/lesson-grants","POST",body); toast(done); await loadGrants(); loadPeriods(); }
+  catch(e){ toast(LG_ERR[e.message]||"저장이 됐는지 확인하지 못했어요. 목록을 먼저 봐 주세요",true); btn.disabled=false; if(!LG_ERR[e.message]) loadGrants(); }
+}
+const markGrant=(id,btn)=>lgSend({requestId:id,...lgChoice(String(id))},btn,"저장했어요");
+function giveGrant(btn){
+  const n=(id)=>Number(document.getElementById(id).value), why=document.getElementById("lg_why").value.trim();
+  const body={studentId:n("lg_sid"),trainerId:n("lg_tr"),games:n("lg_n"),reason:why,...lgChoice("new")};
+  if(!body.studentId||!body.trainerId||!body.games||why.length<2){ toast(LG_ERR.invalid_body,true); return; }
+  return lgSend(body,btn,"회차를 넣었어요");
+}
+
+// ── 카드 결제 넣기(원장) — 그로블 알림을 확인하지 못했을 때 손으로 올린다. 회차는 디스코드 승인 카드를 눌러야 들어간다
+const CP_WON={10:55000,20:105000,30:150000}, CP_ERR={ invalid_body:"빈칸과 주문번호를 확인해 주세요", invalid_amount:"낸 돈이 상품 가격보다 클 수 없어요", invalid_date:"결제한 날을 확인해 주세요", future_date:"아직 오지 않은 날이에요", too_old:"너무 오래전 날짜예요",
+  student_not_found:"그 명부 번호를 찾지 못했어요", order_used:"이미 승인된 주문번호예요", order_diff:"먼저 올라온 신청과 내용이 달라요. 디스코드로 다시 보낸 앞의 카드를 반려하고 다시 올려 주세요", order_diff_unsent:"먼저 올라온 신청과 내용이 다른데 그 카드를 보내지 못했어요. 잠시 뒤 한 번 더 눌러 주세요", owner_only:"원장만 쓸 수 있어요", login_required:"다시 로그인해 주세요" };
+function cpWon(){ document.getElementById("cp_won").value=CP_WON[document.getElementById("cp_g").value]*(Number(document.getElementById("cp_q").value)||1); }
+function renderCardPay(){
+  const w=document.getElementById("cardwrap"); if(!w||w.innerHTML) return;       // 적던 것을 지우지 않는다
+  w.innerHTML=`<section class="ops"><h2 class="ops-h">카드 결제 넣기</h2>
+    <div class="muted" style="font-size:11px;margin-bottom:9px">그로블 알림을 확인하지 못했을 때만 써요. 그로블 판매 내역을 보고 적으면 디스코드로 승인 카드가 가요.</div>
+    <div class="srow" style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center">
+      <input id="cp_sid" type="number" min="1" inputmode="numeric" placeholder="명부 번호" aria-label="명부 번호" style="width:100px">
+      <select id="cp_g" aria-label="상품" style="width:auto" onchange="cpWon()">${[10,20,30].map(n=>`<option value="${n}">이무리 개인레슨 ${n}회 (${n/5}시간)</option>`).join("")}</select>
+      <select id="cp_q" aria-label="개수" style="width:auto" onchange="cpWon()">${[1,2,3,4,5].map(n=>`<option value="${n}">${n}개</option>`).join("")}</select>
+      <input id="cp_won" type="number" min="1" inputmode="numeric" value="55000" aria-label="낸 돈(원)" style="width:100px">
+      <input id="cp_ord" placeholder="그로블 주문번호" aria-label="그로블 주문번호" maxlength="100" autocomplete="off" style="flex:1;min-width:150px">
+      <input id="cp_day" type="date" aria-label="결제한 날" style="width:auto">
+      <button type="button" class="btn sm" onclick="sendCardPay(this)">승인 카드 보내기</button></div></section>`;
+}
+async function sendCardPay(btn){
+  const v=(id)=>document.getElementById(id).value.trim();
+  if(!v("cp_sid")||!v("cp_ord")||!v("cp_day")){ toast(CP_ERR.invalid_body,true); return; }
+  btn.disabled=true;
+  try{
+    const r=await api("/api/owner/card-payments","POST",{studentId:Number(v("cp_sid")),games:Number(v("cp_g")),quantity:Number(v("cp_q")),amount:Number(v("cp_won")),orderNo:v("cp_ord"),paidOn:v("cp_day")});
+    toast(r.cardSent?"디스코드로 승인 카드를 보냈어요":"신청은 저장했는데 승인 카드를 못 보냈어요. 잠시 뒤 한 번 더 눌러 주세요",!r.cardSent);
+    if(r.cardSent) for(const id of ["cp_sid","cp_ord","cp_day"]) document.getElementById(id).value="";
+  }catch(e){ toast(CP_ERR[e.message]||"저장이 됐는지 확인하지 못했어요. 같은 주문번호로 한 번 더 눌러도 두 번 들어가지 않아요",true); }
+  btn.disabled=false;
 }
 
 // ── 📊 전적 스냅샷 (Phase T1, owner 전용) — server 라우트는 읽기전용 게이트 밖이라 직접 호출 ──

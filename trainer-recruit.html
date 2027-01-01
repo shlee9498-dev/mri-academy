@@ -11,109 +11,94 @@
 <meta property="og:title" content="트레이너 모집 · MRI ACADEMY">
 <meta property="og:description" content="검증된 PUBG 트레이너를 모집합니다. 대표강사 직강 시스템·안정적 정산·성장 파이프라인.">
 <meta property="og:type" content="website">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site-look.css">
 <style>
-:root{--bg:#FBF6EF;--surface-1:#FFFFFF;--surface-2:#F4ECE1;--line:#E6DACB;--ink:#1A1714;--ink-body:#544A41;--ink-dim:#5A5047;--gold:#A4551C;--gold-deep:#8A4516;--display:'Saira Condensed','Pretendard Variable',sans-serif;--body:'Pretendard Variable',sans-serif}
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.6;-webkit-font-smoothing:antialiased}
-a{color:var(--gold)}
-:focus-visible{outline:1px solid var(--gold);outline-offset:2px}
-.wrap{max-width:760px;margin:0 auto;padding:34px 18px 80px}
-.top{padding:24px 0 30px;border-bottom:1px solid var(--line);margin-bottom:24px}
-.kick{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-.kick::before{content:"";width:14px;height:3px;background:var(--gold)}
-h1{font-size:clamp(28px,7vw,44px);font-weight:800;line-height:1.12;margin:10px 0 12px}
-h1 .gd{color:var(--gold)}
-.lead{color:var(--ink-body);font-size:16px;max-width:560px}
-.cta-big{display:inline-block;background:var(--gold);color:#fff;padding:15px 34px;font-weight:800;font-size:16px;text-decoration:none;margin-top:20px;transition:opacity .18s ease-out;min-height:44px}
-.cta-big:hover{opacity:.88}
-.sec{padding:24px 0;border-bottom:1px solid var(--line)}
-.sec h2{font-size:clamp(19px,4vw,23px);font-weight:800;margin-bottom:6px}
-.sec .sd{color:var(--ink-body);font-size:15px;margin-bottom:18px}
-.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
-.card{background:var(--surface-1);padding:16px}
-.card .ci{font-family:var(--display);font-weight:800;font-size:14px;letter-spacing:.1em;color:var(--gold)}
-.card .ct{font-weight:800;font-size:15.5px;margin:8px 0 5px}
-.card .cc{font-size:14px;color:var(--ink-body);line-height:1.6}
-.list{list-style:none;display:flex;flex-direction:column;gap:11px}
-.list li{display:flex;gap:10px;font-size:15px;color:var(--ink-body);align-items:flex-start}
-.list li b{color:var(--ink);font-weight:700}
-.list li .ck{color:var(--gold);flex-shrink:0;font-weight:800}
-.steps{display:flex;flex-direction:column;gap:0}
-.step{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
-.step:last-child{border-bottom:none}
-.step .num{flex:0 0 auto;width:30px;height:30px;border:1px solid var(--gold-deep);color:var(--gold);font-family:var(--display);font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center}
-.step .st{font-weight:800;font-size:15px;margin-bottom:2px}
-.step .ss{font-size:14px;color:var(--ink-body)}
-.trust{text-align:center;border-top:2px solid var(--gold);border-bottom:1px solid var(--line);padding:24px 20px;margin:24px 0 16px}
-.trust .tt{font-size:clamp(17px,4vw,20px);font-weight:800;margin-bottom:8px}
-.trust .tc{font-size:15px;color:var(--ink-body);max-width:520px;margin:0 auto}
-.bottom-cta{text-align:center;margin-top:8px}
-.back{display:inline-block;margin-top:22px;color:var(--gold);text-decoration:none;font-weight:700;font-size:15px}
-@media(max-width:560px){.cards{grid-template-columns:1fr}}
-/* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
-:root{color-scheme:light}
-h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
-.krafton-footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:12px;line-height:1.6;color:var(--ink-dim)}
+.page-head .btn{max-width:320px;margin-top:22px}
+.block{margin-bottom:18px}
+.block>p{margin-top:6px}
+.cards{display:grid;gap:12px;margin-top:18px}
+.cards li{padding:18px;border-radius:18px;background:var(--bg)}
+.cards b,.checks b,.steps b{color:var(--ink)}
+.cards b{display:block;margin-bottom:4px;font-size:17px;font-weight:800}
+.cards,.checks,.steps{list-style:none;padding:0;margin-bottom:0}
+.checks{display:grid;gap:12px;margin-top:18px}
+.checks li{position:relative;padding-left:30px}
+.checks li::before{content:"";position:absolute;left:3px;top:.38em;width:7px;height:13px;border:solid var(--pri);border-width:0 2.5px 2.5px 0;transform:rotate(42deg)}
+.steps{display:grid;gap:18px;margin-top:20px}
+.steps li{display:grid;grid-template-columns:36px 1fr;gap:12px}
+.steps span span{display:block}
+@media (min-width:640px){.cards{grid-template-columns:1fr 1fr}}
 </style>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
 </head>
 <body>
-<div class="wrap">
-  <div class="top">
-    <div class="kick">Trainer Recruit</div>
-    <h1>함께 가르칠 <span class="gd">트레이너</span>를 찾습니다</h1>
-    <p class="lead">MRI ACADEMY는 검증된 시스템과 데이터로 수강생의 실력을 끌어올립니다. 그 길을 함께할, 실력과 신뢰를 갖춘 트레이너를 모집합니다.</p>
-    <a class="cta-big" href="trainer-apply.html">지원하기 →</a>
-  </div>
+<header class="site-top"><div class="wrap">
+<a class="site-logo" href="index.html"><img src="img/brand/mri_badge_hex.webp" alt="" width="36" height="36">MRI ACADEMY</a>
+<nav class="site-nav" aria-label="주 메뉴"><a href="index.html#lead">가르치는 사람</a><a href="index.html#plans">가격</a><a href="settings.html">설정집</a><a href="index.html#faq">자주 묻는 질문</a><a class="on" href="index.html">첫 화면</a></nav>
+</div></header>
+<main class="wrap narrow">
+  <div class="page-head"><h1>함께 가르칠 트레이너를 찾아요</h1>
+  <p>MRI ACADEMY는 검증된 시스템과 데이터로 수강생의 실력을 끌어올려요. 실력과 신뢰를 갖춘 트레이너를 기다려요</p>
+  <a class="btn" href="trainer-apply.html">지원하기</a></div>
 
-  <div class="sec">
-    <h2>왜 MRI ACADEMY인가</h2>
-    <p class="sd">혼자 맨땅에서 시작하지 않습니다. 시스템 위에서 가르칩니다.</p>
-    <div class="cards">
-      <div class="card"><div class="ci">01</div><div class="ct">검증된 커리큘럼</div><div class="cc">대표강사 직강 시스템과 4단계 커리큘럼·교육 자료를 제공합니다. 가르치는 데만 집중하세요.</div></div>
-      <div class="card"><div class="ci">02</div><div class="ct">안정적·투명 정산</div><div class="cc">검증 후 업계 상위 수준의 수익 배분, 매월 정산(사업소득). 직접 유치 시 영업 인센티브 별도.</div></div>
-      <div class="card"><div class="ci">03</div><div class="ct">성장 파이프라인</div><div class="cc">후임 양성·체계적 교육으로 함께 큽니다. 입대 등 공백도 팀으로 커버합니다.</div></div>
-      <div class="card"><div class="ci">04</div><div class="ct">검증된 브랜드</div><div class="cc">실데이터 기반 성과와 검증된 팀. 신뢰가 곧 자산이 되는 환경에서 활동합니다.</div></div>
-    </div>
-  </div>
-
-  <div class="sec">
-    <h2>이런 분을 찾습니다</h2>
-    <p class="sd">실력만큼 인성과 신뢰를 봅니다.</p>
-    <ul class="list">
-      <li><span class="ck">✓</span><span><b>서바이버 이상의 실력</b> (마스터 지향) — 자신의 플레이를 말로 풀어낼 수 있는 분</span></li>
-      <li><span class="ck">✓</span><span><b>가르치는 것을 좋아하고</b> 인성·소통이 갖춰진 분</span></li>
-      <li><span class="ck">✓</span><span><b>강의 시간 약속을 최우선</b>으로 지킬 수 있는 분</span></li>
-      <li><span class="ck">✓</span><span><b>신상 공개를 통한 무결성 검증</b>에 응할 수 있는 분</span></li>
-      <li><span class="ck">✓</span><span><b>대리·계정거래와 무관한</b>, 깨끗한 이력을 가진 분</span></li>
+  <section class="panel block">
+    <h2>왜 MRI ACADEMY인가요</h2>
+    <p>혼자 맨땅에서 시작하지 않고 시스템 위에서 가르쳐요</p>
+    <ul class="cards">
+      <li><b>검증된 커리큘럼</b>대표강사 직강 시스템과 4단계 커리큘럼, 교육 자료를 드려요. 가르치는 데만 집중하세요</li>
+      <li><b>안정적이고 투명한 정산</b>검증 후 업계 상위 수준의 수익 배분, 매월 정산(사업소득). 직접 유치하면 영업 인센티브는 따로 있어요</li>
+      <li><b>성장 파이프라인</b>후임을 키우고 교육을 받으면서 같이 커요. 입대 등 공백도 팀으로 채워요</li>
+      <li><b>검증된 브랜드</b>실제 데이터로 보여 주는 성과와 검증된 팀이 있어요. 신뢰가 곧 자산이 되는 곳이에요</li>
     </ul>
-  </div>
+  </section>
 
-  <div class="sec">
+  <section class="panel block">
+    <h2>이런 분을 찾아요</h2>
+    <p>실력만큼 인성과 신뢰를 봐요</p>
+    <ul class="checks">
+      <li><b>서바이버 이상의 실력</b>(마스터 지향)이고, 자신의 플레이를 말로 풀어낼 수 있는 분</li>
+      <li><b>가르치는 것을 좋아하고</b> 인성과 소통이 갖춰진 분</li>
+      <li><b>강의 시간 약속을 최우선</b>으로 지킬 수 있는 분</li>
+      <li><b>신상 공개를 통한 무결성 검증</b>에 응할 수 있는 분</li>
+      <li><b>대리와 계정거래에 관련 없는</b>, 깨끗한 이력을 가진 분</li>
+    </ul>
+  </section>
+
+  <section class="panel block">
     <h2>합류 절차</h2>
-    <p class="sd">검증을 통과한 분만 GmI 클랜 입단 후 트레이너로 합류합니다.</p>
-    <div class="steps">
-      <div class="step"><div class="num">1</div><div><div class="st">지원서 제출</div><div class="ss">기본 정보·게임 정보·검증 서약 작성</div></div></div>
-      <div class="step"><div class="num">2</div><div><div class="st">무결성 검증 <span style="color:var(--gold-deep);font-size:11px">· 입단 전</span></div><div class="ss">대리·계정거래 이력 및 신상 확인 — 신뢰의 첫 관문</div></div></div>
-      <div class="step"><div class="num">3</div><div><div class="st">GmI 클랜 입단</div><div class="ss">검증 통과자에 한해 클랜 합류</div></div></div>
-      <div class="step"><div class="num">4</div><div><div class="st">한 시즌 함께 플레이</div><div class="ss">대표강사와 직접 게임하며 실력·인성·게임 사고를 검증</div></div></div>
-      <div class="step"><div class="num">5</div><div><div class="st">트레이너 승격</div><div class="ss">정식 트레이너로 수강생 코칭 시작 · 위탁계약 체결</div></div></div>
-    </div>
-  </div>
+    <p>검증을 통과한 분만 GmI 클랜에 들어온 뒤 트레이너로 합류해요</p>
+    <ol class="steps">
+      <li><span class="step-num">1</span><span><b>지원서 제출</b><span>기본 정보, 게임 정보, 검증 서약을 적어요</span></span></li>
+      <li><span class="step-num">2</span><span><b>무결성 검증 (입단 전)</b><span>대리와 계정거래 이력, 신상을 확인해요. 신뢰의 첫 관문이에요</span></span></li>
+      <li><span class="step-num">3</span><span><b>GmI 클랜 입단</b><span>검증을 통과한 분만 클랜에 들어와요</span></span></li>
+      <li><span class="step-num">4</span><span><b>한 시즌 함께 플레이</b><span>대표강사와 직접 게임하면서 실력, 인성, 게임 사고를 봐요</span></span></li>
+      <li><span class="step-num">5</span><span><b>트레이너 승격</b><span>정식 트레이너로 수강생 코칭을 시작하고 위탁계약을 맺어요</span></span></li>
+    </ol>
+  </section>
 
-  <div class="trust">
-    <div class="tt">신뢰가 우리 브랜드의 핵심입니다</div>
-    <div class="tc">대리·계정거래는 어떤 경우에도 허용하지 않습니다. 엄격한 무결성 검증을 거친 트레이너만이 MRI ACADEMY의 이름으로 가르칩니다.</div>
-  </div>
+  <section class="note-card">
+    <h2>대리와 계정거래는 어떤 경우에도 안 돼요</h2>
+    <p>엄격한 무결성 검증을 거친 트레이너만 MRI ACADEMY의 이름으로 가르쳐요</p>
+  </section>
 
-  <div class="bottom-cta">
-    <a class="cta-big" href="trainer-apply.html">트레이너 지원하기 →</a>
-    <div><a class="back" href="index.html">← MRI ACADEMY 홈</a></div>
+  <section class="panel end-cta">
+    <h2>같이 가르쳐 볼까요</h2>
+    <p>지원서를 보내면 운영진에게 바로 전달돼요</p>
+    <a class="btn" href="trainer-apply.html">트레이너 지원하기</a>
+  </section>
+</main>
+<footer class="site-foot"><div class="wrap">
+  <div class="links"><a href="index.html">첫 화면</a><a href="index.html#plans">가격</a><a href="gmi-progress.html">성장 기록</a><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a><a href="https://open.kakao.com/o/sAUU6OGf" target="_blank" rel="noopener">카카오</a></div>
+  <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
+  <!-- 사업자 정보 — index.html bizinfo 정본과 같은 글(토스 상점관리자 회사·MID 정보 원문 · 오너 12/4 승인) -->
+  <div class="bizinfo" id="bizinfo">
+    상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+    통신판매업신고번호: 2026-화도수동-0325<br>
+    사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+    고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
   </div>
-  <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
-</div>
+  <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+</div></footer>
 </body>
 </html>

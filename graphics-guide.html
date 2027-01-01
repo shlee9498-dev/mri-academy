@@ -13,8 +13,6 @@
 <meta property="og:title" content="배틀그라운드 그래픽 세팅 가이드 · 경쟁전 프레임 최적화">
 <meta property="og:description" content="서바이버 티어 무리의 실사용 그래픽 세팅 그대로 — 프레임·시인성 최적화 7단계.">
 <meta property="og:url" content="https://mriacademy.gg/graphics-guide.html">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -32,101 +30,79 @@
   ]
 }
 </script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="site-look.css">
 <style>
-:root{--bg:#FBF6EF;--surface-1:#FFFFFF;--surface-2:#F4ECE1;--line:#E6DACB;--ink:#1A1714;--ink-body:#544A41;--ink-dim:#5A5047;--gold:#A4551C;--gold-deep:#8A4516;--danger:#9A3B12;--display:'Saira Condensed','Pretendard Variable',sans-serif}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased}
-a{color:var(--gold)}
-:focus-visible{outline:1px solid var(--gold);outline-offset:2px}
-.wrap{max-width:760px;margin:0 auto;padding:48px 18px 90px}
-.kick{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-.kick::before{content:"";width:14px;height:3px;background:var(--gold)}
-h1{font-size:clamp(26px,5.5vw,36px);font-weight:800;letter-spacing:-.02em;margin:10px 0 10px}
-.sub{color:var(--ink-body);font-size:16px;margin-bottom:6px}
-.meta{color:var(--ink-dim);font-size:14px;font-weight:700;margin-bottom:34px}
-.card{border:1px solid var(--line);background:var(--surface-1);padding:22px 20px;margin-bottom:16px}
-.card.warn{border-color:rgba(248,113,113,.45)}
-.stephead{display:flex;align-items:center;gap:12px;margin-bottom:8px}
-.num{flex:0 0 40px;height:40px;background:var(--gold);color:#fff;font-family:var(--display);font-weight:800;font-size:19px;display:flex;align-items:center;justify-content:center}
-.warn .num{background:var(--danger)}
-.stephead h2{font-size:19px;font-weight:800}
-.warn .stephead h2{color:var(--danger)}
-.card p{color:var(--ink-body);font-size:15px}
-.card b{color:var(--ink)}
-.card .gold{color:var(--gold)}
-.why{border:1px solid var(--line);border-top:2px solid var(--gold);background:var(--surface-1);padding:22px 20px;margin:28px 0}
-.why h3{color:var(--gold);font-size:16px;font-weight:800;margin-bottom:8px}
-.why p{color:var(--ink-body);font-size:15px}
-.cta{border-top:2px solid var(--gold);border-bottom:1px solid var(--line);padding:26px 20px;text-align:center;margin-top:36px}
-.cta h3{font-size:19px;font-weight:800;margin-bottom:6px}
-.cta p{color:var(--ink-body);font-size:15px;margin-bottom:16px}
-.btn{display:inline-block;background:var(--gold);color:#fff;text-decoration:none;font-weight:800;padding:13px 26px;font-size:15px;min-height:44px}
-.back{display:inline-block;margin-top:28px;color:var(--gold);text-decoration:none;font-size:15px;font-weight:700}
-.divider{border:none;border-top:1px solid var(--line);margin:30px 0}
-/* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
-:root{color-scheme:light}
-h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
-.krafton-footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);text-align:center;font-size:12px;line-height:1.6;color:var(--ink-dim)}
+.page-head .base{font-size:14.5px;color:var(--mute)}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="kick">MRI ACADEMY · Graphics Guide</div>
-  <h1>배틀그라운드 그래픽 세팅<br>경쟁전 프레임 최적화</h1>
-  <p class="sub">서바이버 티어 <b style="color:var(--gold)">무리의 실사용 세팅 그대로</b> — 프레임·시인성 최적화 7단계</p>
-  <p class="meta">기준: 경쟁전(랭크) 프레임 확보 우선 · 화질보다 적 시인성과 반응속도가 목표</p>
+<header class="site-top"><div class="wrap">
+<a class="site-logo" href="index.html"><img src="img/brand/mri_badge_hex.webp" alt="" width="36" height="36">MRI ACADEMY</a>
+<nav class="site-nav" aria-label="주 메뉴"><a href="index.html#lead">가르치는 사람</a><a href="index.html#plans">가격</a><a href="settings.html">설정집</a><a href="index.html#faq">자주 묻는 질문</a><a class="on" href="index.html">첫 화면</a></nav>
+</div></header>
+<main class="wrap narrow">
+  <div class="page-head"><h1>배틀그라운드 그래픽 세팅<br>경쟁전 프레임 최적화</h1>
+  <p>서바이버 티어 무리가 실제로 쓰는 세팅 그대로, 프레임과 적이 잘 보이는 것을 챙기는 7단계예요</p>
+  <p class="base">경쟁전(랭크)에서 프레임을 먼저 챙기는 기준이에요. 화질보다 적이 잘 보이는 것과 반응속도가 목표예요</p></div>
 
-  <div class="card">
-    <div class="stephead"><div class="num">1</div><h2>화면 모드 · 해상도</h2></div>
-    <p>디스플레이 모드는 <b class="gold">전체 화면(Fullscreen)</b>, 해상도는 <b>모니터 네이티브</b>(예: 1920×1080)로 둡니다. 창 모드·테두리 없는 창은 인풋랙이 생길 수 있습니다. 주사율은 모니터 최대값(144/240Hz)인지 윈도우 디스플레이 설정에서 꼭 확인하세요 — 60Hz로 잠겨 있는 경우가 의외로 많습니다.</p>
+  <section class="panel step-card">
+    <div class="step-h"><span class="step-num">1</span><h2>화면 모드와 해상도</h2></div>
+    <p>디스플레이 모드는 <b>전체 화면(Fullscreen)</b>, 해상도는 <b>모니터 네이티브</b>(예: 1920×1080)로 둬요. 창 모드나 테두리 없는 창은 인풋랙이 생길 수 있어요. 주사율은 모니터 최대값(144/240Hz)인지 윈도우 디스플레이 설정에서 꼭 확인하세요. 60Hz로 잠겨 있는 경우가 의외로 많아요.</p>
+  </section>
+
+  <section class="panel step-card">
+    <div class="step-h"><span class="step-num">2</span><h2>렌더링 스케일은 100</h2><span class="step-tag">꼭 확인</span></div>
+    <p><b>렌더링 스케일은 100 고정</b>이 원칙이에요. 100 아래로 내리면 프레임은 늘지만 <b>원거리 적이 픽셀로 뭉개져서</b> 먼저 발견당하고, 100 위로 올리면 선명해지는 대신 프레임 손해가 커요. 프레임이 부족하면 렌더링 스케일 말고 3~6번에서 줄이세요.</p>
+  </section>
+
+  <section class="panel step-card">
+    <div class="step-h"><span class="step-num">3</span><h2>안티앨리어싱은 미디움~울트라</h2></div>
+    <p>계단 현상(지글거림)을 잡아 <b>원거리 실루엣을 매끈하게</b> 만들어 주는 옵션이에요. 사양에 여유가 있으면 <b>울트라</b>, 프레임이 아쉬우면 <b>미디움</b>까지 내려도 돼요. 아예 끄면 철조망과 풀 경계가 지글거려 눈이 금방 피로해져요.</p>
+  </section>
+
+  <section class="panel step-card">
+    <div class="step-h"><span class="step-num">4</span><h2>거리 보기는 미디움 이상</h2></div>
+    <p>거리 보기를 낮춰도 <b>적 플레이어 렌더링 거리는 변하지 않아요</b>. 많이들 오해하는 부분이에요. 이 옵션은 지형과 건물 디테일 거리만 조절해요. 다만 너무 낮으면 원거리 건물과 바위 표현이 단순해져 <b>엄폐물 파악과 랜드마크 판단이 어려워지니</b> <b>미디움 이상</b>을 권해요. 프레임 영향은 크지 않아요.</p>
+  </section>
+
+  <section class="panel step-card">
+    <div class="step-h"><span class="step-num">5</span><h2>텍스처는 미디움 이상</h2></div>
+    <p>텍스처가 너무 낮으면 배경이 밋밋해지면서 오히려 <b>적과 배경의 대비가 애매해지는</b> 경우가 있어요. VRAM이 충분하면(6GB+) <b>하이</b>, 아니면 미디움으로 둬요. VRAM 용량이 충분하면 프레임 영향은 크지 않아요.</p>
+  </section>
+
+  <section class="panel step-card">
+    <div class="step-h"><span class="step-num">6</span><h2>그림자, 효과, 포스트 프로세싱은 매우 낮음</h2><span class="step-tag">꼭 확인</span></div>
+    <p>프레임을 가장 많이 버는 구간이에요. <b>그림자, 효과, 포스트 프로세싱, 차폐 입자 전부 매우 낮음</b>으로 둬요. 그림자를 낮추면 프레임이 크게 늘고 어두운 구석의 적이 더 잘 보여요. 효과를 낮추면 <b>수류탄, 연막, 총구 화염이 단순해져서</b> 교전 중 프레임 드랍(순간 렉)이 줄어요. 화려한 이펙트는 경쟁전에서 방해물일 뿐이에요.</p>
+  </section>
+
+  <section class="panel step-card">
+    <div class="step-h"><span class="step-num">7</span><h2>수직동기와 프레임 스무딩 끄기</h2></div>
+    <p><b>수직동기(V-Sync)는 반드시 OFF</b>로 두세요. 화면 찢어짐을 막는 대신 인풋랙을 만들어요. 프레임 스무딩도 OFF예요. 최대 프레임은 <b>무제한</b>이나 모니터 주사율보다 살짝 높게 잡아 두세요. 티어링이 거슬리면 게임 내 수직동기 대신 G-Sync/FreeSync(모니터 지원 시)를 쓰는 게 정답이에요.</p>
+  </section>
+
+  <section class="note-card">
+    <h2>왜 화질보다 프레임인가요</h2>
+    <p>배그의 교전은 0.1초 싸움이에요. 프레임이 높을수록 적의 움직임이 더 자주 갱신되고 조준 반응이 빨라지며, 프레임이 <b>일정할수록</b> 에임이 흔들리지 않아요. 평균 프레임보다 중요한 건 교전 순간의 최저 프레임이라, 그림자와 효과처럼 교전 때 부하가 몰리는 옵션을 최하로 내려요. 화질 옵션 중에서도 <b>적이 보이는 데 바로 영향을 주는 것(렌더링 스케일, 안티앨리어싱, 텍스처)만 지키는</b> 것이 상위권의 공통 세팅이에요.</p>
+  </section>
+
+  <section class="panel end-cta">
+    <h2>세팅이 끝났으면 이제 보는 법</h2>
+    <p>같은 화면을 보고도 적을 먼저 찾는 사람과 못 찾는 사람의 차이는 훈련이에요. 시야 활용은 개인레슨에서 같이 잡아요</p>
+    <a class="btn" href="index.html#lesson">개인레슨 보기</a>
+  </section>
+</main>
+<footer class="site-foot"><div class="wrap">
+  <div class="links"><a href="index.html">첫 화면</a><a href="index.html#plans">가격</a><a href="gmi-progress.html">성장 기록</a><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a><a href="https://open.kakao.com/o/sAUU6OGf" target="_blank" rel="noopener">카카오</a></div>
+  <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
+  <!-- 사업자 정보 — index.html bizinfo 정본과 같은 글(토스 상점관리자 회사·MID 정보 원문 · 오너 12/4 승인) -->
+  <div class="bizinfo" id="bizinfo">
+    상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+    통신판매업신고번호: 2026-화도수동-0325<br>
+    사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+    고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
   </div>
-
-  <div class="card warn">
-    <div class="stephead"><div class="num">2</div><h2>렌더링 스케일 = 100</h2></div>
-    <p><b>렌더링 스케일은 100 고정</b>이 원칙입니다. 100 아래로 내리면 프레임은 늘지만 <b>원거리 적이 픽셀로 뭉개져서</b> 먼저 발견당하고, 100 위로 올리면 선명해지는 대신 프레임 손해가 큽니다. 프레임이 부족하다면 렌더링 스케일이 아니라 3~6번 항목에서 줄이세요.</p>
-  </div>
-
-  <div class="card">
-    <div class="stephead"><div class="num">3</div><h2>안티앨리어싱 — 미디움~울트라</h2></div>
-    <p>계단 현상(지글거림)을 잡아 <b>원거리 실루엣을 매끈하게</b> 만들어 주는 옵션입니다. 사양에 여유가 있으면 <b class="gold">울트라</b>, 프레임이 아쉬우면 <b>미디움</b>까지 타협 가능. 아예 끄면 철조망·풀 경계가 지글거려 눈이 금방 피로해집니다.</p>
-  </div>
-
-  <div class="card">
-    <div class="stephead"><div class="num">4</div><h2>거리 보기 — 미디움 이상</h2></div>
-    <p>흔한 오해: 거리 보기를 낮춰도 <b>적 플레이어 렌더링 거리는 변하지 않습니다</b>. 이 옵션은 지형·건물 디테일 거리만 조절합니다. 다만 너무 낮으면 원거리 건물·바위 표현이 단순해져 <b>엄폐물 파악과 랜드마크 판단이 어려워지므로</b> <b class="gold">미디움 이상</b>을 권장합니다. 프레임 영향은 크지 않습니다.</p>
-  </div>
-
-  <div class="card">
-    <div class="stephead"><div class="num">5</div><h2>텍스처 — 미디움 이상</h2></div>
-    <p>텍스처가 너무 낮으면 배경이 밋밋해지면서 오히려 <b>적과 배경의 대비가 애매해지는</b> 경우가 있습니다. VRAM이 충분하다면(6GB+) <b class="gold">하이</b>, 아니면 미디움. 프레임 영향은 VRAM 용량이 충분한 한 크지 않습니다.</p>
-  </div>
-
-  <div class="card warn">
-    <div class="stephead"><div class="num">6</div><h2>그림자 · 효과 · 포스트 프로세싱 = 매우 낮음</h2></div>
-    <p>프레임 확보의 핵심 구간입니다. <b>그림자 · 효과 · 포스트 프로세싱 · 차폐 입자 전부 매우 낮음</b>. 그림자를 낮추면 프레임이 크게 늘고 어두운 구석의 적이 더 잘 보입니다. 효과를 낮추면 <b>수류탄·연막·총구 화염이 단순해져서</b> 교전 중 프레임 드랍(순간 렉)이 줄어듭니다 — 화려한 이펙트는 경쟁전에서 방해물일 뿐입니다.</p>
-  </div>
-
-  <div class="card">
-    <div class="stephead"><div class="num">7</div><h2>수직동기 OFF · 프레임 스무딩 OFF</h2></div>
-    <p><b>수직동기(V-Sync)는 반드시 OFF</b> — 화면 찢어짐을 막는 대신 인풋랙을 만듭니다. 프레임 스무딩도 OFF. 최대 프레임은 <b class="gold">무제한</b> 또는 모니터 주사율보다 살짝 높게 잡아 두세요. 티어링이 거슬리면 게임 내 수직동기 대신 G-Sync/FreeSync(모니터 지원 시)를 쓰는 게 정답입니다.</p>
-  </div>
-
-  <div class="why">
-    <h3>왜 "화질을 버리고 프레임"인가</h3>
-    <p>배그의 교전은 0.1초 싸움입니다. 프레임이 높을수록 적의 움직임이 더 자주 갱신되고 조준 반응이 빨라지며, 프레임이 <b>일정할수록</b> 에임이 흔들리지 않습니다. 평균 프레임보다 중요한 건 교전 순간의 최저 프레임 — 그래서 그림자·효과처럼 교전 때 부하가 몰리는 옵션을 최하로 내리는 겁니다. 화질 옵션 중에서도 <b>적 시인성에 직결되는 것(렌더링 스케일·안티앨리어싱·텍스처)만 지키는</b> 것이 상위권의 공통 세팅입니다.</p>
-  </div>
-
-  <hr class="divider">
-
-  <div class="cta">
-    <h3>세팅은 끝 — 이제 보는 법을 배울 차례</h3>
-    <p>같은 화면을 보고도 적을 먼저 찾는 사람과 못 찾는 사람의 차이는 훈련입니다.<br>서바이버 트레이너진의 레슨에서 시야 활용부터 잡아드립니다.</p>
-    <a class="btn" href="apply.html">레슨 신청하기 →</a>
-  </div>
-
-  <div style="text-align:center"><a class="back" href="index.html">← MRI ACADEMY 홈</a></div>
-  <footer class="krafton-footer">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</footer>
-</div>
+  <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+</div></footer>
 </body>
 </html>

@@ -29,7 +29,7 @@ function match(v, expr) {
   if (v == null) return false;
   switch (op) {
     case "eq": return isTime(v) && isTime(arg) ? Date.parse(v) === Date.parse(arg) : String(v) === arg;
-    case "in": return arg.slice(1, -1).split(",").includes(String(v));
+    case "in": return arg.slice(1, -1).split(",").map((x) => x.replace(/^"|"$/g, "")).includes(String(v));
     case "gte": return cmp(v, arg) >= 0;
     case "gt": return cmp(v, arg) > 0;
     case "lt": return cmp(v, arg) < 0;
@@ -143,13 +143,14 @@ const rpc = {
 async function sbRpc(fn, args) { calls.rpc.push([fn, args]); if (!rpc[fn]) throw new Error(`fake: 모르는 함수 ${fn}`); return rpc[fn](args); }
 
 const tokenOf = (req) => (req.headers.authorization || "").replace(/^Bearer /, "");
+const held = [];
 const app = express();
 app.use(express.json());
 mountJarvisLessons(app, {
   sbSelect, sbInsert, sbPatch, sbRpc,
   getUser: (req) => (tokenOf(req) === "owner-token" ? { id: "900000000000000001", isStaff: true } : tokenOf(req) === "staff-token" ? { id: "900000000000000002", isStaff: true } : null),
   reqOwner: (req) => (tokenOf(req) === "owner-token" ? { id: "900000000000000001" } : tokenOf(req) === "staff-token" ? false : null),
-  ownerKey: () => KEY, now: () => NOW,
+  ownerKey: () => KEY, now: () => NOW, onHeld: (x) => { held.push(x); return true; },
 });
 let base, server;
 test.before(async () => { server = app.listen(0); await new Promise((r) => server.once("listening", r)); base = `http://127.0.0.1:${server.address().port}`; });
@@ -299,6 +300,17 @@ test("auto-close — 원장 개인 레슨은 앱 「완료」와 같은 함수(r
   assert.equal(args.p_source, "app");
   assert.equal(args.p_games, null);                                              // 선차감분 그대로
   assert.equal(db.lesson_reviews[0].anchor_kind, "lesson");
+});
+
+test("auto-close — 같은 날 기록이 그룹 레슨 것뿐이면 개인 레슨을 닫지 않고 원장에게 한 번 알린다", async () => {
+  seed(); held.length = 0;
+  db.lesson_sessions.push({ id: 700, student_id: 14, trainer_id: 1, played_at: "2026-12-04", games: 3, created_by: "portal" });
+  db.admin_audit.push({ id: 1, action: "group.session", target: "lesson_sessions:700", detail: { rule: "match" } });
+  for (let i = 0; i < 2; i++) {
+    const r = await call("POST", "/api/jarvis/lessons/auto-close", { bookingId: 504, evidence: { attended_students: [14] } });
+    assert.deepEqual([r.status, r.body.closed, r.body.results[0].action, r.body.results[0].reason], [200, 0, "suggested_review", "same_day_group"]);
+  }
+  assert.deepEqual([calls.rpc.length, db.slot_bookings.find((b) => b.id === 504).status, held.length, held[0].bookingId], [0, "booked", 1, 504]);
 });
 
 // ③ 타 트레이너 유료 차감 기본 차단

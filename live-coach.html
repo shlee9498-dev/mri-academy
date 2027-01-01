@@ -566,7 +566,7 @@ body:not([data-view="lobby"]) .dock { display: none; }
       <div><span class="eyebrow">진행 방식</span><h2>화면만 공유하면 끝이에요</h2></div>
     </div>
     <div class="flow">
-      <div><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="9" width="30" height="20" rx="3" fill="none" stroke="#5B5CE6" stroke-width="1.5"/><path d="M15 34h10M20 29v5" stroke="#5B5CE6" stroke-width="1.5"/><circle cx="20" cy="19" r="4" fill="none" stroke="#E5484D" stroke-width="1.5"/></svg><p><b>화면만 공유해요</b><span>영상은 내 브라우저 안에서만 계산하고 밖으로 보내지 않아요</span></p></div>
+      <div><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="9" width="30" height="20" rx="3" fill="none" stroke="#5B5CE6" stroke-width="1.5"/><path d="M15 34h10M20 29v5" stroke="#5B5CE6" stroke-width="1.5"/><circle cx="20" cy="19" r="4" fill="none" stroke="#E5484D" stroke-width="1.5"/></svg><p><b>화면만 공유해요</b><span>영상은 내 브라우저 안에서 계산해요. 한 세트가 끝날 때마다 화면을 잘라 만든 사진 한 장과 측정 숫자만 우리 서버로 보내고, 사진은 저장하지 않아요</span></p></div>
       <div><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="14" cy="28" r="3" fill="#16A34A"/><circle cx="17" cy="12" r="3" fill="none" stroke="#E5484D" stroke-width="1.5"/><path d="M14.5 25l2-10" stroke="#E5484D" stroke-width="1.5"/><path d="M26 30h8M26 24h6M26 18h8" stroke="#5B5CE6" stroke-width="1.5"/></svg><p><b>10발 쏘면 바로 나와요</b><span>1발과 2발 자리를 느린 화면으로 다시 보여 줘요</span></p></div>
       <div><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 32V8M8 32h26" stroke="#5B5CE6" stroke-width="1.5"/><path d="M11 26l7-6 6 3 8-11" fill="none" stroke="#16A34A" stroke-width="1.8"/></svg><p><b>끝나면 성적표가 남아요</b><span>처음 세트와 가장 좋았던 세트를 나란히 비교해요</span></p></div>
     </div>
@@ -692,7 +692,7 @@ body:not([data-view="lobby"]) .dock { display: none; }
 </div>
 <div class="toast" id="toast" role="status" hidden></div>
 
-<footer><div class="wrap">MRI ACADEMY · 화면 영상은 브라우저 안에서만 계산하고 저장하지 않아요 · PUBG는 KRAFTON, Inc.의 상표이며 이 서비스는 KRAFTON과 제휴 관계가 아니에요</div></footer>
+<footer><div class="wrap">MRI ACADEMY · 화면 영상은 브라우저 안에서 계산하고 저장하지 않아요 · PUBG는 KRAFTON, Inc.의 상표이며 이 서비스는 KRAFTON과 제휴 관계가 아니에요</div></footer>
 
 <script>
 "use strict";
@@ -1482,7 +1482,7 @@ function showReport(rep) {
   }
   if (rep.nextStep === "lesson") {
     $("ctaTitle").textContent = "한 번 더 다지고 가요";
-    $("ctaText").textContent = "기준선까지 조금 남았어요. 트레이너와 기초를 잡은 뒤 직강으로 넘어가면 훨씬 빨라요";
+    $("ctaText").textContent = "기준선까지 조금 남았어요. 개인레슨으로 기초를 잡은 뒤 직강으로 넘어가면 훨씬 빨라요";
   }
   const code = rep.reportCode ? encodeURIComponent(rep.reportCode) : "";
   if (code) { $("ctaDirect").href = `apply.html?coach=${code}`; $("ctaLesson").href = `apply.html?coach=${code}`; }

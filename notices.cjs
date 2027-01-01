@@ -762,6 +762,7 @@ module.exports = function mountNotices(app, deps) {
   // ════════════════ 수강생 앱 — 알림함 · 「확인했어요」 ════════════════
   app.get(`${P}/notices`, rateLimit("studentNotices", 120, 60_000), requireStudent, needReady, wrap(async (req, res) => {
     const sub = req.portal.sub;
+    if (!sub) return send(res, { items: [], unreadCount: 0 });
     const recs = await sbSelect("notice_recipients", `select=notice_id,read_at&student_id=eq.${sub}&order=notice_id.desc&limit=500`);
     if (!recs.length) return send(res, { items: [], unreadCount: 0 });
     const ns = [];
@@ -788,6 +789,7 @@ module.exports = function mountNotices(app, deps) {
   app.post(`${P}/notices/:id/read`, rateLimit("studentNoticeRead", 60, 60_000), bodyOnly([]), requireStudent, needReady,
     wrap(async (req, res) => {
       const sub = req.portal.sub;
+      if (!sub) return fail(res, 404, "not_found");
       const n = await loadNotice(readOpaqueId("notice", req.params.id));
       if (!n || n.status !== "sent" || n.withdrawn_at) return fail(res, 404, "not_found");
       const mine = (await sbSelect("notice_recipients", `select=id,read_at&notice_id=eq.${n.id}&student_id=eq.${sub}&limit=1`))[0];

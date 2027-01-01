@@ -27,7 +27,7 @@ function base(over) {
     focus: "교전", statsConsent: "동의", discord: "abc", phone: "",
     bestTier: null, avgDamage: null, damageBasis: null,
     playSlots: AI.toPlaySlots(["tue", "sat"], ["night"]),
-    availWindows: AI.toWindows([{ date: "2026-11-11", s: 20 * 60, e: 22 * 60 }, { date: "2026-11-13", s: 19 * 60, e: 21 * 60 }]),
+    availWindows: AI.toWindows([{ date: "2026-11-12", s: 20 * 60, e: 22 * 60 }, { date: "2026-11-13", s: 19 * 60, e: 21 * 60 }]),
   }, over || {});
 }
 
@@ -36,11 +36,11 @@ test("화면 기본 값 → 서버 v2 검사 통과", () => {
   assert.equal(LT.isV2(b), true);
   const r = LT.parseV2(b, NOW);
   assert.equal(r.error, undefined);
-  assert.deepEqual(r.fields.avail_windows, [{ date: "2026-11-11", from: "20:00", to: "22:00" }, { date: "2026-11-13", from: "19:00", to: "21:00" }]);
+  assert.deepEqual(r.fields.avail_windows, [{ date: "2026-11-12", from: "20:00", to: "22:00" }, { date: "2026-11-13", from: "19:00", to: "21:00" }]);
   assert.deepEqual(r.fields.play_slots, ["tue:night", "sat:night"]);
 });
 
-test("티어 칩 값은 서버 8값 안 · 딜은 기준과 함께", () => {
+test("티어 칩 값은 서버가 받는 값과 같다 · 딜은 기준과 함께", () => {
   for (const t of AI.TIERS) assert.ok(LT.TIERS.includes(t), t);
   assert.deepEqual([...AI.TIERS].sort(), [...LT.TIERS].sort());
   const d = AI.damage("350", "ranked");
@@ -81,7 +81,7 @@ test("고를 수 있는 시각은 전부 서버가 받는다 — 7일 · 오늘 
   let n = 0;
   for (const date of dates) {
     for (const s of AI.startChoices(date, NOW)) {
-      for (const e of AI.endChoices(s)) {
+      for (const e of AI.endChoices(s, date)) {
         assert.ok(e - s >= 60, `${date} ${s}-${e}`);
         const other = date === "2026-11-16" ? "2026-11-15" : "2026-11-16";
         const w = AI.toWindows([{ date, s, e }, { date: other, s: 10 * 60, e: 12 * 60 }]);
@@ -94,15 +94,78 @@ test("고를 수 있는 시각은 전부 서버가 받는다 — 7일 · 오늘 
   assert.ok(n > 500, "조합 " + n);
   // 끝은 자정(23:59)까지 · 날짜를 넘지 않는다
   assert.equal(AI.hhmm(AI.endChoices(22 * 60).slice(-1)[0]), "23:59");
-  assert.equal(AI.startChoices(dates[1], NOW).slice(-1)[0], 22 * 60);
+  assert.equal(AI.startChoices(dates[2], NOW).slice(-1)[0], 22 * 60);
 });
 
 test("화면이 막는 것은 서버도 막는다", () => {
   const w = (date, from, to) => [{ date, from, to }, { date: "2026-11-12", from: "10:00", to: "12:00" }];
-  assert.equal(LT.parseV2(base({ availWindows: w("2026-11-11", "20:00", "20:59") }), NOW).error, "invalid_avail");   // 60분 미만
+  assert.equal(LT.parseV2(base({ availWindows: w("2026-11-13", "20:00", "20:59") }), NOW).error, "invalid_avail");   // 60분 미만
   assert.equal(LT.parseV2(base({ availWindows: w("2026-11-10", "14:00", "16:00") }), NOW).error, "invalid_avail");   // 오늘 지난 시각
   assert.equal(LT.parseV2(base({ availWindows: w("2026-11-17", "10:00", "12:00") }), NOW).error, "invalid_avail");   // 7일 밖
-  assert.equal(LT.parseV2(base({ availWindows: [w("2026-11-11", "20:00", "22:00")[0]] }), NOW).error, "invalid_avail");   // 1개
+  assert.equal(LT.parseV2(base({ availWindows: [w("2026-11-13", "20:00", "22:00")[0]] }), NOW).error, "invalid_avail");   // 1개
+});
+
+test("수·일 18:30~22:00 불가 — 화면과 서버가 같은 표를 보고, 경계를 같이 막는다(§9.91.2)", () => {
+  const LI = require("../lesson-intake.cjs");
+  assert.deepEqual(LI.BLOCKED.map((b) => ({ ...b })), [{ day: "wed", from: "18:30", to: "22:00" }, { day: "sun", from: "18:30", to: "22:00" }]);
+  assert.deepEqual(AI.BLOCKED, { 0: [18 * 60 + 30, 22 * 60], 3: [18 * 60 + 30, 22 * 60] });
+  for (const date of AI.weekDates(NOW).slice(1)) {
+    const dow = new Date(date + "T00:00:00Z").getUTCDay();
+    const choices = AI.startChoices(date, NOW);
+    if (dow === 0 || dow === 3) {
+      assert.equal(choices.length, 19, date);     // 0~17시 + 22시 (18·19·20·21시 시작은 18:30~22:00에 걸림)
+      assert.equal(choices.includes(17 * 60), true, date + " 17시");
+      for (const h of [18, 19, 20, 21]) assert.equal(choices.includes(h * 60), false, `${date} ${h}시`);
+      assert.equal(choices.includes(22 * 60), true, date + " 22시");
+      assert.deepEqual(AI.endChoices(17 * 60, date), [18 * 60], date + " 17시 끝");
+      assert.deepEqual(AI.endChoices(22 * 60, date), [23 * 60, 23 * 60 + 59], date + " 22시 끝");
+    } else {
+      assert.equal(choices.length, 23, date);     // 0시부터 22시까지 전부
+    }
+  }
+  const ok = (date, s, e) => LT.parseV2(base({ availWindows: AI.toWindows([{ date: "2026-11-12", s: 10 * 60, e: 12 * 60 }, { date, s, e }]) }), NOW);
+  for (const date of ["2026-11-11", "2026-11-15"]) {
+    assert.equal(ok(date, 18 * 60, 19 * 60).error, "blocked_time", `${date} 18:00~19:00`);
+    assert.equal(ok(date, 18 * 60 + 30, 20 * 60).error, "blocked_time", `${date} 18:30~20:00`);
+    assert.equal(ok(date, 21 * 60, 22 * 60).error, "blocked_time", `${date} 21:00~22:00`);
+    assert.equal(ok(date, 21 * 60 + 30, 22 * 60 + 30).error, "blocked_time", `${date} 21:30~22:30`);
+    assert.equal(ok(date, 17 * 60 + 30, 18 * 60 + 30).error, undefined, `${date} 17:30~18:30 맞닿음 허용`);
+    assert.equal(ok(date, 22 * 60, 23 * 60 + 30).error, undefined, `${date} 22:00~23:30 맞닿음 허용`);
+  }
+  // 반 이름 · 옛 시각을 못 박는 글이 없고, 수·일 18:30~22:00 불가와 바라는 시간 안내를 적는다
+  assert.doesNotMatch(HTML, /오전반|오후반|저녁반|오후 6시|부터 8시까지/);
+  assert.ok(HTML.includes("수요일과 일요일 18:30~22:00은 고를 수 없어요"));
+  assert.ok(HTML.includes("고른 시간은 바라는 시간이에요. 여는 시간은 디스코드에서 알려 드려요"));
+});
+
+test("크리스탈 — DB 제약에 없는 값이라 best_tier 는 비우고 tier_note 에 적는다 · 알림에는 크리스탈로 보인다", () => {
+  const f = LT.parseV2(base({ bestTier: "크리스탈", avgDamage: 250, damageBasis: "ranked" }), NOW).fields;
+  assert.equal(f.best_tier, null); assert.equal(f.tier_note, "크리스탈"); assert.equal(LT.tierOf(f), "크리스탈");
+  assert.match(LT.confirmedLine({ id: 1, ...f }), /티어 크리스탈 · 평균 딜 250\(경쟁전\)/);
+  const d = LT.parseV2(base({ bestTier: "다이아" }), NOW).fields;
+  assert.equal(d.best_tier, "다이아"); assert.ok(!("tier_note" in d), "다른 티어는 메모를 건드리지 않는다");
+  assert.equal(LT.tierOf({ best_tier: "다이아", tier_note: "크리스탈" }), "다이아", "다시 고른 티어가 먼저");
+  assert.equal(LT.tierOf({ best_tier: null, tier_note: null }), null);
+  // 이미 적힌 메모 — 지우지 않고 잇는다 · 두 번 적지 않는다 · 40자 안
+  assert.equal(LT.joinTierNote("지난 시즌 기록 없음", "크리스탈"), "지난 시즌 기록 없음 · 크리스탈");
+  assert.equal(LT.joinTierNote("크리스탈", "크리스탈"), "크리스탈"); assert.equal(LT.joinTierNote(null, "크리스탈"), "크리스탈");
+  const long = LT.joinTierNote("가".repeat(40), "크리스탈"); assert.ok(long.length <= 40 && long.endsWith(" · 크리스탈"));
+  const sql = fs.readFileSync(path.join(ROOT, "supabase_admin_panel.sql"), "utf8"), ok = sql.match(/chk_consults_best_tier\s+check \(best_tier is null or best_tier in \(([^)]*)\)/)[1];
+  for (const t of LT.TIERS) { const v = LT.parseV2(base({ bestTier: t }), NOW).fields.best_tier; assert.ok(v === null || ok.includes("'" + v + "'"), t); }
+});
+
+test("「이미 배우고 있어요」 — 표시만 보내고, 화면은 명부에 있는지 말하지 않는다", () => {
+  assert.ok(HTML.includes("<span>이미 배우고 있어요</span>") && HTML.includes("returning: returningEl.checked"));
+  assert.ok(HTML.includes('trainer: "", returning') && !HTML.includes('name="trainer"'), "트레이너를 고르거나 적는 칸이 없다");
+  assert.ok(!HTML.includes("원하는 트레이너") && HTML.includes("받았어요. 확인하고 알려 드릴게요"));
+  assert.doesNotMatch(HTML.slice(HTML.indexOf("form.addEventListener(\"submit\"")), /명부에|등록된 수강생|이미 등록/);
+});
+
+test("끝난 할인 — 코드가 붙은 주소로 온 분에게만 보이고 정가로 그대로 신청된다", () => {
+  assert.ok(HTML.includes('<div class="sec" id="discountSec" hidden>') && !/placeholder="예: SHORTS10"/.test(HTML));
+  const auto = HTML.slice(HTML.indexOf("(function autoCode(){"), HTML.indexOf("})();", HTML.indexOf("(function autoCode(){")));
+  assert.ok(auto.indexOf("if (!c) return;") < auto.indexOf('getElementById("discountSec").hidden = false'));
+  assert.ok(HTML.includes('"끝난 할인이에요") + ". 신청은 정가로 그대로 할 수 있어요"'));
 });
 
 test("KST 날짜 — UTC 자정 근처에서도 KST 오늘", () => {

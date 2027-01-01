@@ -16,6 +16,10 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const R = require("./replay-core.js");
+const HP = require("./hour-pass.js");
+// 직강 시간권 값 — 판매 스위치가 꺼져 있으면 값 대신 언제부터 신청하는지만 적는다(hour-pass.js)
+const PASS_WON = Object.fromEntries(HP.PASSES.map((p) => [p.hours, `${p.hours}시간 ${p.won.toLocaleString("ko-KR")}원`]));
+const PASS_OPEN = HP.SALE_OPEN === true;
 
 const SHARDS = new Set(["steam", "kakao"]);
 const NAME_RE = /^[A-Za-z0-9_-]{2,32}$/;
@@ -437,27 +441,27 @@ function pickRecommendedTrack(player, top3) {
   if (isCrystalPlus && (player.avgDmg || 0) >= 220 && (player.rounds || 0) >= 50) {
     return {
       code: "DIRECTOR_LECTURE_8",
-      title: "이무리 원장 직강 (8회 290,000원 / 주말 자유반 월 199,000원)",
+      title: `이무리 원장 직강 (${PASS_OPEN ? PASS_WON[24] : HP.SALE_WAIT} / 주말 자유반 월 199,000원)`,
       applyType: "레벨 테스트",
       reason: "크리스탈 이상 · 평딜 220+ · 50판+ 직강 자격 조건에 가까워 후반 오더·강제 심화가 가장 빠릅니다.",
-      yubiLine: "이 정도면 트레이너 수업은 좀 아까워. 원장 직강 자격이 되네. 8회 290,000원, 주말 자유반은 월 199,000원이야.",
+      yubiLine: `이 정도면 트레이너 수업은 좀 아까워. 원장 직강 자격이 되네. ${PASS_OPEN ? `${PASS_WON[24]}, ` : "직강 시간권은 1월 2일부터 신청할 수 있고, "}주말 자유반은 월 199,000원이야.`,
     };
   }
   if (topCodes[0] === "SYN-06" || topCodes[0] === "SYN-07" || (player.avgDmg || 0) < 145) {
     return {
       code: "TRACK_B_DIRECT_START_10P",
-      title: "트랙 B · 트레이너 레슨 수강권 바로 시작 (레슨 10회 수강권 55,000원~)",
-      applyType: "레슨 10회 수강권",
-      reason: "초반 낙하 설계·초탄 기본기 교정은 테스트비(0원) 없이 레슨 10회 수강권 첫 수업에서 진단과 실전 피드백을 함께 잡는 게 효율적입니다.",
-      yubiLine: "네 핵심 개선 항목은 기초 공사 쪽이야. 트랙 B는 테스트비 없이 레슨 10회 수강권 55,000원부터 바로 시작하고 첫 수업에서 진단까지 같이 해.",
+      title: `트랙 B · 이무리 원장 개인레슨 (${PASS_OPEN ? `이무리 직강 ${PASS_WON[8]}~` : HP.SALE_WAIT})`,
+      applyType: "이무리 직강 시간권",
+      reason: `초반 낙하 설계와 초탄 기본기는 이무리 원장과 둘이 하면서 그 자리에서 고치는 게 빨라요. ${HP.PERSONAL_TEXT}.`,
+      yubiLine: `네 핵심 개선 항목은 기초 공사 쪽이야. 트랙 B는 ${PASS_OPEN ? `직강 ${PASS_WON[8]}` : "1월 2일부터 신청하는 직강 시간권"}이고, 개인레슨은 1회에 3시간이 빠져.`,
     };
   }
   return {
     code: "TRACK_A_LEVELTEST_20K",
-    title: "트랙 A · 1:1 정밀 레벨 테스트 (20,000원 · 단품)",
+    title: "트랙 A · 레벨테스트 (20,000원 · 단품)",
     applyType: "레벨 테스트",
-    reason: "리플레이 2판과 실내 사격장 50m 초탄을 서바이버 트레이너가 60~90분 직접 해부합니다(수강료 차감·환불 없음).",
-    yubiLine: "너는 알면서 몸이 안 따라오는 단계야. 1:1 정밀 레벨 테스트는 20,000원 단품이고, 방금 만든 초진 차트는 내가 트레이너한테 그대로 넘겨.",
+    reason: "리플레이 2판과 실내 사격장 50m 초탄을 이무리 원장이 60~90분 직접 봅니다(수강료 차감·환불 없음).",
+    yubiLine: "너는 알면서 몸이 안 따라오는 단계야. 레벨테스트는 20,000원 단품이고, 방금 만든 초진 차트는 내가 원장님한테 그대로 넘겨.",
   };
 }
 

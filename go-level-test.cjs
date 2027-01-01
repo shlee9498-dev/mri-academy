@@ -7,6 +7,7 @@
 // ⚠️ 로그 · 알림에 손님 이름 · 연락처 · 이메일을 쓰지 않는다(#신청 번호 · 시각만).
 // 상태 바꾸기 규칙: **조건부 갱신(lt_state=eq.<지금>)이 먼저 이기고, 이긴 쪽만 부수 작업(예약 취소 · DM · 요청 거절)을 한다**
 //   — 점검과 손님 버튼이 같은 행을 동시에 만져도 한쪽만 움직인다(검수 11/2).
+const { openForNew, blockedLeadSlot } = require("./lesson-intake.cjs");
 const GO_AUTO_CONFIRM = false;
 const LT_MIN = 90;                       // 칸 길이 — 오너 「칸은 90분을 막음」 · 손님 안내 「보통 60분 · 최대 90분」
 const LENGTH_NOTE = "보통 60분 · 최대 90분";
@@ -34,11 +35,13 @@ function payDeadline(bookedAtIso, startIso) {
   return new Date(Math.min(Date.parse(bookedAtIso) + PAY_WINDOW_MS, Date.parse(startIso) - PAY_LEAD_MS)).toISOString();
 }
 // 손님이 고를 수 있는 칸인가 — taken = 활성 예약이 있는 칸 id(상담 칸은 예약돼도 status 가 open 으로 남는다 · §32 book_slot)
-function pickable(slot, nowMs, activeIds, taken = new Set()) {
+const leadIdsOf = (staff) => new Set(staff.filter((s) => s.role === "owner").map((s) => Number(s.id)));
+function pickable(slot, nowMs, activeIds, taken = new Set(), leadIds = new Set()) {
   if (!slot || slot.lesson_type !== "consult" || slot.status !== "open") return false;
   if (Number(slot.duration_min) !== LT_MIN) return false;
   if (!activeIds.has(Number(slot.trainer_id))) return false;
   if (taken.has(Number(slot.id))) return false;
+  if (leadIds.has(Number(slot.trainer_id)) && blockedLeadSlot(slot, slot.trainer_id)) return false;   // 원장 직강 시간(§9.91)
   const t = Date.parse(slot.slot_start);
   return t >= nowMs + BOOK_LEAD_MS && t < nowMs + LIST_DAYS * 86400_000;
 }
@@ -75,7 +78,7 @@ function mountGoLevelTest(app, deps) {
 
   async function activeStaff() {
     const rows = await sbSelect("staff", "select=id,name,role,discord_id,active&role=in.(owner,trainer)");
-    return rows.filter((r) => r.active !== false);
+    return rows.filter((r) => r.active !== false && openForNew(r.id));     // 새로 안 받는 트레이너 · 듣던 분만 받는 트레이너의 칸은 안 보이고 못 고른다(§9.90 · §9.91)
   }
   async function rowById(id) {
     return (await sbSelect("go_applications", `select=${ROW}&id=eq.${Number(id)}&limit=1`))[0] || null;
@@ -151,7 +154,7 @@ function mountGoLevelTest(app, deps) {
       const rows = await sbSelect("trainer_slots", `select=id,trainer_id,slot_start,lesson_type,status,duration_min`
         + `&lesson_type=eq.consult&status=eq.open&duration_min=eq.${LT_MIN}&slot_start=gte.${from}&slot_start=lt.${to}&order=slot_start.asc&limit=300`);
       const taken = await takenAmong(rows.map((s) => s.id));
-      const slots = rows.filter((s) => pickable(s, nowMs, active, taken)).map((s) => {
+      const slots = rows.filter((s) => pickable(s, nowMs, active, taken, leadIdsOf(staff))).map((s) => {
         const t = byId.get(Number(s.trainer_id));
         const k = kst(s.slot_start);
         return { slotKey: deps.opaqueId("goslot", s.id), startAt: new Date(Date.parse(s.slot_start)).toISOString(), date: k.date, startTime: k.time,
@@ -187,7 +190,7 @@ function mountGoLevelTest(app, deps) {
       if (Date.parse(slot.slot_start) < nowMs + BOOK_LEAD_MS) return fail(res, 409, "booking_closed");
       const taken = await takenAmong([slot.id]);
       if (slot.status !== "open" || taken.has(Number(slot.id))) return fail(res, 409, "slot_taken");
-      if (!pickable(slot, nowMs, new Set(staff.map((s) => Number(s.id))), taken)) return fail(res, 404, "slot_not_found");
+      if (!pickable(slot, nowMs, new Set(staff.map((s) => Number(s.id))), taken, leadIdsOf(staff))) return fail(res, 404, "slot_not_found");
       const isTest = b.test === true;
       const tag = isTest ? "[시험] " : "";
       const at = iso();

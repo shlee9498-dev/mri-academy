@@ -15,6 +15,7 @@
 "use strict";
 
 const { cardLinksFromEnv, GROBLE_LINK_ENV_INTAKE } = require("./payreq-intake.cjs");
+const { openForNew } = require("./lesson-intake.cjs");
 
 // 칩 값 → 기본 이름. 화면 이름은 명세(클로드디자인)가 정본이고, 값이 바뀌면 여기만 고친다(DB 는 값을 검사하지 않는다).
 const TIERS = Object.freeze({
@@ -260,7 +261,7 @@ function mountIntake(app, deps) {
     const staff = await sbSelect("staff", "select=id,name&active=eq.true&role=in.(trainer,owner)&order=id.asc");
     const ltCard = levelTestCard();
     res.json({
-      trainers: staff.map((s) => ({ id: portal.opaqueId("trainer", s.id), name: s.name })),
+      trainers: staff.filter((s) => openForNew(s.id)).map((s) => ({ id: portal.opaqueId("trainer", s.id), name: s.name })),
       tiers: Object.entries(TIERS).map(([key, label]) => ({ key, label })),
       slots: Object.entries(SLOTS).map(([key, label]) => ({ key, label })),
       levelTestWon: await levelTestWon(),

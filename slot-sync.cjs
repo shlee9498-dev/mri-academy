@@ -58,6 +58,8 @@ const PAGE_ROWS = 1000;
 const LOW_GAMES = 3;                       // 브리핑 「재결제 안내 대상」 — 잔여 ≤ 3판
 const { isTestStudent } = require("./test-accounts.cjs");
 const gv = require("./games-view.cjs");
+const { isClosedId } = require("./closed-trainers.cjs");
+const { isHeldUnpaid } = require("./level-test-intake.cjs");
 
 // ═══════════════ 시각 · 날짜 (전부 KST) ═══════════════
 const kstDate = (ms) => new Date(ms + KST_MS).toISOString().slice(0, 10);
@@ -421,6 +423,7 @@ module.exports = function mountSlotSync(app, deps) {
 
   // ── 열기 한 번(§47) — slot_taken 이면 그 자리가 전부 열린 개인 칸인지 보고 「이미 열림」으로 답한다(멱등) ──
   async function openRun(trainerId, startMs, spanMin, lessonType = "personal", capacity = 1) {
+    if (isClosedId(trainerId)) return { error: "closed_for_new" };     // §9.90
     const out = await sbRpc("open_trainer_slots", { p_trainer_id: trainerId, p_start: iso(startMs), p_span_min: spanMin,
                                                      p_lesson_type: lessonType, p_capacity: capacity });
     if (out?.error !== "slot_taken") return out;
@@ -813,8 +816,8 @@ module.exports = function mountSlotSync(app, deps) {
     const [bookings, consults, pays, roster, pending, calRaw] = await Promise.all([
       selectAll("slot_bookings", `select=id,student_id,status,duration_min,trainer_slots!inner(trainer_id,slot_start,lesson_type,duration_min)`
         + `&status=in.(${LIVE_BOOKING.join(",")})&span_head_id=is.null&trainer_slots.slot_start=gte.${enc(iso(dayS))}&trainer_slots.slot_start=lt.${enc(iso(dayE))}`).catch(() => []),
-      sbSelect("consults", `select=id,student_name,student_id,kind,consult_type,status,scheduled_at,duration_min,handler_id,trainer_id`
-        + `&scheduled_at=gte.${enc(iso(dayS))}&scheduled_at=lt.${enc(iso(dayE))}&status=in.(pending,scheduled,confirmed)&order=scheduled_at.asc`).catch(() => null),
+      sbSelect("consults", `select=id,student_name,student_id,kind,consult_type,status,scheduled_at,duration_min,handler_id,trainer_id,registered_by,paid_status`
+        + `&scheduled_at=gte.${enc(iso(dayS))}&scheduled_at=lt.${enc(iso(dayE))}&status=in.(pending,scheduled,confirmed)&order=scheduled_at.asc`).then((l) => l.filter((r) => !isHeldUnpaid(r))).catch(() => null),
       sbSelect("payments", `select=id,student_id,paid_at,amount,games,kind&paid_at=gte.${since7}&order=paid_at.desc&limit=500`).catch(() => []),
       rosterRows(),
       sbSelect("slot_open_requests", "select=id,student_id,requested_start,created_at&status=eq.pending&order=created_at.asc&limit=100").catch(() => null),

@@ -1,165 +1,142 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MRI ACADEMY — 성장 기록</title>
-<meta name="description" content="MRI ACADEMY 수강생 성장 원장 — 전적 스냅샷 기반 티어·RP·딜량 변화 기록.">
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<title>성장 기록 | MRI ACADEMY</title>
+<meta name="description" content="MRI ACADEMY 수강생이 처음 티어에서 지금 티어까지 얼마나 올랐는지, 공식 전적으로 남긴 기록이에요.">
+<link rel="canonical" href="https://mriacademy.gg/gmi-progress.html">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
+<link rel="stylesheet" href="site-look.css">
 <style>
-:root{--bg:#FBF6EF;--surface-1:#FFFFFF;--surface-2:#F4ECE1;--line:#E6DACB;--ink:#1A1714;--ink-body:#544A41;--ink-dim:#5A5047;--gold:#A4551C;--gold-deep:#8A4516;--display:'Saira Condensed','Pretendard Variable',sans-serif;--body:'Pretendard Variable',-apple-system,sans-serif}
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);line-height:1.6;-webkit-font-smoothing:antialiased}
-a{color:var(--gold);text-decoration:none}
-a:hover{text-decoration:underline}
-:focus-visible{outline:1px solid var(--gold);outline-offset:2px}
-.wrap{max-width:760px;margin:0 auto;padding:0 20px}
-header{padding:56px 0 34px;border-bottom:1px solid var(--line)}
-.brand{font-family:var(--display);font-size:15px;letter-spacing:.06em;text-transform:uppercase;font-weight:800}
-.brand .g{color:var(--gold)}
-.kicker{display:flex;align-items:center;gap:8px;margin:26px 0 10px;font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-.kicker::before{content:"";width:14px;height:3px;background:var(--gold)}
-h1{font-size:clamp(30px,7vw,44px);font-weight:800;line-height:1.12;letter-spacing:-.01em}
-.sub{color:var(--ink-body);font-size:16px;max-width:540px;margin-top:12px}
-section{padding:40px 0;border-bottom:1px solid var(--line)}
-.sec-label{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:700;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:8px}
-.sec-label::before{content:"";width:12px;height:3px;background:var(--gold)}
-.sec-title{font-size:clamp(20px,5vw,26px);font-weight:800;margin-bottom:6px}
-.sec-desc{color:var(--ink-body);font-size:15px;margin-bottom:22px}
-.updated{font-family:var(--display);font-weight:700;font-size:12.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim)}
-.ledger{border-top:2px solid var(--gold);margin-top:14px}
-.row{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:14px 2px;border-bottom:1px solid var(--line)}
-.row .no{font-family:var(--display);font-weight:800;font-size:16px;color:var(--ink-dim);font-variant-numeric:tabular-nums}
-.row:first-child .no{color:var(--gold)}
-.who .nick{font-family:var(--display);font-weight:800;font-size:17px;letter-spacing:.02em}
-.who .path{font-size:14px;font-weight:700;color:var(--ink-dim);margin-top:2px}
-.who .path b{color:var(--ink);font-weight:700}
-.who .path .arr{font-weight:400}
-.nums{text-align:right;font-variant-numeric:tabular-nums}
-.nums .rp{font-family:var(--display);font-weight:800;font-size:18px}
-.nums .rp .unit{font-size:12px;color:var(--ink-body);font-family:var(--body);font-weight:700;margin-left:2px}
-.nums .meta{font-size:13px;font-weight:700;color:var(--ink-dim);margin-top:2px}
-.spark{grid-column:2/4;height:34px}
-.spark svg{width:100%;max-width:340px;height:34px;display:block}
-.spark polyline{fill:none;stroke:var(--gold);stroke-width:2}
-.state{padding:26px 0;border-bottom:1px solid var(--line);color:var(--ink-body);font-size:15px}
-.state b{color:var(--ink)}
-.defs{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line)}
-.def{background:var(--surface-1);padding:20px}
-.def .t{font-size:16px;font-weight:800;margin-bottom:2px}
-.def.lesson .t{color:var(--gold)}
-.def .u{font-size:14px;font-weight:700;color:var(--ink-dim);margin-bottom:12px}
-.def .row2{font-size:14px;color:var(--ink-body);padding:6px 0;border-top:1px solid var(--line)}
-.def .row2 b{color:var(--ink)}
-@media(max-width:560px){.defs{grid-template-columns:1fr}}
-.curri{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
-.step{background:var(--surface-1);padding:16px 12px}
-.step .num{font-family:var(--display);font-weight:800;font-size:13px;color:var(--gold)}
-.step .nm{font-size:15px;font-weight:800;margin:6px 0 4px}
-.step .d{font-size:13px;color:var(--ink-body);line-height:1.5}
-@media(max-width:560px){.curri{grid-template-columns:repeat(2,1fr)}}
-footer{padding:36px 0 56px;text-align:center;color:var(--ink-body);font-size:14px}
-footer b{color:var(--gold)}
-footer .links{margin-top:8px}
-@media(prefers-reduced-motion:no-preference){
-  .fade{animation:fade .35s ease-out both}
-  @keyframes fade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-}
-/* 밝은 톤(10/21 B3 · 오너 11/11) — 바탕 크림 · 강조 주황 · 제목 Wanted Sans · 검은 바탕 없음 */
-:root{color-scheme:light}
-h1,h2,h3{font-family:'Wanted Sans Variable','Pretendard Variable',Pretendard,sans-serif}
-footer .krafton-notice{margin-top:10px;font-size:12px;line-height:1.6;color:var(--ink-dim)}
+.top-h{font-size:23px;margin-bottom:12px}
+.top3{display:grid;gap:12px}
+.rise{display:grid;gap:18px;align-content:space-between}
+.rise .who{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-size:15px;color:var(--sub)}
+.rise .who b{font-size:20px;font-weight:800;color:var(--ink);letter-spacing:-.02em}
+.path{display:grid;grid-template-columns:1fr 28px 1fr;align-items:center;gap:6px}
+.tier{display:grid;justify-items:center;gap:3px;text-align:center}
+.tier .ico{height:64px;display:grid;place-items:center;margin-bottom:5px}
+.tier .ico svg{height:64px;width:auto}
+.tier .ico i{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--foot);font-style:normal;font-size:13px;font-weight:700;color:var(--sub)}
+.tier small{font-size:13.5px;color:var(--mute)}
+.tier b{font-size:17px;font-weight:800;color:var(--ink);letter-spacing:-.02em}
+.tier span{font-size:14.5px;font-variant-numeric:tabular-nums}
+.path>svg{width:28px;height:28px;color:var(--pri)}
+.up{padding-top:16px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;font-size:14.5px}
+.up b{font-size:26px;font-weight:800;color:var(--pri);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.rise.lead{background:var(--lav);border-color:var(--lav-2)}
+.rise.lead .up{border-color:var(--lav-2)}
+.rise.lead .up b{font-size:38px;line-height:1.2}
+.rise.lead .ico i{background:#fff}
+.rest{margin-top:40px}
+.rest h2{font-size:23px;margin-bottom:12px}
+.rest ol{list-style:none;margin:0;padding:6px 20px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.rest li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--line);break-inside:avoid}
+.rest li:last-child{border-bottom:0}
+.rest li b{font-size:16px;color:var(--ink)}
+.rest li span{grid-column:1;font-size:14.5px}
+.rest li em{grid-column:2;grid-row:1/3;font-style:normal;font-weight:800;font-size:17px;color:var(--pri);font-variant-numeric:tabular-nums}
+.note{margin-top:14px;font-size:13.5px;color:var(--mute)}
+.state b{display:block;font-size:18px;color:var(--ink);margin-bottom:4px}
+.go{margin-top:44px;display:grid;gap:18px}
+.go p{margin-top:6px}
+@media (min-width:640px){.top3{grid-template-columns:1fr 1fr}.rise.lead,.top3 .state{grid-column:1/-1}}
+@media (min-width:900px){
+.top3{gap:16px}
+.rise.lead{grid-template-columns:300px 1fr;grid-template-rows:auto 1fr;column-gap:56px;padding:38px 44px}
+.rise.lead .who{display:grid;justify-content:start;gap:4px;align-content:start}.rise.lead .who b{font-size:30px}
+.rise.lead .up{grid-column:1;grid-row:2;display:grid;border:0;padding:0;align-content:end}.rise.lead .up b{font-size:56px;line-height:1.1}
+.rise.lead .path{grid-column:2;grid-row:1/3}
+.rise.lead .tier .ico{height:104px}.rise.lead .tier .ico svg{height:100px;width:auto;color:inherit}.rise.lead .tier .ico i{width:84px;height:84px;font-size:15px}
+.rise.lead .tier b{font-size:24px}.rise.lead .tier span{font-size:17px}
+.rest ol{columns:2;column-gap:56px;padding:10px 30px}
+.go{grid-template-columns:1fr auto;align-items:center}.go .btn{min-width:260px}}
 </style><script defer src="https://cloud.umami.is/script.js" data-website-id="12a35ed9-1619-4484-8ad7-7fb7b1dfe52d"></script>
-</head><body><div class="wrap">
-  <header>
-    <div class="brand"><span class="g">GmI</span> MRI ACADEMY</div>
-    <div class="kicker">Player Growth Ledger</div>
+</head><body>
+<header class="site-top"><div class="wrap">
+<a class="site-logo" href="index.html"><img src="img/brand/mri_badge_hex.webp" alt="" width="36" height="36">MRI ACADEMY</a>
+<nav class="site-nav" aria-label="주 메뉴"><a href="index.html#lead">가르치는 사람</a><a href="index.html#plans">가격</a><a href="settings.html">설정집</a><a href="index.html#faq">자주 묻는 질문</a><a class="on" href="index.html">첫 화면</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="page-head">
     <h1>성장 기록</h1>
-    <p class="sub">전적 스냅샷 기반 성장 원장. 서버가 기록하고, 숫자가 증명합니다.</p>
-  </header>
-
-  <section>
-    <div class="sec-label">Growth Top 20</div>
-    <div class="sec-title">성장 상위 기록</div>
-    <p class="sec-desc">첫 스냅샷 대비 티어·RP 상승 순. 닉네임은 부분 마스킹으로 공개합니다. <span class="updated" id="updatedAt"></span></p>
-    <div id="ledger">
-      <div class="state" id="ledgerState"><b>기록 불러오는 중</b> — 전적 스냅샷 원장을 조회하고 있습니다. 잠시 후 이 자리에 표시됩니다.</div>
-    </div>
+    <p>수강생이 처음 티어에서 지금 티어까지 오른 만큼이에요. 배그 공식 전적으로 남기고, 닉네임은 일부만 보여요</p>
+  </div>
+  <!-- 숫자 · 닉은 GET /api/progress-public 값만 쓴다. 많이 오른 순서와 이름 가림은 서버가 정한다(public-rows.cjs progressPublic) -->
+  <section aria-labelledby="topH">
+    <h2 id="topH" class="top-h" hidden>가장 많이 오른 세 분</h2>
+    <div class="top3" id="top3"><div class="panel state" id="state" role="status"><b>기록을 불러오고 있어요</b>잠시만 기다려 주세요</div></div>
   </section>
-
-  <section>
-    <div class="sec-label">Two Tracks</div>
-    <div class="sec-title">강의와 레슨</div>
-    <p class="sec-desc">같은 배움, 다른 진행 단위.</p>
-    <div class="defs">
-      <div class="def"><div class="t">강의 · 이무리 직강</div><div class="u">예약제 3시간 집중 — 심화 과정</div>
-        <div class="row2"><b>진행 단위</b> · 정해진 예약 시간(회차)</div><div class="row2"><b>자격</b> · 레벨 테스트 합격</div>
-        <div class="row2"><b>특징</b> · 전략 심화 · 고점 돌파 · 다시보기 제공</div></div>
-      <div class="def lesson"><div class="t">레슨 · 서바이버 트레이너</div><div class="u">실전 밀착 교육 — 기초부터 실전까지</div>
-        <div class="row2"><b>진행 단위</b> · 판수(Game) 기준</div><div class="row2"><b>자격</b> · 레벨 테스트 없이 바로 시작 가능</div>
-        <div class="row2"><b>특징</b> · 실전 경험 중심 · 시간 자유 · 개인/그룹</div></div>
-    </div>
+  <section class="rest" id="rest" hidden aria-labelledby="restH"><h2 id="restH">이어서 오른 분들</h2><ol id="restList"></ol></section>
+  <p class="note" id="updatedAt" hidden></p>
+  <section class="panel go">
+    <div><h2>내 티어는 어디서 막혔을까요</h2><p>레벨테스트에서 내 판 다시보기로 같이 찾아요</p></div>
+    <a class="btn" href="apply.html?utm_source=site&utm_medium=progress">레벨테스트 신청</a>
   </section>
-
-  <section>
-    <div class="sec-label">Curriculum</div>
-    <div class="sec-title">4단계 개념 트랙</div>
-    <p class="sec-desc">감이 아니라 이론. 모든 수강생이 같은 순서를 밟습니다.</p>
-    <div class="curri">
-      <div class="step"><div class="num">01</div><div class="nm">주도권</div><div class="d">서클·동선으로 1·2·3티어 자리 판단</div></div>
-      <div class="step"><div class="num">02</div><div class="nm">우선순위</div><div class="d">공격·방어 우선순위와 빠른 전환</div></div>
-      <div class="step"><div class="num">03</div><div class="nm">포지션</div><div class="d">1선·본대·리베·끝각 / 포탑 로테이션</div></div>
-      <div class="step"><div class="num">04</div><div class="nm">강제</div><div class="d">상대 선택지를 좁혀 게임 설계</div></div>
-    </div>
-  </section>
-
-  <footer>실력을 향한 투명한 도전, <b>MRI 아카데미</b>.<br>
-    <span class="links"><a href="https://www.youtube.com/@mriacademy-w6v" target="_blank" rel="noopener">YouTube 이무리</a> · <a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a> · <a href="index.html">MRI ACADEMY 홈</a></span>
-    <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p></footer>
-</div>
+</main>
+<footer class="site-foot"><div class="wrap">
+  <div class="links"><a href="index.html">첫 화면</a><a href="index.html#plans">가격</a><a href="gmi-progress.html">성장 기록</a><a href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드</a><a href="https://open.kakao.com/o/sAUU6OGf" target="_blank" rel="noopener">카카오</a></div>
+  <div class="legal-links"><a href="terms.html">이용약관</a><a href="privacy.html"><b>개인정보처리방침</b></a><a href="terms.html">환불 규정 (이용약관 제7조)</a></div>
+  <!-- 사업자 정보 — index.html bizinfo 정본과 같은 글(토스 상점관리자 회사·MID 정보 원문 · 오너 12/4 승인) -->
+  <div class="bizinfo" id="bizinfo">
+    상호명: 무리아카데미 · 대표자: 이주형 · 사업자등록번호: 761-10-02908<br>
+    통신판매업신고번호: 2026-화도수동-0325<br>
+    사업장 주소: [12187] 경기도 남양주시 화도읍 녹촌로 51 (신창현 두산 위브) 106동 2002호<br>
+    고객센터: 010-5264-9498 · 이메일: shlee9498@gmail.com
+  </div>
+  <p class="krafton-notice">&copy; KRAFTON, Inc. PUBG: BATTLEGROUNDS is a registered trademark of KRAFTON, Inc. MRI Academy is not affiliated with or endorsed by KRAFTON, Inc.</p>
+</div></footer>
 <script>
 (function(){
-  var API="https://mri-academy-production.up.railway.app";
-  function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];});}
-  function sign(n){return (n>0?"+":"")+Number(n).toLocaleString("ko-KR");}
-  function spark(traj){
-    var pts=traj.filter(function(p){return p.rankPoint!=null;});
-    if(pts.length<2)return "";
-    var vals=pts.map(function(p){return p.rankPoint;});
-    var min=Math.min.apply(null,vals),max=Math.max.apply(null,vals),rng=(max-min)||1;
-    var poly=vals.map(function(v,i){
-      var x=(i/(vals.length-1))*200, y=30-((v-min)/rng)*26;
-      return x.toFixed(1)+","+y.toFixed(1);
-    }).join(" ");
-    return '<div class="spark"><svg viewBox="0 0 200 34" preserveAspectRatio="none" role="img" aria-label="RP 변화 추이"><polyline points="'+poly+'"/></svg></div>';
+  var API = "https://mri-academy-production.up.railway.app";
+  var KO = { bronze: "브론즈", silver: "실버", gold: "골드", platinum: "플래티넘", crystal: "크리스탈", diamond: "다이아", master: "마스터", survivor: "서바이버" };
+  // 티어 메달은 직접 그린다 — 저장소의 골드와 크리스탈 그림은 오른쪽이 잘려 있고 단계 숫자가 박혀 있어 다른 단계에 쓸 수 없다
+  var HUE = { bronze: ["#C98F68", "#8A5433"], silver: ["#B9C3CF", "#74818F"], gold: ["#EBC25A", "#B07F16"], platinum: ["#6CCBB5", "#23806F"], crystal: ["#8FC4F2", "#3B7CC0"], diamond: ["#A5AEFF", "#4C57D6"], master: ["#B79BF7", "#5B33BD"], survivor: ["#FF9C7D", "#C23A22"] };
+  function medal(t){
+    var c = HUE[t.key]; if (!c) return el("i", null, t.base);
+    var mark = t.step ? '<text x="40" y="54" text-anchor="middle" font-size="34" font-weight="800" fill="#fff">' + Number(t.step) + "</text>"
+      : t.key === "survivor" ? '<path d="M22 54V31l10 9 8-15 8 15 10-9v23z" fill="#fff"/>' : '<path d="M40 22l5.6 12.2 13.3 1.5-9.9 9 2.7 13.2L40 51.300l-11.700 6.600 2.700-13.200-9.900-9 13.300-1.500z" fill="#fff"/>';
+    var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 80 88"); s.setAttribute("aria-hidden", "true");
+    s.innerHTML = '<path d="M40 2l34 18v34c0 14-16 25-34 32C22 79 6 68 6 54V20z" fill="' + c[1] + '"/><path d="M40 10l27 14.300v29c0 10-12 19-27 25-15-6-27-15-27-25v-29z" fill="' + c[0] + '"/><path d="M40 10l27 14.300v29c0 10-12 19-27 25z" fill="' + c[1] + '" opacity=".35"/>' + mark;
+    return s;
   }
-  fetch(API+"/api/progress-public").then(function(r){return r.json();}).then(function(d){
-    var list=(d&&d.students)||[];
-    if(!list.length){
-      document.getElementById("ledgerState").innerHTML="<b>기록 준비 중</b> — 전적 스냅샷이 쌓이는 대로 이 자리에 공개됩니다. 실시간 성장 기록은 디스코드에서 확인할 수 있습니다.";
-      return;
-    }
-    var html='<div class="ledger">'+list.map(function(s,i){
-      var dl=s.delta||{};
-      var path=(dl.tierFrom&&dl.tierTo)?('<b>'+esc(dl.tierFrom)+'</b> <span class="arr">→</span> <b>'+esc(dl.tierTo)+'</b>'):"";
-      var meta=[];
-      if(dl.dmgDelta!=null&&dl.dmgDelta!==0)meta.push("평균딜 "+sign(Math.round(dl.dmgDelta)));
-      if(dl.months)meta.push(dl.months+"개월");
-      return '<div class="row fade" style="animation-delay:'+Math.min(i*40,400)+'ms">'
-        +'<div class="no">'+String(i+1).padStart(2,"0")+'</div>'
-        +'<div class="who"><div class="nick">'+esc(s.alias)+'</div>'+(path?'<div class="path">'+path+'</div>':'')+'</div>'
-        +'<div class="nums">'+(dl.rpDelta!=null?'<div class="rp">'+sign(Math.round(dl.rpDelta))+'<span class="unit">RP</span></div>':'')
-        +(meta.length?'<div class="meta">'+meta.join(" · ")+'</div>':'')+'</div>'
-        +spark(s.trajectory||[])
-        +'</div>';
-    }).join("")+'</div>';
-    document.getElementById("ledger").innerHTML=html;
-    if(d.updatedAt){
-      var el=document.getElementById("updatedAt");
-      el.textContent="Updated "+String(d.updatedAt).slice(0,10);
-    }
-  }).catch(function(){
-    document.getElementById("ledgerState").innerHTML="<b>기록 불러오는 중</b> — 서버 응답이 지연되고 있습니다. 잠시 후 새로고침으로 다시 확인할 수 있습니다.";
-  });
+  function $(id){ return document.getElementById(id); }
+  function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function num(n){ return Math.round(n).toLocaleString("ko-KR"); }
+  function split(t){ var m = /^(\S+)(?:\s+(.+))?$/.exec(String(t || "").trim()) || []; var k = String(m[1] || "").toLowerCase(); return { key: k, name: (KO[k] || m[1] || "") + (m[2] ? " " + m[2] : ""), step: /^[1-5]$/.test(m[2] || "") ? m[2] : "", base: KO[k] || m[1] || "" }; }
+  function points(s, last){ var p = (s.trajectory || []).filter(function(x){ return x && typeof x.rankPoint === "number"; }); return p.length ? p[last ? p.length - 1 : 0].rankPoint : null; }
+  function rise(s){ var d = s.delta; return typeof d.rpDelta === "number" && d.rpDelta > 0 ? "+" + num(d.rpDelta) + "점" : ""; }
+  function span(d){ return d.seasons > 0 ? d.seasons + "시즌 동안" : d.months > 0 ? d.months + "개월 동안" : ""; }
+  function tier(label, name, rp){
+    var t = split(name), box = el("div", "tier"), ico = el("div", "ico");
+    ico.appendChild(medal(t));
+    box.append(ico, el("small", null, label), el("b", null, t.name));
+    if (rp != null) box.appendChild(el("span", null, num(rp) + "점"));
+    return box;
+  }
+  function arrow(){ var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); s.innerHTML = '<path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'; return s; }
+  function card(s, i){
+    var d = s.delta, c = el("article", "panel rise" + (i ? "" : " lead")), w = el("div", "who"), p = el("div", "path"), u = el("div", "up");
+    w.append(el("b", null, s.alias || "익명"), el("span", null, span(d)));
+    p.append(tier("처음", d.tierFrom, points(s, false)), arrow(), tier("지금", d.tierTo, points(s, true)));
+    var r = rise(s); if (r) u.appendChild(el("b", null, r));
+    if (typeof d.dmgDelta === "number" && Math.round(d.dmgDelta) !== 0) u.appendChild(el("span", null, "평균 딜 " + (d.dmgDelta > 0 ? "+" : "") + num(d.dmgDelta)));
+    c.append(w, p); if (u.childNodes.length) c.appendChild(u);
+    return c;
+  }
+  function row(s){
+    var li = el("li");
+    li.append(el("b", null, s.alias || "익명"), el("span", null, split(s.delta.tierFrom).name + "에서 " + split(s.delta.tierTo).name));
+    var r = rise(s); if (r) li.appendChild(el("em", null, r));
+    return li;
+  }
+  function state(title, text){ var b = $("state"); b.textContent = ""; b.append(el("b", null, title), document.createTextNode(text)); }
+  fetch(API + "/api/progress-public").then(function(r){ if (!r.ok) throw new Error(r.status); return r.json(); }).then(function(d){
+    var list = ((d && d.students) || []).filter(function(s){ return s && s.delta && s.delta.tierFrom && s.delta.tierTo; });
+    if (!list.length) return state("아직 보여 드릴 기록이 없어요", "전적이 쌓이는 대로 이 자리에 올라와요");
+    $("top3").replaceChildren.apply($("top3"), list.slice(0, 3).map(card));
+    $("topH").hidden = false;
+    if (list.length > 3) { $("restList").replaceChildren.apply($("restList"), list.slice(3).map(row)); $("rest").hidden = false; }
+    if (d.updatedAt) { $("updatedAt").textContent = String(d.updatedAt).slice(0, 10).split("-").map(Number).join(". ") + " 기준"; $("updatedAt").hidden = false; }
+  }).catch(function(){ state("기록을 불러오지 못했어요", "잠시 뒤 새로고침해 주세요"); });
 })();
 </script></body></html>

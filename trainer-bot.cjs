@@ -15,7 +15,9 @@
 const { parseLessonLine, cardWhen, durationLabel, kstYmd } = require("./lesson-line.cjs");
 const { PERSONAL_DURATIONS } = require("./lesson-lengths.cjs");
 const { createBookGuide } = require("./book-guide.cjs");
+const aiMask = require("./ai-mask.cjs");
 const { isTestStudent } = require("./test-accounts.cjs");
+const { isClosedId, noticeTo, noticeFor } = require("./closed-trainers.cjs");
 // /입금받음(계약 §9.40 · 오너 10/19) — 통장 입금을 원장 승인 카드로 올리는 클릭 카드. 같은 등록 · 같은 portalCall 을 쓴다.
 const paymentReceivedBot = require("./payment-received-bot.cjs");
 
@@ -300,10 +302,11 @@ function createTrainerBot(deps) {
   //   끝 시각에 한 번 · 다시 묻기 없음 · 버튼 넷. 수강생은 트레이너가 부르는 디코 닉 · 📅 없음.
   //   서버 자동 완료(#606)가 켜진 뒤 끝난 수업만 「24시간 … 완료돼요」 줄을 단다 — 그 전에 끝난 수업은 자동 완료되지 않는다(§9.39.6).
   const bellView = (t, autoOn) => ({
-    content: `${t.studentName} · ${cardWhen(t.startAt, t.durationMin)} · 개인 ${durationLabel(t.durationMin)} 수업 끝났어요\n`
+    content: `${t.studentName} · ${cardWhen(t.startAt, t.durationMin)} · 개인 ${durationLabel(t.durationMin)}${t.byName ? ` · 진행 ${t.byName}` : ""} 수업 끝났어요\n`
       + (autoOn ? "24시간 안에 아무것도 안 누르면 예약 그대로 완료돼요" : "아래 버튼으로 닫아 주세요"),
     components: [row(btn(`${PREFIX}done:${t.bookingId}`, "그대로 완료", 3), btn(`${PREFIX}chg:${t.bookingId}`, "연장 · 단축", 1),
-                     btn(`${PREFIX}ns:${t.bookingId}`, "노쇼", 4), btn(`${PREFIX}hold:${t.bookingId}`, "수업 안 함", 2))],
+                     ...(t.byName ? [] : [btn(`${PREFIX}ns:${t.bookingId}`, "노쇼", 4)]),   // 노쇼는 그 칸 트레이너만 누를 수 있다(resolve_booking)
+                     btn(`${PREFIX}hold:${t.bookingId}`, "수업 안 함", 2))],
   });
 
   // 벨 기록(ops_state 한 줄)을 읽고 쓰는 일은 하나씩만 — 틱이 DM 을 보내는 동안 버튼 답이 끼면
@@ -891,9 +894,13 @@ const ampmLabel = (iso) => {
 };
 
 // ── Claude 2단계 — 규칙이 못 읽은 줄만 「M/D HH:MM 이름 N분」으로 정리시킨다(결과는 규칙 해석기로 다시 검사) ──
-function makeAiParse({ key, fetchFn = fetch, model = "claude-haiku-4-5-20251001", timeoutMs = 8000 }) {
-  if (!key) return null;
+//   보내기 전에 이름 · 닉네임 · 연락처를 가리고(ai-mask.cjs) 답이 오면 되돌린다. 가리지 못했거나 AI 를 원하지 않은 분이면 부르지 않는다(null → 규칙만).
+function makeAiParse({ key, loadGuard, fetchFn = fetch, model = "claude-haiku-4-5-20251001", timeoutMs = 8000 }) {
+  if (!key || !loadGuard) return null;
   return async (text, nowMs) => {
+    let plan;
+    try { plan = aiMask.planLine(text, await loadGuard()); } catch { return null; }
+    if (!plan.ai) return null;
     const today = kstYmd(nowMs);
     const dow = ["일", "월", "화", "수", "목", "금", "토"][new Date(`${today}T00:00:00Z`).getUTCDay()];
     const ac = new AbortController();
@@ -905,14 +912,15 @@ function makeAiParse({ key, fetchFn = fetch, model = "claude-haiku-4-5-20251001"
         body: JSON.stringify({
           model, max_tokens: 100,
           system: `오늘은 ${today}(${dow}) 한국 시각이다. 트레이너가 적은 수업 예약 한 줄을 「M/D 시각 이름 N분」 한 줄로만 바꿔라.`
-            + " 시각은 오전·오후가 분명하면 HH:MM(24시간), 분명하지 않으면 「H시」 그대로. 모르는 칸은 비워라. 다른 말은 쓰지 마라.",
-          messages: [{ role: "user", content: String(text).slice(0, 200) }],
+            + " 시각은 오전·오후가 분명하면 HH:MM(24시간), 분명하지 않으면 「H시」 그대로. [[이름1]] 같은 표시는 글자 그대로 이름 자리에 써라. 모르는 칸은 비워라. 다른 말은 쓰지 마라.",
+          messages: [{ role: "user", content: plan.text.slice(0, 400) }],
         }),
       });
       if (!r.ok) return null;
       const j = await r.json();
       const out = String(j?.content?.[0]?.text || "").split("\n")[0].trim();
-      return out && out.length <= 100 ? out : null;
+      const back = out && out.length <= 100 ? aiMask.restore(out, plan.map) : null;
+      return back || null;
     } catch { return null; } finally { clearTimeout(t); }
   };
 }
@@ -943,9 +951,9 @@ function attach({ getClient, sbSelect, sbUpsert, sbRpc, portal, port, env = proc
     },
     stateGet: async (k) => (await sbSelect("ops_state", `select=value&key=eq.${encodeURIComponent(k)}&limit=1`))[0]?.value ?? null,
     stateSet: (k, v) => sbUpsert("ops_state", { key: k, value: v, updated_at: new Date().toISOString() }, "key"),
-    bellTargets: (nowMs) => bellTargets(sbSelect, nowMs),
+    bellTargets: (nowMs) => bellTargets(sbSelect, nowMs, env.MRI_OWNER_ID),
     trainerLeadReady: () => leadReady(sbRpc),
-    aiParse: makeAiParse({ key: env.CLAUDE_KEY, fetchFn }),
+    aiParse: makeAiParse({ key: env.CLAUDE_KEY, fetchFn, loadGuard: () => aiMask.loadGuard(sbSelect) }),
     sendDM: async () => false,
   };
   const bot = createTrainerBot(deps);
@@ -1044,7 +1052,7 @@ function guildTargets(env) {
 }
 
 // 벨 대상(읽기만) — 개인 레슨 머리 예약 · booked/pending_review · 시작이 이틀 안 · 트레이너 디스코드 있음
-async function bellTargets(sbSelect, nowMs) {
+async function bellTargets(sbSelect, nowMs, ownerId) {
   const from = new Date(nowMs - BELL_LOOKBACK_MS).toISOString();
   const to = new Date(nowMs).toISOString();
   const rows = await sbSelect("slot_bookings",
@@ -1055,11 +1063,14 @@ async function bellTargets(sbSelect, nowMs) {
   const sids = [...new Set(rows.map((r) => r.student_id))], tids = [...new Set(rows.map((r) => r.trainer_slots.trainer_id))];
   const [studs, staff] = await Promise.all([
     sbSelect("students", `select=id,name,display_name,discord_id&id=in.(${sids.join(",")})`),
-    sbSelect("staff", `select=id,discord_id,active&id=in.(${tids.join(",")})`),
+    sbSelect("staff", `select=id,name,discord_id,active&id=in.(${tids.join(",")})`),
   ]);
-  const sRow = new Map(studs.map((s) => [s.id, s])), tDid = new Map(staff.filter((s) => s.discord_id && s.active !== false).map((s) => [s.id, s.discord_id]));
+  const sRow = new Map(studs.map((s) => [s.id, s])), tRow = new Map(staff.map((s) => [s.id, s]));
+  // 받는 사람은 closed-trainers 가 정한다(§9.90.6)
+  const tDid = new Map(staff.filter((s) => s.active !== false || isClosedId(s.id)).map((s) => [s.id, noticeTo(s, ownerId)]).filter(([, to]) => to));
   return rows.filter((r) => tDid.has(r.trainer_slots.trainer_id) && Number(r.duration_min) > 0 && !isTestStudent(r.student_id)).map((r) => ({
     bookingId: r.id, trainerDiscordId: tDid.get(r.trainer_slots.trainer_id),
+    ...(isClosedId(r.trainer_slots.trainer_id) ? { byName: noticeFor(tRow.get(r.trainer_slots.trainer_id)) || "다른 트레이너" } : {}),
     // 이름 순서(§9.39.2): 서버 닉 · 디코 이름은 nickOf 가 디스코드에서 · 없으면 앱 활동명 · 명부 이름(#번호는 쓰지 않는다)
     studentName: sRow.get(r.student_id)?.display_name || sRow.get(r.student_id)?.name || "수강생",
     studentDiscordId: sRow.get(r.student_id)?.discord_id || null,

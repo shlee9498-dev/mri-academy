@@ -35,8 +35,23 @@ test("카드 — 뼈대 칸 · 연락처 없음 · 상담 기록 비면 안내 �
 test("입금 줄 — 확인 · 통장 짝 후보(확정 아님) · 무료 · 환불", () => {
   assert.equal(c.depositLine(base({ paid_status: "paid" })), "입금 확인");
   assert.equal(c.depositLine(base(), { amount: 20000, occurred_at: "2026-11-03T05:47:00Z" }), "입금 확인 후보 · 통장 11/3 14시 47분 20,000원 · 회계 대조 전");
-  assert.equal(c.depositLine(base({ fee: 0 })), "무료");
+  assert.equal(c.depositLine(base({ fee: 0, charge_type: "free" })), "무료");
   assert.equal(c.depositLine(base({ paid_status: "refunded" })), "환불");
+});
+
+test("입금 줄 — 사이트 신청(금액 칸 0)은 「입금 확인 전」 · 입금되면 「입금 확인」 · 진짜 무료 상담만 「무료」", () => {
+  const site = (o = {}) => base({ consult_type: null, fee: 0, charge_type: null, ...o });      // /api/apply 가 저장하는 모양
+  assert.equal(c.depositLine(site()), "입금 확인 전");
+  assert.equal(c.depositLine(site({ consult_type: "level_test", charge_type: "paid" })), "입금 확인 전");
+  assert.equal(c.depositLine(site({ paid_status: "paid" })), "입금 확인");
+  assert.equal(c.depositLine(site({ payment_id: 7 })), "입금 확인");
+  assert.match(c.depositLine(site(), { amount: 20000, occurred_at: "2026-11-03T05:47:00Z" }), /^입금 확인 후보/);
+  assert.equal(c.depositLine(base()), "입금 전 · 20,000원", "금액이 적힌 상담은 그대로");
+  for (const free of [site({ charge_type: "free" }), site({ consult_type: "general" }), site({ kind: "clan" })]) assert.equal(c.depositLine(free), "무료");
+  const card = c.render(site(), {});
+  assert.ok(card.includes("● 입금 상태 · 입금 확인 전") && !card.includes("무료"));
+  assert.ok(c.render(site({ paid_status: "paid" }), {}).includes("● 입금 상태 · 입금 확인\n"));
+  assert.ok(c.digestText([site()], () => null).includes("입금 확인 전"), "아침 요약도 같은 말");
 });
 
 test("상담 기록 입력 정리 — 알려진 키만 · 병합 · null 지움 · 길이", () => {
@@ -195,4 +210,14 @@ test("캘린더 키 읽기 — JSON 통째 · base64 한 줄 · \\n 글자 줄�
   assert.equal(g.readSa(Buffer.from(j).toString("base64")).client_email, sa.client_email);
   assert.equal(g.readSa(""), null);
   assert.throws(() => g.readSa("not-json"));
+});
+
+test("§9.93 입금 뒤 신청 — 입금 전에는 일정이 적혀 있어도 카드 · 30분 전 · 캘린더에 안 나온다 · 입금되면 나온다", async () => {
+  const row = base({ registered_by: "site_deposit_first", scheduled_at: "2026-11-03T06:20:00Z" }), events = [];
+  const h = harness([row], { calendar: { upsert: async (_id, ev) => { events.push(ev); return "ev1"; } } });
+  await h.cards.tick();
+  assert.deepEqual([h.sent.length, h.dms.length, events.length], [0, 0, 0]);
+  row.paid_status = "paid";
+  await h.cards.tick();
+  assert.equal(h.sent.length, 1);
 });

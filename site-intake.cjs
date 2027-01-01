@@ -8,14 +8,16 @@
 // /go(§9.48 · §9.49 · registered_by='go')는 자기 알림 길이 있어서 여기서 다루지 않는다 — 겹치지 않는다.
 // ⚠️ 결제 · 판수 · 정산은 읽지도 바꾸지도 않는다. paid 확정은 지금처럼 회계 대조(자동 확정 없음).
 // ⚠️ 로그에는 #번호만(이름 · 디코 · 연락처 없음).
+const { HELD_BY, isHeldUnpaid } = require("./level-test-intake.cjs");
 const SINCE = "2026-11-03T11:30:00Z";        // 이 시각 뒤 신청만(배포 날 옛 신청에 DM 이 몰리지 않게 · 11/3 20시 30분 KST · 그 뒤 사이트 신청 0건 실측)
 const WINDOW_MS = 24 * 3600_000;
 const NUDGE_MS = [30 * 60_000, 60 * 60_000];  // 일정 없음 재알림 두 번
 // ④ 신청자 DM 스위치 — env WELCOME_DM_ON=true 일 때만(오너가 Railway 에서 켜고 끈다 · 문안 승인 11/3 「8번 승인임」). 없거나 다른 값이면 꺼짐.
 const welcomeOn = (env = process.env) => String(env.WELCOME_DM_ON || "").trim().toLowerCase() === "true";
 const WELCOME_DM_ON = false;                 // 기본값(env 없을 때) — 시험 · 계약 표기용
-const WELCOME_TEXT = (nick) => `${nick}님, 안녕하세요! 👋 MRI ACADEMY예요. 레벨 테스트 신청 잘 받았어요\n`
-  + "■ 편한 시간대 2~3개를 이 DM 에 남겨 주세요 — 원장이 맞춰서 잡아 드려요\n"
+// held = 「입금 뒤 신청」의 입금 전 신청(§9.93) — 신청을 받았다고 말하지 않고 날짜도 다시 묻지 않는다
+const WELCOME_TEXT = (nick, held = false) => `${nick}님, 안녕하세요! 👋 MRI ACADEMY예요. ${held ? "레벨 테스트는 입금이 확인되면 신청이 끝나요" : "레벨 테스트 신청 잘 받았어요"}\n`
+  + (held ? "■ 날짜는 입금이 확인된 뒤에 같이 잡아요\n" : "■ 편한 시간대 2~3개를 이 DM 에 남겨 주세요 — 원장이 맞춰서 잡아 드려요\n")
   + "■ 최근 경쟁전 다시보기 2판 이상은 파일로 보내도 되고, 게임 안에서 잠금만 해 둬도 돼요. 잠금만 했으면 수업 때 화면 공유로 같이 봐요\n"
   + "막히는 게 있으면 편하게 물어보세요 💬";
 
@@ -50,6 +52,14 @@ function depositLine(r, a) {
 }
 function nudgeLine(r, n) {
   return `⏰ #${r.id} ${TYPE(r)} ${n === 1 ? "30분" : "1시간"} 지났어 — 아직 일정 없음${r.discord_handle ? ` · 디코 ${one(r.discord_handle, 40)}` : ""}${r.paid_status === "paid" ? " · 입금 확인됨" : ""}`;
+}
+// 디스코드 신청 카드(server.js /api/apply) — 입금 전이면 제목과 첫 칸에 크게 적는다. 입금이 확인된 신청은 받은 카드 그대로.
+//   row = 저장된 consults 한 줄. 저장에 실패해 null 이면 입금을 확인하지 못한 것이라 입금 전으로 본다.
+const UNPAID_TITLE = "⏳ 입금 확인 전 · 새 신청";
+const UNPAID_NOTE = "입금 확인 전이에요. 돈이 확인되면 시간을 잡아 주세요";
+function applyCard(embed, row, name) {
+  if (row && (row.paid_status === "paid" || row.payment_id != null)) return embed;
+  return { ...embed, title: `${UNPAID_TITLE} — ${name}`, fields: [{ name: "입금 상태", value: UNPAID_NOTE, inline: false }, ...embed.fields] };
 }
 // 다음에 보낼 것 — { kind: "new" | "deposit" | "nudge", n? } | null
 function nextAction(r, card, alert, now) {
@@ -129,19 +139,20 @@ function createSiteIntake(deps) {
   //   opts.dmSent — §9.57 맞춤 DM 이 이미 갔으면 웰컴 DM 은 보내지 않는다(한 사람에게 두 통 없음) · 원장 줄에 「맞춤 DM 보냄」
   async function onMemberJoin(member, opts = {}) {
     const since = new Date(now() - 7 * 86400_000).toISOString();
-    const rows = await deps.sbSelect("consults", `select=id,discord_handle,status,scheduled_at&source=eq.site&registered_by=is.null&linked_consult_id=is.null&status=eq.pending&discord_handle=not.is.null&created_at=gte.${since}&limit=100`);
+    const rows = await deps.sbSelect("consults", `select=id,discord_handle,status,scheduled_at,registered_by,paid_status&source=eq.site&or=(registered_by.is.null,registered_by.eq.${HELD_BY})&linked_consult_id=is.null&status=eq.pending&discord_handle=not.is.null&created_at=gte.${since}&limit=100`);
     const r = matchMember(rows, member);
     if (!r) return { matched: false };
     const cards = new Map();
     await card(Number(r.id), cards);
     if (!(await claim(r.id, "welcome_dm_at"))) return { matched: true, already: true };
     let welcomed = false;
-    if (!opts.dmSent && (deps.welcomeOn ? deps.welcomeOn() : welcomeOn()) && member.send) { try { await member.send(WELCOME_TEXT(member.displayName || member.username)); welcomed = true; } catch (_) { welcomed = false; } }
-    if (deps.ownerDiscordId) await deps.dm(String(deps.ownerDiscordId), `👋 #${r.id} 신청자가 MRI 서버에 들어왔어 · 디코 ${one(r.discord_handle, 40)}${opts.dmSent ? " · 맞춤 DM 보냄" : welcomed ? " · 안내 DM 보냄" : ""}`);
+    if (!opts.dmSent && (deps.welcomeOn ? deps.welcomeOn() : welcomeOn()) && member.send) { try { await member.send(WELCOME_TEXT(member.displayName || member.username, isHeldUnpaid(r))); welcomed = true; } catch (_) { welcomed = false; } }
+    // 「입금 뒤 신청」은 입금 전에 원장 줄을 보내지 않는다 — 들어왔다는 말은 신청이 끝날 때 같이 간다(§9.93)
+    if (deps.ownerDiscordId && !isHeldUnpaid(r)) await deps.dm(String(deps.ownerDiscordId), `👋 #${r.id} 신청자가 MRI 서버에 들어왔어 · 디코 ${one(r.discord_handle, 40)}${opts.dmSent ? " · 맞춤 DM 보냄" : welcomed ? " · 안내 DM 보냄" : ""}`);
     log.log(`[site-intake] join #${r.id}${welcomed ? " welcomed" : ""}`);
     return { matched: true, id: r.id, welcomed };
   }
   return { tick, onMemberJoin };
 }
 
-module.exports = { SINCE, isFresh, TYPE, NUDGE_MS, WELCOME_DM_ON, welcomeOn, WELCOME_TEXT, handleKey, newLine, depositLine, nudgeLine, nextAction, matchMember, createSiteIntake };
+module.exports = { SINCE, isFresh, TYPE, NUDGE_MS, WELCOME_DM_ON, welcomeOn, WELCOME_TEXT, handleKey, newLine, depositLine, nudgeLine, applyCard, UNPAID_TITLE, UNPAID_NOTE, nextAction, matchMember, createSiteIntake };

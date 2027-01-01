@@ -134,7 +134,12 @@ test("§9.29.2 길이로 판수 — 개인은 길이로 서버가 계산(정본 
   for (const m of [0, 30, 45, 100, 210, "90", 90.5]) assert.equal(P({ durationMin: m }).ok, false, String(m));
   assert.equal(P({}).ok, false);                                                            // 길이도 판수도 없음
   assert.equal(T.parseLessonBody(lesson(), TODAY).value.durationMin, null);                 // 종전 앱(판수만) 그대로
-  assert.equal(T.parseLessonBody(lesson({ kind: "group", durationMin: 60 }), TODAY).ok, false);
+  // 그룹은 길이와 판수를 따로 받는다(§9.91.5) — 길이는 30~240분 · 판수가 비면 null 로 넘기고 수강생 규칙이 정한다
+  const G = (o) => T.parseLessonBody(lesson({ kind: "group", ...o }), TODAY);
+  assert.deepEqual([G({ durationMin: 240, games: 3 }).value.durationMin, G({ durationMin: 240, games: 3 }).value.games], [240, 3]);
+  assert.equal(G({ durationMin: 120, games: undefined }).value.games, null);
+  for (const o of [{ durationMin: 210 }, { durationMin: "120" }, { games: undefined }, { requestKey: "짧음" }]) assert.equal(G(o).ok, false, JSON.stringify(o));
+  assert.equal(T.parseLessonBody(lesson({ requestKey: "abcdefgh-1" }), TODAY).ok, false);     // 개인에는 없는 칸
   assert.deepEqual(T.pickGames("group", { games: 3 }), { ok: true, games: 3, durationMin: null });
 });
 

@@ -3,6 +3,7 @@
 <head>
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-GP1RBE148D"></script>
 <script src="/ga.js"></script>
+<script src="/hour-pass.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>30초 배그 MRI 자가진단 — 내가 교전에서 지는 이유 | MRI ACADEMY</title>
@@ -1079,11 +1080,16 @@ footer {
     }
   ];
 
+  // 시간권 값은 hour-pass.js 한 곳 — 파일을 못 읽으면 값 없이 이름만 보인다
+  var HP = (typeof HOUR_PASS !== "undefined" && HOUR_PASS) || null;
+  var PASS_WON = HP && HP.onSale().length ? HP.onSale()[0].won : null;
+  var PASS_TEXT = (HP && HP.fromText()) || "값은 디스코드에서 안내";
+
   var CANONICAL_PRODUCTS = [
     { key: "levelTest", name: "레벨테스트", price: 20000, priceText: "20,000원", note: "60~90분 리플레이 정밀 진단" },
     { key: "beginner", name: "배린이반", price: 99000, priceText: "월 99,000원", note: "초탄·감도·교전 기본기 집중" },
     { key: "weekend", name: "주말 자유반", price: 199000, priceText: "월 199,000원", note: "토·일 13~18시 실전 경쟁전 합류" },
-    { key: "direct8", name: "이무리 직강 8회", price: 290000, priceText: "290,000원", note: "주도권·포지션·운영 4단계 직강" }
+    { key: "hourPass", name: "이무리 원장 시간권", price: PASS_WON, priceText: PASS_TEXT, note: "개인레슨과 직강에 같이 써요. 개인레슨은 1회에 3시간이 빠져요" + (HP && HP.SALE_OPEN ? "" : ". 1월 2일부터 신청할 수 있어요") }
   ];
 
   var DIAGNOSIS_TYPES = {
@@ -1147,12 +1153,12 @@ footer {
         }
       ],
       cta: {
-        key: "direct8",
-        name: "이무리 직강 8회",
-        price: 290000,
-        priceText: "290,000원",
+        key: "hourPass",
+        name: "이무리 원장 시간권",
+        price: PASS_WON,
+        priceText: PASS_TEXT,
         reason: "자기장 동선과 거점 선점은 매 판 달라 보여도 공식이 있어요. 주도권·우선순위·포지션·강제 4단계로 운영을 통째로 정리해 드려요.",
-        buttonLabel: "이무리 직강 8회로 운영 공식 잡기"
+        buttonLabel: "이무리 원장 시간권 보기"
       }
     },
     aim_duel: {
@@ -1216,11 +1222,11 @@ footer {
       ],
       cta: {
         key: "levelTest",
-        name: "1:1 정밀 레벨테스트",
+        name: "레벨테스트",
         price: 20000,
         priceText: "20,000원",
-        reason: "내가 무엇을 놓치고 있는지 혼자서는 보이지 않아요. 트레이너가 실제 리플레이를 함께 보며 사각지대와 정보 루틴을 60~90분 동안 짚어 드려요.",
-        buttonLabel: "20,000원 1:1 정밀 레벨테스트 신청하기"
+        reason: "내가 무엇을 놓치고 있는지 혼자서는 보이지 않아요. 이무리 원장이 실제 리플레이를 함께 보며 사각지대와 정보 루틴을 60~90분 동안 짚어 드려요.",
+        buttonLabel: "20,000원 레벨테스트 신청하기"
       }
     }
   };
@@ -1229,7 +1235,7 @@ footer {
 
   function buildCtaUrl(slug) {
     var safeSlug = Object.prototype.hasOwnProperty.call(DIAGNOSIS_TYPES, slug) ? slug : "overpush";
-    return "https://mriacademy.gg/apply.html?utm_source=mri_scan&utm_medium=diagnosis&utm_content=" + encodeURIComponent(safeSlug);
+    return "https://mriacademy.gg/apply.html?utm_source=mri_scan&utm_medium=diagnosis&utm_content=" + encodeURIComponent(safeSlug) + (DIAGNOSIS_TYPES[safeSlug].cta.key === "hourPass" ? "#hourPass" : "");
   }
 
   function evaluateAnswers(answers) {
