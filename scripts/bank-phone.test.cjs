@@ -92,6 +92,52 @@ test("끄면 아무것도 안 한다", async () => {
   const s = rig(); await s.p.onPing("1"); s.t += 24 * H; s.off = true; assert.equal(await s.p.tick(), "off");
 });
 
+test("P1: 알림 읽기 끊김(down=read) 뒤 12.5시간 무신호 후 ping=1 만 돌아와도 거짓 복구 DM 을 보내지 않는다", async () => {
+  const s = rig(); await s.p.onPing("read");                             // 1월 4일 10:00
+  await s.run(23, { ping: 3 });                                          // 1월 5일 09:00 down=read DM
+  assert.equal(s.sent.length, 1); assert.match(s.sent[0], /알림을 못 읽고 있어요/);
+  await s.run(12.5);                                                     // 1월 5일 21:30 까지 완전 무신호(쿨다운 안)
+  await s.p.onPing("1");                                                 // 알림 권한은 여전히 꺼진 채 ping=1 만 복구
+  assert.equal(await s.p.tick(), "waiting");
+  assert.equal(s.sent.length, 1);                                        // 거짓 "다시 와요"(0분 구간) DM 금지
+  s.t += H / 6; await s.p.onPing("read");                                // 21:40 실제 ping=read 도착
+  assert.equal(await s.p.tick(), "back");
+  assert.equal(s.sent.length, 2);
+  assert.match(s.sent[1], /다시 와요/);
+  assert.match(s.sent[1], /1월 4일 10:00부터 1월 5일 21:40까지/);
+});
+
+test("P2: 복구 DM 직후 24시간 쿨다운 안 23.8시간 재단절 뒤 재복구해도 누락 구간 안내 DM 을 보낸다", async () => {
+  const s = rig(); s.t = Date.parse("2027-01-04T20:00:00+09:00"); await s.p.onPing("1");
+  await s.run(13); assert.equal(s.sent.length, 1);                       // 1월 5일 09:00 끊김 DM
+  s.t = Date.parse("2027-01-05T09:05:00+09:00"); await s.p.onPing("1");
+  s.t = Date.parse("2027-01-05T09:10:00+09:00"); assert.equal(await s.p.tick(), "back");
+  assert.equal(s.sent.length, 2); assert.match(s.sent[1], /1월 4일 20:00부터 1월 5일 09:05까지/);
+  // 직후 다시 끊김 — 21:10(12시간+)에 쿨다운이라 끊김 DM 은 억제하되 상태는 조용히 기록
+  s.t = Date.parse("2027-01-05T21:10:00+09:00"); assert.equal(await s.p.tick(), "waiting");
+  assert.equal(s.sent.length, 2);
+  // 24시간 쿨다운이 끝나기 전(08:50) 재복구 → 아침 09:00 에 두 번째 누락 구간 안내 DM 발송
+  s.t = Date.parse("2027-01-06T08:50:00+09:00"); await s.p.onPing("1");
+  s.t = Date.parse("2027-01-06T09:00:00+09:00"); assert.equal(await s.p.tick(), "back");
+  assert.equal(s.sent.length, 3);
+  assert.match(s.sent[2], /다시 와요/);
+  assert.match(s.sent[2], /1월 5일 09:05부터 1월 6일 08:50까지/);
+});
+
+test("P3: 야간(23:00) 복구 후 새벽 신호가 이어져도 아침 09:00 복구 DM 종료 시각은 실제 복구 시각(23:00)이다", async () => {
+  const s = rig(); await s.p.onPing("1");                                // 1월 4일 10:00
+  await s.run(23); assert.equal(s.sent.length, 1);                       // 1월 5일 09:00 끊김 DM
+  for (const iso of ["2027-01-05T23:00:00+09:00", "2027-01-06T02:00:00+09:00",
+    "2027-01-06T05:00:00+09:00", "2027-01-06T08:00:00+09:00"]) {
+    s.t = Date.parse(iso); await s.p.onPing("1"); assert.equal(await s.p.tick(), "night");
+  }
+  assert.equal(s.sent.length, 1);
+  s.t = Date.parse("2027-01-06T09:00:00+09:00"); assert.equal(await s.p.tick(), "back");
+  assert.equal(s.sent.length, 2);
+  assert.match(s.sent[1], /1월 4일 10:00부터 1월 5일 23:00까지/);
+  assert.doesNotMatch(s.sent[1], /1월 6일 08:00/);
+});
+
 // ── 받는 주소 ──
 const KEY = "fake-key-for-test-0123456789";
 async function post(body, { onPing, headers = {} } = {}) {

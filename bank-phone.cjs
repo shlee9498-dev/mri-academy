@@ -49,20 +49,36 @@ function createBankPhone(deps = {}) {
     const ping = msOf(sig);
     if (ping == null) return "never";
     const t = now();
-    const unread = read != null && t - Math.max(read, msOf({ at: sig.from }) || 0) >= LIMIT_MS;
+    // 이미 알림 읽기 끊김(down=read) 상태라면 ping=1 만 돌아와도 유예를 주지 않는다 — 실제 ping=read 가 와야 복구
+    const grace = prev.down === "read" ? 0 : (msOf({ at: sig.from }) || 0);
+    const unread = read != null && t - Math.max(read, grace) >= LIMIT_MS;
     const kind = t - ping >= LIMIT_MS ? "ping" : unread ? "read" : null;
     if (!kind && !prev.down) return "ok";
     const h = Number(kst(t).slice(11, 13));
-    if (h < DAY_FROM || h >= DAY_TO) return "night";
+    const night = h < DAY_FROM || h >= DAY_TO;
+    const waiting = Boolean(kind) && t - Date.parse(prev.alertedAt || "") < REPEAT_MS;
+    if (night || waiting) {
+      // 야간·24시간 쿨다운으로 끊김 DM 을 보류할 때도 새 끊김은 조용히 적어 두어, 재복구 시 누락 구간 안내가 빠지지 않게 한다
+      if (kind && !prev.down) {
+        const last = kind === "read" ? read : ping;
+        await set(WATCH_KEY, { down: kind, since: new Date(last).toISOString(), alertedAt: prev.alertedAt })
+          .catch((e) => log.warn("[bank-phone] write failed", (e && e.status) || "error"));
+      }
+      return night ? "night" : "waiting";
+    }
     let next, text;
     if (kind) {
-      if (t - Date.parse(prev.alertedAt || "") < REPEAT_MS) return "waiting";
       const last = kind === "read" ? read : ping;
-      next = { down: kind, since: prev.down ? prev.since : new Date(last).toISOString(), alertedAt: new Date(t).toISOString() };
+      next = {
+        down: prev.down === "read" ? "read" : kind,
+        since: prev.down ? prev.since : new Date(last).toISOString(),
+        alertedAt: new Date(t).toISOString(),
+      };
       text = downText(kind, last, t);
     } else {
       next = { down: null, alertedAt: prev.alertedAt };            // 때는 남긴다 — 이어졌다 끊겼다 해도 끊김 DM 은 24시간에 한 번
-      text = upText(Date.parse(prev.since || "") || null, prev.down === "read" ? read ?? ping : ping);
+      const backAt = prev.down === "read" ? (read ?? ping) : (msOf({ at: sig.from }) || ping);
+      text = upText(Date.parse(prev.since || "") || null, backAt);
     }
     try { await set(WATCH_KEY, next); }
     catch (e) { log.warn("[bank-phone] write failed", (e && e.status) || "error"); return "error"; }
