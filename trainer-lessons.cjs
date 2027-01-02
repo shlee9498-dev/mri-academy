@@ -208,7 +208,9 @@ function resolveKinds(ids, known, corr, app, booked) {
     const c = corr.get(id);
     if (c) {
       const base = depth < CORRECT_DEPTH && known.has(c.oldId) ? resolve(c.oldId, depth + 1) : null;
-      v = c.dur != null ? { kind: "personal", dur: c.dur } : base ? { kind: base.kind, dur: c.same ? base.dur : null } : null;
+      v = c.dur != null ? { kind: "personal", dur: c.dur }
+        : base ? { kind: base.kind || c.kind || null, dur: c.same ? base.dur : null }
+        : c.kind ? { kind: c.kind, dur: null } : null;
     } else if (app.has(id)) v = app.get(id);
     else if (["portal", "auto:bell"].includes(known.get(id)?.created_by)) v = booked(known.get(id));
     memo.set(id, v);
@@ -293,7 +295,8 @@ module.exports = function mountTrainerLessons(app, deps) {
         const m = /^lesson_sessions:(\d+)$/.exec(String(a?.target || ""));
         if (!m || !known.has(nid) || corr.has(nid)) continue;
         const oid = Number(m[1]);
-        corr.set(nid, { oldId: oid, dur: Number.isInteger(d.duration_min) ? d.duration_min : null,
+        const kind = d.kind === "personal" || d.kind === "group" ? d.kind : null;
+        corr.set(nid, { oldId: oid, kind, dur: Number.isInteger(d.duration_min) ? d.duration_min : null,
                         same: Number(d.games_after) === Number(d.games_before) });
         if (!known.has(oid)) olds.push(oid);
       }
@@ -321,7 +324,7 @@ module.exports = function mountTrainerLessons(app, deps) {
     if (need.length) {
       const ds = need.map((r) => r.played_at).sort();
       const from = kstStartIso(addDays(ds[0], -1)), to = kstStartIso(addDays(ds[ds.length - 1], 2));
-      const bs = await sbSelect("slot_bookings", "select=student_id,duration_min,trainer_slots!inner(trainer_id,slot_start,lesson_type)"
+      const bs = await sbSelect("slot_bookings", "select=id,student_id,duration_min,trainer_slots!inner(trainer_id,slot_start,lesson_type)"
         + `&status=eq.done&span_head_id=is.null&student_id=in.(${[...new Set(need.map((r) => r.student_id))].join(",")})`
         + `&trainer_slots.slot_start=gte.${encodeURIComponent(from)}&trainer_slots.slot_start=lt.${encodeURIComponent(to)}`)
         .catch(quiet("bookings"));
@@ -331,7 +334,21 @@ module.exports = function mountTrainerLessons(app, deps) {
         const kind = KIND_OF_SLOT[s.lesson_type] || null;
         const k = `${b.student_id}|${s.trainer_id}|${kstDate(Date.parse(s.slot_start))}`;
         if (!byKey.has(k)) byKey.set(k, []);
-        byKey.get(k).push({ kind, dur: kind === "personal" ? Number(b.duration_min) || null : null });   // 칸 길이(30분 단위)는 수업 길이가 아니다
+        byKey.get(k).push({ id: Number(b.id), kind, dur: kind === "personal" ? Number(b.duration_min) || null : null });   // 칸 길이(30분 단위)는 수업 길이가 아니다
+      }
+      // 같은 날 개인과 그룹 예약이 모두 끝났을 때, 이미 group.session 에 이어진 그룹 예약은 빼고 남은 개인 예약을 본다
+      const mixed = [...byKey.entries()].filter(([, hits]) => new Set(hits.map((h) => h.kind)).size > 1 && hits.some((h) => h.kind === "group"));
+      if (mixed.length) {
+        const msids = [...new Set(mixed.map(([k]) => Number(k.split("|")[0])))];
+        const linked = new Set();
+        const ga = await sbSelect("admin_audit", `select=detail&action=eq.group.session&detail->>student_id=in.(${msids.join(",")})`).catch(quiet("group_booked"));
+        for (const a of ga) if (a?.detail?.rule && Array.isArray(a.detail.booking_ids)) for (const bid of a.detail.booking_ids) linked.add(Number(bid));
+        if (linked.size) {
+          for (const [k, hits] of mixed) {
+            const left = hits.filter((h) => !(h.kind === "group" && linked.has(h.id)));
+            if (left.length) byKey.set(k, left);
+          }
+        }
       }
     }
     // 같은 날 먼저 · 없으면 전날 · 다음 날. 그날 완료 예약의 종류가 섞이면 모름 · 길이가 갈리면 길이만 모름
@@ -744,9 +761,9 @@ module.exports = function mountTrainerLessons(app, deps) {
             return fail(res, 503, "portal_unavailable");
           }
           [mark, row] = w.rows;
-          // 새 기록의 날에 잡혀 있던 예약을 닫는다 — 개인 레슨 것이면 같은 날 그룹 예약은 그대로 둔다(§9.91.5)
+          // 새 기록의 날에 잡혀 있던 예약을 닫는다 — 개인이거나 종류를 모르면 같은 날 그룹 예약은 그대로 둔다(§9.91.5)
           kind = durationMin != null ? "personal" : (await lessonKinds([t.row])).get(id)?.kind ?? null;
-          await recorder.closeBookingsFor(tid, [sid], playedAt, kind === "personal");
+          await recorder.closeBookingsFor(tid, [sid], playedAt, kind === "group" ? "group" : "personal");
         }
         await auditEdit(req.staff, "session.correct", t.row, { reason, mark_id: mark?.id ?? null, new_session_id: row.id,
           games_before: Number(t.row.games), games_after: Number(row.games), played_at_after: playedAt, duration_min: re ? null : durationMin, ...(kind ? { kind } : {}),       // 고친 줄도 무슨 수업인지 이어 적는다(§9.91.5 같은 날 판정)

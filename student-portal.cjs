@@ -27,6 +27,7 @@ const { isClosedId, isLessonKind } = require("./closed-trainers.cjs");
 const { NEW_RULES_FROM } = require("./lesson-rules.js");
 const { GROUP_PRICES } = require("./lesson-lengths.cjs");
 const { voucherRules } = require("./voucher-rules.cjs");    // 산 P 묶음 · 이용 기간(§9.91.5)
+const { findPairRemaining, GROUP_TYPES, PAIR_MAX_MIN } = require("./group-lessons.cjs");
 const { neverStudied } = require("./study-records.cjs");   // 레벨 테스트를 먼저 받을 분인가(§9.91.8)
 const lessonIntake = require("./lesson-intake.cjs");       // 새 신청의 담당(§9.91)
 // 「내 성장」(개편 2단계 명세 §3 · §8) — 최근 30일 RP 변화. 같은 시즌 · 같은 계정끼리만 뺀다.
@@ -902,12 +903,59 @@ module.exports = function mountStudentPortal(app, deps) {
         + `&order=trainer_slots(slot_start).asc&limit=1`);
       const b = rows[0];
       if (!b) return null;
+      let pairRemaining = null;
+      if (GROUP_TYPES.has(b.trainer_slots.lesson_type)) {
+        try {
+          const [detail] = await sbSelect("slot_bookings",
+            `select=slot_id,trainer_slots!inner(id,trainer_id,slot_start,duration_min,lesson_type,capacity,status)&id=eq.${b.id}&limit=1`);
+          const s = detail?.trainer_slots;
+          const dur = Number(s?.duration_min || 0), startMs = Date.parse(s?.slot_start);
+          if (s && dur > 0 && dur < PAIR_MAX_MIN && Number.isFinite(startMs)) {
+            const from = new Date(startMs - PAIR_MAX_MIN * 60_000).toISOString();
+            const to = new Date(startMs + PAIR_MAX_MIN * 60_000).toISOString();
+            const near = await sbSelect("trainer_slots",
+              `select=id,trainer_id,slot_start,duration_min,lesson_type,capacity,status&trainer_id=eq.${Number(s.trainer_id)}`
+              + `&lesson_type=in.(participate,spectate)&status=in.(open,closed)`
+              + `&slot_start=gte.${encodeURIComponent(from)}&slot_start=lte.${encodeURIComponent(to)}`);
+            const endMs = startMs + dur * 60_000;
+            const touching = near.filter((o) => Number(o.id) !== Number(s.id)
+              && dur + Number(o.duration_min || 0) === PAIR_MAX_MIN
+              && (Date.parse(o.slot_start) === endMs || Date.parse(o.slot_start) + Number(o.duration_min || 0) * 60_000 === startMs));
+            if (touching.length) {
+              const nearIds = touching.map((o) => Number(o.id));
+              const books = await sbSelect("slot_bookings", `select=slot_id,student_id&status=eq.booked&slot_id=in.(${nearIds.join(",")})`);
+              const cnt = {}, bookedSlotIds = new Set([Number(s.id)]);
+              for (const x of books) {
+                cnt[x.slot_id] = (cnt[x.slot_id] || 0) + 1;
+                if (Number(x.student_id) === Number(studentId)) bookedSlotIds.add(Number(x.slot_id));
+              }
+              const [st] = await sbSelect("staff", `select=id,role&id=eq.${Number(s.trainer_id)}`);
+              const isLead = st?.role === "owner";
+              const pr = findPairRemaining(s, [s, ...touching], bookedSlotIds, {
+                takenOf: (id) => cnt[id] || 0,
+                bookCutoff: Date.now() + 180 * 60_000,
+                canSee: (p) => !isClosedId(p.trainer_id) && !(isLead && lessonIntake.blockedLeadSlot(p, p.trainer_id)),
+              });
+              if (pr) pairRemaining = {
+                slotId: opaqueId("slot", pr.slot.id),
+                startAt: pr.slot.slot_start,
+                durationMin: pr.slot.duration_min ?? SLOT_MIN,
+                totalDurationMin: pr.totalDurationMin,
+                seatsLeft: pr.seatsLeft,
+                bookable: pr.bookable,
+                message: pr.message,
+              };
+            }
+          }
+        } catch {}
+      }
       return {
         id: opaqueId("booking", b.id),
         startAt: b.trainer_slots.slot_start,
         lessonType: b.trainer_slots.lesson_type,
         durationMin: b.duration_min ?? null,
         gamesHeld: Number(b.games_held || 0),
+        ...(pairRemaining ? { pairRemaining } : {}),
       };
     } catch { return null; }
   }

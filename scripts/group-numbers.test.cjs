@@ -10,7 +10,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const R = require("../lesson-rules.js");
 const L = require("../lesson-lengths.cjs");
-const { rewrite, count } = require("./set-group-numbers.cjs");
+const { rewrite, count, stray, siteFiles } = require("./set-group-numbers.cjs");
 const { world, kst } = require("./group-world.cjs");
 const [A, B, C] = R.GROUP_P.map((g) => g.games);
 const PINNED = !process.env.GROUP_SET;                              // 숫자를 바꿔 돌리는 중이면 정해진 숫자 · 적힌 글은 보지 않는다
@@ -30,7 +30,37 @@ test("숫자가 적힌 글 — 첫 화면(전에 산 분) · 공지와 약관 ·
     const t = fs.readFileSync(path.join(__dirname, "..", f), "utf8");
     assert.equal(count(t), n, f + " 자리 수");
     assert.equal(rewrite(t), t, f + " 숫자");
+    assert.deepEqual(stray(t), [], f + " 어긋난 문구");
   }
+  // 전체 사이트 파일 · 첫 화면과 약관의 개인레슨 세 줄도 PERSONAL_P 와 맞는지 확인한다
+  for (const f of siteFiles()) {
+    const t = fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+    assert.deepEqual(stray(t), [], f + " 어긋난 문구");
+  }
+  const index = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const terms = fs.readFileSync(path.join(__dirname, "..", "terms.html"), "utf8");
+  const pUse = R.PERSONAL_P.map((p) => `${p.min === 90 ? "1시간 30분" : `${p.min / 60}시간`}에 ${p.games}회`).join(", ");
+  const pCmp = R.PERSONAL_P.map((p) => `${p.min === 90 ? "1시간 30분" : `${p.min / 60}시간`} ${p.games}회`).join(", ");
+  assert.ok(index.includes(`개인레슨 ${pUse}`), "index.html 개인레슨 회차");
+  assert.ok(terms.includes(`<td>개인레슨</td><td data-th="전에 산 회차">${pCmp}</td>`), "terms.html 비교표 개인레슨 회차");
+});
+
+test("어긋난 문구 검사(stray) — 덧붙인 틀린 그룹 문장과 틀린 개인레슨 표 숫자를 모두 잡는다", { skip: !PINNED }, () => {
+  // 그룹 새 문장 오기
+  assert.equal(stray("그룹 레슨 4시간은 최대 10회예요").length, 1);
+  assert.equal(stray("그룹 레슨 3시간에 8회예요").length, 1);
+  assert.equal(stray("그룹 레슨 2시간은 6회예요").length, 1);
+  // 맞는 그룹 문장 · 옛 숫자 설명 · 2시간 30분은 통과
+  assert.deepEqual(stray("그룹 레슨 4시간은 최대 9회예요 · 그룹 레슨 3시간은 7회예요"), []);
+  assert.deepEqual(stray("§9.70.2 에 적힌 그룹 1시간 3P · 3시간 8P · 4시간 10P 는 옛 숫자다."), []);
+  assert.deepEqual(stray("개인레슨 2시간 30분 13P"), []);
+  // 개인레슨 오기(표 · 본문 · 태그 포함)
+  assert.equal(stray("개인레슨 2시간<b>9회</b>").length, 1);
+  assert.equal(stray("개인레슨 1시간에 5회, 1시간 30분에 8회, 2시간에 9회를 써요").length, 1);
+  assert.equal(stray("<tr><td>개인레슨</td><td>1시간 4회, 1시간 30분 8회, 2시간 10회</td></tr>").length, 1);
+  assert.equal(stray("개인레슨 1시간 30분 7회").length, 1);
+  // 맞는 개인레슨 + 그룹 레슨이 한 줄에 같이 있어도 통과
+  assert.deepEqual(stray("그룹 레슨은 2시간 5회, 3시간 7회, 4시간 9회예요. 개인 레슨은 1시간 = 5회 · 1시간30분 = 8회 · 2시간 = 10회입니다."), []);
 });
 
 test("글 바꾸기 — 그룹 숫자만 바뀌고 개인레슨 숫자와 글은 그대로 · 되돌리면 처음과 같다", () => {

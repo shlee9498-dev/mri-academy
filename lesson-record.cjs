@@ -96,18 +96,22 @@ module.exports = function createLessonRecorder(deps) {
   //   · 베스트에포트다. 실패해도 판수 기록을 되돌리지 않는다 — 예약 상태가 늦게 닫히면
   //     48시간 뒤 pending_review 로 올라가 트레이너 홈에 보인다(§23g).
   // 반환 = 닫은 예약 수(앱 응답 closedBookings). 봇은 쓰지 않는다.
-  //   personalOnly = 개인 레슨으로 적은 기록(앱) — 같은 날 그룹 레슨 예약이 있으면 그것은 열어 둔다(그룹은 「완료」에서 따로 빠진다).
-  async function closeBookingsFor(trainerId, studentIds, playedAt, personalOnly = false) {
+  //   only = true | "personal" (개인 레슨으로 적은 기록 · 같은 날 그룹 예약은 열어 둔다)
+  //        | "group" (그룹 레슨으로 적은 기록 · 같은 날 개인/상담 예약은 열어 둔다)
+  //        | false (종전대로 직강 빼고 모두 닫는다).
+  async function closeBookingsFor(trainerId, studentIds, playedAt, only = false) {
     if (!trainerId || !studentIds.length) return 0;
     try {
-      if (personalOnly && sbPatch) {
+      if (only && sbPatch) {
         const next = new Date(Date.parse(`${playedAt}T00:00:00Z`) + 86400_000).toISOString().slice(0, 10);
         const open = await sbSelect("slot_bookings", "select=id,trainer_slots!inner(trainer_id,slot_start,lesson_type)"
           + `&student_id=in.(${[...new Set(studentIds)].join(",")})&span_head_id=is.null&status=in.(booked,pending_review)&trainer_slots.trainer_id=eq.${Number(trainerId)}`
           + `&trainer_slots.slot_start=gte.${encodeURIComponent(`${playedAt}T00:00:00+09:00`)}&trainer_slots.slot_start=lt.${encodeURIComponent(`${next}T00:00:00+09:00`)}`);
-        const group = open.filter((b) => ["participate", "spectate"].includes(b.trainer_slots?.lesson_type));
-        if (group.length) {
-          const ids = open.filter((b) => !group.includes(b) && b.trainer_slots?.lesson_type !== "course").map((b) => Number(b.id));
+        const isGroup = (b) => ["participate", "spectate"].includes(b.trainer_slots?.lesson_type);
+        const wantPersonal = only === true || only === "personal";
+        const keep = open.filter((b) => (wantPersonal ? isGroup(b) : !isGroup(b) && b.trainer_slots?.lesson_type !== "course"));
+        if (keep.length) {
+          const ids = open.filter((b) => !keep.includes(b) && b.trainer_slots?.lesson_type !== "course").map((b) => Number(b.id));
           for (const id of ids) {
             await sbPatch("slot_bookings", `id=eq.${id}&status=in.(booked,pending_review)`, { status: "done" });
             await sbPatch("slot_bookings", `span_head_id=eq.${id}`, { status: "done" });
@@ -165,7 +169,7 @@ module.exports = function createLessonRecorder(deps) {
   //     넣기 전에 없던 줄이 사람마다 있으면 저장된 것이고, 하나도 없으면 실패다. 읽지도 못했으면 uncertain 으로 알린다.
   //   · 여러 명(그룹)은 **한 요청**으로 넣는다 — 같이 들어가거나 같이 안 들어간다.
   //   · 예약 닫기 · 부족 점검은 기록이 들어간 뒤에만 한다(축소 재요청으로 들어간 경우도 같다).
-  async function writeLessonRows({ trainerId, entries, playedAt, memo, createdBy, closeBookings = true, personalOnly = false }) {
+  async function writeLessonRows({ trainerId, entries, playedAt, memo, createdBy, closeBookings = true, personalOnly = false, groupOnly = false }) {
     const rows = [], unattachedSids = [];
     for (const e of entries) {
       const enrId = await resolveEnrollmentId(e.sid, trainerId);
@@ -201,7 +205,8 @@ module.exports = function createLessonRecorder(deps) {
       }
     }
     const sids = rows.map((r) => r.student_id);
-    const closed = closeBookings ? await closeBookingsFor(trainerId, sids, playedAt, personalOnly) : 0;
+    const only = personalOnly ? "personal" : groupOnly ? "group" : false;
+    const closed = closeBookings ? await closeBookingsFor(trainerId, sids, playedAt, only) : 0;
     // 판수 부족 알림(§45) — 예약이 닫힌 뒤의 잔여로 본다 · 기다리지 않는다
     if (onGamesChanged) { try { onGamesChanged(sids); } catch (e) { console.error("short_hook", e?.message); } }
     return { inserted: Array.isArray(inserted) ? inserted : [], unattachedSids, degraded, closed };

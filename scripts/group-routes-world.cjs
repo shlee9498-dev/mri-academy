@@ -21,7 +21,21 @@ async function up(o) {
   const sbPatch = async (t, q, p) => { const f = q.split("&").map((x) => { const i = x.indexOf("="); return [x.slice(0, i), x.slice(i + 1)]; }); const hit = w.db[t].filter((r) => f.every(([k, v]) => (v.startsWith("eq.") ? String(r[k]) === v.slice(3) : v.startsWith("in.(") ? v.slice(4, -1).split(",").includes(String(r[k])) : v === "is.null" ? r[k] == null : false)));
     for (const r of hit) Object.assign(r, p); return hit; };
   const sbSelect = async (t, q) => (t === "lesson_voice_spans" ? w.db.lesson_voice_spans : w.deps.sbSelect(t, q.replace("&status=neq.cancelled", "")));
-  const deps = { ...w.deps, sbSelect, sbPatch, onGroupUnclear: (x) => { w.told.push(x); return true; }, onGamesChanged: () => {}, sbUpsert: async (_t, r) => r, sbDelete: async () => { throw new Error("삭제 금지"); }, limit: () => (_q, _s, n) => n(), getUser: () => null, discordDM: async () => true };
+  let bookSeq = 800;
+  const sbRpc = async (fn, a) => {
+    if (fn === "book_slot" || fn === "book_slot_trainer") {
+      const s = w.db.trainer_slots.find((x) => x.id === a.p_slot_id);
+      if (!s || s.status === "cancelled") return { error: "slot_not_found" };
+      const taken = w.db.slot_bookings.filter((b) => b.slot_id === s.id && b.status === "booked");
+      if (taken.some((b) => b.student_id === a.p_student_id)) return { error: "slot_taken" };
+      if (taken.length >= Number(s.capacity || 1)) return { error: "slot_full" };
+      const id = ++bookSeq;
+      w.db.slot_bookings.push({ id, slot_id: s.id, student_id: a.p_student_id, status: "booked", games_held: 0, span_head_id: null, duration_min: a.p_duration_min ?? null, booked_at: new Date().toISOString(), course_id: null });
+      return { bookingId: id, gamesHeld: 0 };
+    }
+    return w.deps.sbRpc(fn, a);
+  };
+  const deps = { ...w.deps, sbSelect, sbPatch, sbRpc, onGroupUnclear: (x) => { w.told.push(x); return true; }, onGamesChanged: () => {}, sbUpsert: async (_t, r) => r, sbDelete: async () => { throw new Error("삭제 금지"); }, limit: () => (_q, _s, n) => n(), getUser: () => null, discordDM: async () => true };
   const app = express(); app.use(express.json());
   const portal = require("../student-portal.cjs")(app, deps), trainer = require("../trainer-portal.cjs")(app, { ...deps, portal });
   // 운영(server.js)이 넘기는 것만 넘긴다 — 거기서 빠지면 여기서도 빠져 시험이 멈춘다
@@ -37,7 +51,12 @@ async function up(o) {
       "x-portal-secret": "test-portal-secret", "x-portal-session": portal.issueSession({ provider: "discord", pid: `p${staffId}`, sub: staffId, scope: "trainer" }, 3600) } });
     return { status: r.status, json: await r.json().catch(() => null) };
   };
-  return { ...w, call, B: (id) => portal.opaqueId("booking", id), ST: (id) => portal.opaqueId("student", id), SE: (id) => portal.opaqueId("session", id) };
+  const callStudent = async (studentId, path, method = "GET", body) => {
+    const r = await fetch(`http://127.0.0.1:${server.address().port}/api/student-portal${path}`, { method, body: body ? JSON.stringify(body) : undefined, headers: { "content-type": "application/json",
+      "x-portal-secret": "test-portal-secret", "x-portal-session": portal.issueSession({ provider: "discord", pid: `s${studentId}`, sub: studentId, scope: "student" }, 3600) } });
+    return { status: r.status, json: await r.json().catch(() => null) };
+  };
+  return { ...w, call, callStudent, B: (id) => portal.opaqueId("booking", id), SL: (id) => portal.opaqueId("slot", id), ST: (id) => portal.opaqueId("student", id), SE: (id) => portal.opaqueId("session", id) };
 }
 const PAIR = { slots: [{ id: 1, slot_start: at(14), duration_min: 120 }, { id: 2, slot_start: at(16), duration_min: 120 }], bookings: [{ id: 21, slot_id: 1 }, { id: 22, slot_id: 2 }] };
 const closeAll = () => { for (const s of open.splice(0)) s.close(); };
