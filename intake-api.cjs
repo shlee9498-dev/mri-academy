@@ -211,15 +211,27 @@ function mountIntake(app, deps) {
     } catch { return null; }
   }
 
-  // 디스코드 계정당 하루 3건(메모리 · 재기동이면 초기화) — IP 제한과 별개로 한 사람이 표를 채우지 못하게
+  // 디스코드 계정당 하루 3건(메모리 · 재기동이면 초기화 · clear() 없이 전일/오래된 비차단 항목부터 점진 퇴출) — IP 제한과 별개로 한 사람이 표를 채우지 못하게
+  const { createBoundedEvictor } = require("./lib/rate-limit.cjs");
   const daily = new Map();
+  const evictDaily = createBoundedEvictor({ maxEntries: 5000 });
   function dailyOk(id, now = Date.now()) {
     const day = kstToday(now);
     const cur = daily.get(id);
     const n = cur && cur.day === day ? cur.n : 0;
-    if (n >= DAILY_MAX) return false;
+    if (n >= DAILY_MAX) {
+      daily.delete(id);
+      daily.set(id, { day, n });
+      return false;
+    }
+    daily.delete(id);
     daily.set(id, { day, n: n + 1 });
-    if (daily.size > 5000) daily.clear();
+    evictDaily(daily, {
+      now,
+      keepKey: id,
+      isExpired: (v) => v.day !== day,
+      isProtected: (v) => v.day === day && v.n >= DAILY_MAX,
+    });
     return true;
   }
 
