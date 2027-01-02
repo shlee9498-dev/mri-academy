@@ -250,7 +250,10 @@ nav{display:flex;align-items:center;justify-content:space-between;min-height:66p
    three = 수업 셋을 먼저 · ask = 「너 어디서 자꾸 죽어?」를 먼저 · off = 새 첫 화면을 끄고 예전 글로만 연다 */
 .first{padding-block:26px 8px}
 .first h1,.first .ask-t{font-size:36px;line-height:1.18;letter-spacing:-.032em}
-.first .lead{margin:10px 0 20px;font-size:16.5px;color:var(--sub);max-width:34em}
+.first .lead{margin:10px 0 16px;font-size:16.5px;color:var(--sub);max-width:34em}
+.first-cta{display:grid;grid-template-columns:1fr;gap:8px;margin:0 0 18px;max-width:520px}
+.first-cta .btn{min-height:50px;font-size:15.5px;padding:0 18px}
+@media(min-width:520px){.first-cta{grid-template-columns:1fr auto}}
 .f-plain{display:none}
 [data-first="off"] .f-plain{display:block}
 [data-first="off"] .f-three,[data-first="off"] .f-ask{display:none}
@@ -566,7 +569,7 @@ html.vr-lock{overflow:hidden}
 </head>
 <body>
 <header class="top"><div class="wrap">
-<nav aria-label="주 메뉴"><a class="logo" href="#top" aria-label="MRI ACADEMY 처음으로"><img class="logo-crest" src="img/brand/mri_badge_hex.webp" alt="MRI ACADEMY 공식 로고" width="36" height="36"><span class="logo-text"><span class="logo-word">MRI ACADEMY</span><span class="logo-sub">PUBG Competitive Coaching</span></span><span class="logo-sep" aria-hidden="true"></span><img class="logo-emb" src="img/hero/survivor_emblem.png" alt="PUBG 서바이버 공식 엠블럼" width="24" height="24"></a><div class="nl"><a href="#lead">가르치는 사람</a><a href="#plans">가격</a><a href="settings.html">설정집</a><a href="#videos">강의 영상</a><a href="#faq">자주 묻는 질문</a><a class="cta" href="apply.html?utm_source=site&amp;utm_medium=top">신청</a></div></nav>
+<nav aria-label="주 메뉴"><a class="logo" href="#top" aria-label="MRI ACADEMY 처음으로"><img class="logo-crest" src="img/brand/mri_badge_hex.webp" alt="MRI ACADEMY 공식 로고" width="36" height="36"><span class="logo-text"><span class="logo-word">MRI ACADEMY</span><span class="logo-sub">PUBG Competitive Coaching</span></span><span class="logo-sep" aria-hidden="true"></span><img class="logo-emb" src="img/hero/survivor_emblem.png" alt="PUBG 서바이버 공식 엠블럼" width="24" height="24"></a><div class="nl"><a href="#lead">가르치는 사람</a><a href="#plans">가격</a><a href="scan.html">30초 자가진단</a><a href="settings.html">설정집</a><a href="#videos">강의 영상</a><a href="#faq">자주 묻는 질문</a><a class="cta" href="apply.html?utm_source=site&amp;utm_medium=top">신청</a></div></nav>
 </div></header>
 
 <!-- 새 첫 화면 스위치 — data-first="three"(수업 셋 먼저) · "ask"(너 어디서 자꾸 죽어? 먼저) · "off"(새 첫 화면만 끄기). 이 값 하나만 바꾼다
@@ -577,6 +580,7 @@ html.vr-lock{overflow:hidden}
 <section class="first f-three" id="three" aria-labelledby="threeH"><div class="wrap">
 <h1 id="threeH">배그, 뭐부터 배울까요</h1>
 <p class="lead">셋 중에 골라요. 어려우면 레벨테스트부터 해요</p>
+<div class="first-cta" aria-label="바로 시작하기"><a class="btn" href="apply.html?utm_source=site&amp;utm_medium=first_quick">레벨테스트 신청 <small>20,000원</small></a><a class="btn soft" href="scan.html">30초 약점 자가진단</a></div>
 <ul class="doors">
 <li><a class="door" href="apply.html?utm_source=site&amp;utm_medium=first_leveltest"><span class="pic"><video data-three muted loop playsinline preload="none" poster="img/three/leveltest.webp" width="960" height="540" aria-label="인사하는 유비서"><source src="img/three/leveltest.mp4" type="video/mp4"></video></span><span class="nm">레벨테스트</span><span class="won">20,000원</span><p>내 판 다시보기를 60~90분 같이 보면서 어디서 막혔는지 찾아요</p></a></li>
 <li><a class="door" href="#lesson" data-tab-open="lesson"><span class="pic"><span class="say"><span>왜 거기 서면 죽는지,<br>어디 서면 사는지<br>내 자리에서 짚어 줘요</span></span></span><span class="nm">개인레슨</span><span class="won" data-hp="from">시간권</span><p>이무리와 둘이 하면서 내 습관부터 고쳐요. 직강 조건이 아직 안 돼도 시작할 수 있어요</p><small>개인레슨은 1회에 3시간이 빠져요</small><small class="sale-wait door-wait">1월 2일부터 신청할 수 있어요</small></a></li>
@@ -636,7 +640,7 @@ html.vr-lock{overflow:hidden}
 </div>
 </div>
 </div>
-<p class="clan-line">같이 뛸 사람이 필요하면 GmI 클랜이 있어요. 가입비 없음 <a href="https://shlee9498-dev.github.io/gmi-clancup/" target="_blank" rel="noopener">GmI 클랜 보기</a></p>
+<p class="clan-line">내 사망 패턴부터 30초 만에 보고 싶다면 <a href="scan.html">배그 MRI 자가진단</a> · 같이 뛸 사람이 필요하면 GmI 클랜이 있어요. 가입비 없음 <a href="https://shlee9498-dev.github.io/gmi-clancup/" target="_blank" rel="noopener">GmI 클랜 보기</a></p>
 </div></section>
 <script>
 // 첫 화면 순서 — ask 면 「너 어디서 자꾸 죽어?」를 맨 앞으로 옮긴다. 이 컴퓨터(localhost) 미리보기에서만 ?first=three|ask|off 로 바꿔 볼 수 있다
