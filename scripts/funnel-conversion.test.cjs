@@ -100,3 +100,14 @@ test("apply.html: scan.html 유입 프리필(4유형 · diagnosis_lt · 닉네�
   assert.ok(APPLY.includes("focusField("), "누락 필수 칸 포커스/스크롤");
   assert.ok(APPLY.includes('id="copyDepAll"'), "입금 정보 원탭 복사 버튼");
 });
+
+test("항목 1289 전환 누수 가드: 개인레슨 신규 차단 문구 0건 · 시간권 안내 정본 · index.html 1:1/할인 0건", () => {
+  const BLOCKED_COPY = /지금\s*듣던\s*분들만|개인레슨[^\n<]{0,20}(?:이어서\s*해요|신규\s*신청\s*차단|신규\s*불가|마감)|closed-note|data-closed-if="personal"/;
+  for (const f of ["index.html", "apply.html", "scan.html", "lesson-schedule.html", "terms.html", "hour-pass.js", "discord-apply.js"]) {
+    assert.doesNotMatch(read(f), BLOCKED_COPY, `${f} 잔존 개인레슨 차단 문구 금지`);
+  }
+  const lessonSec = INDEX.slice(INDEX.indexOf('id="lesson"'), INDEX.indexOf('id="direct"'));
+  assert.ok(lessonSec.includes("개인레슨은 누구나 시간권으로 신청할 수 있어요. 1회에 3시간이 빠지고 보통 1시간, 덜 풀린 문제가 있으면 1시간 반까지 진행해요"), "시간권 신청 안내 정본 문구");
+  assert.ok(lessonSec.includes(HOUR_PASS.PERSONAL_TEXT), "hour-pass.js PERSONAL_TEXT 포함");
+  assert.doesNotMatch(INDEX, /1:1|할인/, "index.html 전체에 1:1 앞세우기 및 할인 문구 없음");
+});
