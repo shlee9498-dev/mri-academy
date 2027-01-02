@@ -14,7 +14,7 @@ const NEXT = TERMS.slice(TERMS.indexOf('id="terms-next"'), TERMS.indexOf("</deta
 
 // 표를 바꾼 판을 하나 더 읽는다 — 비워 둔 값이 어디에도 안 보이는지 본다
 const withPasses = (rows) => withSource((s) => s.replace(/var PASSES = \[[\s\S]*?\];/, "var PASSES = " + JSON.stringify(rows) + ";"));
-const OPEN = withSource((s) => s.replace("var SALE_OPEN = false;", "var SALE_OPEN = true;"));
+const CLOSED = withSource((s) => s.replace("var SALE_OPEN = true;", "var SALE_OPEN = false;"));
 const PAGES = read("site-files.txt").split("\n").map((l) => l.trim()).filter((l) => l.endsWith(".html"));
 function withSource(change) {
   const box = { module: { exports: {} } }, src = change(SRC);
@@ -88,26 +88,27 @@ test("새 환불 규칙 — 7일 안 전부, 그 뒤 10%, 0원 아래로는 안 
   for (const w of ["결제한 날부터 7일 이내: 쓰지 않은 시간의 값 전액 · 위약금 없음", "결제 금액 − 쓴 시간의 값 − 결제 금액의 10%(위약금)", "계산한 금액이 0원보다 작으면 0원으로 합니다", "카드 결제와 계좌이체의 기준이 같고", "이용 기간이 끝나면 남은 시간은 환불하지 않습니다", "회사가 수업을 그만두게 되면 이용 기간 안에 남은 시간의 값을 10%를 빼지 않고 전액 환불합니다", "끝나기 30일 전과 7일 전에"]) assert.ok(law.includes(w), w);
 });
 
-test("새 규칙은 1월 9일부터 새로 산 시간권만 — 전에 산 분의 위약금 없음은 그대로이고, 뺀 말은 어디에도 없다", () => {
+test("새 규칙은 1월 2일부터 새로 산 시간권만 — 전에 산 분의 위약금 없음은 그대로이고, 뺀 말은 어디에도 없다", () => {
   const law = text(NEXT);
-  assert.ok(law.includes("2027년 1월 9일부터 새로 결제한 시간권에는 오른쪽 칸을, 그 밖의 회차와 시간에는 왼쪽 칸을 적용합니다"));
+  assert.equal(H.PASS_FROM, "2027-01-02");
+  assert.ok(law.includes("2027년 1월 2일부터 새로 결제한 시간권에는 오른쪽 칸을, 그 밖의 회차와 시간에는 왼쪽 칸을 적용합니다"));
   assert.ok(law.includes("그 전에 결제한 회차, 무료로 드린 회차, 그 회차를 바꾼 시간, 결제한 날을 알 수 없는 회차에는 전과 같이 위약금, 이용 기간의 추가, 경고, 직강 불참 차감이 없습니다"));
   assert.match(NEXT, /<td>레슨 수강권\(전에 결제한 회차\)<\/td><td><b>남은 회차 × 회당 단가 · 위약금 없음/);
   assert.ok(NOTICE.includes("남은 회차 × 회당 단가로 돌려드리고 위약금은 없어요"));
   assert.ok(INDEX.slice(INDEX.indexOf('id="oldPass"')).includes("위약금은 없"));
   for (const f of PAGES) {
     const h = f === "terms.html" ? NOTICE + NEXT : read(f);
-    assert.doesNotMatch(h, /24,750|카드 수수료|1월 2일(부터| 전에) (결제|사는)|2027년 1월 2일부터 결제|남은 시간 × 1시간 값/, f);
-    assert.doesNotMatch(h, /1월 9일 결제분|레벨 ?테스트 먼저/, f + " 옛 1월 9일 규칙");
+    assert.doesNotMatch(h, /24,750|카드 수수료|남은 시간 × 1시간 값/, f);
+    assert.doesNotMatch(h, /1월 9일 결제분|레벨 ?테스트 먼저|2027년 1월 9일부터 새로 결제|1월 9일부터 신청/, f + " 옛 1월 9일 시간권 규칙");
   }
 });
 
-test("판매 스위치 하나 — 꺼 두면 신청 단추와 카드 단추가 없고 「1월 9일부터 신청할 수 있어요」만 보인다", () => {
-  assert.equal(H.SALE_OPEN, false, "1월 9일 전에는 꺼 둔다");
-  assert.equal(H.SALE_WAIT, "1월 9일부터 신청할 수 있어요");
+test("판매 스위치 하나 — 1월 2일부터 켜고, 꺼 두면 신청 단추와 카드 단추가 없고 기다리는 글만 보인다", () => {
+  assert.equal(H.SALE_OPEN, true, "1월 2일부터 바로 연다");
+  assert.equal(H.SALE_WAIT, "1월 2일부터 신청할 수 있어요");
   assert.doesNotMatch(SRC, /new Date|Date\.now/, "날짜로 저절로 켜지지 않는다");
   const run = (h) => { const d = fakeDoc([["data-hp-cards"], ["data-hp", "applyhow"], ["data-hp", "salewait"]]), root = {}; d.documentElement = { setAttribute: (k, v) => { root[k] = v; } }; h.fill(d); return { d, root }; };
-  const off = run(H), on = run(OPEN);
+  const off = run(CLOSED), on = run(H);
   assert.deepEqual([off.root["data-hour-sale"], on.root["data-hour-sale"]], ["off", "on"]);
   assert.equal(off.d.els[1].textContent, H.SALE_WAIT);
   assert.equal(on.d.els[1].textContent, "디스코드로 신청해요");
@@ -122,7 +123,7 @@ test("판매 스위치 하나 — 꺼 두면 신청 단추와 카드 단추가 �
 test("취소할 수 있는 때 — 결제한 날로 나눈 표가 공지와 새 약관에 똑같이 있다", () => {
   assert.deepEqual(Object.values(H.CANCEL).map((c) => [c.before, c.after]), [["시작 1시간 전까지", "시작 3시간 전까지"], ["시작 3시간 전까지", "전날 밤 9시 정각까지"], ["시작 3시간 전까지", "시작 3시간 전까지"]]);
   for (const [n, h] of [["공지", NOTICE], ["새 약관", NEXT]]) for (const c of Object.values(H.CANCEL)) assert.ok(text(h).includes(`${c.name} ${c.before} ${c.after}`), `${n} ${c.name}`);
-  assert.ok(text(NOTICE).includes("오른쪽 칸은 1월 9일부터 시간권을 새로 산 분만이에요"));
+  assert.ok(text(NOTICE).includes("오른쪽 칸은 1월 2일부터 시간권을 새로 산 분만이에요"));
   for (const w of ["결제한 날을 알 수 없으면 왼쪽 칸", "전에 결제한 직강 회차로 개인레슨을 예약한 경우에도 왼쪽 칸"]) assert.ok(text(NEXT).includes(w), w);
   // 새로 사는 분에게는 새 규칙만, 전에 산 분에게는 전 규칙만 보인다
   const now = H.CANCEL_TEXT.join(" ");
@@ -140,9 +141,10 @@ test("통합반의 직강 8회와 전에 산 분의 불참 — 공지 · 새 약
   assert.ok(text(NEXT).includes("직강을 예약하고 참여하지 않아도 회차를 차감하지 않으며 경고도 기록하지 않습니다. 회차를 시간으로 바꾼 뒤에도 같습니다"));
 });
 
-test("직강을 늦게 취소하거나 안 온 때 — 경고 3번이면 1시간, 1시간도 안 남으면 바로 1시간", () => {
+test("직강을 늦게 취소하거나 안 온 때 — 경고 3번이면 1시간, 1시간도 안 남으면 바로 1시간 · 지각은 1시간 단위", () => {
   assert.ok(NEXT.includes(`<li data-hp="teamlatelaw">${H.TEAM_LATE.law}</li>`), "약관에 글자 그대로 적혀 있다");
-  for (const w of ["경고 1번", "경고가 3번이 되면 1시간이 빠지고", "바로 1시간이 빠져요"]) assert.ok(H.CANCEL_TEXT.join(" ").includes(w), w);
+  assert.ok(NEXT.includes("늦게 참여해도 1시간 단위로 차감합니다."), "약관 직강 지각 1시간 단위");
+  for (const w of ["경고 1번", "경고가 3번이 되면 1시간이 빠지고", "바로 1시간이 빠져요", "늦게 오셔도 1시간 단위로 빠져요"]) assert.ok(H.CANCEL_TEXT.join(" ").includes(w), w);
   const d = fakeDoc([["data-hp-cancel"]]); H.fill(d);
   assert.deepEqual(d.els[0].kids.map((k) => k.textContent), [...H.CANCEL_TEXT]);
   assert.equal(H.CANCEL_TEXT.length, 6);
@@ -165,12 +167,12 @@ test("조건은 직강에만 — 전에 산 분의 예외도 적는다", () => {
   assert.doesNotMatch(li, /크리스탈|220|50판/);
 });
 
-test("카드 단추 — 그로블 상품 셋이 새 시간권 카드에만 붙고, 처음 값은 꺼짐이고, 동의해야 넘어간다", () => {
+test("카드 단추 — 그로블 상품 셋이 새 시간권 카드에만 붙고, 스위치가 켜져 있으며, 동의해야 넘어간다", () => {
   assert.deepEqual(H.PASSES.map((p) => [p.hours, p.card]), [[8, "gD3mTv"], [24, "9tTaRh"], [48, "fKprge"]]);
-  const shut = fakeDoc([["data-hp-cards"]]); H.fill(shut);
+  const shut = fakeDoc([["data-hp-cards"]]); CLOSED.fill(shut);
   assert.doesNotMatch(shut.els[0].textContent, /결제하기/, "꺼 두면 단추를 만들지 않는다");
   const doc = fakeDoc([["data-hp-cards"]]);
-  OPEN.fill(doc);
+  H.fill(doc);
   const links = doc.els[0].kids.map((c) => c.kids.at(-1).kids[1]);
   assert.deepEqual(links.map((a) => [a.textContent, a.href]), [["8시간 카드로 결제하기", "https://groble.im/products/gD3mTv"], ["24시간 카드로 결제하기", "https://groble.im/products/9tTaRh"], ["48시간 카드로 결제하기", "https://groble.im/products/fKprge"]]);
   assert.ok(doc.els[0].kids.every((c) => c.kids.at(-1).className.includes("sale-on")));

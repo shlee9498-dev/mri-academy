@@ -794,7 +794,7 @@ function renderPeriods(){
     if(!body) body='<div class="muted">레슨 회차가 아직 없어요.</div>';
   }
   w.innerHTML=`<section class="ops"><h2 class="ops-h">수강권 이용 기간</h2>
-    <div class="muted" style="font-size:11px;margin-bottom:9px">레슨 회차에는 이용 기간이 없어요. 무료로 드린 회차와 직강 시간으로 바꾼 회차도 같아요. 1월 9일부터 새로 산 직강 시간권만 결제한 날부터 6개월이고 여기에는 나오지 않아요.</div>
+    <div class="muted" style="font-size:11px;margin-bottom:9px">레슨 회차에는 이용 기간이 없어요. 무료로 드린 회차와 직강 시간으로 바꾼 회차도 같아요. 1월 2일부터 새로 산 직강 시간권만 결제한 날부터 6개월이고 여기에는 나오지 않아요.</div>
     <div>${body}</div></section>`;
 }
 async function loadPeriods(){
@@ -876,7 +876,8 @@ function giveGrant(btn){
 // ── 카드 결제 넣기(원장) — 그로블 알림을 확인하지 못했을 때 손으로 올린다. 회차는 디스코드 승인 카드를 눌러야 들어간다
 const CP_WON={10:55000,20:105000,30:150000}, CP_ERR={ invalid_body:"빈칸과 주문번호를 확인해 주세요", invalid_amount:"낸 돈이 상품 가격보다 클 수 없어요", invalid_date:"결제한 날을 확인해 주세요", future_date:"아직 오지 않은 날이에요", too_old:"너무 오래전 날짜예요",
   student_not_found:"그 명부 번호를 찾지 못했어요", order_used:"이미 승인된 주문번호예요", order_diff:"먼저 올라온 신청과 내용이 달라요. 디스코드로 다시 보낸 앞의 카드를 반려하고 다시 올려 주세요", order_diff_unsent:"먼저 올라온 신청과 내용이 다른데 그 카드를 보내지 못했어요. 잠시 뒤 한 번 더 눌러 주세요", owner_only:"원장만 쓸 수 있어요", login_required:"다시 로그인해 주세요" };
-const CP_DAY_ERR="결제한 날을 확인해 주세요. 시간권은 1월 9일부터, 개인레슨은 1월 1일까지 결제한 것만 넣을 수 있어요";
+const cpFrom=()=>{ const m=/^20\d\d-0?(\d+)-0?(\d+)$/.exec(window.HOUR_PASS?.PASS_FROM||"2027-01-02"); return m?`${m[1]}월 ${m[2]}일`:"1월 2일"; };
+const cpDayErr=()=>`결제한 날을 확인해 주세요. 시간권은 ${cpFrom()}부터, 개인레슨은 1월 1일까지 결제한 것만 넣을 수 있어요`;
 // 직강 시간권 — 판매 스위치(hour-pass.js SALE_OPEN)가 켜졌을 때만 고르는 칸과 환불 미리 보기가 생긴다. 꺼져 있거나 그 파일을 못 읽으면 전 화면 그대로다
 const cpPasses=()=>{ const H=window.HOUR_PASS; return H&&H.SALE_OPEN===true?H.PASSES.filter(p=>p.won>0):[]; };
 const cpPick=(x)=>x[0]==="h"?{hours:Number(x.slice(1))}:{games:Number(x)};       // 시간권은 h8 · h24 · h48, 레슨은 10 · 20 · 30
@@ -885,7 +886,7 @@ function cpWon(){ document.getElementById("cp_won").value=cpPrice(document.getEl
 function renderCardPay(){
   const w=document.getElementById("cardwrap"); if(!w||w.innerHTML) return;       // 적던 것을 지우지 않는다
   const passes=cpPasses(), lessons=[10,20,30].map(n=>`<option value="${n}">이무리 개인레슨 ${n}회 (${n/5}시간)</option>`).join("");
-  const goods=passes.length?`<optgroup label="1월 9일부터 결제한 것">${passes.map(p=>`<option value="h${p.hours}">이무리 직강 ${p.hours}시간</option>`).join("")}</optgroup><optgroup label="1월 1일까지 결제한 것">${lessons}</optgroup>`:lessons;
+  const goods=passes.length?`<optgroup label="${cpFrom()}부터 결제한 것">${passes.map(p=>`<option value="h${p.hours}">이무리 직강 ${p.hours}시간</option>`).join("")}</optgroup><optgroup label="1월 1일까지 결제한 것">${lessons}</optgroup>`:lessons;
   w.innerHTML=`<section class="ops"><h2 class="ops-h">카드 결제 넣기</h2>
     <div class="muted" style="font-size:11px;margin-bottom:9px">그로블 알림을 확인하지 못했을 때만 써요. 그로블 판매 내역을 보고 적으면 디스코드로 승인 카드가 가요.</div>
     <div class="srow" style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center">
@@ -911,7 +912,7 @@ async function sendCardPay(btn){
     const r=await api("/api/owner/card-payments","POST",{studentId:Number(v("cp_sid")),...cpPick(v("cp_g")),quantity:Number(v("cp_q")),amount:Number(v("cp_won")),orderNo:v("cp_ord"),paidOn:v("cp_day")});
     toast(r.cardSent?"디스코드로 승인 카드를 보냈어요":"신청은 저장했는데 승인 카드를 못 보냈어요. 잠시 뒤 한 번 더 눌러 주세요",!r.cardSent);
     if(r.cardSent) for(const id of ["cp_sid","cp_ord","cp_day"]) document.getElementById(id).value="";
-  }catch(e){ toast(e.message==="invalid_date"&&cpPasses().length?CP_DAY_ERR:CP_ERR[e.message]||"저장이 됐는지 확인하지 못했어요. 같은 주문번호로 한 번 더 눌러도 두 번 들어가지 않아요",true); }
+  }catch(e){ toast(e.message==="invalid_date"&&cpPasses().length?cpDayErr():CP_ERR[e.message]||"저장이 됐는지 확인하지 못했어요. 같은 주문번호로 한 번 더 눌러도 두 번 들어가지 않아요",true); }
   btn.disabled=false;
 }
 

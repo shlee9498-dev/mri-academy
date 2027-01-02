@@ -4,6 +4,7 @@
 //   신청 하나에 한 번만 들어간다 — 다시 눌러도 DB 가 먼저 넣은 것을 돌려준다(repeated).
 //   시간권인지와 몇 시간인지는 course-hours.cjs passOfRequest, 결제한 날은 payreq-paid-on.cjs dayOf 가 정한다. 여기서 짐작하지 않는다.
 //   못 넣어도 승인은 그대로다. 까닭과 「시간 다시 넣기」 버튼을 원장에게 보인다. 로그에는 신청 번호만 남긴다.
+const R = require("./lesson-rules.js");
 const CH = require("./course-hours.cjs");
 const { dayOf, dayUnknown } = require("./payreq-paid-on.cjs");
 const { ensureStudentActiveOnPayment } = require("./student-reactivate.cjs");
@@ -23,7 +24,7 @@ const WHY = {
   not_found: ["신청을 못 찾음", false],
   refunded: ["이미 전액 환불한 결제라 넣지 않음", false],       // 확인 버튼을 달지 않는다
   no_student: ["명부에 이어지지 않은 신청", false],
-  before_pass: ["1월 9일 전에 결제한 것이라 시간권이 아님", false],
+  before_pass: [`${R.md(CH.PASS_FROM)} 전에 결제한 것이라 시간권이 아님`, false],
   day_unknown: ["결제한 날을 모름", false],
   future_date: ["결제한 날이 아직 오지 않은 날", false],
   payment_linked: ["이미 결제 기록에 이어진 신청", false],

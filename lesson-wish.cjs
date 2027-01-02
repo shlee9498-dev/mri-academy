@@ -1,8 +1,9 @@
 "use strict";
 // ═══════════════ 원하는 시간 남기기 (계약 trainer-portal-api §9.91.3) ═══════════════
-//   수강생: GET · POST /api/student-portal/lesson-wish — 요일과 시작 시각을 남기면 원장에게 바로 알린다. 예약이 아니다(칸을 잡지 않는다).
-//   저장은 희망 시간 표(student_time_prefs · §9.60)를 그대로 쓴다. 새 표 · 새 칸 없음. 원장 앱 「희망 시간」 표에도 같이 보인다.
-// ⚠️ 고를 수 없는 시간(lesson-intake.cjs BLOCKED · 지금은 없음)에 1분이라도 걸치면 안 받는다. P · 결제 · 예약은 읽기만 한다. 로그에 이름 · 글을 남기지 않는다.
+//   수강생: GET · POST /api/student-portal/lesson-wish — 요일과 시작 시각을 남기면 원장 앱 「희망 시간」 표에 저장한다. 예약이 아니다(칸을 잡지 않는다).
+//   저장은 희망 시간 표(student_time_prefs · §9.60)를 그대로 쓴다. 새 표 · 새 칸 없음.
+//   구 평문 오너 DM(MRI 유비서)은 gmi-casino-bot 1클릭 확정 버튼 DM과 중복되지 않도록 기본 OFF이며 WISH_PLAIN_DM_ENABLED=1 일 때만 보낸다.
+// ⚠️ 고를 수 없는 시간(lesson-intake.cjs BLOCKED · 수·일 18:30~22:00 불가)에 1분이라도 걸치면 안 받는다. P · 결제 · 예약은 읽기만 한다. 로그에 이름 · 글을 남기지 않는다.
 const { BLOCKED, toMin, overlapsBlocked, loadTrace, LEAD_NAME, RECEIVED_TEXT } = require("./lesson-intake.cjs");
 
 const DAYS = Object.freeze([["mon", "월"], ["tue", "화"], ["wed", "수"], ["thu", "목"], ["fri", "금"], ["sat", "토"], ["sun", "일"]]
@@ -43,13 +44,15 @@ function readWish(b) {
 }
 // 이 화면을 보일 분인가 — 원장에게 배우는 분 · 담당이 처음부터 없던 분. 전에 배우던 분이 비어 있으면(원장이 아직 안 골랐으면) 안 보인다
 const wishOpen = (trace, leadId) => !!trace && leadId != null && (trace.trainers.has(Number(leadId)) || (trace.trainers.size === 0 && !trace.closed));
-// 원장 DM(운영진용 말투)
+// 원장 DM(운영진용 말투) — 기본 OFF, WISH_PLAIN_DM_ENABLED=1 일 때만 발송
 const wishDm = (who, text) => `🗓️ 원하는 시간을 남겼어 · ${who || "수강생"}\n${text}\n예약은 아직이야. 원장 앱 「희망 시간」에도 있어`;
+const isPlainDmEnabled = (env = process.env) => String((env && env.WISH_PLAIN_DM_ENABLED) || "").trim() === "1";
 
-// deps: sbSelect · sbInsert · sbPatch · limit · portal(fail · scrub · requireStudent) · dm(discordId, text) · ownerDiscordId · now · log
+// deps: sbSelect · sbInsert · sbPatch · limit · portal(fail · scrub · requireStudent) · dm(discordId, text) · ownerDiscordId · env · now · log
 function mountLessonWish(app, deps) {
   const { sbSelect, sbInsert, sbPatch, limit, portal } = deps;
   const { fail, scrub, requireStudent } = portal;
+  const env = deps.env || process.env;
   const now = deps.now || (() => Date.now()), log = deps.log || console;
   const P = "/api/student-portal/lesson-wish";
   const rate = (key, max) => limit(key, max, 60_000, (res) => fail(res, 429, "rate_limited"));
@@ -59,10 +62,14 @@ function mountLessonWish(app, deps) {
   });
   const leadOf = async () => (await sbSelect("staff", "select=id,name,active&role=eq.owner&order=id.asc&limit=1"))[0] || null;
   async function mineOf(sid, leadId) {
-    const r = (await sbSelect("student_time_prefs", `select=memo,trainer_id,created_at&student_id=eq.${sid}&active=is.true&limit=1`))[0];
+    const r = (await sbSelect("student_time_prefs", `select=memo,trainer_id,created_at&student_id=eq.${sid}&active=is.true&order=created_at.desc&limit=1`))[0];
     return r && r.memo && leadId != null && Number(r.trainer_id) === Number(leadId) ? { text: r.memo, updatedAt: r.created_at } : null;
   }
   app.get(P, rate("lessonWishRead", 60), requireStudent, wrap(async (req, res) => {
+    if (!req.portal.sub) {
+      return res.json(scrub({ show: false, to: LEAD_NAME, guide: GUIDE, days: DAYS, timeFrom: TIME_FROM, timeTo: TIME_TO, stepMin: STEP_MIN, durations: DURATIONS, kinds: KINDS,
+        blocked: BLOCKED, maxWishes: MAX_WISHES, noteMax: NOTE_MAX, mine: null }));
+    }
     const sid = Number(req.portal.sub);
     const [lead, trace] = await Promise.all([leadOf(), loadTrace(sbSelect, sid, { now: now() })]);
     const show = wishOpen(trace, lead?.id);
@@ -70,12 +77,19 @@ function mountLessonWish(app, deps) {
       blocked: BLOCKED, maxWishes: MAX_WISHES, noteMax: NOTE_MAX, mine: show ? await mineOf(sid, lead.id) : null }));
   }));
   app.post(P, rate("lessonWishWrite", 10), requireStudent, wrap(async (req, res) => {
+    if (!req.portal.sub) return fail(res, 409, "wish_not_open");
     const v = readWish(req.body);
     if (v.error) return fail(res, 400, v.error);
     const sid = Number(req.portal.sub);
     const [lead, trace] = await Promise.all([leadOf(), loadTrace(sbSelect, sid, { now: now() })]);
     if (!wishOpen(trace, lead?.id)) return fail(res, 409, "wish_not_open");
     const at = new Date(now()).toISOString();
+    // 동일 학생 · 동일 memo 의 미확정(open · active=true) 행이 이미 있으면 중복 insert 없이 기존 행을 멱등 반환한다
+    const existing = await mineOf(sid, lead.id);
+    if (existing && String(existing.text || "").trim() === v.text) {
+      log.log("[lesson-wish] 중복 요청 멱등 반환 1건");
+      return res.json(scrub({ ok: true, deduplicated: true, message: RECEIVED_TEXT, mine: { text: existing.text, updatedAt: existing.updatedAt || at } }));
+    }
     await sbPatch("student_time_prefs", `student_id=eq.${sid}&active=is.true`, { active: false, superseded_at: at });   // 지난 것은 기록으로 남는다
     let row;
     try { row = await sbInsert("student_time_prefs", { student_id: sid, slots: v.slots, kinds: ["lesson"], trainer_id: Number(lead.id), memo: v.text }); }
@@ -84,12 +98,16 @@ function mountLessonWish(app, deps) {
       throw e;
     }
     const saved = Array.isArray(row) ? row[0] : row;
-    // 저장은 끝났다 — DM 이 실패해도 수강생에게는 받았다고 답한다(원장 앱 표 · 21시 요약에 남아 있다)
-    const who = await sbSelect("students", `select=name&id=eq.${sid}&limit=1`).then((r) => r[0]?.name, () => null);
-    const sent = deps.ownerDiscordId ? await Promise.resolve(deps.dm(String(deps.ownerDiscordId), wishDm(who, v.text))).catch(() => false) : false;
-    log.log(`[lesson-wish] 저장 1건 · 원장 DM ${sent ? "보냄" : "못 보냄"}`);
+    // 저장은 끝났다 — 구 평문 오너 DM 은 WISH_PLAIN_DM_ENABLED=1 일 때만 보낸다(기본 OFF · 1클릭 확정 버튼 DM 은 gmi-casino-bot 전담)
+    const dmOn = isPlainDmEnabled(env);
+    let sent = false;
+    if (dmOn && deps.ownerDiscordId) {
+      const who = await sbSelect("students", `select=name&id=eq.${sid}&limit=1`).then((r) => r[0]?.name, () => null);
+      sent = await Promise.resolve(deps.dm(String(deps.ownerDiscordId), wishDm(who, v.text))).catch(() => false);
+    }
+    log.log(`[lesson-wish] 저장 1건 · 원장 평문 DM ${!dmOn ? "억제(기본 OFF)" : sent ? "보냄" : "못 보냄"}`);
     res.json(scrub({ ok: true, message: RECEIVED_TEXT, mine: { text: v.text, updatedAt: saved?.created_at || at } }));
   }));
 }
 
-module.exports = { DAYS, DURATIONS, KINDS, GUIDE, MAX_WISHES, NOTE_MAX, readWish, wishOpen, wishDm, mountLessonWish };
+module.exports = { DAYS, DURATIONS, KINDS, GUIDE, MAX_WISHES, NOTE_MAX, readWish, wishOpen, wishDm, isPlainDmEnabled, mountLessonWish };

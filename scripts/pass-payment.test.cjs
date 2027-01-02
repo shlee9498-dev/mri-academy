@@ -34,21 +34,21 @@ test("신청에서 시간 알아보기 — 이름이 먼저 · 이름이 없으�
     ["레슨", { kind: "판수" }], ["상담", { kind: "상담", amount: 99000 }], ["수량 0", { quantity: 0 }]]) assert.equal(of(o), null, what);
 });
 
-test("승인 단계 한 줄 — 몇 시간이 언제까지 들어가는지 · 1월 9일 전 결제는 안 들어간다 · 날을 모르면 멈춘다", () => {
+test("승인 단계 한 줄 — 몇 시간이 언제까지 들어가는지 · 1월 2일 전 결제는 안 들어간다 · 날을 모르면 멈춘다", () => {
   assert.match(ruleLine(Q()), /\*\*2027-01-10\*\* → 직강 시간권 24시간 · 새 규칙 · 2027-07-10까지/);
-  assert.match(ruleLine(Q({ memo: "통장", amount: 150000, paid_on: "2027-01-09" })), /8시간\(방송 안 나감\) · 새 규칙 · 2027-07-09까지/);
-  assert.match(ruleLine(Q({ paid_on: "2027-01-08" })), /1월 9일 전에 결제한 것이라 시간권으로 안 들어감/);
+  assert.match(ruleLine(Q({ memo: "통장", amount: 150000, paid_on: "2027-01-02" })), /8시간\(방송 안 나감\) · 새 규칙 · 2027-07-02까지/);
+  assert.match(ruleLine(Q({ paid_on: "2027-01-01" })), /1월 2일 전에 결제한 것이라 시간권으로 안 들어감/);
   assert.match(needDay(Q({ memo: "그로블 O · 결제일 안 적음 · 이무리 직강 24시간" })), /결제한 날을 아직 몰라/);
   assert.deepEqual([ruleLine(Q({ memo: "통합반", amount: 429000 })), needDay(Q({ memo: "결제일 안 적음", amount: 429000 }))], ["", null], "시간권이 아닌 강의는 전과 같다");
 });
 
-test("통장 시각을 못 읽었고 1월 8일과 9일로 갈리면 — 원장이 고를 때까지 정하지 않는다", async () => {
-  const q = Q({ memo: "통장 알림 #3", paid_on: "2027-01-08" }), sel = (rows) => ({ sbSelect: async (t) => (t === "bank_alerts" ? rows : []) });
-  const d = await dayOf(sel([{ id: 3, occurred_at: null, posted_at: "2027-01-09T00:10:00+09:00" }]), q);
-  assert.deepEqual([d.day, d.split], [null, ["2027-01-08", "2027-01-09"]]);
-  assert.match(splitText(d, q), /2027-01-08 → 1월 9일 전에 결제한 것[\s\S]*2027-01-09 → 직강 시간권 24시간/);
-  assert.equal((await dayOf(sel([{ id: 3, occurred_at: "2027-01-09T00:10:00+09:00" }]), q)).day, "2027-01-09");
-  const w = world(q, { alerts: [{ id: 3, occurred_at: null, posted_at: "2027-01-09T00:10:00+09:00" }] });
+test("통장 시각을 못 읽었고 1월 1일과 2일로 갈리면 — 원장이 고를 때까지 정하지 않는다", async () => {
+  const q = Q({ memo: "통장 알림 #3", paid_on: "2027-01-01" }), sel = (rows) => ({ sbSelect: async (t) => (t === "bank_alerts" ? rows : []) });
+  const d = await dayOf(sel([{ id: 3, occurred_at: null, posted_at: "2027-01-02T00:10:00+09:00" }]), q);
+  assert.deepEqual([d.day, d.split], [null, ["2027-01-01", "2027-01-02"]]);
+  assert.match(splitText(d, q), /2027-01-01 → 1월 2일 전에 결제한 것[\s\S]*2027-01-02 → 직강 시간권 24시간/);
+  assert.equal((await dayOf(sel([{ id: 3, occurred_at: "2027-01-02T00:10:00+09:00" }]), q)).day, "2027-01-02");
+  const w = world(q, { alerts: [{ id: 3, occurred_at: null, posted_at: "2027-01-02T00:10:00+09:00" }] });
   assert.equal((await w.api.apply(7, "9")).code, "day_unknown");
   assert.equal(w.calls.length, 0);
 });
@@ -84,7 +84,7 @@ test("못 넣었을 때 — 까닭을 적고, 다시 누르면 될 수 있는 �
     assert.match(r.line, /아직 안 들어갔음/, name);
   }
   assert.equal(RETRY_RE.exec(retryRow(7, { ok: false, retry: true })[0].components[0].custom_id)[1], "7");
-  for (const q of [Q({ paid_on: "2027-01-08" }), Q({ kind: "판수" }), Q({ memo: "통합반", amount: 429000 })]) { const w = world(q); assert.equal(await w.api.apply(7, "9"), null); assert.equal(w.calls.length, 0); }
+  for (const q of [Q({ paid_on: "2027-01-01" }), Q({ kind: "판수" }), Q({ memo: "통합반", amount: 429000 })]) { const w = world(q); assert.equal(await w.api.apply(7, "9"), null); assert.equal(w.calls.length, 0); }
 });
 
 test("금액이나 입금이 안 맞으면 — 멈추고, 원장이 확인한 것만 넘어가는 버튼을 단다", async () => {
@@ -128,13 +128,13 @@ test("통장 글 버튼의 결과 줄 — 시간이 들어갔는지 그대로 �
   assert.match(appliedLine({ ...base, paymentId: null, product: { kind: "강의", label: "통합반" } }), /강의 결제라 본표는 수동 편입이에요/);
 });
 
-test("「카드 결제 넣기」 — 시간권은 1월 9일부터 결제한 것만 · 회차와 함께 못 보낸다", () => {
-  const B = (o) => ({ studentId: 101, hours: 24, orderNo: "ORDER-1", paidOn: "2027-01-09", ...o }), T = "2027-01-12";
-  assert.deepEqual(parseCardPayment(B(), T), { studentId: 101, kind: "강의", games: null, hours: 24, name: "이무리 직강 24시간", quantity: 1, amount: 290000, orderNo: "ORDER-1", paidOn: "2027-01-09" });
+test("「카드 결제 넣기」 — 시간권은 1월 2일부터 결제한 것만 · 회차와 함께 못 보낸다", () => {
+  const B = (o) => ({ studentId: 101, hours: 24, orderNo: "ORDER-1", paidOn: "2027-01-02", ...o }), T = "2027-01-12";
+  assert.deepEqual(parseCardPayment(B(), T), { studentId: 101, kind: "강의", games: null, hours: 24, name: "이무리 직강 24시간", quantity: 1, amount: 290000, orderNo: "ORDER-1", paidOn: "2027-01-02" });
   assert.deepEqual([parseCardPayment(B({ hours: 8, quantity: 2 }), T).hours, parseCardPayment(B({ hours: 8, quantity: 2 }), T).amount], [16, 198000]);
-  for (const [o, code] of [[{ paidOn: "2027-01-08" }, "invalid_date"], [{ paidOn: "2027-01-13" }, "future_date"], [{ hours: 15 }, "invalid_body"], [{ games: 10 }, "invalid_body"], [{ hours: null }, "invalid_body"], [{ amount: 290001 }, "invalid_amount"]])
+  for (const [o, code] of [[{ paidOn: "2027-01-01" }, "invalid_date"], [{ paidOn: "2027-01-13" }, "future_date"], [{ hours: 15 }, "invalid_body"], [{ games: 10 }, "invalid_body"], [{ hours: null }, "invalid_body"], [{ amount: 290001 }, "invalid_amount"]])
     assert.throws(() => parseCardPayment(B(o), T), (e) => e.code === code, JSON.stringify(o));
-  assert.throws(() => parseCardPayment({ studentId: 101, games: 10, orderNo: "ORDER-1", paidOn: "2027-01-09" }, T), (e) => e.code === "invalid_date", "회차는 여전히 1월 1일까지");
+  assert.throws(() => parseCardPayment({ studentId: 101, games: 10, orderNo: "ORDER-1", paidOn: "2027-01-02" }, T), (e) => e.code === "invalid_date", "회차는 여전히 1월 1일까지");
 });
 
 test("운영 — 승인 카드와 통장 글 버튼이 같은 함수를 부르고, 승인이 저장된 다음에만 부른다", () => {

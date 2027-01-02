@@ -21,6 +21,12 @@ test("고를 수 있는 칸 — consult · open · 90분 · 활동 진행자 · 
   assert.equal(lt.pickable({ ...base, slot_start: iso("2026-11-02T16:59:00") }, NOW, act), false, "5시간 안");
   assert.equal(lt.pickable({ ...base, id: 50 }, NOW, act, new Set([50])), false, "이미 예약된 칸");
   assert.equal(lt.pickable({ ...base, slot_start: iso("2026-11-17T12:00:00") }, NOW, act), false, "14일 밖");
+  // 원장(leadIds) 칸은 수·일 18:30~22:00 불가(§9.91.2) — 90분 칸 기준 18:00 시작(18:00~19:30)은 불가, 17:00(17:00~18:30) · 22:00(22:00~23:30)은 허용
+  const leads = new Set([4]);
+  assert.equal(lt.pickable({ ...base, trainer_id: 4, slot_start: iso("2026-11-04T18:00:00") }, NOW, act, new Set(), leads), false, "수 18:00~19:30 원장 불가");
+  assert.equal(lt.pickable({ ...base, trainer_id: 4, slot_start: iso("2026-11-04T17:00:00") }, NOW, act, new Set(), leads), true, "수 17:00~18:30 맞닿음 허용");
+  assert.equal(lt.pickable({ ...base, trainer_id: 4, slot_start: iso("2026-11-08T20:30:00") }, NOW, act, new Set(), leads), false, "일 20:30~22:00 원장 불가");
+  assert.equal(lt.pickable({ ...base, trainer_id: 4, slot_start: iso("2026-11-08T22:00:00") }, NOW, act, new Set(), leads), true, "일 22:00~23:30 맞닿음 허용");
 });
 
 test("입금 기한 — 24시간 · 시작 4시간 전 중 이른 때", () => {

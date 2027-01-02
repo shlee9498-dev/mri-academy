@@ -166,6 +166,13 @@ function createTossConfirm(deps) {
           body: JSON.stringify({ content: alertText({ isTest, data, orderId, consultNo, slot }), allowed_mentions: { parse: [] } }),
         })).catch(() => {});
       }
+      // ④ 라이브 결제 확정 후속 연동(디코 역할 자동 부여 등) — 비동기 · 격리 처리(실패해도 결제 확정 응답에 영향 없음)
+      if (!isTest && typeof deps.onConfirmed === "function") {
+        Promise.resolve().then(() => deps.onConfirmed({
+          productKey: product.key, productLabel: product.name, amount: data.totalAmount,
+          consultNo: consultNo || null, orderId: data.orderId || orderId,
+        })).catch((e) => log.warn("[toss] onConfirmed", e && e.message ? e.message : "error"));
+      }
       return res.json({ ok: true, isTest, orderId: data.orderId, orderName: data.orderName, amount: data.totalAmount,
         method: data.method, approvedAt: data.approvedAt, consultNo: consultNo || null, ...(isTest ? {} : { consultPaid: slot === "paid" }) });
     } catch (e) {

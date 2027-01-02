@@ -9434,12 +9434,82 @@ ALTER TABLE public.event_captain_reports ENABLE ROW LEVEL SECURITY;
 NOTIFY pgrst, 'reload schema';
 -- ============================================================================
 
+-- ============================================================================
+-- §121. GmI /등록계 플랫폼별 최대 2계정 (카카오 2 + 스팀 2 = 총 4계정) 무손실 마이그레이션
+--       (항목 1285 · 2027-01-02 오너 승인)
+--       - 기존 1~2계정 데이터 100% 무손실 유지 (행 삭제·변경 없음)
+--       - 닉네임 유니크 인덱스를 플랫폼 포함 (discord_id, season, platform, lower(pubg_name)) 로 확장
+--         → 스팀·카카오에 동일 닉네임 보유 유저도 양쪽 플랫폼 정상 등록 가능
+--       - BEFORE INSERT 트리거를 플랫폼별 최대 2개 + 총 4개 상한으로 갱신 (동시 INSERT 레이스 차단)
+--       - 완전 멱등(idempotent): 반복 실행 가능 · 오너 실행 후 NOTIFY pgrst 포함
+-- ============================================================================
+
+-- 1) 동일 닉네임 유니크 인덱스를 플랫폼 단위로 재정의 (스팀·카카오 동일 닉네임 공존 허용)
+DROP INDEX IF EXISTS public.uq_clan_registry_user_season_nick;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_clan_registry_user_season_platform_nick
+  ON public.clan_registry (discord_id, season, platform, lower(pubg_name));
+
+CREATE INDEX IF NOT EXISTS idx_clan_registry_discord_season_platform
+  ON public.clan_registry (discord_id, season, platform);
+
+-- 2) DB 레벨 플랫폼별 최대 2계정(카카오 2 + 스팀 2 = 총 4계정) 상한 보장 트리거
+CREATE OR REPLACE FUNCTION public.clan_registry_enforce_max_two()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  v_platform_cnt integer;
+  v_total_cnt integer;
+BEGIN
+  PERFORM pg_advisory_xact_lock(
+    hashtext('clan_registry:' || NEW.discord_id || ':' || NEW.season::text)
+  );
+
+  SELECT count(*)::integer INTO v_platform_cnt
+    FROM public.clan_registry
+   WHERE discord_id = NEW.discord_id
+     AND season = NEW.season
+     AND lower(coalesce(platform, 'steam')) = lower(coalesce(NEW.platform, 'steam'));
+
+  IF v_platform_cnt >= 2 THEN
+    RAISE EXCEPTION 'clan_registry_platform_limit_exceeded'
+      USING ERRCODE = 'check_violation',
+            DETAIL = 'max 2 accounts per (discord_id, season, platform)';
+  END IF;
+
+  SELECT count(*)::integer INTO v_total_cnt
+    FROM public.clan_registry
+   WHERE discord_id = NEW.discord_id
+     AND season = NEW.season;
+
+  IF v_total_cnt >= 4 THEN
+    RAISE EXCEPTION 'clan_registry_max_accounts_exceeded'
+      USING ERRCODE = 'check_violation',
+            DETAIL = 'max 4 accounts per (discord_id, season)';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_clan_registry_max_two ON public.clan_registry;
+CREATE TRIGGER trg_clan_registry_max_two
+  BEFORE INSERT ON public.clan_registry
+  FOR EACH ROW EXECUTE FUNCTION public.clan_registry_enforce_max_two();
+
+REVOKE ALL ON FUNCTION public.clan_registry_enforce_max_two() FROM PUBLIC, anon, authenticated;
+
+NOTIFY pgrst, 'reload schema';
+-- ============================================================================
+
 -- ═══════════════════════════════════════════════════════════════════
--- §127 직강 시간권 ① 새로 더하는 것 — 2027-01-09 부터 새로 산 시간권(표 5개 · 함수 · slot_bookings 트리거 1개 · 더하기만)
+-- §127 직강 시간권 ① 새로 더하는 것 — 2027-01-02 부터 새로 산 시간권(표 5개 · 함수 · slot_bookings 트리거 1개 · 더하기만)
 --   course_terms 에 줄이 없는 강의에는 아무 일도 하지 않는다. 취소 규칙의 정본은 course_cancel_info 다(docs/course-cancel-info.md)
 -- ═══════════════════════════════════════════════════════════════════
 -- 강의 하나의 조건. 줄이 있으면 시간으로 세는 강의다.
---   pass = 2027-01-09 부터 새로 산 시간권(새 규칙) · converted = 전에 산 회차를 바꾼 시간(옛 규칙 · 기간 없음). 줄이 없으면 전에 산 회차다(옛 규칙)
+--   pass = 2027-01-02 부터 새로 산 시간권(새 규칙) · converted = 전에 산 회차를 바꾼 시간(옛 규칙 · 기간 없음). 줄이 없으면 전에 산 회차다(옛 규칙)
 create table if not exists public.course_terms (
   course_id    bigint primary key references public.courses(id) on delete restrict,
   origin       text not null check (origin in ('pass','converted')),
@@ -9459,7 +9529,7 @@ create table if not exists public.course_terms (
   created_by   text,
   created_at   timestamptz not null default now(),
   updated_at   timestamptz not null default now(),
-  constraint chk_course_terms_pass check (origin <> 'pass' or (paid_on is not null and paid_on >= date '2027-01-09' and paid_won is not null and ends_on is not null and ends_on >= paid_on)),
+  constraint chk_course_terms_pass check (origin <> 'pass' or (paid_on is not null and paid_on >= date '2027-01-02' and paid_won is not null and ends_on is not null and ends_on >= paid_on)),
   constraint chk_course_terms_converted check ((origin = 'converted') = (from_kind is not null) and (origin <> 'converted' or (ends_on is null and from_games is not null)))
 );
 alter table public.course_terms enable row level security;             -- 정책 없음 = 서버만
@@ -9973,7 +10043,7 @@ begin
   if not found then return null; end if;
   if r.pay_channel = 'groble' then v_order := course_order_(r.deposit_ref); end if;
   v_in := exists (select 1 from course_terms t where t.origin = 'pass' and (t.payreq_id = p_payreq_id or t.order_no = v_order));
-  if not v_in and (r.kind is distinct from '강의' or r.payment_id is not null or r.paid_on < date '2027-01-09') then return null; end if;
+  if not v_in and (r.kind is distinct from '강의' or r.payment_id is not null or r.paid_on < date '2027-01-02') then return null; end if;
   insert into course_refund_marks (key, payreq_id, order_no, day, partial, won)
     values (coalesce(p_key, p_payreq_id || ':' || p_day || ':' || coalesce(p_partial, false) || ':' || coalesce(v_won::text, '')), p_payreq_id, v_order, p_day, coalesce(p_partial, false), v_won)
     on conflict (key) do nothing;
@@ -10078,7 +10148,7 @@ begin
   end if;
   v_day := coalesce(p_paid_on, r.paid_on);
   if v_day is null then return jsonb_build_object('error','paid_on_needed'); end if;
-  if v_day < date '2027-01-09' then return jsonb_build_object('error','before_pass'); end if;      -- 새 규칙은 1월 9일부터 산 것만
+  if v_day < date '2027-01-02' then return jsonb_build_object('error','before_pass'); end if;      -- 새 규칙은 1월 2일부터 산 것만
   if v_day > (now() at time zone 'Asia/Seoul')::date then return jsonb_build_object('error','future_date'); end if;
   if p_level is not null and p_level not in ('초급반','중급반','심화반') then return jsonb_build_object('error','invalid_body'); end if;
   v_n := greatest(coalesce((to_jsonb(r)->>'quantity')::int, 1), 1);

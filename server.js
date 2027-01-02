@@ -1,6 +1,6 @@
 // MRI ACADEMY 통합 서버 (Railway · robust-embrace 서비스)
 // ─────────────────────────────────────────────────────────
-// POST /api/chat              — 상담 챗봇 (Anthropic 프록시, CLAUDE_KEY)
+// POST /api/chat              — 닫음(410 · 부르는 화면 없음)
 // GET  /api/stats             — 디스코드 역할별 현황 (DISCORD_TOKEN + GUILD_ID)
 // GET  /api/seasons           — PUBG 시즌 목록 (PUBG_API_KEY)
 // GET  /api/player            — 닉네임 → accountId
@@ -14,7 +14,7 @@
 // GET  /api/enrollment        — 레슨생 ∪ 수강생 (중복 제외) 카운트
 // ─────────────────────────────────────────────────────────
 // 한 프로세스. 누락 env는 해당 기능만 비활성, 나머지는 정상 동작.
-//   CLAUDE_KEY    없으면 /api/chat 비활성
+//   CLAUDE_KEY    없으면 피드백 글 다듬기 · 예약 한 줄 AI 해석 비활성
 //   DISCORD_TOKEN 없으면 /api/stats 비활성
 //   PUBG_API_KEY  없으면 PUBG 라우트 비활성
 
@@ -44,7 +44,7 @@ const killraceSeason = require("./killrace-season.cjs");     // 동시 2파티 �
 // 역할군 이벤트(18회 · 43시즌부터) — 신청 · 검증 · drand 추첨 · 지급 기록. 설계 docs/role-event-bot-design.md · DDL §85 · 시험 scripts/role-event.test.cjs
 const roleEvent = require("./role-event.cjs");
 const slashCommands = require("./slash-commands.cjs");   // 봇 슬래시 명령 목록(A 노출 · B 숨김 · C 미등록 · 12/2)
-const clanRegistryMod = require("./clan-registry.cjs");  // GmI /등록계 1인 최대 2계정(MAX 2 · Item #86 · 2026-12-04)
+const clanRegistryMod = require("./clan-registry.cjs");  // GmI /등록계 플랫폼별 최대 2계정(카배 2+스배 2=총 4 · 46시즌+ 최고 전적 1개 · PKL · 항목 1285)
 // G드컵 API 순수 헬퍼 (#120 contact 갱신 · #123 confirmedOnly · #124 팀 브랜드 시즌 필터)
 const gdcupHelpers = require("./gdcup-helpers.cjs");
 // 방송용 경쟁전 현황(오너 방송 OBS 띠) — 읽기 전용 · 시험 scripts/ranked-live.test.cjs
@@ -147,19 +147,9 @@ function rateLimited(ip) {
   if (hits.size > 5000) hits.clear();
   return arr.length > max;
 }
-// 챗봇 일일 전역 쿼터 — IP 스푸핑과 무관하게 총 호출량 상한(비용 방어)
-let chatDay = "", chatDayCount = 0;
-const CHAT_DAILY_MAX = 500;
-function chatDailyExceeded() {
-  const today = new Date().toISOString().slice(0, 10);
-  if (today !== chatDay) { chatDay = today; chatDayCount = 0; }
-  if (chatDayCount >= CHAT_DAILY_MAX) return true;
-  chatDayCount++;
-  return false;
-}
 // 라우트별 레이트리밋 미들웨어 — 위 rateLimited와 같은 방식이고 버킷만 이름별로 분리한다.
 // express-rate-limit을 쓰지 않는 이유: 단일 인스턴스라 공유 store가 불필요하고,
-// 이 패턴은 /api/chat에서 이미 가동 중이다. 의존성을 늘리지 않는 쪽을 택했다.
+// 이 패턴은 신청 라우트들에서 이미 가동 중이다. 의존성을 늘리지 않는 쪽을 택했다.
 // (CodeQL은 커스텀 리미터를 인식하지 못해 경고가 남을 수 있다 — 실제 방어가 목적)
 // reject(res, retryAfter) — 선택. 429 본문을 라우트군이 정한다. 기본은 { error: "too_many_requests", retry_after }
 //   (gdcup-score 등 기존 프론트가 이 형태를 읽는다). 포털·예약 라우트는 정본 부록 A 한 형태
@@ -364,31 +354,9 @@ function extractDate(s = "") {
   if (m) return `${m[1]}-${String(m[2]).padStart(2, "0")}-${String(m[3]).padStart(2, "0")}`;
   return null;
 }
-// Claude(Haiku) 정제 + 민감 마스킹 → 다듬은 본문 텍스트(or null)
-async function cleanFeedback(raw) {
-  const KEY = process.env.CLAUDE_KEY;
-  if (!KEY) return null;
-  const sys = `너는 배그 코칭학원의 강의 피드백을 '공개 홍보용'으로 다듬는 편집기다. 규칙:
-- 오탈자·띄어쓰기·줄바꿈을 자연스럽게 교정한다.
-- 학생의 실명/닉네임/계정/디스코드 등 개인 식별정보는 모두 "수강생"으로 바꾼다.
-- 특정인을 깎아내리거나 창피를 줄 수 있는 표현은 중립적·긍정적으로 순화한다(예: "X 못함" → "X를 더 다듬는 중").
-- 내용과 의미는 보존한다. 게임 용어(포탑·연막·1선 등)는 그대로 둔다.
-- 새로운 정보를 지어내지 않는다.
-- 출력은 다듬은 본문 텍스트만. 머리말·설명·따옴표 없이.`;
-  try {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": KEY, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({
-        model: "claude-haiku-4-5-20251001", max_tokens: 800, system: sys,
-        messages: [{ role: "user", content: String(raw).slice(0, 4000) }],
-      }),
-    });
-    const data = await r.json();
-    if (!r.ok) { console.error("fb_clean_error", r.status, data?.error?.type); return null; }
-    return (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n").trim() || null;
-  } catch (e) { console.error("fb_clean_exc", e?.message); return null; }
-}
+// 정제 · 이름 가리기 → feedback-clean.cjs(보내기 전에 수강생 이름 · 닉네임 · 연락처를 가린다 · 못 가렸으면 AI 를 부르지 않는다)
+const { createFeedbackCleaner, PUBLISH_OPEN: FB_PUBLISH_OPEN } = require("./feedback-clean.cjs");
+const cleanFeedback = createFeedbackCleaner({ sbSelect, key: process.env.CLAUDE_KEY });
 
 // ── 연타 방지: 유저·타입별 쿨다운 + 동일내용 중복 차단 (인메모리) ──
 const lastPost = new Map(); // `${type}:${uid}` -> { t, content }
@@ -708,7 +676,7 @@ const SYSTEM_TEMPLATE = `당신은 "MRI ACADEMY(GmI 배그강의)" 상담 도우
 - 위 목록에 없는 시간·회차·금액·상품은 존재하지 않습니다. 절대 만들어 내지 말고, 목록에 없으면 상담 연결로 안내하세요.
 - 입금: 토스뱅크 1002-4781-4797 [무리 아카데미]. (결제·증빙은 상담에서 안내)
 - 가격은 위 금액 하나뿐입니다. 정가 · 특가 · 할인 · 「곧 오른다」는 말을 하지 마세요(2026-11-02 오너). 회당 금액을 따로 계산해 안내하지 마세요.
-- **수업 시간: 원하는 요일과 시간을 남겨 주시면 확인하고 알려 드립니다.** 새벽이나 심야도 남길 수 있습니다. 여는 시간은 디스코드에서 알려 드립니다. 특정 요일이나 시각을 연다, 닫는다고 말하지 말고 시간이 확정됐다고 말하지 마세요.
+- **수업 시간: 원하는 요일과 시간을 남겨 주시면 확인하고 알려 드립니다.** 새벽이나 심야도 남길 수 있습니다. **수요일과 일요일 18:30~22:00은 불가합니다.** 여는 시간은 디스코드에서 알려 드립니다. 그 밖의 요일·시각을 임의로 연다·닫는다고 말하지 말고 시간이 확정됐다고 말하지 마세요.
 - 클랜: 이번 시즌 스팀 기준(경쟁전 가능 스팀 아이디 필요). 카카오 추후 오픈. 레슨·강의는 카카오/스팀 모두 가능.
 - 추천 기준: 다이아 2 · 300딜 이하면 개인레슨 먼저 추천.
 - 레벨 테스트 절차(요약): 레벨 테스트 → 다시보기 분석 → 방향성 → 맞춤 진행. 상세는 아래 [레벨 테스트 진행 방식] 참고.
@@ -771,41 +739,9 @@ async function chatSystem() {
   return chatSystemCache;
 }
 
-app.post("/api/chat", async (req, res) => {
-  try {
-    const KEY = process.env.CLAUDE_KEY;
-    if (!KEY) return res.status(503).json({ error: "chat_disabled_no_key" });
-    const ip = req.headers["x-forwarded-for"]?.split(",")[0] || req.ip;
-    if (rateLimited(ip)) return res.status(429).json({ error: "too_many_requests" });
-    if (chatDailyExceeded()) return res.status(429).json({ error: "daily_quota_exceeded" });
-
-    let messages = Array.isArray(req.body?.messages) ? req.body.messages : null;
-    if (!messages && typeof req.body?.message === "string") {
-      messages = [{ role: "user", content: req.body.message }];
-    }
-    if (!messages || messages.length === 0) return res.status(400).json({ error: "no_message" });
-    messages = messages
-      .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-      .slice(-20)
-      .map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }));
-
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": KEY, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: "claude-haiku-4-5-20251001", max_tokens: 600, system: await chatSystem(), messages }),
-    });
-    const data = await r.json();
-    if (!r.ok) {
-      console.error("anthropic_error", r.status, data?.error?.type);
-      return res.status(502).json({ error: "upstream_error", detail: data?.error?.type });
-    }
-    const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-    res.json({ reply: text || "잠시 후 다시 시도해 주세요!" });
-  } catch (e) {
-    console.error("chat_error", e);
-    res.status(500).json({ error: "server_error" });
-  }
-});
+// 부르는 화면이 없어 닫았다(2026-12-31 · 사이트 · 수강생 앱 · 트레이너 앱 확인). 손님 글이 바깥 AI 로 나가는 길을 남기지 않는다.
+//   위 안내문은 다시 열 때를 위해 남긴다(가격 문구 시험이 지키고 있다).
+app.post("/api/chat", (_req, res) => res.status(410).json({ error: "chat_closed" }));
 
 // ═══════════════════ 디스코드 현황 ════════════════════════
 const TARGETS = [
@@ -1137,7 +1073,7 @@ if (process.env.DISCORD_TOKEN) {
     }
     try {
       // set() 은 이 길드 명령을 통째로 바꾼다 — 여기 없는 명령은 사라진다. 로그를 배열에서 뽑아 누락을 부팅 로그로 확인한다.
-      // GmI = 클랜 전용(§9.69.4 · 총무 11/12 「GmI 쪽 버튼만 떼」): /등록계(클랜 등록계 · PWS 출전 자격) + 킬내기만.
+      // GmI = 클랜 전용(§9.69.4 · 총무 11/12 「GmI 쪽 버튼만 떼」): /등록계(클랜 등록계 · PKL 출전 자격) + 킬내기만.
       // 수업 · 결제 · 연결 · 수강생 명령은 메인 길드(MRI ACADEMY)에만 있다 — 이 set() 이 GmI 에 남아 있던 옛 등록을 지운다.
       const list = slashCommands.gmiGuildCommands();
       await client.application.commands.set(list, guildId);
@@ -1166,6 +1102,9 @@ if (process.env.DISCORD_TOKEN) {
     // 디스코드 피드백 이관 드라이런(feedback-scan.cjs · 읽기 전용 · 10/1) — 기동 1분 30초 뒤 한 번(같은 token 은 다시 안 돈다)
     if (hasSupabase()) setTimeout(() => feedbackScan.maybeRun(FEEDBACK_SCAN_TOKEN)
       .catch((e) => console.error("fbimport_scan", e?.message)), 90_000);
+    // 레슨 피드백 서버의 「메시지 관리」 권한 유무를 로그에 한 줄씩(feedback-perms.cjs · 읽기만)
+    if (hasSupabase()) setTimeout(() => require("./feedback-perms.cjs").createPermReport({ sbSelect, getClient: () => client }).run()
+      .catch((e) => console.error("fbperm", e?.status || "", e?.message)), 75_000);
     // 이관 실행 요청 확인(§57) — 1분마다 ops_state 한 번 읽는다. 새 요청이 없으면 그걸로 끝난다.
     if (hasSupabase()) setInterval(() => feedbackImport.poll()
       .catch((e) => console.error("fbimport_poll", e?.status || "", e?.message)), 60_000);
@@ -1994,8 +1933,8 @@ if (process.env.DISCORD_TOKEN) {
     } catch (e) { console.error("total_played", e?.status || "fail"); return 0; }
   }
 
-  // ── /등록계 명의 확인 & 1인 최대 2계정(MAX 2 · Item #86 · 2026-12-04 오너 확정) ──
-  // 1군(GmI) 등록계 = 본인 명의 + 계정거래·양도 이력 없는 계정만(1인 최대 2개).
+  // ── /등록계 명의 확인 & 플랫폼별 최대 2계정(카배 2 + 스배 2 = 총 4계정 · 항목 1285) ──
+  // 1군(GmI) 등록계 = 본인 명의 + 계정거래·양도 이력 없는 계정만(카카오 최대 2 + 스팀 최대 2 = 총 4개).
   // 확인 버튼을 통과해야 등록이 진행된다(PUBG 조회도 확인 후에 — 10 RPM 낭비 방지).
   // 대기 상태는 메모리 보관: 봇 재기동 시 사라지지만 /등록계 재실행이면 되므로 DB에 남기지 않는다.
   const REG_PENDING = new Map();                 // discord_id → { platform, ign, realName, activeHours, isReturning, at }
@@ -2010,7 +1949,7 @@ if (process.env.DISCORD_TOKEN) {
     const btns = accounts.slice(0, 5).map((r) =>
       new ButtonBuilder()
         .setCustomId(`regdel:${r.id}`)
-        .setLabel(`🗑️ ${String(r.pubg_name || "").slice(0, 40)} 등록 해제`)
+        .setLabel(`🗑️ [${clanRegistryMod.platformLabel(r.platform)}] ${String(r.pubg_name || "").slice(0, 32)} 해제`)
         .setStyle(ButtonStyle.Danger)
     );
     return [new ActionRowBuilder().addComponents(...btns)];
@@ -2074,19 +2013,21 @@ if (process.env.DISCORD_TOKEN) {
     } catch (e) { console.error("regxfer_notify", e?.message); }
   });
 
-  // 등록 실행 로직(PUBG 실존확인 → 최대 2계정 판정 → SCD-2 이력 + clan_registry 반영). 확인 버튼에서 호출.
+  // 등록 실행 로직(PUBG kakao/steam 실존확인 → 플랫폼별 최대 2계정(총 4) 판정 → SCD-2 이력 + clan_registry 반영). 확인 버튼에서 호출.
   async function runRegistryRegister(itx, p) {
-    const { platform, ign, realName, activeHours, pwsEligible, isReturning } = p;
+    const { platform, ign, realName, activeHours, pklEligible, pwsEligible, isReturning } = p;
+    const effectivePklEligible = typeof pklEligible === "boolean" ? pklEligible : pwsEligible;
+    const shard = clanRegistryMod.pubgShardOf(platform);
     const season = PUBG_CUR_SEASON_NUM;   // 스냅샷 파이프라인과 공유하는 단일 시즌 상수
     try {
-      // 1) PUBG 실존 확인 (닉→accountId, I/l/i/1·o/O/0 변형 재시도)
+      // 1) PUBG 실존 확인 (kakao/steam 샤드 · 닉→accountId, I/l/i/1·o/O/0 변형 재시도)
       let player;
-      try { player = await findPlayer(platform, ign); }
+      try { player = await findPlayer(shard, ign); }
       catch (e) {
         if (e?.status === 404) {
           const tried = nameVariants(ign).slice(0, 8).join(", ");
           return itx.editReply({
-            content: `❌ "${ign}" 닉을 찾을 수 없어요(${platform}). dak.gg에서 정확한 닉 확인 후 다시 입력해 주세요.\n시도한 변형: ${tried}`,
+            content: `❌ "${ign}" 닉을 찾을 수 없어요(${clanRegistryMod.platformLabel(shard)}). dak.gg에서 정확한 닉 확인 후 다시 입력해 주세요.\n시도한 변형: ${tried}`,
             components: [],
           });
         }
@@ -2094,21 +2035,44 @@ if (process.env.DISCORD_TOKEN) {
       }
       const accountId = player.id;
       const resolvedName = player.attributes?.name || ign;
-      // 2) 현시즌 티어 카드 (tierLabel은 Crystal 등 원문 티어 그대로 표기)
+      // 2) 현시즌 티어 카드 (kakao/steam 샤드 · tierLabel은 Crystal 등 원문 티어 그대로 표기)
       let tierText = "랭크 기록 없음";
-      try { const snap = await pubgRankedByAccount(platform, accountId); if (snap.hasRanked) tierText = `${snap.tierLabel}${snap.bestRP ? " · " + snap.bestRP + "RP" : ""}`; }
+      let currentSnap = null;
+      try {
+        currentSnap = await pubgRankedByAccount(shard, accountId);
+        if (currentSnap.hasRanked) tierText = `${currentSnap.tierLabel}${currentSnap.bestRP ? " · " + currentSnap.bestRP + "RP" : ""}`;
+      }
       catch (_) { /* 랭크 조회 실패는 무시 — 등록 자체는 진행 */ }
-      // 3) 1인 최대 2계정 판정 + DB 반영 (동일 닉/계정이면 갱신 · 1계정 보유 시 2번째 추가 · 2계정 초과 시 차단)
+      // 3) 플랫폼별 최대 2계정(카카오 2 + 스팀 2 = 총 4계정) 판정 + DB 반영
       const result = await clanRegistry.registerAccount({
         discordId: itx.user.id,
         discordName: itx.user.globalName || itx.user.username,
-        realName, platform, pubgName: resolvedName, accountId, activeHours, pwsEligible, season,
+        realName, platform: shard, pubgName: resolvedName, accountId, activeHours, pklEligible: effectivePklEligible, season,
       });
-      if (!result.ok && result.reason === "max_accounts_exceeded") {
+      if (!result.ok && (result.reason === "platform_limit_exceeded" || result.reason === "max_accounts_exceeded")) {
         return itx.editReply({
-          content: clanRegistryMod.buildMaxReachedMessage(result.existing, result.maxAccounts),
+          content: clanRegistryMod.buildMaxReachedMessage(result.existing, {
+            platform: shard,
+            maxPerPlatform: result.maxPerPlatform,
+            maxAccounts: result.maxAccounts,
+          }),
           components: buildRegistryUnregisterRows(result.existing),
         });
+      }
+      // 3.5) 46시즌+ 다계정 보유 시 카카오·스팀 통합 최고 전적 1개 산출 (실패 시 비차단)
+      let bestTierText = null;
+      if (result.accounts.length > 1 && clanRegistryMod.isKakaoRankedEligibleSeason(season)) {
+        try {
+          const preloaded = new Map();
+          if (currentSnap) preloaded.set(`${shard}:${accountId}`, currentSnap);
+          const bestRes = await clanRegistryMod.fetchBestSeasonRecord({
+            accounts: result.accounts,
+            season,
+            fetchRanked: (s, aid) => pubgRankedByAccount(s, aid),
+            preloaded,
+          });
+          bestTierText = clanRegistryMod.formatBestRecordSummary(bestRes.best);
+        } catch (_) { /* 최고 전적 보조 표시 실패는 등록 완료를 막지 않음 */ }
       }
       // 4) 응답 카드 + 등록 목록 + 정책 안내
       await itx.editReply({
@@ -2117,12 +2081,14 @@ if (process.env.DISCORD_TOKEN) {
           isSecondAccount: result.isSecondAccount,
           season,
           resolvedName,
-          platform,
+          platform: shard,
           tierText,
+          bestTierText,
           activeHours,
-          pwsEligible,
+          pklEligible: effectivePklEligible,
           isReturning,
           accounts: result.accounts,
+          maxPerPlatform: result.maxPerPlatform,
           maxAccounts: result.maxAccounts,
         }),
         components: [],
@@ -2132,7 +2098,13 @@ if (process.env.DISCORD_TOKEN) {
         await warnOnce(
           "clan_registry_max2_ddl",
           "legacy_unique",
-          "⚠️ clan_registry에 구 unique(discord_id, season) 제약이 남아 2번째 등록계 추가가 실패했습니다. supabase_admin_panel.sql §118 DDL을 실행해 주세요."
+          "⚠️ clan_registry에 구 unique(discord_id, season) 제약이 남아 추가 등록이 실패했습니다. supabase_admin_panel.sql §118·§121 DDL을 실행해 주세요."
+        );
+      } else if (e?.code === "LEGACY_MAX_TWO_TRIGGER") {
+        await warnOnce(
+          "clan_registry_max4_ddl",
+          "legacy_max_two",
+          "⚠️ clan_registry에 구 MAX 2 트리거(§118)가 남아 플랫폼별 2계정(총 4계정) 추가가 실패했습니다. supabase_admin_panel.sql §121 DDL을 실행해 주세요."
         );
       }
       console.error("registry_register_failed", e?.message);   // 서버 로그는 상세 유지
@@ -2140,7 +2112,7 @@ if (process.env.DISCORD_TOKEN) {
     }
   }
 
-  // ── /등록계 : 조회 · 해제 · 입력 접수 → 명의 확인 버튼 제시 (1인 최대 2계정) ──
+  // ── /등록계 : 조회 · 해제 · 입력 접수 → 명의 확인 버튼 제시 (카카오 2 + 스팀 2 = 총 4계정) ──
   client.on("interactionCreate", async (itx) => {
     if (!itx.isChatInputCommand() || itx.commandName !== "등록계") return;
     if (!process.env.SUPABASE_URL) return itx.reply({ content: "DB 연동 준비 전이에요. 운영진에게 문의해 주세요.", ephemeral: true });
@@ -2166,7 +2138,7 @@ if (process.env.DISCORD_TOKEN) {
         });
       }
 
-      // 2) 등록 해제 (/등록계 작업:unregister [인게임닉])
+      // 2) 등록 해제 (/등록계 작업:unregister [플랫폼] [인게임닉])
       if (action === "unregister") {
         if (!ign) {
           const existing = await clanRegistry.listUserAccounts(itx.user.id, season);
@@ -2174,19 +2146,24 @@ if (process.env.DISCORD_TOKEN) {
             return itx.editReply({ content: `📋 현재 등록된 계정이 없어요. (시즌 ${season})`, components: [] });
           }
           return itx.editReply({
-            content: `🗑️ 해제할 등록계를 선택해 주세요. (시즌 ${season} · ${existing.length}/${clanRegistryMod.MAX_CLAN_REGISTRY_PER_USER}개)\n${clanRegistryMod.formatAccountList(existing)}`,
+            content: `🗑️ 해제할 등록계를 선택해 주세요. (시즌 ${season} · ${clanRegistryMod.formatPlatformSlotSummary(existing)})\n${clanRegistryMod.formatAccountList(existing)}`,
             components: buildRegistryUnregisterRows(existing),
           });
         }
-        const res = await clanRegistry.unregisterAccount({ discordId: itx.user.id, season, pubgName: ign });
+        const res = await clanRegistry.unregisterAccount({
+          discordId: itx.user.id,
+          season,
+          pubgName: ign,
+          platform: platform || undefined,
+        });
         if (!res.ok) {
           return itx.editReply({
-            content: `❌ 등록된 계정에서 **"${ign}"**을(를) 찾지 못했어요.\n\n📋 현재 등록된 계정 (${res.totalCount}/${res.maxAccounts}개)\n${clanRegistryMod.formatAccountList(res.existing)}`,
+            content: `❌ 등록된 계정에서 **"${ign}"**을(를) 찾지 못했어요.\n\n📋 현재 등록된 계정 (${clanRegistryMod.formatPlatformSlotSummary(res.existing)})\n${clanRegistryMod.formatAccountList(res.existing)}`,
             components: buildRegistryUnregisterRows(res.existing),
           });
         }
         return itx.editReply({
-          content: `🗑️ 등록계 해제 완료 — **${res.removed.pubg_name}** (${clanRegistryMod.platformLabel(res.removed.platform)})\n\n📋 남은 등록계 (${res.totalCount}/${res.maxAccounts}개)\n${clanRegistryMod.formatAccountList(res.remaining)}\n\n새 계정을 등록하려면 \`/등록계\`를 다시 실행해 주세요.`,
+          content: `🗑️ 등록계 해제 완료 — **${res.removed.pubg_name}** (${clanRegistryMod.platformLabel(res.removed.platform)})\n\n📋 남은 등록계 (${clanRegistryMod.formatPlatformSlotSummary(res.remaining)})\n${clanRegistryMod.formatAccountList(res.remaining)}\n\n새 계정을 등록하려면 \`/등록계\`를 다시 실행해 주세요.`,
           components: buildRegistryUnregisterRows(res.remaining),
         });
       }
@@ -2203,7 +2180,11 @@ if (process.env.DISCORD_TOKEN) {
       const preDecision = clanRegistryMod.decideRegistryAction(existing, { platform, pubgName: ign, accountId: null });
       if (preDecision.action === "block") {
         return itx.editReply({
-          content: clanRegistryMod.buildMaxReachedMessage(existing, preDecision.maxAccounts),
+          content: clanRegistryMod.buildMaxReachedMessage(existing, {
+            platform,
+            maxPerPlatform: preDecision.maxPerPlatform,
+            maxAccounts: preDecision.maxAccounts,
+          }),
           components: buildRegistryUnregisterRows(existing),
         });
       }
@@ -2248,12 +2229,12 @@ if (process.env.DISCORD_TOKEN) {
       });
       if (!res.ok) {
         return itx.editReply({
-          content: `이미 해제된 계정이거나 찾을 수 없어요.\n\n📋 현재 등록된 계정 (${res.totalCount}/${res.maxAccounts}개)\n${clanRegistryMod.formatAccountList(res.existing)}`,
+          content: `이미 해제된 계정이거나 찾을 수 없어요.\n\n📋 현재 등록된 계정 (${clanRegistryMod.formatPlatformSlotSummary(res.existing)})\n${clanRegistryMod.formatAccountList(res.existing)}`,
           components: buildRegistryUnregisterRows(res.existing),
         });
       }
       return itx.editReply({
-        content: `🗑️ 등록계 해제 완료 — **${res.removed.pubg_name}** (${clanRegistryMod.platformLabel(res.removed.platform)})\n\n📋 남은 등록계 (${res.totalCount}/${res.maxAccounts}개)\n${clanRegistryMod.formatAccountList(res.remaining)}\n\n새 계정을 등록하려면 \`/등록계\`를 다시 실행해 주세요.`,
+        content: `🗑️ 등록계 해제 완료 — **${res.removed.pubg_name}** (${clanRegistryMod.platformLabel(res.removed.platform)})\n\n📋 남은 등록계 (${clanRegistryMod.formatPlatformSlotSummary(res.remaining)})\n${clanRegistryMod.formatAccountList(res.remaining)}\n\n새 계정을 등록하려면 \`/등록계\`를 다시 실행해 주세요.`,
         components: buildRegistryUnregisterRows(res.remaining),
       });
     } catch (e) {
@@ -2287,9 +2268,9 @@ if (process.env.DISCORD_TOKEN) {
         components: [],
       });
     }
-    const pwsEligible = itx.customId === "regown_ok";   // 자기신고 boolean만 남긴다(나이·생년월일 미저장)
+    const pklEligible = itx.customId === "regown_ok";   // PKL 출전 자격 자기신고 boolean만 남긴다(나이·생년월일 미저장)
     await itx.update({ content: "✅ 확인됨. 등록 진행 중…", components: [] });
-    await runRegistryRegister(itx, { ...pending, pwsEligible });
+    await runRegistryRegister(itx, { ...pending, pklEligible, pwsEligible: pklEligible });
   });
 
   // ── /수강생등록 : 신규 수강생 명단 등록 (students + 시트 레슨로그 행) ──
@@ -4045,6 +4026,9 @@ if (process.env.DISCORD_TOKEN) {
       if (passOfRequest(q)) await itx.deferUpdate().catch(() => {});   // 시간까지 넣으면 3초를 넘길 수 있어 먼저 받았다고 답한다
       passed = await passPay.apply(reqId, itx.user.id);         // 못 넣어도 승인은 그대로다 — 결과를 카드에 적고 다시 넣는 버튼을 단다
       emitPaymentConfirmed({ requestId: reqId, kind: q.kind, games: q.games, studentId: target.id, trainerId: q.trainer_id || null }).catch(() => {});   // Item 687 · 기본 OFF
+      if (typeof paymentRoleGranter !== "undefined" && paymentRoleGranter?.grantForPayment) {
+        paymentRoleGranter.grantForPayment({ requestId: reqId, kind: q.kind, games: q.games, studentId: target.id, trainerId: q.trainer_id || null, memo: q.memo || "", amount: q.amount ?? null }).catch(() => {});
+      }
       // 유료 레슨·세트 승인 시 done/paused/prospect 자동 active 전환 + trainer_id 빈칸 채움(Item #680)
       if (isEligibleKind(q.kind)) {
         await ensureStudentActiveOnPayment(
@@ -4331,7 +4315,7 @@ if (process.env.DISCORD_TOKEN) {
     await itx.deferReply({ ephemeral: true });
     const season = itx.options.getInteger("시즌") || PUBG_CUR_SEASON_NUM;
     try {
-      const rows = await sbSelect("clan_registry", `select=discord_id,pubg_name,account_id,active_hours,ownership_confirmed&season=eq.${season}`);
+      const rows = await sbSelect("clan_registry", `select=discord_id,platform,pubg_name,account_id,active_hours,ownership_confirmed&season=eq.${season}`);
       const summary = clanRegistryMod.summarizeSeasonStatus(rows);
       const regByDiscord = summary.discordIds;
       // 명의 확인(계정 정책 v2) — 확인 단계 도입 전 등록분은 미확인으로 남는다
@@ -4372,7 +4356,7 @@ if (process.env.DISCORD_TOKEN) {
           pendLine = `\n\n⏳ 전환 승인 대기 **${pend.length}건** — 오너 DM 버튼으로 처리\n`
             + pend.map((r) => `· #${r.id} ${r.from_pubg_name} → ${r.to_pubg_name} (${r.tier}, ${String(r.requested_at).slice(0, 10)} 신청)`).join("\n");
       } catch (_) {}
-      await itx.editReply(`📋 등록계 현황 (시즌 ${season})\n등록 ${summary.uniqueMembers}명 · ${summary.totalAccounts}계정 (2계정 보유 ${summary.multiAccountMembers}명)\n${hourLine}\n${confirmLine}\n\n${unregLine}\n\n${dupLine}${pendLine}`);
+      await itx.editReply(`📋 등록계 현황 (시즌 ${season})\n등록 ${summary.uniqueMembers}명 · ${summary.totalAccounts}계정 (스팀 ${summary.steamAccounts} · 카카오 ${summary.kakaoAccounts} · 다계정 보유 ${summary.multiAccountMembers}명)\n${hourLine}\n${confirmLine}\n\n${unregLine}\n\n${dupLine}${pendLine}`);
     } catch (e) {
       console.error("registry_status_failed", e?.message);
       await itx.editReply("현황 조회 중 오류가 났어.");
@@ -4737,8 +4721,9 @@ if (process.env.DISCORD_TOKEN) {
         const raw = (msg.content || "").trim();
         if (raw.length < 15) return; // 너무 짧으면 무시
         const trainer = FB_TRAINERS[msg.guild.id] || msg.guild.name || "트레이너";
-        const cleaned = await cleanFeedback(raw);
-        if (!cleaned) return;
+        const done = await cleanFeedback(raw, { channelName: meta.studentRaw, channelId: msg.channel.id });
+        if (!done) return;
+        const cleaned = done.body;
         const alias = aliasOf(meta.studentRaw);
         const lessonDate = extractDate(raw) || new Date(msg.createdTimestamp).toISOString().slice(0, 10);
         let row;
@@ -4757,16 +4742,17 @@ if (process.env.DISCORD_TOKEN) {
           const ch = await client.channels.fetch(FB_REVIEW_CH);
           const preview =
             "🆕 **피드백 승인 대기**\n" +
+            (done.byAi ? "" : "🖐 AI로 다듬지 않은 글 · 이름이 남아 있으면 ❌\n") +
             `· 트레이너 **${trainer}**  · 그룹 **${meta.grp}**  · 학생 **${alias}**  · 날짜 ${lessonDate}\n` +
             "────────────\n" + cleaned.slice(0, 1500) + "\n────────────\n" +
-            "✅ = 사이트 공개  ·  ❌ = 반려";
+            (FB_PUBLISH_OPEN ? "✅ = 사이트 공개  ·  ❌ = 반려" : "지금은 사이트에 올리지 않음(공개 동의받는 자리 준비 중)  ·  ❌ = 반려");
           stage = "send";
           const pm = await ch.send(preview);
           stage = "patch_review_msg";
           await sbPatch("feedback", `id=eq.${row.id}`, { review_msg: pm.id });
           stage = "react";
           // 여기서 실패해도 카드와 행은 이미 살아 있다 — 따로 잡아 단계만 남기고 넘어간다.
-          try { await pm.react("✅"); await pm.react("❌"); }
+          try { if (FB_PUBLISH_OPEN) await pm.react("✅"); await pm.react("❌"); }
           catch (e) { console.error(`fb_preview react 실패 ch=${FB_REVIEW_CH} msg=${pm.id} code=${e?.code}`, e?.message); }
           console.log(`[fb] 검수 카드 게시 feedback_id=${row.id} msg=${pm.id}`);
         } catch (e) {
@@ -4787,7 +4773,9 @@ if (process.env.DISCORD_TOKEN) {
         const rows = await sbSelect("feedback", `review_msg=eq.${reaction.message.id}&select=id`);
         if (!rows?.length) return;
         const id = rows[0].id;
-        if (emoji === "✅") {
+        if (emoji === "✅" && !FB_PUBLISH_OPEN) {
+          try { await reaction.message.reply("🔒 공개하지 않았습니다 — 수강생에게 공개 동의를 받는 자리가 아직 없습니다."); } catch {}
+        } else if (emoji === "✅") {
           await sbPatch("feedback", `id=eq.${id}`, { published: true, rejected: false });
           try { await reaction.message.reply("✅ 공개 완료 — 사이트에 노출됩니다."); } catch {}
         } else {
@@ -6224,7 +6212,7 @@ app.post("/api/trainer-apply", async (req, res) => {
 app.get("/", (_req, res) =>
   res.send(
     "MRI ACADEMY server OK" +
-    " · chat=" + (process.env.CLAUDE_KEY ? "on" : "off") +
+    " · chat=closed" +
     " · stats=" + CACHE.status +
     " · pubg=" + (process.env.PUBG_API_KEY ? "on" : "off") +
     " · apply=" + (process.env.DISCORD_APPLY_WEBHOOK ? "on" : "off") +
@@ -7793,12 +7781,26 @@ const depositFirst = depositFirstMod.createDepositFirst({
     return r.ok;
   },
 });
+// MRI ACADEMY 디코 역할 연동 — 앱 입장 권한 확장(상담·레슨생·수강생·이무리) + 결제 완료 시 역할 멱등 자동 부여
+const discordPortalRoles = require("./discord-portal-roles.cjs");
+const portalRoleGate = discordPortalRoles.createPortalRoleGate({
+  getClient: () => botClient,
+  guildId: () => process.env.GUILD_ID,
+});
+const paymentRoleGranter = discordPortalRoles.createPaymentRoleGranter({
+  getClient: () => botClient,
+  guildId: () => process.env.GUILD_ID,
+  sbSelect,
+  onGranted: (discordId) => portalRoleGate.clearCache(discordId),
+});
+
 const bankMatch = require("./bank-match.cjs").createBankMatch({
   levelTest: depositFirst,                                            // 레벨 테스트비와 같은 입금 글에 기다리는 신청 단추(§9.93)
   applyPass: (requestId, by) => passPay.apply(requestId, by),            // 직강 시간권이면 산 시간을 넣는다(pass-payment.cjs)
-  // 통장 짝 반영 승인 → 담당이 비었으면 고르기 DM(§9.90) · 유비서 결제 확인 안내(Item 687 · 기본 OFF)
+  // 통장 짝 반영 승인 → 담당이 비었으면 고르기 DM(§9.90) · 디코 역할 자동 부여 · 유비서 결제 확인 안내(Item 687 · 기본 OFF)
   afterApprove: (info) => {
     if (info && info.trainerId == null) trainerPick.tick().catch((e) => console.error("trainer_pick", e?.status || e?.message));
+    paymentRoleGranter.grantForPayment(info).catch(() => {});
     return emitPaymentConfirmed(info);
   },
   sbSelect, sbPatch, sbInsert, levelTestFee: () => require("./intake-api.cjs").levelTestWon(),
@@ -7816,7 +7818,10 @@ const bankMatch = require("./bank-match.cjs").createBankMatch({
 });
 // 통장 알림 채널 한 줄(주문함 11/27 「입금알림 연동」 · bank-channel.cjs) — 봇 쪽에서 붙인다(아래 lesson-rooms 옆). 없으면 조용히 넘어간다.
 let bankChannel = null;
-bankAlerts.createBankAlerts({ insert: (row) => sbInsert("bank_alerts", row), afterSave: (row) => bankMatch.onSaved(row),
+// 통장 알림 폰이 살아 있는지(docs/bank-alerts.md §14 · bank-phone.cjs) — 폰이 보낸 신호의 때만 ops_state 에 · 끊김 · 이어짐은 원장 DM
+const bankPhone = require("./bank-phone.cjs").createBankPhone({ get: opsStateGetStrict, set: opsStateSetStrict,
+  dm: (text) => discordDM(process.env.MRI_OWNER_ID, text), off: () => String(process.env.BANK_ALERT_SILENCE_ENABLED || "").trim() === "0" });
+bankAlerts.createBankAlerts({ onPing: (kind) => bankPhone.onPing(kind), insert: (row) => sbInsert("bank_alerts", row), afterSave: (row) => bankMatch.onSaved(row),
   // 글자가 똑같은 입금 알림이 또 왔을 때 앞 줄(§9.45.8) — 1분이 지났으면 저장하고 원장에게 새 입금인지 묻는다
   lastSame: async (row) => (await sbSelect("bank_alerts", `select=id,received_at,match_kind,match_ref&account_key=eq.${encodeURIComponent(row.account_key)}&direction=eq.in&amount=eq.${Number(row.amount)}&${row.counterparty ? `counterparty=eq.${encodeURIComponent(row.counterparty)}` : "counterparty=is.null"}&order=received_at.desc&limit=1`))[0] || null,
   onSaved: (row) => (bankChannel ? bankChannel.onSaved(row) : null),
@@ -8496,7 +8501,7 @@ app.get("/api/progress-public", async (_req, res) => {
 // [공개] 코칭 기록 — feedback(published=true) 최신 50건, 완전 익명 + 본문 사전 필터
 app.get("/api/feedback-public", async (_req, res) => {
   try {
-    if (!process.env.SUPABASE_URL) return res.json({ updatedAt: null, items: [] });
+    if (!FB_PUBLISH_OPEN || !process.env.SUPABASE_URL) return res.json({ updatedAt: null, items: [] });
     if (PUB_CACHE.feed && Date.now() - PUB_CACHE.feedAt < PUB_TTL) return res.json(PUB_CACHE.feed);
     const rows = await sbSelect("feedback",
       "published=eq.true&select=trainer,student_alias,lesson_date,body,created_at" +
@@ -8598,7 +8603,10 @@ app.get("/api/feedback", async (req, res) => {
 // env: TOSS_SECRET_KEY  (토스 개발자센터 > API 키 > 결제위젯 연동 키 > "시크릿 키")
 //      ※ 시크릿 키는 절대 프론트/깃허브에 노출 금지. Railway 환경변수에만 저장.
 //      DISCORD_APPLY_WEBHOOK (선택) — 결제 완료 시 운영진 채널 알림 재사용.
-app.post("/api/payments/confirm", require("./toss-confirm.cjs").createTossConfirm({ fetch: (...a) => fetch(...a), sbPatch, sbSelect }));
+app.post("/api/payments/confirm", require("./toss-confirm.cjs").createTossConfirm({
+  fetch: (...a) => fetch(...a), sbPatch, sbSelect,
+  onConfirmed: (info) => paymentRoleGranter.grantForPayment(info).catch(() => {}),
+}));
 // 주말 자유반 · 통합반 4종 그로블 카드 결제 링크 슬롯(env GROBLE_LINK_WEEKEND* · GROBLE_LINK_COMBO — https:// 만 공개 · 미설정 시 빈 객체)
 {
   const payreqIntake = require("./payreq-intake.cjs");
@@ -9215,6 +9223,8 @@ const studentPortal = require("./student-portal.cjs")(app, {
   payreqCard: (r) => (payreqPortalCard ? payreqPortalCard(r) : Promise.resolve(false)),
   // 입금 신청 시 담당 트레이너 알림(계약 §9.6). 봇이 없으면 false 로 조용히 끝난다.
   discordDM,
+  // MRI ACADEMY 디코 서버 역할 기반 앱 입장 게이트(상담 · 레슨생 · 수강생 · 이무리)
+  hasPortalRole: (discordId) => portalRoleGate.hasPortalRole(discordId),
 });
 
 // 이무리 직강 신청 자격(계약 §9.86.5 · 오너 OK 11/27) — GET /api/direct/eligibility · 최근 2시즌 크리스탈 · 220딜 · 50판(같은 시즌 · 같은 모드)
@@ -9597,6 +9607,15 @@ require("./gmi-portal.cjs").mountGmiPortal(app, {
   app.get("/gmi", pageLimit, sendGmiPortal);
   app.get("/gmi.html", pageLimit, sendGmiPortal);
 }
+
+// ── GmI 시즌 등록계 공개 정책 + 로그인 본인 등록계·46시즌+ 최고 전적 1개 조회 API (항목 1285) ──
+clanRegistryMod.mountClanRegistryApi(app, {
+  getUser,
+  sbSelect,
+  pubgRankedByAccount: process.env.PUBG_API_KEY ? pubgRankedByAccount : null,
+  limit,
+  currentSeason: () => PUBG_CUR_SEASON_NUM,
+});
 
 // ── MRI 배그 성장·브리핑퀴즈·개념티어·BG-TI·깐부매칭 모바일 앱 MVP(/pubg-app · Item #61 · DDL §116) ──
 //   portal/guard.ts 금지 필드 가드 준수 · 기존 유료 상담 상품명과 완전 독립 · 안티치트 안전 읽기전용 상태 UI
@@ -9992,7 +10011,9 @@ async function ownerDM(msg) {
 // 카테고리만 알려주고 상세는 서버 로그에만 남긴다(민감정보 노출 방지).
 function registryUserError(e) {
   if (e?.code === "LEGACY_UNIQUE_CONSTRAINT")
-    return "⏳ 2계정 지원 DB 마이그레이션 적용 대기 중이에요. 잠시 후 다시 시도하거나 운영진에게 알려 주세요 (코드: DDL-118)";
+    return "⏳ 다계정 지원 DB 마이그레이션 적용 대기 중이에요. 잠시 후 다시 시도하거나 운영진에게 알려 주세요 (코드: DDL-118)";
+  if (e?.code === "LEGACY_MAX_TWO_TRIGGER")
+    return "⏳ 플랫폼별 2계정(총 4계정) DB 마이그레이션 적용 대기 중이에요. 잠시 후 다시 시도하거나 운영진에게 알려 주세요 (코드: DDL-121)";
   const status = e?.status;
   const body = String(e?.body || "");
   const msg = String(e?.message || "");
@@ -10340,8 +10361,8 @@ const SCHEMA_OPTIONAL = {
   registry_transfer_requests: ["id","discord_id","season","tier","from_platform","from_pubg_name",
     "from_account_id","to_platform","to_pubg_name","to_account_id","real_name","active_hours",
     "pws_eligible","status","requested_at","decided_at","decided_by","memo"],
-  // pws_eligible = PWS 자격 자기신고. DDL 미실행 배포에선 upsert payload에서 빠져
-  // 등록 자체는 현행대로 동작한다(자격 분리만 휴면).
+  // pws_eligible = PKL(구 PWS) 자격 자기신고. DB 컬럼명은 기존 스키마 호환을 위해 pws_eligible 유지.
+  // DDL 미실행 배포에선 upsert payload에서 빠져 등록 자체는 현행대로 동작한다(자격 분리만 휴면).
   clan_registry: ["pws_eligible"],
   // 지급 완료 기록(시즌4~) — 미실행이면 /api/gdcup-payouts가 구 컬럼셋으로 폴백하고
   // /api/gdcup-payout-paid는 409(ddl_not_applied)로 안내한다. 계좌 조회·CSV는 종전대로.
@@ -10918,6 +10939,13 @@ async function runConsultPaidGuard() {
   console.log(`[cron] consultPaidGuard: ${list.length}건 (ids ${list.map((r) => r.id).join(",")})${consultPaidGuard.enabled() ? " — 발송" : " — DM 꺼짐(CONSULT_PAID_GUARD_DM)"}`);
   if (consultPaidGuard.enabled()) await ownerDM(consultPaidGuard.formatOwnerDM(list, Date.now()));
 }
+const feedbackPurge = require("./feedback-purge.cjs").createFeedbackPurge({
+  sbSelect, sbDelete,
+  deleteCard: async (id) => {
+    try { const ch = await botClient.channels.fetch(FB_REVIEW_CH); await (await ch.messages.fetch(id)).delete(); return true; }
+    catch (e) { if (e?.code === 10008) return true; console.error("feedback_purge_card", e?.code || ""); return false; }   // 10008 = 이미 없는 글
+  },
+});
 async function cronTick() {
   if (T2_ENABLED) {
     await maybeRunDaily("stats", "05:00", runStatsSnapshot, "일일 전적 스냅샷");
@@ -10943,6 +10971,8 @@ async function cronTick() {
   await maybeRunDaily("directStale", "05:20", runDirectStale, "직강 기록 정체");
   // 예약 done 인데 그날 기록 없음 — 아무 코드도 못 고치는 짝이라 사람에게 올린다(오너 지시 2026-09-28).
   await maybeRunDaily("bookingOrphan", "05:30", runBookingOrphans, "예약 닫힘·기록 없음");
+  // 피드백 글 1년 지우기(feedback-purge.cjs) — env FEEDBACK_PURGE 가 없으면 등록하지 않는다(꺼짐). 검수 카드를 지워야 해서 봇이 있을 때만.
+  if (process.env.FEEDBACK_PURGE && botClient) await maybeRunDaily("feedbackPurge", "04:20", () => feedbackPurge.run(process.env.FEEDBACK_PURGE), "피드백 1년 지우기");
   // 닫지 않은 수업(계약 trainer-portal-api §9.34.2 · 지휘 10/7) — 「어제까지」 끝났는데 열린 예약을 /수업등록 채널에 하루 한 통.
   //   위 bookingOrphan 은 **닫힌** 예약만 본다 — 아예 안 닫힌 예약은 48시간 sweep 전까지 아무 데도 안 떴다(10월 기록 멈춤의 원인).
   await maybeRunDaily("unclosedLessons", unclosedLessons.ALERT_AT, runUnclosedLessonsAlert, "닫지 않은 수업 알림");
@@ -10973,6 +11003,8 @@ async function cronTick() {
   await runPayreqResend().catch((e) => console.error("payreq_resend", e?.message));
   // 통장 입금알림(bank_alerts) 48시간 무수신 Dead-Man's Switch(Item #680) — 매 틱. 같은 끊김엔 24h 에 한 번.
   await runBankAlertSilence().catch((e) => console.error("bank_alert_silence", e?.message));
+  // 통장 알림 폰 신호(docs/bank-alerts.md §14) — 매 틱 · 12시간 없으면 원장 DM(24시간에 한 번) · 다시 오면 한 번. 봇이 있을 때만
+  if (botClient) await bankPhone.tick().catch((e) => console.error("bank_phone", e?.message));
   // 분류 못 한 통장 알림 하루 한 줄(주문함 12/24) — 매 틱 · 21시가 지난 첫 틱에 건수만. 0건이면 침묵.
   if (botClient && bankChannel) await bankChannel.digest().catch((e) => console.error("bank_unclassified", e?.status || "", e?.message));
   // 주간 보류 DM(계약 §9.17 · 오너 확정 9/30) — 월요일 10:00 KST 에 한 번. 날짜 키라 월요일마다 새로 돈다.

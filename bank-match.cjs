@@ -1078,7 +1078,7 @@ function createBankMatch(deps) {
       paidDay = d ? { ...d, lesson: true, pass: passOfRequest(row) } : row.paid_on && !dayUnknown(row) ? { day: String(row.paid_on).slice(0, 10), from: "request", lesson: false } : undefined;
     } catch (_) {}
     log.log(`[bank-match] alert=${alert.id} apply payreq#${requestId} student#${student.id} pay=${paymentId || "-"} by=${decidedBy === "auto" ? "auto" : "owner"}`);
-    if (deps.afterApprove) { try { await deps.afterApprove({ requestId: Number(requestId), studentId: student.id, trainerId: trainerId || null, requestedBy: `bank:${alert.id}`, kind: product.kind, games: product.games ?? null, created }); } catch (_) {} }
+    if (deps.afterApprove) { try { await deps.afterApprove({ requestId: Number(requestId), studentId: student.id, trainerId: trainerId || null, requestedBy: `bank:${alert.id}`, kind: product.kind, games: product.games ?? null, productKey: product.key || null, productLabel: product.label || null, amount: product.amount ?? null, created }); } catch (_) {} }
     return { ok: true, requestId: Number(requestId), paymentId, enrollmentId, student: { id: student.id, name: student.name }, product, created, paidDay, ...(pass ? { pass } : {}) };
   }
 

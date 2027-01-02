@@ -123,7 +123,7 @@ test("반 명단에 고를 수 있는 시간 — 연 길이와 남은 시간 가
   assert.ok(!("hourly" in of(11)) && !("cancelInfo" in of(11)) && !("minutesLeft" in of(11)));
 });
 
-test("전에 산 회차 안내 — 1시간 칸이면 같은 날 세 시간까지 1회 · 긴 칸이면 시간으로 바꾸라는 말은 1월 9일부터 · 개인레슨 칸과 시간으로 산 분에게는 없다", async (t) => {
+test("전에 산 회차 안내 — 1시간 칸이면 같은 날 세 시간까지 1회 · 긴 칸이면 시간으로 바꾸라는 말은 1월 2일부터 · 개인레슨 칸과 시간으로 산 분에게는 없다", async (t) => {
   let at;
   t.mock.method(Date, "now", () => Date.parse(at));
   const note = async (duration_min, capacity, now) => {
@@ -137,7 +137,7 @@ test("전에 산 회차 안내 — 1시간 칸이면 같은 날 세 시간까지
     assert.equal(of(10), null, "시간으로 산 분");
     return of(11);
   };
-  const before = "2027-01-08T23:59:59+09:00", after = "2027-01-09T00:00:00+09:00";
+  const before = "2027-01-01T23:59:59+09:00", after = "2027-01-02T00:00:00+09:00";
   for (const now of [before, after]) {
     assert.equal(await note(60, 3, now), "전에 산 회차는 1시간 칸을 같은 날 세 시간까지 들어도 1회예요. 네 번째 시간부터 1회가 더 빠져요");
     assert.equal(await note(60, 1, now), null);

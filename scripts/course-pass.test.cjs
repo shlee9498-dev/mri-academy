@@ -147,11 +147,15 @@ test("판매 스위치가 꺼져 있어도 원장이 고치는 길은 열려 있
   for (const f of ["pass-owner.cjs", "pass-refund.cjs"]) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, "..", f), "utf8"), /SALE_OPEN|passOpen|not_on_sale/, f);
 });
 
-test("DB 에 적힌 값표가 hour-pass.js 와 같다 — 한쪽만 고치면 승인이 막힌다", () => {
-  const { PASSES } = require("../hour-pass.js");
+test("DB 에 적힌 값표와 시작일이 hour-pass.js 와 같다 — 한쪽만 고치면 승인이 막힌다", () => {
+  const { PASSES, PASS_FROM } = require("../hour-pass.js");
   const sql = fs.readFileSync(path.join(__dirname, "..", "supabase_admin_panel.sql"), "utf8");
   const body = sql.slice(sql.lastIndexOf("function public.course_pass_price_(")).split("$$")[1];
   assert.ok(body, "course_pass_price_ 를 못 찾음");
   for (const p of PASSES) for (const won of [p.won, p.offAir]) assert.ok(new RegExp(`\\b${won}\\b`).test(body), `${p.hours}시간 ${won}`);
   assert.deepEqual([...body.matchAll(/\b\d{5,6}\b/g)].map(Number).sort((a, b) => a - b), PASSES.flatMap((p) => [p.won, p.offAir]).sort((a, b) => a - b));
+  const s127 = sql.slice(sql.indexOf("-- §127 직강 시간권"));
+  assert.ok(s127.includes(`paid_on >= date '${PASS_FROM}'`), "chk_course_terms_pass PASS_FROM 일치");
+  assert.ok(s127.includes(`r.paid_on < date '${PASS_FROM}'`), "course_refund_mark PASS_FROM 일치");
+  assert.ok(s127.includes(`v_day < date '${PASS_FROM}'`), "course_pass_apply PASS_FROM 일치");
 });

@@ -25,7 +25,7 @@ const needDay = (q) => (hasRule(q) && dayUnknown(q)
   ? "**결제한 날을 아직 몰라.** 이 날로 전 규칙인지 새 규칙인지 정해져. 그로블 판매 내역에서 결제한 날을 보고 「결제한 날 고치기」에 적어줘. 그러면 승인할 수 있어." : null);
 
 // pass = 그 신청이 시간권이면 passOfRequest 의 결과
-const passText = (day, pass) => (isPassDay(day) ? `직강 시간권 ${pass.hours}시간${pass.offAir ? "(방송 안 나감)" : ""} · 새 규칙 · ${passEndsOn(day)}까지` : "1월 9일 전에 결제한 것이라 시간권으로 안 들어감");
+const passText = (day, pass) => (isPassDay(day) ? `직강 시간권 ${pass.hours}시간${pass.offAir ? "(방송 안 나감)" : ""} · 새 규칙 · ${passEndsOn(day)}까지` : `${R.md(PASS_FROM)} 전에 결제한 것이라 시간권으로 안 들어감`);
 const ruleText = (day, pass = null) => (pass ? passText(day, pass) : R.isNewRule(day) ? `새 규칙 · ${R.endsOn(day)}까지` : "전 규칙 · 이용 기간 없음");
 // 그 신청의 결제한 날 { day, from, split? } — 원장이 고친 날 → 짝이 된 입금 알림 → 신청에 적힌 날. 읽지 못하면 던진다(어림해서 승인하지 않는다)
 async function dayOf({ sbSelect }, q) {

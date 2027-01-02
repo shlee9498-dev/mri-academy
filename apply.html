@@ -49,7 +49,7 @@ form,.steps{display:grid;gap:16px}
 .pass-rows{margin:0;padding:0;list-style:none;display:grid;gap:8px}
 .pass-rows li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 16px;border-radius:14px;background:#fff;color:var(--ink);font-size:16px}
 .pass-rows .v{text-align:right}.pass-rows .v b{font-size:18px;font-weight:800;letter-spacing:-.02em}
-.kinds .pass-rows .v{margin:0}.pass-rows small{display:block;white-space:nowrap;font-size:13.5px;color:var(--sub)}
+.kinds .pass-rows .v{margin:0}.pass-rows small{display:block;white-space:nowrap;font-size:12px;color:var(--mute)}
 .pass-must{font-size:15px;font-weight:700;color:var(--ink);line-height:1.65}
 .pass-terms{margin:0;padding:0 0 0 18px;font-size:14.5px;line-height:1.65}
 .pass-sub{font-size:15px;font-weight:700;color:var(--ink)}
@@ -189,8 +189,8 @@ html[data-hour-sale="on"] .sale-wait{display:none}
     for (var i = 0; i < 7; i++) out.push(new Date(base + i * 86400000).toISOString().slice(0, 10));
     return out;
   }
-  // 고를 수 없는 시간 — 지금은 없다. 서버 lesson-intake.cjs BLOCKED 와 같아야 한다(시험이 대조). 모양 { 요일 번호(0 = 일요일): [시작 분, 끝 분] }
-  var BLOCKED = {};
+  // 고를 수 없는 시간 — 수·일 18:30~22:00 불가(2027-01-01 오너 확정). 서버 lesson-intake.cjs BLOCKED 와 같아야 한다(시험이 대조). 모양 { 요일 번호(0 = 일요일): [시작 분, 끝 분] }
+  var BLOCKED = { 0: [18 * 60 + 30, 22 * 60], 3: [18 * 60 + 30, 22 * 60] };
   function blockedOf(date) { return BLOCKED[new Date(date + "T00:00:00Z").getUTCDay()] || null; }
   function overlaps(date, s, e) { var b = blockedOf(date); return !!b && s < b[1] && e > b[0]; }
   // 그날 고를 수 있는 시작 시각(분) — 오늘은 지금보다 뒤 정각부터, 끝이 자정 전 60분 이상 남는 데까지
@@ -235,8 +235,39 @@ html[data-hour-sale="on"] .sale-wait{display:none}
     if (!/^\d{1,4}$/.test(t) || +t > 3000) return { avgDamage: null, damageBasis: null };
     return { avgDamage: +t, damageBasis: basis === "normal" ? "normal" : "ranked" };
   }
+  // 30초 배그 MRI 자가진단(?utm_source=mri_scan&utm_content=…) 자동 연동 프리필 (순수 함수)
+  var SCAN_PRESETS = {
+    overpush: { code: "MRI-01", title: "교전 타이밍 과속형", focus: ["교전", "포지션"], applyType: "주말 자유반" },
+    zone_trap: { code: "MRI-02", title: "자기장 지각·동선 고립형", focus: ["운영 판단", "포지션"], applyType: "레벨 테스트" },
+    aim_duel: { code: "MRI-03", title: "초탄 흔들림·교전 손해형", focus: ["샷 피지컬", "교전"], applyType: "레벨 테스트" },
+    info_blind: { code: "MRI-04", title: "정보·오더 공백형", focus: ["오더/브리핑", "운영 판단"], applyType: "레벨 테스트" }
+  };
+  function scanPrefill(params) {
+    var get = function (k) {
+      if (!params) return "";
+      if (typeof params.get === "function") return String(params.get(k) || "").trim();
+      return String(params[k] || "").trim();
+    };
+    if (get("utm_source").toLowerCase() !== "mri_scan") return null;
+    var slug = get("utm_content").toLowerCase();
+    var preset = Object.prototype.hasOwnProperty.call(SCAN_PRESETS, slug) ? SCAN_PRESETS[slug] : null;
+    if (!preset) return null;
+    var medium = get("utm_medium").toLowerCase();
+    var nick = get("nick").replace(/[<>'"`]/g, "").slice(0, 24);
+    var applyType = medium === "diagnosis_lt" ? "레벨 테스트" : preset.applyType;
+    return {
+      slug: slug,
+      code: preset.code,
+      title: preset.title,
+      focus: preset.focus.slice(),
+      applyType: applyType,
+      nick: nick,
+      memo: "[MRI자가진단:" + preset.code + " " + preset.title + "]"
+    };
+  }
   return {
     BLOCKED: BLOCKED, overlaps: overlaps, DAYS: DAYS, BLOCKS: BLOCKS, TIERS: TIERS, END_OF_DAY: END_OF_DAY, MIN_LEN: MIN_LEN,
+    SCAN_PRESETS: SCAN_PRESETS, scanPrefill: scanPrefill,
     hhmm: hhmm, kstClock: kstClock, weekDates: weekDates, startChoices: startChoices, endChoices: endChoices,
     toWindows: toWindows, toPlaySlots: toPlaySlots, validDiscord: validDiscord, safeHttps: safeHttps, damage: damage
   };
@@ -266,6 +297,16 @@ html[data-hour-sale="on"] .sale-wait{display:none}
     <p class="yubi-diag-meta" id="yubiDiagMeta">신청하면 이무리 원장에게 초진 요약이 같이 가요</p>
   </div>
 
+  <!-- 30초 배그 MRI 자가진단 자동 연동 배지 (?utm_source=mri_scan 진입 시에만 표시 · 일반 진입 시 숨김) -->
+  <div class="yubi-diag-box" id="scanDiagBox" hidden aria-live="polite">
+    <div class="yubi-diag-head">
+      <span class="yubi-diag-badge">30초 배그 MRI 자가진단 결과 연동됨</span>
+      <span class="yubi-diag-code" id="scanDiagCode"></span>
+    </div>
+    <p class="yubi-diag-summary" id="scanDiagSummary"></p>
+    <p class="yubi-diag-meta">고치고 싶은 항목을 미리 골라 두었어요. 원하시면 언제든 바꿀 수 있어요</p>
+  </div>
+
   <form id="form" novalidate>
     <!-- 제출 payload 보존용 (UTM은 진입 시 URL→sessionStorage 백업) -->
     <input type="hidden" name="discount_code" id="discount_code">
@@ -286,7 +327,7 @@ html[data-hour-sale="on"] .sale-wait{display:none}
           <li id="hourPass"><b>개인레슨, 이무리 직강</b><span>이무리 원장 시간권으로 들어요. 이 신청서로는 살 수 없어요</span>
           <div class="pass">
             <ul class="pass-rows" data-hp-rows><li>시간권 값은 디스코드에서 알려 드려요</li></ul>
-            <p class="pass-wait sale-wait" data-hp="salewait">1월 9일부터 신청할 수 있어요</p>
+            <p class="pass-wait sale-wait" data-hp="salewait">1월 2일부터 신청할 수 있어요</p>
             <div class="sale-on" data-discord-host><a class="pass-go" data-discord-apply="직강" data-where="apply_form" aria-expanded="false" href="https://discord.gg/szFa7teEJs" target="_blank" rel="noopener">디스코드로 신청하기</a></div>
             <p class="pass-must" data-hp="personal">개인레슨은 혼자 집중해서 봐 드리는 수업이라 1회에 3시간이 빠져요. 수업은 보통 1시간이고, 덜 풀린 문제가 있으면 1시간 반까지 봐 드려요</p>
             <ul class="pass-terms" data-hp-terms></ul>
@@ -306,6 +347,7 @@ html[data-hour-sale="on"] .sale-wait{display:none}
       <div class="rules" data-rules>
         <div class="now">
           <p data-for="weekend">주말 자유반과 통합반은 토요일과 일요일 13~18시에 언제든 들어와서 경쟁전으로 배워요. 오는 날만큼 배워 가요</p>
+          <p data-for="weekend">주말 자유반 수강생은 시간 제한 없이 자리를 최우선으로 배정받고, 매주 금요일에 참여 가능한 요일과 시간대를 확답받아 진행해요. 남은 자리에는 개인 수강생(시간권)도 참여할 수 있으며, 참여할 때도 똑같이 1시간씩 빠져요</p>
           <p data-for="weekend">직강생가(149,000원)는 이무리 직강 수강생 전용가예요. 확인한 뒤에 적용해요. 체험(39,000원)은 정규로 등록하면 39,000원을 빼 드려요</p>
           <p data-for="">전에 레슨 수강권이나 직강을 결제하셨으면 낸 만큼 그대로 받으세요. 남은 회차는 한 분씩 확인해서 알려 드려요</p>
         </div>
@@ -430,7 +472,7 @@ html[data-hour-sale="on"] .sale-wait{display:none}
     <div class="sec">
       <h2>원하는 요일과 시간</h2>
       <p class="sec-lead">앞으로 7일 중 되는 시간을 2개 이상 골라 주세요</p>
-      <p class="sec-lead">고른 시간은 바라는 시간이에요. 여는 시간은 디스코드에서 알려 드려요</p>
+      <p class="sec-lead">수요일과 일요일 18:30~22:00은 고를 수 없어요. 고른 시간은 바라는 시간이에요. 여는 시간은 디스코드에서 알려 드려요</p>
       <div class="fld">
         <span class="lbl">날짜<span class="req">*</span></span>
         <div class="radios days" id="dayChips" role="radiogroup" aria-label="날짜"></div>
@@ -575,6 +617,7 @@ html[data-hour-sale="on"] .sale-wait{display:none}
       <span>입금자명 <b id="depWho"></b></span>
       <button type="button" class="copy-btn" id="copyWho" data-copy="">입금자명복사</button>
     </div>
+    <button type="button" class="pay-switch" id="copyDepAll" style="margin-top:12px">계좌 · 금액 · 입금자명 한 번에 복사</button>
     <p class="dep-note"><b id="depDue"></b>까지 입금해 주세요. <span id="depLate">늦어져도 신청은 닫히지 않아요</span></p>
     <div class="msg" id="depMsg"></div>
 
@@ -723,6 +766,31 @@ let attachedYubiDiag = null;
   }
 })();
 
+// ===== 30초 배그 MRI 자가진단 자동 프리필 (?utm_source=mri_scan&utm_content=…) =====
+let attachedScanDiag = null;
+(function loadScanPrefill(){
+  const pre = window.ApplyIntake && window.ApplyIntake.scanPrefill(new URLSearchParams(location.search));
+  if (!pre) return;
+  attachedScanDiag = pre;
+  const box = document.getElementById("scanDiagBox");
+  const codeEl = document.getElementById("scanDiagCode");
+  const sumEl = document.getElementById("scanDiagSummary");
+  if (codeEl) codeEl.textContent = pre.code;
+  if (sumEl) sumEl.textContent = `${pre.title} · 추천 집중 교정: ${pre.focus.join(", ")}`;
+  if (box) box.hidden = false;
+  if (pre.nick) {
+    const nickEl = document.getElementById("fNick");
+    if (nickEl && !nickEl.value) nickEl.value = pre.nick;
+  }
+  pre.focus.forEach((tag) => {
+    document.querySelectorAll('input[name="focus"]').forEach((cb) => {
+      if (cb.value === tag) cb.checked = true;
+    });
+  });
+  const radio = document.querySelector(`input[name="applyType"][value="${pre.applyType}"]`);
+  if (radio) radio.checked = true;
+})();
+
 // ===== 가능 일정 — 계약 §9.64.1 availWindows(오늘 KST부터 7일 · 2~14개 · 60분 이상 · 오늘은 지금 뒤 시각만) =====
 // 고를 수 있는 시각 · 보내는 모양은 apply-intake.js 한 곳에서 만든다(서버 검사와 시험으로 대조)
 const AI = window.ApplyIntake;
@@ -745,6 +813,9 @@ dates.forEach((date, i) => {
   dayBox.appendChild(lb);
   r.addEventListener("change", () => fillTimes(date));
 });
+const firstAvailRadio = dayBox.querySelector('input[name="availDay"]:not(:disabled)');
+if (firstAvailRadio) { firstAvailRadio.checked = true; fillTimes(firstAvailRadio.value); }
+drawPicked();
 function opt(sel, min){ const o = document.createElement("option"); o.value = String(min); o.textContent = hLabel(min); sel.appendChild(o); }
 function fillTimes(date){
   tpStart.textContent = "";
@@ -786,7 +857,7 @@ function drawPicked(){
     li.appendChild(x); pickedEl.appendChild(li);
   });
   availMsg.className = "hint" + (picked.length === 1 ? " warn" : "");
-  availMsg.textContent = picked.length === 1 ? "2개 이상 골라 주시면 더 빨리 잡혀요" : picked.length ? picked.length + "개 골랐어요" : "";
+  availMsg.textContent = picked.length === 0 ? "시간을 고른 뒤 「이 시간 넣기」를 2번 이상 눌러 주세요 (0/2개)" : picked.length === 1 ? "1개 더 골라 주세요 (1/2개 · 2개 이상이면 더 빨리 잡혀요)" : picked.length + "개 골랐어요 ✓";
 }
 
 const nameEl = document.getElementById("fName"), depositorEl = document.getElementById("fDepositor");
@@ -801,19 +872,24 @@ form.addEventListener("submit", async (e) => {
   const fd = new FormData(form);
   const focus = fd.getAll("focus");
   const playSlots = AI.toPlaySlots(fd.getAll("playDay"), fd.getAll("playBlock"));
-  const need = [["name","이름"],["source","어디서 보고 오셨는지"],["platform","플랫폼"],["nickname","인게임 닉네임"]];
-  if (!String(fd.get("name") || "").trim()) { show("err", "이름을 채워 주세요"); return; }
-  if (!String(fd.get("discord") || "").trim()) { show("err", ERRORS.discord_required); document.getElementById("fDiscord").focus(); return; }
-  if (!AI.validDiscord(fd.get("discord"))) { show("err", ERRORS.invalid_discord); document.getElementById("fDiscord").focus(); return; }
-  for (const [k, label] of need) if (!String(fd.get(k) || "").trim()) { show("err", label + "을(를) 채워 주세요"); return; }
-  if (!playSlots.length) { show("err", "배그 주로 하는 요일과 시간대를 하나 이상씩 골라 주세요"); return; }
-  if (!focus.length) { show("err", "가장 고치고 싶은 것을 하나 이상 골라 주세요"); return; }
-  if (picked.length < 2) { show("err", "원하는 시간을 2개 이상 골라 주세요"); return; }
+  const focusField = (el) => {
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    if (typeof el.focus === "function") el.focus({ preventScroll: true });
+  };
+  const need = [["name","이름","#fName"],["source","어디서 보고 오셨는지","#inflow"],["platform","플랫폼",'input[name="platform"]'],["nickname","인게임 닉네임","#fNick"]];
+  if (!String(fd.get("name") || "").trim()) { show("err", "이름을 채워 주세요", false); focusField(document.getElementById("fName")); return; }
+  if (!String(fd.get("discord") || "").trim()) { show("err", ERRORS.discord_required, false); focusField(document.getElementById("fDiscord")); return; }
+  if (!AI.validDiscord(fd.get("discord"))) { show("err", ERRORS.invalid_discord, false); focusField(document.getElementById("fDiscord")); return; }
+  for (const [k, label, sel] of need) if (!String(fd.get(k) || "").trim()) { show("err", label + "을(를) 채워 주세요", false); focusField(document.querySelector(sel)); return; }
+  if (!playSlots.length) { show("err", "배그 주로 하는 요일과 시간대를 하나 이상씩 골라 주세요", false); focusField(document.querySelector('input[name="playDay"]')); return; }
+  if (!focus.length) { show("err", "가장 고치고 싶은 것을 하나 이상 골라 주세요", false); focusField(document.querySelector('input[name="focus"]')); return; }
+  if (picked.length < 2) { show("err", "원하는 시간을 2개 이상 골라 주세요", false); focusField(document.getElementById("tpAdd")); return; }
   const dmgRaw = String(fd.get("dmg") || "").trim();
   const dmg = AI.damage(dmgRaw, fd.get("damageBasis"));
-  if (dmgRaw && dmg.avgDamage == null) { show("err", "평균 딜량은 0~3000 사이 숫자로 적어 주세요"); return; }
-  if (!document.getElementById("agree").checked) { show("err", "개인정보 수집·이용에 동의해 주세요"); return; }
-  if (!document.getElementById("agreeStats").checked) { show("err", "전적 수집·활용에 동의해 주세요"); return; }
+  if (dmgRaw && dmg.avgDamage == null) { show("err", "평균 딜량은 0~3000 사이 숫자로 적어 주세요", false); focusField(document.getElementById("fDmg")); return; }
+  if (!document.getElementById("agree").checked) { show("err", "개인정보 수집·이용에 동의해 주세요", false); focusField(document.getElementById("agree")); return; }
+  if (!document.getElementById("agreeStats").checked) { show("err", "전적 수집·활용에 동의해 주세요", false); focusField(document.getElementById("agreeStats")); return; }
   const discord = String(fd.get("discord") || "").trim(), phone = String(fd.get("phone") || "").trim();
   const name = String(fd.get("name")).trim();
   const depositor = (String(fd.get("depositor") || "").trim() || name).slice(0, 40);
@@ -826,7 +902,7 @@ form.addEventListener("submit", async (e) => {
     bestTier: tier || null, avgDamage: dmg.avgDamage, damageBasis: dmg.damageBasis,
     playSlots, availWindows: AI.toWindows(picked),
     // 입금하실 분 이름 — 서버가 신청 번호 두 자리를 붙여 입금자명을 만들어 돌려준다(§9.64.3 3번 · #673)
-    depositor, memo: attachedYubiDiag ? attachedYubiDiag.summary : "",
+    depositor, memo: attachedYubiDiag ? attachedYubiDiag.summary : (attachedScanDiag ? attachedScanDiag.memo : ""),
     ...(attachedYubiDiag ? { yubiDiagToken: attachedYubiDiag.token } : {}),
     focus: focus.join(", "), statsConsent: "동의",
     discount_code: appliedCode ? appliedCode.code : normCode(document.getElementById("discountInput").value),   // 끝난 코드도 보낸다 — 할인은 서버가 다시 보고, 원장이 어떤 코드로 왔는지 안다
@@ -870,10 +946,10 @@ const ERRORS = {
   invalid_tier: "티어를 다시 골라 주세요",
   invalid_damage: "평균 딜량을 다시 확인해 주세요",
   invalid_play_slots: "주로 하는 요일과 시간대를 다시 골라 주세요",
-  blocked_time: "그 시간은 고를 수 없어요. 다른 시간을 골라 주세요",
+  blocked_time: "수요일과 일요일 18:30~22:00은 고를 수 없어요. 다른 시간을 골라 주세요",
   invalid_avail: "가능 일정을 다시 골라 주세요. 지난 시간이나 7일 밖이 섞였을 수 있어요",
 };
-function show(type, text) { msg.className = "msg " + type; msg.textContent = text; msg.scrollIntoView({behavior:"smooth", block:"center"}); }
+function show(type, text, scroll = true) { msg.className = "msg " + type; msg.textContent = text; if (scroll) msg.scrollIntoView({behavior:"smooth", block:"center"}); }
 
 // ===== 토스페이먼츠 결제위젯 =====
 // 본인 상점(무리아카데미 · MID gshlees6xq) 결제위젯 연동 「테스트」 클라이언트 키 — 토스 개발자센터 확인(오너 12/4).
@@ -910,6 +986,14 @@ function placeRules(applyType){
   document.getElementById("cardWait").hidden = kind === "weekend";
 }
 placeRules((document.querySelector('input[name="applyType"]:checked') || {}).value || "");
+(function syncInitialFeeLine(){
+  const checked = document.querySelector('input[name="applyType"]:checked');
+  if (!checked) return;
+  const f = consultFee(checked.value);
+  const line = document.getElementById("payMainLine");
+  if (line) line.innerHTML = `${shownName(f)} <b>${f.amount.toLocaleString()}원</b>`;
+  setMemberNote("formMemberNote", f);
+})();
 // 단추 글 — 「입금 뒤 신청」(§9.93)이 켜져 있고 레벨테스트를 골랐을 때만 바뀐다. 못 읽으면 지금 글 그대로
 let depositFirstOn = false;
 function paintSubmit(){
@@ -1153,6 +1237,11 @@ document.getElementById("copyAmount").addEventListener("click", (e) => copyText(
 document.getElementById("copyAcct").addEventListener("click", (e) => copyText(e.currentTarget.dataset.copy, e.currentTarget));
 document.getElementById("copyWho").addEventListener("click", (e) => copyText(e.currentTarget.dataset.copy, e.currentTarget));
 document.getElementById("copyOwner").addEventListener("click", (e) => copyText(e.currentTarget.dataset.copy, e.currentTarget));
+document.getElementById("copyDepAll").addEventListener("click", (e) => {
+  const amt = document.getElementById("depAmountText").textContent || "";
+  const who = document.getElementById("depWho").textContent || "";
+  copyText(`토스뱅크 1002-4781-4797 (MRI아카데미) / ${amt} / 입금자명: ${who}`, e.currentTarget);
+});
 
 // ── 결제 직행 모드 (?pay=1 | weekend | weekendDirect | weekendTrial | combo) ──
 // 신청서 제출 없이 결제창 바로 노출 — PG 심사 확인 및 주말 자유반 · 통합반 카드결제 바로가기용. 상품은 신청서 9가지와 같은 이름 · 금액(consultFee)

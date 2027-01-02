@@ -164,7 +164,8 @@ module.exports = function mountBookingApi(app, deps) {
     if (!tablesReady) return fail(res, 503, "portal_unavailable");
     const s = readSession(req.headers["x-portal-session"]);
     if (!s) return fail(res, 401, "session_expired");
-    if (s.scope !== "student" || !s.sub) return fail(res, 403, "account_link_pending");
+    const roleOnly = s.scope === "student" && s.roleAccess === true && !s.sub;
+    if (s.scope !== "student" || (!s.sub && !roleOnly)) return fail(res, 403, "account_link_pending");
     // 세션의 디스코드가 지금 명부 연결과 같은지(student-portal 과 같은 판정 · 2026-10-01 연결 정정 사고)
     portal.linkMatches(s).then((ok) => {
       if (!ok) return fail(res, 401, "session_expired");
@@ -229,7 +230,7 @@ module.exports = function mountBookingApi(app, deps) {
   };
   // 전에 산 회차로 1시간만 듣고 가는 분 — 출석을 적는 원장이 알아보게 하는 한 줄이다. 저절로 바꾸지 않는다(2026-12-30 오너)
   //   1시간 칸은 같은 날 세 시간까지 1회로 묶인다(DB course_day_bundle_ · 정원 2명 이상, 1시간 이하 칸). 그보다 긴 칸은 묶이지 않는다
-  //   회차를 시간으로 바꾸는 규칙은 1월 9일에 시행하는 약관에만 있다. 그 전에는 바꾸라는 말을 하지 않는다
+  //   회차를 시간으로 바꾸는 규칙은 1월 2일에 시행하는 약관에만 있다. 그 전에는 바꾸라는 말을 하지 않는다
   const OLD_UNIT_NOTE = "전에 산 회차라 1시간만 들어도 1회가 빠져요";
   const OLD_UNIT_NOTE_CONVERT = `${OLD_UNIT_NOTE}. 시간으로 바꾸면 1시간만 빠져요`;
   const OLD_UNIT_NOTE_HOUR = "전에 산 회차는 1시간 칸을 같은 날 세 시간까지 들어도 1회예요. 네 번째 시간부터 1회가 더 빠져요";
@@ -380,15 +381,17 @@ module.exports = function mountBookingApi(app, deps) {
     const since = kstDate(new Date(Date.now() - MY_TRAINER_WINDOW_DAYS * 86400_000).toISOString());
 
     const [stu, sess, slots, myCourses] = await Promise.all([
-      sbSelect("students", `select=trainer_id&id=eq.${sid}`),
-      sbSelect("lesson_sessions", `select=trainer_id&student_id=eq.${sid}&played_at=gte.${since}`),
+      sid ? sbSelect("students", `select=trainer_id&id=eq.${sid}`) : Promise.resolve([]),
+      sid ? sbSelect("lesson_sessions", `select=trainer_id&student_id=eq.${sid}&played_at=gte.${since}`) : Promise.resolve([]),
       sbSelect("trainer_slots",
         // 트레이너 필터 없음 — 전원. closed 도 받아서 아래에서 "내 예약" 만 남긴다. cancelled 는 제외.
         `select=id,trainer_id,slot_start,lesson_type,capacity,status,duration_min,course_level&status=in.(open,closed)`
         + `&slot_start=gte.${nowIso}&slot_start=lt.${until}&order=slot_start.asc`),
       // 직강 반 수업 칸(§59)은 그 반 진행 중 강의가 있는 수강생에게만 보인다 — 남은 회차도 여기서 센다.
-      courseProgress.loadCourseProgress(sbSelect, { studentIds: [sid], statuses: ["active"], withIds: true })
-        .then((m) => m.get(sid) || []),
+      sid
+        ? courseProgress.loadCourseProgress(sbSelect, { studentIds: [sid], statuses: ["active"], withIds: true })
+            .then((m) => m.get(sid) || [])
+        : Promise.resolve([]),
     ]);
     const myTrainers = new Set([stu[0]?.trainer_id, ...sess.map((r) => r.trainer_id)].filter(Boolean));
     if (!slots.length) return send(res, { slots: [] });
@@ -399,7 +402,7 @@ module.exports = function mountBookingApi(app, deps) {
     const leads = new Set(staff.filter((r) => r.role === "owner").map((r) => r.id));
     // 듣던 분만 받는 트레이너의 빈 칸은 그 트레이너 수강생에게만(§9.91) — 담당 · 최근 90일 수업 · 살아 있는 등록 중 하나
     const only = tids.filter((id) => isCurrentOnlyId(id) && !myTrainers.has(id));
-    const learns = new Set(only.length ? await enrolledTrainers(sid, only) : []);
+    const learns = new Set(sid && only.length ? await enrolledTrainers(sid, only) : []);
     const canSee = (s) => !isClosedId(s.trainer_id) && (!only.includes(s.trainer_id) || learns.has(s.trainer_id))
       && !(leads.has(s.trainer_id) && blockedLeadSlot(s, s.trainer_id));
     const nameOf = Object.fromEntries(staff.filter((r) => r.active !== false).map((r) => [r.id, r.name]));
@@ -534,6 +537,7 @@ module.exports = function mountBookingApi(app, deps) {
   // POST /bookings — { slotId, durationMin? }
   app.post(`${STUDENT}/bookings`, rateLimit("portalBooking", 30, 60_000), bodyOnly(["slotId", "durationMin"]),
     requireStudent, wrap(async (req, res) => {
+      if (!req.portal.sub) return fail(res, 403, "account_link_pending");
       const slotId = readOpaqueId("slot", req.body?.slotId);
       if (slotId == null) return fail(res, 400, "invalid_body");
       const d = req.body?.durationMin;
@@ -575,6 +579,7 @@ module.exports = function mountBookingApi(app, deps) {
   //   3시간 이내면 cancel_window_passed(409)로 거부된다 — 차감은 아직 자동이 아니고
   //   트레이너가 처리한다(오너 확정 2026-09-27 · 자동 차감은 docs/booking-policy-design.md).
   app.delete(`${STUDENT}/bookings/:id`, requireStudent, wrap(async (req, res) => {
+    if (!req.portal.sub) return fail(res, 403, "account_link_pending");
     const bookingId = readOpaqueId("booking", req.params.id);
     if (bookingId == null) return fail(res, 400, "invalid_body");
     const out = await sbRpc("cancel_booking", {

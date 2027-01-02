@@ -66,7 +66,7 @@ test("날이 안 맞으면 어느 상품이 언제 것인지 알려 준다", asy
   p.set({ cp_sid: "12", cp_g: "h8", cp_q: "1", cp_won: "99000", cp_ord: "FAKE-0004", cp_day: "2027-01-01" });
   const btn = {};
   await p.sendCardPay(btn);
-  assert.match(p.toasts[0][0], /시간권은 1월 9일부터, 개인레슨은 1월 1일까지/);
+  assert.match(p.toasts[0][0], /시간권은 1월 2일부터, 개인레슨은 1월 1일까지/);
   assert.deepEqual([btn.disabled, p.el("cp_ord").value], [false, "FAKE-0004"], "적던 것이 남는다");
 });
 

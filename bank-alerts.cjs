@@ -79,7 +79,7 @@ function readBody(body) {
   if (body && typeof body === "object" && !Array.isArray(body) && !Buffer.isBuffer(body)) {
     const content = [body.title, body.text].filter((x) => typeof x === "string" && x.trim()).join("\n");
     return { key: str(body.key), account: str(body.account).trim(), content, app: str(body.app).trim(), posted: body.posted,
-      test: body.test === true || body.test === 1 || body.test === "1" };
+      test: body.test === true || body.test === 1 || body.test === "1", ping: str(body.ping).trim() };
   }
   if (typeof body !== "string" || !body.trim()) return null;
   const lines = body.replace(/\r\n?/g, "\n").split("\n");
@@ -91,7 +91,7 @@ function readBody(body) {
     if (m) head[m[1].toLowerCase()] = m[2];
   }
   return { key: str(head.key), account: str(head.account).trim(), content: lines.slice(cut + 1).join("\n"), app: str(head.app).trim(),
-    posted: head.posted, test: head.test === "1" || head.test === "true" };
+    posted: head.posted, test: head.test === "1" || head.test === "true", ping: str(head.ping).trim() };
 }
 
 // 알림 시각 — 「10/07 21:15」(KST) · 연도가 없으면 받은 해(받은 때보다 이틀 넘게 앞이면 지난해 · 12월 → 1월)
@@ -244,6 +244,7 @@ function createBankAlerts(deps = {}) {
   const onTest = deps.onTest || null;         // (저장 안 한 시험 줄) → 채널에 [시험] 한 줄 — test=1 에 글이 있을 때만
   const onDropped = deps.onDropped || null;   // (줄, 앞 줄과의 초) → 1분 안의 똑같은 입금 알림이라 저장하지 않은 것 — 채널에 한 줄 남긴다(진짜 두 번 보낸 돈일 수도 있다)
   const onBadKey = deps.onBadKey || null;     // 키가 틀린 요청 → 채널 「⚠ 키 불일치」 묶음 줄(본문 · 키는 넘기지 않는다)
+  const onPing = deps.onPing || null;         // ("1" | "read") → 폰이 살아 있다는 신호 때를 적는다(bank-phone.cjs) · 알림 표에는 넣지 않는다
   const fail = (res, status, code) => res.status(status).json({ error: { code } });
   const isDup = (e) => e && (e.status === 409 || /23505/.test(str(e.body || e.message)));
   const isMissing = (e) => e && (e.status === 404 || /PGRST205|42P01/.test(str(e.body || e.message)));
@@ -256,6 +257,11 @@ function createBankAlerts(deps = {}) {
       if (!b) return fail(res, 400, "bad_body");
       const given = (req.headers && req.headers["x-bank-alert-key"]) || b.key;
       if (!keyOk(given, secret)) { log.warn("[bank-alert] bad_key"); if (onBadKey) { try { onBadKey("bank-alert"); } catch (_) {} } return fail(res, 401, "bad_key"); }
+      if (b.ping) {                                    // 폰 신호 — 통장 이름표 · 글을 보지 않고 여기서 끝난다
+        if (!onPing || (b.ping !== "1" && b.ping !== "read")) return fail(res, 400, "bad_ping");
+        await onPing(b.ping);
+        return res.json({ ok: true, ping: b.ping });
+      }
       if (!Object.prototype.hasOwnProperty.call(ACCOUNTS, b.account)) return fail(res, 400, "bad_account");
       if (b.test) {
         log.log(`[bank-alert] test ok account=${b.account}`);

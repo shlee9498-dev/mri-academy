@@ -256,6 +256,9 @@ module.exports = function mountStudentPortal(app, deps) {
   const LINK_TTL_MS = 30_000;
   const linkSeen = new Map();                          // sub → { discordId|null, at }
   async function linkMatches(s) {
+    if (s && s.roleAccess === true && !s.sub) {
+      return typeof deps.hasPortalRole === "function" ? !!(await deps.hasPortalRole(String(s.pid || ""))) : false;
+    }
     const sub = Number(s.sub);
     const hit = linkSeen.get(sub);
     let cur;
@@ -274,11 +277,12 @@ module.exports = function mountStudentPortal(app, deps) {
   function requireStudent(req, res, next) {
     const s = session(req);
     if (!s) return fail(res, 401, "session_expired");
-    if (s.scope !== "student" || !s.sub) return fail(res, 403, "account_link_pending");
+    const roleOnly = s.scope === "student" && s.roleAccess === true && !s.sub;
+    if (s.scope !== "student" || (!s.sub && !roleOnly)) return fail(res, 403, "account_link_pending");
     linkMatches(s).then((ok) => {
       if (!ok) return fail(res, 401, "session_expired");
       req.portal = s;
-      if (typeof deps.onSeen === "function") deps.onSeen(s.sub);   // §9.75 앱 열림 표시(30분에 한 번 · 실패해도 요청은 그대로)
+      if (s.sub && typeof deps.onSeen === "function") deps.onSeen(s.sub);   // §9.75 앱 열림 표시(30분에 한 번 · 실패해도 요청은 그대로)
       next();
     }).catch((e) => {
       console.error("portal_link_check", e?.message);
@@ -312,14 +316,32 @@ module.exports = function mountStudentPortal(app, deps) {
     if (!discordId) return fail(res, 401, "session_expired");
 
     // 정확일치 1건만 통과. 0건·2건 이상은 연결 대기로 본다(자동 매칭 없음 — 정본 §7).
+    // 단, 0건 또는 prospect라도 MRI ACADEMY 디코 서버에서 허용 역할(상담·레슨생·수강생·이무리)을 가진 분은 로그인·입장을 허용한다.
     const rows = await sbSelect("students",
       `select=id,status&discord_id=eq.${encodeURIComponent(discordId)}&limit=2`);
-    if (rows.length !== 1) {
+    if (rows.length > 1) {
       return fail(res, 403, "account_link_pending");
     }
+    const roleAllowed = async () => (typeof deps.hasPortalRole === "function" ? !!(await deps.hasPortalRole(discordId)) : false);
+    if (rows.length === 0) {
+      if (!(await roleAllowed())) return fail(res, 403, "account_link_pending");
+      const sid = issueSession(
+        { provider: "discord", pid: discordId, sub: null, scope: "student", roleAccess: true },
+        60 * 60 * 24,
+      );
+      return send(res, { sid });
+    }
     // 신청 창구 prospect(디스코드 로그인으로 명부에 올라온 신청자)는 등록(active) 뒤에 연다 — 오너 결정 2026-09-30 · 계약 §9.20.9.
-    //   앱 화면 문구는 「레벨 테스트가 끝나면 열려요」(앱 쪽). 등록되면 같은 디스코드로 바로 들어온다(연결 신청 없음).
-    if (rows[0].status === "prospect") return fail(res, 403, "application_pending");
+    //   단, MRI ACADEMY 서버 허용 역할을 이미 가진 분은 바로 입장한다.
+    if (rows[0].status === "prospect") {
+      if (!(await roleAllowed())) return fail(res, 403, "application_pending");
+      const sid = issueSession(
+        { provider: "discord", pid: discordId, sub: rows[0].id, scope: "student", roleAccess: true },
+        60 * 60 * 24,
+      );
+      linkSeen.set(Number(rows[0].id), { discordId, at: Date.now() });
+      return send(res, { sid });
+    }
 
     // 유휴 8h / 절대 24h 는 앱 쿠키가 관리한다. 서버 세션은 절대수명만 건다.
     const sid = issueSession(
@@ -415,11 +437,12 @@ module.exports = function mountStudentPortal(app, deps) {
 
   // GET /pay-info — 계좌 · 상품 목록. 신청 전에 화면이 읽는다.
   app.get(`${PREFIX}/pay-info`, requireStudent, wrap(async (req, res) => {
+    const sid = req.portal.sub;
     const [list, stu, levelTestFirst] = await Promise.all([
       products(),
-      sbSelect("students", `select=name,trainer_id&id=eq.${req.portal.sub}`),
+      sid ? sbSelect("students", `select=name,trainer_id&id=eq.${sid}`) : Promise.resolve([]),
       // 1월 9일부터, 어떤 기록도 없는 분에게만. 기록을 못 읽었으면 보내지 않는다. 신청은 막지 않는다.
-      vouchers.today() >= NEW_RULES_FROM ? neverStudied(sbSelect, req.portal.sub).catch((e) => { console.error("[pay-info] level_test_first", e?.status || e?.message); return false; }) : false,
+      sid && vouchers.today() >= NEW_RULES_FROM ? neverStudied(sbSelect, sid).catch((e) => { console.error("[pay-info] level_test_first", e?.status || e?.message); return false; }) : false,
     ]);
     const bank = bankInfo();
     // 담당 트레이너(계약 §9.5 · 반장 요청 9/30) — 입금 신청에서 「담당 트레이너」를 고르면 이 trainerId 를 싣는다.
@@ -494,6 +517,7 @@ module.exports = function mountStudentPortal(app, deps) {
   //   계약 §9.5(2026-09-30 묶음) — 판정은 payreq-intake.cjs 한 벌. 금액 · 판수는 본문에 없다(bodyOnly 가 400).
   app.post(`${PREFIX}/payment-requests`, rateLimit("portalPayreq", 10, 60_000),
     bodyOnly([...payreqIntake.PAYREQ_KEYS]), requireStudent, wrap(async (req, res) => {
+      if (!req.portal.sub) return fail(res, 403, "account_link_pending");
       const list = await products();
       const parsed = payreqIntake.parsePayreqBody(req.body, { products: list, links: cardLinks() });
       if (!parsed.ok) return fail(res, 400, parsed.code);
@@ -661,6 +685,7 @@ module.exports = function mountStudentPortal(app, deps) {
   // GET /payment-requests — 내 신청 내역(최근 20건). 「승인 기다리는 중」 화면이 쓴다.
   //   현금영수증은 뒤 4자리 · 발급 여부만 내린다(원문은 오너 카드만 — 계약 §9.5).
   app.get(`${PREFIX}/payment-requests`, requireStudent, wrap(async (req, res) => {
+    if (!req.portal.sub) return send(res, { requests: [] });
     const [rows, list] = await Promise.all([
       sbSelect("payment_requests",
         "select=id,status,kind,amount,games,quantity,pay_channel,paid_on,created_at,"
@@ -917,6 +942,16 @@ module.exports = function mountStudentPortal(app, deps) {
   // ════════════════ GET /summary ════════════════
   app.get(`${PREFIX}/summary`, requireStudent, wrap(async (req, res) => {
     const sid = req.portal.sub;
+    if (!sid) {
+      return send(res, {
+        lesson: {
+          registeredGames: 0, playedGames: 0, remainingGames: 0, status: "exhausted",
+          newRulesFrom: NEW_RULES_FROM, lessonGames: 0, adjustedGames: 0, currentPacks: [], byTrainer: [],
+        },
+        trainers: [], remainingByTrainer: [], asOf: "", nextBooking: null, pendingJournalCount: 0,
+        pubgName: null, courses: [], growth: null,
+      });
+    }
     // 종전에는 집계 → 이름 → 연락처 → 일기 → 끝난 예약 → 다음 예약 → 강의를 **하나씩**
     // 기다렸다. sfo ↔ Supabase(서울) 왕복이 ~200ms 라 그 줄서기가 지연의 거의 전부였다
     // (실측: /summary 중위 2,086ms · RPC 1회짜리 POST /bookings 는 285ms).
@@ -1149,6 +1184,7 @@ module.exports = function mountStudentPortal(app, deps) {
   // ════════════════ GET /sessions ════════════════
   app.get(`${PREFIX}/sessions`, requireStudent, wrap(async (req, res) => {
     const sid = req.portal.sub;
+    if (!sid) return send(res, { sessions: [], courseSessions: [] });
     const [raw, courseSessions] = await Promise.all([
       sbSelect("lesson_sessions",
         `select=id,played_at,games,trainer_id,memo,created_by&student_id=eq.${sid}&order=played_at.desc`),
@@ -1229,6 +1265,7 @@ module.exports = function mountStudentPortal(app, deps) {
   //   trainers[] 는 필터와 상관없이 늘 전체(칩) — 순서는 /summary lesson.byTrainer 와 같은 키(잔여 내림차순 · id 순).
   app.get(`${PREFIX}/games-ledger`, requireStudent, wrap(async (req, res) => {
     const sid = req.portal.sub;
+    if (!sid) return send(res, { remaining: 0, mismatch: false, trainers: [], rows: [] });
     let tf = null;
     if (req.query.trainerId !== undefined) {
       tf = readOpaqueId("trainer", req.query.trainerId);
@@ -1284,6 +1321,7 @@ module.exports = function mountStudentPortal(app, deps) {
 
   // 세션 소유 확인 — 불투명 id 복호 후 본인 것인지 DB로 재확인한다.
   async function ownedSession(req) {
+    if (!req.portal.sub) return null;
     const dbId = readOpaqueId("session", req.params.id);
     if (!dbId) return null;
     const rows = await sbSelect("lesson_sessions",
