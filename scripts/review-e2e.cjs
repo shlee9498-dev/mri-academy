@@ -24,8 +24,8 @@ const sharp = require(path.join(REPO, "node_modules/sharp"));
 const src = fs.readFileSync(path.join(REPO, "server.js"), "utf8");
 const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error("extract " + a); return src.slice(i, j); };
 const gen = cut("function sbHeaders(extra = {}) {", "// ═══════════════════ 피드백 월")
-  + "\n" + cut("const rlBuckets = new Map();", "// ═══════════════════ 후기/동향/답글 시스템")
-  + "\nmodule.exports = { sbSelect, sbInsert, sbPatch, sbUpsert, sbRpc, sbDelete, limit };\n";
+  + `\nconst { limit } = require(${JSON.stringify(path.join(REPO, "lib", "rate-limit.cjs"))}).createRouteLimiter();\n`
+  + "module.exports = { sbSelect, sbInsert, sbPatch, sbUpsert, sbRpc, sbDelete, limit };\n";
 const GEN = path.join(os.tmpdir(), `review-e2e-sbdeps-${process.pid}.cjs`);
 fs.writeFileSync(GEN, gen);
 

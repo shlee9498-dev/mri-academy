@@ -320,7 +320,8 @@ function createApplyApi(deps) {
   const adminPayload = async (state, intros) =>
     adminView(state, now(), intros || await loadIntros(), await loadKinds(), await loadFees(), await loadInfo(), cur);
   const fail = (res, status, error) => res.status(status).json({ error });
-  const ipOf = (req) => String((req.headers && req.headers["x-forwarded-for"]) || "").split(",")[0].trim() || req.ip || "";
+  const { extractClientIp } = require("./lib/rate-limit.cjs");
+  const ipOf = typeof deps.clientIp === "function" ? deps.clientIp : (req) => extractClientIp(req);
 
   async function apply(req, res) {
     try {

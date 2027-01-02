@@ -110,7 +110,12 @@ const bankAlerts = require("./bank-alerts.cjs");
 // 유료 결제·수강등록 시 done/paused/prospect 수강생 자동 활성 전환 가드(Item #680)
 const { ensureStudentActiveOnPayment, isEligibleKind } = require("./student-reactivate.cjs");
 
+const rateLimitLib = require("./lib/rate-limit.cjs");
+const TRUST_PROXY_HOPS = rateLimitLib.parseTrustProxyHops(process.env.TRUST_PROXY_HOPS);
+const clientIpOf = (req) => rateLimitLib.extractClientIp(req, { trustProxyHops: TRUST_PROXY_HOPS });
+
 const app = express();
+app.set("trust proxy", TRUST_PROXY_HOPS);
 const igWebhookRaw = express.raw({ type: "*/*", limit: "256kb" });
 app.use("/api/webhooks/instagram", (req, res, next) => {
   if (req.method !== "POST" || (req.path !== "/" && req.path !== "")) return next();
@@ -138,47 +143,19 @@ app.use((req, res, next) => {
   next();
 });
 
-// ─── 레이트리밋 (챗봇 보호) ───────────────────────────────
-const hits = new Map();
+// ─── 레이트리밋 (챗봇 보호 · 신뢰 프록시 기준 IP · 안전한 점진 퇴출) ───
+// lib/rate-limit.cjs 공용 구현:
+//   - TRUST_PROXY_HOPS(기본 1 = Railway 엣지) 기준 X-Forwarded-For 오른쪽에서 N번째 유효 IP 추출
+//     (클라이언트가 왼쪽에 임의 IP 를 붙여도 무시, req.portalClientIp 는 공유비밀 게이트 통과 요청만 우선).
+//   - 맵 상한(5000) 초과 시 clear() 전체 초기화 대신 만료 엔트리 우선 제거 + 비차단 오래된 엔트리 점진 퇴출(LRU).
+//   - reject(res, retryAfter) 미지정 시 기본 429 본문 { error: "too_many_requests", retry_after } + Retry-After 헤더.
+const globalHitsLimiter = rateLimitLib.createSlidingWindowLimiter({ max: 10, windowMs: 60_000, maxEntries: 5000 });
 function rateLimited(ip) {
-  const now = Date.now(), win = 60_000, max = 10;
-  const arr = (hits.get(ip) || []).filter((t) => now - t < win);
-  arr.push(now); hits.set(ip, arr);
-  if (hits.size > 5000) hits.clear();
-  return arr.length > max;
+  return globalHitsLimiter.isLimited(ip);
 }
-// 라우트별 레이트리밋 미들웨어 — 위 rateLimited와 같은 방식이고 버킷만 이름별로 분리한다.
-// express-rate-limit을 쓰지 않는 이유: 단일 인스턴스라 공유 store가 불필요하고,
-// 이 패턴은 신청 라우트들에서 이미 가동 중이다. 의존성을 늘리지 않는 쪽을 택했다.
-// (CodeQL은 커스텀 리미터를 인식하지 못해 경고가 남을 수 있다 — 실제 방어가 목적)
-// reject(res, retryAfter) — 선택. 429 본문을 라우트군이 정한다. 기본은 { error: "too_many_requests", retry_after }
-//   (gdcup-score 등 기존 프론트가 이 형태를 읽는다). 포털·예약 라우트는 정본 부록 A 한 형태
-//   { error: { code: "rate_limited" } } 를 넘긴다. Retry-After 헤더는 어느 쪽이든 싣는다.
-// 키 우선순위 = req.portalClientIp → x-forwarded-for 첫 항목 → req.ip.
-//   portalClientIp 는 student-portal 의 공유비밀 게이트만 채운다(앱이 x-client-ip 로 준 최종 사용자 IP).
-//   게이트 밖 라우트에는 없으므로 외부 호출자가 그 헤더로 버킷을 고를 수 없고, 종전과 같이 동작한다.
-const rlBuckets = new Map();
+const routeLimiter = rateLimitLib.createRouteLimiter({ maxEntries: 5000, trustProxyHops: TRUST_PROXY_HOPS });
 function limit(name, max, windowMs, reject) {
-  return (req, res, next) => {
-    const ip = req.portalClientIp
-      || req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.ip || "?";
-    const key = name + ":" + ip, now = Date.now();
-    const arr = (rlBuckets.get(key) || []).filter((t) => now - t < windowMs);
-    if (rlBuckets.size > 5000) rlBuckets.clear();
-    // 차단된 요청은 버킷에 기록하지 않는다. 기록하면 연타할수록 창이 계속 뒤로 밀려
-    // 60초를 온전히 쉬기 전에는 영영 안 풀린다 — 재시도가 차단을 연장하는 셈이다.
-    // 통과한 요청만 쌓아야 "마지막 통과 시점 기준 windowMs 후 복구"가 성립한다.
-    if (arr.length >= max) {
-      rlBuckets.set(key, arr);
-      // 가장 오래된 통과 요청이 창에서 빠지는 시점까지 남은 초. 프론트 카운트다운용.
-      const retryAfter = Math.max(1, Math.ceil((windowMs - (now - arr[0])) / 1000));
-      res.set("Retry-After", String(retryAfter));
-      if (reject) return reject(res, retryAfter);
-      return res.status(429).json({ error: "too_many_requests", retry_after: retryAfter });
-    }
-    arr.push(now); rlBuckets.set(key, arr);
-    next();
-  };
+  return routeLimiter.limit(name, max, windowMs, reject);
 }
 
 // ═══════════════════ 후기/동향/답글 시스템 ═══════════════════
@@ -354,18 +331,10 @@ function extractDate(s = "") {
 const { createFeedbackCleaner, PUBLISH_OPEN: FB_PUBLISH_OPEN } = require("./feedback-clean.cjs");
 const cleanFeedback = createFeedbackCleaner({ sbSelect, key: process.env.CLAUDE_KEY });
 
-// ── 연타 방지: 유저·타입별 쿨다운 + 동일내용 중복 차단 (인메모리) ──
-const lastPost = new Map(); // `${type}:${uid}` -> { t, content }
+// ── 연타 방지: 유저·타입별 쿨다운 + 동일내용 중복 차단 (인메모리 · clear() 없는 점진 퇴출) ──
+const lastPostGuard = rateLimitLib.createCooldownGuard({ maxEntries: 10_000, dupWindowMs: 10 * 60_000 });
 function postGuard(type, uid, content, cooldownMs) {
-  const key = type + ":" + uid, now = Date.now();
-  const prev = lastPost.get(key);
-  if (prev) {
-    if (now - prev.t < cooldownMs) return "cooldown";
-    if (content && prev.content && prev.content === content && now - prev.t < 10 * 60_000) return "duplicate";
-  }
-  lastPost.set(key, { t: now, content: content || "" });
-  if (lastPost.size > 10000) lastPost.clear();
-  return null;
+  return lastPostGuard.check(type, uid, content, cooldownMs);
 }
 // ── 소유자/운영진 권한 확인 (대상 행의 discord_id 조회) ──
 async function ownsOrStaff(table, id, u) {
@@ -473,7 +442,7 @@ app.get("/api/reviews", async (req, res) => {
 app.post("/api/reviews", async (req, res) => {
   const u = getUser(req);
   if (!u) return res.status(401).json({ error: "login_required" });
-  const ip = req.headers["x-forwarded-for"]?.split(",")[0] || req.ip;
+  const ip = clientIpOf(req);
   if (rateLimited(ip)) return res.status(429).json({ error: "too_many_requests" });
   const b = req.body || {};
   const content = String(b.content || "").trim();
@@ -502,7 +471,7 @@ app.get("/api/progress", async (req, res) => {
 app.post("/api/progress", async (req, res) => {
   const u = getUser(req);
   if (!u) return res.status(401).json({ error: "login_required" });
-  const ip = req.headers["x-forwarded-for"]?.split(",")[0] || req.ip;
+  const ip = clientIpOf(req);
   if (rateLimited(ip)) return res.status(429).json({ error: "too_many_requests" });
   const b = req.body || {};
   const content = String(b.content || "").trim();
@@ -531,7 +500,7 @@ app.get("/api/replies", async (req, res) => {
 app.post("/api/replies", async (req, res) => {
   const u = getUser(req);
   if (!u) return res.status(401).json({ error: "login_required" });
-  const ip = req.headers["x-forwarded-for"]?.split(",")[0] || req.ip;
+  const ip = clientIpOf(req);
   if (rateLimited(ip)) return res.status(429).json({ error: "too_many_requests" });
   const b = req.body || {};
   const content = String(b.content || "").trim();
@@ -5870,7 +5839,7 @@ app.post("/api/apply", async (req, res) => {
   try {
     const WEBHOOK = process.env.DISCORD_APPLY_WEBHOOK;
     if (!WEBHOOK) return res.status(503).json({ error: "apply_disabled_no_webhook" });
-    const ip = req.headers["x-forwarded-for"]?.split(",")[0] || req.ip;
+    const ip = clientIpOf(req);
     if (rateLimited(ip)) return res.status(429).json({ error: "too_many_requests" });
 
     const b = req.body || {};
@@ -6088,7 +6057,7 @@ app.post("/api/trainer-apply", async (req, res) => {
   try {
     const WEBHOOK = process.env.DISCORD_TRAINER_WEBHOOK || process.env.DISCORD_APPLY_WEBHOOK;
     if (!WEBHOOK) return res.status(503).json({ error: "apply_disabled_no_webhook" });
-    const ip = req.headers["x-forwarded-for"]?.split(",")[0] || req.ip;
+    const ip = clientIpOf(req);
     if (rateLimited(ip)) return res.status(429).json({ error: "too_many_requests" });
 
     const b = req.body || {};
@@ -6468,7 +6437,7 @@ app.get("/api/gdcup-payouts.csv", async (req, res) => {
 
 app.post("/api/gdcup-apply", async (req, res) => {
   try {
-    const ip = req.headers["x-forwarded-for"]?.split(",")[0] || req.ip;
+    const ip = clientIpOf(req);
     if (rateLimited(ip)) return res.status(429).json({ error: "too_many_requests" });
     const b = req.body || {};
     const clip = (v, n) => String(v || "").slice(0, n);
@@ -6592,7 +6561,7 @@ app.post("/api/gdcup-apply", async (req, res) => {
 // G드컵: 기존 팀에 팀원 추가신청 (멤버 append + BPI 재계산 + 디코 알림)
 app.post("/api/gdcup-add-member", async (req, res) => {
   try {
-    const ip = req.headers["x-forwarded-for"]?.split(",")[0] || req.ip;
+    const ip = clientIpOf(req);
     if (rateLimited(ip)) return res.status(429).json({ error: "too_many_requests" });
     if (!process.env.SUPABASE_URL) return res.status(503).json({ error: "db_disabled" });
     const b = req.body || {};
@@ -6853,8 +6822,9 @@ app.post("/api/gdcup-toto", limit("gdToto", 12, 60_000), async (req, res) => {
     if (!nickname) return res.status(400).json({ error: "no_nickname", message: "닉네임을 입력해주세요." });
     if (!pick_team) return res.status(400).json({ error: "no_team", message: "팀을 선택해주세요." });
     const season = gdSeason(b.season);
+    const totoIp = clientIpOf(req);
     const row = { season, nickname, nick_key: totoKey(nickname), pick_team,
-                  ip: (req.headers["x-forwarded-for"] || "").split(",")[0].trim().slice(0, 45) || null,
+                  ip: totoIp && totoIp !== "unknown" ? totoIp.slice(0, 45) : null,
                   updated_at: new Date().toISOString() };
     // 같은 닉이면 덮어쓴다. 대소문자 차이는 같은 사람으로 본다(nick_key).
     const saved = await sbUpsert("gdcup_toto", row, "season,nick_key");
@@ -8272,7 +8242,7 @@ app.get("/api/gdcup-solo-list", async (req, res) => {
 });
 app.post("/api/gdcup-solo", async (req, res) => {
   try {
-    const ip = req.headers["x-forwarded-for"]?.split(",")[0] || req.ip;
+    const ip = clientIpOf(req);
     if (rateLimited(ip)) return res.status(429).json({ error: "too_many_requests" });
     const b = req.body || {};
     const ign = String(b.ign || "").slice(0, 30);
@@ -8347,7 +8317,7 @@ app.post("/api/gdcup-solo", async (req, res) => {
       return { ign: r.nickname, ranked: r.rankedTier || null, grade: r.suggested ? r.suggested.tier : null,
         avgDamage: dmg == null ? null : Number(dmg), kda: r.sample && r.sample.kda != null ? Number(r.sample.kda) : null };
     },
-    isAdmin: gdcupAdmin, isOwner: gdcupIsOwner, rateLimited,
+    isAdmin: gdcupAdmin, isOwner: gdcupIsOwner, rateLimited, clientIp: clientIpOf,
     notify: async (embed) => {
       if (!process.env.GDCUP_SOLO_WEBHOOK) return;
       await fetch(process.env.GDCUP_SOLO_WEBHOOK, { method: "POST", headers: { "Content-Type": "application/json" },
@@ -8886,13 +8856,9 @@ const GC_CONSENT_TEXTS = new Map([
 ]);
 const gcConsentText = (version) => GC_CONSENT_TEXTS.get(version) || null;
 // 분당 3회(관제탑 규격). 전역 rateLimited() 는 10회/분이라 따로 센다.
-const gcHits = new Map();
+const gcHits = rateLimitLib.createSlidingWindowLimiter({ max: 3, windowMs: 60_000, maxEntries: 3000 });
 function gcRateLimited(ip) {
-  const now = Date.now(), win = 60_000, max = 3;
-  const arr = (gcHits.get(ip) || []).filter((t) => now - t < win);
-  arr.push(now); gcHits.set(ip, arr);
-  if (gcHits.size > 3000) gcHits.clear();
-  return arr.length > max;
+  return gcHits.isLimited(ip);
 }
 // 만 나이 — consent.html 이 화면에 같은 값을 띄우지만 **정본은 여기다**(클라이언트 값은 안 믿는다).
 function gcFullAge(birth, at) {
@@ -8911,7 +8877,7 @@ function gcMinorTier(age) {
   return "adult";
 }
 app.post("/api/guardian-consent", async (req, res) => {
-  const ip = req.headers["x-forwarded-for"]?.split(",")[0] || req.ip;
+  const ip = clientIpOf(req);
   if (gcRateLimited(ip)) return res.status(429).json({ error: "too_many_requests" });
   if (!process.env.SUPABASE_URL) return res.status(503).json({ error: "db_disabled" });
 

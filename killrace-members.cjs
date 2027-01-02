@@ -108,17 +108,11 @@ const hostBy = (v) => {
   return s && [...s].length <= 20 ? s : null;
 };
 
-// 시간 창 안 횟수 제한(메모리 · 재기동이면 비워진다)
+// 시간 창 안 횟수 제한(메모리 · 재기동이면 비워진다 · clear() 없는 안전 퇴출)
+const { createSlidingWindowLimiter } = require("./lib/rate-limit.cjs");
 function makeLimiter(max, windowMs) {
-  const hits = new Map();
-  return (key, at) => {
-    const arr = (hits.get(key) || []).filter((t) => at - t < windowMs);
-    if (arr.length >= max) { hits.set(key, arr); return false; }
-    arr.push(at);
-    hits.set(key, arr);
-    if (hits.size > 5000) hits.clear();
-    return true;
-  };
+  const lim = createSlidingWindowLimiter({ max, windowMs, maxEntries: 5000 });
+  return (key, at) => !lim.isLimited(key, at);
 }
 
 // ═══════════════ HTTP ═══════════════

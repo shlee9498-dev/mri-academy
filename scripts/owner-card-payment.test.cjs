@@ -134,11 +134,12 @@ test("관리 화면의 값이 가격표와 같다", async () => {
 
 test("그로블 최근 알림 주소(/recent)는 1분에 60번까지 — server.js 의 진짜 제한 함수로 잰다", async () => {
   const srv = fs.readFileSync(path.join(__dirname, "..", "server.js"), "utf8").replace(/\r\n/g, "\n");
-  const src = /const rlBuckets = new Map\(\);\nfunction limit\([\s\S]*?\n}\n/.exec(srv)[0];
+  assert.match(srv, /const rateLimitLib = require\("\.\/lib\/rate-limit\.cjs"\);/, "server.js 가 공용 레이트리밋 모듈을 쓴다");
+  assert.match(srv, /app\.set\("trust proxy", TRUST_PROXY_HOPS\);/, "server.js 가 trust proxy 를 설정한다");
   const mount = srv.slice(srv.indexOf('require("./groble-webhook.cjs").mountGrobleWebhook(app, {'));
   assert.match(mount.slice(0, mount.indexOf("\n});")), /\n {2}limit,\n/, "운영에서도 이 함수를 넘긴다");
   let now = Date.parse("2027-01-12T10:00:00+09:00");
-  const limit = new Function("Date", `${src}return limit;`)({ now: () => now });
+  const { limit } = require("../lib/rate-limit.cjs").createRouteLimiter({ now: () => now });
   const { mountGrobleWebhook, RECENT_ENDPOINT } = require("../groble-webhook.cjs");
   const app = express();
   mountGrobleWebhook(app, { limit, env: () => ({ OWNER_API_KEY: "fake-owner-key-0123456789" }), log: {} });
