@@ -99,6 +99,24 @@ test("다 못 읽은 알림 — 금액도 방향도 없으면 unparsed · 계좌
   assert.equal(b.parseAlert("입금 10,000원 잔액 99999999999999999999", RECV).balance, null);   // 표 칸 범위 밖 잔액은 버린다
 });
 
+test("항목 1214 — 금액도 입금·출금 말도 없는 토스 소식 글은 받았·보냈·결제가 있어도 방향을 잡지 않는다(unparsed)", () => {
+  for (const t of [
+    "토스\n친구 초대 혜택을 받았어요",
+    "토스\n홍길동님이 응원 메시지를 보냈어요",
+    "토스페이\n간편 결제 혜택 안내",
+    "토스\n홍길동님에게 선물을 보내 보세요",
+    "토스\n입출금 알림 설정이 바뀌었어요",
+  ]) {
+    const p = b.parseAlert(t, RECV);
+    assert.deepEqual([p.direction, p.amount, p.counterparty, p.status], [null, null, null, "unparsed"], t);
+  }
+  // 금액이 있거나 「입금」·「출금」 낱말이 있으면 기존대로 읽는다
+  assert.deepEqual([b.parseAlert("홍길동님에게 10,000원 받았어요", RECV).direction, b.parseAlert("홍길동님에게 10,000원 받았어요", RECV).amount], ["in", 10000]);
+  assert.deepEqual([b.parseAlert("토스뱅크 체크카드 결제 12,000원", RECV).direction, b.parseAlert("토스뱅크 체크카드 결제 12,000원", RECV).amount], ["out", 12000]);
+  assert.deepEqual([b.parseAlert("달러 이자 입금", RECV).direction, b.parseAlert("달러 이자 입금", RECV).status], ["in", "partial"]);
+  assert.deepEqual([b.parseAlert("계좌 출금 알림", RECV).direction, b.parseAlert("계좌 출금 알림", RECV).status], ["out", "partial"]);
+});
+
 test("글자 모양 — 숫자 → 9 · 낱말표 밖 한글(이름) → 가 · 로마자 → a · 원래 숫자 · 이름이 남지 않는다", () => {
   const s = b.shapeOf(SMS_IN);
   assert.equal(s, "[KB]99/99 99:99\n999999**999\n가가가\n전자금융입금\n99,999\n잔액9,999,999");
