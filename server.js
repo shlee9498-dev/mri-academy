@@ -44,7 +44,7 @@ const killraceSeason = require("./killrace-season.cjs");     // 동시 2파티 �
 // 역할군 이벤트(18회 · 43시즌부터) — 신청 · 검증 · drand 추첨 · 지급 기록. 설계 docs/role-event-bot-design.md · DDL §85 · 시험 scripts/role-event.test.cjs
 const roleEvent = require("./role-event.cjs");
 const slashCommands = require("./slash-commands.cjs");   // 봇 슬래시 명령 목록(A 노출 · B 숨김 · C 미등록 · 12/2)
-const clanRegistryMod = require("./clan-registry.cjs");  // GmI /등록계 1인 최대 2계정(MAX 2 · Item #86 · 2026-12-04)
+const clanRegistryMod = require("./clan-registry.cjs");  // GmI /등록계 플랫폼별 최대 2계정(카배 2+스배 2=총 4 · 46시즌+ 최고 전적 1개 · PKL · 항목 1285)
 // G드컵 API 순수 헬퍼 (#120 contact 갱신 · #123 confirmedOnly · #124 팀 브랜드 시즌 필터)
 const gdcupHelpers = require("./gdcup-helpers.cjs");
 // 방송용 경쟁전 현황(오너 방송 OBS 띠) — 읽기 전용 · 시험 scripts/ranked-live.test.cjs
@@ -1069,7 +1069,7 @@ if (process.env.DISCORD_TOKEN) {
     }
     try {
       // set() 은 이 길드 명령을 통째로 바꾼다 — 여기 없는 명령은 사라진다. 로그를 배열에서 뽑아 누락을 부팅 로그로 확인한다.
-      // GmI = 클랜 전용(§9.69.4 · 총무 11/12 「GmI 쪽 버튼만 떼」): /등록계(클랜 등록계 · PWS 출전 자격) + 킬내기만.
+      // GmI = 클랜 전용(§9.69.4 · 총무 11/12 「GmI 쪽 버튼만 떼」): /등록계(클랜 등록계 · PKL 출전 자격) + 킬내기만.
       // 수업 · 결제 · 연결 · 수강생 명령은 메인 길드(MRI ACADEMY)에만 있다 — 이 set() 이 GmI 에 남아 있던 옛 등록을 지운다.
       const list = slashCommands.gmiGuildCommands();
       await client.application.commands.set(list, guildId);
@@ -1929,8 +1929,8 @@ if (process.env.DISCORD_TOKEN) {
     } catch (e) { console.error("total_played", e?.status || "fail"); return 0; }
   }
 
-  // ── /등록계 명의 확인 & 1인 최대 2계정(MAX 2 · Item #86 · 2026-12-04 오너 확정) ──
-  // 1군(GmI) 등록계 = 본인 명의 + 계정거래·양도 이력 없는 계정만(1인 최대 2개).
+  // ── /등록계 명의 확인 & 플랫폼별 최대 2계정(카배 2 + 스배 2 = 총 4계정 · 항목 1285) ──
+  // 1군(GmI) 등록계 = 본인 명의 + 계정거래·양도 이력 없는 계정만(카카오 최대 2 + 스팀 최대 2 = 총 4개).
   // 확인 버튼을 통과해야 등록이 진행된다(PUBG 조회도 확인 후에 — 10 RPM 낭비 방지).
   // 대기 상태는 메모리 보관: 봇 재기동 시 사라지지만 /등록계 재실행이면 되므로 DB에 남기지 않는다.
   const REG_PENDING = new Map();                 // discord_id → { platform, ign, realName, activeHours, isReturning, at }
@@ -1945,7 +1945,7 @@ if (process.env.DISCORD_TOKEN) {
     const btns = accounts.slice(0, 5).map((r) =>
       new ButtonBuilder()
         .setCustomId(`regdel:${r.id}`)
-        .setLabel(`🗑️ ${String(r.pubg_name || "").slice(0, 40)} 등록 해제`)
+        .setLabel(`🗑️ [${clanRegistryMod.platformLabel(r.platform)}] ${String(r.pubg_name || "").slice(0, 32)} 해제`)
         .setStyle(ButtonStyle.Danger)
     );
     return [new ActionRowBuilder().addComponents(...btns)];
@@ -2009,19 +2009,21 @@ if (process.env.DISCORD_TOKEN) {
     } catch (e) { console.error("regxfer_notify", e?.message); }
   });
 
-  // 등록 실행 로직(PUBG 실존확인 → 최대 2계정 판정 → SCD-2 이력 + clan_registry 반영). 확인 버튼에서 호출.
+  // 등록 실행 로직(PUBG kakao/steam 실존확인 → 플랫폼별 최대 2계정(총 4) 판정 → SCD-2 이력 + clan_registry 반영). 확인 버튼에서 호출.
   async function runRegistryRegister(itx, p) {
-    const { platform, ign, realName, activeHours, pwsEligible, isReturning } = p;
+    const { platform, ign, realName, activeHours, pklEligible, pwsEligible, isReturning } = p;
+    const effectivePklEligible = typeof pklEligible === "boolean" ? pklEligible : pwsEligible;
+    const shard = clanRegistryMod.pubgShardOf(platform);
     const season = PUBG_CUR_SEASON_NUM;   // 스냅샷 파이프라인과 공유하는 단일 시즌 상수
     try {
-      // 1) PUBG 실존 확인 (닉→accountId, I/l/i/1·o/O/0 변형 재시도)
+      // 1) PUBG 실존 확인 (kakao/steam 샤드 · 닉→accountId, I/l/i/1·o/O/0 변형 재시도)
       let player;
-      try { player = await findPlayer(platform, ign); }
+      try { player = await findPlayer(shard, ign); }
       catch (e) {
         if (e?.status === 404) {
           const tried = nameVariants(ign).slice(0, 8).join(", ");
           return itx.editReply({
-            content: `❌ "${ign}" 닉을 찾을 수 없어요(${platform}). dak.gg에서 정확한 닉 확인 후 다시 입력해 주세요.\n시도한 변형: ${tried}`,
+            content: `❌ "${ign}" 닉을 찾을 수 없어요(${clanRegistryMod.platformLabel(shard)}). dak.gg에서 정확한 닉 확인 후 다시 입력해 주세요.\n시도한 변형: ${tried}`,
             components: [],
           });
         }
@@ -2029,21 +2031,44 @@ if (process.env.DISCORD_TOKEN) {
       }
       const accountId = player.id;
       const resolvedName = player.attributes?.name || ign;
-      // 2) 현시즌 티어 카드 (tierLabel은 Crystal 등 원문 티어 그대로 표기)
+      // 2) 현시즌 티어 카드 (kakao/steam 샤드 · tierLabel은 Crystal 등 원문 티어 그대로 표기)
       let tierText = "랭크 기록 없음";
-      try { const snap = await pubgRankedByAccount(platform, accountId); if (snap.hasRanked) tierText = `${snap.tierLabel}${snap.bestRP ? " · " + snap.bestRP + "RP" : ""}`; }
+      let currentSnap = null;
+      try {
+        currentSnap = await pubgRankedByAccount(shard, accountId);
+        if (currentSnap.hasRanked) tierText = `${currentSnap.tierLabel}${currentSnap.bestRP ? " · " + currentSnap.bestRP + "RP" : ""}`;
+      }
       catch (_) { /* 랭크 조회 실패는 무시 — 등록 자체는 진행 */ }
-      // 3) 1인 최대 2계정 판정 + DB 반영 (동일 닉/계정이면 갱신 · 1계정 보유 시 2번째 추가 · 2계정 초과 시 차단)
+      // 3) 플랫폼별 최대 2계정(카카오 2 + 스팀 2 = 총 4계정) 판정 + DB 반영
       const result = await clanRegistry.registerAccount({
         discordId: itx.user.id,
         discordName: itx.user.globalName || itx.user.username,
-        realName, platform, pubgName: resolvedName, accountId, activeHours, pwsEligible, season,
+        realName, platform: shard, pubgName: resolvedName, accountId, activeHours, pklEligible: effectivePklEligible, season,
       });
-      if (!result.ok && result.reason === "max_accounts_exceeded") {
+      if (!result.ok && (result.reason === "platform_limit_exceeded" || result.reason === "max_accounts_exceeded")) {
         return itx.editReply({
-          content: clanRegistryMod.buildMaxReachedMessage(result.existing, result.maxAccounts),
+          content: clanRegistryMod.buildMaxReachedMessage(result.existing, {
+            platform: shard,
+            maxPerPlatform: result.maxPerPlatform,
+            maxAccounts: result.maxAccounts,
+          }),
           components: buildRegistryUnregisterRows(result.existing),
         });
+      }
+      // 3.5) 46시즌+ 다계정 보유 시 카카오·스팀 통합 최고 전적 1개 산출 (실패 시 비차단)
+      let bestTierText = null;
+      if (result.accounts.length > 1 && clanRegistryMod.isKakaoRankedEligibleSeason(season)) {
+        try {
+          const preloaded = new Map();
+          if (currentSnap) preloaded.set(`${shard}:${accountId}`, currentSnap);
+          const bestRes = await clanRegistryMod.fetchBestSeasonRecord({
+            accounts: result.accounts,
+            season,
+            fetchRanked: (s, aid) => pubgRankedByAccount(s, aid),
+            preloaded,
+          });
+          bestTierText = clanRegistryMod.formatBestRecordSummary(bestRes.best);
+        } catch (_) { /* 최고 전적 보조 표시 실패는 등록 완료를 막지 않음 */ }
       }
       // 4) 응답 카드 + 등록 목록 + 정책 안내
       await itx.editReply({
@@ -2052,12 +2077,14 @@ if (process.env.DISCORD_TOKEN) {
           isSecondAccount: result.isSecondAccount,
           season,
           resolvedName,
-          platform,
+          platform: shard,
           tierText,
+          bestTierText,
           activeHours,
-          pwsEligible,
+          pklEligible: effectivePklEligible,
           isReturning,
           accounts: result.accounts,
+          maxPerPlatform: result.maxPerPlatform,
           maxAccounts: result.maxAccounts,
         }),
         components: [],
@@ -2067,7 +2094,13 @@ if (process.env.DISCORD_TOKEN) {
         await warnOnce(
           "clan_registry_max2_ddl",
           "legacy_unique",
-          "⚠️ clan_registry에 구 unique(discord_id, season) 제약이 남아 2번째 등록계 추가가 실패했습니다. supabase_admin_panel.sql §118 DDL을 실행해 주세요."
+          "⚠️ clan_registry에 구 unique(discord_id, season) 제약이 남아 추가 등록이 실패했습니다. supabase_admin_panel.sql §118·§121 DDL을 실행해 주세요."
+        );
+      } else if (e?.code === "LEGACY_MAX_TWO_TRIGGER") {
+        await warnOnce(
+          "clan_registry_max4_ddl",
+          "legacy_max_two",
+          "⚠️ clan_registry에 구 MAX 2 트리거(§118)가 남아 플랫폼별 2계정(총 4계정) 추가가 실패했습니다. supabase_admin_panel.sql §121 DDL을 실행해 주세요."
         );
       }
       console.error("registry_register_failed", e?.message);   // 서버 로그는 상세 유지
@@ -2075,7 +2108,7 @@ if (process.env.DISCORD_TOKEN) {
     }
   }
 
-  // ── /등록계 : 조회 · 해제 · 입력 접수 → 명의 확인 버튼 제시 (1인 최대 2계정) ──
+  // ── /등록계 : 조회 · 해제 · 입력 접수 → 명의 확인 버튼 제시 (카카오 2 + 스팀 2 = 총 4계정) ──
   client.on("interactionCreate", async (itx) => {
     if (!itx.isChatInputCommand() || itx.commandName !== "등록계") return;
     if (!process.env.SUPABASE_URL) return itx.reply({ content: "DB 연동 준비 전이에요. 운영진에게 문의해 주세요.", ephemeral: true });
@@ -2101,7 +2134,7 @@ if (process.env.DISCORD_TOKEN) {
         });
       }
 
-      // 2) 등록 해제 (/등록계 작업:unregister [인게임닉])
+      // 2) 등록 해제 (/등록계 작업:unregister [플랫폼] [인게임닉])
       if (action === "unregister") {
         if (!ign) {
           const existing = await clanRegistry.listUserAccounts(itx.user.id, season);
@@ -2109,19 +2142,24 @@ if (process.env.DISCORD_TOKEN) {
             return itx.editReply({ content: `📋 현재 등록된 계정이 없어요. (시즌 ${season})`, components: [] });
           }
           return itx.editReply({
-            content: `🗑️ 해제할 등록계를 선택해 주세요. (시즌 ${season} · ${existing.length}/${clanRegistryMod.MAX_CLAN_REGISTRY_PER_USER}개)\n${clanRegistryMod.formatAccountList(existing)}`,
+            content: `🗑️ 해제할 등록계를 선택해 주세요. (시즌 ${season} · ${clanRegistryMod.formatPlatformSlotSummary(existing)})\n${clanRegistryMod.formatAccountList(existing)}`,
             components: buildRegistryUnregisterRows(existing),
           });
         }
-        const res = await clanRegistry.unregisterAccount({ discordId: itx.user.id, season, pubgName: ign });
+        const res = await clanRegistry.unregisterAccount({
+          discordId: itx.user.id,
+          season,
+          pubgName: ign,
+          platform: platform || undefined,
+        });
         if (!res.ok) {
           return itx.editReply({
-            content: `❌ 등록된 계정에서 **"${ign}"**을(를) 찾지 못했어요.\n\n📋 현재 등록된 계정 (${res.totalCount}/${res.maxAccounts}개)\n${clanRegistryMod.formatAccountList(res.existing)}`,
+            content: `❌ 등록된 계정에서 **"${ign}"**을(를) 찾지 못했어요.\n\n📋 현재 등록된 계정 (${clanRegistryMod.formatPlatformSlotSummary(res.existing)})\n${clanRegistryMod.formatAccountList(res.existing)}`,
             components: buildRegistryUnregisterRows(res.existing),
           });
         }
         return itx.editReply({
-          content: `🗑️ 등록계 해제 완료 — **${res.removed.pubg_name}** (${clanRegistryMod.platformLabel(res.removed.platform)})\n\n📋 남은 등록계 (${res.totalCount}/${res.maxAccounts}개)\n${clanRegistryMod.formatAccountList(res.remaining)}\n\n새 계정을 등록하려면 \`/등록계\`를 다시 실행해 주세요.`,
+          content: `🗑️ 등록계 해제 완료 — **${res.removed.pubg_name}** (${clanRegistryMod.platformLabel(res.removed.platform)})\n\n📋 남은 등록계 (${clanRegistryMod.formatPlatformSlotSummary(res.remaining)})\n${clanRegistryMod.formatAccountList(res.remaining)}\n\n새 계정을 등록하려면 \`/등록계\`를 다시 실행해 주세요.`,
           components: buildRegistryUnregisterRows(res.remaining),
         });
       }
@@ -2138,7 +2176,11 @@ if (process.env.DISCORD_TOKEN) {
       const preDecision = clanRegistryMod.decideRegistryAction(existing, { platform, pubgName: ign, accountId: null });
       if (preDecision.action === "block") {
         return itx.editReply({
-          content: clanRegistryMod.buildMaxReachedMessage(existing, preDecision.maxAccounts),
+          content: clanRegistryMod.buildMaxReachedMessage(existing, {
+            platform,
+            maxPerPlatform: preDecision.maxPerPlatform,
+            maxAccounts: preDecision.maxAccounts,
+          }),
           components: buildRegistryUnregisterRows(existing),
         });
       }
@@ -2183,12 +2225,12 @@ if (process.env.DISCORD_TOKEN) {
       });
       if (!res.ok) {
         return itx.editReply({
-          content: `이미 해제된 계정이거나 찾을 수 없어요.\n\n📋 현재 등록된 계정 (${res.totalCount}/${res.maxAccounts}개)\n${clanRegistryMod.formatAccountList(res.existing)}`,
+          content: `이미 해제된 계정이거나 찾을 수 없어요.\n\n📋 현재 등록된 계정 (${clanRegistryMod.formatPlatformSlotSummary(res.existing)})\n${clanRegistryMod.formatAccountList(res.existing)}`,
           components: buildRegistryUnregisterRows(res.existing),
         });
       }
       return itx.editReply({
-        content: `🗑️ 등록계 해제 완료 — **${res.removed.pubg_name}** (${clanRegistryMod.platformLabel(res.removed.platform)})\n\n📋 남은 등록계 (${res.totalCount}/${res.maxAccounts}개)\n${clanRegistryMod.formatAccountList(res.remaining)}\n\n새 계정을 등록하려면 \`/등록계\`를 다시 실행해 주세요.`,
+        content: `🗑️ 등록계 해제 완료 — **${res.removed.pubg_name}** (${clanRegistryMod.platformLabel(res.removed.platform)})\n\n📋 남은 등록계 (${clanRegistryMod.formatPlatformSlotSummary(res.remaining)})\n${clanRegistryMod.formatAccountList(res.remaining)}\n\n새 계정을 등록하려면 \`/등록계\`를 다시 실행해 주세요.`,
         components: buildRegistryUnregisterRows(res.remaining),
       });
     } catch (e) {
@@ -2222,9 +2264,9 @@ if (process.env.DISCORD_TOKEN) {
         components: [],
       });
     }
-    const pwsEligible = itx.customId === "regown_ok";   // 자기신고 boolean만 남긴다(나이·생년월일 미저장)
+    const pklEligible = itx.customId === "regown_ok";   // PKL 출전 자격 자기신고 boolean만 남긴다(나이·생년월일 미저장)
     await itx.update({ content: "✅ 확인됨. 등록 진행 중…", components: [] });
-    await runRegistryRegister(itx, { ...pending, pwsEligible });
+    await runRegistryRegister(itx, { ...pending, pklEligible, pwsEligible: pklEligible });
   });
 
   // ── /수강생등록 : 신규 수강생 명단 등록 (students + 시트 레슨로그 행) ──
@@ -4247,7 +4289,7 @@ if (process.env.DISCORD_TOKEN) {
     await itx.deferReply({ ephemeral: true });
     const season = itx.options.getInteger("시즌") || PUBG_CUR_SEASON_NUM;
     try {
-      const rows = await sbSelect("clan_registry", `select=discord_id,pubg_name,account_id,active_hours,ownership_confirmed&season=eq.${season}`);
+      const rows = await sbSelect("clan_registry", `select=discord_id,platform,pubg_name,account_id,active_hours,ownership_confirmed&season=eq.${season}`);
       const summary = clanRegistryMod.summarizeSeasonStatus(rows);
       const regByDiscord = summary.discordIds;
       // 명의 확인(계정 정책 v2) — 확인 단계 도입 전 등록분은 미확인으로 남는다
@@ -4288,7 +4330,7 @@ if (process.env.DISCORD_TOKEN) {
           pendLine = `\n\n⏳ 전환 승인 대기 **${pend.length}건** — 오너 DM 버튼으로 처리\n`
             + pend.map((r) => `· #${r.id} ${r.from_pubg_name} → ${r.to_pubg_name} (${r.tier}, ${String(r.requested_at).slice(0, 10)} 신청)`).join("\n");
       } catch (_) {}
-      await itx.editReply(`📋 등록계 현황 (시즌 ${season})\n등록 ${summary.uniqueMembers}명 · ${summary.totalAccounts}계정 (2계정 보유 ${summary.multiAccountMembers}명)\n${hourLine}\n${confirmLine}\n\n${unregLine}\n\n${dupLine}${pendLine}`);
+      await itx.editReply(`📋 등록계 현황 (시즌 ${season})\n등록 ${summary.uniqueMembers}명 · ${summary.totalAccounts}계정 (스팀 ${summary.steamAccounts} · 카카오 ${summary.kakaoAccounts} · 다계정 보유 ${summary.multiAccountMembers}명)\n${hourLine}\n${confirmLine}\n\n${unregLine}\n\n${dupLine}${pendLine}`);
     } catch (e) {
       console.error("registry_status_failed", e?.message);
       await itx.editReply("현황 조회 중 오류가 났어.");
@@ -9532,6 +9574,15 @@ require("./gmi-portal.cjs").mountGmiPortal(app, {
   app.get("/gmi.html", pageLimit, sendGmiPortal);
 }
 
+// ── GmI 시즌 등록계 공개 정책 + 로그인 본인 등록계·46시즌+ 최고 전적 1개 조회 API (항목 1285) ──
+clanRegistryMod.mountClanRegistryApi(app, {
+  getUser,
+  sbSelect,
+  pubgRankedByAccount: process.env.PUBG_API_KEY ? pubgRankedByAccount : null,
+  limit,
+  currentSeason: () => PUBG_CUR_SEASON_NUM,
+});
+
 // ── MRI 배그 성장·브리핑퀴즈·개념티어·BG-TI·깐부매칭 모바일 앱 MVP(/pubg-app · Item #61 · DDL §116) ──
 //   portal/guard.ts 금지 필드 가드 준수 · 기존 유료 상담 상품명과 완전 독립 · 안티치트 안전 읽기전용 상태 UI
 //   Phase 3: SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY 가 있으면 pubg_app_* (§117) 에 영속, 없거나 실패하면 메모리로 폴백
@@ -9926,7 +9977,9 @@ async function ownerDM(msg) {
 // 카테고리만 알려주고 상세는 서버 로그에만 남긴다(민감정보 노출 방지).
 function registryUserError(e) {
   if (e?.code === "LEGACY_UNIQUE_CONSTRAINT")
-    return "⏳ 2계정 지원 DB 마이그레이션 적용 대기 중이에요. 잠시 후 다시 시도하거나 운영진에게 알려 주세요 (코드: DDL-118)";
+    return "⏳ 다계정 지원 DB 마이그레이션 적용 대기 중이에요. 잠시 후 다시 시도하거나 운영진에게 알려 주세요 (코드: DDL-118)";
+  if (e?.code === "LEGACY_MAX_TWO_TRIGGER")
+    return "⏳ 플랫폼별 2계정(총 4계정) DB 마이그레이션 적용 대기 중이에요. 잠시 후 다시 시도하거나 운영진에게 알려 주세요 (코드: DDL-121)";
   const status = e?.status;
   const body = String(e?.body || "");
   const msg = String(e?.message || "");
@@ -10274,8 +10327,8 @@ const SCHEMA_OPTIONAL = {
   registry_transfer_requests: ["id","discord_id","season","tier","from_platform","from_pubg_name",
     "from_account_id","to_platform","to_pubg_name","to_account_id","real_name","active_hours",
     "pws_eligible","status","requested_at","decided_at","decided_by","memo"],
-  // pws_eligible = PWS 자격 자기신고. DDL 미실행 배포에선 upsert payload에서 빠져
-  // 등록 자체는 현행대로 동작한다(자격 분리만 휴면).
+  // pws_eligible = PKL(구 PWS) 자격 자기신고. DB 컬럼명은 기존 스키마 호환을 위해 pws_eligible 유지.
+  // DDL 미실행 배포에선 upsert payload에서 빠져 등록 자체는 현행대로 동작한다(자격 분리만 휴면).
   clan_registry: ["pws_eligible"],
   // 지급 완료 기록(시즌4~) — 미실행이면 /api/gdcup-payouts가 구 컬럼셋으로 폴백하고
   // /api/gdcup-payout-paid는 409(ddl_not_applied)로 안내한다. 계좌 조회·CSV는 종전대로.
