@@ -516,3 +516,88 @@ test("신청서 할인 코드 줄은 글자로만 넣는다", () => {
   assert.ok(!/badgeEl\.innerHTML/.test(APPLY));
   assert.ok(APPLY.includes("badgeEl.replaceChildren("));
 });
+
+test("apply.html 그로블 카드 결제 링크 — API 응답 대기 전에도 폴백 링크 즉시 표시 후 env 오버라이드 갱신", async () => {
+  const norm = APPLY.replace(/\r\n/g, "\n");
+  assert.ok(norm.includes('combo: "https://groble.im/products/Phptqp"'), "GROBLE_FALLBACK_LINKS.combo");
+  assert.ok(norm.includes('weekend: "https://groble.im/products/6ufTWn"'), "GROBLE_FALLBACK_LINKS.weekend");
+  assert.ok(norm.includes("const fallback = AI.safeHttps(GROBLE_FALLBACK_LINKS[grobleKey]);"), "syncGroblePayLink 즉시 폴백");
+
+  const start = norm.indexOf("const GROBLE_FALLBACK_LINKS = {");
+  const end = norm.indexOf("\n}\n\nasync function startPayment(", start);
+  assert.ok(start > 0 && end > start, "syncGroblePayLink 블록 추출");
+  const block = norm.slice(start, end + 2);
+
+  // @apply-intake 의 safeHttps 그대로 사용
+  const aiStart = norm.indexOf("// @apply-intake start");
+  const aiEnd = norm.indexOf("// @apply-intake end", aiStart);
+  assert.ok(aiStart > 0 && aiEnd > aiStart, "@apply-intake 블록 추출");
+  const aiBox = { module: { exports: {} } };
+  vm.runInNewContext(norm.slice(aiStart, aiEnd), aiBox);
+  const AI = aiBox.module.exports;
+
+  function makeHarness(fetchImpl) {
+    const el = {
+      hidden: true,
+      href: "",
+      removeAttribute(attr) { if (attr === "href") delete this.href; },
+    };
+    const box = {
+      API_BASE: "https://example.invalid",
+      AI,
+      currentFee: null,
+      fetch: fetchImpl,
+      document: { getElementById: (id) => (id === "groblePayLink" ? el : null) },
+    };
+    vm.runInNewContext(block + "\nthis.syncGroblePayLink = syncGroblePayLink;", box);
+    return { box, el };
+  }
+
+  // 1) API 응답 대기 중에도 combo · weekend 즉시 폴백 표시 후 env 오버라이드 반영
+  let resolveFetch;
+  const pendingFetch = () => new Promise((resolve) => { resolveFetch = resolve; });
+  const h1 = makeHarness(pendingFetch);
+  h1.box.currentFee = { grobleKey: "combo" };
+  h1.box.syncGroblePayLink("combo");
+  assert.equal(h1.el.hidden, false, "응답 대기 중에도 combo 링크 즉시 노출");
+  assert.equal(h1.el.href, "https://groble.im/products/Phptqp", "combo 즉시 폴백 URL");
+
+  resolveFetch({ ok: true, json: async () => ({ ok: true, links: { combo: "https://groble.im/products/OverrideCombo" } }) });
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(h1.el.hidden, false, "오버라이드 후에도 노출 유지");
+  assert.equal(h1.el.href, "https://groble.im/products/OverrideCombo", "env 오버라이드 갱신");
+
+  // 2) grobleKey 없음(레벨 테스트 등)은 즉시 숨김 + href 제거
+  h1.box.currentFee = { grobleKey: "" };
+  h1.box.syncGroblePayLink("");
+  assert.equal(h1.el.hidden, true, "grobleKey 없으면 숨김");
+  assert.equal("href" in h1.el, false, "grobleKey 없으면 href 제거");
+
+  // 3) API 실패 시에도 weekend 즉시 폴백 유지 · 상품 전환 시 지연 응답 무시
+  let resolveLate;
+  const h2 = makeHarness(() => new Promise((resolve) => { resolveLate = resolve; }));
+  h2.box.currentFee = { grobleKey: "weekend" };
+  h2.box.syncGroblePayLink("weekend");
+  assert.equal(h2.el.hidden, false, "weekend 즉시 노출");
+  assert.equal(h2.el.href, "https://groble.im/products/6ufTWn", "weekend 즉시 폴백 URL");
+
+  // 사용자가 레벨 테스트로 바꾼 뒤 이전 응답이 늦게 도착해도 다시 열리지 않는다
+  h2.box.currentFee = { grobleKey: "" };
+  h2.box.syncGroblePayLink("");
+  resolveLate({ ok: true, json: async () => ({ ok: true, links: { weekend: "https://groble.im/products/LateWeekend" } }) });
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(h2.el.hidden, true, "상품 전환 뒤 늦은 응답으로 다시 열리지 않음");
+
+  // 4) 네트워크 오류 시에도 즉시 폴백 유지
+  const h3 = makeHarness(() => Promise.reject(new Error("network down")));
+  h3.box.currentFee = { grobleKey: "weekendTrial" };
+  h3.box.syncGroblePayLink("weekendTrial");
+  assert.equal(h3.el.hidden, false, "오류 전 즉시 노출");
+  assert.equal(h3.el.href, "https://groble.im/products/6ufTWn", "weekendTrial 즉시 폴백");
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.equal(h3.el.hidden, false, "네트워크 오류 후에도 폴백 노출 유지");
+  assert.equal(h3.el.href, "https://groble.im/products/6ufTWn", "네트워크 오류 후에도 폴백 URL 유지");
+});

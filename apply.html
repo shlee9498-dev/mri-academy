@@ -1046,6 +1046,11 @@ function syncGroblePayLink(grobleKey){
   el.hidden = true;
   el.removeAttribute("href");
   if (!grobleKey) return;
+  const fallback = AI.safeHttps(GROBLE_FALLBACK_LINKS[grobleKey]);
+  if (fallback) {
+    el.href = fallback;
+    el.hidden = false;
+  }
   loadWeekendGrobleLinks().then((links) => {
     const safe = AI.safeHttps((links && links[grobleKey]) || GROBLE_FALLBACK_LINKS[grobleKey]);
     if (!safe || !currentFee || currentFee.grobleKey !== grobleKey) return;
