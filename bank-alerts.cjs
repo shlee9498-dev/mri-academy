@@ -115,6 +115,9 @@ const NUM = (s) => Number(String(s).replace(/,/g, ""));
 const stripAccounts = (t) => t.replace(/[\d*-]*\*[\d*-]*/g, " ").replace(/\d+(?:-\d+)+/g, " ");
 const MONEY_RE = /(^|[^\d,.:/*-])([+-]?)(\d{1,3}(?:,\d{3})+|\d{1,7})(?![\d,.:/*])(\s*원)?/g;
 // 토스뱅크 푸시 말투(「○○님이 n원을 보냈어요」 = 입금 · 「○○님에게 n원을 보냈어요」 = 출금)도 낱말로 본다
+//   단, 금액을 못 읽은 글에서는 「입금」 · 「출금」 낱말만 방향으로 본다(금액 없는 토스 소식 글의 「받았」 · 「보냈」 · 「결제」 오인 차단 · 항목 1214)
+const EXPLICIT_IN = /입금/;
+const EXPLICIT_OUT = /출금/;
 const IN_WORD = /입금|님이\s*\S*\s*(?:보냈|보내)|받았/;
 const OUT_WORD = /출금|님(?:에게|께)\s*\S*\s*(?:보냈|보내)|결제/;
 // 입금자명 끝 신청 번호(§9.64.3 · 「홍길동48」)도 이름의 일부로 읽는다 — 숫자 1~3자리만(계좌 모양 긴 숫자는 이름이 아니다)
@@ -153,8 +156,9 @@ function parseAlert(rawText, receivedMs) {
   const pick = cands.find((c) => c.won) || cands.find((c) => near(c)) || (cands.length === 1 ? cands[0] : null);
   if (pick) out.amount = pick.n;
   // 입금 · 출금 — 「입출금」은 빼고 본다. 둘 다 나오면 금액 줄(또는 그 앞 줄)의 낱말로 · 부호(+/−)는 낱말이 없을 때만
+  // 금액이 없는 글에서는 「입금」 · 「출금」 낱말만 방향으로 본다(금액 없는 토스 소식 글이 입금 · 출금으로 잘못 읽혀 울리지 않게 · 항목 1214)
   const all = lines.join("\n");
-  const hasIn = IN_WORD.test(all), hasOut = OUT_WORD.test(all);
+  const hasIn = (out.amount ? IN_WORD : EXPLICIT_IN).test(all), hasOut = (out.amount ? OUT_WORD : EXPLICIT_OUT).test(all);
   if (hasIn !== hasOut) out.direction = hasIn ? "in" : "out";
   else if (hasIn && pick) out.direction = near(pick);
   else if (!hasIn && pick && pick.sign) out.direction = pick.sign === "-" ? "out" : "in";

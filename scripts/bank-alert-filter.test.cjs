@@ -11,15 +11,55 @@ const rowOf = (text) => b.rowOf("toss", text, b.parseAlert(text, NOW), {});
 const kindOf = (text) => f.classifyBankAlertForDiscord(rowOf(text));
 const quiet = { log() {}, warn() {}, error() {} };
 
-test("입금 · 출금 · 이체로 읽힌 것은 항상 게시 — 투자 낱말이 섞여도 · 금액을 못 읽어도", () => {
+test("입금 · 출금 · 이체로 읽힌 것은 금액이 있거나 「입금」·「출금」 낱말이 있으면 항상 게시 — 투자 낱말이 섞여도", () => {
   for (const direction of ["in", "out", "transfer"]) {
-    assert.equal(f.classifyBankAlertForDiscord({ direction, raw_masked: "환전 모으기 (광고) 인기글" }), "post");
-    assert.equal(f.classifyBankAlertForDiscord({ direction, amount: null, raw_masked: null }), "post");
+    assert.equal(f.classifyBankAlertForDiscord({ direction, amount: 10000, raw_masked: "환전 모으기 (광고) 인기글" }), "post");
+    assert.equal(f.classifyBankAlertForDiscord({ direction, amount: null, raw_masked: "달러 이자 입금" }), "post");
+    assert.equal(f.classifyBankAlertForDiscord({ direction, amount: null, raw_masked: "계좌 출금 알림" }), "post");
+    assert.equal(f.classifyBankAlertForDiscord({ direction, amount: null, raw_masked: null }), "unclassified");
   }
   assert.equal(kindOf("140,000원 입금\n홍길동 → 내 토스뱅크 개인사업자 통장"), "post");
   assert.equal(kindOf("140,000원 입금\n모으기 → 내 토스뱅크 개인사업자 통장"), "post");
   assert.equal(kindOf("홍길동님이 45,000원을 보냈어요"), "post");
   assert.equal(kindOf("30,000원 출금\n내 토스뱅크 개인사업자 통장 → 홍길동"), "post");
+  assert.equal(kindOf("토스뱅크 체크카드 결제 12,000원"), "post");
+  assert.equal(kindOf("토스뱅크\n홍길동님에게 30,000원을 보냈어요"), "post");
+});
+
+test("항목 1214 — 금액도 입금·출금 말도 없는 토스 소식 글은 바로 올리지 않고 건수만 세기(unclassified)", async () => {
+  const news = [
+    "토스\n친구 초대 혜택을 받았어요",
+    "토스증권\n내가 쓴 글이 공감을 받았어요",
+    "토스\n홍길동님이 응원 메시지를 보냈어요",
+    "토스\n홍길동님에게 선물을 보내 보세요",
+    "토스페이\n간편 결제 혜택이 도착했어요",
+    "토스뱅크\n입출금 알림 설정이 바뀌었어요",
+    "토스뱅크\n새 소식이 있어요",
+  ];
+  for (const t of news) {
+    const p = b.parseAlert(t, NOW);
+    assert.deepEqual([p.direction, p.amount, p.counterparty, p.status], [null, null, null, "unparsed"], t);
+    assert.equal(kindOf(t), "unclassified", t);
+  }
+  // 이미 direction 이 붙어 들어온 줄이어도 금액도 입금·출금 말도 없으면 울리지 않는다
+  for (const direction of ["in", "out", "transfer"]) {
+    assert.equal(f.classifyBankAlertForDiscord({ account_key: "toss", direction, amount: null, raw_masked: "토스\n선물을 받았어요" }), "unclassified");
+    assert.equal(f.classifyBankAlertForDiscord({ account_key: "toss", direction, amount: 0, raw_masked: "토스페이\n결제 이벤트 안내" }), "unclassified");
+    assert.equal(f.classifyBankAlertForDiscord({ account_key: "toss", direction, amount: null, raw_masked: "토스\n입출금 알림 설정" }), "unclassified");
+  }
+  // 실제 채널 연동: 바로 울리지 않고(sent=0) 21시 하루 한 줄에만 건수로 묶인다
+  const sent = [], state = { "bank_alerts:channel_result": { channelId: "1" } };
+  const get = async (k) => state[k] || null, set = async (k, v) => { state[k] = v; };
+  let now = Date.parse("2026-12-31T13:18:00+09:00");
+  const m = c.mountBankChannel({ log: quiet, env: {}, opsGet: get, opsSet: set, stateGet: get, stateSet: set, now: () => now });
+  m.attach({ channels: { fetch: async () => ({ send: async (x) => { sent.push(x); } }) }, isReady: () => false, once() {} }, {});
+  for (const t of news.slice(0, 3)) assert.equal(await m.onSaved(rowOf(t)), false);
+  assert.equal(sent.length, 0, "토스 소식 글은 바로 올리지 않는다");
+  assert.equal(state[f.UNCLASSIFIED_KEY].pending, 3);
+  now = Date.parse("2026-12-31T21:05:00+09:00");
+  await m.digest();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].content, "분류 못 한 알림 3건");
 });
 
 test("투자 · 홍보 알림은 게시 안 함 — 12/23 저녁 7건의 모양 + 판매 성공 · 광고", () => {
