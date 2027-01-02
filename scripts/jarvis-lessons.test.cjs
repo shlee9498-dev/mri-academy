@@ -56,7 +56,8 @@ const calls = { rpc: [] };
 async function sbSelect(table, query) {
   if (!db[table]) throw Object.assign(new Error("supabase_select_404 PGRST205"), { status: 404, body: "PGRST205" });
   const { cols, limit, desc, filters } = parseQuery(query);
-  let rows = db[table].filter((r) => filters.every(([k, v]) => match(r[k], v)));
+  const val = (r, k) => { const m = k.split(/->>?/); return m.length > 1 ? r[m[0]]?.[m[1]] : r[k]; };
+  let rows = db[table].filter((r) => filters.every(([k, v]) => match(val(r, k), v)));
   if (desc) rows = [...rows].sort((a, b) => b.id - a.id);
   return rows.slice(0, limit).map((r) => {
     if (!cols) return { ...r };
@@ -311,6 +312,13 @@ test("auto-close — 같은 날 기록이 그룹 레슨 것뿐이면 개인 레�
     assert.deepEqual([r.status, r.body.closed, r.body.results[0].action, r.body.results[0].reason], [200, 0, "suggested_review", "same_day_group"]);
   }
   assert.deepEqual([calls.rpc.length, db.slot_bookings.find((b) => b.id === 504).status, held.length, held[0].bookingId], [0, "booked", 1, 504]);
+  // 그룹 표시(group.session)가 빠진 날에도 닫지 않고 원장에게 알린다
+  seed(); held.length = 0;
+  db.lesson_sessions.push({ id: 701, student_id: 14, trainer_id: 1, played_at: "2026-12-04", games: 3, created_by: "portal" });
+  db.admin_audit.push({ id: 2, action: "group.matches", target: "slot_bookings:505", detail: { student_id: 14, trainer_id: 1, played_at: "2026-12-04", booking_ids: [505] } });
+  const r2 = await call("POST", "/api/jarvis/lessons/auto-close", { bookingId: 504, evidence: { attended_students: [14] } });
+  assert.deepEqual([r2.status, r2.body.closed, r2.body.results[0].action, r2.body.results[0].reason], [200, 0, "suggested_review", "same_day_unmarked"]);
+  assert.deepEqual([calls.rpc.length, db.slot_bookings.find((b) => b.id === 504).status, held.length], [0, "booked", 1]);
 });
 
 // ③ 타 트레이너 유료 차감 기본 차단

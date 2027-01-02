@@ -173,3 +173,14 @@ test("§9.29 사유 — 없음 null · 공백만 null · 2~200자 · 문자열 �
   assert.equal(T.readEditReason(5), undefined);
   assert.equal(T.readEditReason("👍👍"), "👍👍");                                             // 글자 수는 코드포인트로 센다
 });
+
+test("resolveKinds — 고치기 이력(kind)이 있으면 사슬이 5번을 넘겨도 종류를 잃지 않는다", () => {
+  const known = new Map(), corr = new Map();
+  known.set(1, { id: 1, created_by: "portal" });
+  for (let i = 2; i <= 10; i++) {
+    known.set(i, { id: i, created_by: "portal" });
+    corr.set(i, { oldId: i - 1, kind: "personal", dur: null, same: true });
+  }
+  const out = T.resolveKinds([10], known, corr, new Map([[1, { kind: "personal", dur: 60 }]]), () => null);
+  assert.deepEqual(out.get(10), { kind: "personal", durationMin: null });
+});

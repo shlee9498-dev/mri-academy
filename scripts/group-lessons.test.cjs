@@ -166,3 +166,55 @@ test("서버 두 대가 겹친 사이 다른 쪽에서 같은 날 기록이 끼�
   await w.done(21, { matches: 3 });
   assert.deepEqual([w.told.length, w.told[0].twice], [1, true]);
 });
+
+test("zeroDay — group.session 표시가 빠진 날도 unmarked 로 잡는다 · 짝이 맞고 개인 줄이 같이 있으면 null", async () => {
+  const { zeroDay } = require("../group-lessons.cjs");
+  // group.matches 만 있고 group.session 표시 저장이 실패한 날
+  const u = world({ sessions: [{ id: 500, played_at: D, games: 3 }] });
+  u.db.admin_audit.push({ id: 1, action: "group.matches", target: "slot_bookings:21", detail: { student_id: S, trainer_id: T, played_at: D, booking_ids: [21] } });
+  assert.equal(await zeroDay(u.deps.sbSelect, { studentId: S, trainerId: T, day: D }), "unmarked");
+  // direct 그룹에서 group.session 은 빠졌지만 session.app_record 에 그룹 표시가 남은 날
+  const d = world({ sessions: [{ id: 500, played_at: D, games: 3 }] });
+  d.db.admin_audit.push({ id: 1, action: "session.app_record", target: `students:${S}`, detail: { kind: "group", played_at: D, session_ids: [500] } });
+  assert.equal(await zeroDay(d.deps.sbSelect, { studentId: S, trainerId: T, day: D }), "group");
+  // 정상 그룹 줄(표시 있음) + 개인 줄이 같은 날 같이 있으면 null(자동 닫기 거짓 멈춤 없음)
+  const both = world({ sessions: [{ id: 500, played_at: D, games: 3 }, { id: 501, played_at: D, games: 5 }] });
+  both.db.admin_audit.push({ id: 1, action: "group.matches", target: "slot_bookings:21", detail: { student_id: S, trainer_id: T, played_at: D, booking_ids: [21] } });
+  both.db.admin_audit.push({ id: 2, action: "group.session", target: "lesson_sessions:500", detail: { rule: "per_match", student_id: S, trainer_id: T, played_at: D, booking_ids: [21] } });
+  assert.equal(await zeroDay(both.deps.sbSelect, { studentId: S, trainerId: T, day: D }), null);
+});
+
+test("findPairRemaining — 4시간(240분) 그룹 중 한 칸만 예약하면 남은 짝 칸을 알린다 · 두 칸 다 잡거나 4시간 짝이 없으면 null", () => {
+  const { findPairRemaining } = require("../group-lessons.cjs");
+  const mk = (id, hm, min, o = {}) => ({ id, trainer_id: T, slot_start: kst(o.day || D, hm), duration_min: min, lesson_type: "participate", capacity: 4, status: "open", ...o });
+  const a = mk(1, "18:00", 120), b = mk(2, "20:00", 120);
+  // 앞 칸만 예약 → 뒤 칸이 남음
+  const r1 = findPairRemaining(a, [a, b], new Set([1]), { takenOf: (id) => (id === 2 ? 1 : 2), bookCutoff: Date.parse(kst(D, "16:00")) });
+  assert.deepEqual([r1.slot.id, r1.totalDurationMin, r1.seatsLeft, r1.bookable], [2, 240, 3, true]);
+  assert.match(r1.message, /한 칸만 예약/);
+  // 뒤 칸만 예약 → 앞 칸이 남음
+  const r2 = findPairRemaining(b, [a, b], new Set([2]), { takenOf: () => 0, bookCutoff: Date.parse(kst(D, "14:00")) });
+  assert.deepEqual([r2.slot.id, r2.totalDurationMin, r2.seatsLeft, r2.bookable], [1, 240, 4, true]);
+  // 두 칸 다 예약 → null
+  assert.equal(findPairRemaining(a, [a, b], new Set([1, 2])), null);
+  assert.equal(findPairRemaining(b, [a, b], new Set([1, 2])), null);
+  // 짝 칸이 만석이거나 마감 지남 → bookable: false · 문의 문구
+  const full = findPairRemaining(a, [a, b], new Set([1]), { takenOf: (id) => (id === 2 ? 4 : 1) });
+  assert.deepEqual([full.slot.id, full.seatsLeft, full.bookable], [2, 0, false]);
+  assert.match(full.message, /이무리 원장님께/);
+  const late = findPairRemaining(a, [a, b], new Set([1]), { bookCutoff: Date.parse(kst(D, "21:00")) });
+  assert.equal(late.bookable, false);
+  // 3시간+1시간(240분) · 자정 넘김(22:00+00:00)도 잡는다
+  const s180 = mk(3, "18:00", 180), s60 = mk(4, "21:00", 60);
+  assert.equal(findPairRemaining(s180, [s180, s60], new Set([3])).slot.id, 4);
+  const m1 = mk(5, "22:00", 120), m2 = mk(6, "00:00", 120, { day: "2027-01-21" });
+  assert.equal(findPairRemaining(m1, [m1, m2], new Set([5])).slot.id, 6);
+  // 단독 2시간 · 떨어진 2+2 · 3+2(300분) · 2+1(180분) · 다른 트레이너 · 취소 칸 · 개인 칸 → null
+  assert.equal(findPairRemaining(a, [a], new Set([1])), null);
+  assert.equal(findPairRemaining(a, [a, mk(7, "21:00", 120)], new Set([1])), null);
+  assert.equal(findPairRemaining(s180, [s180, mk(8, "21:00", 120)], new Set([3])), null);
+  assert.equal(findPairRemaining(a, [a, mk(9, "20:00", 60)], new Set([1])), null);
+  assert.equal(findPairRemaining(a, [a, mk(10, "20:00", 120, { trainer_id: 9 })], new Set([1])), null);
+  assert.equal(findPairRemaining(a, [a, mk(11, "20:00", 120, { status: "cancelled" })], new Set([1])), null);
+  assert.equal(findPairRemaining(mk(12, "18:00", 120, { lesson_type: "personal" }), [a, b], new Set([12])), null);
+});

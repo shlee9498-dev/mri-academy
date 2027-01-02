@@ -39,8 +39,8 @@ const LENGTH_TEXT = "수업 길이를 골라 주세요";
 const stop = (status, code, extra) => Object.assign(new Error(code), { stop: true, status, code, extra: extra || {} });
 
 // 그날 기록 때문에 개인 「완료」가 회차를 0회로 닫는 날인가 — §42 함수는 그날 줄이 있으면 무슨 수업인지 안 보고 예약만 닫는다.
-//   반환 "group"(살아 있는 줄이 그룹 레슨 것뿐) | "voided"(취소한 줄뿐) | null(그 밖). 사람이 누르는 「완료」는 recordOverVoided 가 대신 적고,
-//   아무도 안 보는 자동 닫기(auto-complete · jarvis-lessons)는 닫지 않고 멈춘다.
+//   반환 "group"(살아 있는 줄이 그룹 레슨 것뿐) | "unmarked"(표시가 빠진 그룹 레슨 기록이 남아 있음) | "voided"(취소한 줄뿐) | null(그 밖).
+//   사람이 누르는 「완료」는 recordOverVoided 가 대신 적고, 아무도 안 보는 자동 닫기(auto-complete · jarvis-lessons)는 닫지 않고 멈춘다.
 async function zeroDay(sbSelect, { studentId, trainerId, day }) {
   const rows = await sbSelect("lesson_sessions", `select=id,games,created_by&student_id=eq.${Number(studentId)}&trainer_id=eq.${Number(trainerId)}&played_at=eq.${day}`);
   const { voided } = voidState(rows);
@@ -49,7 +49,79 @@ async function zeroDay(sbSelect, { studentId, trainerId, day }) {
   const marked = new Set();
   for (const a of await sbSelect("admin_audit", `select=id,target,detail&action=eq.group.session&target=in.(${live.map((r) => `"lesson_sessions:${r.id}"`).join(",")})`))
     if (a.detail?.rule) marked.add(Number(String(a.target).split(":")[1]));
-  return live.every((r) => marked.has(Number(r.id))) ? "group" : null;
+  if (live.every((r) => marked.has(Number(r.id)))) return "group";
+  // group.session 표시가 빠진 날 — session.app_record(그룹 직접 적기)나 짝 없는 group.matches 가 남아 있으면 그룹 기록으로 보고 자동 닫기를 멈춘다
+  const [matches, apps, allSess] = await Promise.all([
+    sbSelect("admin_audit", `select=id,target,detail&action=eq.group.matches&detail->>student_id=eq.${Number(studentId)}&detail->>played_at=eq.${day}`),
+    sbSelect("admin_audit", `select=id,detail&action=eq.session.app_record&detail->>played_at=eq.${day}`),
+    sbSelect("admin_audit", `select=id,target,detail&action=eq.group.session&detail->>student_id=eq.${Number(studentId)}&detail->>played_at=eq.${day}`),
+  ]);
+  for (const a of apps) {
+    if (a.action && a.action !== "session.app_record") continue;
+    if (a.detail?.kind === "group" && Array.isArray(a.detail.session_ids))
+      for (const id of a.detail.session_ids) marked.add(Number(id));
+  }
+  if (live.every((r) => marked.has(Number(r.id)))) return "group";
+  const matchRows = matches.filter((a) => (!a.action || a.action === "group.matches")
+    && Number(a.detail?.student_id) === Number(studentId)
+    && Number(a.detail?.trainer_id) === Number(trainerId)
+    && a.detail?.played_at === day);
+  if (matchRows.length) {
+    const sessRows = allSess.filter((a) => (!a.action || a.action === "group.session")
+      && a.detail?.rule
+      && Number(a.detail?.student_id) === Number(studentId)
+      && Number(a.detail?.trainer_id) === Number(trainerId)
+      && a.detail?.played_at === day);
+    const sessByBooking = new Set(sessRows.flatMap((a) => bookingsOf(a.detail)));
+    const sessByCorrected = new Set(sessRows.map((a) => Number(a.detail?.corrected_from)).filter(Boolean));
+    const directMatches = matchRows.filter((m) => m.detail?.direct && !m.detail?.corrected_from).length;
+    const directSess = sessRows.filter((s) => s.detail?.direct && !s.detail?.corrected_from).length;
+    const uncovered = directMatches > directSess || matchRows.some((m) => {
+      if (m.detail?.corrected_from) return !sessByCorrected.has(Number(m.detail.corrected_from));
+      const bids = bookingsOf(m.detail);
+      return bids.length > 0 && !bids.some((b) => sessByBooking.has(b));
+    });
+    if (uncovered) return "unmarked";
+  }
+  return null;
+}
+
+const PAIR_REMAINING_BOOKABLE_TEXT = "4시간 그룹 레슨 중 한 칸만 예약했어요. 이어지는 칸도 함께 예약해 주세요";
+const PAIR_REMAINING_CLOSED_TEXT = "4시간 그룹 레슨 중 한 칸만 예약했어요. 이어지는 칸은 지금 예약할 수 없어서 이무리 원장님께 문의해 주세요";
+
+// 4시간(240분) 그룹 레슨은 붙은 두 칸(예: 120+120분)으로 연다. 한 칸만 예약한 분에게 남은 짝 칸을 찾아 돌려준다.
+//   반환 null(4시간 짝이 없거나 두 칸 다 예약함) | { slot, totalDurationMin, seatsLeft, bookable, message }
+function findPairRemaining(slot, slots, bookedSlotIds, { takenOf = () => 0, bookCutoff = null, canSee = () => true } = {}) {
+  if (!slot || !GROUP_TYPES.has(slot.lesson_type)) return null;
+  const dur = Number(slot.duration_min || 0), start = Date.parse(slot.slot_start);
+  if (!(dur > 0) || dur >= PAIR_MAX_MIN || !Number.isFinite(start)) return null;
+  const end = start + dur * 60_000;
+  const partners = (slots || []).filter((other) => {
+    if (!other || Number(other.id) === Number(slot.id)) return false;
+    if (Number(other.trainer_id) !== Number(slot.trainer_id)) return false;
+    if (!GROUP_TYPES.has(other.lesson_type) || other.status === "cancelled") return false;
+    const oDur = Number(other.duration_min || 0), oStart = Date.parse(other.slot_start);
+    if (!(oDur > 0) || dur + oDur !== PAIR_MAX_MIN || !Number.isFinite(oStart)) return false;
+    return end === oStart || oStart + oDur * 60_000 === start;
+  });
+  if (!partners.length) return null;
+  if (partners.some((p) => bookedSlotIds.has(Number(p.id)))) return null;
+  const scored = partners.map((p) => {
+    const seatsLeft = Math.max(0, Number(p.capacity || 0) - Number(takenOf(p.id) || 0));
+    const bookable = p.status === "open" && seatsLeft > 0
+      && (bookCutoff == null || Date.parse(p.slot_start) >= bookCutoff)
+      && canSee(p) !== false;
+    const isAfter = Date.parse(p.slot_start) === end;
+    return { slot: p, seatsLeft, bookable, isAfter };
+  }).sort((a, b) => Number(b.bookable) - Number(a.bookable) || Number(b.isAfter) - Number(a.isAfter));
+  const pick = scored[0];
+  return {
+    slot: pick.slot,
+    totalDurationMin: dur + Number(pick.slot.duration_min),
+    seatsLeft: pick.seatsLeft,
+    bookable: pick.bookable,
+    message: pick.bookable ? PAIR_REMAINING_BOOKABLE_TEXT : PAIR_REMAINING_CLOSED_TEXT,
+  };
 }
 
 function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, notifyOwner = null }) {
@@ -104,20 +176,22 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
   }
 
   // 그날 줄 가운데 개인 레슨의 것 — 「수업 기록하기」에 개인으로 적었거나, 그날 끝난 개인 예약 「완료」의 줄
-  //   고쳐서 새로 적은 줄은 옛 줄의 표시를 이어받는다(길이만 · 날짜만 고친 것 모두) — 처음 줄까지 거슬러 올라간다
+  //   고쳐서 새로 적은 줄은 옛 줄의 표시를 이어받는다(길이만 · 날짜만 고친 것 모두) — 처음 줄까지 거슬러 올라간다.
+  //   다른 날에서 날짜만 고쳐 넘어왔는데 끝내 종류를 모르는 줄(unknownMoved)은 이 날 그룹 수업 것이라 단정할 수 없어 unclear 로 멈춘다.
   async function personalRows(rows, near, day) {
     const plain = rows.filter((r) => !r.meta?.rule);
-    if (!plain.length) return new Set();
-    const said = new Map(), first = new Map(plain.map((r) => [Number(r.id), { row: Number(r.id), day }]));   // first = 처음 줄 → 지금 줄
+    if (!plain.length) return { personal: new Set(), unknownMoved: new Set() };
+    const said = new Map(), first = new Map(plain.map((r) => [Number(r.id), { row: Number(r.id), day, moved: false }]));   // first = 처음 줄 → 지금 줄
     let front = [...first.keys()];
-    for (let i = 0; i < 8 && front.length; i++) {
+    for (let i = 0; i < 20 && front.length; i++) {
       const up = [];
       for (const a of await sbSelect("admin_audit", `select=id,target,detail&action=eq.session.correct&detail->>new_session_id=in.(${front.join(",")})&order=id.asc`)) {
         const d = a.detail || {}, at = first.get(Number(d.new_session_id)), old = Number(String(a.target).split(":")[1]);
         if (!at || !old || first.has(old)) continue;
         const kind = d.kind || (d.duration_min != null ? "personal" : null);          // 길이로 고친 것은 개인 레슨뿐이다
         if (kind && !said.has(at.row)) said.set(at.row, kind);
-        first.delete(Number(d.new_session_id)); first.set(old, { row: at.row, day: d.played_at || at.day }); up.push(old);
+        const origDay = d.played_at || at.day;
+        first.delete(Number(d.new_session_id)); first.set(old, { row: at.row, day: origDay, moved: at.moved || origDay !== day }); up.push(old);
       }
       front = up;
     }
@@ -133,7 +207,8 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
     const rest = plain.filter((r) => !said.has(Number(r.id)) && APP_ROW.has(r.created_by));
     const closed = near.filter((n) => n.status === "done" && n.s.lesson_type === "personal" && kstDate(n.s.slot_start) === day).length - used;
     if (rest.length && rest.length <= closed) for (const r of rest) out.add(Number(r.id));
-    return out;
+    const unknownMoved = new Set([...first.values()].filter((x) => x.moved && !said.has(x.row) && !out.has(x.row)).map((x) => x.row));
+    return { personal: out, unknownMoved };
   }
 
   // 이 완료가 무엇을 하는지 정한다 — 읽기만 한다. 미리보기와 완료가 같은 함수를 쓴다.
@@ -179,9 +254,9 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
     const known = today.filter((r) => bookingsOf(r.meta).length);
     let kind = "new";
     if (today.length) {
-      const personal = known.length === today.length ? new Set() : await personalRows(today, near, day);
+      const { personal, unknownMoved } = known.length === today.length ? { personal: new Set(), unknownMoved: new Set() } : await personalRows(today, near, day);
       if (known.length + personal.size === today.length) kind = "separate";
-      else if (!known.length && !personal.size && !near.some((n) => n.status === "done" && kstDate(n.s.slot_start) === day)) kind = "legacy";
+      else if (!known.length && !personal.size && !unknownMoved.size && !near.some((n) => n.status === "done" && kstDate(n.s.slot_start) === day)) kind = "legacy";
       else kind = "unclear";
     }
     if (kind === "legacy" || kind === "unclear") return { ...base, kind, plan: null };
@@ -389,7 +464,7 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
       const before = new Map();
       for (const x of plans) before.set(x.sid, await idsOn(x.sid));
       for (const x of plans) await vouchers.saveMatches(x.plan, { target: `students:${x.sid}`, staff, ...extra(x.sid) });
-      const w = await recorder.writeLessonRows({ trainerId, entries: plans.map((x) => ({ sid: x.sid, games: x.plan.games })), playedAt: day, memo, createdBy: "portal" });
+      const w = await recorder.writeLessonRows({ trainerId, entries: plans.map((x) => ({ sid: x.sid, games: x.plan.games })), playedAt: day, memo, createdBy: "portal", groupOnly: true });
       if (w.error) {
         if (w.uncertain) for (const x of plans) await tell({ trainerId: Number(trainerId), studentId: x.sid, day, lost: true });
         throw stop(503, "portal_unavailable");
@@ -518,4 +593,4 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
   return { head, decide, liveRows, complete, preview, previewDirect, direct, change, commit, replacedOf, tell, lock, lockKey, numbers };
 }
 
-module.exports = { groupLessons, zeroDay, SWAPPED, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN };
+module.exports = { groupLessons, zeroDay, findPairRemaining, SWAPPED, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN };

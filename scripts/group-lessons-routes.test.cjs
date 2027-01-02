@@ -169,3 +169,189 @@ test("9 예약 없이 개인으로 적으면 같은 날 그룹 예약은 열어 
   assert.equal((await w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 3 })).status, 200);
   assert.equal(w.spent(), 8);
 });
+
+// ── 항목 1158: 같은 날 개인 · 그룹 전 순서 · 고침 · 끊김 · 4시간 한 칸 남음 ──
+test("1158-1 예약 없이 그룹을 적으면 같은 날 개인 예약은 열어 두고, 그룹 예약만 닫는다", async () => {
+  // 개인 예약만 열린 날 그룹 직접 적기 → 개인 예약은 그대로 · 뒤이어 개인 완료 시 합 8(3+5)
+  const w = await up({ slots: [{ id: 1, slot_start: at(14), duration_min: 60, lesson_type: "personal" }], bookings: [{ id: 21, slot_id: 1, games_held: 5 }], enroll: [{ size: 30, paid: "2026-12-01" }] });
+  const g = await w.call(T, "/lessons", "POST", { studentIds: [w.ST(S)], kind: "group", durationMin: 120, games: 3, playedAt: DAY });
+  assert.deepEqual([g.status, w.st(21), w.spent(), w.told.length], [200, "booked", 3, 0], JSON.stringify(g.json));
+  const p = await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { games: 5 });
+  assert.deepEqual([p.status, p.json.outcome, w.st(21), w.spent(), w.told.length], [200, "recorded", "done", 8, 0], JSON.stringify(p.json));
+  // 개인 예약과 그룹 예약이 둘 다 열린 날 그룹 직접 적기 → 그룹 예약만 닫고 개인 예약은 남긴다
+  const both = await up({
+    slots: [{ id: 1, slot_start: at(14), duration_min: 60, lesson_type: "personal" }, { id: 2, slot_start: at(18), duration_min: 120, lesson_type: "participate" }],
+    bookings: [{ id: 21, slot_id: 1, games_held: 5 }, { id: 22, slot_id: 2 }],
+    enroll: [{ size: 30, paid: "2026-12-01" }],
+  });
+  const g2 = await both.call(T, "/lessons", "POST", { studentIds: [both.ST(S)], kind: "group", durationMin: 120, games: 3, playedAt: DAY });
+  assert.deepEqual([g2.status, both.st(21), both.st(22), both.spent()], [200, "booked", "done", 3], JSON.stringify(g2.json));
+  const p2 = await both.call(T, `/bookings/${both.B(21)}/complete`, "POST", { games: 5 });
+  assert.deepEqual([p2.status, both.st(21), both.spent(), both.told.length], [200, "done", 8, 0], JSON.stringify(p2.json));
+});
+
+test("1158 같은 날 개인과 그룹을 어떤 순서로 적어도 회차가 정확히 빠지고 알림이 없다", async () => {
+  const mk = () => up({
+    slots: [{ id: 1, slot_start: at(14), duration_min: 60, lesson_type: "personal" }, { id: 2, slot_start: at(18), duration_min: 120, lesson_type: "participate" }],
+    bookings: [{ id: 21, slot_id: 1, games_held: 5 }, { id: 22, slot_id: 2 }],
+    enroll: [{ size: 30, paid: "2026-12-01" }],
+  });
+  const pDone = (w) => w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { games: 5 });
+  const gDone = (w) => w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 3 });
+  const pDir = (w, sameDayOk = false) => w.call(T, "/lessons", "POST", { studentIds: [w.ST(S)], kind: "personal", durationMin: 60, playedAt: DAY, ...(sameDayOk ? { sameDayOk: true } : {}) });
+  const gDir = (w, sameDayOk = false) => w.call(T, "/lessons", "POST", { studentIds: [w.ST(S)], kind: "group", durationMin: 120, games: 3, playedAt: DAY, ...(sameDayOk ? { sameDayOk: true } : {}) });
+  const orders = [
+    ["개인완료→그룹완료", (w) => pDone(w), (w) => gDone(w)],
+    ["그룹완료→개인완료", (w) => gDone(w), (w) => pDone(w)],
+    ["개인직접→그룹완료", (w) => pDir(w), (w) => gDone(w)],
+    ["그룹직접→개인완료", (w) => gDir(w), (w) => pDone(w)],
+    ["개인완료→그룹직접", (w) => pDone(w), (w) => gDir(w, true)],
+    ["그룹완료→개인직접", (w) => gDone(w), (w) => pDir(w, true)],
+    ["개인직접→그룹직접", (w) => pDir(w), (w) => gDir(w, true)],
+    ["그룹직접→개인직접", (w) => gDir(w), (w) => pDir(w, true)],
+  ];
+  for (const [label, first, second] of orders) {
+    const w = await mk();
+    const r1 = await first(w), r2 = await second(w);
+    assert.deepEqual([r1.status, r2.status, w.spent(), w.st(21), w.st(22), w.told.length], [200, 200, 8, "done", "done", 0], `${label} ${JSON.stringify([r1.json, r2.json])}`);
+  }
+});
+
+test("1158-2 개인+그룹 끝난 날의 개인을 날짜만 옮겨도 · 9번 날짜 고쳐도 그룹 예약을 닫지 않고 정확히 빠진다 · 종류를 모르면 멈추고 원장 알림", async () => {
+  const prevDay = (n) => new Date(Date.parse(`${DAY}T12:00:00+09:00`) - n * 86400_000).toISOString().slice(0, 10);
+  const atDay = (d, h) => new Date(Date.parse(`${d}T${String(h).padStart(2, "0")}:00:00+09:00`)).toISOString();
+  const lastLive = (w) => w.db.lesson_sessions.filter((r) => r.games > 0 && !String(r.created_by).startsWith("void:")).at(-1).id;
+  // (a) Day1 에 개인 + 그룹 모두 완료 → 개인을 날짜만 바꿔 그룹 예약이 열린 Day2 로 옮김
+  const d1 = prevDay(1);
+  const w1 = await up({
+    slots: [
+      { id: 1, slot_start: atDay(d1, 14), duration_min: 60, lesson_type: "personal" },
+      { id: 2, slot_start: atDay(d1, 18), duration_min: 120, lesson_type: "participate" },
+      { id: 3, slot_start: at(18), duration_min: 120, lesson_type: "participate" },
+    ],
+    bookings: [{ id: 21, slot_id: 1, games_held: 5 }, { id: 22, slot_id: 2 }, { id: 23, slot_id: 3 }],
+    enroll: [{ size: 30, paid: "2026-12-01" }],
+  });
+  assert.equal((await w1.call(T, `/bookings/${w1.B(21)}/complete`, "POST", { games: 5 })).status, 200);
+  const pId = lastLive(w1);
+  assert.equal((await w1.call(T, `/bookings/${w1.B(22)}/complete`, "POST", { games: 3 })).status, 200);
+  const mv = await w1.call(T, `/lessons/${w1.SE(pId)}/correct`, "POST", { playedAt: DAY, reason: "날짜 정정" });
+  assert.deepEqual([mv.status, w1.st(23)], [200, "booked"], JSON.stringify(mv.json));
+  const g2 = await w1.call(T, `/bookings/${w1.B(23)}/complete`, "POST", { games: 3 });
+  assert.deepEqual([g2.status, w1.spent(), w1.st(23), w1.told.length], [200, 11, "done", 0], JSON.stringify(g2.json));
+
+  // (b) 바로 적은 개인 레슨을 날짜만 9번 고쳐 그룹 예약이 열린 날로 옮겨도 그룹 예약이 남고 합이 맞는다
+  const w2 = await up({ slots: [{ id: 1, slot_start: at(18), duration_min: 120, lesson_type: "participate" }], bookings: [{ id: 21, slot_id: 1 }], enroll: [{ size: 30, paid: "2026-12-01" }] });
+  assert.equal((await w2.call(T, "/lessons", "POST", { studentIds: [w2.ST(S)], kind: "personal", durationMin: 60, playedAt: prevDay(3) })).status, 200);
+  for (let i = 0; i < 9; i++) {
+    const targetDay = i === 8 ? DAY : prevDay((i % 2) + 1);
+    const r = await w2.call(T, `/lessons/${w2.SE(lastLive(w2))}/correct`, "POST", { playedAt: targetDay, reason: "날짜 정정" });
+    assert.equal(r.status, 200, `step ${i}: ${JSON.stringify(r.json)}`);
+  }
+  assert.equal(w2.st(21), "booked");
+  const g3 = await w2.call(T, `/bookings/${w2.B(21)}/complete`, "POST", { games: 3 });
+  assert.deepEqual([g3.status, w2.spent(), w2.st(21), w2.told.length], [200, 8, "done", 0], JSON.stringify(g3.json));
+
+  // (c) 종류를 알 수 없는 옛 줄을 날짜만 바꿔 그룹 예약이 열린 날로 옮기면 그룹 예약을 닫지 않고, 그룹 완료 때 멈추고 원장에게 알린다
+  const w3 = await up({
+    slots: [{ id: 1, slot_start: at(18), duration_min: 120, lesson_type: "participate" }],
+    bookings: [{ id: 21, slot_id: 1 }],
+    sessions: [{ id: 500, played_at: prevDay(1), games: 5, created_by: "bot_legacy" }],
+    enroll: [{ size: 30, paid: "2026-12-01" }],
+  });
+  const mv3 = await w3.call(T, `/lessons/${w3.SE(500)}/correct`, "POST", { playedAt: DAY, reason: "날짜 정정" });
+  assert.deepEqual([mv3.status, w3.st(21)], [200, "booked"], JSON.stringify(mv3.json));
+  const stop = await w3.call(T, `/bookings/${w3.B(21)}/complete`, "POST", { games: 3 });
+  assert.deepEqual([stop.status, stop.json.error.code, w3.st(21), w3.spent(), w3.told.length], [409, "same_day_unclear", "booked", 5, 1]);
+});
+
+test("1158-3 취소한 기록만 있는 날 개인 완료 답이 끊기면 원장에게 알린다 · 이미 끝난 뒤 취소한 예약을 다시 눌러도 거짓 알림 없음", async () => {
+  const err = console.error; console.error = () => {};
+  try {
+    let n = 0;
+    const w = await up({
+      slots: [{ id: 1, slot_start: at(14), duration_min: 60, lesson_type: "personal" }],
+      bookings: [{ id: 21, slot_id: 1, games_held: 5 }],
+      sessions: [{ id: 500, played_at: DAY, games: 5 }, { id: 501, played_at: DAY, games: -5, created_by: "void:500" }],
+      enroll: [{ size: 30, paid: "2026-12-01" }],
+      wrap: (d) => { const f = d.sbRpc; d.sbRpc = async (fn, a) => { const v = await f(fn, a); if (fn === "record_lesson_from_booking" && a.p_booking_id === 21 && !n++) throw new Error("answer lost"); return v; }; },
+    });
+    assert.ok((await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { games: 5 })).status >= 500);
+    assert.deepEqual([w.st(21), w.spent(), w.told.length, w.told[0].lost, w.told[0].bookingId], ["done", 0, 1, true, 21]);
+  } finally { console.error = err; }
+  // 이미 정상 완료 후 취소한 예약을 다시 누른 경우(already: "done")는 거짓 알림 없음
+  const ok = await up({
+    slots: [{ id: 1, slot_start: at(14), duration_min: 60, lesson_type: "personal" }],
+    bookings: [{ id: 21, slot_id: 1, status: "done", games_held: 5 }],
+    sessions: [{ id: 500, played_at: DAY, games: 5 }, { id: 501, played_at: DAY, games: -5, created_by: "void:500" }],
+    enroll: [{ size: 30, paid: "2026-12-01" }],
+  });
+  assert.equal((await ok.call(T, `/bookings/${ok.B(21)}/complete`, "POST", { games: 5 })).status, 409);
+  assert.equal(ok.told.length, 0);
+});
+
+test("1158-4 표시가 빠진 그룹 기록이 있는 날 개인 완료가 0회로 닫히면 원장에게 알린다", async () => {
+  const err = console.error; console.error = () => {};
+  try {
+    const w = await up({
+      slots: [{ id: 1, slot_start: at(14), duration_min: 120, lesson_type: "participate" }, { id: 2, slot_start: at(18), duration_min: 60, lesson_type: "personal" }],
+      bookings: [{ id: 21, slot_id: 1 }, { id: 22, slot_id: 2, games_held: 5 }],
+      enroll: [{ size: 30, paid: "2026-12-01" }],
+    });
+    w.fail.audit = "group.session";
+    assert.equal((await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { games: 3 })).status, 200);
+    w.fail.audit = null;
+    assert.deepEqual([w.told.length, w.told[0].unmarked], [1, true]);
+    const p = await w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 5 });
+    assert.deepEqual([p.status, p.json.error.code, w.st(22), w.told.length, w.told[1].lost, w.told[1].bookingId], [409, "already_recorded", "done", 2, true, 22]);
+  } finally { console.error = err; }
+});
+
+test("1158 4시간 그룹 레슨 — 한 칸만 예약하면 POST /bookings · GET /availability · GET /summary · 트레이너 /slots 가 한 칸 남음을 알리고, 두 칸 다 잡으면 사라진다", async () => {
+  const fut = new Date(Date.now() + 3 * 86400_000 + 9 * 3600_000).toISOString().slice(0, 10);
+  const fAt = (h) => new Date(Date.parse(`${fut}T${String(h).padStart(2, "0")}:00:00+09:00`)).toISOString();
+  const w = await up({
+    slots: [
+      { id: 1, slot_start: fAt(14), duration_min: 120, lesson_type: "participate" },
+      { id: 2, slot_start: fAt(16), duration_min: 120, lesson_type: "participate" },
+    ],
+    bookings: [],
+    enroll: [{ size: 30, paid: "2026-12-01" }],
+    trainer: T,
+  });
+  // 앞 칸만 예약 → POST /bookings 응답에 pairRemaining 포함
+  const b1 = await w.callStudent(S, "/bookings", "POST", { slotId: w.SL(1) });
+  assert.equal(b1.status, 200, JSON.stringify(b1.json));
+  assert.deepEqual([b1.json.pairRemaining.slotId, b1.json.pairRemaining.durationMin, b1.json.pairRemaining.totalDurationMin, b1.json.pairRemaining.seatsLeft, b1.json.pairRemaining.bookable],
+    [w.SL(2), 120, 240, 4, true]);
+  assert.match(b1.json.pairRemaining.message, /한 칸만 예약/);
+  // GET /availability → 내 예약 칸(1번)에 pairRemaining 포함
+  const av1 = await w.callStudent(S, "/availability?days=14");
+  assert.equal(av1.status, 200, JSON.stringify(av1.json));
+  const s1 = av1.json.slots.find((x) => x.id === w.SL(1)), s2 = av1.json.slots.find((x) => x.id === w.SL(2));
+  assert.equal(s1.pairRemaining.slotId, w.SL(2));
+  assert.equal(s1.pairRemaining.bookable, true);
+  assert.equal(s2.pairRemaining, undefined);
+  // GET /summary → nextBooking.pairRemaining 포함
+  const sum1 = await w.callStudent(S, "/summary");
+  assert.equal(sum1.status, 200, JSON.stringify(sum1.json));
+  assert.equal(sum1.json.nextBooking.pairRemaining.slotId, w.SL(2));
+  // 트레이너 GET /slots → 해당 예약에 pairRemaining 포함
+  const ts1 = await w.call(T, "/slots?days=14");
+  assert.equal(ts1.status, 200, JSON.stringify(ts1.json));
+  assert.equal(ts1.json.slots[0].bookings[0].pairRemaining.slotId, w.SL(2));
+  // 뒤 칸도 예약 → 모든 응답에서 pairRemaining 사라짐
+  const b2 = await w.callStudent(S, "/bookings", "POST", { slotId: w.SL(2) });
+  assert.deepEqual([b2.status, b2.json.pairRemaining], [200, undefined], JSON.stringify(b2.json));
+  const av2 = await w.callStudent(S, "/availability?days=14");
+  assert.ok(av2.json.slots.every((x) => x.pairRemaining === undefined));
+  const sum2 = await w.callStudent(S, "/summary");
+  assert.equal(sum2.json.nextBooking.pairRemaining, undefined);
+  const ts2 = await w.call(T, "/slots?days=14");
+  assert.ok(ts2.json.slots.every((sl) => sl.bookings.every((bk) => bk.pairRemaining === undefined)));
+  // 트레이너 대신 넣기로 다른 학생(11)에게 뒤 칸만 넣어도 앞 칸 남음을 알린다
+  const tr = await w.call(T, `/slots/${w.SL(2)}/bookings`, "POST", { studentId: w.ST(11) });
+  assert.equal(tr.status, 200, JSON.stringify(tr.json));
+  assert.equal(tr.json.pairRemaining.slotId, w.SL(1));
+  assert.equal(tr.json.pairRemaining.bookable, true);
+});

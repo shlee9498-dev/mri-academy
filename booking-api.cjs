@@ -21,7 +21,7 @@
 const { PERSONAL_LENGTHS, PERSONAL_DURATIONS, GROUP_LENGTHS, LEVEL_TEST_LENGTHS, groupGamesForMinutes, GROUP_PRICES } = require("./lesson-lengths.cjs");
 const { computeAutoConfirmAt } = require("./trainer-automation.cjs");
 const { voucherRules } = require("./voucher-rules.cjs");
-const { groupLessons, zeroDay, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN } = require("./group-lessons.cjs");
+const { groupLessons, zeroDay, findPairRemaining, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN } = require("./group-lessons.cjs");
 const { isClosedId, noticeTo, noticeFor, noticeMiss, NO_OWNER } = require("./closed-trainers.cjs");
 const { isCurrentOnlyId, blockedLeadSlot, BLOCKED_TEXT } = require("./lesson-intake.cjs");   // 듣던 분만 받는 트레이너 · 원장 직강 시간(§9.91)
 const DURATION_MIN = PERSONAL_DURATIONS;
@@ -414,6 +414,16 @@ module.exports = function mountBookingApi(app, deps) {
     }
 
     const groupRules = await groupRulesFor(sid, visible.filter((s) => GROUP_TYPES.has(s.lesson_type)).map((s) => s.trainer_id));
+    const mySlotIds = new Set([...mine.keys()].map(Number));
+    const formatPairRemaining = (pr) => (pr ? {
+      slotId: opaqueId("slot", pr.slot.id),
+      startAt: pr.slot.slot_start,
+      durationMin: pr.slot.duration_min ?? SLOT_MIN,
+      totalDurationMin: pr.totalDurationMin,
+      seatsLeft: pr.seatsLeft,
+      bookable: pr.bookable,
+      message: pr.message,
+    } : null);
     send(res, {
       slots: visible.map((s) => {
         const isMine = mine.has(s.id);
@@ -424,6 +434,9 @@ module.exports = function mountBookingApi(app, deps) {
         const autoConfirmAt = confirmState === "pending"
           ? computeAutoConfirmAt(cRow?.created_at, s.slot_start) : null;
         const gRow = schedBySlot.get(s.id) || null;
+        const pairRemaining = isMine && GROUP_TYPES.has(s.lesson_type)
+          ? formatPairRemaining(findPairRemaining(s, live, mySlotIds, { takenOf: (id) => cnt[id] || 0, bookCutoff, canSee }))
+          : null;
         return {
           id: opaqueId("slot", s.id),
           startAt: s.slot_start,
@@ -449,6 +462,8 @@ module.exports = function mountBookingApi(app, deps) {
           bookedByMe: isMine,
           // 내 예약일 때만. DELETE /bookings/:id 에 그대로 넘기면 된다.
           ...(isMine ? { bookingId: opaqueId("booking", headId) } : {}),
+          // 4시간 그룹 레슨에서 한 칸만 예약한 분에게 남은 짝 칸을 알린다(§9.91.4)
+          ...(pairRemaining ? { pairRemaining } : {}),
           // §9.84.1 가예약 확정 상태 · 매주 정기 칸 정보
           confirmState,
           autoConfirmAt,
@@ -475,6 +490,52 @@ module.exports = function mountBookingApi(app, deps) {
       groupLengths: GROUP_PRICES,
     });
   }));
+
+  // 4시간(240분) 그룹 레슨에서 한 칸만 예약한 직후 이어지는 남은 짝 칸을 찾아 알린다(§9.91.4 · 베스트에포트).
+  async function pairRemainingForBooking(studentId, slot, { bookCutoff = null, checkBlocked = false } = {}) {
+    if (!slot || !GROUP_TYPES.has(slot.lesson_type)) return null;
+    const dur = Number(slot.duration_min || 0), startMs = Date.parse(slot.slot_start);
+    if (!(dur > 0) || dur >= PAIR_MAX_MIN || !Number.isFinite(startMs)) return null;
+    try {
+      const from = new Date(startMs - PAIR_MAX_MIN * 60_000).toISOString();
+      const to = new Date(startMs + PAIR_MAX_MIN * 60_000).toISOString();
+      const near = await sbSelect("trainer_slots",
+        `select=id,trainer_id,slot_start,duration_min,lesson_type,capacity,status&trainer_id=eq.${Number(slot.trainer_id)}`
+        + `&lesson_type=in.(participate,spectate)&status=in.(open,closed)`
+        + `&slot_start=gte.${encodeURIComponent(from)}&slot_start=lte.${encodeURIComponent(to)}`);
+      const endMs = startMs + dur * 60_000;
+      const touching = near.filter((o) => Number(o.id) !== Number(slot.id)
+        && dur + Number(o.duration_min || 0) === PAIR_MAX_MIN
+        && (Date.parse(o.slot_start) === endMs || Date.parse(o.slot_start) + Number(o.duration_min || 0) * 60_000 === startMs));
+      if (!touching.length) return null;
+      const nearIds = touching.map((o) => Number(o.id));
+      const books = await sbSelect("slot_bookings", `select=slot_id,student_id&status=eq.booked&slot_id=in.(${nearIds.join(",")})`);
+      const cnt = {}, bookedSlotIds = new Set([Number(slot.id)]);
+      for (const b of books) {
+        cnt[b.slot_id] = (cnt[b.slot_id] || 0) + 1;
+        if (Number(b.student_id) === Number(studentId)) bookedSlotIds.add(Number(b.slot_id));
+      }
+      let isLead = false;
+      if (checkBlocked) {
+        const [st] = await sbSelect("staff", `select=id,role&id=eq.${Number(slot.trainer_id)}`);
+        isLead = st?.role === "owner";
+      }
+      const pr = findPairRemaining(slot, [slot, ...touching], bookedSlotIds, {
+        takenOf: (id) => cnt[id] || 0,
+        bookCutoff,
+        canSee: (p) => !isClosedId(p.trainer_id) && !(checkBlocked && isLead && blockedLeadSlot(p, p.trainer_id)),
+      });
+      return pr ? {
+        slotId: opaqueId("slot", pr.slot.id),
+        startAt: pr.slot.slot_start,
+        durationMin: pr.slot.duration_min ?? SLOT_MIN,
+        totalDurationMin: pr.totalDurationMin,
+        seatsLeft: pr.seatsLeft,
+        bookable: pr.bookable,
+        message: pr.message,
+      } : null;
+    } catch (e) { console.error("booking_pair_remaining", e?.status || e?.message); return null; }
+  }
 
   // POST /bookings — { slotId, durationMin? }
   app.post(`${STUDENT}/bookings`, rateLimit("portalBooking", 30, 60_000), bodyOnly(["slotId", "durationMin"]),
@@ -510,10 +571,13 @@ module.exports = function mountBookingApi(app, deps) {
         return res.status(409).json({ error: { code: "trainer_pending", message: TRAINER_PENDING_TEXT } });
       if (out?.error) return rpcFail(res, out.error);
 
+      const pairRemaining = await pairRemainingForBooking(req.portal.sub, slot, {
+        bookCutoff: Date.now() + BOOK_LEAD_MIN * 60_000, checkBlocked: true,
+      });
       notifyBooking(slotId, req.portal.sub, "booked", out.gamesHeld, out.bookingId).catch(() => {});
       if (typeof deps.onSelfBooked === "function") deps.onSelfBooked(req.portal.sub);   // §9.75 앱에서 직접 예약
       if (out.gamesHeld > 0) onGamesChanged?.([req.portal.sub]);     // §45 — 선차감으로 트레이너별 잔여가 음수가 됐는지
-      send(res, { bookingId: opaqueId("booking", out.bookingId), gamesHeld: out.gamesHeld });
+      send(res, { bookingId: opaqueId("booking", out.bookingId), gamesHeld: out.gamesHeld, ...(pairRemaining ? { pairRemaining } : {}) });
     }));
 
   // DELETE /bookings/:id — 취소 창(수업 3시간 전) 판정은 §32 cancel_booking 안에서 한다.
@@ -692,7 +756,7 @@ module.exports = function mountBookingApi(app, deps) {
       const untilStart = req.body?.untilStart;
       if (untilStart !== undefined && untilStart !== true) return fail(res, 400, "invalid_body");
 
-      const [slot] = await sbSelect("trainer_slots", `select=id,trainer_id,lesson_type,course_level&id=eq.${slotId}`);
+      const [slot] = await sbSelect("trainer_slots", `select=id,trainer_id,lesson_type,course_level,slot_start,duration_min&id=eq.${slotId}`);
       if (!slot) return fail(res, 404, "slot_not_found");
       if (slot.trainer_id !== req.staff.id) return fail(res, 403, "scope_denied");
       if (untilStart && !UNTIL_START_TYPES.has(slot.lesson_type)) return fail(res, 400, "invalid_body");   // 마감 예외는 개인 · 그룹 칸만
@@ -749,12 +813,16 @@ module.exports = function mountBookingApi(app, deps) {
         remainingAfter = Number.isFinite(Number(r)) ? Number(r) : null;
       } catch { /* §41 미실행 */ }
 
+      const pairRemaining = await pairRemainingForBooking(studentId, slot, {
+        bookCutoff: untilStart ? Date.now() : Date.now() + BOOK_LEAD_MIN * 60_000,
+      });
       notifyAssigned(slotId, studentId, out.gamesHeld, req.staff.name).catch(() => {});
       if (Number(out.gamesHeld) > 0) onGamesChanged?.([studentId]);  // §45 — 대신 넣은 선차감도 같다
       sendTrainer(res, {
         bookingId: opaqueId("booking", out.bookingId),
         gamesHeld: Number(out.gamesHeld || 0),
         remainingAfter,
+        ...(pairRemaining ? { pairRemaining } : {}),
       });
     }));
 
@@ -939,6 +1007,34 @@ module.exports = function mountBookingApi(app, deps) {
       const b = groupSlots.find((x) => !linkOf.has(x.id) && Date.parse(x.slot_start) === endA
         && Number(a.duration_min) + Number(x.duration_min) <= PAIR_MAX_MIN && [...bookedIn(x.id)].some((k) => mine.has(k)));
       if (b) { linkOf.set(a.id, opaqueId("slot_link", a.id)); linkOf.set(b.id, linkOf.get(a.id)); }
+    }
+    // 4시간 그룹 레슨에서 한 칸만 예약한 수강생 표시 — 열린 예약(booked · pending_review)에 남은 짝 칸을 붙인다
+    const slotsByStudent = new Map();
+    for (const b of books) {
+      if (b.status === "no_show") continue;
+      if (!slotsByStudent.has(b.student_id)) slotsByStudent.set(b.student_id, new Set());
+      slotsByStudent.get(b.student_id).add(Number(b.slot_id));
+    }
+    const groupSlotById = new Map(groupSlots.map((s) => [s.id, { ...s, trainer_id: req.staff.id }]));
+    const trainerCutoff = Date.now() + BOOK_LEAD_MIN * 60_000;
+    for (const b of books) {
+      if (!["booked", "pending_review"].includes(b.status)) continue;
+      const gs = groupSlotById.get(b.slot_id);
+      if (!gs) continue;
+      const pr = findPairRemaining(gs, [...groupSlotById.values()], slotsByStudent.get(b.student_id) || new Set(), {
+        takenOf: (id) => taken[id] || 0, bookCutoff: trainerCutoff,
+      });
+      if (!pr) continue;
+      const item = (by[b.slot_id] || []).find((x) => x.id === opaqueId("booking", b.id));
+      if (item) item.pairRemaining = {
+        slotId: opaqueId("slot", pr.slot.id),
+        startAt: pr.slot.slot_start,
+        durationMin: pr.slot.duration_min ?? SLOT_MIN,
+        totalDurationMin: pr.totalDurationMin,
+        seatsLeft: pr.seatsLeft,
+        bookable: pr.bookable,
+        message: pr.message,
+      };
     }
 
     const nowMs = Date.now();
@@ -1133,7 +1229,8 @@ module.exports = function mountBookingApi(app, deps) {
 
       // 직강 칸 예약인지 먼저 본다 — 판수 함수(record_lesson_from_booking)로 보내면 회차가 아니라 판수가 움직인다.
       const bk0 = (await sbSelect("slot_bookings",
-        `select=id,slot_id,student_id,span_head_id,trainer_slots!inner(lesson_type,trainer_id)&id=eq.${bookingId}&limit=1`))[0];
+        `select=id,slot_id,student_id,status,span_head_id,trainer_slots!inner(lesson_type,trainer_id)&id=eq.${bookingId}&limit=1`))[0];
+      const wasOpen = !bk0 || !bk0.status || ["booked", "pending_review"].includes(bk0.status);
       if (bk0?.trainer_slots?.lesson_type === "course") {
         if (games !== undefined || req.body?.level !== undefined) return fail(res, 400, "invalid_body");
         if (bk0.trainer_slots.trainer_id !== req.staff.id) return fail(res, 403, "scope_denied");
@@ -1212,13 +1309,14 @@ module.exports = function mountBookingApi(app, deps) {
       // 아는 쪽이 거기라서, 여기서 또 재면 두 곳이 갈라진다.
       // §37 미실행 배포에서는 PostgREST 가 404 를 주고 sbRpc 가 throw 한다 — wrap 이 500 으로
       // 감싼다. 조용히 「완료됨」으로 답하지 않는다.
-      // 같은 날 그룹이 먼저 끝났으면 함수는 예약만 닫고 회차는 아래에서 따로 넣는다 — 그 사이 답이 끊기면 회차가 0회로 남는다. 원장에게 알린다(한 번)
-      const tellLost = async (day) => {
+      // 같은 날 그룹이 먼저 끝났거나 취소한 줄뿐이면 함수는 예약만 닫고 회차는 아래에서 따로 넣는다 — 그 사이 답이 끊기면 회차가 0회로 남는다. 원장에게 알린다(한 번)
+      const tellLost = async (day, includeVoided = false) => {
         try {
           const h = await groups.head(bookingId);
           if (!h || h.s.lesson_type !== "personal" || h.b.status !== "done") return;
           const on = day || playedAt || new Date(Date.parse(h.s.slot_start) + 9 * 3600_000).toISOString().slice(0, 10);
-          if (await zeroDay(sbSelect, { studentId: h.b.student_id, trainerId: h.s.trainer_id, day: on }) === "group")
+          const z = await zeroDay(sbSelect, { studentId: h.b.student_id, trainerId: h.s.trainer_id, day: on });
+          if (z === "group" || z === "unmarked" || (includeVoided && z === "voided"))
             await groups.tell({ bookingId, trainerId: Number(h.s.trainer_id), studentId: Number(h.b.student_id), day: on, lost: true });
         } catch (e) { console.error("personal_lost_check", bookingId, e?.status || e?.message); }
       };
@@ -1228,7 +1326,7 @@ module.exports = function mountBookingApi(app, deps) {
           p_trainer_id: asTrainer, p_booking_id: bookingId,
           p_games: games ?? null, p_played_at: playedAt ?? null,
         });
-      } catch (e) { await tellLost(null); throw e; }
+      } catch (e) { await tellLost(null, wasOpen); throw e; }
       if (out?.error) return rpcFail(res, out.error);
       if (out?.already && out.already !== "session") await tellLost(out.playedAt);
       if (out?.already) {
@@ -1237,6 +1335,7 @@ module.exports = function mountBookingApi(app, deps) {
         if (out.already === "session" && recorder) {
           const fixed = await recordOverVoided(bookingId, out.playedAt, games, asTrainer);
           if (fixed) return sendTrainer(res, fixed);
+          await tellLost(out.playedAt);
         }
         // already:'session' 은 예약을 닫는 일까지 했지만 판수는 안 넣었다 — 성공으로 답하지 않는다.
         return rpcFail(res, out.already === "session" || out.hasSession

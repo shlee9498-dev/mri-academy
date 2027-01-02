@@ -6608,6 +6608,7 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 
 ### 9.91.4 수강생 앱에 보이는 값
 - `GET /availability` 그룹 칸: `groupRule` `per_match`(1판 1P · `groupGames` 는 최대) · `by_length`(`groupGames` 가 빠지는 P) · `null`(못 읽음). 맨 위 `groupLengths` = `[{ min, games }]`.
+  - **4시간 그룹 레슨 한 칸 남음 안내(`pairRemaining`)**: 4시간(240분)은 붙은 두 칸(예: 120분+120분)으로 열리므로, 수강생이 두 칸 중 한 칸만 예약했을 때 `GET /availability` 의 내 예약 칸(`bookedByMe: true`) · `POST /bookings` 응답 · `GET /summary` `nextBooking` 에 `pairRemaining: { slotId, startAt, durationMin, totalDurationMin, seatsLeft, bookable, message }` 가 붙는다. 두 칸을 모두 예약했거나 4시간 짝 칸이 없으면 키가 없다. 트레이너 앱 `POST /slots/:id/bookings` 와 `GET /slots` 의 열린 예약에도 같은 모양으로 붙는다.
 
 - `GET /summary` `lesson`
   - `newRulesFrom` `"2027-01-09"`. 앱은 기준일을 이 값으로 쓴다.
@@ -6673,13 +6674,14 @@ GA4 Data API(`runReport`)로 어제 방문 · 단계 이벤트(form_start · app
 - 옛 앱이 칸마다 `{ games, playedAt }` 만 보내도 그대로 받는다. 붙은 둘째 칸은 첫 칸 때의 규칙으로 합쳐 세고 나머지만 뺀다. 둘째 칸 판수를 비우면 첫 칸에 적은 것이 전부다.
 - 같은 날 끝난 것이 **개인 레슨**이면 다른 수업이라 그룹은 따로 빠진다. 그룹이 먼저 끝난 날의 개인 레슨 완료도 같다.
 - 저장됐는지 모를 때(답이 끊겼고 다시 읽어도 모를 때)는 예약을 다시 열지 않는다. 503 으로 답하고 원장에게 알린다.
-- **고친 개인 레슨**은 옛 줄이 개인이었다는 표시를 이어받는다(길이만 · 날짜만 고친 것 모두). 새 기록은 옛 기록의 결제 묶음에 그대로 붙는다.
-- **자동으로 닫는 길**(§9.39.3 24시간 · 자비스)은 같은 날 기록이 그룹 레슨 것이나 취소한 것뿐이면 개인 레슨을 닫지 않는다. 그대로 닫으면 개인 회차가 0회 빠진다. 24시간 쪽은 원장 하루 목록에, 자비스는 원장 DM 으로 한 번 알린다(`admin_audit` `jarvis.held`).
+- **고친 개인 레슨**은 옛 줄이 개인이었다는 표시를 이어받는다(길이만 · 날짜만 고친 것 · 여러 번 고친 것 · 같은 날 그룹과 함께 끝난 개인 줄 모두). 새 기록은 옛 기록의 결제 묶음에 그대로 붙는다. 고친 줄이 개인이거나 종류를 모르면 새 날짜의 그룹 예약은 닫지 않는다.
+- **자동으로 닫는 길**(§9.39.3 24시간 · 자비스)은 같은 날 기록이 그룹 레슨 것이거나 표시가 빠진 그룹 레슨(`same_day_unmarked`)이거나 취소한 것뿐이면 개인 레슨을 닫지 않는다. 그대로 닫으면 개인 회차가 0회 빠진다. 24시간 쪽은 원장 하루 목록에, 자비스는 원장 DM 으로 한 번 알린다(`admin_audit` `jarvis.held`).
+- **개인 「완료」의 답이 끊겼을 때** 같은 날 그룹 레슨 · 표시가 빠진 그룹 레슨 · 취소한 기록만 있으면 원장에게 알린다.
 - 음성 초안의 「맞음」도 같다 — 같은 날 그룹이 먼저 끝났으면 개인 회차를 따로 뺀다. 저장이 안 되면 503 `not_saved`.
 - 원장 알림은 같은 예약 · 같은 까닭이면 한 번만 간다(`admin_audit` `group.notice`). 닫다가 답이 끊겨 P 가 빠졌는지 모르는 예약은 다시 누를 때 찾아서 알린다.
 - 두 칸이 함께 되는 것은 **완료뿐**이다. 노쇼 · 예약 취소 · 시간 취소 · 다시 열기 · 수강생 넣기는 칸마다라 앱이 두 번 부른다.
 
-**⑤ 예약 없이 적기** `POST /lessons/preview` `{ kind: "group", studentIds, playedAt, durationMin?, games? }` → ③ 과 같은 `rows`(사람마다 `rule` · `maxPoints` · `recordedToday` 도). `POST /lessons` 의 그룹에 `durationMin`(30~240분) · `previewKey` · `requestKey` 를 더 받는다. 응답 `recorded[]` 에 위 이름들이 붙는다. 여러 명 중 한 명이라도 판수가 필요하면 400 `games_required`. `durationMin` 이 없으면(옛 앱) 1월 8일까지는 적은 판수 그대로 뺀다. 1월 9일부터는 그날 아직 안 닫은 그룹 예약의 길이를 쓰고, 그것도 없으면 400 `duration_required` + `message` 「수업 길이를 골라 주세요」. 개인으로 적은 기록은 같은 날 그룹 예약을 닫지 않는다.
+**⑤ 예약 없이 적기** `POST /lessons/preview` `{ kind: "group", studentIds, playedAt, durationMin?, games? }` → ③ 과 같은 `rows`(사람마다 `rule` · `maxPoints` · `recordedToday` 도). `POST /lessons` 의 그룹에 `durationMin`(30~240분) · `previewKey` · `requestKey` 를 더 받는다. 응답 `recorded[]` 에 위 이름들이 붙는다. 여러 명 중 한 명이라도 판수가 필요하면 400 `games_required`. `durationMin` 이 없으면(옛 앱) 1월 8일까지는 적은 판수 그대로 뺀다. 1월 9일부터는 그날 아직 안 닫은 그룹 예약의 길이를 쓰고, 그것도 없으면 400 `duration_required` + `message` 「수업 길이를 골라 주세요」. 개인으로 적은 기록은 같은 날 그룹 예약을 닫지 않고, 그룹으로 적은 기록은 같은 날 개인 예약을 닫지 않는다.
 
 **⑥ 목록 · 고치기** `GET /students/:id/lessons` · `GET /lessons` 의 그룹 줄에 `gamesPlayed` · `points` · `pointsEarlier` · `pointsNew` · `durationMin`. 이 규칙 전에 적은 줄에는 없다. `POST /lessons/:id/correct` 의 그룹 줄은 `games`(판수) · `durationMin` 을 받아 그때 규칙으로 다시 센다. 붙은 두 칸이면 두 칸을 합쳐 다시 세고 다른 칸에서 이미 빠진 P 를 뺀다. 나머지가 0 이면 이 줄은 취소되고 `recorded.sessionId` 로 다른 칸의 줄이 온다. 이미 끝난 수업이 저절로 바뀌는 일은 없다.
 

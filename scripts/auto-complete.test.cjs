@@ -87,6 +87,11 @@ test("tick — 같은 날 기록이 그룹 레슨 것이나 취소한 것뿐이�
   assert.match(A.digestText(group.store["auto-complete"], rig.now + 24 * H), /같은 날 그룹 레슨 기록이 있어서 닫지 않았어요/);
   const voided = await go([{ id: 1, games: 5, created_by: "portal" }, { id: 2, games: -5, created_by: "void:1" }]);
   assert.deepEqual([voided.rpcCalls.length, voided.store["auto-complete"].skip[11].why], [0, "same_day_voided"]);
+  // 그룹 표시(group.session)가 빠진 날 — group.matches 만 남아 있어도 닫지 않고 원장 목록에 올린다
+  const unmarked = await go([{ id: 1, games: 3, created_by: "portal" }],
+    [{ id: 1, action: "group.matches", target: "slot_bookings:21", detail: { student_id: 10, trainer_id: 2, played_at: "2026-10-20", booking_ids: [21] } }]);
+  assert.deepEqual([unmarked.rpcCalls.length, unmarked.store["auto-complete"].skip[11].why], [0, "same_day_unmarked"]);
+  assert.match(A.digestText(unmarked.store["auto-complete"], rig.now + 24 * H), /표시가 빠진 그룹 레슨 기록이 있어서 닫지 않았어요/);
   assert.equal((await go([{ id: 1, games: 5, created_by: "portal" }])).rpcCalls.length, 1);
 });
 
