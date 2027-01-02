@@ -245,3 +245,213 @@ test("묶음별 단가 — 묶음 경계를 넘는 세션은 나눠 잰다 · �
   const d = { student_id: 9002, trainer_id: 5, games: -2, played_at: "2026-12-06" };
   assert.equal(E.computeStudent(s, pays, [a, b, d], {}).payable, Math.floor((5 * 4500 + 3 * 6000) * 0.7 / 100) * 100);
 });
+
+// ── 항목 1163: 원장 + 트레이너 혼합 수강생 정산 단가 · 원장 몫 분리 ──────────────
+test("항목 1163 — 혼합 수강생: 원장 회차(결제·수업)가 트레이너 묶음 단가·FIFO 위치를 바꾸지 않는다", () => {
+  const staff = [
+    { id: 4, name: "이무리", role: "owner" },
+    { id: 5, name: "트레이너A", role: "trainer" },
+    { id: 2, name: "트레이너B", role: "trainer" },
+  ];
+  const s = { id: 9101, name: "혼합학생1", trainer_id: 5, carry_games: 0, status: "active" };
+  const enrollments = [
+    { id: 101, student_id: 9101, trainer_id: 5, games_total: 10, started_on: "2026-10-01", paid_amount: 40000 }, // 4,000/판
+    { id: 102, student_id: 9101, trainer_id: 5, games_total: 10, started_on: "2026-11-01", paid_amount: 50000 }, // 5,000/판
+    { id: 103, student_id: 9101, trainer_id: 4, games_total: 10, started_on: "2026-11-05", paid_amount: 100000 }, // 원장 10,000/판
+  ];
+  const pays = [
+    { id: 1, student_id: 9101, kind: "lesson", games: 10, amount: 40000, paid_at: "2026-10-01", lesson_enrollment_id: 101 },
+    { id: 2, student_id: 9101, kind: "lesson", games: 10, amount: 50000, paid_at: "2026-11-01", lesson_enrollment_id: 102 },
+    { id: 3, student_id: 9101, kind: "lesson", games: 10, amount: 100000, paid_at: "2026-11-05", lesson_enrollment_id: 103 },
+  ];
+  const sess = [
+    { student_id: 9101, trainer_id: 5, games: 5, played_at: "2026-11-10", settled_period: "2026-11", lesson_enrollment_id: 101 },
+    { student_id: 9101, trainer_id: 4, games: 10, played_at: "2026-11-15", lesson_enrollment_id: 103 }, // 원장 10판 — FIFO 밀면 안 됨
+    { student_id: 9101, trainer_id: 5, games: 5, played_at: "2026-12-05", lesson_enrollment_id: 101 },  // 트레이너 1차 묶음 잔여 5판(4,000/판)
+  ];
+  const r = E.computeStudent(s, pays, sess, {}, { staff, enrollments });
+  // 원장 10판이 트레이너 FIFO 를 밀지 않았으므로 12/5 5판은 1차 묶음(4,000/판)으로 계산 → 5 × 4,000 × 0.70 = 14,000원
+  assert.equal(r.payable, 14000, "원장 몫 제외 · 트레이너 1차 묶음 단가 유지");
+  assert.deepEqual(r.payable_by_trainer, { 5: 14000 });
+  assert.deepEqual(r.unsettled_games_by_trainer, { 5: 5 });
+  assert.equal(r.paid_amount, 90000, "트레이너 정산 대상 결제금액만");
+  assert.equal(r.paid_games, 20, "트레이너 정산 대상 결제판수만");
+  assert.equal(r.unit_price, 4500, "원장 100,000/10판이 트레이너 단가를 끌어올리지 않는다");
+  assert.equal(E.computeTrainer(staff[1], [r], [], {}).lesson_accrued, 14000);
+
+  // 원장 결제가 트레이너 결제보다 먼저 들어온 경우에도 트레이너 수업이 원장 단가(10,000/판)를 먹지 않는다
+  const s2 = { id: 9102, name: "혼합학생2", trainer_id: 5, carry_games: 0, status: "active" };
+  const enr2 = [
+    { id: 201, student_id: 9102, trainer_id: 4, games_total: 10, started_on: "2026-09-01", paid_amount: 100000 },
+    { id: 202, student_id: 9102, trainer_id: 5, games_total: 21, started_on: "2026-10-01", paid_amount: 90000 },
+  ];
+  const pays2 = [
+    { id: 11, student_id: 9102, kind: "lesson", games: 10, amount: 100000, paid_at: "2026-09-01", lesson_enrollment_id: 201 },
+    { id: 12, student_id: 9102, kind: "lesson", games: 21, amount: 90000, paid_at: "2026-10-01", lesson_enrollment_id: 202 },
+  ];
+  const sess2 = [
+    { student_id: 9102, trainer_id: 4, games: 5, played_at: "2026-12-01", lesson_enrollment_id: 201 },
+    { student_id: 9102, trainer_id: 5, games: 6, played_at: "2026-12-03", lesson_enrollment_id: 202 },
+    { student_id: 9102, trainer_id: 4, games: -2, played_at: "2026-12-04", lesson_enrollment_id: 201 }, // 원장 음수 정정도 트레이너 지급에 무영향
+  ];
+  const r2 = E.computeStudent(s2, pays2, sess2, {}, { staff, enrollments: enr2 });
+  assert.equal(r2.payable, 18000, "6 × (90,000/21) × 0.70 = 18,000");
+  assert.deepEqual(r2.payable_by_trainer, { 5: 18000 });
+  assert.equal(r2.unit_price, Math.round(90000 / 21));
+
+  // 묶음 시행 전(11월 · 섞은 단가 구간)에도 원장 결제는 트레이너 단가에서 제외된다
+  const r2Nov = E.computeStudent(s2, pays2, [
+    { student_id: 9102, trainer_id: 4, games: 5, played_at: "2026-11-10" },
+    { student_id: 9102, trainer_id: 5, games: 6, played_at: "2026-11-20" },
+  ], {}, { staff, enrollments: enr2 });
+  assert.equal(r2Nov.payable, 18000);
+  assert.deepEqual(r2Nov.payable_by_trainer, { 5: 18000 });
+
+  // 두 트레이너 대타 진행은 종전처럼 트레이너 풀 공유 · 원장만 분리
+  const r2Sub = E.computeStudent(s2, pays2, [
+    { student_id: 9102, trainer_id: 4, games: 5, played_at: "2026-12-01" },
+    { student_id: 9102, trainer_id: 2, games: 6, played_at: "2026-12-02" }, // 트레이너B 대타
+  ], {}, { staff, enrollments: enr2 });
+  assert.deepEqual(r2Sub.payable_by_trainer, { 2: 18000 });
+  assert.equal(r2Sub.payable, 18000);
+});
+
+test("항목 1163 — 미연결 결제(메모·등록 일치)와 원장 이월판수(carry_games)도 원장·트레이너를 정확히 가른다", () => {
+  const staff = [
+    { id: 4, name: "이무리", role: "owner" },
+    { id: 5, name: "트레이너A", role: "trainer" },
+  ];
+  // 1) lesson_enrollment_id 없이 memo(담당 이무리 · 이무리 개인레슨)로 원장 결제 판별
+  const s = { id: 9103, trainer_id: 5, carry_games: 0, status: "active" };
+  const pays = [
+    { id: 21, student_id: 9103, kind: "lesson", games: 10, amount: 55000, paid_at: "2026-11-01", memo: "payreq#1 대응 · 담당 이무리 · 승인 자동 편입" },
+    { id: 22, student_id: 9103, kind: "lesson", games: 10, amount: 55000, paid_at: "2026-11-02", memo: "원장이 손으로 올림 · 이무리 개인레슨 10회" },
+    { id: 23, student_id: 9103, kind: "lesson", games: 10, amount: 45000, paid_at: "2026-11-03", memo: "payreq#2 대응 · 담당 트레이너A" },
+  ];
+  const r = E.computeStudent(s, pays, [
+    { student_id: 9103, trainer_id: 4, games: 10, played_at: "2026-12-01" },
+    { student_id: 9103, trainer_id: 5, games: 10, played_at: "2026-12-02" },
+  ], {}, { staff });
+  assert.equal(r.unit_price, 4500);
+  assert.equal(r.payable, E.floor100(10 * 4500 * 0.70));
+
+  // 2) 메모도 없고 lesson_enrollment_id도 없을 때 (시작일·판수·금액) 일치 등록으로 원장 결제 판별
+  const enr = [
+    { id: 301, student_id: 9104, trainer_id: 4, games_total: 10, started_on: "2026-11-05", paid_amount: 100000 },
+    { id: 302, student_id: 9104, trainer_id: 5, games_total: 10, started_on: "2026-11-06", paid_amount: 40000 },
+  ];
+  const rMatch = E.computeStudent(
+    { id: 9104, trainer_id: 5, carry_games: 0, status: "active" },
+    [
+      { id: 31, student_id: 9104, kind: "lesson", games: 10, amount: 100000, paid_at: "2026-11-05" },
+      { id: 32, student_id: 9104, kind: "lesson", games: 10, amount: 40000, paid_at: "2026-11-06" },
+    ],
+    [{ student_id: 9104, trainer_id: 5, games: 5, played_at: "2026-12-05" }],
+    {}, { staff, enrollments: enr },
+  );
+  assert.equal(rMatch.payable, E.floor100(5 * 4000 * 0.70));
+
+  // 3) 원장 담당 학생의 carry_games 는 트레이너 FIFO 위치를 밀지 않는다
+  const rCarry = E.computeStudent(
+    { id: 9105, trainer_id: 4, carry_games: 10, status: "active" },
+    [
+      { id: 41, student_id: 9105, kind: "lesson", games: 10, amount: 40000, paid_at: "2026-10-01", lesson_enrollment_id: 401 },
+      { id: 42, student_id: 9105, kind: "lesson", games: 10, amount: 60000, paid_at: "2026-11-01", lesson_enrollment_id: 402 },
+    ],
+    [{ student_id: 9105, trainer_id: 5, games: 5, played_at: "2026-12-05" }],
+    {},
+    {
+      staff,
+      enrollments: [
+        { id: 401, student_id: 9105, trainer_id: 5, games_total: 10, started_on: "2026-10-01", paid_amount: 40000 },
+        { id: 402, student_id: 9105, trainer_id: 5, games_total: 10, started_on: "2026-11-01", paid_amount: 60000 },
+      ],
+    },
+  );
+  assert.equal(rCarry.payable, E.floor100(5 * 4000 * 0.70), "원장 이월 10판이 트레이너 1차 묶음(4,000원)을 건너뛰게 하지 않는다");
+});
+
+test("항목 1163 — /api/admin/overview 와 /api/admin/export.csv 의 지급예정에 원장 몫이 섞이지 않는다", async () => {
+  const prevUrl = process.env.SUPABASE_URL, prevKey = process.env.SUPABASE_SERVICE_ROLE_KEY, prevSec = process.env.SESSION_SECRET;
+  Object.assign(process.env, { SUPABASE_URL: "http://fake.test", SUPABASE_SERVICE_ROLE_KEY: "fake-key", SESSION_SECRET: "fake-secret" });
+  try {
+    const routes = {};
+    const fakeApp = {
+      use: () => {},
+      get: (path, fn) => { routes[path] = fn; },
+      post: () => {}, patch: () => {}, delete: () => {}, put: () => {},
+    };
+    const db = {
+      staff: [
+        { id: 4, name: "이무리", role: "owner", discord_id: "owner1", active: true },
+        { id: 5, name: "트레이너A", role: "trainer", discord_id: "tr5", active: true },
+      ],
+      students: [
+        { id: 10, name: "혼합수강생", discord_nick: "mix10", trainer_id: 5, carry_games: 0, status: "active" },
+        { id: 11, name: "원장전용", discord_nick: "own11", trainer_id: 4, carry_games: 0, status: "active" },
+      ],
+      lesson_enrollments: [
+        { id: 101, student_id: 10, trainer_id: 5, games_total: 21, started_on: "2026-11-01", status: "active", paid_amount: 90000, bonus_games: 0 },
+        { id: 102, student_id: 10, trainer_id: 4, games_total: 10, started_on: "2026-11-10", status: "active", paid_amount: 100000, bonus_games: 0 },
+        { id: 103, student_id: 11, trainer_id: 4, games_total: 10, started_on: "2026-11-12", status: "active", paid_amount: 100000, bonus_games: 0 },
+      ],
+      payments: [
+        { id: 1, student_id: 10, kind: "lesson", games: 21, amount: 90000, net_amount: 90000, paid_at: "2026-11-01", lesson_enrollment_id: 101 },
+        { id: 2, student_id: 10, kind: "lesson", games: 10, amount: 100000, net_amount: 100000, paid_at: "2026-11-10", lesson_enrollment_id: 102 },
+        { id: 3, student_id: 11, kind: "lesson", games: 10, amount: 100000, net_amount: 100000, paid_at: "2026-11-12", lesson_enrollment_id: 103 },
+      ],
+      lesson_sessions: [
+        { student_id: 10, trainer_id: 4, games: 5, played_at: "2026-12-02", settled_period: null, lesson_enrollment_id: 102 },
+        { student_id: 10, trainer_id: 5, games: 6, played_at: "2026-12-05", settled_period: null, lesson_enrollment_id: 101 },
+        { student_id: 11, trainer_id: 4, games: 5, played_at: "2026-12-03", settled_period: null, lesson_enrollment_id: 103 },
+      ],
+      payouts: [], graduations: [], courses: [], v_panel_roster: [], staff_month_conditions: [],
+    };
+    mount(fakeApp, {
+      getUser: () => ({ id: "owner1", name: "이무리", isStaff: true }),
+      sbSelect: async (t, q) => {
+        const rows = db[t] || [];
+        if (t === "staff" && /discord_id=eq\.owner1/.test(q)) return [db.staff[0]];
+        return rows;
+      },
+      sbInsert: async () => ({}), sbPatch: async () => ({}), sbDelete: async () => ({}),
+      schemaOptional: { "payments.net_amount": true, "payments.fee_amount": true, "payments.voided_at": true, "payments.settled_period": true },
+    });
+
+    const invoke = async (path) => {
+      let status = 200, body = null;
+      const res = {
+        status(code) { status = code; return this; },
+        setHeader() {},
+        json(v) { body = v; return this; },
+        send(v) { body = v; return this; },
+      };
+      await routes[path]({ query: {}, originalUrl: path, method: "GET" }, res);
+      return { status, body };
+    };
+
+    const ov = await invoke("/api/admin/overview");
+    assert.equal(ov.status, 200);
+    const mix = ov.body.students.find((x) => x.student_id === 10);
+    const own = ov.body.students.find((x) => x.student_id === 11);
+    assert.equal(mix.payable, 18000, "overview 혼합 학생 줄: 트레이너 몫 18,000원만 (원장 몫 제외)");
+    assert.deepEqual(mix.payable_by_trainer, { 5: 18000 });
+    assert.equal(mix.payable_by_trainer[4], undefined);
+    assert.equal(own.payable, 0, "overview 원장 전용 학생 줄: 지급예정 0원");
+    assert.deepEqual(own.payable_by_trainer, {});
+    assert.equal(ov.body.trainers.find((t) => t.staff_id === 5).lesson_accrued, 18000);
+
+    const csvRes = await invoke("/api/admin/export.csv");
+    assert.equal(csvRes.status, 200);
+    const lines = String(csvRes.body).replace(/^\uFEFF/, "").split("\r\n");
+    const mixRow = lines.find((l) => l.startsWith("혼합수강생,")).split(",");
+    const ownRow = lines.find((l) => l.startsWith("원장전용,")).split(",");
+    // head: 수강생[0],디코닉[1],담당트레이너ID[2],결제금액[3],결제판수[4],1차판수[5],이월판수[6],신규진행[7],남은판수[8],지급율[9],재결제분[10],지급예정[11]
+    assert.deepEqual([mixRow[3], mixRow[4], mixRow[7], mixRow[11]], ["90000", "21", "6", "18000"]);
+    assert.deepEqual([ownRow[3], ownRow[4], ownRow[7], ownRow[11]], ["0", "0", "0", "0"]);
+  } finally {
+    if (prevUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = prevUrl;
+    if (prevKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = prevKey;
+    if (prevSec === undefined) delete process.env.SESSION_SECRET; else process.env.SESSION_SECRET = prevSec;
+  }
+});

@@ -21,7 +21,7 @@
 const { PERSONAL_LENGTHS, PERSONAL_DURATIONS, GROUP_LENGTHS, LEVEL_TEST_LENGTHS, groupGamesForMinutes, GROUP_PRICES } = require("./lesson-lengths.cjs");
 const { computeAutoConfirmAt } = require("./trainer-automation.cjs");
 const { voucherRules } = require("./voucher-rules.cjs");
-const { groupLessons, zeroDay, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN } = require("./group-lessons.cjs");
+const { groupLessons, zeroDay, sameDayOwnerSession, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN } = require("./group-lessons.cjs");
 const { isClosedId, noticeTo, noticeFor, noticeMiss, NO_OWNER } = require("./closed-trainers.cjs");
 const { isCurrentOnlyId, blockedLeadSlot, BLOCKED_TEXT } = require("./lesson-intake.cjs");   // 듣던 분만 받는 트레이너 · 원장 직강 시간(§9.91)
 const DURATION_MIN = PERSONAL_DURATIONS;
@@ -194,6 +194,7 @@ module.exports = function mountBookingApi(app, deps) {
     already_recorded: 409, registration_missing: 409,
     // 그룹 레슨 「완료」(§9.91.5) — 셋 다 아무것도 쓰지 않았다
     pair_not_found: 409, preview_changed: 409, same_day_unclear: 409, not_ended: 409,
+    owner_recorded_today: 409,                            // 같은 날 원장 수업 기록이 이미 있음(항목 1163 — 트레이너 정산 오귀속 · 이중 차감 방지)
     period_ended: 409,                                    // 남은 P 의 이용 기간이 수업 날보다 먼저 끝난다(§9.91.5)
     // 그룹 「완료」에 판수가 없다(§42). 예약은 닫히지 않았다 — 앱이 판수 입력칸을 띄우고 다시 보낸다.
     // invalid_body 와 코드를 가른다: 이건 「고쳐서 다시」가 정답인 상태라 화면이 할 일이 다르다.
@@ -1071,20 +1072,48 @@ module.exports = function mountBookingApi(app, deps) {
 
   // POST /bookings/:id/complete/preview — 완료 전 미리보기(계약 §9.91.5). 쓰는 것 없음. 그 칸 트레이너 · 원장만.
   //   원장에게는 앞뒤 3일의 그 수강생 수업 기록(nearby)을 같이 준다 — 다른 트레이너 예약을 닫기 전에 겹치는지 본다(§9.91.6).
+  //   asOwner:true(원장 전용 · 항목 1163) — 트레이너 자리에 남은 예약을 원장이 직접 가르친 수업으로 닫을 때 원장 잔여 · 원장 중복 기준으로 미리 본다.
   app.post(`${TRAINER}/bookings/:id/complete/preview`, rateLimit("trainerRead", 120, 60_000),
-    bodyOnly(["games", "playedAt", "pair"]), requireTrainer, wrap(async (req, res) => {
+    bodyOnly(["games", "playedAt", "pair", "asOwner"]), requireTrainer, wrap(async (req, res) => {
       const bookingId = readOpaqueId("booking", req.params.id), body = req.body || {};
+      if (body.asOwner !== undefined && typeof body.asOwner !== "boolean") return fail(res, 400, "invalid_body");
+      if (body.asOwner === true && req.staff.role !== "owner") return fail(res, 403, "owner_only");
       if (bookingId == null || !groupBody(body)) return fail(res, 400, "invalid_body");
       const h = await groups.head(bookingId);
       if (!h) return fail(res, 404, "not_found");
       if (actingTrainer(req.staff, h.s.trainer_id) == null) return fail(res, 403, "scope_denied");
       const isGroup = GROUP_TYPES.has(h.s.lesson_type);
       if (!isGroup && (h.s.lesson_type !== "personal" || body.pair === true)) return fail(res, 400, "invalid_body");
+      const asOwner = body.asOwner === true && Number(h.s.trainer_id) !== Number(req.staff.id);
+      if (asOwner && body.pair === true) return fail(res, 400, "invalid_body");
       const games = body.games ?? null, day = body.playedAt || kstDate(h.s.slot_start);
+      if (asOwner && Math.abs(Date.parse(day) - Date.parse(kstDate(h.s.slot_start))) > 86400_000) return fail(res, 400, "invalid_body");
       const at = (n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
-      let out;
+      let out, ownerRecordedToday = false;
       try {
-        if (isGroup) {
+        if (asOwner) {
+          ownerRecordedToday = recorder ? (await recorder.recordedOn(req.staff.id, [h.b.student_id], day)).has(Number(h.b.student_id)) : false;
+          if (isGroup) {
+            const p = await vouchers.plan({ studentId: h.b.student_id, trainerId: req.staff.id, minutes: Number(h.s.duration_min || 0) || null, matches: games, day, at: h.s.slot_start });
+            const known = ownerRecordedToday || !!p?.ok;
+            const pts = ownerRecordedToday ? 0 : (p?.ok ? p.games : null);
+            const after = known && p?.remaining != null ? p.remaining - pts : null;
+            out = { previewKey: null, code: ownerRecordedToday ? null : (p?.ok ? null : p?.code || null), playedAt: day, durationMin: Number(h.s.duration_min || 0) || null,
+              gamesPlayed: games, rule: p?.rule ?? null, maxPoints: p?.cap ?? null, needsGames: !ownerRecordedToday && p?.code === "games_required",
+              alreadyRecorded: ownerRecordedToday, secondOfPair: false, pair: null,
+              row: { points: pts, pointsEarlier: ownerRecordedToday ? 0 : (p?.ok ? p.fromOld : null), pointsNew: ownerRecordedToday ? 0 : (p?.ok ? p.fromNew : null),
+                remainingBefore: p?.remaining ?? null, remainingAfter: after, remainingWasShort: after != null && after < 0 } };
+          } else {
+            const remRaw = await sbRpc("portal_remaining_for_trainer", { p_student_id: h.b.student_id, p_trainer_id: req.staff.id });
+            const remaining = remRaw == null ? null : Number(remRaw);
+            const pts = ownerRecordedToday ? 0 : (games ?? Number(h.b.games_held || 0));
+            const after = remaining == null ? null : remaining - pts;
+            out = { previewKey: null, code: null, playedAt: day, durationMin: Number(h.b.duration_min || 0) || null, gamesPlayed: null, rule: null, maxPoints: null,
+              needsGames: false, alreadyRecorded: ownerRecordedToday, secondOfPair: false, pair: null,
+              row: { points: pts, pointsEarlier: null, pointsNew: null, remainingBefore: remaining, remainingAfter: after,
+                remainingWasShort: after != null && after < 0 } };
+          }
+        } else if (isGroup) {
           const p = await groups.preview({ h, matches: games, playedAt: body.playedAt || null, pair: body.pair === true });
           const known = !!p.plan?.ok;
           const after = known ? p.plan.remaining - p.plan.games : null;
@@ -1101,9 +1130,14 @@ module.exports = function mountBookingApi(app, deps) {
               remainingWasShort: p.remainingAfter != null && p.remainingAfter < 0 } };
         }
       } catch (e) { return stopped(res, e); }
+      if (!asOwner) {
+        ownerRecordedToday = Boolean(await sameDayOwnerSession(sbSelect, { studentId: h.b.student_id, trainerId: h.s.trainer_id, day: out.playedAt || day }));
+      }
       const [stu] = await sbSelect("students", `select=id,name&id=eq.${Number(h.b.student_id)}&limit=1`);
       const { row, ...rest } = out;
       const reply = { bookingId: opaqueId("booking", bookingId), status: h.b.status, startAt: h.s.slot_start, lessonType: h.s.lesson_type, ...rest,
+        ...(asOwner ? { taughtByOwner: true, gamesRestored: Number(h.b.games_held || 0) } : {}),
+        ...(ownerRecordedToday ? { ownerRecordedToday: true } : {}),
         games: row.points, rows: [{ student: { id: opaqueId("student", h.b.student_id), displayName: stu?.name || null }, ...row }] };
       if (req.staff.role === "owner") {
         const rows = await sbSelect("lesson_sessions", `select=id,played_at,games,trainer_id,created_by,memo&student_id=eq.${Number(h.b.student_id)}`
@@ -1112,7 +1146,7 @@ module.exports = function mountBookingApi(app, deps) {
         const near = rows.filter((r) => isLessonRow(r) && !voided.has(Number(r.id)));
         const [meta, names] = await Promise.all([near.length ? vouchers.sessionsMeta(near.map((r) => r.id)) : new Map(), sbSelect("staff", "select=id,name")]);
         const nameOf = (id) => names.find((n) => Number(n.id) === Number(id))?.name || "미배정";
-        reply.trainerName = nameOf(h.s.trainer_id);
+        reply.trainerName = nameOf(asOwner ? req.staff.id : h.s.trainer_id);
         reply.nearby = near.map((r) => ({ sessionId: opaqueId("session", r.id), playedAt: r.played_at, points: Number(r.games),
           gamesPlayed: meta.get(Number(r.id))?.matches ?? null, trainerName: nameOf(r.trainer_id) }));
       }
@@ -1120,20 +1154,22 @@ module.exports = function mountBookingApi(app, deps) {
     }));
 
   app.post(`${TRAINER}/bookings/:id/complete`, rateLimit("trainerResolve", 60, 60_000),
-    bodyOnly(["games", "playedAt", "level", "sameDayOk", "negativeOk", "pair", "previewKey", "requestKey"]), requireTrainer, wrap(async (req, res) => {
+    bodyOnly(["games", "playedAt", "level", "sameDayOk", "negativeOk", "pair", "previewKey", "requestKey", "asOwner"]), requireTrainer, wrap(async (req, res) => {
       const bookingId = readOpaqueId("booking", req.params.id);
       if (bookingId == null) return fail(res, 400, "invalid_body");
       const games = req.body?.games, playedAt = req.body?.playedAt;
       const sameDayOk = req.body?.sameDayOk;
       if (sameDayOk !== undefined && typeof sameDayOk !== "boolean") return fail(res, 400, "invalid_body");
       if (req.body?.negativeOk !== undefined && typeof req.body.negativeOk !== "boolean") return fail(res, 400, "invalid_body");
+      if (req.body?.asOwner !== undefined && typeof req.body.asOwner !== "boolean") return fail(res, 400, "invalid_body");
+      if (req.body?.asOwner === true && req.staff.role !== "owner") return fail(res, 403, "owner_only");
       const { pair, previewKey, requestKey } = req.body || {};
       if (playedAt !== undefined && !(typeof playedAt === "string" && DATE_RE.test(playedAt)))
         return fail(res, 400, "invalid_body");
 
       // 직강 칸 예약인지 먼저 본다 — 판수 함수(record_lesson_from_booking)로 보내면 회차가 아니라 판수가 움직인다.
       const bk0 = (await sbSelect("slot_bookings",
-        `select=id,slot_id,student_id,span_head_id,trainer_slots!inner(lesson_type,trainer_id)&id=eq.${bookingId}&limit=1`))[0];
+        `select=id,slot_id,student_id,span_head_id,trainer_slots!inner(lesson_type,trainer_id,slot_start)&id=eq.${bookingId}&limit=1`))[0];
       if (bk0?.trainer_slots?.lesson_type === "course") {
         if (games !== undefined || req.body?.level !== undefined) return fail(res, 400, "invalid_body");
         if (bk0.trainer_slots.trainer_id !== req.staff.id) return fail(res, 403, "scope_denied");
@@ -1169,8 +1205,125 @@ module.exports = function mountBookingApi(app, deps) {
         && (!Number.isInteger(games) || games < GAMES_MIN || games > GAMES_MAX))
         return fail(res, 400, "invalid_body");
       const slotTrainer = bk0?.trainer_slots?.trainer_id;
-      const asTrainer = slotTrainer == null ? Number(req.staff.id) : actingTrainer(req.staff, slotTrainer) ?? Number(req.staff.id);   // 남의 칸이면 아래 함수가 403
       const isGroup = GROUP_TYPES.has(bk0?.trainer_slots?.lesson_type);
+      const asOwner = req.body?.asOwner === true && slotTrainer != null && Number(slotTrainer) !== Number(req.staff.id);
+
+      // 항목 1163: 트레이너 자리에 남은 예약을 원장이 직접 가르친 경우(asOwner:true) —
+      // 트레이너 명의로 record_lesson_from_booking 을 부르지 않고, 원장 명의로 기록(이미 원장 기록이 있으면
+      // 중복 차감 없이 건너뜀)하고 트레이너 자리 예약은 cancelled 로 닫아 선차감(games_held)을 복원한다.
+      // → 트레이너 정산 오귀속 0원 · 이중 차감 0회 · booking_orphan 오탐 0건.
+      if (asOwner) {
+        if (pair !== undefined || previewKey !== undefined) return fail(res, 400, "invalid_body");
+        const h0 = await groups.head(bookingId);
+        if (!h0) return fail(res, 404, "not_found");
+        if (!["booked", "pending_review"].includes(h0.b.status)) return rpcFail(res, "already_recorded");
+        if (!(unclosedLessons.endMsOf(h0.s.slot_start, h0.b.duration_min, h0.s.duration_min) <= Date.now())) return rpcFail(res, "not_ended");
+        const day = playedAt || kstDate(h0.s.slot_start);
+        if (Math.abs(Date.parse(day) - Date.parse(kstDate(h0.s.slot_start))) > 86400_000) return fail(res, 400, "invalid_body");
+        if (!sbPatch) return fail(res, 503, "portal_unavailable");
+        if (h0.s.lesson_type === "consult") {
+          if (games !== undefined) return fail(res, 400, "invalid_body");
+          const got = await sbPatch("slot_bookings", `id=eq.${bookingId}&status=in.(booked,pending_review)`, { status: "done" });
+          if (!got?.length) return rpcFail(res, "already_recorded");
+          await sbPatch("slot_bookings", `span_head_id=eq.${bookingId}&status=in.(booked,pending_review)`, { status: "done" }).catch(() => {});
+          await auditBooking(req.staff, "booking.complete_as_owner", bookingId, {
+            slot_trainer_id: Number(slotTrainer), taught_by: Number(req.staff.id), student_id: Number(h0.b.student_id),
+            played_at: day, lesson_type: "consult", games: 0,
+          });
+          if (onConsultDone) onConsultDone(bookingId, { ...req.staff, asOwner: true });
+          let levelApplied;
+          if (levelStudentId != null) {
+            try { levelApplied = setLevel ? !!(await setLevel(levelStudentId, level, req.staff)) : false; }
+            catch (e) { console.error("leveltest_level", e?.status || e?.message); levelApplied = false; }
+          }
+          return sendTrainer(res, {
+            resolved: true, status: "done", outcome: "closed_no_games", taughtByOwner: true,
+            games: 0, playedAt: day, remainingAfter: null, remainingWasShort: false,
+            ...(levelApplied === undefined ? {} : { levelApplied }),
+          });
+        }
+        return groups.lock([groups.lockKey(req.staff.id, h0.b.student_id)], async () => {
+          const h = await groups.head(bookingId);
+          if (!h) return fail(res, 404, "not_found");
+          if (!["booked", "pending_review"].includes(h.b.status)) return rpcFail(res, "already_recorded");
+          const sid = Number(h.b.student_id), ownerId = Number(req.staff.id), gamesHeld = Number(h.b.games_held || 0);
+          const alreadyByOwner = recorder ? (await recorder.recordedOn(ownerId, [sid], day)).has(sid) : false;
+          const at = new Date().toISOString();
+          const ownerRem = async () => {
+            try { const v = await sbRpc("portal_remaining_for_trainer", { p_student_id: sid, p_trainer_id: ownerId }); return v == null ? null : Number(v); }
+            catch { return null; }
+          };
+          if (alreadyByOwner) {
+            const got = await sbPatch("slot_bookings", `id=eq.${bookingId}&status=in.(booked,pending_review)`, { status: "cancelled", cancelled_at: at });
+            if (!got?.length) return rpcFail(res, "already_recorded");
+            await sbPatch("slot_bookings", `span_head_id=eq.${bookingId}&status=in.(booked,pending_review)`, { status: "cancelled", cancelled_at: at }).catch(() => {});
+            await auditBooking(req.staff, "booking.complete_as_owner", bookingId, {
+              slot_trainer_id: Number(slotTrainer), taught_by: ownerId, student_id: sid, played_at: day,
+              games: 0, deduped: true, games_restored: gamesHeld,
+            });
+            if (gamesHeld > 0 && onGamesChanged) onGamesChanged([sid]);
+            const remainingAfter = await ownerRem();
+            return sendTrainer(res, {
+              resolved: true, status: "cancelled", outcome: "closed_already_recorded", taughtByOwner: true,
+              games: 0, playedAt: day, gamesRestored: gamesHeld,
+              remainingAfter, remainingWasShort: remainingAfter != null && remainingAfter < 0,
+            });
+          }
+          let g, gPlan = null;
+          if (isGroup) {
+            gPlan = await vouchers.plan({ studentId: sid, trainerId: ownerId, minutes: Number(h.s.duration_min || 0) || null, matches: games ?? null, day, at: h.s.slot_start });
+            if (!gPlan.ok) return rpcFail(res, gPlan.code);
+            g = gPlan.games;
+          } else {
+            g = games ?? gamesHeld;
+            if (!(g > 0)) return rpcFail(res, "games_required");
+          }
+          const rem0 = isGroup ? gPlan.remaining : await ownerRem();
+          const after0 = rem0 == null ? null : Number(rem0) - g;
+          if (after0 != null && after0 < 0 && req.body?.negativeOk !== true) {
+            return res.status(409).json(scrubTrainer({ error: { code: "negative_confirm", points: g, remaining: Number(rem0), remainingAfter: after0 } }));
+          }
+          if (!recorder) return fail(res, 503, "portal_unavailable");
+          const got = await sbPatch("slot_bookings", `id=eq.${bookingId}&status=in.(booked,pending_review)`, { status: "cancelled", cancelled_at: at });
+          if (!got?.length) return rpcFail(res, "already_recorded");
+          await sbPatch("slot_bookings", `span_head_id=eq.${bookingId}&status=in.(booked,pending_review)`, { status: "cancelled", cancelled_at: at }).catch(() => {});
+          const w = await recorder.writeLessonRows({ trainerId: ownerId, entries: [{ sid, games: g }], playedAt: day, memo: null, createdBy: "portal", closeBookings: false });
+          if (w.error || !w.inserted?.length) {
+            if (!w.uncertain) {
+              await sbPatch("slot_bookings", `id=eq.${bookingId}&status=eq.cancelled`, { status: h.b.status, cancelled_at: null }).catch(() => {});
+              await sbPatch("slot_bookings", `span_head_id=eq.${bookingId}&status=eq.cancelled`, { status: h.b.status, cancelled_at: null }).catch(() => {});
+            }
+            return fail(res, 503, "portal_unavailable");
+          }
+          const sessionId = w.inserted[0].id;
+          if (isGroup && gPlan) {
+            await vouchers.linkSession(gPlan, sessionId, { staff: req.staff, booking_ids: [bookingId], student_id: sid, trainer_id: ownerId, played_at: day, typed: games ?? null, at: h.s.slot_start });
+          }
+          await auditBooking(req.staff, "booking.complete_as_owner", bookingId, {
+            slot_trainer_id: Number(slotTrainer), taught_by: ownerId, student_id: sid, played_at: day,
+            games: g, session_id: sessionId, games_restored: gamesHeld,
+          });
+          if (onGamesChanged) { try { onGamesChanged([sid]); } catch (e) { console.error("short_hook", e?.message); } }
+          const remainingAfter = await ownerRem();
+          return sendTrainer(res, {
+            resolved: true, status: "cancelled", outcome: "recorded", taughtByOwner: true,
+            games: g, playedAt: day, sessionId: opaqueId("session", sessionId), gamesRestored: gamesHeld,
+            remainingAfter, remainingWasShort: remainingAfter != null && remainingAfter < 0,
+          });
+        });
+      }
+
+      const canAct = slotTrainer == null || actingTrainer(req.staff, slotTrainer) != null;
+      const asTrainer = slotTrainer == null ? Number(req.staff.id) : actingTrainer(req.staff, slotTrainer) ?? Number(req.staff.id);   // 남의 칸이면 아래 함수가 403
+      // 항목 1163: 같은 날 원장 수업 기록이 이미 있으면 트레이너 자리에 남은 예약을 트레이너 명의로 닫지 못하게 막는다
+      // (원장이 가르친 수업을 트레이너 명의로 한 번 더 기록해 트레이너 정산 오귀속 · 이중 차감이 나는 사고 차단).
+      // 권한이 있는 요청(본인 칸 · 원장)에만 확인해 타 트레이너에게 타인 수업 여부를 노출하지 않는다.
+      if (canAct && bk0?.trainer_slots && bk0.trainer_slots.lesson_type !== "consult") {
+        const day = playedAt || (bk0.trainer_slots.slot_start ? kstDate(bk0.trainer_slots.slot_start) : null);
+        if (day && await sameDayOwnerSession(sbSelect, { studentId: bk0.student_id, trainerId: asTrainer, day })) {
+          return rpcFail(res, "owner_recorded_today");
+        }
+      }
       // 원장이 다른 트레이너 예약을 닫는 길(§9.91.6) — 끝난 수업만 · 음수가 되면 한 번 더 묻는다 · 누가 눌렀는지 먼저 남긴다
       const forOther = asTrainer !== Number(req.staff.id);
       const confirmOther = async (h, p) => {

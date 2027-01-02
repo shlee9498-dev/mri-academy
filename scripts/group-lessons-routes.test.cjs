@@ -169,3 +169,95 @@ test("9 예약 없이 개인으로 적으면 같은 날 그룹 예약은 열어 
   assert.equal((await w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 3 })).status, 200);
   assert.equal(w.spent(), 8);
 });
+
+test("항목 1163 — 트레이너 자리에 남은 개인 예약을 원장이 가르칠 때(asOwner) · 트레이너 정산 오귀속 0원 · 이중 차감 방지", async () => {
+  const perTrainerLeft = (db, sid, tid) =>
+    db.lesson_enrollments.filter((e) => e.student_id === sid && e.trainer_id === tid).reduce((n, e) => n + e.games_total, 0)
+    - db.lesson_sessions.filter((s) => s.student_id === sid && s.trainer_id === tid).reduce((n, s) => n + s.games, 0)
+    - db.slot_bookings.filter((b) => b.student_id === sid && ["booked", "pending_review", "no_show"].includes(b.status)
+      && (db.trainer_slots.find((sl) => sl.id === b.slot_id)?.trainer_id === tid)).reduce((n, b) => n + Number(b.games_held || 0), 0);
+  const w = await up({
+    slots: [{ id: 1, slot_start: at(14), duration_min: 60, lesson_type: "personal" }],
+    bookings: [{ id: 21, slot_id: 1, games_held: 5 }],
+    enroll: [{ size: 21, paid: "2026-11-01" }],
+    trainer: 2,
+    wrap: (d, db) => { const f = d.sbRpc; d.sbRpc = (fn, a) => (fn === "portal_remaining_for_trainer" ? perTrainerLeft(db, a.p_student_id, a.p_trainer_id) : f(fn, a)); },
+  });
+  // 원장 회차도 함께 보유한 혼합 수강생
+  w.db.lesson_enrollments.push({ id: 200, student_id: S, trainer_id: T, games_total: 10, bonus_games: 0, status: "active", started_on: "2026-11-10", paid_amount: 100000, created_at: "2026-11-10T03:00:00Z" });
+  // 비원장 트레이너는 asOwner 불가(403)
+  assert.equal((await w.call(2, `/bookings/${w.B(21)}/complete`, "POST", { asOwner: true })).status, 403);
+  assert.equal((await w.call(2, `/bookings/${w.B(21)}/complete/preview`, "POST", { asOwner: true })).status, 403);
+  // 원장 미리보기(asOwner) — 원장 잔여(10) 기준 · 트레이너 선차감 5 복원 표시
+  const pv = await w.call(T, `/bookings/${w.B(21)}/complete/preview`, "POST", { asOwner: true });
+  assert.equal(pv.status, 200, JSON.stringify(pv.json));
+  assert.deepEqual([pv.json.taughtByOwner, pv.json.gamesRestored, pv.json.rows[0].points, pv.json.rows[0].remainingBefore, pv.json.rows[0].remainingAfter], [true, 5, 5, 10, 5]);
+  assert.equal(perTrainerLeft(w.db, S, 2), 16, "닫기 전: 트레이너2 선차감 5 붙들림(21 - 5)");
+  // 원장 완료(asOwner) — 원장 명의로 5회 기록 · 트레이너 예약 cancelled(선차감 복원) · 트레이너 기록 0건
+  const ok = await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { asOwner: true });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.deepEqual([ok.json.outcome, ok.json.taughtByOwner, ok.json.status, ok.json.games, ok.json.gamesRestored, w.st(21)], ["recorded", true, "cancelled", 5, 5, "cancelled"]);
+  assert.deepEqual([perTrainerLeft(w.db, S, 2), perTrainerLeft(w.db, S, T)], [21, 5], "트레이너2 21회 전액 복원 · 원장만 5회 차감(이중 차감 0)");
+  assert.deepEqual(w.db.lesson_sessions.map((s) => [s.trainer_id, s.games]), [[T, 5]]);
+  assert.equal(w.db.admin_audit.filter((a) => a.action === "booking.complete_as_owner").length, 1);
+  // 다시 눌러도 이미 닫힘(409) · 이중 차감 없음
+  assert.equal((await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { asOwner: true })).status, 409);
+  assert.equal(w.spent(), 5);
+  // 정산 엔진 검산: 트레이너(2) 지급예정 0원 · 학생 payable 0원
+  const mountAdmin = require("../admin-panel.js");
+  const noop = () => {};
+  mountAdmin({ use: noop, get: noop, post: noop, patch: noop, delete: noop, put: noop }, { getUser: () => null, sbSelect: async () => [], sbInsert: async () => ({}), sbPatch: async () => ({}), sbDelete: async () => ({}), schemaOptional: {} });
+  const E = mountAdmin._engine;
+  const settled = E.computeStudent(
+    { id: S, trainer_id: 2, carry_games: 0, status: "active" },
+    [
+      { id: 1, student_id: S, kind: "lesson", games: 21, amount: 90000, paid_at: "2026-11-01", lesson_enrollment_id: w.db.lesson_enrollments[0].id },
+      { id: 2, student_id: S, kind: "lesson", games: 10, amount: 100000, paid_at: "2026-11-10", lesson_enrollment_id: 200 },
+    ],
+    w.db.lesson_sessions, {}, { staff: w.db.staff, enrollments: w.db.lesson_enrollments },
+  );
+  assert.equal(settled.payable, 0);
+  assert.deepEqual(settled.payable_by_trainer, {});
+});
+
+test("항목 1163 — 같은 날 원장 수업이 이미 기록됐으면 트레이너 자리 완료·음성초안 차단(409) · asOwner 로 예약만 정리(이중 차감 0)", async () => {
+  const w = await up({
+    slots: [{ id: 1, slot_start: at(14), duration_min: 60, lesson_type: "personal" }],
+    bookings: [{ id: 21, slot_id: 1, games_held: 5 }],
+    enroll: [{ size: 21, paid: "2026-11-01" }],
+    sessions: [{ student_id: S, trainer_id: T, played_at: DAY, games: 5, created_by: "portal" }],
+    trainer: 2,
+    spans: [`d2`, `s${S}`].map((id, i) => ({ id: i + 1, channel_id: "v", discord_id: id, joined_at: at(14), left_at: at(15) })),
+  });
+  w.db.lesson_enrollments.push({ id: 201, student_id: S, trainer_id: T, games_total: 10, bonus_games: 0, status: "active", started_on: "2026-11-10", paid_amount: 100000, created_at: "2026-11-10T03:00:00Z" });
+  // 미리보기에서 ownerRecordedToday 경고 표시
+  const pv = await w.call(T, `/bookings/${w.B(21)}/complete/preview`, "POST", {});
+  assert.deepEqual([pv.status, pv.json.ownerRecordedToday], [200, true]);
+  // 트레이너 본인 · 원장(asOwner 없이) · 음성 초안 모두 409 owner_recorded_today 로 차단(트레이너 오귀속·이중 차감 봉쇄)
+  const trTry = await w.call(2, `/bookings/${w.B(21)}/complete`, "POST", { games: 5 });
+  assert.deepEqual([trTry.status, trTry.json.error.code], [409, "owner_recorded_today"]);
+  const ownTry = await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { games: 5 });
+  assert.deepEqual([ownTry.status, ownTry.json.error.code], [409, "owner_recorded_today"]);
+  const voiceTry = await w.call(2, `/trainer/voice-drafts/${w.B(21)}/accept`, "POST");
+  assert.deepEqual([voiceTry.status, voiceTry.json.error.code], [409, "owner_recorded_today"]);
+  // 타 트레이너(권한 없음)는 여전히 403(타인 수업 여부 미노출)
+  assert.equal((await w.call(5, `/bookings/${w.B(21)}/complete`, "POST", { games: 5 })).status, 403);
+  assert.deepEqual(w.db.lesson_sessions.map((s) => [s.trainer_id, s.games]), [[T, 5]]);
+  // 원장이 asOwner:true 로 닫으면 추가 차감 없이 예약만 cancelled(선차감 5 복원)
+  const clean = await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { asOwner: true });
+  assert.equal(clean.status, 200, JSON.stringify(clean.json));
+  assert.deepEqual([clean.json.outcome, clean.json.games, clean.json.gamesRestored, w.st(21), w.spent()], ["closed_already_recorded", 0, 5, "cancelled", 5]);
+  assert.deepEqual(w.db.lesson_sessions.map((s) => [s.trainer_id, s.games]), [[T, 5]]);
+});
+
+test("항목 1163 — 트레이너 자리에 남은 그룹 예약을 원장이 가르칠 때(asOwner) · 원장 명의 기록 · 트레이너 오귀속 0", async () => {
+  const w = await up({ ...PAIR, enroll: [{ size: 20, paid: "2026-12-01" }], trainer: 2 });
+  w.db.lesson_enrollments.push({ id: 202, student_id: S, trainer_id: T, games_total: 10, bonus_games: 0, status: "active", started_on: "2026-12-01", paid_amount: 55000, created_at: "2026-12-01T03:00:00Z" });
+  const r = await w.call(T, `/bookings/${w.B(21)}/complete`, "POST", { games: 3, asOwner: true });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.deepEqual([r.json.outcome, r.json.taughtByOwner, r.json.games, w.st(21)], ["recorded", true, 3, "cancelled"]);
+  assert.deepEqual(w.db.lesson_sessions.map((s) => [s.trainer_id, s.games]), [[T, 3]]);
+  // 같은 날 두 번째 그룹 칸을 원장이 asOwner 없이 트레이너 명의로 닫으려 하면 409 owner_recorded_today
+  const dup = await w.call(T, `/bookings/${w.B(22)}/complete`, "POST", { games: 3 });
+  assert.deepEqual([dup.status, dup.json.error.code], [409, "owner_recorded_today"]);
+});

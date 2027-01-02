@@ -239,16 +239,105 @@ module.exports = function mountAdminPanel(app, deps) {
   // 7/20 경계: lesson_sessions.played_at >= CUTOVER 만 신엔진 정산 (이전은 이월동결·별도).
   // FIFO: 이월 진행판수(carry) 다음 위치부터의 신규 진행분을 1차 결제판수 경계로 base/+5%p 분할.
   const CUTOVER = "2026-07-20";
+
+  // 원장(role='owner') 회차 구분 헬퍼(항목 1163) — 한 수강생이 원장·트레이너에게 같이 배울 때
+  // 원장 결제(높은 단가)와 원장 수업 진행이 트레이너 정산 단가·묶음 FIFO 위치·지급예정에 섞이지 않게 한다.
+  function buildSettlementContext(opts = {}) {
+    const staffList = Array.isArray(opts.staff) ? opts.staff : [];
+    const ownerIds = new Set();
+    if (opts.ownerIds) {
+      for (const id of opts.ownerIds) if (id != null) ownerIds.add(Number(id));
+    }
+    for (const st of staffList) {
+      if (st && st.role === "owner" && st.id != null) ownerIds.add(Number(st.id));
+    }
+    let enrollById;
+    if (opts.enrollById instanceof Map) enrollById = opts.enrollById;
+    else {
+      enrollById = new Map();
+      if (opts.enrollById && typeof opts.enrollById === "object") {
+        for (const [k, v] of Object.entries(opts.enrollById)) if (v) enrollById.set(Number(k), v);
+      }
+      for (const e of opts.enrollments || []) if (e && e.id != null) enrollById.set(Number(e.id), e);
+    }
+    let enrollsByStu = opts.enrollsByStu || null;
+    if (!enrollsByStu && enrollById.size) {
+      enrollsByStu = new Map();
+      for (const e of enrollById.values()) {
+        if (e.student_id == null) continue;
+        const sid = Number(e.student_id);
+        if (!enrollsByStu.has(sid)) enrollsByStu.set(sid, []);
+        enrollsByStu.get(sid).push(e);
+      }
+    }
+    return { ownerIds, staffList, enrollById, enrollsByStu };
+  }
+
+  // 결제 1건이 어느 담당(원장 vs 트레이너) 회차인지 해석한다.
+  // 우선순위: ① p.trainer_id ② p.lesson_enrollment_id → 등록 trainer_id ③ p.memo 담당명/원장 표기
+  // ④ 미연결 결제면 (시작일·판수·금액) 일치 등록의 유일한 trainer_id ⑤ 학생 담당(s.trainer_id).
+  function resolvePaymentTrainer(p, s, ctxInfo) {
+    if (p.trainer_id != null) return Number(p.trainer_id);
+    if (p.lesson_enrollment_id != null) {
+      const e = ctxInfo.enrollById.get(Number(p.lesson_enrollment_id));
+      if (e && e.trainer_id != null) return Number(e.trainer_id);
+    }
+    const memo = String(p.memo || "");
+    if (memo) {
+      const m = /담당\s+([^\s·,/()]+)/.exec(memo);
+      if (m && ctxInfo.staffList.length) {
+        const name = m[1].trim();
+        const hit = ctxInfo.staffList.filter((st) => st && st.name && st.name.trim() === name);
+        if (hit.length === 1) return Number(hit[0].id);
+        if (ctxInfo.ownerIds.size > 0 && /^(?:원장|이무리|무리)$/.test(name)) return [...ctxInfo.ownerIds][0];
+      }
+      if (ctxInfo.ownerIds.size > 0 && /(?:원장|이무리)\s*(?:개인\s*레슨|레슨|판수|회차)/.test(memo)) {
+        return [...ctxInfo.ownerIds][0];
+      }
+    }
+    const stuEnrolls = (ctxInfo.enrollsByStu && s && s.id != null) ? (ctxInfo.enrollsByStu.get(Number(s.id)) || []) : [];
+    if (stuEnrolls.length) {
+      const matched = stuEnrolls.filter((e) =>
+        e.trainer_id != null
+        && String(e.started_on || "") === String(p.paid_at || "")
+        && Number(e.games_total || 0) === Number(p.games || 0)
+        && (e.paid_amount == null || Number(e.paid_amount) === Number(p.amount || 0))
+      );
+      const tids = [...new Set(matched.map((e) => Number(e.trainer_id)))];
+      if (tids.length === 1) return tids[0];
+    }
+    return s && s.trainer_id != null ? Number(s.trainer_id) : null;
+  }
+
+  function resolveSessionTrainer(x, s, ctxInfo) {
+    if (x.trainer_id != null) return Number(x.trainer_id);
+    if (x.lesson_enrollment_id != null) {
+      const e = ctxInfo.enrollById.get(Number(x.lesson_enrollment_id));
+      if (e && e.trainer_id != null) return Number(e.trainer_id);
+    }
+    return s && s.trainer_id != null ? Number(s.trainer_id) : null;
+  }
+
   // grads = 담당 트레이너의 graduations 행 배열. 세션마다 played_at 시점 요율을 뽑는다.
   // grads = 승급 행 배열(구 호출부 호환) 또는 { [trainer_id]: 행배열 } 맵.
   // 세션담당 귀속 이후에는 **세션마다 다른 트레이너**의 승급표가 필요해서 맵을 받는다.
-  function computeStudent(s, pays, sess, grads) {
+  // opts = { ownerIds?, staff?, enrollments?, enrollById?, enrollsByStu? } (생략 시 구 동작 그대로).
+  function computeStudent(s, pays, sess, grads, opts = {}) {
     const gradMap = Array.isArray(grads) ? null : (grads || {});
     const gradsOf = (tid) => (gradMap ? (gradMap[tid] || []) : (grads || []));
+    const ctxInfo = opts && opts._built ? opts : buildSettlementContext(opts);
+    const isOwnerTid = (tid) => tid != null && ctxInfo.ownerIds.has(Number(tid));
     // 판수 결제만(게임 보유): 레슨·세트. 상담/영업(games 0)·전환·환불 제외.
-    const lessonPays = pays
+    const allLessonPays = pays
       .filter((p) => !isVoid(p) && ["lesson", "set"].includes(p.kind) && (p.games || 0) > 0)
       .sort((a, b) => String(a.paid_at).localeCompare(String(b.paid_at)));
+    // 원장 회차(결제·세션)는 트레이너 정산 단가·FIFO·지급예정에서 분리한다(항목 1163).
+    const lessonPays = ctxInfo.ownerIds.size
+      ? allLessonPays.filter((p) => !isOwnerTid(resolvePaymentTrainer(p, s, ctxInfo)))
+      : allLessonPays;
+    const trainerSess = ctxInfo.ownerIds.size
+      ? sess.filter((x) => !isOwnerTid(resolveSessionTrainer(x, s, ctxInfo)))
+      : sess;
     const amount = sum(lessonPays, payBase);   // 수수료 차감 후 순액 기준(컬럼 부재 시 amount 그대로)
     const games = sum(lessonPays, (p) => p.games);
     const unit = games > 0 ? amount / games : 0;              // 판당 결제단가(총결제금액/총결제판수)
@@ -273,14 +362,14 @@ module.exports = function mountAdminPanel(app, deps) {
     };
     const useBundle = (playedAt) => String(playedAt || "") >= BUNDLE_UNIT_FROM;
 
-    // 7/20 경계로 진행판수 분리
-    const carrySnap = Number(s.carry_games || 0);            // 이월 진행판수 스냅(7/20 이전·동결)
-    const preSess = sum(sess.filter((x) => String(x.played_at || "") < CUTOVER), (x) => x.games);
+    // 7/20 경계로 진행판수 분리 (원장 담당 이월판수는 트레이너 FIFO 위치에 섞지 않는다)
+    const carrySnap = isOwnerTid(s.trainer_id) ? 0 : Number(s.carry_games || 0);
+    const preSess = sum(trainerSess.filter((x) => String(x.played_at || "") < CUTOVER), (x) => x.games);
     const carry = carrySnap + preSess;                        // 경계 위치용 누적 이월분
 
     // 정산 도장(settled_period)이 찍힌 세션은 이미 지급된 회차다 — 재계산 대상에서 제외한다.
     // 이게 동결의 실질 메커니즘이다. 요율만 저장해서는 "확정된 달을 뒤집지 않는다"가 성립하지 않는다.
-    const newSess = sess
+    const newSess = trainerSess
       .filter((x) => String(x.played_at || "") >= CUTOVER)
       .sort((a, b) => String(a.played_at).localeCompare(String(b.played_at)));
     const unsettled = newSess.filter((x) => !x.settled_period);
@@ -302,6 +391,8 @@ module.exports = function mountAdminPanel(app, deps) {
     for (const x of newSess) {
       const g = Number(x.games || 0);
       if (g === 0) continue;
+      const tid = resolveSessionTrainer(x, s, ctxInfo);
+      if (isOwnerTid(tid)) continue;                              // 이중 방어: 원장 진행분은 트레이너 지급·FIFO 제외
       // 판수 정정(음수 행) — 「그 판수는 진행하지 않았다」는 되돌림이다. 지급에서도 빼야 한다.
       // 종전에는 g <= 0 을 통째로 continue 해서 판수만 줄고 **지급액은 그대로**였다.
       // 실측(2026-09): 미정산 음수 −6판 1건 때문에 현태 지급이 6판만큼(15,300원) 부풀어
@@ -310,7 +401,6 @@ module.exports = function mountAdminPanel(app, deps) {
       // pos(FIFO 위치)는 전진시키지 않는다 — 종전 의도를 그대로 둔다.
       if (g < 0) {
         if (!x.settled_period) {
-          const tid = x.trainer_id != null ? x.trainer_id : s.trainer_id;
           const r = isFlatRate(x.played_at) ? RATE_FLAT : trainerBaseRateAt(gradsOf(tid), x.played_at);
           // 묶음별 구간이면 되돌린 판수는 직전에 쓴 판(위치 pos 바로 앞)의 묶음 단가로 뺀다
           const negAmt = useBundle(x.played_at) ? -bundleAmt(Math.max(0, pos + g), -g) : g * unit;
@@ -326,7 +416,6 @@ module.exports = function mountAdminPanel(app, deps) {
       const bonusG = g - baseG;
       baseNew += baseG; bonusNew += bonusG;
       if (!x.settled_period) {                                    // 미정산분만 지급예정에 반영
-        const tid = x.trainer_id != null ? x.trainer_id : s.trainer_id;
         const flat = isFlatRate(x.played_at);
         // 요율은 **진행한 트레이너**의 승급 기준이다 — 경계 이전 회차에만 쓰인다.
         const r = flat ? RATE_FLAT : trainerBaseRateAt(gradsOf(tid), x.played_at);
@@ -350,7 +439,10 @@ module.exports = function mountAdminPanel(app, deps) {
     const payable = sum(Object.values(payableByTrainer), (v) => v);
     // 표시용 대표 요율 — 미정산 세션이 있으면 그중 가장 이른 시점 기준.
     const rateAsOf = unsettled.length ? unsettled[0].played_at : null;
-    const baseRate = isFlatRate(rateAsOf) ? RATE_FLAT : trainerBaseRateAt(gradsOf(s.trainer_id), rateAsOf);
+    const rateTid = (isOwnerTid(s.trainer_id) && unsettled.length)
+      ? resolveSessionTrainer(unsettled[0], s, ctxInfo)
+      : s.trainer_id;
+    const baseRate = isFlatRate(rateAsOf) ? RATE_FLAT : trainerBaseRateAt(gradsOf(rateTid), rateAsOf);
     const bonusRate = isFlatRate(rateAsOf) ? RATE_FLAT : round2(baseRate + REPEAT_BONUS);
 
     const totalPlayed = carry + newPlayed;
@@ -511,6 +603,7 @@ module.exports = function mountAdminPanel(app, deps) {
   // 지급액이 바뀌는 코드라 실DB 없이 고정할 수 있어야 한다. 라우트·권한은 내보내지 않는다.
   module.exports._engine = {
     computeStudent, computeTrainer, computeStaffSalary, aggregateConsults,
+    buildSettlementContext, resolvePaymentTrainer, resolveSessionTrainer,
     trainerBaseRateAt, floor100, RATE_FLAT, RATE_FLAT_FROM, BUNDLE_UNIT_FROM, LEVELTEST_START, BONUS_CONDITION_START,
   };
 
@@ -582,7 +675,9 @@ module.exports = function mountAdminPanel(app, deps) {
       if (consultNoHandler.length)
         console.warn(`[settle] 상담 진행자(handler_id) 미기록 ${consultNoHandler.length}건 — 가산 제외 · payments id: ${consultNoHandler.join(",")}`);
       // 승급표는 **트레이너별 맵**으로 넘긴다 — 세션담당 귀속에서 세션마다 진행자가 다를 수 있다.
-      let computed = students.map((s) => computeStudent(s, payByStu[s.id] || [], sessByStu[s.id] || [], gradByTrainer));
+      // 원장(role='owner') 회차 구분 컨텍스트(항목 1163)를 한 번 만들어 전 학생 계산에 넘긴다.
+      const settlementCtx = { ...buildSettlementContext({ staff, enrollments }), _built: true };
+      let computed = students.map((s) => computeStudent(s, payByStu[s.id] || [], sessByStu[s.id] || [], gradByTrainer, settlementCtx));
 
       // ── 등록(enrollment) 기준 스코프 (C2) ─────────────────────────────
       // 화면이 담당을 구분하지 못해 준구가 이미 등록된 판수를 중복 신청할 뻔한 사고(가짜U)의 수정.
@@ -1122,15 +1217,20 @@ module.exports = function mountAdminPanel(app, deps) {
   app.get("/api/admin/export.csv", async (req, res) => {
     const c = await ctx(req); if (!c || !c.isOwner) return res.status(403).send("owner_only");
     try {
-      const [students, payments, sessions, graduations] = await Promise.all([
+      const [students, payments, sessions, graduations, staff, enrollments] = await Promise.all([
         sbSelect("students", "select=*&order=trainer_id.asc,name.asc"),
-        sbSelect("payments", `select=student_id,amount,games,kind,paid_at${hasVoidColumn() ? VOID_COLS : ""}`),
-        sbSelect("lesson_sessions", "select=student_id,games,played_at,settled_period,settled_rate"),
+        sbSelect("payments", "select=*"),
+        sbSelect("lesson_sessions", "select=student_id,trainer_id,games,played_at,settled_period,settled_rate,lesson_enrollment_id")
+          .catch(() => sbSelect("lesson_sessions", "select=student_id,trainer_id,games,played_at,settled_period,settled_rate")),
         sbSelect("graduations", "select=trainer_id,tier,weight,via_lesson,achieved_at").catch(() => []),
+        sbSelect("staff", "select=id,name,role").catch(() => []),
+        sbSelect("lesson_enrollments", "select=id,student_id,trainer_id,games_total,started_on,paid_amount")
+          .catch(() => sbSelect("lesson_enrollments", "select=id,student_id,trainer_id,games_total,started_on").catch(() => [])),
       ]);
       const payByStu = groupBy(payments, "student_id"), sessByStu = groupBy(sessions, "student_id");
       const gradByTrainer = groupBy(graduations, "trainer_id");
-      const rows = students.map((s) => computeStudent(s, payByStu[s.id] || [], sessByStu[s.id] || [], gradByTrainer));
+      const settlementCtx = { ...buildSettlementContext({ staff, enrollments }), _built: true };
+      const rows = students.map((s) => computeStudent(s, payByStu[s.id] || [], sessByStu[s.id] || [], gradByTrainer, settlementCtx));
       const head = ["수강생", "디코닉", "담당트레이너ID", "결제금액", "결제판수", "1차판수", "이월판수", "신규진행", "남은판수", "지급율", "재결제분(+5%p)", "지급예정(7/20이후)"];
       const body = rows.map((r) => [
         r.name, r.discord_nick || "", r.trainer_id || "", r.paid_amount, r.paid_games,

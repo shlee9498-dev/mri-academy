@@ -82,13 +82,13 @@ module.exports = function createConsultRecorder(deps) {
   }
 
   // 반환 { skipped } | { consultId, paymentId, handlerSet, candidates, warn? } — warn 이 있으면 호출자가 오너에게 알린다.
-  async function recordLevelTestDone({ bookingId, trainerId, trainerName }) {
+  async function recordLevelTestDone({ bookingId, trainerId, trainerName, allowOwnerSubstitute = false }) {
     const b = (await sbSelect("slot_bookings",
       `select=id,student_id,status,booked_at,trainer_slots!inner(trainer_id,slot_start,lesson_type,duration_min)`
       + `&id=eq.${bookingId}&limit=1`))[0];
     const slot = b?.trainer_slots;
     if (!b || !slot || slot.lesson_type !== "consult" || b.status !== "done") return { skipped: "not_consult" };
-    if (Number(slot.trainer_id) !== Number(trainerId)) return { skipped: "not_mine" };
+    if (Number(slot.trainer_id) !== Number(trainerId) && !allowOwnerSubstitute) return { skipped: "not_mine" };
 
     const mark = bookingMark(bookingId);
     const found = await findExisting(bookingId, mark);

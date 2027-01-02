@@ -24,7 +24,7 @@
 const crypto = require("node:crypto");
 const unclosedLessons = require("./unclosed-lessons.cjs");
 const { isTestStudent } = require("./test-accounts.cjs");
-const { zeroDay } = require("./group-lessons.cjs");
+const { zeroDay, sameDayOwnerSession } = require("./group-lessons.cjs");
 
 const P = "/api/jarvis/lessons";
 const KST_MS = 9 * 3600_000;
@@ -428,6 +428,13 @@ function mountJarvisLessons(app, deps) {
           const zero = slot.lesson_type === "personal" ? await zeroDay(sbSelect, { studentId: p.studentId, trainerId: slot.trainer_id, day }) : null;
           if (zero) {
             results.push({ ...p, action: "suggested_review", reason: `same_day_${zero}` });
+            await tellHeld({ bookingId: p.bookingId, studentId: p.studentId, day });
+            continue;
+          }
+          const ownerDone = slot.lesson_type === "personal" && Number(slot.trainer_id) !== Number(owner.id)
+            ? await sameDayOwnerSession(sbSelect, { studentId: p.studentId, trainerId: slot.trainer_id, day }) : null;
+          if (ownerDone) {
+            results.push({ ...p, action: "suggested_review", reason: "same_day_owner" });
             await tellHeld({ bookingId: p.bookingId, studentId: p.studentId, day });
             continue;
           }

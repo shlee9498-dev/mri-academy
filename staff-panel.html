@@ -1221,6 +1221,7 @@ function stuCard(s){
   // 내 등록이 없는데 화면에 떴다 = 세션만 진행한 경우다(등록 담당과 수업 트레이너가 갈린 사고의 반대편).
   // 트레이너가 "내가 등록시킨 학생이 아니다"를 알 수 있어야 한다(오너 지시 2).
   const foreign = (s.enrollments||[]).length ? "" : `<span class="badge warn">타 트레이너 등록</span>`;
+  const myPay = DATA && DATA.me && s.payable_by_trainer ? (s.payable_by_trainer[DATA.me.id] || 0) : s.payable;
   return `<div class="stu">
     <div class="top"><span class="nm">${esc(s.name)}<span class="sid">#${s.student_id}</span></span>${s.discord_nick?`<span class="muted">${esc(s.discord_nick)}</span>`:""}
       ${paraBadge}${lecBadge}${foreign}${prospectBadge(s)}${pubgBadge(s)}${leftCell(s)}${mine?``:`<span class="badge">타 담당 · 금액 비공개</span>`}</div>
@@ -1233,7 +1234,7 @@ function stuCard(s){
       ${mine?`<span class="pill">결제 ${s.paid_games}판</span>
       <span class="pill">신규 <b>${s.new_played}</b>판(7/20↑)</span>
       ${bonusPill}
-      <span class="pill">지급예정 <b>${won(s.payable)}</b>원</span>
+      <span class="pill">지급예정 <b>${won(myPay)}</b>원</span>
       ${rate}`:``}
     </div>
     ${READONLY ? "" : `<div class="frm">
@@ -1597,6 +1598,8 @@ function stuRow(s, tid){
   const secTid = tid===undefined ? null : tid;
   const hasEnr = secTid===null ? true : (s.enrollments||[]).some(e=>e.trainer_id===secTid);
   const foreign = hasEnr ? "" : ` <span class="badge warn">타 트레이너 등록</span>`;
+  // 담당 섹션별 지급예정(항목 1163) — 원장 섹션은 0원, 트레이너 섹션은 그 트레이너 몫만, 미배정은 트레이너 합.
+  const secPay = secTid !== null && s.payable_by_trainer ? (s.payable_by_trainer[secTid] || 0) : s.payable;
   return `<tr class="srow" data-sid="${s.student_id}">
     <td class="name">${nameWithId(s)}${para}${foreign} ${prospectBadge(s)}${pubgBadge(s)}</td><td class="muted">${esc(tName)}</td>
     <td>${ownerEnrCell(s, secTid)}</td>
@@ -1605,7 +1608,7 @@ function stuRow(s, tid){
     <td>${leftCell(s)}</td>
     <td class="muted" style="font-size:10.5px;white-space:nowrap">${s.last_played ? esc(s.last_played) : "—"}</td>
     <td>${rate}</td>
-    <td class="pay">${won(s.payable)}</td>
+    <td class="pay">${won(secPay)}</td>
     <td style="white-space:nowrap">
       <button class="btn sm" onclick="sessFor(${s.student_id},'${esc(s.name)}')">판수</button>
       <button class="btn sm gold" onclick="confirmRate(${s.student_id},'${esc(s.name)}',${s.suggested_rate})">지급율</button>
