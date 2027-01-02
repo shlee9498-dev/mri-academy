@@ -96,12 +96,12 @@ const SUNG_CMD = {
     { name: "메모", description: "메모(선택)", type: 3, required: false },
   ],
 };
-// /등록계 — GmI 클랜원 시즌 등록계(전적관리 ID) 등록·조회·해제(1인 최대 2계정 · Item #86). LESSON_GUILD(GmI)에 등록.
+// /등록계 — GmI 클랜원 시즌 등록계(전적관리 ID) 등록·조회·해제(카카오 2 + 스팀 2 = 총 4계정 · 항목 1285). LESSON_GUILD(GmI)에 등록.
 const REGISTRY_CMD = {
   name: "등록계",
-  description: "[클랜원] 시즌 등록계 등록·조회·해제 (1인 최대 2계정 · PUBG 실존 확인)",
+  description: "[클랜원] 시즌 등록계 등록·조회·해제 (카배 2 + 스배 2, 총 4계정 · PUBG 실존 확인)",
   options: [
-    { name: "플랫폼", description: "PUBG 플랫폼 (등록 시 필수)", type: 3, required: false, choices: [
+    { name: "플랫폼", description: "PUBG 플랫폼 — 카카오·스팀 각 최대 2계정 (등록 시 필수)", type: 3, required: false, choices: [
       { name: "카카오", value: "kakao" },
       { name: "스팀", value: "steam" } ] },
     { name: "인게임닉", description: "PUBG 인게임 닉네임 (등록 또는 해제할 닉네임)", type: 3, required: false },
@@ -113,7 +113,7 @@ const REGISTRY_CMD = {
       { name: "☀️ 낮/주간", value: "낮" },
       { name: "🔀 유동적", value: "유동적" } ] },
     { name: "작업", description: "수행할 작업 (미지정: 닉 입력 시 등록 · 미입력 시 내 목록 조회)", type: 3, required: false, choices: [
-      { name: "등록 / 갱신 (최대 2계정)", value: "register" },
+      { name: "등록 / 갱신 (플랫폼별 최대 2 · 총 4)", value: "register" },
       { name: "내 등록계 조회", value: "list" },
       { name: "등록 해제", value: "unregister" } ] },
   ],
