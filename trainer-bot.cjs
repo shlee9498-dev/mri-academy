@@ -533,8 +533,9 @@ function createTrainerBot(deps) {
     }
     const bk = await deps.portalCall(staff, "POST", `/slots/${slot.id}/bookings`, { studentId: c.student.id });
     if (bk.status === 200) {
-      const u = bk.body?.unitsLeft;
-      return { ok: true, text: `저장했어요 · ${cardWhen(c.startAt, COURSE_MIN)} · ${c.student.displayName}님 · 직강${u == null ? "" : ` · 남은 회차 ${u}회`}` };
+      const u = bk.body?.unitsLeft, m = bk.body?.minutesLeft;                    // 시간으로 산 분은 시간으로, 전에 산 분은 회차로
+      const left = m != null ? ` · 남은 시간 ${Math.round(m / 6) / 10}시간` : u == null ? "" : ` · 남은 회차 ${u}회`;
+      return { ok: true, text: `저장했어요 · ${cardWhen(c.startAt, COURSE_MIN)} · ${c.student.displayName}님 · 직강${left}` };
     }
     if (opened) await deps.portalCall(staff, "DELETE", `/slots/${opened}`).catch(() => null);
     const code = bk.body?.error?.code;

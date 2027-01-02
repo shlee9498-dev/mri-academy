@@ -140,7 +140,10 @@ const rpc = {
     return { cancelled: true, attendanceId: att.id, courseId: att.course_id, studentId: sid, unitsLeft: 8 };
   },
 };
-async function sbRpc(fn, args) { calls.rpc.push([fn, args]); if (!rpc[fn]) throw new Error(`fake: 모르는 함수 ${fn}`); return rpc[fn](args); }
+const NEW_FN = new Set(["course_cancel_infos", "record_course_hours", "correct_course_hours"]);   // 직강 시간권 함수(1월 9일)가 아직 없는 DB
+async function sbRpc(fn, args) {
+  if (NEW_FN.has(fn)) throw Object.assign(new Error("supabase_rpc_404"), { status: 404, body: '{"code":"PGRST202"}' });
+  calls.rpc.push([fn, args]); if (!rpc[fn]) throw new Error(`fake: 모르는 함수 ${fn}`); return rpc[fn](args); }
 
 const tokenOf = (req) => (req.headers.authorization || "").replace(/^Bearer /, "");
 const held = [];

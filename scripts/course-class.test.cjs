@@ -106,6 +106,7 @@ async function sbSelect(table, query) {
     return base;
   });
 }
+const NEW_FN = new Set(["course_cancel_infos", "record_course_hours", "correct_course_hours", "cancel_course_hours"]);
 let nextRowId = 5000;
 const deps = {
   sbSelect,
@@ -136,6 +137,8 @@ const deps = {
     db[table] = (db[table] || []).filter((r) => !passes(r, filters));
   },
   sbRpc: async (fn, args) => {
+    // 직강 시간권 함수(§127)가 아직 없는 DB — 진짜 PostgREST 처럼 404. 있는 DB 는 scripts/course-pass-api.test.cjs 가 본다
+    if (NEW_FN.has(fn)) throw Object.assign(new Error("supabase_rpc_404"), { status: 404, body: '{"code":"PGRST202"}' });
     calls.rpc.push(fn);
     calls.rpcArgs.push([fn, args]);
     const v = rpcOut[fn];

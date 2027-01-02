@@ -23,6 +23,8 @@ const payreqIntake = require("./payreq-intake.cjs");
 const payreqPaidOn = require("./payreq-paid-on.cjs");    // 결제한 날을 모르는 카드 신청(§9.91.8)
 // 직강 회차 요약 — 트레이너 앱 /students(계약 §9.12)와 같은 함수(2026-09-30 · 두 벌 금지).
 const courseProgress = require("./course-progress.cjs");
+const { coursePass } = require("./course-pass.cjs");          // 직강 취소 규칙 · 시간으로 산 분
+const { passOpen } = require("./course-hours.cjs");
 const { isClosedId, isLessonKind } = require("./closed-trainers.cjs");
 const { NEW_RULES_FROM } = require("./lesson-rules.js");
 const { GROUP_PRICES } = require("./lesson-lengths.cjs");
@@ -41,6 +43,7 @@ const OPTIONAL_TABLES = ["lesson_session_titles", "lesson_journals", "journal_fe
 
 module.exports = function mountStudentPortal(app, deps) {
   const { sbSelect, sbInsert, sbPatch, sbRpc, limit } = deps;
+  const pass = coursePass({ sbSelect, sbRpc });
   const vouchers = voucherRules({ sbSelect, sbInsert, ...(deps.now ? { now: deps.now } : {}) });
   const PREFIX = "/api/student-portal";
 
@@ -468,6 +471,7 @@ module.exports = function mountStudentPortal(app, deps) {
       depositorHint: stu[0]?.name || null,
       assignedTrainer,
       ...(levelTestFirst ? { levelTestFirst: true } : {}),
+      timePassOpen: passOpen(),                              // 직강 시간권을 파는가 — hour-pass.js 스위치 하나
     });
   }));
 
@@ -891,6 +895,7 @@ module.exports = function mountStudentPortal(app, deps) {
   }
 
   // 다가오는 예약 1건. §23 미실행이면 null(종전과 같은 응답 모양).
+  //   직강이면 취소 규칙(cancelInfo)과 산 방식(courseOrigin)이 붙는다 — 판정은 DB 한 곳(docs/course-cancel-info.md) · 못 읽으면 키가 없다
   async function nextBookingFor(studentId) {
     if (!bookingReady) return null;
     try {
@@ -908,6 +913,7 @@ module.exports = function mountStudentPortal(app, deps) {
         lessonType: b.trainer_slots.lesson_type,
         durationMin: b.duration_min ?? null,
         gamesHeld: Number(b.games_held || 0),
+        ...(b.trainer_slots.lesson_type === "course" ? await pass.studentCancelInfo({ studentId: Number(studentId), bookingId: Number(b.id) }) : {}),
       };
     } catch { return null; }
   }

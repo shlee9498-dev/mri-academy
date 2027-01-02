@@ -33,10 +33,13 @@ test("DB 사본과 같다 — 정본 SQL 의 마지막 book_slot case 식", () =
 });
 
 test("DB 사본과 같다 — 한 덩어리 칸 길이(open_trainer_slots · 칸 길이 제약)", () => {
-  const span = last(/if p_span_min not in \(([\d,]+)\) then/);
-  assert.deepEqual(span[1].split(",").map(Number), [...L.GROUP_LENGTHS]);
-  const chk = last(/check \(duration_min in \(([\d, ]+)\)\)/);
-  assert.deepEqual(chk[1].split(",").map((x) => Number(x.trim())), [...L.GROUP_LENGTHS]);
+  const nums = (s) => s.split(",").map((x) => Number(x.trim())), fn = (name) => last(new RegExp(`function public\\.${name}\\([\\s\\S]*?if p_span_min not in \\(([\\d, ]+)\\) then`));
+  assert.deepEqual(nums(fn("open_trainer_slots")[1]), [...L.GROUP_LENGTHS]);
+  // 직강 칸만 4 ~ 8시간이 더 있다(§128)
+  const COURSE = [240, 300, 360, 420, 480];
+  assert.deepEqual(nums(fn("open_course_slot")[1]), [...L.GROUP_LENGTHS, ...COURSE]);
+  const chk = last(/check \(duration_min in \(([\d, ]+)\) or \(lesson_type = 'course' and duration_min in \(([\d, ]+)\)\)\)/);
+  assert.deepEqual([nums(chk[1]), nums(chk[2])], [[...L.GROUP_LENGTHS], COURSE]);
 });
 
 test("레벨 테스트 칸 길이 — 60 · 90분 · 그룹 길이표 안(DB 칸 길이 제약이 받는 값) (계약 §9.25)", () => {

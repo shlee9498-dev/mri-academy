@@ -25,6 +25,7 @@ const crypto = require("node:crypto");
 const unclosedLessons = require("./unclosed-lessons.cjs");
 const { isTestStudent } = require("./test-accounts.cjs");
 const { zeroDay } = require("./group-lessons.cjs");
+const { coursePass, minutesOf } = require("./course-pass.cjs");
 
 const P = "/api/jarvis/lessons";
 const KST_MS = 9 * 3600_000;
@@ -128,6 +129,7 @@ function planClose({ slot, bookings, students, ev, ownerId, allowTrainerDeduct, 
 // ═══════════════ 라우트 ═══════════════
 function mountJarvisLessons(app, deps) {
   const { sbSelect, sbInsert, sbPatch, sbRpc, getUser, reqOwner } = deps;
+  const pass = coursePass({ sbSelect, sbRpc });
   const limit = typeof deps.limit === "function" ? deps.limit : () => (_q, _s, next) => next();
   const now = typeof deps.now === "function" ? deps.now : () => Date.now();
   const ownerKey = typeof deps.ownerKey === "function" ? deps.ownerKey : () => process.env.OWNER_API_KEY || "";
@@ -246,7 +248,7 @@ function mountJarvisLessons(app, deps) {
       const type = b.lessonType;
       if (!Number.isFinite(startMs) || startMs % (SLOT_MIN * 60_000) !== 0 || !OPEN_TYPES.has(type)) return fail(res, 400, "invalid_body");
       const span = b.durationMin ?? (type === "course" ? 180 : 60);
-      if (![30, 60, 90, 120, 150, 180].includes(span)) return fail(res, 400, "invalid_body");
+      if (![30, 60, 90, 120, 150, 180, ...(type === "course" ? [240, 300, 360, 420, 480] : [])].includes(span)) return fail(res, 400, "invalid_body");
       if (type === "consult" && ![60, 90].includes(span)) return fail(res, 400, "invalid_body");
       if (b.courseLevel !== undefined && (type !== "course" || (b.courseLevel !== null && !COURSE_LEVELS.includes(b.courseLevel))))
         return fail(res, 400, "invalid_body");
@@ -398,7 +400,7 @@ function mountJarvisLessons(app, deps) {
 
       if (slot.lesson_type === "course") {
         const present = toClose.map((p) => p.studentId);
-        const out = await sbRpc("record_course_attendance", {
+        const out = await pass.recordAttendance({
           p_trainer_id: slot.trainer_id, p_slot_id: slot.id, p_present: present, p_held_on: null,
           p_level: null, p_start_time: null, p_duration_min: null,
           p_actor: `staff:${slot.trainer_id}`, p_same_day_ok: false, p_mark_absent: false,
@@ -418,6 +420,7 @@ function mountJarvisLessons(app, deps) {
               attendanceId: att?.id ?? null, reviewId: review?.id ?? null, slotClosed,
               evidence: { recording_file: ev.recordingFile, duration_min: ev.durationMin } });
             results.push({ ...p, action: "closed", outcome: "attended", courseSessionId: out.sessionId, unitsLeft: Number(rec.unitsLeft),
+                           ...(rec.deductMinutes == null ? {} : { deductMinutes: Number(rec.deductMinutes), minutesLeft: minutesOf(rec.unitsLeft) }),      // 시간으로 산 분만
                            overdrawn: rec.overdrawn === true, reviewId: review?.id ?? null });
           }
         }
