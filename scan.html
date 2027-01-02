@@ -665,6 +665,72 @@ main {
   color: var(--sub);
 }
 
+/* Report-Top Personalized Quick CTA (Above Canvas) */
+.report-next {
+  margin-top: 24px;
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  border: 1.5px solid var(--accent-line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.report-next-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.report-next-kicker {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.report-next-name {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.report-next-price {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--accent);
+}
+.report-next-desc {
+  font-size: 14px;
+  color: var(--sub);
+  line-height: 1.55;
+}
+.report-next-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.btn-outline-lt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1.5px solid var(--accent-line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+.btn-outline-lt:hover {
+  border-color: var(--accent);
+  background: #FFFFFF;
+}
+
 /* Share Card Section */
 .share-head {
   display: flex;
@@ -961,6 +1027,19 @@ footer {
             <span class="section-label-en">PRESCRIPTION</span>
           </h3>
           <ol id="rxList" class="rx-list"></ol>
+
+          <div class="report-next" id="reportNextBox">
+            <span class="report-next-kicker">내 약점 맞춤 바로 신청 · 진단 결과 자동 연동</span>
+            <div class="report-next-head">
+              <strong id="reportNextName" class="report-next-name"></strong>
+              <span id="reportNextPrice" class="report-next-price num"></span>
+            </div>
+            <p id="reportNextDesc" class="report-next-desc"></p>
+            <div class="report-next-actions">
+              <a id="btnQuickApply" class="btn-primary" href="https://mriacademy.gg/apply.html?utm_source=mri_scan&utm_medium=diagnosis&utm_content=overpush" data-pos="mri_scan_top">맞춤 처방 신청하기</a>
+              <a id="btnQuickLevelTest" class="btn-outline-lt" href="https://mriacademy.gg/apply.html?utm_source=mri_scan&utm_medium=diagnosis_lt&utm_content=overpush" data-pos="mri_scan_lt">먼저 20,000원 레벨테스트로 내 리플레이 진단받기</a>
+            </div>
+          </div>
         </div>
       </article>
 
@@ -1236,6 +1315,17 @@ footer {
   function buildCtaUrl(slug) {
     var safeSlug = Object.prototype.hasOwnProperty.call(DIAGNOSIS_TYPES, slug) ? slug : "overpush";
     return "https://mriacademy.gg/apply.html?utm_source=mri_scan&utm_medium=diagnosis&utm_content=" + encodeURIComponent(safeSlug) + (DIAGNOSIS_TYPES[safeSlug].cta.key === "hourPass" ? "#hourPass" : "");
+  }
+
+  function buildApplyUrl(slug, nickname, opts) {
+    var safeSlug = Object.prototype.hasOwnProperty.call(DIAGNOSIS_TYPES, slug) ? slug : "overpush";
+    var ltOnly = !!(opts && opts.levelTestOnly);
+    var medium = ltOnly ? "diagnosis_lt" : "diagnosis";
+    var cleanNick = String(nickname || "").trim().slice(0, 24);
+    var q = "utm_source=mri_scan&utm_medium=" + medium + "&utm_content=" + encodeURIComponent(safeSlug);
+    if (cleanNick) q += "&nick=" + encodeURIComponent(cleanNick);
+    var hash = (!ltOnly && DIAGNOSIS_TYPES[safeSlug].cta.key === "hourPass") ? "#hourPass" : "";
+    return "https://mriacademy.gg/apply.html?" + q + hash;
   }
 
   function evaluateAnswers(answers) {
@@ -1781,6 +1871,7 @@ footer {
     CANONICAL_PRODUCTS: CANONICAL_PRODUCTS,
     TYPE_ORDER: TYPE_ORDER,
     buildCtaUrl: buildCtaUrl,
+    buildApplyUrl: buildApplyUrl,
     evaluateAnswers: evaluateAnswers,
     trackScanEvent: trackScanEvent,
     truncateCanvasText: truncateCanvasText,
@@ -1801,6 +1892,8 @@ footer {
   var btnRestart = document.getElementById("btnRestart");
   var btnSaveCard = document.getElementById("btnSaveCard");
   var btnCtaApply = document.getElementById("btnCtaApply");
+  var btnQuickApply = document.getElementById("btnQuickApply");
+  var btnQuickLevelTest = document.getElementById("btnQuickLevelTest");
   var nickInput = document.getElementById("nickInput");
   var shareCanvas = document.getElementById("shareCanvas");
   var saveStatus = document.getElementById("saveStatus");
@@ -2017,7 +2110,15 @@ footer {
     document.getElementById("ctaProductPrice").textContent = res.cta.priceText;
     document.getElementById("ctaProductReason").textContent = res.cta.reason;
     btnCtaApply.textContent = res.cta.buttonLabel;
-    btnCtaApply.href = state.evaluation.ctaUrl;
+    var quickNameEl = document.getElementById("reportNextName");
+    var quickPriceEl = document.getElementById("reportNextPrice");
+    var quickDescEl = document.getElementById("reportNextDesc");
+    if (quickNameEl) quickNameEl.textContent = res.cta.name;
+    if (quickPriceEl) quickPriceEl.textContent = res.cta.priceText;
+    if (quickDescEl) quickDescEl.textContent = "방금 진단된 「" + res.title + "」 약점과 고칠 항목을 신청서에 자동으로 담아 드려요.";
+    if (btnQuickApply) btnQuickApply.textContent = res.cta.buttonLabel;
+    if (btnQuickLevelTest) btnQuickLevelTest.hidden = res.cta.key === "levelTest";
+    syncApplyLinks();
     renderAllPlans();
 
     saveStatus.textContent = "";
@@ -2048,10 +2149,22 @@ footer {
     }
   });
 
+  function syncApplyLinks() {
+    if (!state.evaluation) return;
+    var slug = state.evaluation.winner;
+    var nick = nickInput ? nickInput.value : "";
+    var primaryHref = buildApplyUrl(slug, nick);
+    var ltHref = buildApplyUrl(slug, nick, { levelTestOnly: true });
+    if (btnCtaApply) btnCtaApply.href = primaryHref;
+    if (btnQuickApply) btnQuickApply.href = primaryHref;
+    if (btnQuickLevelTest) btnQuickLevelTest.href = ltHref;
+  }
+
   if (nickInput) {
     nickInput.addEventListener("input", function () {
       if (state.evaluation) {
         renderShareCard(shareCanvas, state.evaluation, nickInput.value);
+        syncApplyLinks();
       }
     });
   }
@@ -2087,9 +2200,36 @@ footer {
     trackScanEvent("scan_cta_click", {
       diagnosis_type: res.slug,
       product_key: res.cta.key,
-      price_krw: res.cta.price
+      price_krw: res.cta.price,
+      cta_slot: "bottom_panel"
     });
   });
+
+  if (btnQuickApply) {
+    btnQuickApply.addEventListener("click", function () {
+      if (!state.evaluation) return;
+      var res = state.evaluation.result;
+      trackScanEvent("scan_cta_click", {
+        diagnosis_type: res.slug,
+        product_key: res.cta.key,
+        price_krw: res.cta.price,
+        cta_slot: "report_top"
+      });
+    });
+  }
+
+  if (btnQuickLevelTest) {
+    btnQuickLevelTest.addEventListener("click", function () {
+      if (!state.evaluation) return;
+      var res = state.evaluation.result;
+      trackScanEvent("scan_cta_click", {
+        diagnosis_type: res.slug,
+        product_key: "levelTest",
+        price_krw: 20000,
+        cta_slot: "report_leveltest"
+      });
+    });
+  }
 
   btnRestart.addEventListener("click", function () {
     state.step = 0;
