@@ -9377,7 +9377,7 @@ const LEVELTEST_WARN = {
 function onLevelTestDone(bookingId, staff) {
   // 신청 창구 예약이면 신청을 「마침」으로(계약 §9.20.5 · 입금 전이어도) — 상담 기록과 따로 돈다
   if (intakeFlow) intakeFlow.markTested(bookingId).catch((e) => console.error("intake_tested", bookingId, e?.status || "", e?.message));
-  consultRecorder.recordLevelTestDone({ bookingId, trainerId: staff.id, trainerName: staff.name })
+  consultRecorder.recordLevelTestDone({ bookingId, trainerId: staff.id, trainerName: staff.name, allowOwnerSubstitute: staff.asOwner === true })
     .then((r) => {
       if (r?.skipped) return;
       console.log(`[leveltest] 상담 기록 #${r.consultId} · 예약 #${bookingId} · 결제 ${r.paymentId || "없음"} · 진행자 ${r.handlerSet ? "채움" : "그대로"}`);

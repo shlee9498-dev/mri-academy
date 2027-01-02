@@ -27,6 +27,7 @@
 
 const { gamesForMinutes, groupGamesForMinutes } = require("./lesson-lengths.cjs");
 const { voucherRules } = require("./voucher-rules.cjs");
+const { sameDayOwnerSession } = require("./group-lessons.cjs");
 
 const MIN_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -663,6 +664,10 @@ function mountTrainerAutomation(app, deps) {
       if (Number(booking.games_held || 0) > 0) onGamesChanged?.([booking.student_id]);
       return { ok: true, games: 0, sessionId: "" };
     }
+
+    // 같은 날 원장 수업 기록이 이미 있으면 트레이너 자리에 남은 예약을 트레이너 명의로 기록하지 않는다(항목 1163)
+    const ownerDone = await sameDayOwnerSession(sbSelect, { studentId: booking.student_id, trainerId: slot.trainer_id, day: playedOn });
+    if (ownerDone) return { error: "owner_recorded_today" };
 
     let out = await sbRpc("record_lesson_from_booking", {
       p_trainer_id: slot.trainer_id,

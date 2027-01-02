@@ -52,6 +52,29 @@ async function zeroDay(sbSelect, { studentId, trainerId, day }) {
   return live.every((r) => marked.has(Number(r.id))) ? "group" : null;
 }
 
+// 같은 날 원장(role='owner')이 이미 진행한 살아 있는 수업 기록이 있는가(항목 1163).
+// 트레이너 자리에 남은 예약을 원장이 가르치고 원장 명의로 기록했을 때, 자동 완료 · 완료 버튼 · 음성 초안 · 자비스가
+// 그 트레이너 명의로 한 번 더 기록해 트레이너 정산 오귀속 · 이중 차감이 나는 것을 막는다.
+async function sameDayOwnerSession(sbSelect, { studentId, trainerId, day }) {
+  if (!day || studentId == null) return null;
+  const staffRows = await sbSelect("staff", "select=id,role&role=eq.owner").catch(() => []);
+  const owners = (staffRows || [])
+    .filter((s) => s && s.id != null && s.role === "owner")
+    .map((s) => Number(s.id));
+  if (!owners.length) return null;
+  const ownerSet = new Set(owners);
+  if (trainerId != null && ownerSet.has(Number(trainerId))) return null;
+  const rows = await sbSelect("lesson_sessions",
+    `select=id,student_id,trainer_id,played_at,games,created_by&student_id=eq.${Number(studentId)}&trainer_id=in.(${owners.join(",")})&played_at=eq.${day}`);
+  const { voided } = voidState(rows || []);
+  const live = (rows || []).filter((r) => ownerSet.has(Number(r.trainer_id))
+    && Number(r.student_id ?? studentId) === Number(studentId)
+    && (r.played_at == null || String(r.played_at) === String(day))
+    && Number(r.games) > 0 && !String(r.created_by || "").startsWith("adjreq:")
+    && !voidRef(r) && !voided.has(Number(r.id)));
+  return live.length ? { ownerId: Number(live[0].trainer_id), sessionId: Number(live[0].id), games: Number(live[0].games) } : null;
+}
+
 function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, notifyOwner = null }) {
   // 예약 머리 줄 + 칸. 없거나 꼬리 줄이면 null
   async function head(bookingId) {
@@ -518,4 +541,4 @@ function groupLessons({ sbSelect, sbInsert, sbPatch, sbRpc, recorder, vouchers, 
   return { head, decide, liveRows, complete, preview, previewDirect, direct, change, commit, replacedOf, tell, lock, lockKey, numbers };
 }
 
-module.exports = { groupLessons, zeroDay, SWAPPED, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN };
+module.exports = { groupLessons, zeroDay, sameDayOwnerSession, SWAPPED, GROUP_TYPES, REQUEST_KEY, PAIR_MAX_MIN };
